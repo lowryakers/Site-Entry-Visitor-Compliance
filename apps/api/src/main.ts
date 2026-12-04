@@ -4,7 +4,7 @@ import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
-const app = await buildServer({ db, logLevel: config.LOG_LEVEL });
+const app = await buildServer({ db, logLevel: config.LOG_LEVEL, trustProxy: config.TRUST_PROXY });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');

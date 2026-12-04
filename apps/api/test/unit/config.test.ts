@@ -13,3 +13,10 @@ it('applies defaults for everything optional', () => {
   const c = parseConfig(ServerConfig, { DATABASE_URL: 'postgres://u:p@h/db' });
   expect(c).toMatchObject({ PORT: 3000, NODE_ENV: 'development', LOG_LEVEL: 'info' });
 });
+
+it('trusts the proxy only when told to', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  expect(parseConfig(ServerConfig, base).TRUST_PROXY).toBe(false);
+  expect(parseConfig(ServerConfig, { ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+  expect(() => parseConfig(ServerConfig, { ...base, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+});

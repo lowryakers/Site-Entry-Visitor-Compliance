@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node src/main.ts",
+    "release": "node scripts/release.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:provision": "node --env-file-if-exists=../../.env scripts/db-provision.ts",
@@ -16,6 +17,7 @@
   "dependencies": {
     "@app/shared": "workspace:*",
     "@fastify/rate-limit": "11.3.0",
+    "@fastify/static": "11.0.0",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "kysely": "0.29.9",

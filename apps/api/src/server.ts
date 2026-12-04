@@ -11,6 +11,7 @@ import { entryAuthenticator } from './http/entry-auth.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { healthRoutes } from './routes/health.ts';
+import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -33,6 +34,8 @@ export interface ServerDeps {
   logLevel?: string;
   /** Behind the host's proxy, the client IP comes from X-Forwarded-For. */
   trustProxy?: boolean;
+  /** The built web app to serve. Defaults to apps/web/dist. */
+  webRoot?: string;
 }
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
@@ -69,6 +72,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   await app.register(healthRoutes(deps.db));
   await app.register(entryRoutes(deps.db));
+  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
 
   await app.ready();
   return app;

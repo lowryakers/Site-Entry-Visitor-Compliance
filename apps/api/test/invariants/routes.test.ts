@@ -12,7 +12,8 @@ import { runtimeDatabase } from '../support/db.ts';
 // which anyone holding a poster's QR code can call. Adding to either list widens
 // what strangers can reach. It changes in review, on purpose.
 const UNAUTHENTICATED_ROUTES = {
-  public: ['GET /api/health'],
+  // GET /* serves the built web app's files (an asset route; see routes/web.ts).
+  public: ['GET /*', 'GET /api/health'],
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/passes/:passToken',
@@ -78,6 +79,17 @@ describe('applyRouteAccess', () => {
     expect(() => applyRouteAccess(route({ config: { access: 'user' } }), {})).toThrow(
       /no 'user' authenticator/,
     );
+  });
+
+  it('allows only public routes to serve files instead of JSON', () => {
+    expect(() =>
+      applyRouteAccess(route({ config: { access: 'entry', asset: true }, schema: {} }), {
+        entry: () => Promise.resolve(),
+      }),
+    ).toThrow(/asset routes must be public/);
+    expect(
+      applyRouteAccess(route({ config: { access: 'public', asset: true }, schema: {} }), {}),
+    ).toBe('public');
   });
 
   it('puts the authenticator in front of every other pre-handler', () => {
