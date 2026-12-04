@@ -1,0 +1,146 @@
+// The visitor's pass, in place of a printed badge: who they are, who they are
+// seeing, when they arrived, and a live clock so a screenshot cannot pass for it.
+import type { VisitPass } from '@app/shared';
+import { localize } from '@app/shared/locale';
+import { useEffect, useState } from 'react';
+import { api, ApiError } from '../api.ts';
+import { useI18n } from '../i18n/i18n.tsx';
+import { Button, Notice, Screen } from '../ui/ui.tsx';
+import { passStore } from './pass-store.ts';
+
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  return now;
+}
+
+export function PassPage({ entryToken, passToken }: { entryToken: string; passToken: string }) {
+  const { t, language } = useI18n();
+  const now = useNow();
+  const [pass, setPass] = useState<VisitPass | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    api.pass(entryToken, passToken).then(setPass, (e: unknown) => {
+      if (e instanceof ApiError && e.code === 'not_found') {
+        passStore.clear(entryToken);
+        setInvalid(true);
+      } else setFailed(true);
+    });
+  }, [entryToken, passToken]);
+
+  const time = (iso: string | Date, withSeconds = false) =>
+    new Intl.DateTimeFormat(language, { timeStyle: withSeconds ? 'medium' : 'short' }).format(
+      new Date(iso),
+    );
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+
+  if (invalid) return <Screen title={t('pass.invalid')} />;
+  if (!pass) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      setPass(await api.signOut(entryToken, passToken));
+      passStore.clear(entryToken);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSigningOut(false);
+      setConfirming(false);
+    }
+  };
+
+  const signedOut = pass.signedOutAt !== null;
+  return (
+    <Screen
+      eyebrow={`${pass.organizationName} · ${pass.locationName}`}
+      title={signedOut ? t('pass.signedOut') : t('pass.title')}
+      footer={
+        signedOut ? undefined : confirming ? (
+          <>
+            <Button variant="danger" onClick={() => void signOut()} disabled={signingOut}>
+              {t(signingOut ? 'pass.signingOut' : 'pass.confirmSignOut')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirming(false);
+              }}
+            >
+              {t('pass.cancel')}
+            </Button>
+          </>
+        ) : (
+          <Button
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            {t('pass.signOut')}
+          </Button>
+        )
+      }
+    >
+      <section
+        aria-label={t('pass.title')}
+        className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
+      >
+        <div
+          className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
+        >
+          <span className="text-sm font-semibold tracking-wide uppercase">
+            {localize(pass.visitorTypeName, language)}
+          </span>
+          {!signedOut && (
+            <span className="text-sm tabular-nums" aria-live="off">
+              {t('pass.now')} {time(now, true)}
+            </span>
+          )}
+        </div>
+        <dl className="flex flex-col gap-4 px-5 py-5">
+          <div>
+            <dt className="sr-only">{t('details.firstName')}</dt>
+            <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
+            {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
+          </div>
+          {pass.hostName && (
+            <div>
+              <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
+              <dd className="text-lg">{pass.hostName}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-sm text-ink-muted">{t('pass.signedIn')}</dt>
+            <dd className="text-lg tabular-nums">
+              {date(pass.signedInAt)}, {time(pass.signedInAt)}
+            </dd>
+          </div>
+          {pass.signedOutAt && (
+            <div>
+              <dt className="text-sm text-ink-muted">{t('pass.signedOut')}</dt>
+              <dd className="text-lg tabular-nums">{time(pass.signedOutAt)}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      {signedOut ? (
+        <p className="text-lg">{t('pass.signedOutBody')}</p>
+      ) : (
+        <p className="text-ink-muted">{t('pass.keep')}</p>
+      )}
+      {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
+    </Screen>
+  );
+}

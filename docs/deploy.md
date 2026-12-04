@@ -1,0 +1,59 @@
+# Deploying on Railway
+
+One Railway service runs the API and serves the web app; one Railway Postgres
+holds the data. Build, start, health check and the pre-deploy step are in
+`railway.json`, so they change in review, not in a settings screen.
+
+What happens on each deploy:
+
+1. **Build:** Railpack installs dependencies (pnpm, Node 22) and builds the web app.
+2. **Pre-deploy:** `pnpm --filter @app/api release` applies pending migrations. On
+   the first deploy only, with `DATABASE_ADMIN_URL` set, it first creates the
+   `site_entry` database and its two roles (see `apps/api/src/db/provision.ts`).
+   If this step fails, the deploy stops and the previous version keeps running.
+3. **Start:** `pnpm --filter @app/api start`; Railway waits for `/api/health` to
+   answer before sending traffic.
+
+## One-time setup
+
+1. **Postgres:** on the project canvas, use **Create** (top right; older
+   accounts show **New**), then **Database → PostgreSQL**. Or press Ctrl/Cmd+K and
+   type "Postgres". Keep the service name `Postgres`; the variables below refer
+   to it by that name. If your plan has a **Backups** tab on the Postgres
+   service, turn backups on: signatures are evidence.
+2. **App service → Settings → Source:** branch `main`, and turn on **Wait for
+   CI** so only commits that pass every check deploy.
+3. **App service → Variables → Raw Editor**, paste, and replace the two
+   passwords with long random strings of letters and digits only (they go into
+   connection URLs, where symbols need escaping):
+
+   ```
+   SE_OWNER_PASSWORD=<random letters and digits, 32+>
+   SE_API_PASSWORD=<different random letters and digits, 32+>
+   MIGRATION_DATABASE_URL=postgres://se_owner:${{SE_OWNER_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/site_entry
+   DATABASE_URL=postgres://se_api:${{SE_API_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/site_entry
+   DATABASE_ADMIN_URL=${{Postgres.DATABASE_URL}}
+   NODE_ENV=production
+   TRUST_PROXY=true
+   ```
+
+   Railway provides `PORT` itself; do not set it.
+
+4. **App service → Settings → Networking → Generate Domain** for a
+   `*.up.railway.app` address. A custom domain comes later.
+5. Deploy. In the deploy logs, the pre-deploy step prints
+   `Database and roles provisioned` and the migrations it applied.
+6. **Delete `DATABASE_ADMIN_URL`** from the app service's variables. The app
+   never needs administrator access to run, and later deploys only migrate.
+
+## Checking a deploy
+
+- `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`.
+- Until sign-up exists (M2), there are no customers and no QR codes, so `/e/...`
+  links answer "not active". That is correct.
+
+## Changing the database
+
+Write a new numbered file in `apps/api/migrations/`; never edit a merged one.
+It is applied by the pre-deploy step of the next deploy. A migration that fails
+stops the deploy before the new version starts.

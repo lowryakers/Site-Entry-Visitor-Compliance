@@ -9,11 +9,18 @@ const postgresUrl = z
 
 export const ServerConfig = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // All IPv4 interfaces: works on every host. Set '::' only where IPv6 exists
+  // and something must reach the app over a private IPv6 network.
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** The runtime role. Row-level security applies to everything it does. */
   DATABASE_URL: postgresUrl,
+  /** Set true behind the host's proxy, so rate limits see each visitor's own address. */
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 export type ServerConfig = z.infer<typeof ServerConfig>;
 

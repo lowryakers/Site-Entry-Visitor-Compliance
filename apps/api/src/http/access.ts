@@ -3,14 +3,15 @@
 // remembering to check.
 //
 //   public  anyone (health checks, and later the visitor's own sign-in page)
-//   kiosk   a registered tablet or entry point, by its token
+//   entry   a QR poster or kiosk tablet, by the token in its URL. Resolves
+//           which customer and location the request is for.
 //   user    a signed-in customer user
 //
 // A route whose access level has no authenticator registered makes start-up
 // fail. Nothing is ever left reachable because its check was not written yet.
 import type { FastifyRequest, FastifyReply, RouteOptions } from 'fastify';
 
-export const ROUTE_ACCESS = ['public', 'kiosk', 'user'] as const;
+export const ROUTE_ACCESS = ['public', 'entry', 'user'] as const;
 export type RouteAccess = (typeof ROUTE_ACCESS)[number];
 
 export type Authenticator = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
@@ -19,6 +20,8 @@ export type Authenticators = Partial<Record<Exclude<RouteAccess, 'public'>, Auth
 declare module 'fastify' {
   interface FastifyContextConfig {
     access?: RouteAccess;
+    /** Serves files (the web app), not JSON. Exempt from the response-schema rule; public only. */
+    asset?: true;
   }
 }
 
@@ -36,6 +39,11 @@ export function applyRouteAccess(route: RouteOptions, authenticators: Authentica
     throw new RouteDeclarationError(
       `${label} must declare config.access (${ROUTE_ACCESS.join(' | ')})`,
     );
+  }
+  if (route.config?.asset) {
+    if (access !== 'public')
+      throw new RouteDeclarationError(`${label}: asset routes must be public`);
+    return access;
   }
   if (!route.schema?.response) {
     throw new RouteDeclarationError(`${label} must declare a response schema`);

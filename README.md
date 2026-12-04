@@ -10,8 +10,9 @@ about ten minutes.
 
 ## Status
 
-Milestone 0: foundations. Tenancy, append-only evidence, migrations, the test
-and CI system, and the web shell. No product features yet.
+M0 (foundations) and M1a (the visitor's sign-in flow) are done: QR entry,
+visitor types, agreements with frozen per-language wording, signatures, phone
+pass and sign-out. Next: M1b, the site's side (staff login, visit log).
 
 ## Getting started
 
@@ -25,5 +26,5 @@ pnpm db:migrate
 pnpm check
 ```
 
-See `CLAUDE.md` for the rules the codebase enforces, `docs/architecture.md` for
+Deployment: `docs/deploy.md`. See `CLAUDE.md` for the rules the codebase enforces, `docs/architecture.md` for
 how it fits together, and `docs/evals.md` for how quality is measured.

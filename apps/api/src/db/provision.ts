@@ -60,6 +60,11 @@ export async function provision(options: ProvisionOptions): Promise<void> {
     if (!(await roleExists('app_runtime'))) {
       await admin.query('CREATE ROLE app_runtime NOLOGIN');
     }
+    // Owns the few SECURITY DEFINER functions that must work before an org is
+    // known (resolving a QR token). It cannot log in; nothing connects as it.
+    if (!(await roleExists('app_resolver'))) {
+      await admin.query('CREATE ROLE app_resolver NOLOGIN BYPASSRLS');
+    }
 
     const ownerVerb = (await roleExists(owner.user)) ? 'ALTER' : 'CREATE';
     await admin.query(
@@ -72,6 +77,9 @@ export async function provision(options: ProvisionOptions): Promise<void> {
          NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
     );
     await admin.query(`GRANT app_runtime TO ${id(runtime.user)}`);
+    // Lets migrations hand those functions to app_resolver. NOINHERIT: the owner
+    // gains nothing from the membership unless it explicitly switches role.
+    await admin.query(`GRANT app_resolver TO ${id(owner.user)} WITH INHERIT FALSE`);
 
     if (options.recreate) {
       await admin.query(`DROP DATABASE IF EXISTS ${id(owner.database)} WITH (FORCE)`);

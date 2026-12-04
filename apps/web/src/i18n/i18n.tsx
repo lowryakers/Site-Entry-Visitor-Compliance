@@ -1,3 +1,4 @@
+import { LANGUAGES, type Language } from '@app/shared/locale';
 import {
   createContext,
   use,
@@ -10,22 +11,20 @@ import {
 import { en, type MessageKey, type Messages } from './en.ts';
 import { es } from './es.ts';
 
-export const LANGUAGES = ['en', 'es'] as const;
-export type Language = (typeof LANGUAGES)[number];
-
+export type { Language };
 const CATALOGS: Record<Language, Messages> = { en, es };
 const STORAGE_KEY = 'language';
 
 function initialLanguage(): Language {
   const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === 'en' || stored === 'es') return stored;
+  if ((LANGUAGES as readonly string[]).includes(stored ?? '')) return stored as Language;
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
 interface I18n {
   language: Language;
   setLanguage: (language: Language) => void;
-  t: (key: MessageKey) => string;
+  t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }
 
 const I18nContext = createContext<I18n | null>(null);
@@ -43,7 +42,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<I18n>(
-    () => ({ language, setLanguage, t: (key) => CATALOGS[language][key] }),
+    () => ({
+      language,
+      setLanguage,
+      t: (key, values) =>
+        CATALOGS[language][key].replace(/\{(\w+)\}/g, (match, name: string) =>
+          values?.[name] === undefined ? match : String(values[name]),
+        ),
+    }),
     [language, setLanguage],
   );
   return <I18nContext value={value}>{children}</I18nContext>;

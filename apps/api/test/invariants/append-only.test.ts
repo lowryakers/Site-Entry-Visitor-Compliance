@@ -13,7 +13,7 @@ import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, type TenantTable } from '../support/factories.ts';
 
-const APPEND_ONLY: readonly TenantTable[] = ['audit_log'];
+const APPEND_ONLY: readonly TenantTable[] = ['agreement_revisions', 'audit_log', 'signatures'];
 
 const APPEND_ONLY_VIOLATION = 'SEA01';
 const INSUFFICIENT_PRIVILEGE = '42501';
@@ -83,7 +83,8 @@ describe.each(APPEND_ONLY)('%s', (table) => {
     };
     expect(await asOwner(`UPDATE ${table} SET org_id = org_id`)).toBe(APPEND_ONLY_VIOLATION);
     expect(await asOwner(`DELETE FROM ${table}`)).toBe(APPEND_ONLY_VIOLATION);
-    expect(await asOwner(`TRUNCATE ${table}`)).toBe(APPEND_ONLY_VIOLATION);
+    // CASCADE: the strongest form, which would also empty every table that references this one.
+    expect(await asOwner(`TRUNCATE ${table} CASCADE`)).toBe(APPEND_ONLY_VIOLATION);
   });
 
   it('still accepts new rows', async () => {

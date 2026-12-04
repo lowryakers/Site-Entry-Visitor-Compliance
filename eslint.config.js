@@ -62,6 +62,15 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          // Contracts come in as types only, so the validation library never
+          // reaches a visitor's phone. Values come from '@app/shared/locale'.
+          paths: [
+            {
+              name: '@app/shared',
+              allowTypeImports: true,
+              message: "Import types only from @app/shared; values come from '@app/shared/locale'.",
+            },
+          ],
           patterns: [
             {
               group: ['@app/api', '@app/api/*'],

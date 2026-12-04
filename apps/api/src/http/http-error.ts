@@ -1,0 +1,17 @@
+import type { ErrorCode } from '@app/shared';
+
+/** An error that means something to the caller: its status, code and message are sent as is. */
+export class HttpError extends Error {
+  override name = 'HttpError';
+  readonly statusCode: number;
+  readonly code: ErrorCode;
+
+  constructor(statusCode: number, code: ErrorCode, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+export const badRequest = (message: string) => new HttpError(400, 'invalid_request', message);
+export const notFound = (message = 'Not found') => new HttpError(404, 'not_found', message);

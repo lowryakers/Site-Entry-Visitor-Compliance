@@ -1,0 +1,211 @@
+// The handful of building blocks every screen is made of. Phone first: one
+// column, large type, touch targets at least 48px, nothing that scrolls sideways.
+import { useId, type ReactNode } from 'react';
+import { useI18n } from '../i18n/i18n.tsx';
+
+export function LanguageToggle() {
+  const { t, language, setLanguage } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setLanguage(language === 'en' ? 'es' : 'en');
+      }}
+      // The label is written in the language it switches to, and marked so.
+      lang={language === 'en' ? 'es' : 'en'}
+      className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+    >
+      {t('language.switchTo')}
+    </button>
+  );
+}
+
+export function Screen({
+  eyebrow,
+  title,
+  children,
+  footer,
+}: {
+  eyebrow?: string | undefined;
+  title: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+        <LanguageToggle />
+      </header>
+      <main className="flex flex-1 flex-col gap-5 pt-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+        {children}
+      </main>
+      {footer && <footer className="flex flex-col gap-3 pt-6">{footer}</footer>}
+    </div>
+  );
+}
+
+export function Button({
+  children,
+  onClick,
+  type = 'button',
+  variant = 'primary',
+  disabled,
+  form,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  type?: 'button' | 'submit';
+  variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
+  form?: string;
+}) {
+  const styles = {
+    primary: 'bg-accent text-accent-ink hover:brightness-110',
+    secondary: 'border border-line bg-paper text-ink hover:bg-surface',
+    danger: 'bg-danger text-white hover:brightness-110',
+  }[variant];
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      form={form}
+      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold disabled:opacity-60 ${styles}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  optional,
+  hint,
+  error,
+  type = 'text',
+  autoComplete,
+  maxLength,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  optional?: boolean;
+  hint?: string;
+  error?: string | undefined;
+  type?: 'text' | 'email' | 'tel';
+  autoComplete?: string;
+  maxLength?: number;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const described =
+    [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+        {optional && <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>}
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        autoComplete={autoComplete}
+        maxLength={maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described}
+        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-ink-muted">
+          {hint}
+        </p>
+      )}
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+export function FieldError({ id, message }: { id?: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-sm font-medium text-danger">
+      {message}
+    </p>
+  );
+}
+
+export interface ChoiceOption {
+  value: string;
+  label: string;
+}
+
+/** A set of large tappable options, one of which is chosen. */
+export function ChoiceGroup({
+  legend,
+  options,
+  value,
+  onChange,
+  error,
+  layout = 'stack',
+}: {
+  legend: string;
+  options: ChoiceOption[];
+  value: string | undefined;
+  onChange: (value: string) => void;
+  error?: string | undefined;
+  layout?: 'stack' | 'row';
+}) {
+  const name = useId();
+  return (
+    <fieldset className="flex flex-col gap-2" aria-invalid={error ? true : undefined}>
+      <legend className="pb-2 text-base font-medium">{legend}</legend>
+      <div className={layout === 'row' ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-2'}>
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-line px-4 py-3 text-base has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={o.value}
+              checked={value === o.value}
+              onChange={() => {
+                onChange(o.value);
+              }}
+              className="size-5 accent-(--color-accent)"
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      <FieldError message={error} />
+    </fieldset>
+  );
+}
+
+export function Notice({
+  children,
+  tone = 'info',
+}: {
+  children: ReactNode;
+  tone?: 'info' | 'warning';
+}) {
+  const styles = tone === 'warning' ? 'border-danger/40 bg-danger/5' : 'border-line bg-surface';
+  return (
+    <div
+      role={tone === 'warning' ? 'alert' : 'status'}
+      className={`rounded-(--radius-control) border p-4 text-base ${styles}`}
+    >
+      {children}
+    </div>
+  );
+}

@@ -1,0 +1,104 @@
+// INVARIANT: the only code that can see across tenants is a short, reviewed list
+// of SECURITY DEFINER functions, each owned by app_resolver (which cannot log
+// in), each with a fixed search_path, none callable by PUBLIC.
+import { randomBytes, createHash } from 'node:crypto';
+import { sql } from 'kysely';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
+import { createOrg, ownerClient, runtimeDatabase } from '../support/db.ts';
+
+// Adding a function here lets it read across customers. It changes in review, on purpose.
+const REVIEWED = ['app.resolve_entry_point(p_token_hash text)'];
+
+let db: Database;
+let owner: pg.Client;
+
+beforeAll(async () => {
+  db = runtimeDatabase();
+  owner = await ownerClient();
+});
+afterAll(async () => {
+  await db.destroy();
+  await owner.end();
+});
+
+describe('catalog', () => {
+  it('has exactly the reviewed definer functions, each locked down', async () => {
+    const { rows } = await owner.query<{
+      signature: string;
+      owner: string;
+      config: string[] | null;
+      public_can_execute: boolean;
+    }>(`
+      SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS signature,
+             pg_get_userbyid(p.proowner) AS owner,
+             p.proconfig::text[] AS config,
+             has_function_privilege('public', p.oid, 'EXECUTE') AS public_can_execute
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      ORDER BY 1`);
+    expect(rows.map((r) => r.signature)).toEqual([...REVIEWED].sort());
+    for (const r of rows) {
+      expect(r.owner, r.signature).toBe('app_resolver');
+      expect(r.config ?? [], r.signature).toContain('search_path=pg_catalog, pg_temp');
+      expect(r.public_can_execute, r.signature).toBe(false);
+    }
+  });
+
+  it('app_resolver cannot log in', async () => {
+    const { rows } = await owner.query(
+      `SELECT rolcanlogin FROM pg_roles WHERE rolname = 'app_resolver'`,
+    );
+    expect(rows).toEqual([{ rolcanlogin: false }]);
+  });
+});
+
+describe('resolve_entry_point', () => {
+  const token = () => randomBytes(24).toString('base64url');
+  const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+  const resolve = async (t: string) =>
+    (await sql<{ org_id: string }>`SELECT * FROM app.resolve_entry_point(${hash(t)})`.execute(db))
+      .rows;
+
+  let orgId: string;
+  let live: string;
+  let revoked: string;
+
+  beforeAll(async () => {
+    orgId = await createOrg(db);
+    live = token();
+    revoked = token();
+    await withTenant(db, orgId, async (tx) => {
+      const loc = await tx
+        .insertInto('locations')
+        .values({ org_id: orgId, name: 'Plant', timezone: 'America/Denver' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('entry_points')
+        .values([
+          { org_id: orgId, location_id: loc.id, kind: 'qr', label: 'Gate', token_hash: hash(live) },
+          {
+            org_id: orgId,
+            location_id: loc.id,
+            kind: 'qr',
+            label: 'Old poster',
+            token_hash: hash(revoked),
+            revoked_at: new Date(),
+          },
+        ])
+        .execute();
+    });
+  });
+
+  it('finds the org of a live token with no org set', async () => {
+    expect((await resolve(live)).map((r) => r.org_id)).toEqual([orgId]);
+  });
+
+  it('finds nothing for a revoked or unknown token', async () => {
+    expect(await resolve(revoked)).toEqual([]);
+    expect(await resolve(token())).toEqual([]);
+  });
+});
