@@ -1,11 +1,11 @@
 import type { EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 
 export function QrPage() {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const [points, setPoints] = useState<EntryPointInfo[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 

@@ -4,7 +4,7 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
-import { useI18n } from '../../i18n/i18n.tsx';
+import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice, TextField } from '../../ui/ui.tsx';
 
 export function useSiteContent() {
@@ -21,7 +21,7 @@ export function useSiteContent() {
 export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
 export function SetupPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const { content, setContent, failed } = useSiteContent();
   const [newType, setNewType] = useState('');

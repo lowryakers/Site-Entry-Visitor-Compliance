@@ -4,7 +4,7 @@ import type { SessionInfo } from '@app/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
@@ -28,7 +28,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 export default function StaffApp() {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const [, navigate] = useLocation();
   const [session, setSession] = useState<SessionInfo | null>(null);
 

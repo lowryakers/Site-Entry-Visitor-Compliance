@@ -5,12 +5,12 @@ import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { formatDateTime, visitStatus } from './format.ts';
 
 export function VisitPage({ visitId }: { visitId: string }) {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [visit, setVisit] = useState<VisitDetail | null>(null);
   const [failed, setFailed] = useState(false);
 

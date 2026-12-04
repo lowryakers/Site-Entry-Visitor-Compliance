@@ -1,17 +1,18 @@
-// English is the source catalog. Every other language must supply every key,
-// which the type of `es` enforces at compile time. Use {name} for values.
+// Text the visitor's sign-in flow needs. English is the source; every other
+// language must supply every key, which the type of `es` enforces. Text for
+// the staff and account screens lives in staff-en.ts / staff-es.ts, which load
+// only with those screens, so a visitor's phone never downloads it.
+// Use {name} for values.
 export const en = {
   'app.name': 'Site Entry',
   'app.tagline': 'Visitor and contractor compliance for plants, warehouses and job sites.',
   'language.switchTo': 'Español',
-
   'common.continue': 'Continue',
   'common.back': 'Back',
   'common.optional': 'optional',
   'common.loading': 'Loading…',
   'common.retry': 'Try again',
   'common.required': 'Required',
-
   'entry.chooseType': 'What brings you here?',
   'entry.notFound.title': 'This QR code isn’t active',
   'entry.notFound.body': 'Please ask site staff to help you sign in.',
@@ -19,7 +20,6 @@ export const en = {
   'entry.alreadySignedIn': 'You’re signed in here.',
   'entry.viewPass': 'View my pass',
   'entry.someoneElse': 'Sign in someone else',
-
   'details.title': 'Your details',
   'details.firstName': 'First name',
   'details.lastName': 'Last name',
@@ -29,12 +29,10 @@ export const en = {
   'details.phone': 'Mobile phone',
   'details.company': 'Company',
   'details.host': 'Who are you here to see?',
-
   'questions.title': 'A few questions',
   'questions.yes': 'Yes',
   'questions.no': 'No',
   'questions.answerThis': 'Please answer this question.',
-
   'agreement.progress': 'Agreement {n} of {total}',
   'agreement.typeName': 'Type your full name to sign',
   'agreement.nameRequired': 'Type your full name.',
@@ -45,13 +43,10 @@ export const en = {
   'agreement.drawingRequired': 'Draw your signature, or choose to sign with your typed name only.',
   'agreement.sign': 'I agree and sign',
   'agreement.changed': 'An agreement was just updated. Please read it again.',
-
   'signIn.submitting': 'Signing you in…',
   'signIn.failed': 'Sign-in didn’t go through. Please try again.',
   'signIn.rateLimited': 'Too many attempts. Wait a minute and try again.',
-
   'blocked.title': 'Please don’t enter yet',
-
   'pass.title': 'Visitor pass',
   'pass.now': 'Now',
   'pass.signedIn': 'Signed in',
@@ -64,146 +59,7 @@ export const en = {
   'pass.signedOutBody': 'Thanks for visiting. You can close this page.',
   'pass.keep': 'Keep this page, or scan the QR code again, to sign out when you leave.',
   'pass.invalid': 'This pass isn’t valid.',
-
   'notFound.title': 'Page not found',
-
-  'nav.onSite': 'On site',
-  'nav.log': 'Visit log',
-  'nav.qr': 'QR code',
-  'nav.signOut': 'Sign out',
-
-  'signup.title': 'Set up your site',
-  'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
-  'signup.company': 'Company name',
-  'signup.location': 'Site name',
-  'signup.locationHint': 'For example: Main plant, or the street name.',
-  'signup.timezone': 'Time zone',
-  'signup.industry': 'What kind of site is it?',
-  'signup.setup': 'How much should we set up for you?',
-  'signup.setup.lean': 'Just the essentials: screening, the core rules and a signed record',
-  'signup.setup.full': 'The full pack: everything it includes',
-  'signup.setup.hint': 'Either way, you can add, change or remove any question or agreement later.',
-  'signup.name': 'Your name',
-  'signup.email': 'Your work email',
-  'signup.submit': 'Create my site',
-  'signup.haveAccount': 'Already set up? Sign in',
-
-  'login.title': 'Sign in',
-  'login.intro': 'We’ll email you a link. No password needed.',
-  'login.email': 'Work email',
-  'login.submit': 'Email me a sign-in link',
-  'login.noAccount': 'New here? Set up your site',
-
-  'checkEmail.title': 'Check your email',
-  'checkEmail.body':
-    'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',
-
-  'auth.signingIn': 'Signing you in…',
-  'auth.invalid.title': 'This link has expired or was already used',
-  'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',
-  'auth.requestNew': 'Get a new link',
-
-  'onSite.title': 'On site now',
-  'onSite.count': '{n} on site',
-  'onSite.empty': 'Nobody is signed in right now.',
-  'onSite.since': 'Since {time}',
-  'onSite.print': 'Print list',
-  'onSite.signOut': 'Sign out',
-  'onSite.confirmSignOut': 'Sign out {name}?',
-  'onSite.updated': 'Updated {time}',
-
-  'log.title': 'Visit log',
-  'log.search': 'Search name, email or company',
-  'log.from': 'From date',
-  'log.empty': 'No visits match.',
-
-  'visit.back': 'Back to the log',
-  'visit.answers': 'Answers',
-  'visit.signatures': 'Signed agreements',
-  'visit.revision': 'Revision {n}',
-  'visit.signedIn': 'Signed in',
-  'visit.signedOut': 'Signed out',
-  'visit.status': 'Status',
-  'visit.host': 'Visiting',
-  'visit.contact': 'Contact',
-  'visit.typedOnly': 'Signed with typed name only',
-  'visit.wordingHash': 'Fingerprint of the exact wording signed',
-  'visit.noAnswer': 'No answer',
-  'visit.language.en': 'English',
-  'visit.language.es': 'Spanish',
-
-  'status.onSite': 'On site',
-  'status.self': 'Signed out by the visitor',
-  'status.host': 'Signed out by {name}',
-  'status.hostUnknown': 'Signed out by staff',
-  'status.replaced': 'Signed in again before signing out',
-  'status.auto': 'Closed automatically: actual departure time not recorded',
-
-  'qr.title': 'Your QR code',
-  'qr.body':
-    'Visitors open this link by scanning your QR code. A printable poster is coming soon; for now, share or test the link.',
-  'qr.copy': 'Copy link',
-  'qr.copied': 'Copied',
-  'qr.open': 'Open sign-in page',
-  'qr.unavailable':
-    'This QR code was created before links were kept. It still works; reprinting needs a new code.',
-  'nav.setup': 'Setup',
-  'setup.title': 'Setup',
-  'setup.types': 'Visitor types',
-  'setup.typesHint':
-    'What visitors choose when they scan your QR code. Each has its own questions and agreements.',
-  'setup.addType': 'Add a visitor type',
-  'setup.newTypeName': 'Name of the new visitor type',
-  'setup.inactive': 'Hidden',
-  'setup.counts': '{questions} questions · {agreements} agreements',
-  'setup.agreements': 'Agreements',
-  'setup.agreementsHint':
-    'Changing wording publishes a new revision. Signatures already given keep the exact words that were signed.',
-  'setup.addAgreement': 'New agreement',
-  'setup.revisionCount': 'Revision {n} · signed {count} times',
-  'setup.retired': 'Retired',
-  'setup.edit': 'Edit',
-  'setup.back': 'Back to setup',
-  'setup.save': 'Save changes',
-  'setup.saved': 'Saved',
-  'setup.saveFailed': 'Not saved: {reason}',
-  'setup.english': 'English',
-  'setup.spanish': 'Spanish (optional)',
-  'type.name': 'Name',
-  'type.active': 'Show this visitor type on the sign-in screen',
-  'type.questions': 'Questions',
-  'type.noQuestions': 'No questions. Visitors go straight to the agreements.',
-  'type.addQuestion': 'Add a question',
-  'type.agreements': 'Agreements to sign, in order',
-  'question.label': 'Question',
-  'question.kind': 'Kind of answer',
-  'question.kind.text': 'Short text',
-  'question.kind.yes_no': 'Yes or no',
-  'question.kind.choice': 'Pick one option',
-  'question.required': 'An answer is required',
-  'question.screening': 'Stop sign-in for one answer (screening)',
-  'question.allowed': 'Answer that lets them in',
-  'question.blockedMessage': 'Message shown when sign-in stops',
-  'question.options': 'Options',
-  'question.option': 'Option {n}',
-  'question.addOption': 'Add an option',
-  'question.condition': 'Ask this question',
-  'question.always': 'Always',
-  'question.onlyIf': 'Only if “{question}” is “{answer}”',
-  'question.moveUp': 'Move up',
-  'question.moveDown': 'Move down',
-  'question.remove': 'Remove',
-  'agreement.titleLabel': 'Title',
-  'agreement.wording': 'Wording',
-  'agreement.requireSignature': 'Visitors must sign this',
-  'agreement.publish': 'Publish as revision {n}',
-  'agreement.publishHint':
-    'New visitors will see the new wording. The {count} signatures already given keep the wording they signed.',
-  'agreement.create': 'Create agreement',
-  'agreement.retire': 'Retire this agreement',
-  'agreement.retireHint':
-    'A retired agreement is no longer offered to anyone. Existing signatures are kept.',
-  'agreement.restore': 'Bring this agreement back',
 } as const;
 
 export type MessageKey = keyof typeof en;

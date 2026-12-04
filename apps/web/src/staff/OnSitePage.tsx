@@ -6,14 +6,14 @@ import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { formatTime } from './format.ts';
 
 const REFRESH_MS = 30_000;
 
 export function OnSitePage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);

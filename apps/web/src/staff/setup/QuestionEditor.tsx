@@ -2,7 +2,7 @@
 // screening, and the condition under which it is asked.
 import type { LocalizedText, Question } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useI18n } from '../../i18n/i18n.tsx';
+import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup } from '../../ui/ui.tsx';
 import { Checkbox, LocalizedFields, SmallButton } from './fields.tsx';
 
@@ -58,7 +58,7 @@ export function QuestionEditor({
   isFirst: boolean;
   isLast: boolean;
 }) {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const yesNo = (v: string) => (v === 'yes' ? t('questions.yes') : t('questions.no'));
 
   // Conditions an earlier yes/no or choice question can provide.

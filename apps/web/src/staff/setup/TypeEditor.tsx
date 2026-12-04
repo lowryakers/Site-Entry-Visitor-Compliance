@@ -5,7 +5,7 @@ import { localize } from '@app/shared/locale';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api.ts';
-import { useI18n } from '../../i18n/i18n.tsx';
+import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { Checkbox, cleanText, LocalizedFields, SmallButton } from './fields.tsx';
 import { newQuestion, QuestionEditor } from './QuestionEditor.tsx';
@@ -32,7 +32,7 @@ const move = <T,>(list: T[], from: number, delta: -1 | 1): T[] => {
 };
 
 export function TypeEditor({ typeId }: { typeId: string }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const { content, setContent, failed } = useSiteContent();
   if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
   if (!content) return <p>{t('common.loading')}</p>;
@@ -53,7 +53,7 @@ function TypeForm({
   content: SiteContent;
   setContent: (c: SiteContent) => void;
 }) {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [draft, setDraft] = useState<EditableVisitorType>(initial);
   // One question open at a time keeps a long list scannable on a phone.
   const [open, setOpen] = useState<string | null>(null);

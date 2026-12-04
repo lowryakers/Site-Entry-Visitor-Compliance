@@ -1,7 +1,7 @@
 import type { VisitSummary } from '@app/shared';
-import type { useI18n } from '../i18n/i18n.tsx';
+import type { StaffTranslate } from '../i18n/staff.tsx';
 
-type T = ReturnType<typeof useI18n>['t'];
+type T = StaffTranslate;
 
 /** How a visit ended, in words. An automatic close never reads as a departure time. */
 export function visitStatus(

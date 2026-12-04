@@ -1,7 +1,7 @@
 // Inputs for text a site writes in English, and optionally in Spanish.
 import type { LocalizedText } from '@app/shared';
 import { useId } from 'react';
-import { useI18n } from '../../i18n/i18n.tsx';
+import { useStaffI18n } from '../../i18n/staff.tsx';
 
 const inputClass =
   'rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
@@ -23,7 +23,7 @@ export function LocalizedFields({
   multiline?: boolean;
   maxLength: number;
 }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const id = useId();
   const field = (lang: 'en' | 'es') => {
     const common = {

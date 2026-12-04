@@ -6,13 +6,13 @@ import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'r
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
 function CheckEmail({ email }: { email: string }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   return (
     <Screen title={t('checkEmail.title')}>
       <p className="text-lg">{t('checkEmail.body', { email })}</p>
@@ -32,7 +32,7 @@ function useSubmitError() {
 }
 
 export function SignUpPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
   const [form, setForm] = useState({
     organizationName: '',
@@ -183,7 +183,7 @@ export function SignUpPage() {
 }
 
 export function LoginPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [email, setEmail] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -244,7 +244,7 @@ export function LoginPage() {
  * them cannot use it up before the person clicks.
  */
 export function AuthPage({ token }: { token: string }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const [, navigate] = useLocation();
   const [failed, setFailed] = useState(false);
   const started = useRef(false);

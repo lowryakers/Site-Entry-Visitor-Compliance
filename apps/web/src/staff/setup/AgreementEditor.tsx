@@ -6,13 +6,13 @@ import { localize } from '@app/shared/locale';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../../api.ts';
-import { useI18n } from '../../i18n/i18n.tsx';
+import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { Checkbox, cleanText, LocalizedFields } from './fields.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
 
 export function AgreementEditor({ agreementId }: { agreementId: string | null }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const { content, setContent, failed } = useSiteContent();
   if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
   if (!content) return <p>{t('common.loading')}</p>;
@@ -29,7 +29,7 @@ function AgreementForm({
   existing: EditableAgreement | undefined;
   setContent: (c: SiteContent) => void;
 }) {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const [title, setTitle] = useState<LocalizedText>(existing?.title ?? { en: '' });
   const [body, setBody] = useState<LocalizedText>(existing?.body ?? { en: '' });
