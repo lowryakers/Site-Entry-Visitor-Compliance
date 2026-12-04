@@ -42,6 +42,12 @@ export function SignaturePad({
   };
   const fmt = (p: { x: number; y: number }) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
 
+  /** The pointer drawing the current stroke, if any. */
+  const stroke = useRef<number | null>(null);
+  const endStroke = (e: React.PointerEvent) => {
+    if (stroke.current === e.pointerId) stroke.current = null;
+  };
+
   const extend = (command: 'M' | 'L', p: { x: number; y: number }) => {
     const next = `${path.current}${path.current ? ' ' : ''}${command}${fmt(p)}`;
     path.current = next;
@@ -78,22 +84,31 @@ export function SignaturePad({
         aria-describedby={`${id}-hint`}
         viewBox={`0 0 ${W} ${H}`}
         className={`aspect-[3/1] w-full touch-none rounded-(--radius-control) border bg-surface ${invalid ? 'border-danger' : 'border-line'}`}
+        // The stroke in progress is tracked here, not by asking the browser about
+        // pointer capture: WebKit (every iPhone) answers that differently.
+        // Capture is still requested, so a stroke continues past the edge.
         onPointerDown={(e) => {
           const p = toBox(e);
-          if (!p) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
+          if (!p || stroke.current !== null) return;
+          e.preventDefault();
+          stroke.current = e.pointerId;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Capture is a refinement; drawing works without it.
+          }
           extend('M', p);
         }}
         onPointerMove={(e) => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          if (stroke.current !== e.pointerId) return;
           const p = toBox(e);
           const prev = last.current;
           if (!p || (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < MIN_STEP)) return;
           extend('L', p);
         }}
-        onPointerUp={(e) => {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }}
+        onPointerUp={endStroke}
+        onPointerCancel={endStroke}
+        onLostPointerCapture={endStroke}
       >
         <line x1="30" y1={H - 40} x2={W - 30} y2={H - 40} className="stroke-line" strokeWidth="2" />
         <path
