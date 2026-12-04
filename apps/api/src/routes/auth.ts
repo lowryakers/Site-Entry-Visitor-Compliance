@@ -1,6 +1,7 @@
 // Sign-up, sign-in links and sessions.
 import {
   ConsumeLinkRequest,
+  hasLeanSetup,
   LinkSent,
   LoginRequest,
   PackChoices,
@@ -34,7 +35,12 @@ export const authRoutes =
       '/api/packs',
       { config: { access: 'public' }, schema: { response: { 200: PackChoices } } },
       () =>
-        [...packs.values()].map((p) => ({ id: p.id, name: p.name, description: p.description })),
+        [...packs.values()].map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          hasLean: hasLeanSetup(p),
+        })),
     );
 
     app.post(

@@ -1,6 +1,7 @@
 # 0010 Price, trial, and failed screening answers
 
 **Decided:**
+
 - **Price:** $39 per location per month, or $390 per location per year (two
   months free). Everything is included; only text-message alerts and physical
   badges cost extra. One published price, no tiers.

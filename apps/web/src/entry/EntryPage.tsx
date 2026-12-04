@@ -3,6 +3,7 @@
 // agreement, and get a pass. One step per screen, in their language.
 import type { EntryAgreement, EntryConfig, EntryVisitorType, LocalizedText } from '@app/shared';
 import { localize } from '@app/shared/locale';
+import { shownQuestions } from '@app/shared/rules';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
@@ -190,7 +191,10 @@ function SignInFlow({
           company: person.company,
         },
         hostName: person.hostName,
-        answers,
+        // Only questions actually asked: an earlier answer may have hidden one.
+        answers: Object.fromEntries(
+          shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
+        ),
         signatures: vt.agreements
           .filter((a) => signed[a.revisionId])
           .map((a) => {
@@ -513,7 +517,9 @@ function QuestionsStep({
 
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
-    if (type.questions.some((q) => q.required && !answers[q.key]?.trim())) {
+    if (
+      shownQuestions(type.questions, answers).some((q) => q.required && !answers[q.key]?.trim())
+    ) {
       setShowErrors(true);
       return;
     }
@@ -537,7 +543,7 @@ function QuestionsStep({
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
       <form id="questions" onSubmit={submit} noValidate className="flex flex-col gap-6">
-        {type.questions.map((q) => {
+        {shownQuestions(type.questions, answers).map((q) => {
           const label = localize(q.label, language);
           switch (q.type) {
             case 'text':

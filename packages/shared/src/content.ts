@@ -22,8 +22,48 @@ export const Key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, 'lowercase letters
 // Built from one definition for both customer content (LocalizedText) and pack
 // content (BilingualText), so the two can never drift apart.
 
-function questionSchemas<T extends z.ZodType>(textSchema: T) {
-  const base = { key: Key, label: textSchema, required: z.boolean().default(true) };
+const ShowIf = z.strictObject({ question: Key, equals: Key });
+
+/** The parts of a question the list-level rules look at, whatever its text type. */
+interface QuestionView {
+  key: string;
+  type: 'text' | 'yes_no' | 'choice';
+  showIf?: { question: string; equals: string };
+  allowedAnswer?: unknown;
+  blockedMessage?: unknown;
+  options?: { value: string }[];
+}
+
+function checkQuestionList(qs: QuestionView[], issue: (message: string) => void): void {
+  if (new Set(qs.map((q) => q.key)).size !== qs.length) issue('question keys must be unique');
+  qs.forEach((q, index) => {
+    if ((q.allowedAnswer === undefined) !== (q.blockedMessage === undefined)) {
+      issue(`${q.key}: a screening question needs both allowedAnswer and blockedMessage`);
+    }
+    const condition = q.showIf;
+    if (!condition) return;
+    const earlier = qs.slice(0, index).find((e) => e.key === condition.question);
+    if (!earlier) {
+      issue(`${q.key}: showIf must refer to an earlier question`);
+      return;
+    }
+    const possible =
+      earlier.type === 'yes_no' ? ['yes', 'no'] : (earlier.options ?? []).map((o) => o.value);
+    if (!possible.includes(condition.equals)) {
+      issue(`${q.key}: showIf.equals is not a possible answer to ${earlier.key}`);
+    }
+  });
+}
+
+function questionSchemas<T extends z.ZodType, E extends z.ZodRawShape>(textSchema: T, extra: E) {
+  const base = {
+    key: Key,
+    label: textSchema,
+    required: z.boolean().default(true),
+    // Ask only when an earlier question was answered this way (see rules.ts).
+    showIf: ShowIf.optional(),
+    ...extra,
+  };
   const question = z.discriminatedUnion('type', [
     z.strictObject({
       ...base,
@@ -50,29 +90,23 @@ function questionSchemas<T extends z.ZodType>(textSchema: T) {
   const questions = z
     .array(question)
     .max(30)
-    .refine(
-      (qs) => new Set(qs.map((q) => q.key)).size === qs.length,
-      'question keys must be unique',
-    )
-    .refine(
-      (qs) =>
-        qs.every((q) => {
-          const screening = q as { allowedAnswer?: unknown; blockedMessage?: unknown };
-          return (
-            (screening.allowedAnswer === undefined) === (screening.blockedMessage === undefined)
-          );
-        }),
-      'a screening question needs both allowedAnswer and blockedMessage',
-    );
+    .superRefine((qs, ctx) => {
+      checkQuestionList(qs as unknown as QuestionView[], (message) => {
+        ctx.addIssue({ code: 'custom', message });
+      });
+    });
   return { question, questions };
 }
 
-const customer = questionSchemas(LocalizedText);
+const customer = questionSchemas(LocalizedText, {});
 export const Question = customer.question;
 export type Question = z.infer<typeof Question>;
 export const Questions = customer.questions;
 
-const packQuestions = questionSchemas(BilingualText).questions;
+// Pack questions can be marked essential: the lean setup keeps only those.
+const packQuestions = questionSchemas(BilingualText, {
+  essential: z.boolean().default(false),
+}).questions;
 
 // ── Industry packs ──────────────────────────────────────────────────────────
 // A pack is data. It sets up a new customer's visitor types, questions and
@@ -92,6 +126,8 @@ export const Pack = z
         z.strictObject({
           key: Key,
           requireSignature: z.boolean().default(true),
+          // Kept in the lean setup.
+          essential: z.boolean().default(false),
           title: BilingualText,
           body: BilingualText,
         }),
@@ -130,6 +166,45 @@ export const Pack = z
         if (!known.has(a))
           ctx.addIssue({ code: 'custom', message: `${t.key} uses unknown agreement ${a}` });
       }
+      // In the lean setup a question may only depend on a question that is also kept.
+      for (const q of t.questions) {
+        const dependsOn = q.showIf && t.questions.find((e) => e.key === q.showIf?.question);
+        if (q.essential && dependsOn && !dependsOn.essential) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `${t.key}.${q.key} is essential but depends on ${dependsOn.key}, which is not`,
+          });
+        }
+      }
     }
   });
 export type Pack = z.infer<typeof Pack>;
+
+export const SETUPS = ['lean', 'full'] as const;
+export const Setup = z.enum(SETUPS);
+export type Setup = z.infer<typeof Setup>;
+
+/** Whether a pack offers a lean setup: it marks at least one item essential. */
+export const hasLeanSetup = (pack: Pack): boolean =>
+  pack.agreements.some((a) => a.essential) ||
+  pack.visitorTypes.some((t) => t.questions.some((q) => q.essential));
+
+/**
+ * The content a new customer gets. Full: everything. Lean: only the essential
+ * questions and agreements, for sites that want the minimum their policy needs.
+ * Either way it becomes the customer's own content, which they can then change.
+ */
+export function packContent(pack: Pack, setup: Setup): Pack {
+  if (setup === 'full') return pack;
+  const agreements = pack.agreements.filter((a) => a.essential);
+  const kept = new Set(agreements.map((a) => a.key));
+  return {
+    ...pack,
+    agreements,
+    visitorTypes: pack.visitorTypes.map((t) => ({
+      ...t,
+      questions: t.questions.filter((q) => q.essential),
+      agreements: t.agreements.filter((a) => kept.has(a)),
+    })),
+  };
+}

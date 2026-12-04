@@ -3,7 +3,7 @@
 // Sign-in is by a link emailed to the user: no passwords to choose, forget or
 // reset. A link works once, for 15 minutes. Using it opens a session: a random
 // token in an HttpOnly cookie, stored only as a hash, valid for 30 days.
-import type { Language, Pack, SessionInfo } from '@app/shared';
+import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -63,6 +63,7 @@ export interface SignUp {
   locationName: string;
   timezone: string;
   packId: string;
+  setup: Setup;
   name: string;
   email: string;
   language: Language;
@@ -75,12 +76,15 @@ export async function signUp(
 ): Promise<void> {
   const pack = packs.get(input.packId);
   if (!pack) throw badRequest('Choose one of the industries offered');
+  if (input.setup === 'lean' && !hasLeanSetup(pack))
+    throw badRequest('This industry has no lean setup');
   if (!isTimeZone(input.timezone)) throw badRequest('Unknown time zone');
   await createCustomer(ctx.db, {
     organizationName: input.organizationName,
     locationName: input.locationName,
     timezone: input.timezone,
     pack,
+    setup: input.setup,
     owner: { name: input.name, email: input.email },
     then: async (tx, created) => {
       if (!created.ownerId) throw new Error('sign-up created no owner');
@@ -104,7 +108,7 @@ export async function signUp(
           actor_type: 'user',
           actor_id: created.ownerId,
           action: 'organization.created',
-          data: JSON.stringify({ pack: pack.id, packVersion: pack.version }),
+          data: JSON.stringify({ pack: pack.id, packVersion: pack.version, setup: input.setup }),
         })
         .execute();
     },

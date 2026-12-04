@@ -39,6 +39,7 @@ export function SignUpPage() {
     locationName: '',
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     packId: '',
+    setup: '',
     name: '',
     email: '',
   });
@@ -55,11 +56,14 @@ export function SignUpPage() {
     setForm({ ...form, [key]: value });
   };
   const required = (v: string) => (showErrors && !v.trim() ? t('common.required') : undefined);
+  // Lean is offered only for an industry pack that defines its essentials.
+  const offersLean = packs?.find((p) => p.id === form.packId)?.hasLean === true;
   const errors = {
     organizationName: required(form.organizationName),
     locationName: required(form.locationName),
     timezone: required(form.timezone),
     packId: required(form.packId),
+    setup: required(form.setup),
     name: required(form.name),
     email: showErrors && !looksLikeEmail(form.email) ? t('details.emailInvalid') : undefined,
   };
@@ -72,12 +76,17 @@ export function SignUpPage() {
       form.locationName.trim() &&
       form.timezone.trim() &&
       form.packId &&
+      (form.setup || !offersLean) &&
       form.name.trim();
     if (!complete || !looksLikeEmail(form.email)) return;
     setBusy(true);
     setError(null);
     try {
-      await api.signUp({ ...form, language });
+      await api.signUp({
+        ...form,
+        setup: offersLean && form.setup === 'lean' ? 'lean' : 'full',
+        language,
+      });
       setSentTo(form.email.trim());
     } catch (err) {
       fail(err);
@@ -135,6 +144,21 @@ export function SignUpPage() {
             error={errors.packId}
             options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
           />
+        )}
+        {offersLean && (
+          <div className="flex flex-col gap-2">
+            <ChoiceGroup
+              legend={t('signup.setup')}
+              value={form.setup}
+              onChange={set('setup')}
+              error={errors.setup}
+              options={[
+                { value: 'lean', label: t('signup.setup.lean') },
+                { value: 'full', label: t('signup.setup.full') },
+              ]}
+            />
+            <p className="text-sm text-ink-muted">{t('signup.setup.hint')}</p>
+          </div>
         )}
         <TextField
           label={t('signup.name')}

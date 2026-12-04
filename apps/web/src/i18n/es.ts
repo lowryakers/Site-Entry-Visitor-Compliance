@@ -80,6 +80,11 @@ export const es: Messages = {
   'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
   'signup.timezone': 'Zona horaria',
   'signup.industry': '¿Qué tipo de sitio es?',
+  'signup.setup': '¿Cuánto quiere que configuremos?',
+  'signup.setup.lean': 'Solo lo esencial: revisión, las reglas básicas y un registro firmado',
+  'signup.setup.full': 'El paquete completo: todo lo que incluye',
+  'signup.setup.hint':
+    'En cualquier caso, después puede agregar, cambiar o quitar cualquier pregunta o acuerdo.',
   'signup.name': 'Su nombre',
   'signup.email': 'Su correo de trabajo',
   'signup.submit': 'Crear mi sitio',

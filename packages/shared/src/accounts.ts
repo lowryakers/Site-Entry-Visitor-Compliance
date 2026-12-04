@@ -1,11 +1,17 @@
 // Contracts for sign-up, emailed sign-in links and sessions.
 import { z } from 'zod';
-import { Key, Language, LocalizedText } from './content.ts';
+import { Key, Language, LocalizedText, Setup } from './content.ts';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
 /** An industry pack a new customer can choose. */
-export const PackChoice = z.object({ id: Key, name: LocalizedText, description: LocalizedText });
+export const PackChoice = z.object({
+  id: Key,
+  name: LocalizedText,
+  description: LocalizedText,
+  /** Offers a lean setup: just the essential questions and agreements. */
+  hasLean: z.boolean(),
+});
 export type PackChoice = z.infer<typeof PackChoice>;
 export const PackChoices = z.array(PackChoice);
 
@@ -14,6 +20,7 @@ export const SignUpRequest = z.strictObject({
   locationName: z.string().trim().min(1).max(200),
   timezone: z.string().trim().min(1).max(64),
   packId: Key,
+  setup: Setup,
   name: z.string().trim().min(1).max(120),
   email,
   language: Language,

@@ -29,6 +29,7 @@ export async function signUpAndSignIn(
       locationName: 'Plant 1',
       timezone: 'America/Denver',
       packId: 'starter',
+      setup: 'full',
       name: 'Sam Lee',
       email,
       language: 'en',

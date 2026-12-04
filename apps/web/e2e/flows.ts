@@ -2,6 +2,7 @@
 // answering a pack's question, drawing a signature.
 import { expect, type Page } from '@playwright/test';
 import { localize, type Language } from '@app/shared/locale';
+import { shownQuestions } from '@app/shared/rules';
 import type { Pack } from '@app/shared';
 import { CATALOG } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
@@ -19,20 +20,21 @@ export async function screenIsSound(page: Page) {
   await expectNoHorizontalScroll(page);
 }
 
-export async function answer(page: Page, q: PackQuestion, language: Language) {
+/** Answers one question the way the generated suites always do; returns the answer given. */
+export async function answer(page: Page, q: PackQuestion, language: Language): Promise<string> {
   const label = localize(q.label, language);
   const m = CATALOG[language];
   switch (q.type) {
     case 'text':
       await page.getByLabel(label).fill('Line 3');
-      return;
+      return 'Line 3';
     case 'yes_no': {
       const value = q.allowedAnswer ?? 'no';
       await page
         .getByRole('group', { name: label })
         .getByRole('radio', { name: value === 'yes' ? m['questions.yes'] : m['questions.no'] })
         .check();
-      return;
+      return value;
     }
     case 'choice': {
       const first = q.options[0];
@@ -41,7 +43,7 @@ export async function answer(page: Page, q: PackQuestion, language: Language) {
         .getByRole('group', { name: label })
         .getByRole('radio', { name: localize(first.label, language) })
         .check();
-      return;
+      return first.value;
     }
   }
 }
@@ -79,4 +81,17 @@ export async function drawSignature(page: Page, pointerType: 'touch' | 'mouse') 
   await pad.dispatchEvent('pointerup', { ...at(points[points.length - 1] ?? start), buttons: 0 });
   // Fail here, at the drawing, if the pad did not record a stroke.
   await expect(pad.locator('path')).toHaveAttribute('d', /L/);
+}
+
+/** Answers each question as it appears: a conditional one only once its condition is met. */
+export async function answerAll(
+  page: Page,
+  questions: readonly PackQuestion[],
+  language: Language,
+) {
+  const answers: Record<string, string> = {};
+  for (const q of questions) {
+    if (shownQuestions(questions, answers).includes(q))
+      answers[q.key] = await answer(page, q, language);
+  }
 }

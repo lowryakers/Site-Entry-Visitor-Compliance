@@ -14,6 +14,7 @@ import {
   type EntryConfig,
   type Language,
   type LocalizedText,
+  shownQuestions,
   type Question,
   type SignInData,
   type SignInResponse,
@@ -151,9 +152,17 @@ function checkAnswers(
   const unknown = Object.keys(answers).find((k) => !known.has(k));
   if (unknown) throw badRequest(`There is no question "${unknown}"`);
 
+  // Only the questions actually asked, given the answers (shared with the
+  // phone). An answer to a question that was not asked is refused, so the
+  // record never holds one.
+  const asked = shownQuestions(questions, answers);
+  const askedKeys = new Set(asked.map((q) => q.key));
+  const notAsked = Object.keys(answers).find((k) => !askedKeys.has(k) && answers[k]?.trim());
+  if (notAsked) throw badRequest(`The question "${notAsked}" was not asked`);
+
   const records: AnswerRecord[] = [];
   let blockedBy: Question | null = null;
-  for (const q of questions) {
+  for (const q of asked) {
     const given = answers[q.key]?.trim() ?? '';
     if (given === '') {
       if (q.required) throw badRequest(`Please answer: ${q.label.en}`);

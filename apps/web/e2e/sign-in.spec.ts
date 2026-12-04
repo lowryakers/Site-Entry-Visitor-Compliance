@@ -3,7 +3,7 @@
 // drawn signature, pass, sign-out. Every screen must pass axe and fit the phone.
 import { expect, test } from '@playwright/test';
 import { LANGUAGES, localize } from '@app/shared/locale';
-import { answer, drawSignature, screenIsSound, useLanguage } from './flows.ts';
+import { answer, answerAll, drawSignature, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
 import { trackPageErrors } from './support.ts';
 
@@ -35,7 +35,7 @@ for (const pack of PACKS) {
 
         if (type.questions.length) {
           await expect(page.getByRole('heading', { name: m['questions.title'] })).toBeVisible();
-          for (const q of type.questions) await answer(page, q, language);
+          await answerAll(page, type.questions, language);
           await screenIsSound(page);
           await page.getByRole('button', { name: m['common.continue'] }).click();
         }
@@ -107,11 +107,10 @@ test('a failed screening question stops entry with the site’s message', async 
 });
 
 test('scanning the QR code again leads back to the pass, to sign out', async ({ page }) => {
+  // The shared answers always pass screening, so any visitor type will do.
   const pack = PACKS[0];
-  const type = pack?.visitorTypes.find((t) =>
-    t.questions.every((q) => q.type !== 'yes_no' || !q.allowedAnswer),
-  );
-  if (!pack || !type) throw new Error('no suitable visitor type');
+  const type = pack?.visitorTypes[0];
+  if (!pack || !type) throw new Error('no visitor type');
   const m = CATALOG.en;
   await useLanguage(page, 'en');
   await page.goto(entryUrl(pack.id));
@@ -120,7 +119,7 @@ test('scanning the QR code again leads back to the pass, to sign out', async ({ 
   await page.getByLabel(m['details.lastName']).fill('Chan');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   if (type.questions.length) {
-    for (const q of type.questions) await answer(page, q, 'en');
+    await answerAll(page, type.questions, 'en');
     await page.getByRole('button', { name: m['common.continue'] }).click();
   }
   for (let signed = 0; signed < type.agreements.length; signed++) {
@@ -142,5 +141,34 @@ test('a QR code that is not active says so, and nothing else', async ({ page }) 
   await expect(
     page.getByRole('heading', { name: CATALOG.es['entry.notFound.title'] }),
   ).toBeVisible();
+  await screenIsSound(page);
+});
+
+test('a question appears only when an earlier answer calls for it', async ({ page }) => {
+  const pack = PACKS.find((p) => p.visitorTypes.some((t) => t.questions.some((q) => q.showIf)));
+  test.skip(!pack, 'no pack has a conditional question');
+  if (!pack) return;
+  const type = pack.visitorTypes.find((t) => t.questions.some((q) => q.showIf));
+  const conditional = type?.questions.find((q) => q.showIf);
+  const trigger = type?.questions.find((q) => q.key === conditional?.showIf?.question);
+  if (!type || !conditional?.showIf || trigger?.type !== 'yes_no')
+    throw new Error('unsupported condition');
+  const m = CATALOG.en;
+
+  await useLanguage(page, 'en');
+  await page.goto(entryUrl(pack.id));
+  await page.getByRole('button', { name: type.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Kai');
+  await page.getByLabel(m['details.lastName']).fill('Moana');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+
+  const triggerGroup = page.getByRole('group', { name: trigger.label.en });
+  const conditionalLabel = page.getByText(conditional.label.en);
+  const other = conditional.showIf.equals === 'yes' ? m['questions.no'] : m['questions.yes'];
+  const match = conditional.showIf.equals === 'yes' ? m['questions.yes'] : m['questions.no'];
+  await triggerGroup.getByRole('radio', { name: other }).check();
+  await expect(conditionalLabel).toBeHidden();
+  await triggerGroup.getByRole('radio', { name: match }).check();
+  await expect(conditionalLabel).toBeVisible();
   await screenIsSound(page);
 });

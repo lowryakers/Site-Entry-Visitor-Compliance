@@ -32,7 +32,8 @@ export async function applyPack(tx: TenantTx, orgId: string, pack: Pack): Promis
         org_id: orgId,
         key: t.key,
         name: JSON.stringify(t.name),
-        questions: JSON.stringify(t.questions),
+        // `essential` belongs to the pack, not to the customer's content.
+        questions: JSON.stringify(t.questions.map(({ essential, ...question }) => question)),
         sort_order: index,
       })
       .returning('id')
