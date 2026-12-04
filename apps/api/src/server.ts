@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
@@ -9,7 +10,12 @@ import type { Database } from './db/database.ts';
 import { applyRouteAccess, type Authenticators, type RouteAccess } from './http/access.ts';
 import { entryAuthenticator } from './http/entry-auth.ts';
 import { registerErrorHandling } from './http/errors.ts';
+import { requireSameOrigin } from './http/same-origin.ts';
+import { userAuthenticator } from './http/user-auth.ts';
+import { loadPacks } from './packs/catalog.ts';
+import { authRoutes } from './routes/auth.ts';
 import { entryRoutes } from './routes/entry.ts';
+import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 
@@ -36,12 +42,27 @@ export interface ServerDeps {
   trustProxy?: boolean;
   /** The built web app to serve. Defaults to apps/web/dist. */
   webRoot?: string;
+  /** The address people use. Links in emails point here; change requests must come from it. */
+  publicUrl?: string;
+  /** Offer draft industry packs at sign-up (development, staging, tests). */
+  allowDraftPacks?: boolean;
+  /** Called after a request has queued email, so it can be sent straight away. */
+  onEmailQueued?: () => void;
 }
 
+export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
+
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
+  const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
     entry: entryAuthenticator(deps.db),
+    user: userAuthenticator(deps.db),
   };
+  const offeredPacks = new Map(
+    [...loadPacks()].filter(
+      ([, pack]) => pack.status === 'reviewed' || deps.allowDraftPacks === true,
+    ),
+  );
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     logger: {
@@ -66,12 +87,21 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
+  requireSameOrigin(app, publicUrl);
+  await app.register(cookie);
   // Limits are opt-in per route (config.rateLimit); in-memory, per instance.
   // Running more than one instance needs a shared store (see docs/architecture.md).
   await app.register(rateLimit, { global: false });
 
   await app.register(healthRoutes(deps.db));
   await app.register(entryRoutes(deps.db));
+  await app.register(
+    authRoutes(
+      { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },
+      offeredPacks,
+    ),
+  );
+  await app.register(staffRoutes(deps.db, publicUrl));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
 
   await app.ready();

@@ -31,6 +31,10 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   people: 'org_id',
   visits: 'org_id',
   signatures: 'org_id',
+  users: 'org_id',
+  login_tokens: 'org_id',
+  sessions: 'org_id',
+  outbound_emails: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -116,6 +120,22 @@ async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('users')
+    .values({
+      org_id: orgId,
+      email: `${randomUUID().slice(0, 8)}@example.com`,
+      name: 'Sam Lee',
+      role: 'admin',
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+const inAnHour = () => new Date(Date.now() + 3_600_000);
+
 export const FACTORIES: Record<TenantTable, Factory> = {
   // The org row already exists for the scoped org; a second one is inserted only
   // in the cross-tenant case, where it must be refused.
@@ -145,6 +165,37 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute(),
   people: makePerson,
+  users: makeUser,
+  login_tokens: async (tx, orgId) =>
+    tx
+      .insertInto('login_tokens')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        token_hash: hex64(),
+        expires_at: inAnHour(),
+      })
+      .execute(),
+  sessions: async (tx, orgId) =>
+    tx
+      .insertInto('sessions')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        token_hash: hex64(),
+        expires_at: inAnHour(),
+      })
+      .execute(),
+  outbound_emails: (tx, orgId) =>
+    tx
+      .insertInto('outbound_emails')
+      .values({
+        org_id: orgId,
+        to_address: 'sam@example.com',
+        template: 'login_link',
+        language: 'en',
+      })
+      .execute(),
   visits: makeVisit,
   signatures: async (tx, orgId) =>
     tx

@@ -1,10 +1,11 @@
-// Creating a customer: organization, first location, a QR entry point, and the
-// content of their chosen industry pack. Sign-up (M2) calls this; so do the
-// development seed and the tests, so all three set up a customer the same way.
+// Creating a customer: organization, first location, a QR entry point, the
+// content of their chosen industry pack, and (at sign-up) its first user.
+// Sign-up, the development seed and the tests all call this, so all three set
+// up a customer the same way.
 import { randomUUID } from 'node:crypto';
 import type { Pack } from '@app/shared';
 import type { Database } from '../db/database.ts';
-import { withTenant } from '../db/tenant.ts';
+import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { applyPack } from '../packs/apply.ts';
 import { hashToken, newToken } from './tokens.ts';
 
@@ -15,12 +16,17 @@ export interface NewCustomer {
   pack: Pack;
   /** Fixed entry token, for the development seed only. Otherwise one is generated. */
   entryToken?: string;
+  /** The first user, an owner. Created in the same transaction as the customer. */
+  owner?: { name: string; email: string };
+  /** Runs inside the same transaction, after everything is created (sign-up queues its email here). */
+  then?: (tx: TenantTx, created: CreatedCustomer) => Promise<void>;
 }
 
 export interface CreatedCustomer {
   orgId: string;
   locationId: string;
   entryToken: string;
+  ownerId: string | null;
 }
 
 export function isTimeZone(zone: string): boolean {
@@ -53,10 +59,25 @@ export async function createCustomer(db: Database, input: NewCustomer): Promise<
         location_id: location.id,
         kind: 'qr',
         label: 'Main entrance',
+        token: entryToken,
         token_hash: hashToken(entryToken),
       })
       .execute();
     await applyPack(tx, orgId, input.pack);
-    return { orgId, locationId: location.id, entryToken };
+    const owner = input.owner
+      ? await tx
+          .insertInto('users')
+          .values({
+            org_id: orgId,
+            email: input.owner.email,
+            name: input.owner.name,
+            role: 'owner',
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      : null;
+    const created = { orgId, locationId: location.id, entryToken, ownerId: owner?.id ?? null };
+    if (input.then) await input.then(tx, created);
+    return created;
   });
 }

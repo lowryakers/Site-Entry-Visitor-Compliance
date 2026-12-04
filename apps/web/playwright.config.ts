@@ -37,6 +37,8 @@ export default defineConfig({
       env: {
         PORT: String(API_PORT),
         LOG_LEVEL: 'warn',
+        PUBLIC_URL: `http://localhost:${WEB_PORT}`,
+        ALLOW_DRAFT_PACKS: 'true',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

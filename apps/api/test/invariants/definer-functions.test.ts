@@ -10,7 +10,15 @@ import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase } from '../support/db.ts';
 
 // Adding a function here lets it read across customers. It changes in review, on purpose.
-const REVIEWED = ['app.resolve_entry_point(p_token_hash text)'];
+const REVIEWED = [
+  'app.claim_outbound_emails(p_limit integer)',
+  'app.close_stale_visits()',
+  'app.find_login_accounts(p_email text)',
+  'app.finish_outbound_email(p_id uuid, p_error text)',
+  'app.resolve_entry_point(p_token_hash text)',
+  'app.resolve_login_token(p_token_hash text)',
+  'app.resolve_session(p_token_hash text)',
+];
 
 let db: Database;
 let owner: pg.Client;

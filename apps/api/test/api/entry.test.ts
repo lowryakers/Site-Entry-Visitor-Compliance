@@ -17,6 +17,7 @@ import { loadPacks } from '../../src/packs/catalog.ts';
 import { buildServer } from '../../src/server.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { first, typeByKey, validSignIn } from '../support/sign-in.ts';
+import { fromOurSite } from '../support/http.ts';
 
 const packs = loadPacks();
 const starter = packs.get('starter') as Pack;
@@ -58,6 +59,7 @@ async function config(c: CreatedCustomer) {
 const signIn = (c: CreatedCustomer, body: unknown, remoteAddress = nextIp()) =>
   app.inject({
     method: 'POST',
+    headers: fromOurSite,
     url: `/api/entry/${c.entryToken}/visits`,
     payload: body as object,
     remoteAddress,
@@ -322,11 +324,11 @@ describe('the phone pass', () => {
     ).toBeNull();
 
     const out = VisitPass.parse(
-      (await app.inject({ method: 'POST', url: `${url}/sign-out` })).json(),
+      (await app.inject({ method: 'POST', headers: fromOurSite, url: `${url}/sign-out` })).json(),
     );
     expect(out.signedOutAt).not.toBeNull();
     const again = VisitPass.parse(
-      (await app.inject({ method: 'POST', url: `${url}/sign-out` })).json(),
+      (await app.inject({ method: 'POST', headers: fromOurSite, url: `${url}/sign-out` })).json(),
     );
     expect(again.signedOutAt).toBe(out.signedOutAt);
 
