@@ -1,6 +1,9 @@
 // The web app's only door to the API. Shapes come from @app/shared as types;
 // the API validates everything it receives.
 import type {
+  AgreementCreate,
+  AgreementRevisionCreate,
+  AgreementSettings,
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
@@ -11,9 +14,12 @@ import type {
   SignInRequest,
   SignInResponse,
   SignUpRequest,
+  SiteContent,
   VisitDetail,
   VisitLogQuery,
   VisitPass,
+  VisitorTypeCreate,
+  VisitorTypeUpdate,
   VisitSummary,
 } from '@app/shared';
 
@@ -30,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -82,4 +88,16 @@ export const api = {
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
+
+  content: () => call<SiteContent>('GET', '/api/staff/content'),
+  createVisitorType: (input: VisitorTypeCreate) =>
+    call<SiteContent>('POST', '/api/staff/visitor-types', input),
+  updateVisitorType: (id: string, input: VisitorTypeUpdate) =>
+    call<SiteContent>('PUT', `/api/staff/visitor-types/${encodeURIComponent(id)}`, input),
+  createAgreement: (input: AgreementCreate) =>
+    call<SiteContent>('POST', '/api/staff/agreements', input),
+  reviseAgreement: (id: string, input: AgreementRevisionCreate) =>
+    call<SiteContent>('POST', `/api/staff/agreements/${encodeURIComponent(id)}/revisions`, input),
+  agreementSettings: (id: string, input: AgreementSettings) =>
+    call<SiteContent>('PUT', `/api/staff/agreements/${encodeURIComponent(id)}`, input),
 };

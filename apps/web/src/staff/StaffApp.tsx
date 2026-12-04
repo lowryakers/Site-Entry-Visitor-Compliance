@@ -7,6 +7,9 @@ import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
+import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { SetupPage } from './setup/SetupPage.tsx';
+import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
@@ -38,6 +41,9 @@ export default function StaffApp() {
 
   if (!session) return <Screen title={t('common.loading')} />;
 
+  // Changing questions and agreements is for owners and admins (the API enforces it too).
+  const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
+
   const signOut = async () => {
     await api.logout().catch(() => undefined);
     navigate('~/login', { replace: true });
@@ -65,6 +71,7 @@ export default function StaffApp() {
         <NavLink href="/">{t('nav.onSite')}</NavLink>
         <NavLink href="/visits">{t('nav.log')}</NavLink>
         <NavLink href="/qr">{t('nav.qr')}</NavLink>
+        {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
       </nav>
       <main className="flex flex-1 flex-col gap-5 pt-2">
         <Switch>
@@ -78,6 +85,22 @@ export default function StaffApp() {
           <Route path="/qr">
             <QrPage />
           </Route>
+          {canEdit && (
+            <>
+              <Route path="/setup">
+                <SetupPage />
+              </Route>
+              <Route path="/setup/types/:typeId">
+                {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}
+              </Route>
+              <Route path="/setup/agreements/new">
+                <AgreementEditor agreementId={null} />
+              </Route>
+              <Route path="/setup/agreements/:agreementId">
+                {(p) => <AgreementEditor key={p.agreementId} agreementId={p.agreementId} />}
+              </Route>
+            </>
+          )}
         </Switch>
       </main>
     </div>

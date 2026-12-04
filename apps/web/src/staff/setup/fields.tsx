@@ -1,0 +1,105 @@
+// Inputs for text a site writes in English, and optionally in Spanish.
+import type { LocalizedText } from '@app/shared';
+import { useId } from 'react';
+import { useI18n } from '../../i18n/i18n.tsx';
+
+const inputClass =
+  'rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
+
+/** Empty Spanish is "no Spanish", never an empty string. */
+export const cleanText = (v: LocalizedText): LocalizedText =>
+  v.es?.trim() ? { en: v.en.trim(), es: v.es.trim() } : { en: v.en.trim() };
+
+export function LocalizedFields({
+  legend,
+  value,
+  onChange,
+  multiline = false,
+  maxLength,
+}: {
+  legend: string;
+  value: LocalizedText;
+  onChange: (v: LocalizedText) => void;
+  multiline?: boolean;
+  maxLength: number;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const field = (lang: 'en' | 'es') => {
+    const common = {
+      id: `${id}-${lang}`,
+      lang,
+      value: (lang === 'en' ? value.en : value.es) ?? '',
+      maxLength,
+      onChange: (e: { target: { value: string } }) => {
+        onChange({ ...value, [lang]: e.target.value });
+      },
+    };
+    return multiline ? (
+      <textarea {...common} rows={8} className={`${inputClass} py-2 leading-relaxed`} />
+    ) : (
+      <input {...common} className={`${inputClass} min-h-(--spacing-touch)`} />
+    );
+  };
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="pb-1 text-base font-medium">{legend}</legend>
+      <label htmlFor={`${id}-en`} className="text-sm text-ink-muted">
+        {t('setup.english')}
+      </label>
+      {field('en')}
+      <label htmlFor={`${id}-es`} className="text-sm text-ink-muted">
+        {t('setup.spanish')}
+      </label>
+      {field('es')}
+    </fieldset>
+  );
+}
+
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-(--spacing-touch) items-center gap-3 text-base">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          onChange(e.target.checked);
+        }}
+        className="size-5 shrink-0 accent-(--color-accent)"
+      />
+      {label}
+    </label>
+  );
+}
+
+export function SmallButton({
+  children,
+  onClick,
+  disabled,
+  label,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="min-h-(--spacing-touch) min-w-(--spacing-touch) rounded-(--radius-control) border border-line px-3 text-sm font-medium hover:bg-surface disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
