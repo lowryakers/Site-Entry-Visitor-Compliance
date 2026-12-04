@@ -62,6 +62,8 @@ async function drawSignature(page: Page) {
     await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 5 });
   }
   await page.mouse.up();
+  // Fail here, at the drawing, if the pad did not record a stroke.
+  await expect(pad.locator('path')).toHaveAttribute('d', /L/);
 }
 
 let visitor = 0;
