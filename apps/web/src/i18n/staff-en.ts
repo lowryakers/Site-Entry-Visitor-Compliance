@@ -146,6 +146,37 @@ export const staffEn = {
   'poster.otherLanguage':
     'Abra la cámara de su teléfono, apunte al código y siga los pasos. No necesita ninguna aplicación.',
   'poster.orVisit': 'Or open:',
+  'nav.billing': 'Billing',
+  'billing.title': 'Billing',
+  'billing.qrOff': 'Your QR code is not live yet: visitors can’t sign in until your trial starts.',
+  'billing.qrOffAction': 'Start your free trial',
+  'billing.ownerOnly': 'Ask your site’s owner or an admin to start the trial.',
+  'billing.trialHint':
+    'Your QR code goes live as soon as your {days}-day free trial starts. Add a card now: nothing is charged until the trial ends, and you can cancel any time before.',
+  'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
+  'billing.monthly': '${price} per location per month',
+  'billing.yearly': '${price} per location per year (two months free)',
+  'billing.startMonthly': 'Start trial, pay monthly',
+  'billing.startYearly': 'Start trial, pay yearly',
+  'billing.subscribeMonthly': 'Subscribe monthly',
+  'billing.subscribeYearly': 'Subscribe yearly',
+  'billing.included':
+    'Everything is included: sign-in, agreements, documents, alerts by email and chat, exports. Only text-message alerts and physical badges cost extra.',
+  'billing.status.trialing': 'Free trial until {date}',
+  'billing.status.active': 'Active',
+  'billing.status.past_due':
+    'Payment failed. Stripe is retrying; update your card to avoid interruption. Sign-in keeps working meanwhile.',
+  'billing.status.canceled': 'Canceled. QR sign-in is off.',
+  'billing.status.unpaid': 'Unpaid. QR sign-in is off.',
+  'billing.status.incomplete': 'Waiting for the first payment.',
+  'billing.status.incomplete_expired': 'The first payment did not go through.',
+  'billing.status.paused': 'Paused. QR sign-in is off.',
+  'billing.plan.monthly': 'Monthly plan',
+  'billing.plan.yearly': 'Yearly plan',
+  'billing.renews': 'Renews {date}',
+  'billing.ends': 'Ends {date}',
+  'billing.manage': 'Manage card, plan or cancellation',
+  'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

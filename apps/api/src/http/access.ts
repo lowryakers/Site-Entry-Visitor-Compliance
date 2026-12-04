@@ -29,6 +29,11 @@ declare module 'fastify' {
     file?: true;
     /** For 'user' routes: only these roles may call it. */
     roles?: readonly UserRole[];
+    /**
+     * A webhook proven by its signature instead of by coming from our site:
+     * exempt from the same-origin rule. Reviewed in routes.test.ts.
+     */
+    signedWebhook?: true;
   }
 }
 

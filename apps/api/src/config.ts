@@ -35,7 +35,26 @@ export const ServerConfig = z
     EMAIL_FROM: z.string().min(1).optional(),
     /** Offer draft industry packs at sign-up. Development and staging only. */
     ALLOW_DRAFT_PACKS: flag,
+    /** 'none' (QR codes always live) or 'stripe'. */
+    BILLING_PROVIDER: z.enum(['none', 'stripe']).default('none'),
+    STRIPE_SECRET_KEY: z.string().min(1).optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+    STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
+    STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
   })
+  .refine(
+    (c) =>
+      c.BILLING_PROVIDER !== 'stripe' ||
+      (c.STRIPE_SECRET_KEY &&
+        c.STRIPE_WEBHOOK_SECRET &&
+        c.STRIPE_PRICE_MONTHLY &&
+        c.STRIPE_PRICE_YEARLY),
+    {
+      error:
+        'BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY',
+      path: ['BILLING_PROVIDER'],
+    },
+  )
   .refine((c) => c.EMAIL_TRANSPORT !== 'postmark' || (c.POSTMARK_SERVER_TOKEN && c.EMAIL_FROM), {
     error: 'EMAIL_TRANSPORT=postmark needs POSTMARK_SERVER_TOKEN and EMAIL_FROM',
     path: ['EMAIL_TRANSPORT'],

@@ -148,4 +148,37 @@ export const staffEs: StaffMessages = {
   'poster.otherLanguage':
     'Open your phone’s camera, point it at the code, and follow the steps. No app needed.',
   'poster.orVisit': 'O abra:',
+  'nav.billing': 'Facturación',
+  'billing.title': 'Facturación',
+  'billing.qrOff':
+    'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
+  'billing.qrOffAction': 'Empezar la prueba gratuita',
+  'billing.ownerOnly': 'Pida al propietario o a un administrador del sitio que empiece la prueba.',
+  'billing.trialHint':
+    'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
+  'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
+  'billing.monthly': '${price} por ubicación al mes',
+  'billing.yearly': '${price} por ubicación al año (dos meses gratis)',
+  'billing.startMonthly': 'Empezar prueba, pago mensual',
+  'billing.startYearly': 'Empezar prueba, pago anual',
+  'billing.subscribeMonthly': 'Suscribirse mensualmente',
+  'billing.subscribeYearly': 'Suscribirse anualmente',
+  'billing.included':
+    'Todo está incluido: registro, acuerdos, documentos, alertas por correo y chat, exportaciones. Solo las alertas por mensaje de texto y los gafetes físicos tienen costo adicional.',
+  'billing.status.trialing': 'Prueba gratuita hasta el {date}',
+  'billing.status.active': 'Activa',
+  'billing.status.past_due':
+    'El pago falló. Stripe lo está reintentando; actualice su tarjeta para evitar una interrupción. El registro sigue funcionando mientras tanto.',
+  'billing.status.canceled': 'Cancelada. El registro por QR está desactivado.',
+  'billing.status.unpaid': 'Sin pagar. El registro por QR está desactivado.',
+  'billing.status.incomplete': 'Esperando el primer pago.',
+  'billing.status.incomplete_expired': 'El primer pago no se completó.',
+  'billing.status.paused': 'En pausa. El registro por QR está desactivado.',
+  'billing.plan.monthly': 'Plan mensual',
+  'billing.plan.yearly': 'Plan anual',
+  'billing.renews': 'Se renueva el {date}',
+  'billing.ends': 'Termina el {date}',
+  'billing.manage': 'Administrar tarjeta, plan o cancelación',
+  'billing.started':
+    'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',
 };

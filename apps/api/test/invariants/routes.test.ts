@@ -20,6 +20,7 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/packs',
     'POST /api/auth/consume',
     'POST /api/auth/login',
+    'POST /api/billing/webhook',
     'POST /api/signup',
   ],
   entry: [
@@ -74,9 +75,23 @@ describe('the server', () => {
       /Id$/.test(name) ? '00000000-0000-4000-8000-000000000000' : 'AAAAAAAAAAAAAAAAAAAAAAAA',
     );
 
+  // The only routes that may skip the same-origin rule: webhooks that prove
+  // themselves by signature. Adding one changes in review, on purpose.
+  const SIGNED_WEBHOOKS = ['POST /api/billing/webhook'];
+
+  it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const exempt = app.routeTable.filter((r) => r.signedWebhook);
+    expect(exempt.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...SIGNED_WEBHOOKS].sort());
+    expect(exempt.every((r) => r.access === 'public' && r.rateLimited)).toBe(true);
+    await app.close();
+  });
+
   it('refuses every change request that does not come from our own site', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });
-    const changing = app.routeTable.filter((r) => !['GET', 'HEAD', 'OPTIONS'].includes(r.method));
+    const changing = app.routeTable.filter(
+      (r) => !['GET', 'HEAD', 'OPTIONS'].includes(r.method) && !r.signedWebhook,
+    );
     expect(changing.length).toBeGreaterThan(0);
     for (const r of changing) {
       for (const headers of [{}, { origin: 'https://attacker.example' }]) {

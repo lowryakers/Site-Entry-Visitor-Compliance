@@ -36,6 +36,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   sessions: 'org_id',
   outbound_emails: 'org_id',
   org_logos: 'org_id',
+  subscriptions: 'org_id',
+  billing_events: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -218,6 +220,26 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         content_type: 'image/png',
         data: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
         sha256: hex64(),
+      })
+      .execute(),
+  subscriptions: (tx, orgId) =>
+    tx
+      .insertInto('subscriptions')
+      .values({
+        org_id: orgId,
+        stripe_customer_id: `cus_${randomUUID().slice(0, 8)}`,
+        stripe_subscription_id: `sub_${randomUUID().slice(0, 8)}`,
+        status: 'trialing',
+        last_event_at: new Date(),
+      })
+      .execute(),
+  billing_events: (tx, orgId) =>
+    tx
+      .insertInto('billing_events')
+      .values({
+        org_id: orgId,
+        stripe_event_id: `evt_${randomUUID()}`,
+        type: 'customer.subscription.created',
       })
       .execute(),
 };

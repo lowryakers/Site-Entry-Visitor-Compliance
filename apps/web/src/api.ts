@@ -4,13 +4,16 @@ import type {
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
+  BillingState,
   Branding,
+  CheckoutRequest,
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
   ErrorResponse,
   LoginRequest,
   PackChoice,
+  RedirectTo,
   SessionInfo,
   SignInRequest,
   SignInResponse,
@@ -112,6 +115,10 @@ export const api = {
   reviseAgreement: (id: string, input: AgreementRevisionCreate) =>
     call<SiteContent>('POST', `/api/staff/agreements/${encodeURIComponent(id)}/revisions`, input),
   branding: () => call<Branding>('GET', '/api/staff/branding'),
+  billing: () => call<BillingState>('GET', '/api/billing'),
+  checkout: (request: CheckoutRequest) =>
+    call<RedirectTo>('POST', '/api/billing/checkout', request),
+  billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   agreementSettings: (id: string, input: AgreementSettings) =>

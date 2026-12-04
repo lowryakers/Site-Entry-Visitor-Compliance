@@ -6,7 +6,10 @@ import type { FastifyRequest } from 'fastify';
 import type { Database } from '../db/database.ts';
 import { hashToken } from '../domain/tokens.ts';
 import type { Authenticator } from './access.ts';
-import { notFound } from './http-error.ts';
+import type { SubscriptionStatus } from '@app/shared';
+import { isLive } from '../billing/billing.ts';
+import { withTenant } from '../db/tenant.ts';
+import { HttpError, notFound } from './http-error.ts';
 
 export interface EntryContext {
   orgId: string;
@@ -22,7 +25,11 @@ declare module 'fastify' {
 
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 
-export function entryAuthenticator(db: Database): Authenticator {
+/**
+ * @param billingEnabled where billing is on, a site's QR codes work only while
+ * its subscription is live (trialing, active, or past due while Stripe retries).
+ */
+export function entryAuthenticator(db: Database, billingEnabled: boolean): Authenticator {
   return async (request) => {
     const token = (request.params as { entryToken?: unknown }).entryToken;
     if (typeof token !== 'string' || !TOKEN.test(token)) throw notFound();
@@ -30,6 +37,14 @@ export function entryAuthenticator(db: Database): Authenticator {
       SELECT * FROM app.resolve_entry_point(${hashToken(token)})`.execute(db);
     const row = rows[0];
     if (!row) throw notFound();
+    if (billingEnabled) {
+      const sub = await withTenant(db, row.org_id, (tx) =>
+        tx.selectFrom('subscriptions').select('status').executeTakeFirst(),
+      );
+      if (!isLive((sub?.status ?? null) as SubscriptionStatus | null)) {
+        throw new HttpError(403, 'site_inactive', 'Sign-in is not active for this site right now.');
+      }
+    }
     request.entry = {
       orgId: row.org_id,
       locationId: row.location_id,
