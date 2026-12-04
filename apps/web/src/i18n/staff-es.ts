@@ -9,6 +9,7 @@ export const staffEs: StaffMessages = {
   'signup.intro': 'Toma unos minutos. Le enviaremos un enlace por correo para confirmar.',
   'signup.company': 'Nombre de la empresa',
   'signup.location': 'Nombre del sitio',
+  'signup.defaultLocation': 'Sitio principal',
   'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
   'signup.timezone': 'Zona horaria',
   'signup.industry': '¿Qué tipo de sitio es?',
@@ -181,4 +182,13 @@ export const staffEs: StaffMessages = {
   'billing.manage': 'Administrar tarjeta, plan o cancelación',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',
+  'start.title': 'Su sitio está listo',
+  'start.intro': 'Unos pasos y los visitantes podrán registrarse.',
+  'start.poster': 'Imprima su cartel con el código QR y colóquelo en la entrada.',
+  'start.posterAction': 'Imprimir cartel',
+  'start.trial': 'Empiece su prueba gratuita de {days} días para que su código QR funcione.',
+  'start.trialAction': 'Empezar prueba gratuita',
+  'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
+  'start.test':
+    'Pruébelo: escanee el cartel con su teléfono y regístrese como visitante. Aparecerá en esta pantalla.',
 };

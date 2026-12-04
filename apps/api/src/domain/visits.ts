@@ -107,8 +107,10 @@ export async function loadEntryConfig(
   const site = await tx
     .selectFrom('locations as l')
     .innerJoin('organizations as o', 'o.id', 'l.org_id')
+    .innerJoin('entry_points as e', 'e.location_id', 'l.id')
     .where('l.id', '=', entry.locationId)
-    .select(['o.name as organizationName', 'l.name as locationName'])
+    .where('e.id', '=', entry.entryPointId)
+    .select(['o.name as organizationName', 'l.name as locationName', 'e.kind'])
     .executeTakeFirstOrThrow();
   const types = await tx
     .selectFrom('visitor_types')
@@ -137,7 +139,12 @@ export async function loadEntryConfig(
   }
   const version = await logoVersion(tx);
   return {
-    site: { ...site, logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null },
+    site: {
+      organizationName: site.organizationName,
+      locationName: site.locationName,
+      logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
+      kiosk: site.kind === 'kiosk',
+    },
     visitorTypes,
   };
 }

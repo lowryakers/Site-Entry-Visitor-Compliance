@@ -1,7 +1,7 @@
 // Everyone on site right now: the list a supervisor reads out at the muster
 // point. Refreshes itself, prints cleanly, and lets staff close a visit for
 // someone who left without signing out.
-import type { VisitSummary } from '@app/shared';
+import type { BillingState, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -9,15 +9,38 @@ import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { formatTime } from './format.ts';
+import { GettingStarted } from './GettingStarted.tsx';
 
 const REFRESH_MS = 30_000;
 
-export function OnSitePage() {
+export function OnSitePage({
+  canEdit,
+  billing,
+  organizationName,
+}: {
+  canEdit: boolean;
+  billing: BillingState | null;
+  organizationName: string;
+}) {
   const { t, language } = useStaffI18n();
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Until the first visitor ever signs in, owners see what is left to go live.
+  const [hadVisitors, setHadVisitors] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    api.visits({ limit: 1 }).then(
+      (v) => {
+        setHadVisitors(v.length > 0);
+      },
+      () => {
+        setHadVisitors(true);
+      },
+    );
+  }, [canEdit]);
 
   const load = useCallback(() => {
     api.onSite().then(
@@ -50,6 +73,9 @@ export function OnSitePage() {
 
   return (
     <>
+      {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
+        <GettingStarted billing={billing} organizationName={organizationName} />
+      )}
       <div className="flex items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('onSite.title')}</h1>

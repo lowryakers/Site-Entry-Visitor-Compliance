@@ -9,10 +9,12 @@ import { expect, test } from './test.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
-// Set to exactly what the flow takes today (December 2026, lean food plant pack).
+// Set to exactly what the flow takes today (December 2026, lean food plant
+// pack). It was 12 / 6 and 10 / 5 before sign-up was pre-filled, the
+// getting-started panel was added, and details and questions became one screen.
 const BUDGET = {
-  owner: { actions: 12, screens: 6 },
-  visitor: { actions: 10, screens: 5 },
+  owner: { actions: 8, screens: 4 },
+  visitor: { actions: 8, screens: 4 },
 };
 
 const m = CATALOG.en;
@@ -66,13 +68,13 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   const company = `Ten Minute Foods ${info.project.name}`;
 
   // ── The owner ────────────────────────────────────────────────────────────
+  // Site name, time zone and the lean setup are filled in for them.
   const owner = new Person(page);
   await page.goto('/signup');
   await owner.look();
   await owner.act(() => page.getByLabel(m['signup.company']).fill(company));
-  await owner.act(() => page.getByLabel(m['signup.location']).fill('Plant 1'));
   await owner.act(() => page.getByRole('radio', { name: food.name.en }).check());
-  await owner.act(() => page.getByRole('radio', { name: m['signup.setup.lean'] }).check());
+  await expect(page.getByRole('radio', { name: m['signup.setup.lean'] })).toBeChecked();
   await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'));
   await owner.act(() => page.getByLabel(m['signup.email']).fill(email));
   await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click());
@@ -81,10 +83,8 @@ test('a food plant sets up and signs in its first visitor within the budget', as
 
   const link = await latestLinkTo(email);
   await owner.act(() => page.goto(link));
-  await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
-  await owner.look();
-
-  await owner.act(() => page.getByRole('link', { name: m['nav.setup'] }).click());
+  // Everything left to go live is on the first screen.
+  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
   await owner.act(() =>
     page
       .getByLabel(m['branding.choose'])
@@ -93,12 +93,14 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   await expect(
     page.getByRole('img', { name: m['branding.alt'].replace('{name}', company) }),
   ).toBeVisible();
-  await owner.act(() => page.getByRole('link', { name: m['nav.qr'] }).click());
-  const qrUrl = await page.locator('code').first().textContent();
-  if (!qrUrl) throw new Error('no QR link');
-  await owner.act(() => page.getByRole('link', { name: m['poster.print'] }).click());
+  await owner.act(() => page.getByRole('link', { name: m['start.posterAction'] }).click());
   await expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible();
   await owner.look();
+  const points = (await (await page.request.get('/api/staff/entry-points')).json()) as {
+    url: string;
+  }[];
+  const qrUrl = points[0]?.url;
+  if (!qrUrl) throw new Error('no QR link');
 
   // ── The first visitor, on their own phone ────────────────────────────────
   const visitor = new Person(page);
@@ -107,7 +109,6 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   await visitor.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
   await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
   await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
-  await visitor.act(() => page.getByRole('button', { name: m['common.continue'] }).click());
   for (const q of visitorType.questions.filter((x) => x.essential)) {
     await visitor.act(() =>
       page
@@ -122,7 +123,7 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   );
   for (const agreement of leanAgreements) {
     await expect(page.getByRole('heading', { name: agreement.title.en })).toBeVisible();
-    await visitor.act(() => page.getByLabel(m['agreement.typeName']).fill('Ana Ruiz'));
+    await expect(page.getByLabel(m['agreement.typeName'])).toHaveValue('Ana Ruiz');
     await visitor.act(() => page.getByLabel(m['agreement.typedOnly']).check());
     await visitor.act(() => page.getByRole('button', { name: m['agreement.sign'] }).click());
   }

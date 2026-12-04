@@ -36,7 +36,8 @@ export function SignUpPage() {
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
   const [form, setForm] = useState({
     organizationName: '',
-    locationName: '',
+    // Pre-filled: most sites have one location, and it can be renamed later.
+    locationName: t('signup.defaultLocation'),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     packId: '',
     setup: '',
@@ -140,7 +141,11 @@ export function SignUpPage() {
           <ChoiceGroup
             legend={t('signup.industry')}
             value={form.packId}
-            onChange={set('packId')}
+            onChange={(packId) => {
+              // Lean is chosen for them where it exists: the fewest decisions to get going.
+              const lean = packs.find((p) => p.id === packId)?.hasLean === true;
+              setForm({ ...form, packId, setup: lean ? 'lean' : 'full' });
+            }}
             error={errors.packId}
             options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
           />

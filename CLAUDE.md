@@ -57,7 +57,10 @@ decision record first.
    The web app imports `@app/shared` as types only; values from `@app/shared/locale`.
 7. **Cross-tenant code** is a `SECURITY DEFINER` function owned by `app_resolver`,
    listed in `test/invariants/definer-functions.test.ts`. Keep the list short.
-8. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
+8. **Fewest clicks** (decision 0012): the ten-minute setup eval budgets the
+   owner's and visitor's actions and screens. Prefer a default, a pre-fill or
+   an existing screen to a new field or step; optional fields go last.
+9. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
    `@app/shared`. Adding one needs no code; the API and browser suites cover it.
 
 ## Writing tests

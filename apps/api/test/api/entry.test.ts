@@ -440,3 +440,24 @@ describe('conditional questions', () => {
     expect(body.outcome).toBe('blocked');
   });
 });
+
+it('tells the page when it is a shared kiosk, so nothing is remembered between visitors', async () => {
+  const c = await newCustomer();
+  expect((await config(c)).site.kiosk).toBe(false);
+  const kioskToken = 'kiosk_test_token_' + randomUUID().replace(/-/g, '').slice(0, 12);
+  await withTenant(db, c.orgId, (tx) =>
+    tx
+      .insertInto('entry_points')
+      .values({
+        org_id: c.orgId,
+        location_id: c.locationId,
+        kind: 'kiosk',
+        label: 'Lobby tablet',
+        token: kioskToken,
+        token_hash: hashToken(kioskToken),
+      })
+      .execute(),
+  );
+  const res = await app.inject({ method: 'GET', url: `/api/entry/${kioskToken}` });
+  expect(EntryConfig.parse(res.json()).site.kiosk).toBe(true);
+});

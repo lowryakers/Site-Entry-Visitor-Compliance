@@ -19,7 +19,6 @@ async function visitorSignsIn(page: Page, qrPath: string, name: { first: string;
   await page.getByLabel(m['details.firstName']).fill(name.first);
   await page.getByLabel(m['details.lastName']).fill(name.last);
   await page.getByLabel(m['details.company']).fill('Rapid Freight');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
   await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   for (let i = 0; i < driver.agreements.length; i++) {

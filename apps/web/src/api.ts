@@ -78,6 +78,7 @@ const query = (q: VisitLogQuery) => {
   if (q.q) params.set('q', q.q);
   if (q.from) params.set('from', q.from);
   if (q.to) params.set('to', q.to);
+  if (typeof q.limit === 'number') params.set('limit', String(q.limit));
   const text = params.toString();
   return text ? `?${text}` : '';
 };

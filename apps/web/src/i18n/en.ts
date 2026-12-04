@@ -29,6 +29,7 @@ export const en = {
   'details.phone': 'Mobile phone',
   'details.company': 'Company',
   'details.host': 'Who are you here to see?',
+  'details.notYou': 'Not {name}? Start fresh',
   'questions.title': 'A few questions',
   'questions.yes': 'Yes',
   'questions.no': 'No',

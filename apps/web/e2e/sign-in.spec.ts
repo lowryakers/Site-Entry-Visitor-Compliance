@@ -30,15 +30,13 @@ for (const pack of PACKS) {
         await expect(page.getByRole('heading', { name: m['details.title'] })).toBeVisible();
         await page.getByLabel(m['details.firstName']).fill(name.first);
         await page.getByLabel(m['details.lastName']).fill(name.last);
-        await screenIsSound(page);
-        await page.getByRole('button', { name: m['common.continue'] }).click();
-
+        // The site's questions are on the same screen as the visitor's details.
         if (type.questions.length) {
           await expect(page.getByRole('heading', { name: m['questions.title'] })).toBeVisible();
           await answerAll(page, type.questions, language);
-          await screenIsSound(page);
-          await page.getByRole('button', { name: m['common.continue'] }).click();
         }
+        await screenIsSound(page);
+        await page.getByRole('button', { name: m['common.continue'] }).click();
 
         for (const key of type.agreements) {
           const agreement = pack.agreements.find((a) => a.key === key);
@@ -46,7 +44,10 @@ for (const pack of PACKS) {
           await expect(
             page.getByRole('heading', { name: localize(agreement.title, language) }),
           ).toBeVisible();
-          await page.getByLabel(m['agreement.typeName']).fill(`${name.first} ${name.last}`);
+          // The name just given is already there; the visitor only draws and signs.
+          await expect(page.getByLabel(m['agreement.typeName'])).toHaveValue(
+            `${name.first} ${name.last}`,
+          );
           await drawSignature(page, info.project.use.hasTouch ? 'touch' : 'mouse');
           await screenIsSound(page);
           await page.getByRole('button', { name: m['agreement.sign'] }).click();
@@ -85,7 +86,6 @@ test('a failed screening question stops entry with the site’s message', async 
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Sam');
   await page.getByLabel(m['details.lastName']).fill('Lee');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
   for (const q of type.questions) {
     if (q.key === screening.key) {
       const wrong = screening.allowedAnswer === 'no' ? m['questions.yes'] : m['questions.no'];
@@ -117,11 +117,8 @@ test('scanning the QR code again leads back to the pass, to sign out', async ({ 
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Lee');
   await page.getByLabel(m['details.lastName']).fill('Chan');
+  await answerAll(page, type.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
-  if (type.questions.length) {
-    await answerAll(page, type.questions, 'en');
-    await page.getByRole('button', { name: m['common.continue'] }).click();
-  }
   for (let signed = 0; signed < type.agreements.length; signed++) {
     await page.getByLabel(m['agreement.typeName']).fill('Lee Chan');
     await page.getByLabel(m['agreement.typedOnly']).check();
@@ -160,7 +157,6 @@ test('a question appears only when an earlier answer calls for it', async ({ pag
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Kai');
   await page.getByLabel(m['details.lastName']).fill('Moana');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
 
   const triggerGroup = page.getByRole('group', { name: trigger.label.en });
   const conditionalLabel = page.getByText(conditional.label.en);
@@ -171,4 +167,47 @@ test('a question appears only when an earlier answer calls for it', async ({ pag
   await triggerGroup.getByRole('radio', { name: match }).check();
   await expect(conditionalLabel).toBeVisible();
   await screenIsSound(page);
+});
+
+test('a returning visitor’s details are remembered on their own phone, and can be cleared', async ({
+  page,
+}) => {
+  const pack = PACKS[0];
+  const type = pack?.visitorTypes[0];
+  if (!pack || !type) throw new Error('no visitor type');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+
+  const signIn = async () => {
+    await page.getByRole('button', { name: type.name.en }).click();
+    await answerAll(page, type.questions, 'en');
+    await page.getByRole('button', { name: m['common.continue'] }).click();
+    for (let signed = 0; signed < type.agreements.length; signed++) {
+      await page.getByLabel(m['agreement.typedOnly']).check();
+      await page.getByRole('button', { name: m['agreement.sign'] }).click();
+    }
+    await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  };
+
+  await page.goto(entryUrl(pack.id));
+  await page.getByRole('button', { name: type.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Diaz');
+  await page.getByLabel(m['details.company']).fill('Diaz Electric');
+  await page.getByRole('button', { name: m['common.back'] }).click();
+  await signIn();
+
+  // Next visit, same phone: everything is filled in already.
+  await page.goto(entryUrl(pack.id));
+  await page.getByRole('button', { name: m['entry.someoneElse'] }).click();
+  await page.getByRole('button', { name: type.name.en }).click();
+  await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Rosa');
+  await expect(page.getByLabel(m['details.company'])).toHaveValue('Diaz Electric');
+  await screenIsSound(page);
+
+  // Someone else on the same phone starts fresh.
+  await page
+    .getByRole('button', { name: m['details.notYou'].replace('{name}', 'Rosa Diaz') })
+    .click();
+  await expect(page.getByLabel(m['details.firstName'])).toHaveValue('');
 });

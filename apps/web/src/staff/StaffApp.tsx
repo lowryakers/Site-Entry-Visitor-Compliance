@@ -87,7 +87,8 @@ export default function StaffApp() {
         {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
       </nav>
       <main className="flex flex-1 flex-col gap-5 pt-2">
-        {billing && !billing.qrActive && (
+        {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
+        {billing && !billing.qrActive && billing.status !== null && (
           <div
             role="status"
             className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 print:hidden"
@@ -102,7 +103,11 @@ export default function StaffApp() {
         )}
         <Switch>
           <Route path="/">
-            <OnSitePage />
+            <OnSitePage
+              canEdit={canEdit}
+              billing={billing}
+              organizationName={session.organization.name}
+            />
           </Route>
           <Route path="/visits">
             <VisitLogPage />

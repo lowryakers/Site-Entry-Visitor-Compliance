@@ -48,7 +48,6 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Ray');
   await page.getByLabel(m['details.lastName']).fill('Ortiz');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
   await expect(page.getByLabel('Seal number')).toBeVisible();
   await answerAll(page, driver.questions, 'en');
   await page.getByLabel('Seal number').fill('SL-4421');

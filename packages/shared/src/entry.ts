@@ -42,6 +42,8 @@ export const EntryConfig = z.object({
     locationName: z.string(),
     /** The site's logo, if it has one. */
     logoUrl: z.string().nullable(),
+    /** A shared tablet at the site, not a visitor's own phone: nothing is remembered between visitors. */
+    kiosk: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });

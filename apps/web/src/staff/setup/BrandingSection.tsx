@@ -9,7 +9,14 @@ import { failureReason } from './SetupPage.tsx';
 
 const ACCEPTED = 'image/png,image/jpeg,image/webp';
 
-export function BrandingSection({ organizationName }: { organizationName: string }) {
+export function BrandingSection({
+  organizationName,
+  compact = false,
+}: {
+  organizationName: string;
+  /** Inside another panel: no heading or explanation of its own. */
+  compact?: boolean;
+}) {
   const { t } = useStaffI18n();
   const id = useId();
   const [branding, setBranding] = useState<Branding | null>(null);
@@ -36,8 +43,12 @@ export function BrandingSection({ organizationName }: { organizationName: string
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('branding.title')}</h2>
-      <p className="text-ink-muted">{t('branding.hint')}</p>
+      {!compact && (
+        <>
+          <h2 className="text-lg font-semibold">{t('branding.title')}</h2>
+          <p className="text-ink-muted">{t('branding.hint')}</p>
+        </>
+      )}
       {branding?.logoUrl ? (
         <img
           src={branding.logoUrl}

@@ -9,6 +9,7 @@ export const staffEn = {
   'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
   'signup.company': 'Company name',
   'signup.location': 'Site name',
+  'signup.defaultLocation': 'Main site',
   'signup.locationHint': 'For example: Main plant, or the street name.',
   'signup.timezone': 'Time zone',
   'signup.industry': 'What kind of site is it?',
@@ -177,6 +178,15 @@ export const staffEn = {
   'billing.ends': 'Ends {date}',
   'billing.manage': 'Manage card, plan or cancellation',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
+  'start.title': 'Your site is ready',
+  'start.intro': 'A few steps and visitors can sign in.',
+  'start.poster': 'Print your QR poster and put it up at the entrance.',
+  'start.posterAction': 'Print poster',
+  'start.trial': 'Start your free {days}-day trial so your QR code works.',
+  'start.trialAction': 'Start free trial',
+  'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
+  'start.test':
+    'Test it: scan the poster with your phone and sign in as a visitor. You’ll appear on this screen.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;
