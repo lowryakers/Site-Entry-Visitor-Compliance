@@ -4,16 +4,17 @@
 // table without adding its factory here is a type error, and the isolation
 // suite then proves the new table cannot leak between customers. Nobody has to
 // remember to write that test.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
 
 export type TenantTable = keyof DB;
 
 /**
- * Inserts one row belonging to `orgId` using `tx`. The row's tenant key is
- * always `orgId`, even when `tx` is scoped to another organization: that is how
- * the suite checks that the database refuses a cross-tenant write.
+ * Inserts one row belonging to `orgId` using `tx`, creating whatever it depends
+ * on. The rows' tenant key is always `orgId`, even when `tx` is scoped to
+ * another organization: that is how the suite checks that the database refuses
+ * a cross-tenant write.
  */
 export type Factory = (tx: TenantTx, orgId: string) => Promise<unknown>;
 
@@ -22,7 +23,98 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   organizations: 'id',
   locations: 'org_id',
   audit_log: 'org_id',
+  entry_points: 'org_id',
+  visitor_types: 'org_id',
+  agreements: 'org_id',
+  agreement_revisions: 'org_id',
+  visitor_type_agreements: 'org_id',
+  people: 'org_id',
+  visits: 'org_id',
+  signatures: 'org_id',
 };
+
+const hex64 = () => randomBytes(32).toString('hex');
+const slug = (prefix: string) => `${prefix}_${randomUUID().slice(0, 8)}`;
+
+async function makeLocation(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('locations')
+    .values({ org_id: orgId, name: 'Main plant', timezone: 'America/Denver' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function makeEntryPoint(tx: TenantTx, orgId: string) {
+  const location_id = await makeLocation(tx, orgId);
+  const row = await tx
+    .insertInto('entry_points')
+    .values({ org_id: orgId, location_id, kind: 'qr', label: 'Front gate', token_hash: hex64() })
+    .returning(['id', 'location_id'])
+    .executeTakeFirstOrThrow();
+  return row;
+}
+
+async function makeVisitorType(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('visitor_types')
+    .values({ org_id: orgId, key: slug('guest'), name: JSON.stringify({ en: 'Guest' }) })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function makeAgreement(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('agreements')
+    .values({ org_id: orgId, key: slug('rules') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function makeRevision(tx: TenantTx, orgId: string): Promise<string> {
+  const agreement_id = await makeAgreement(tx, orgId);
+  const row = await tx
+    .insertInto('agreement_revisions')
+    .values({
+      org_id: orgId,
+      agreement_id,
+      revision: 1,
+      title: JSON.stringify({ en: 'Site rules' }),
+      body: JSON.stringify({ en: 'Wear a hairnet.' }),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function makePerson(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('people')
+    .values({ org_id: orgId, first_name: 'Ana', last_name: 'Ruiz' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
+  const entry = await makeEntryPoint(tx, orgId);
+  const row = await tx
+    .insertInto('visits')
+    .values({
+      org_id: orgId,
+      location_id: entry.location_id,
+      entry_point_id: entry.id,
+      person_id: await makePerson(tx, orgId),
+      visitor_type_id: await makeVisitorType(tx, orgId),
+      language: 'en',
+      pass_token_hash: hex64(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
 
 export const FACTORIES: Record<TenantTable, Factory> = {
   // The org row already exists for the scoped org; a second one is inserted only
@@ -32,14 +124,37 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .insertInto('organizations')
       .values({ id: orgId, name: `Org ${randomUUID().slice(0, 8)}` })
       .execute(),
-  locations: (tx, orgId) =>
-    tx
-      .insertInto('locations')
-      .values({ org_id: orgId, name: 'Main plant', timezone: 'America/Denver' })
-      .execute(),
+  locations: makeLocation,
   audit_log: (tx, orgId) =>
     tx
       .insertInto('audit_log')
       .values({ org_id: orgId, actor_type: 'system', action: 'test.event' })
+      .execute(),
+  entry_points: makeEntryPoint,
+  visitor_types: makeVisitorType,
+  agreements: makeAgreement,
+  agreement_revisions: makeRevision,
+  visitor_type_agreements: async (tx, orgId) =>
+    tx
+      .insertInto('visitor_type_agreements')
+      .values({
+        org_id: orgId,
+        visitor_type_id: await makeVisitorType(tx, orgId),
+        agreement_id: await makeAgreement(tx, orgId),
+      })
+      .execute(),
+  people: makePerson,
+  visits: makeVisit,
+  signatures: async (tx, orgId) =>
+    tx
+      .insertInto('signatures')
+      .values({
+        org_id: orgId,
+        visit_id: await makeVisit(tx, orgId),
+        agreement_revision_id: await makeRevision(tx, orgId),
+        language: 'en',
+        signed_name: 'Ana Ruiz',
+        method: 'typed',
+      })
       .execute(),
 };

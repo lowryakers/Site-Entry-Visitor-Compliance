@@ -2,3 +2,5 @@
 // is defined once, here, so the two sides cannot disagree about it.
 export * from './health.ts';
 export * from './errors.ts';
+export * from './content.ts';
+export * from './entry.ts';

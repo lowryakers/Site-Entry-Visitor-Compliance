@@ -8,8 +8,18 @@ import { applyRouteAccess, RouteDeclarationError } from '../../src/http/access.t
 import { buildServer } from '../../src/server.ts';
 import { runtimeDatabase } from '../support/db.ts';
 
-// Adding to this list widens what strangers can reach. It changes in review, on purpose.
-const PUBLIC_ROUTES = ['GET /api/health'];
+// Everything reachable without signing in: 'public' routes, and 'entry' routes,
+// which anyone holding a poster's QR code can call. Adding to either list widens
+// what strangers can reach. It changes in review, on purpose.
+const UNAUTHENTICATED_ROUTES = {
+  public: ['GET /api/health'],
+  entry: [
+    'GET /api/entry/:entryToken',
+    'GET /api/entry/:entryToken/passes/:passToken',
+    'POST /api/entry/:entryToken/passes/:passToken/sign-out',
+    'POST /api/entry/:entryToken/visits',
+  ],
+};
 
 let db: Database;
 beforeAll(() => {
@@ -20,13 +30,26 @@ afterAll(async () => {
 });
 
 describe('the server', () => {
-  it('exposes exactly the reviewed public routes', async () => {
+  it('exposes exactly the reviewed unauthenticated routes', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });
-    const publicRoutes = app.routeTable
-      .filter((r) => r.access === 'public' && r.method !== 'HEAD')
-      .map((r) => `${r.method} ${r.url}`)
-      .sort();
-    expect(publicRoutes).toEqual([...PUBLIC_ROUTES].sort());
+    const routesWith = (access: string) =>
+      app.routeTable
+        .filter((r) => r.access === access && r.method !== 'HEAD')
+        .map((r) => `${r.method} ${r.url}`)
+        .sort();
+    expect({ public: routesWith('public'), entry: routesWith('entry') }).toEqual({
+      public: [...UNAUTHENTICATED_ROUTES.public].sort(),
+      entry: [...UNAUTHENTICATED_ROUTES.entry].sort(),
+    });
+    await app.close();
+  });
+
+  it('rate-limits every unauthenticated route that touches customer data', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const unlimited = app.routeTable
+      .filter((r) => r.access === 'entry' && r.method !== 'HEAD' && !r.rateLimited)
+      .map((r) => `${r.method} ${r.url}`);
+    expect(unlimited).toEqual([]);
     await app.close();
   });
 });
@@ -60,8 +83,8 @@ describe('applyRouteAccess', () => {
   it('puts the authenticator in front of every other pre-handler', () => {
     const authenticate = () => Promise.resolve();
     const own = () => Promise.resolve();
-    const r = route({ config: { access: 'kiosk' }, preHandler: own });
-    applyRouteAccess(r, { kiosk: authenticate });
+    const r = route({ config: { access: 'entry' }, preHandler: own });
+    applyRouteAccess(r, { entry: authenticate });
     expect(r.preHandler).toEqual([authenticate, own]);
   });
 });

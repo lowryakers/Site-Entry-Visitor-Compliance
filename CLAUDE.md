@@ -43,7 +43,7 @@ decision record first.
 2. **Evidence is append-only.** Agreement revisions, signatures and the audit log
    get `SELECT app.make_append_only('<table>')` and are listed in
    `test/invariants/append-only.test.ts`. A change is a new row, never an edit.
-3. **Routes declare access** (`config.access`: public | kiosk | user) and a
+3. **Routes declare access** (`config.access`: public | entry | user) and a
    response schema, or the server will not start. New public routes are added to
    the list in `test/invariants/routes.test.ts`.
 4. **Migrations** are immutable once merged; schema changes are new files. Run

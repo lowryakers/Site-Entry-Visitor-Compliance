@@ -1,0 +1,450 @@
+// The visit loop, as seen from the visitor's phone. Ported from ReadyDoc's
+// visitor module, generalized to visitor types, two languages and many customers.
+//
+// Two rules from ReadyDoc shape everything here:
+//  1. A signature is against words, not a pointer. The phone is given the hash
+//     of the exact wording it shows; it sends that hash back when signing, and
+//     a mismatch (the agreement was re-issued meanwhile) refuses the sign-in
+//     rather than recording a signature against words the visitor never saw.
+//  2. How a visit ended is recorded as what happened, never inferred.
+import {
+  localize,
+  Questions,
+  type EntryAgreement,
+  type EntryConfig,
+  type Language,
+  type LocalizedText,
+  type Question,
+  type SignInData,
+  type SignInResponse,
+  type VisitPass,
+} from '@app/shared';
+import { sql } from 'kysely';
+import type { TenantTx } from '../db/tenant.ts';
+import type { EntryContext } from '../http/entry-auth.ts';
+import { badRequest, HttpError, notFound } from '../http/http-error.ts';
+import { hashToken, newToken } from './tokens.ts';
+
+// ── Reading what a visitor is offered ───────────────────────────────────────
+
+interface CurrentRevision {
+  agreementId: string;
+  key: string;
+  requireSignature: boolean;
+  revisionId: string;
+  title: LocalizedText;
+  body: LocalizedText;
+}
+
+/** The latest revision of every live agreement linked to the given visitor types. */
+async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
+  if (visitorTypeIds.length === 0) return [];
+  return tx
+    .selectFrom('visitor_type_agreements as vta')
+    .innerJoin('agreements as a', 'a.id', 'vta.agreement_id')
+    .innerJoin('agreement_revisions as r', 'r.agreement_id', 'a.id')
+    .where('vta.visitor_type_id', 'in', visitorTypeIds)
+    .where('a.retired_at', 'is', null)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('agreement_revisions as newer')
+            .select('newer.id')
+            .whereRef('newer.agreement_id', '=', 'r.agreement_id')
+            .whereRef('newer.revision', '>', 'r.revision'),
+        ),
+      ),
+    )
+    .select([
+      'vta.visitor_type_id as visitorTypeId',
+      'a.id as agreementId',
+      'a.key',
+      'a.require_signature as requireSignature',
+      'r.id as revisionId',
+      'r.title',
+      'r.body',
+    ])
+    .orderBy('a.key')
+    .execute() as Promise<(CurrentRevision & { visitorTypeId: string })[]>;
+}
+
+const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
+  const r = await sql<{ hash: string | null }>`
+    SELECT app.revision_content_hash(title, body, ${language}) AS hash
+    FROM agreement_revisions WHERE id = ${revisionId}`.execute(tx);
+  return r.rows[0]?.hash ?? null;
+};
+
+/** The language an agreement is actually shown in: the visitor's, if it has that wording. */
+const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
+  wanted === 'es' && rev.body.es !== undefined ? 'es' : 'en';
+
+async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<EntryAgreement> {
+  const languages: Language[] = rev.body.es !== undefined ? ['en', 'es'] : ['en'];
+  const contentHashes: Partial<Record<Language, string>> = {};
+  for (const language of languages) {
+    const hash = await contentHash(tx, rev.revisionId, language);
+    if (hash) contentHashes[language] = hash;
+  }
+  return {
+    revisionId: rev.revisionId,
+    key: rev.key,
+    requireSignature: rev.requireSignature,
+    title: rev.title,
+    body: rev.body,
+    contentHash: contentHashes,
+  };
+}
+
+export async function loadEntryConfig(tx: TenantTx, entry: EntryContext): Promise<EntryConfig> {
+  const site = await tx
+    .selectFrom('locations as l')
+    .innerJoin('organizations as o', 'o.id', 'l.org_id')
+    .where('l.id', '=', entry.locationId)
+    .select(['o.name as organizationName', 'l.name as locationName'])
+    .executeTakeFirstOrThrow();
+  const types = await tx
+    .selectFrom('visitor_types')
+    .where('active', '=', true)
+    .select(['id', 'key', 'name', 'questions'])
+    .orderBy('sort_order')
+    .orderBy('key')
+    .execute();
+  const revisions = await currentRevisions(
+    tx,
+    types.map((t) => t.id),
+  );
+  const visitorTypes = [];
+  for (const t of types) {
+    const agreements = [];
+    for (const rev of revisions.filter((r) => r.visitorTypeId === t.id)) {
+      agreements.push(await toEntryAgreement(tx, rev));
+    }
+    visitorTypes.push({
+      id: t.id,
+      key: t.key,
+      name: t.name as LocalizedText,
+      questions: Questions.parse(t.questions),
+      agreements,
+    });
+  }
+  return { site, visitorTypes };
+}
+
+// ── Signing in ──────────────────────────────────────────────────────────────
+
+interface AnswerRecord {
+  key: string;
+  label: LocalizedText;
+  answer: string | null;
+}
+
+/** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
+function checkAnswers(
+  questions: Question[],
+  answers: Record<string, string>,
+): { records: AnswerRecord[]; blockedBy: Question | null } {
+  const known = new Set(questions.map((q) => q.key));
+  const unknown = Object.keys(answers).find((k) => !known.has(k));
+  if (unknown) throw badRequest(`There is no question "${unknown}"`);
+
+  const records: AnswerRecord[] = [];
+  let blockedBy: Question | null = null;
+  for (const q of questions) {
+    const given = answers[q.key]?.trim() ?? '';
+    if (given === '') {
+      if (q.required) throw badRequest(`Please answer: ${q.label.en}`);
+      records.push({ key: q.key, label: q.label, answer: null });
+      continue;
+    }
+    switch (q.type) {
+      case 'text':
+        if (given.length > q.maxLength) throw badRequest(`Answer too long: ${q.label.en}`);
+        break;
+      case 'yes_no':
+        if (given !== 'yes' && given !== 'no') throw badRequest(`Answer yes or no: ${q.label.en}`);
+        if (q.allowedAnswer !== undefined && given !== q.allowedAnswer) blockedBy ??= q;
+        break;
+      case 'choice':
+        if (!q.options.some((o) => o.value === given))
+          throw badRequest(`Choose one of the options: ${q.label.en}`);
+        break;
+    }
+    records.push({ key: q.key, label: q.label, answer: given });
+  }
+  return { records, blockedBy };
+}
+
+async function findOrCreatePerson(
+  tx: TenantTx,
+  orgId: string,
+  p: SignInData['person'],
+): Promise<string> {
+  const details = {
+    first_name: p.firstName,
+    last_name: p.lastName,
+    phone: p.phone ?? null,
+    company: p.company ?? null,
+  };
+  if (p.email) {
+    // Matched on email: the one thing a visitor types that is actually theirs.
+    const r = await sql<{ id: string }>`
+      INSERT INTO people (org_id, email, first_name, last_name, phone, company)
+      VALUES (${orgId}, ${p.email}, ${details.first_name}, ${details.last_name}, ${details.phone}, ${details.company})
+      ON CONFLICT (org_id, lower(email)) WHERE email IS NOT NULL DO UPDATE SET
+        first_name = EXCLUDED.first_name,
+        last_name = EXCLUDED.last_name,
+        phone = COALESCE(EXCLUDED.phone, people.phone),
+        company = COALESCE(EXCLUDED.company, people.company),
+        last_seen_at = now()
+      RETURNING id`.execute(tx);
+    const id = r.rows[0]?.id;
+    if (!id) throw new Error('person upsert returned no row');
+    return id;
+  }
+  // No email: match an earlier email-less record with the same name (and phone,
+  // when one is given). Looser matching would merge different people.
+  let query = tx
+    .selectFrom('people')
+    .select('id')
+    .where('email', 'is', null)
+    .where(
+      sql<boolean>`lower(first_name) = lower(${p.firstName}) AND lower(last_name) = lower(${p.lastName})`,
+    );
+  if (p.phone) query = query.where('phone', '=', p.phone);
+  const existing = await query.orderBy('last_seen_at', 'desc').executeTakeFirst();
+  if (existing) {
+    await tx
+      .updateTable('people')
+      .set({
+        ...details,
+        phone: details.phone ?? sql`phone`,
+        company: details.company ?? sql`company`,
+        last_seen_at: new Date(),
+      })
+      .where('id', '=', existing.id)
+      .execute();
+    return existing.id;
+  }
+  const created = await tx
+    .insertInto('people')
+    .values({ org_id: orgId, ...details })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return created.id;
+}
+
+export async function signIn(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: SignInData,
+): Promise<SignInResponse> {
+  const type = await tx
+    .selectFrom('visitor_types')
+    .where('id', '=', request.visitorTypeId)
+    .where('active', '=', true)
+    .select(['id', 'name', 'questions'])
+    .executeTakeFirst();
+  if (!type) throw badRequest('That visitor type is not available here');
+
+  const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  const visitorName = `${request.person.firstName} ${request.person.lastName}`;
+
+  if (blockedBy) {
+    // Recorded, because a refused entry is part of the site's record too.
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        action: 'visit.blocked',
+        subject_type: 'visitor_type',
+        subject_id: type.id,
+        data: JSON.stringify({
+          name: visitorName,
+          email: request.person.email ?? null,
+          question: blockedBy.key,
+          entryPointId: entry.entryPointId,
+        }),
+      })
+      .execute();
+    const message =
+      blockedBy.type === 'yes_no' && blockedBy.blockedMessage
+        ? blockedBy.blockedMessage
+        : {
+            en: 'Please contact site staff before entering.',
+            es: 'Comuníquese con el personal del sitio antes de entrar.',
+          };
+    return { outcome: 'blocked', message };
+  }
+
+  // Every signature must be for a current revision of an agreement this type
+  // requires, against the exact words the phone showed.
+  const revisions = await currentRevisions(tx, [type.id]);
+  const byRevision = new Map(revisions.map((r) => [r.revisionId, r]));
+  const toRecord: {
+    revision: CurrentRevision;
+    language: Language;
+    signedName: string;
+    drawing?: string;
+  }[] = [];
+  for (const sig of request.signatures) {
+    const revision = byRevision.get(sig.revisionId);
+    if (!revision) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
+    const language = displayLanguage(revision, request.language);
+    if ((await contentHash(tx, revision.revisionId, language)) !== sig.contentHash) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
+    toRecord.push({
+      revision,
+      language,
+      signedName: sig.signedName,
+      ...(sig.drawing ? { drawing: sig.drawing } : {}),
+    });
+  }
+  const signedIds = new Set(toRecord.map((s) => s.revision.revisionId));
+  if (signedIds.size !== toRecord.length) throw badRequest('Each agreement is signed once');
+  const missing = revisions.find((r) => r.requireSignature && !signedIds.has(r.revisionId));
+  if (missing) throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
+
+  const personId = await findOrCreatePerson(tx, entry.orgId, request.person);
+
+  // Signing in again without signing out closes the earlier visit, and says so.
+  await tx
+    .updateTable('visits')
+    .set({ signed_out_at: new Date(), signed_out_method: 'replaced' })
+    .where('person_id', '=', personId)
+    .where('location_id', '=', entry.locationId)
+    .where('signed_out_at', 'is', null)
+    .execute();
+
+  const passToken = newToken();
+  const visit = await tx
+    .insertInto('visits')
+    .values({
+      org_id: entry.orgId,
+      location_id: entry.locationId,
+      entry_point_id: entry.entryPointId,
+      person_id: personId,
+      visitor_type_id: type.id,
+      language: request.language,
+      host_name: request.hostName ?? null,
+      answers: JSON.stringify(records),
+      pass_token_hash: hashToken(passToken),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  if (toRecord.length) {
+    await tx
+      .insertInto('signatures')
+      .values(
+        toRecord.map((s) => ({
+          org_id: entry.orgId,
+          visit_id: visit.id,
+          agreement_revision_id: s.revision.revisionId,
+          language: s.language,
+          signed_name: s.signedName,
+          method: s.drawing ? ('drawn' as const) : ('typed' as const),
+          drawing_svg_path: s.drawing ?? null,
+        })),
+      )
+      .execute();
+  }
+
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: entry.orgId,
+      actor_type: 'visitor',
+      actor_id: personId,
+      action: 'visit.signed_in',
+      subject_type: 'visit',
+      subject_id: visit.id,
+      data: JSON.stringify({
+        entryPointId: entry.entryPointId,
+        signed: toRecord.map((s) => ({ revisionId: s.revision.revisionId, language: s.language })),
+      }),
+    })
+    .execute();
+
+  return { outcome: 'signed_in', passToken, pass: await readPass(tx, hashToken(passToken)) };
+}
+
+// ── The phone pass ──────────────────────────────────────────────────────────
+
+async function readPass(tx: TenantTx, passTokenHash: string): Promise<VisitPass> {
+  const row = await tx
+    .selectFrom('visits as v')
+    .innerJoin('people as p', 'p.id', 'v.person_id')
+    .innerJoin('visitor_types as t', 't.id', 'v.visitor_type_id')
+    .innerJoin('locations as l', 'l.id', 'v.location_id')
+    .innerJoin('organizations as o', 'o.id', 'v.org_id')
+    .where('v.pass_token_hash', '=', passTokenHash)
+    .select([
+      'p.first_name',
+      'p.last_name',
+      'p.company',
+      't.name as type_name',
+      'o.name as org_name',
+      'l.name as location_name',
+      'v.host_name',
+      'v.signed_in_at',
+      'v.signed_out_at',
+    ])
+    .executeTakeFirst();
+  if (!row) throw notFound('This pass is not valid here');
+  return {
+    visitorName: `${row.first_name} ${row.last_name}`,
+    company: row.company,
+    visitorTypeName: row.type_name as LocalizedText,
+    organizationName: row.org_name,
+    locationName: row.location_name,
+    hostName: row.host_name,
+    signedInAt: row.signed_in_at.toISOString(),
+    signedOutAt: row.signed_out_at?.toISOString() ?? null,
+  };
+}
+
+export const getPass = (tx: TenantTx, passToken: string) => readPass(tx, hashToken(passToken));
+
+/** The visitor signing themselves out from their pass. Signing out twice is harmless. */
+export async function signOutSelf(
+  tx: TenantTx,
+  entry: EntryContext,
+  passToken: string,
+): Promise<VisitPass> {
+  const closed = await tx
+    .updateTable('visits')
+    .set({ signed_out_at: new Date(), signed_out_method: 'self' })
+    .where('pass_token_hash', '=', hashToken(passToken))
+    .where('signed_out_at', 'is', null)
+    .returning(['id', 'person_id'])
+    .executeTakeFirst();
+  if (closed) {
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        actor_id: closed.person_id,
+        action: 'visit.signed_out',
+        subject_type: 'visit',
+        subject_id: closed.id,
+        data: JSON.stringify({ method: 'self', entryPointId: entry.entryPointId }),
+      })
+      .execute();
+  }
+  return getPass(tx, passToken);
+}

@@ -25,6 +25,25 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AgreementRevisions {
+  agreement_id: string;
+  body: Json;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  org_id: string;
+  revision: number;
+  title: Json;
+}
+
+export interface Agreements {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  key: string;
+  org_id: string;
+  require_signature: Generated<boolean>;
+  retired_at: Timestamp | null;
+}
+
 export interface AuditLog {
   action: string;
   actor_id: string | null;
@@ -35,6 +54,17 @@ export interface AuditLog {
   org_id: string;
   subject_id: string | null;
   subject_type: string | null;
+}
+
+export interface EntryPoints {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  label: string;
+  location_id: string;
+  org_id: string;
+  revoked_at: Timestamp | null;
+  token_hash: string;
 }
 
 export interface Locations {
@@ -51,8 +81,75 @@ export interface Organizations {
   name: string;
 }
 
+export interface People {
+  company: string | null;
+  created_at: Generated<Timestamp>;
+  email: string | null;
+  first_name: string;
+  id: Generated<string>;
+  last_name: string;
+  last_seen_at: Generated<Timestamp>;
+  org_id: string;
+  phone: string | null;
+}
+
+export interface Signatures {
+  agreement_revision_id: string;
+  content_sha256: Generated<string>;
+  drawing_svg_path: string | null;
+  id: Generated<string>;
+  language: string;
+  method: string;
+  org_id: string;
+  signed_at: Generated<Timestamp>;
+  signed_name: string;
+  visit_id: string;
+}
+
+export interface VisitorTypeAgreements {
+  agreement_id: string;
+  org_id: string;
+  visitor_type_id: string;
+}
+
+export interface VisitorTypes {
+  active: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  key: string;
+  name: Json;
+  org_id: string;
+  questions: Generated<Json>;
+  sort_order: Generated<number>;
+}
+
+export interface Visits {
+  answers: Generated<Json>;
+  entry_point_id: string;
+  host_name: string | null;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  org_id: string;
+  pass_token_hash: string;
+  person_id: string;
+  signed_in_at: Generated<Timestamp>;
+  signed_out_at: Timestamp | null;
+  signed_out_by: string | null;
+  signed_out_method: string | null;
+  visitor_type_id: string;
+}
+
 export interface DB {
+  agreement_revisions: AgreementRevisions;
+  agreements: Agreements;
   audit_log: AuditLog;
+  entry_points: EntryPoints;
   locations: Locations;
   organizations: Organizations;
+  people: People;
+  signatures: Signatures;
+  visitor_type_agreements: VisitorTypeAgreements;
+  visitor_types: VisitorTypes;
+  visits: Visits;
 }

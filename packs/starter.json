@@ -1,0 +1,99 @@
+{
+  "id": "starter",
+  "version": 1,
+  "status": "draft",
+  "name": { "en": "Starter site", "es": "Sitio inicial" },
+  "description": {
+    "en": "Guests, contractors and drivers, with site rules and a confidentiality agreement. Used for development and tests; not offered at sign-up.",
+    "es": "Invitados, contratistas y conductores, con reglas del sitio y un acuerdo de confidencialidad. Para desarrollo y pruebas; no se ofrece al registrarse."
+  },
+  "agreements": [
+    {
+      "key": "site_rules",
+      "requireSignature": true,
+      "title": { "en": "Site rules", "es": "Reglas del sitio" },
+      "body": {
+        "en": "While on site I will:\n\n1. Stay with my host or in the areas I have been cleared to enter.\n2. Follow all posted safety signs and any instructions from site staff.\n3. Wear the protective equipment required in each area.\n4. Report any injury, spill or unsafe condition to site staff straight away.\n5. Sign out before I leave.",
+        "es": "Mientras esté en el sitio:\n\n1. Permaneceré con mi anfitrión o en las áreas a las que tengo autorización para entrar.\n2. Seguiré todas las señales de seguridad y las instrucciones del personal del sitio.\n3. Usaré el equipo de protección requerido en cada área.\n4. Informaré de inmediato al personal del sitio sobre cualquier lesión, derrame o condición insegura.\n5. Registraré mi salida antes de irme."
+      }
+    },
+    {
+      "key": "confidentiality",
+      "requireSignature": true,
+      "title": { "en": "Confidentiality", "es": "Confidencialidad" },
+      "body": {
+        "en": "I will not photograph, record, copy or share anything I see or learn on site, including processes, equipment, products and documents, without written permission from the site.",
+        "es": "No fotografiaré, grabaré, copiaré ni compartiré nada de lo que vea o conozca en el sitio, incluidos procesos, equipos, productos y documentos, sin permiso por escrito del sitio."
+      }
+    }
+  ],
+  "visitorTypes": [
+    {
+      "key": "guest",
+      "name": { "en": "Guest", "es": "Invitado" },
+      "questions": [
+        {
+          "key": "illness",
+          "type": "yes_no",
+          "label": {
+            "en": "In the last 48 hours, have you had vomiting, diarrhea, fever or an infectious illness?",
+            "es": "En las últimas 48 horas, ¿ha tenido vómito, diarrea, fiebre o alguna enfermedad infecciosa?"
+          },
+          "allowedAnswer": "no",
+          "blockedMessage": {
+            "en": "Thank you for telling us. Please do not enter. Call your host or reception so they can help.",
+            "es": "Gracias por informarnos. Por favor no entre. Llame a su anfitrión o a recepción para que le ayuden."
+          }
+        }
+      ],
+      "agreements": ["site_rules", "confidentiality"]
+    },
+    {
+      "key": "contractor",
+      "name": { "en": "Contractor", "es": "Contratista" },
+      "questions": [
+        {
+          "key": "work_area",
+          "type": "text",
+          "label": { "en": "Where will you be working?", "es": "¿Dónde va a trabajar?" },
+          "maxLength": 120
+        },
+        {
+          "key": "hot_work",
+          "type": "yes_no",
+          "label": {
+            "en": "Will your work involve welding, cutting or open flame?",
+            "es": "¿Su trabajo incluye soldadura, corte o llama abierta?"
+          }
+        }
+      ],
+      "agreements": ["site_rules"]
+    },
+    {
+      "key": "driver",
+      "name": { "en": "Driver", "es": "Conductor" },
+      "questions": [
+        {
+          "key": "purpose",
+          "type": "choice",
+          "label": {
+            "en": "Are you picking up or delivering?",
+            "es": "¿Viene a recoger o a entregar?"
+          },
+          "options": [
+            { "value": "pickup", "label": { "en": "Pick-up", "es": "Recoger" } },
+            { "value": "delivery", "label": { "en": "Delivery", "es": "Entregar" } }
+          ]
+        },
+        {
+          "key": "trailer",
+          "type": "text",
+          "label": { "en": "Trailer number", "es": "Número de remolque" },
+          "required": false,
+          "maxLength": 40
+        }
+      ],
+      "agreements": ["site_rules"]
+    }
+  ]
+}

@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
 // Every error the API returns has this shape, whatever produced it.
-export const ErrorCode = z.enum(['invalid_request', 'unauthorized', 'not_found', 'internal']);
+export const ErrorCode = z.enum([
+  'invalid_request',
+  'unauthorized',
+  'not_found',
+  // The agreement was re-issued while the visitor was reading it.
+  'agreement_changed',
+  'rate_limited',
+  'internal',
+]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
 export const ErrorResponse = z.object({

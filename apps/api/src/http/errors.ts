@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyInstance } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import type { ErrorResponse } from '@app/shared';
+import { HttpError } from './http-error.ts';
 
 /** Every failure leaves the API in the one shape defined in @app/shared. */
 export function registerErrorHandling(app: FastifyInstance): void {
@@ -8,6 +9,16 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (hasZodFastifySchemaValidationErrors(error)) {
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
       return reply.code(400).send(body);
+    }
+    if (error instanceof HttpError) {
+      const body: ErrorResponse = { error: { code: error.code, message: error.message } };
+      return reply.code(error.statusCode).send(body);
+    }
+    if (error.statusCode === 429) {
+      const body: ErrorResponse = {
+        error: { code: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' },
+      };
+      return reply.code(429).send(body);
     }
     if (error.statusCode === 401) {
       const body: ErrorResponse = { error: { code: 'unauthorized', message: 'Sign in required' } };

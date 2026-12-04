@@ -3,14 +3,15 @@
 // remembering to check.
 //
 //   public  anyone (health checks, and later the visitor's own sign-in page)
-//   kiosk   a registered tablet or entry point, by its token
+//   entry   a QR poster or kiosk tablet, by the token in its URL. Resolves
+//           which customer and location the request is for.
 //   user    a signed-in customer user
 //
 // A route whose access level has no authenticator registered makes start-up
 // fail. Nothing is ever left reachable because its check was not written yet.
 import type { FastifyRequest, FastifyReply, RouteOptions } from 'fastify';
 
-export const ROUTE_ACCESS = ['public', 'kiosk', 'user'] as const;
+export const ROUTE_ACCESS = ['public', 'entry', 'user'] as const;
 export type RouteAccess = (typeof ROUTE_ACCESS)[number];
 
 export type Authenticator = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;

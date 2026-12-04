@@ -14,6 +14,7 @@
     "test": "pnpm -r test",
     "db:provision": "pnpm --filter @app/api db:provision",
     "db:migrate": "pnpm --filter @app/api db:migrate",
+    "db:reset": "pnpm --filter @app/api db:reset",
     "db:types": "pnpm --filter @app/api db:types",
     "build": "pnpm -r build",
     "e2e": "pnpm --filter @app/web e2e",
