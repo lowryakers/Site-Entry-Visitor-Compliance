@@ -5,8 +5,9 @@ import { Key, Language, LocalizedText, Questions } from './content.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
+export { SIGNATURE_VIEWBOX } from './locale.ts';
+
 /** A drawn signature as SVG path data in a 600×200 box. Commands M and L only. */
-export const SIGNATURE_VIEWBOX = { width: 600, height: 200 } as const;
 export const SignatureDrawing = z
   .string()
   .max(100_000)

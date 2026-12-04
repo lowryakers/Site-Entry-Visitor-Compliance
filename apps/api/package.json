@@ -10,6 +10,7 @@
     "db:provision": "node --env-file-if-exists=../../.env scripts/db-provision.ts",
     "db:reset": "node --env-file-if-exists=../../.env scripts/db-reset.ts",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/db-migrate.ts",
+    "e2e:serve": "node scripts/e2e-seed.ts && node src/main.ts",
     "db:types": "node --env-file-if-exists=../../.env scripts/db-types.ts"
   },
   "dependencies": {

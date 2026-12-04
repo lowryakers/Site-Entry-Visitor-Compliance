@@ -362,3 +362,10 @@ it('stops one address from scripting sign-ins', async () => {
   expect(codes.slice(0, 30).every((s) => s === 400)).toBe(true);
   expect(codes[30]).toBe(429);
 });
+
+it('offers agreements in the order the site chose, not alphabetically', async () => {
+  const c = await newCustomer();
+  const guest = typeByKey(await config(c), 'guest');
+  const fromPack = starter.visitorTypes.find((t) => t.key === 'guest')?.agreements;
+  expect(guest.agreements.map((a) => a.key)).toEqual(fromPack);
+});

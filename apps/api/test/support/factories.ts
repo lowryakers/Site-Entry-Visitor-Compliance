@@ -141,6 +141,7 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         org_id: orgId,
         visitor_type_id: await makeVisitorType(tx, orgId),
         agreement_id: await makeAgreement(tx, orgId),
+        position: 0,
       })
       .execute(),
   people: makePerson,

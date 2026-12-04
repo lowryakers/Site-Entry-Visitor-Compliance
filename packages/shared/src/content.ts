@@ -1,7 +1,9 @@
 // Customer-facing content: localized text, sign-in questions, and industry packs.
 import { z } from 'zod';
 
-export const LANGUAGES = ['en', 'es'] as const;
+import { LANGUAGES } from './locale.ts';
+
+export { LANGUAGES, localize } from './locale.ts';
 export const Language = z.enum(LANGUAGES);
 export type Language = z.infer<typeof Language>;
 
@@ -13,11 +15,6 @@ export type LocalizedText = z.infer<typeof LocalizedText>;
 
 /** Text we ship in a pack. Every pack is fully bilingual. */
 export const BilingualText = z.strictObject({ en: text, es: text });
-
-/** The text to show in a language, falling back to English. */
-export function localize(value: LocalizedText, language: Language): string {
-  return (language === 'es' ? value.es : undefined) ?? value.en;
-}
 
 export const Key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, 'lowercase letters, digits and _');
 

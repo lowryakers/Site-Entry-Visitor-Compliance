@@ -15,6 +15,7 @@ pnpm install
 pnpm db:provision && pnpm db:migrate   # once, with .env copied from .env.example
 pnpm --filter @app/api dev             # API on :3000
 pnpm --filter @app/web dev             # web on :5173, proxies /api
+pnpm db:reset                          # local: rebuild the DB while a migration is unmerged
 pnpm check                             # everything CI runs, in order
 ```
 
@@ -51,6 +52,11 @@ decision record first.
 5. **UI strings** live in `apps/web/src/i18n/en.ts`; `es.ts` must have every key.
    Every screen passes axe (WCAG 2.1 AA) and never scrolls sideways on a phone.
 6. **Initial JavaScript stays under the budget** in `apps/web/scripts/check-bundle-size.ts`.
+   The web app imports `@app/shared` as types only; values from `@app/shared/locale`.
+7. **Cross-tenant code** is a `SECURITY DEFINER` function owned by `app_resolver`,
+   listed in `test/invariants/definer-functions.test.ts`. Keep the list short.
+8. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
+   `@app/shared`. Adding one needs no code; the API and browser suites cover it.
 
 ## Writing tests
 

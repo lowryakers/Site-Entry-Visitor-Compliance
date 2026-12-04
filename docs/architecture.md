@@ -29,9 +29,8 @@ Postgres row-level security rather than by remembering a `WHERE` clause.
   no customer rows: it fails closed.
 - Foreign keys between tenant tables include `org_id`, because a foreign key check
   ignores RLS. Without that, a row could reference another customer's row by id.
-- Public endpoints that must find the tenant before one is known (a visitor
-  scanning a QR code) will resolve it through one narrow `SECURITY DEFINER`
-  function per lookup, added in M1, never by switching RLS off.
+- A visitor scanning a QR code has no session. The token is resolved through one
+  narrow `SECURITY DEFINER` function (decision 0005), never by switching RLS off.
 
 ## Evidence
 
@@ -45,16 +44,25 @@ customer's live wording.
 Carried over from ReadyDoc: an automatic sign-out is recorded as such and never
 presented as a person leaving at that time.
 
-## Domain model (M1 onward)
+## Domain model
 
 Organization → locations (the billing unit) → entry points (QR posters, kiosks)
-→ visitor types (each a flow defined as data) → visits, signatures, documents.
+→ visitor types (questions as validated data, agreements in a set order) →
+people (deduplicated by email) → visits → signatures. Agreements hold their
+wording in append-only revisions. Industry packs (`packs/*.json`) are copied
+into a customer at sign-up by the same code the tests and seed use.
+
+The visitor flow: scan → choose type → details → questions (a screening answer
+can stop entry, which is recorded) → each agreement, signed → phone pass with a
+live clock → sign out from the pass, or by scanning the QR code again.
 
 ## Milestones
 
-- **M0** foundations (this).
-- **M1** core visit loop: visitor types, agreements, signatures, sign-out, log.
-  Ported from ReadyDoc.
+- **M0** foundations (done).
+- **M1a** the visitor's side: QR entry, visitor types, agreements, signatures,
+  pass, self sign-out (done).
+- **M1b** the site's side: staff sign-in, visit log, who is on site, staff
+  sign-out, issuing agreement revisions, automatic sign-out.
 - **M2** sign-up, industry packs, QR poster, billing. Completes the ten-minute
   setup eval.
 - **M3** host alerts, contractor documents and COI reading, exports, evacuation.

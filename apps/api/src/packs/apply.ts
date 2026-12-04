@@ -37,11 +37,11 @@ export async function applyPack(tx: TenantTx, orgId: string, pack: Pack): Promis
       })
       .returning('id')
       .executeTakeFirstOrThrow();
-    const links = t.agreements.map((key) => {
+    const links = t.agreements.map((key, position) => {
       const agreement_id = agreementIds.get(key);
       // The pack schema guarantees every referenced agreement exists.
       if (!agreement_id) throw new Error(`pack ${pack.id}: unknown agreement ${key}`);
-      return { org_id: orgId, visitor_type_id: type.id, agreement_id };
+      return { org_id: orgId, visitor_type_id: type.id, agreement_id, position };
     });
     if (links.length) await tx.insertInto('visitor_type_agreements').values(links).execute();
   }

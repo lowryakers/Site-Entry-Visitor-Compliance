@@ -109,6 +109,7 @@ export interface Signatures {
 export interface VisitorTypeAgreements {
   agreement_id: string;
   org_id: string;
+  position: number;
   visitor_type_id: string;
 }
 

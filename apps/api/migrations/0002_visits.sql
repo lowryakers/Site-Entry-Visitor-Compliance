@@ -97,7 +97,10 @@ CREATE TABLE visitor_type_agreements (
   org_id uuid NOT NULL REFERENCES organizations (id),
   visitor_type_id uuid NOT NULL,
   agreement_id uuid NOT NULL,
+  -- The order the visitor is shown them in: the site's choice, not alphabetical.
+  position int NOT NULL CHECK (position >= 0),
   PRIMARY KEY (visitor_type_id, agreement_id),
+  UNIQUE (visitor_type_id, position),
   FOREIGN KEY (org_id, visitor_type_id) REFERENCES visitor_types (org_id, id),
   FOREIGN KEY (org_id, agreement_id) REFERENCES agreements (org_id, id)
 );

@@ -65,7 +65,7 @@ async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
       'r.title',
       'r.body',
     ])
-    .orderBy('a.key')
+    .orderBy('vta.position')
     .execute() as Promise<(CurrentRevision & { visitorTypeId: string })[]>;
 }
 
