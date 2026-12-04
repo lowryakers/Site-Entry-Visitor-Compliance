@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Switch } from 'wouter';
 import { EntryPage } from './entry/EntryPage.tsx';
 import { PassPage } from './entry/PassPage.tsx';
@@ -13,6 +14,19 @@ function Home() {
   );
 }
 
+// Staff and account screens are a separate download, so a visitor's phone,
+// opening a QR link, never fetches them.
+const StaffApp = lazy(() => import('./staff/StaffApp.tsx'));
+const SignUpPage = lazy(() =>
+  import('./account/AccountPages.tsx').then((m) => ({ default: m.SignUpPage })),
+);
+const LoginPage = lazy(() =>
+  import('./account/AccountPages.tsx').then((m) => ({ default: m.LoginPage })),
+);
+const AuthPage = lazy(() =>
+  import('./account/AccountPages.tsx').then((m) => ({ default: m.AuthPage })),
+);
+
 function NotFound() {
   const { t } = useI18n();
   return <Screen title={t('notFound.title')} />;
@@ -26,6 +40,28 @@ export function App() {
       </Route>
       <Route path="/e/:entryToken/pass/:passToken">
         {(params) => <PassPage entryToken={params.entryToken} passToken={params.passToken} />}
+      </Route>
+      <Route path="/signup">
+        <Suspense fallback={null}>
+          <SignUpPage />
+        </Suspense>
+      </Route>
+      <Route path="/login">
+        <Suspense fallback={null}>
+          <LoginPage />
+        </Suspense>
+      </Route>
+      <Route path="/auth/:token">
+        {(params) => (
+          <Suspense fallback={null}>
+            <AuthPage token={params.token} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/app" nest>
+        <Suspense fallback={null}>
+          <StaffApp />
+        </Suspense>
       </Route>
       <Route path="/e/:entryToken">
         {(params) => <EntryPage key={params.entryToken} entryToken={params.entryToken} />}

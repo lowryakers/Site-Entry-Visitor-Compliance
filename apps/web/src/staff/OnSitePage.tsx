@@ -1,0 +1,136 @@
+// Everyone on site right now: the list a supervisor reads out at the muster
+// point. Refreshes itself, prints cleanly, and lets staff close a visit for
+// someone who left without signing out.
+import type { VisitSummary } from '@app/shared';
+import { localize } from '@app/shared/locale';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'wouter';
+import { api } from '../api.ts';
+import { useI18n } from '../i18n/i18n.tsx';
+import { Notice } from '../ui/ui.tsx';
+import { formatTime } from './format.ts';
+
+const REFRESH_MS = 30_000;
+
+export function OnSitePage() {
+  const { t, language } = useI18n();
+  const [visits, setVisits] = useState<VisitSummary[] | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api.onSite().then(
+      (v) => {
+        setVisits(v);
+        setUpdatedAt(new Date());
+        setFailed(false);
+      },
+      () => {
+        setFailed(true);
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [load]);
+
+  const signOut = async (id: string) => {
+    await api.signOutVisit(id).catch(() => {
+      setFailed(true);
+    });
+    setConfirming(null);
+    load();
+  };
+
+  return (
+    <>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('onSite.title')}</h1>
+          {visits && (
+            <p className="text-lg text-ink-muted" role="status">
+              {t('onSite.count', { n: visits.length })}
+              {updatedAt && (
+                <span className="text-sm">
+                  {' '}
+                  · {t('onSite.updated', { time: formatTime(language, updatedAt.toISOString()) })}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            window.print();
+          }}
+          className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface print:hidden"
+        >
+          {t('onSite.print')}
+        </button>
+      </div>
+      {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
+      {visits?.length === 0 && <p className="text-lg text-ink-muted">{t('onSite.empty')}</p>}
+      <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+        {visits?.map((v) => (
+          <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <Link href={`/visits/${v.id}`} className="min-w-0 hover:underline">
+              <p className="text-lg font-semibold">{v.visitorName}</p>
+              <p className="text-sm text-ink-muted">
+                {[
+                  localize(v.visitorTypeName, language),
+                  v.company,
+                  v.hostName && `${t('visit.host')}: ${v.hostName}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
+              </p>
+            </Link>
+            <div className="flex gap-2 print:hidden">
+              {confirming === v.id ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void signOut(v.id)}
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white"
+                  >
+                    {t('onSite.confirmSignOut', { name: v.visitorName })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirming(null);
+                    }}
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                  >
+                    {t('pass.cancel')}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirming(v.id);
+                  }}
+                  aria-label={`${t('onSite.signOut')}: ${v.visitorName}`}
+                  className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+                >
+                  {t('onSite.signOut')}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

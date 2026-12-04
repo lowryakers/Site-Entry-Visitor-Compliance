@@ -18,6 +18,8 @@ export const VisitSummary = z.object({
   signedInAt: instant,
   signedOutAt: instant.nullable(),
   signedOutMethod: SignedOutMethod.nullable(),
+  /** The staff member who signed the visitor out, when one did. */
+  signedOutBy: z.string().nullable(),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
@@ -37,9 +39,14 @@ export const VisitDetail = VisitSummary.extend({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   language: Language,
-  signedOutBy: z.string().nullable(),
   answers: z.array(
-    z.object({ key: z.string(), label: LocalizedText, answer: z.string().nullable() }),
+    z.object({
+      key: z.string(),
+      label: LocalizedText,
+      answer: z.string().nullable(),
+      /** For a choice: the option's wording as shown. Absent for visits recorded before this was kept. */
+      answerLabel: LocalizedText.optional(),
+    }),
   ),
   signatures: z.array(
     z.object({

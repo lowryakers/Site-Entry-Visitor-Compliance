@@ -1,0 +1,85 @@
+// The site's own app, loaded only after a staff member opens it, so none of it
+// is downloaded by a visitor scanning a QR code.
+import type { SessionInfo } from '@app/shared';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
+import { api, ApiError } from '../api.ts';
+import { useI18n } from '../i18n/i18n.tsx';
+import { Screen, LanguageToggle } from '../ui/ui.tsx';
+import { OnSitePage } from './OnSitePage.tsx';
+import { QrPage } from './QrPage.tsx';
+import { VisitLogPage } from './VisitLogPage.tsx';
+import { VisitPage } from './VisitPage.tsx';
+
+function NavLink({ href, children }: { href: string; children: ReactNode }) {
+  const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export default function StaffApp() {
+  const { t } = useI18n();
+  const [, navigate] = useLocation();
+  const [session, setSession] = useState<SessionInfo | null>(null);
+
+  useEffect(() => {
+    api.me().then(setSession, (e: unknown) => {
+      if (e instanceof ApiError && e.code === 'unauthorized')
+        navigate('~/login', { replace: true });
+    });
+  }, [navigate]);
+
+  if (!session) return <Screen title={t('common.loading')} />;
+
+  const signOut = async () => {
+    await api.logout().catch(() => undefined);
+    navigate('~/login', { replace: true });
+  };
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-8">
+      <header className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <p className="min-w-0 truncate font-semibold">{session.organization.name}</p>
+        <div className="flex items-center">
+          <LanguageToggle />
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+          >
+            {t('nav.signOut')}
+          </button>
+        </div>
+      </header>
+      <nav
+        aria-label={session.organization.name}
+        className="-mx-3 flex flex-wrap gap-1 py-2 print:hidden"
+      >
+        <NavLink href="/">{t('nav.onSite')}</NavLink>
+        <NavLink href="/visits">{t('nav.log')}</NavLink>
+        <NavLink href="/qr">{t('nav.qr')}</NavLink>
+      </nav>
+      <main className="flex flex-1 flex-col gap-5 pt-2">
+        <Switch>
+          <Route path="/">
+            <OnSitePage />
+          </Route>
+          <Route path="/visits">
+            <VisitLogPage />
+          </Route>
+          <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
+          <Route path="/qr">
+            <QrPage />
+          </Route>
+        </Switch>
+      </main>
+    </div>
+  );
+}

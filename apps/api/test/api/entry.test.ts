@@ -273,6 +273,20 @@ describe('questions', () => {
   });
 });
 
+it('keeps a chosen option’s wording with the answer', async () => {
+  const c = await newCustomer();
+  await signIn(c, validSignIn(typeByKey(await config(c), 'driver'), 'en'));
+  const visit = await withTenant(db, c.orgId, (tx) =>
+    tx.selectFrom('visits').select('answers').executeTakeFirstOrThrow(),
+  );
+  expect(visit.answers).toContainEqual({
+    key: 'purpose',
+    label: { en: 'Are you picking up or delivering?', es: '¿Viene a recoger o a entregar?' },
+    answer: 'pickup',
+    answerLabel: { en: 'Pick-up', es: 'Recoger' },
+  });
+});
+
 describe('people and visits', () => {
   it('a returning visitor with the same email is one person; signing in again closes the earlier visit as replaced', async () => {
     const c = await newCustomer();

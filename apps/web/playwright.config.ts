@@ -30,13 +30,15 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm e2e:serve',
+      // Its log (including emails, EMAIL_TRANSPORT=log) is read by e2e/mailbox.ts.
+      command: 'mkdir -p ../web/.e2e && pnpm e2e:serve > ../web/.e2e/api.log 2>&1',
       cwd: '../api',
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
       env: {
         PORT: String(API_PORT),
-        LOG_LEVEL: 'warn',
+        LOG_LEVEL: 'info',
+        EMAIL_TRANSPORT: 'log',
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
         ALLOW_DRAFT_PACKS: 'true',
         DATABASE_ADMIN_URL: admin,

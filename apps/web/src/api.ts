@@ -2,11 +2,19 @@
 // the API validates everything it receives.
 import type {
   EntryConfig,
+  EntryPointInfo,
   ErrorCode,
   ErrorResponse,
+  LoginRequest,
+  PackChoice,
+  SessionInfo,
   SignInRequest,
   SignInResponse,
+  SignUpRequest,
+  VisitDetail,
+  VisitLogQuery,
   VisitPass,
+  VisitSummary,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -43,6 +51,15 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 const entry = (token: string) => `/api/entry/${encodeURIComponent(token)}`;
 
+const query = (q: VisitLogQuery) => {
+  const params = new URLSearchParams();
+  if (q.q) params.set('q', q.q);
+  if (q.from) params.set('from', q.from);
+  if (q.to) params.set('to', q.to);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+};
+
 export const api = {
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
@@ -51,4 +68,18 @@ export const api = {
     call<VisitPass>('GET', `${entry(token)}/passes/${encodeURIComponent(passToken)}`),
   signOut: (token: string, passToken: string) =>
     call<VisitPass>('POST', `${entry(token)}/passes/${encodeURIComponent(passToken)}/sign-out`),
+
+  packs: () => call<PackChoice[]>('GET', '/api/packs'),
+  signUp: (request: SignUpRequest) => call<{ sent: true }>('POST', '/api/signup', request),
+  requestLogin: (request: LoginRequest) => call<{ sent: true }>('POST', '/api/auth/login', request),
+  useLink: (token: string) => call<SessionInfo>('POST', '/api/auth/consume', { token }),
+  me: () => call<SessionInfo>('GET', '/api/me'),
+  logout: () => call<{ signedOut: true }>('POST', '/api/auth/logout', {}),
+
+  onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
+  visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
+  visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
+  signOutVisit: (id: string) =>
+    call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
+  entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
 };

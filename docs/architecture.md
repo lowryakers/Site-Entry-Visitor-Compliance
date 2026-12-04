@@ -61,9 +61,10 @@ live clock → sign out from the pass, or by scanning the QR code again.
 - **M0** foundations (done).
 - **M1a** the visitor's side: QR entry, visitor types, agreements, signatures,
   pass, self sign-out (done).
-- **M1b** the site's side: staff sign-in, visit log, who is on site, staff
-  sign-out, issuing agreement revisions, automatic sign-out.
-- **M2** sign-up, industry packs, QR poster, billing. Completes the ten-minute
-  setup eval.
+- **M1b** the site's side (done): sign-up, sign-in by emailed link, who is on
+  site, visit log, a visit in full, staff sign-out, automatic sign-out, QR link.
+  Email outbox and background jobs (decision 0009).
+- **M2** the ten-minute setup: reviewed industry packs, editing questions and
+  agreement wording (new revisions), QR poster, billing, real email.
 - **M3** host alerts, contractor documents and COI reading, exports, evacuation.
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

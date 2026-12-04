@@ -29,6 +29,7 @@ const summaries = (tx: TenantTx) =>
       'v.signed_in_at',
       'v.signed_out_at',
       'v.signed_out_method',
+      'v.signed_out_by',
     ]);
 
 type SummaryRow = Awaited<ReturnType<ReturnType<typeof summaries>['executeTakeFirstOrThrow']>>;
@@ -43,6 +44,7 @@ const toSummary = (r: SummaryRow): VisitSummary => ({
   signedInAt: r.signed_in_at.toISOString(),
   signedOutAt: r.signed_out_at?.toISOString() ?? null,
   signedOutMethod: r.signed_out_method as SignedOutMethod | null,
+  signedOutBy: r.signed_out_by,
 });
 
 /** Everyone signed in and not yet out, newest first: the list to read out in an evacuation. */
@@ -78,7 +80,7 @@ export async function visitLog(tx: TenantTx, query: LogQuery): Promise<VisitSumm
 export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitDetail> {
   const base = await summaries(tx)
     .innerJoin('people as pp', 'pp.id', 'v.person_id')
-    .select(['pp.email', 'pp.phone', 'v.language', 'v.signed_out_by', 'v.answers'])
+    .select(['pp.email', 'pp.phone', 'v.language', 'v.answers'])
     .where('v.id', '=', visitId)
     .executeTakeFirst();
   if (!base) throw notFound('Visit not found');
@@ -103,7 +105,6 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
     email: base.email,
     phone: base.phone,
     language: base.language as VisitDetail['language'],
-    signedOutBy: base.signed_out_by,
     answers: base.answers as VisitDetail['answers'],
     signatures: signatures.map((s) => ({
       agreementTitle: s.title as LocalizedText,

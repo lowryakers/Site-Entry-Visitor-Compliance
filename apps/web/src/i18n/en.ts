@@ -66,6 +66,83 @@ export const en = {
   'pass.invalid': 'This pass isn’t valid.',
 
   'notFound.title': 'Page not found',
+
+  'nav.onSite': 'On site',
+  'nav.log': 'Visit log',
+  'nav.qr': 'QR code',
+  'nav.signOut': 'Sign out',
+
+  'signup.title': 'Set up your site',
+  'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
+  'signup.company': 'Company name',
+  'signup.location': 'Site name',
+  'signup.locationHint': 'For example: Main plant, or the street name.',
+  'signup.timezone': 'Time zone',
+  'signup.industry': 'What kind of site is it?',
+  'signup.name': 'Your name',
+  'signup.email': 'Your work email',
+  'signup.submit': 'Create my site',
+  'signup.haveAccount': 'Already set up? Sign in',
+
+  'login.title': 'Sign in',
+  'login.intro': 'We’ll email you a link. No password needed.',
+  'login.email': 'Work email',
+  'login.submit': 'Email me a sign-in link',
+  'login.noAccount': 'New here? Set up your site',
+
+  'checkEmail.title': 'Check your email',
+  'checkEmail.body':
+    'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',
+
+  'auth.signingIn': 'Signing you in…',
+  'auth.invalid.title': 'This link has expired or was already used',
+  'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',
+  'auth.requestNew': 'Get a new link',
+
+  'onSite.title': 'On site now',
+  'onSite.count': '{n} on site',
+  'onSite.empty': 'Nobody is signed in right now.',
+  'onSite.since': 'Since {time}',
+  'onSite.print': 'Print list',
+  'onSite.signOut': 'Sign out',
+  'onSite.confirmSignOut': 'Sign out {name}?',
+  'onSite.updated': 'Updated {time}',
+
+  'log.title': 'Visit log',
+  'log.search': 'Search name, email or company',
+  'log.from': 'From date',
+  'log.empty': 'No visits match.',
+
+  'visit.back': 'Back to the log',
+  'visit.answers': 'Answers',
+  'visit.signatures': 'Signed agreements',
+  'visit.revision': 'Revision {n}',
+  'visit.signedIn': 'Signed in',
+  'visit.signedOut': 'Signed out',
+  'visit.status': 'Status',
+  'visit.host': 'Visiting',
+  'visit.contact': 'Contact',
+  'visit.typedOnly': 'Signed with typed name only',
+  'visit.wordingHash': 'Fingerprint of the exact wording signed',
+  'visit.noAnswer': 'No answer',
+  'visit.language.en': 'English',
+  'visit.language.es': 'Spanish',
+
+  'status.onSite': 'On site',
+  'status.self': 'Signed out by the visitor',
+  'status.host': 'Signed out by {name}',
+  'status.hostUnknown': 'Signed out by staff',
+  'status.replaced': 'Signed in again before signing out',
+  'status.auto': 'Closed automatically: actual departure time not recorded',
+
+  'qr.title': 'Your QR code',
+  'qr.body':
+    'Visitors open this link by scanning your QR code. A printable poster is coming soon; for now, share or test the link.',
+  'qr.copy': 'Copy link',
+  'qr.copied': 'Copied',
+  'qr.open': 'Open sign-in page',
+  'qr.unavailable':
+    'This QR code was created before links were kept. It still works; reprinting needs a new code.',
 } as const;
 
 export type MessageKey = keyof typeof en;
