@@ -47,21 +47,37 @@ async function answer(page: Page, q: PackQuestion, language: Language) {
   }
 }
 
-async function drawSignature(page: Page) {
+/**
+ * Draws a stroke the way the device delivers it: touch pointer events on a
+ * phone, mouse pointer events otherwise. Playwright's simulated mouse produces
+ * no pointer events at all in WebKit's iPhone mode, so it cannot stand in for
+ * a finger there.
+ */
+async function drawSignature(page: Page, pointerType: 'touch' | 'mouse') {
   const pad = page.locator('svg[role="img"]');
   const box = await pad.boundingBox();
   if (!box) throw new Error('signature pad is not visible');
-  await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.6);
-  await page.mouse.down();
-  for (const [x, y] of [
+  const points = [
+    [0.15, 0.6],
     [0.3, 0.3],
     [0.45, 0.7],
     [0.6, 0.35],
     [0.8, 0.6],
-  ] as const) {
-    await page.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 5 });
-  }
-  await page.mouse.up();
+  ] as const;
+  const at = ([x, y]: readonly [number, number]) => ({
+    pointerId: 7,
+    pointerType,
+    isPrimary: true,
+    bubbles: true,
+    cancelable: true,
+    buttons: 1,
+    clientX: box.x + box.width * x,
+    clientY: box.y + box.height * y,
+  });
+  const [start, ...rest] = points;
+  await pad.dispatchEvent('pointerdown', at(start));
+  for (const p of rest) await pad.dispatchEvent('pointermove', at(p));
+  await pad.dispatchEvent('pointerup', { ...at(points[points.length - 1] ?? start), buttons: 0 });
   // Fail here, at the drawing, if the pad did not record a stroke.
   await expect(pad.locator('path')).toHaveAttribute('d', /L/);
 }
@@ -106,7 +122,7 @@ for (const pack of PACKS) {
             page.getByRole('heading', { name: localize(agreement.title, language) }),
           ).toBeVisible();
           await page.getByLabel(m['agreement.typeName']).fill(`${name.first} ${name.last}`);
-          await drawSignature(page);
+          await drawSignature(page, info.project.use.hasTouch ? 'touch' : 'mouse');
           await screenIsSound(page);
           await page.getByRole('button', { name: m['agreement.sign'] }).click();
         }
