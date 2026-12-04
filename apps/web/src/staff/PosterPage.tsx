@@ -83,7 +83,7 @@ export function PosterPage({
           />
         )}
         <div>
-          <p className="text-5xl font-bold tracking-tight">{t('poster.headline')}</p>
+          <h1 className="text-5xl font-bold tracking-tight">{t('poster.headline')}</h1>
           <p className="text-3xl font-semibold text-ink-muted" lang={otherLanguage}>
             {t('poster.headlineOther')}
           </p>
