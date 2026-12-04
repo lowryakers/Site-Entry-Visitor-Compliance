@@ -1,0 +1,192 @@
+{
+  "id": "food_plant",
+  "version": 1,
+  "status": "draft",
+  "name": {
+    "en": "Food, beverage or supplement plant",
+    "es": "Planta de alimentos, bebidas o suplementos"
+  },
+  "description": {
+    "en": "Visitors, contractors and drivers at a plant that makes or packs food, beverages or supplements. Includes illness screening, food safety (GMP) rules, contractor rules and confidentiality.",
+    "es": "Visitantes, contratistas y conductores en una planta que fabrica o empaca alimentos, bebidas o suplementos. Incluye revisión de enfermedad, reglas de inocuidad (BPM), reglas para contratistas y confidencialidad."
+  },
+  "agreements": [
+    {
+      "key": "food_safety_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Food safety rules for visitors",
+        "es": "Reglas de inocuidad alimentaria para visitantes"
+      },
+      "body": {
+        "en": "This site makes food for people. To keep it safe, while I am on site I will:\n\n1. Tell my host or site staff straight away, and leave production areas, if I become ill or notice a cut or sore that is not covered.\n2. Wash my hands before entering production or storage areas, and again after breaks, eating or using the restroom.\n3. Wear the hair net, beard cover, coat, shoe covers or other clothing the site gives me, in every area where it is required.\n4. Remove jewelry and watches before entering production areas, unless site staff tell me an item is allowed.\n5. Not eat, drink, chew gum or candy, smoke or vape, except in the areas set aside for it, and not bring food or drink into production or storage areas.\n6. Not bring glass or brittle plastic into production areas, and keep nothing in pockets above the waist.\n7. Stay with my host or in the areas I have been cleared to enter, and not touch product, packaging or equipment unless asked to.\n8. Follow posted signs, and report anything that could contaminate product, such as broken glass, pests or a spill.",
+        "es": "En este sitio se elaboran alimentos para personas. Para mantenerlos seguros, mientras esté en el sitio:\n\n1. Avisaré de inmediato a mi anfitrión o al personal del sitio, y saldré de las áreas de producción, si me enfermo o noto una cortada o llaga que no esté cubierta.\n2. Me lavaré las manos antes de entrar a las áreas de producción o almacenamiento, y otra vez después de descansos, de comer o de usar el baño.\n3. Usaré la redecilla, el cubrebarba, la bata, los cubrecalzado u otra ropa que el sitio me dé, en todas las áreas donde se requiera.\n4. Me quitaré joyas y relojes antes de entrar a las áreas de producción, a menos que el personal del sitio me indique que un artículo está permitido.\n5. No comeré, beberé, masticaré chicle o dulces, fumaré ni vapearé, excepto en las áreas destinadas para ello, y no llevaré alimentos ni bebidas a las áreas de producción o almacenamiento.\n6. No llevaré vidrio ni plástico quebradizo a las áreas de producción, y no traeré nada en los bolsillos arriba de la cintura.\n7. Permaneceré con mi anfitrión o en las áreas a las que tengo autorización para entrar, y no tocaré producto, empaque ni equipo a menos que me lo pidan.\n8. Seguiré las señales y reportaré cualquier cosa que pueda contaminar el producto, como vidrio roto, plagas o un derrame."
+      }
+    },
+    {
+      "key": "contractor_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Contractor rules: food safety and safe work",
+        "es": "Reglas para contratistas: inocuidad y trabajo seguro"
+      },
+      "body": {
+        "en": "In addition to the food safety rules, while working on site I will:\n\n1. Check in with my site contact before starting, and work only in the area and on the job agreed.\n2. Account for every tool, part and piece of material I bring into production areas, check that I have them all when I finish, and report anything missing straight away.\n3. Protect or move product, packaging and food-contact surfaces before I start, as directed by site staff.\n4. Bring in only chemicals and lubricants the site has approved, keep them labeled, and never leave them unattended.\n5. Do welding, cutting, open-flame work, lockout, confined-space entry or work at height only with the site's permit or approval.\n6. Clean up when I finish, and not consider the job complete until site staff have inspected the area and released it for production.\n7. Report any injury, spill, damage or broken glass or plastic to site staff straight away.",
+        "es": "Además de las reglas de inocuidad, mientras trabaje en el sitio:\n\n1. Me presentaré con mi contacto del sitio antes de empezar, y trabajaré solo en el área y en el trabajo acordados.\n2. Llevaré la cuenta de cada herramienta, pieza y material que traiga a las áreas de producción, verificaré que los tengo todos al terminar, y reportaré de inmediato cualquier faltante.\n3. Protegeré o retiraré producto, empaque y superficies en contacto con alimentos antes de empezar, según indique el personal del sitio.\n4. Traeré solo químicos y lubricantes aprobados por el sitio, los mantendré etiquetados y nunca los dejaré sin vigilancia.\n5. Haré trabajos de soldadura, corte, llama abierta, bloqueo de energía, entrada a espacios confinados o trabajo en altura solo con permiso o aprobación del sitio.\n6. Limpiaré al terminar, y no daré el trabajo por terminado hasta que el personal del sitio haya inspeccionado el área y la haya liberado para producción.\n7. Reportaré de inmediato al personal del sitio cualquier lesión, derrame, daño o vidrio o plástico roto."
+      }
+    },
+    {
+      "key": "driver_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Driver rules",
+        "es": "Reglas para conductores"
+      },
+      "body": {
+        "en": "While on site I will:\n\n1. Stay in the driver area or with my vehicle unless site staff take me elsewhere, and not enter production or storage areas.\n2. Follow the site's dock safety procedure, including securing my trailer and handing over keys if asked.\n3. Not eat, drink, smoke or vape outside the areas set aside for it.\n4. Report to site staff any damage, pests, odor, leaks or temperature problem with my load, and any seal that is broken or does not match the paperwork.\n5. Tell site staff before I leave, so my visit can be closed.",
+        "es": "Mientras esté en el sitio:\n\n1. Permaneceré en el área de conductores o con mi vehículo, a menos que el personal del sitio me lleve a otro lugar, y no entraré a las áreas de producción o almacenamiento.\n2. Seguiré el procedimiento de seguridad del andén del sitio, incluido asegurar mi remolque y entregar las llaves si me lo piden.\n3. No comeré, beberé, fumaré ni vapearé fuera de las áreas destinadas para ello.\n4. Reportaré al personal del sitio cualquier daño, plaga, olor, fuga o problema de temperatura con mi carga, y cualquier sello roto o que no coincida con los documentos.\n5. Avisaré al personal del sitio antes de irme, para que se cierre mi visita."
+      }
+    },
+    {
+      "key": "confidentiality",
+      "requireSignature": true,
+      "title": {
+        "en": "Confidentiality",
+        "es": "Confidencialidad"
+      },
+      "body": {
+        "en": "I may see or learn things on site that the site keeps confidential, including recipes, formulas, processes, equipment, suppliers, customers, products and documents.\n\nI will not photograph, record or copy any of it, and I will not share it with anyone or use it for any purpose other than my visit, without the site's written permission. This continues after my visit ends.",
+        "es": "Puedo ver o conocer en el sitio información que el sitio mantiene confidencial, incluidas recetas, fórmulas, procesos, equipos, proveedores, clientes, productos y documentos.\n\nNo fotografiaré, grabaré ni copiaré nada de ello, y no lo compartiré con nadie ni lo usaré para ningún otro fin que no sea mi visita, sin permiso por escrito del sitio. Esto sigue vigente después de que termine mi visita."
+      }
+    }
+  ],
+  "visitorTypes": [
+    {
+      "key": "visitor",
+      "name": { "en": "Visitor", "es": "Visitante" },
+      "questions": [
+        {
+          "key": "illness",
+          "type": "yes_no",
+          "label": {
+            "en": "In the last 48 hours, have you had vomiting, diarrhea, fever, yellow skin or eyes, or a sore throat with fever?",
+            "es": "En las últimas 48 horas, ¿ha tenido vómito, diarrea, fiebre, piel u ojos amarillos, o dolor de garganta con fiebre?"
+          },
+          "allowedAnswer": "no",
+          "blockedMessage": {
+            "en": "Thank you for telling us. To keep the food safe, please don't enter today. Call your host or reception so they can help.",
+            "es": "Gracias por informarnos. Para mantener los alimentos seguros, por favor no entre hoy. Llame a su anfitrión o a recepción para que le ayuden."
+          }
+        },
+        {
+          "key": "open_wound",
+          "type": "yes_no",
+          "label": {
+            "en": "Do you have a cut, burn, sore or skin infection on your hands, arms or face that is not covered with a waterproof dressing?",
+            "es": "¿Tiene alguna cortada, quemadura, llaga o infección de la piel en las manos, brazos o cara que no esté cubierta con un vendaje impermeable?"
+          },
+          "allowedAnswer": "no",
+          "blockedMessage": {
+            "en": "Please see reception before going in. They can give you a waterproof dressing and gloves.",
+            "es": "Por favor pase a recepción antes de entrar. Ahí le pueden dar un vendaje impermeable y guantes."
+          }
+        },
+        {
+          "key": "production_access",
+          "type": "yes_no",
+          "label": {
+            "en": "Will you go into production or storage areas?",
+            "es": "¿Va a entrar a las áreas de producción o almacenamiento?"
+          }
+        }
+      ],
+      "agreements": ["food_safety_rules", "confidentiality"]
+    },
+    {
+      "key": "contractor",
+      "name": { "en": "Contractor", "es": "Contratista" },
+      "questions": [
+        {
+          "key": "illness",
+          "type": "yes_no",
+          "label": {
+            "en": "In the last 48 hours, have you had vomiting, diarrhea, fever, yellow skin or eyes, or a sore throat with fever?",
+            "es": "En las últimas 48 horas, ¿ha tenido vómito, diarrea, fiebre, piel u ojos amarillos, o dolor de garganta con fiebre?"
+          },
+          "allowedAnswer": "no",
+          "blockedMessage": {
+            "en": "Thank you for telling us. To keep the food safe, please don't start work today. Call your site contact so they can help.",
+            "es": "Gracias por informarnos. Para mantener los alimentos seguros, por favor no empiece a trabajar hoy. Llame a su contacto del sitio para que le ayude."
+          }
+        },
+        {
+          "key": "open_wound",
+          "type": "yes_no",
+          "label": {
+            "en": "Do you have a cut, burn, sore or skin infection on your hands, arms or face that is not covered with a waterproof dressing?",
+            "es": "¿Tiene alguna cortada, quemadura, llaga o infección de la piel en las manos, brazos o cara que no esté cubierta con un vendaje impermeable?"
+          },
+          "allowedAnswer": "no",
+          "blockedMessage": {
+            "en": "Please see your site contact before starting. They can give you a waterproof dressing and gloves.",
+            "es": "Por favor vea a su contacto del sitio antes de empezar. Le pueden dar un vendaje impermeable y guantes."
+          }
+        },
+        {
+          "key": "work_area",
+          "type": "text",
+          "label": {
+            "en": "Where will you be working, and on what?",
+            "es": "¿Dónde va a trabajar y en qué?"
+          },
+          "maxLength": 200
+        },
+        {
+          "key": "high_risk_work",
+          "type": "yes_no",
+          "label": {
+            "en": "Will the work involve welding, cutting, open flame, lockout, confined spaces or working at height?",
+            "es": "¿El trabajo incluye soldadura, corte, llama abierta, bloqueo de energía, espacios confinados o trabajo en altura?"
+          }
+        }
+      ],
+      "agreements": ["food_safety_rules", "contractor_rules", "confidentiality"]
+    },
+    {
+      "key": "driver",
+      "name": { "en": "Driver", "es": "Conductor" },
+      "questions": [
+        {
+          "key": "purpose",
+          "type": "choice",
+          "label": {
+            "en": "Are you picking up or delivering?",
+            "es": "¿Viene a recoger o a entregar?"
+          },
+          "options": [
+            { "value": "pickup", "label": { "en": "Picking up", "es": "Recoger" } },
+            { "value": "delivery", "label": { "en": "Delivering", "es": "Entregar" } }
+          ]
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "label": {
+            "en": "PO, BOL or load number",
+            "es": "Número de orden de compra, conocimiento de embarque o carga"
+          },
+          "required": false,
+          "maxLength": 60
+        },
+        {
+          "key": "trailer",
+          "type": "text",
+          "label": { "en": "Trailer number", "es": "Número de remolque" },
+          "required": false,
+          "maxLength": 40
+        }
+      ],
+      "agreements": ["driver_rules"]
+    }
+  ]
+}
