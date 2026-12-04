@@ -28,3 +28,17 @@ it('answers unknown routes in the shared error shape', async () => {
   expect(res.statusCode).toBe(404);
   expect(ErrorResponse.parse(res.json()).error.code).toBe('not_found');
 });
+
+it('says the database is unreachable, with 503, when it cannot connect', async () => {
+  const { createDatabase } = await import('../../src/db/database.ts');
+  const unreachable = createDatabase('postgres://nobody:wrong@127.0.0.1:1/none', { max: 1 });
+  const broken = await buildServer({ db: unreachable, logLevel: 'silent' });
+  const res = await broken.inject({ method: 'GET', url: '/api/health' });
+  expect(res.statusCode).toBe(503);
+  expect(HealthResponse.parse(res.json())).toEqual({
+    status: 'unavailable',
+    database: 'unreachable',
+  });
+  await broken.close();
+  await unreachable.destroy();
+});

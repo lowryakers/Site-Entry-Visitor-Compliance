@@ -35,7 +35,21 @@ What happens on each deploy:
    DATABASE_ADMIN_URL=${{Postgres.DATABASE_URL}}
    NODE_ENV=production
    TRUST_PROXY=true
+   PUBLIC_URL=https://<your-domain>
+   EMAIL_TRANSPORT=log
+   ALLOW_DRAFT_PACKS=true
    ```
+
+   - `PUBLIC_URL` is the address people use (the generated Railway domain for
+     now). Links in emails point there, and the app refuses change requests
+     that come from any other site, so it must match exactly, with `https://`
+     and no trailing slash.
+   - `EMAIL_TRANSPORT=log` writes emails, including sign-in links, to the
+     deploy logs instead of sending them. Staging only: replace it with
+     Postmark (`EMAIL_TRANSPORT=postmark`, `POSTMARK_SERVER_TOKEN`,
+     `EMAIL_FROM`) before any real customer signs up.
+   - `ALLOW_DRAFT_PACKS=true` offers draft industry packs at sign-up. Staging
+     only; remove it once reviewed packs exist.
 
    Railway provides `PORT` itself; do not set it.
 
@@ -48,9 +62,11 @@ What happens on each deploy:
 
 ## Checking a deploy
 
-- `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`.
-- Until sign-up exists (M2), there are no customers and no QR codes, so `/e/...`
-  links answer "not active". That is correct.
+- `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`. If
+  not, it answers 503 with `unreachable` or `not_migrated`, and the deploy log
+  has a line `health check: database not ready` with the exact cause.
+- Sign up at `https://<domain>/signup`. With `EMAIL_TRANSPORT=log`, find the
+  link in the deploy logs by searching for `auth/`.
 
 ## Changing the database
 

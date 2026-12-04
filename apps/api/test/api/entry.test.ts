@@ -17,6 +17,7 @@ import { loadPacks } from '../../src/packs/catalog.ts';
 import { buildServer } from '../../src/server.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { first, typeByKey, validSignIn } from '../support/sign-in.ts';
+import { fromOurSite } from '../support/http.ts';
 
 const packs = loadPacks();
 const starter = packs.get('starter') as Pack;
@@ -58,6 +59,7 @@ async function config(c: CreatedCustomer) {
 const signIn = (c: CreatedCustomer, body: unknown, remoteAddress = nextIp()) =>
   app.inject({
     method: 'POST',
+    headers: fromOurSite,
     url: `/api/entry/${c.entryToken}/visits`,
     payload: body as object,
     remoteAddress,
@@ -271,6 +273,20 @@ describe('questions', () => {
   });
 });
 
+it('keeps a chosen option’s wording with the answer', async () => {
+  const c = await newCustomer();
+  await signIn(c, validSignIn(typeByKey(await config(c), 'driver'), 'en'));
+  const visit = await withTenant(db, c.orgId, (tx) =>
+    tx.selectFrom('visits').select('answers').executeTakeFirstOrThrow(),
+  );
+  expect(visit.answers).toContainEqual({
+    key: 'purpose',
+    label: { en: 'Are you picking up or delivering?', es: '¿Viene a recoger o a entregar?' },
+    answer: 'pickup',
+    answerLabel: { en: 'Pick-up', es: 'Recoger' },
+  });
+});
+
 describe('people and visits', () => {
   it('a returning visitor with the same email is one person; signing in again closes the earlier visit as replaced', async () => {
     const c = await newCustomer();
@@ -322,11 +338,11 @@ describe('the phone pass', () => {
     ).toBeNull();
 
     const out = VisitPass.parse(
-      (await app.inject({ method: 'POST', url: `${url}/sign-out` })).json(),
+      (await app.inject({ method: 'POST', headers: fromOurSite, url: `${url}/sign-out` })).json(),
     );
     expect(out.signedOutAt).not.toBeNull();
     const again = VisitPass.parse(
-      (await app.inject({ method: 'POST', url: `${url}/sign-out` })).json(),
+      (await app.inject({ method: 'POST', headers: fromOurSite, url: `${url}/sign-out` })).json(),
     );
     expect(again.signedOutAt).toBe(out.signedOutAt);
 

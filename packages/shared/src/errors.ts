@@ -7,6 +7,10 @@ export const ErrorCode = z.enum([
   'not_found',
   // The agreement was re-issued while the visitor was reading it.
   'agreement_changed',
+  // Signed in, but this request came from another site (cross-site request).
+  'forbidden',
+  // A sign-in link that has been used, has expired, or never existed.
+  'link_invalid',
   'rate_limited',
   'internal',
 ]);

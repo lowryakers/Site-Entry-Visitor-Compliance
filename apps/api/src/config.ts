@@ -7,21 +7,39 @@ const postgresUrl = z
   .string()
   .refine((v) => /^postgres(ql)?:\/\//.test(v), 'must be a postgres:// connection URL');
 
-export const ServerConfig = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  // All IPv4 interfaces: works on every host. Set '::' only where IPv6 exists
-  // and something must reach the app over a private IPv6 network.
-  HOST: z.string().default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** The runtime role. Row-level security applies to everything it does. */
-  DATABASE_URL: postgresUrl,
-  /** Set true behind the host's proxy, so rate limits see each visitor's own address. */
-  TRUST_PROXY: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
-});
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true');
+
+export const ServerConfig = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // All IPv4 interfaces: works on every host. Set '::' only where IPv6 exists
+    // and something must reach the app over a private IPv6 network.
+    HOST: z.string().default('0.0.0.0'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    /** The runtime role. Row-level security applies to everything it does. */
+    DATABASE_URL: postgresUrl,
+    /** Set true behind the host's proxy, so rate limits see each visitor's own address. */
+    TRUST_PROXY: flag,
+    /** The address people use, e.g. https://site-entry.up.railway.app. Links in emails point here. */
+    PUBLIC_URL: z.url().default('http://localhost:5173'),
+    /** Where emails go: 'log' (development, staging) or 'postmark'. */
+    EMAIL_TRANSPORT: z.enum(['log', 'postmark']).default('log'),
+    POSTMARK_SERVER_TOKEN: z.string().min(1).optional(),
+    /** The sender, e.g. "Site Entry <hello@example.com>". Required with Postmark. */
+    EMAIL_FROM: z.string().min(1).optional(),
+    /** Offer draft industry packs at sign-up. Development and staging only. */
+    ALLOW_DRAFT_PACKS: flag,
+  })
+  .refine((c) => c.EMAIL_TRANSPORT !== 'postmark' || (c.POSTMARK_SERVER_TOKEN && c.EMAIL_FROM), {
+    error: 'EMAIL_TRANSPORT=postmark needs POSTMARK_SERVER_TOKEN and EMAIL_FROM',
+    path: ['EMAIL_TRANSPORT'],
+  });
 export type ServerConfig = z.infer<typeof ServerConfig>;
 
 export const MigrationConfig = z.object({

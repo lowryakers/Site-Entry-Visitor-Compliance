@@ -7,13 +7,21 @@ import type { Database } from '../../src/db/database.ts';
 import { applyRouteAccess, RouteDeclarationError } from '../../src/http/access.ts';
 import { buildServer } from '../../src/server.ts';
 import { runtimeDatabase } from '../support/db.ts';
+import { fromOurSite } from '../support/http.ts';
 
 // Everything reachable without signing in: 'public' routes, and 'entry' routes,
 // which anyone holding a poster's QR code can call. Adding to either list widens
 // what strangers can reach. It changes in review, on purpose.
 const UNAUTHENTICATED_ROUTES = {
   // GET /* serves the built web app's files (an asset route; see routes/web.ts).
-  public: ['GET /*', 'GET /api/health'],
+  public: [
+    'GET /*',
+    'GET /api/health',
+    'GET /api/packs',
+    'POST /api/auth/consume',
+    'POST /api/auth/login',
+    'POST /api/signup',
+  ],
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/passes/:passToken',
@@ -45,12 +53,58 @@ describe('the server', () => {
     await app.close();
   });
 
-  it('rate-limits every unauthenticated route that touches customer data', async () => {
+  it('rate-limits every unauthenticated route that touches customer data or sends email', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });
     const unlimited = app.routeTable
-      .filter((r) => r.access === 'entry' && r.method !== 'HEAD' && !r.rateLimited)
+      .filter(
+        (r) =>
+          r.method !== 'HEAD' &&
+          !r.rateLimited &&
+          (r.access === 'entry' || (r.access === 'public' && r.method !== 'GET')),
+      )
       .map((r) => `${r.method} ${r.url}`);
     expect(unlimited).toEqual([]);
+    await app.close();
+  });
+
+  // A concrete URL for a route pattern: parameters get well-formed dummy values.
+  const concrete = (url: string) =>
+    url.replace(/:(\w+)/g, (_m, name: string) =>
+      /Id$/.test(name) ? '00000000-0000-4000-8000-000000000000' : 'AAAAAAAAAAAAAAAAAAAAAAAA',
+    );
+
+  it('refuses every change request that does not come from our own site', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const changing = app.routeTable.filter((r) => !['GET', 'HEAD', 'OPTIONS'].includes(r.method));
+    expect(changing.length).toBeGreaterThan(0);
+    for (const r of changing) {
+      for (const headers of [{}, { origin: 'https://attacker.example' }]) {
+        const res = await app.inject({
+          method: r.method as 'POST',
+          url: concrete(r.url),
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode, `${r.method} ${r.url} with ${JSON.stringify(headers)}`).toBe(403);
+      }
+    }
+    await app.close();
+  });
+
+  it('refuses every staff route to a request without a session', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const staff = app.routeTable.filter((r) => r.access === 'user' && r.method !== 'HEAD');
+    expect(staff.length).toBeGreaterThan(0);
+    for (const r of staff) {
+      for (const cookie of [undefined, 'se_session=AAAAAAAAAAAAAAAAAAAAAAAA']) {
+        const res = await app.inject({
+          method: r.method as 'GET',
+          url: concrete(r.url),
+          headers: { ...fromOurSite, ...(cookie ? { cookie } : {}) },
+        });
+        expect(res.statusCode, `${r.method} ${r.url}`).toBe(401);
+      }
+    }
     await app.close();
   });
 });

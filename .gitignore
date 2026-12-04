@@ -9,6 +9,7 @@ coverage/
 # Playwright
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/.e2e/
 
 # Real customer data (visitor exports, COIs) never enters git.
 # Anonymized copies that CI may use live in fixtures/ beside this folder.

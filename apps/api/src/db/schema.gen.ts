@@ -64,10 +64,12 @@ export interface EntryPoints {
   location_id: string;
   org_id: string;
   revoked_at: Timestamp | null;
+  token: string | null;
   token_hash: string;
 }
 
 export interface Locations {
+  auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
@@ -75,10 +77,35 @@ export interface Locations {
   timezone: string;
 }
 
+export interface LoginTokens {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  org_id: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+  user_id: string;
+}
+
 export interface Organizations {
   created_at: Generated<Timestamp>;
   id: string;
   name: string;
+}
+
+export interface OutboundEmails {
+  attempts: Generated<number>;
+  created_at: Generated<Timestamp>;
+  data: Generated<Json>;
+  failed_at: Timestamp | null;
+  id: Generated<string>;
+  language: string;
+  last_error: string | null;
+  next_attempt_at: Generated<Timestamp>;
+  org_id: string;
+  sent_at: Timestamp | null;
+  template: string;
+  to_address: string;
 }
 
 export interface People {
@@ -93,6 +120,16 @@ export interface People {
   phone: string | null;
 }
 
+export interface Sessions {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  org_id: string;
+  revoked_at: Timestamp | null;
+  token_hash: string;
+  user_id: string;
+}
+
 export interface Signatures {
   agreement_revision_id: string;
   content_sha256: Generated<string>;
@@ -104,6 +141,16 @@ export interface Signatures {
   signed_at: Generated<Timestamp>;
   signed_name: string;
   visit_id: string;
+}
+
+export interface Users {
+  created_at: Generated<Timestamp>;
+  deactivated_at: Timestamp | null;
+  email: string;
+  id: Generated<string>;
+  name: string;
+  org_id: string;
+  role: string;
 }
 
 export interface VisitorTypeAgreements {
@@ -147,9 +194,13 @@ export interface DB {
   audit_log: AuditLog;
   entry_points: EntryPoints;
   locations: Locations;
+  login_tokens: LoginTokens;
   organizations: Organizations;
+  outbound_emails: OutboundEmails;
   people: People;
+  sessions: Sessions;
   signatures: Signatures;
+  users: Users;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;

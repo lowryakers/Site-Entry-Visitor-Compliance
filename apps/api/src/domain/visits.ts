@@ -138,6 +138,8 @@ interface AnswerRecord {
   key: string;
   label: LocalizedText;
   answer: string | null;
+  /** For a choice, the option's wording as the visitor saw it. */
+  answerLabel?: LocalizedText;
 }
 
 /** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
@@ -166,10 +168,12 @@ function checkAnswers(
         if (given !== 'yes' && given !== 'no') throw badRequest(`Answer yes or no: ${q.label.en}`);
         if (q.allowedAnswer !== undefined && given !== q.allowedAnswer) blockedBy ??= q;
         break;
-      case 'choice':
-        if (!q.options.some((o) => o.value === given))
-          throw badRequest(`Choose one of the options: ${q.label.en}`);
-        break;
+      case 'choice': {
+        const option = q.options.find((o) => o.value === given);
+        if (!option) throw badRequest(`Choose one of the options: ${q.label.en}`);
+        records.push({ key: q.key, label: q.label, answer: given, answerLabel: option.label });
+        continue;
+      }
     }
     records.push({ key: q.key, label: q.label, answer: given });
   }

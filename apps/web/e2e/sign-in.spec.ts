@@ -1,86 +1,11 @@
 // The visitor's whole journey on a phone, for every visitor type in every
 // pack, in both languages: QR link, details, questions, each agreement with a
 // drawn signature, pass, sign-out. Every screen must pass axe and fit the phone.
-import { expect, test, type Page } from '@playwright/test';
-import { LANGUAGES, localize, type Language } from '@app/shared/locale';
-import type { Pack } from '@app/shared';
+import { expect, test } from '@playwright/test';
+import { LANGUAGES, localize } from '@app/shared/locale';
+import { answer, drawSignature, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
-import { expectAccessible, expectNoHorizontalScroll, trackPageErrors } from './support.ts';
-
-type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
-
-async function useLanguage(page: Page, language: Language) {
-  await page.addInitScript((lang) => {
-    localStorage.setItem('language', lang);
-  }, language);
-}
-
-async function screenIsSound(page: Page) {
-  await expectAccessible(page);
-  await expectNoHorizontalScroll(page);
-}
-
-async function answer(page: Page, q: PackQuestion, language: Language) {
-  const label = localize(q.label, language);
-  const m = CATALOG[language];
-  switch (q.type) {
-    case 'text':
-      await page.getByLabel(label).fill('Line 3');
-      return;
-    case 'yes_no': {
-      const value = q.allowedAnswer ?? 'no';
-      await page
-        .getByRole('group', { name: label })
-        .getByRole('radio', { name: value === 'yes' ? m['questions.yes'] : m['questions.no'] })
-        .check();
-      return;
-    }
-    case 'choice': {
-      const first = q.options[0];
-      if (!first) throw new Error(`${q.key} has no options`);
-      await page
-        .getByRole('group', { name: label })
-        .getByRole('radio', { name: localize(first.label, language) })
-        .check();
-      return;
-    }
-  }
-}
-
-/**
- * Draws a stroke the way the device delivers it: touch pointer events on a
- * phone, mouse pointer events otherwise. Playwright's simulated mouse produces
- * no pointer events at all in WebKit's iPhone mode, so it cannot stand in for
- * a finger there.
- */
-async function drawSignature(page: Page, pointerType: 'touch' | 'mouse') {
-  const pad = page.locator('svg[role="img"]');
-  const box = await pad.boundingBox();
-  if (!box) throw new Error('signature pad is not visible');
-  const points = [
-    [0.15, 0.6],
-    [0.3, 0.3],
-    [0.45, 0.7],
-    [0.6, 0.35],
-    [0.8, 0.6],
-  ] as const;
-  const at = ([x, y]: readonly [number, number]) => ({
-    pointerId: 7,
-    pointerType,
-    isPrimary: true,
-    bubbles: true,
-    cancelable: true,
-    buttons: 1,
-    clientX: box.x + box.width * x,
-    clientY: box.y + box.height * y,
-  });
-  const [start, ...rest] = points;
-  await pad.dispatchEvent('pointerdown', at(start));
-  for (const p of rest) await pad.dispatchEvent('pointermove', at(p));
-  await pad.dispatchEvent('pointerup', { ...at(points[points.length - 1] ?? start), buttons: 0 });
-  // Fail here, at the drawing, if the pad did not record a stroke.
-  await expect(pad.locator('path')).toHaveAttribute('d', /L/);
-}
+import { trackPageErrors } from './support.ts';
 
 let visitor = 0;
 

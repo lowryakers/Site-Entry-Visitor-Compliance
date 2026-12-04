@@ -1,0 +1,98 @@
+// Sign-up, sign-in links and sessions.
+import {
+  ConsumeLinkRequest,
+  LinkSent,
+  LoginRequest,
+  PackChoices,
+  type Pack,
+  SessionInfo,
+  SignedOut,
+  SignUpRequest,
+} from '@app/shared';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { withTenant } from '../db/tenant.ts';
+import {
+  endSession,
+  requestLogin,
+  sessionInfo,
+  SESSION_DAYS,
+  signUp,
+  useLoginLink,
+  type AccountsContext,
+} from '../domain/accounts.ts';
+import { SESSION_COOKIE, userOf } from '../http/user-auth.ts';
+
+const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+
+export const authRoutes =
+  (ctx: AccountsContext, packs: ReadonlyMap<string, Pack>): FastifyPluginCallbackZod =>
+  (app, _options, done) => {
+    const secure = new URL(ctx.publicUrl).protocol === 'https:';
+    const cookie = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure };
+
+    app.get(
+      '/api/packs',
+      { config: { access: 'public' }, schema: { response: { 200: PackChoices } } },
+      () =>
+        [...packs.values()].map((p) => ({ id: p.id, name: p.name, description: p.description })),
+    );
+
+    app.post(
+      '/api/signup',
+      {
+        config: { access: 'public', ...limit(5) },
+        schema: { body: SignUpRequest, response: { 200: LinkSent } },
+      },
+      async (request) => {
+        await signUp(ctx, packs, request.body);
+        return { sent: true as const };
+      },
+    );
+
+    app.post(
+      '/api/auth/login',
+      {
+        config: { access: 'public', ...limit(5) },
+        schema: { body: LoginRequest, response: { 200: LinkSent } },
+      },
+      async (request) => {
+        await requestLogin(ctx, request.body.email, request.body.language);
+        return { sent: true as const };
+      },
+    );
+
+    app.post(
+      '/api/auth/consume',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { body: ConsumeLinkRequest, response: { 200: SessionInfo } },
+      },
+      async (request, reply) => {
+        const { sessionToken, info } = await useLoginLink(ctx.db, request.body.token);
+        reply.setCookie(SESSION_COOKIE, sessionToken, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
+        return info;
+      },
+    );
+
+    app.get(
+      '/api/me',
+      { config: { access: 'user' }, schema: { response: { 200: SessionInfo } } },
+      async (request) => {
+        const user = userOf(request);
+        return withTenant(ctx.db, user.orgId, (tx) => sessionInfo(tx, user.userId));
+      },
+    );
+
+    app.post(
+      '/api/auth/logout',
+      { config: { access: 'user' }, schema: { response: { 200: SignedOut } } },
+      async (request, reply) => {
+        const user = userOf(request);
+        await withTenant(ctx.db, user.orgId, (tx) => endSession(tx, user.sessionId, user.userId));
+        reply.clearCookie(SESSION_COOKIE, cookie);
+        return { signedOut: true as const };
+      },
+    );
+
+    done();
+  };

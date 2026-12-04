@@ -1,0 +1,47 @@
+// Contracts for sign-up, emailed sign-in links and sessions.
+import { z } from 'zod';
+import { Key, Language, LocalizedText } from './content.ts';
+
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+
+/** An industry pack a new customer can choose. */
+export const PackChoice = z.object({ id: Key, name: LocalizedText, description: LocalizedText });
+export type PackChoice = z.infer<typeof PackChoice>;
+export const PackChoices = z.array(PackChoice);
+
+export const SignUpRequest = z.strictObject({
+  organizationName: z.string().trim().min(1).max(200),
+  locationName: z.string().trim().min(1).max(200),
+  timezone: z.string().trim().min(1).max(64),
+  packId: Key,
+  name: z.string().trim().min(1).max(120),
+  email,
+  language: Language,
+});
+export type SignUpRequest = z.input<typeof SignUpRequest>;
+
+export const LoginRequest = z.strictObject({ email, language: Language });
+export type LoginRequest = z.input<typeof LoginRequest>;
+
+/**
+ * The answer to sign-up and to a sign-in request is always the same, whether or
+ * not the email has an account: "check your email". Nobody can use these
+ * endpoints to find out who is a customer.
+ */
+export const LinkSent = z.object({ sent: z.literal(true) });
+export type LinkSent = z.infer<typeof LinkSent>;
+
+export const ConsumeLinkRequest = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+});
+export type ConsumeLinkRequest = z.input<typeof ConsumeLinkRequest>;
+
+export const Role = z.enum(['owner', 'admin', 'staff']);
+
+export const SessionInfo = z.object({
+  user: z.object({ name: z.string(), email: z.string(), role: Role }),
+  organization: z.object({ name: z.string() }),
+});
+export type SessionInfo = z.infer<typeof SessionInfo>;
+
+export const SignedOut = z.object({ signedOut: z.literal(true) });

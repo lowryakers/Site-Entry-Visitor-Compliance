@@ -1,0 +1,257 @@
+// Sign-up, sign-in and the emailed link. No passwords: an email link is the
+// credential, so there is nothing to forget, reset or leak.
+import type { PackChoice } from '@app/shared';
+import { localize } from '@app/shared/locale';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { Link, useLocation } from 'wouter';
+import { api, ApiError } from '../api.ts';
+import type { MessageKey } from '../i18n/en.ts';
+import { useI18n } from '../i18n/i18n.tsx';
+import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
+
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+function CheckEmail({ email }: { email: string }) {
+  const { t } = useI18n();
+  return (
+    <Screen title={t('checkEmail.title')}>
+      <p className="text-lg">{t('checkEmail.body', { email })}</p>
+    </Screen>
+  );
+}
+
+/** A failure to show, as a message key so it follows the language switch. */
+function useSubmitError() {
+  const [error, setError] = useState<MessageKey | null>(null);
+  const fail = useCallback((e: unknown) => {
+    setError(
+      e instanceof ApiError && e.code === 'rate_limited' ? 'signIn.rateLimited' : 'signIn.failed',
+    );
+  }, []);
+  return { error, setError, fail };
+}
+
+export function SignUpPage() {
+  const { t, language } = useI18n();
+  const [packs, setPacks] = useState<PackChoice[] | null>(null);
+  const [form, setForm] = useState({
+    organizationName: '',
+    locationName: '',
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    packId: '',
+    name: '',
+    email: '',
+  });
+  const [showErrors, setShowErrors] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { error, setError, fail } = useSubmitError();
+
+  useEffect(() => {
+    api.packs().then(setPacks, fail);
+  }, [fail]);
+
+  const set = (key: keyof typeof form) => (value: string) => {
+    setForm({ ...form, [key]: value });
+  };
+  const required = (v: string) => (showErrors && !v.trim() ? t('common.required') : undefined);
+  const errors = {
+    organizationName: required(form.organizationName),
+    locationName: required(form.locationName),
+    timezone: required(form.timezone),
+    packId: required(form.packId),
+    name: required(form.name),
+    email: showErrors && !looksLikeEmail(form.email) ? t('details.emailInvalid') : undefined,
+  };
+
+  const submit = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    const complete =
+      form.organizationName.trim() &&
+      form.locationName.trim() &&
+      form.timezone.trim() &&
+      form.packId &&
+      form.name.trim();
+    if (!complete || !looksLikeEmail(form.email)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.signUp({ ...form, language });
+      setSentTo(form.email.trim());
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sentTo) return <CheckEmail email={sentTo} />;
+  return (
+    <Screen
+      title={t('signup.title')}
+      footer={
+        <>
+          <Button type="submit" form="signup" disabled={busy}>
+            {t('signup.submit')}
+          </Button>
+          <Link href="/login" className="py-2 text-center font-medium text-accent">
+            {t('signup.haveAccount')}
+          </Link>
+        </>
+      }
+    >
+      <p className="text-ink-muted">{t('signup.intro')}</p>
+      {error && <Notice tone="warning">{t(error)}</Notice>}
+      <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+        <TextField
+          label={t('signup.company')}
+          value={form.organizationName}
+          onChange={set('organizationName')}
+          autoComplete="organization"
+          maxLength={200}
+          error={errors.organizationName}
+        />
+        <TextField
+          label={t('signup.location')}
+          hint={t('signup.locationHint')}
+          value={form.locationName}
+          onChange={set('locationName')}
+          maxLength={200}
+          error={errors.locationName}
+        />
+        <TextField
+          label={t('signup.timezone')}
+          value={form.timezone}
+          onChange={set('timezone')}
+          maxLength={64}
+          error={errors.timezone}
+        />
+        {packs && (
+          <ChoiceGroup
+            legend={t('signup.industry')}
+            value={form.packId}
+            onChange={set('packId')}
+            error={errors.packId}
+            options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
+          />
+        )}
+        <TextField
+          label={t('signup.name')}
+          value={form.name}
+          onChange={set('name')}
+          autoComplete="name"
+          maxLength={120}
+          error={errors.name}
+        />
+        <TextField
+          label={t('signup.email')}
+          type="email"
+          value={form.email}
+          onChange={set('email')}
+          autoComplete="email"
+          maxLength={254}
+          error={errors.email}
+        />
+      </form>
+    </Screen>
+  );
+}
+
+export function LoginPage() {
+  const { t, language } = useI18n();
+  const [email, setEmail] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { error, setError, fail } = useSubmitError();
+
+  const submit = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    if (!looksLikeEmail(email)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.requestLogin({ email, language });
+      setSentTo(email.trim());
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sentTo) return <CheckEmail email={sentTo} />;
+  return (
+    <Screen
+      title={t('login.title')}
+      footer={
+        <>
+          <Button type="submit" form="login" disabled={busy}>
+            {t('login.submit')}
+          </Button>
+          <Link href="/signup" className="py-2 text-center font-medium text-accent">
+            {t('login.noAccount')}
+          </Link>
+        </>
+      }
+    >
+      <p className="text-ink-muted">{t('login.intro')}</p>
+      {error && <Notice tone="warning">{t(error)}</Notice>}
+      <form id="login" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+        <TextField
+          label={t('login.email')}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          autoComplete="email"
+          maxLength={254}
+          error={showErrors && !looksLikeEmail(email) ? t('details.emailInvalid') : undefined}
+        />
+      </form>
+    </Screen>
+  );
+}
+
+/**
+ * The emailed link lands here. The page, not the link itself, uses the token
+ * (a POST from this page's script), so mail scanners that open links to check
+ * them cannot use it up before the person clicks.
+ */
+export function AuthPage({ token }: { token: string }) {
+  const { t } = useI18n();
+  const [, navigate] = useLocation();
+  const [failed, setFailed] = useState(false);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    api.useLink(token).then(
+      () => {
+        navigate('/app', { replace: true });
+      },
+      () => {
+        setFailed(true);
+      },
+    );
+  }, [token, navigate]);
+
+  if (!failed) return <Screen title={t('auth.signingIn')} />;
+  return (
+    <Screen
+      title={t('auth.invalid.title')}
+      footer={
+        <Link
+          href="/login"
+          className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) bg-accent px-5 font-semibold text-accent-ink"
+        >
+          {t('auth.requestNew')}
+        </Link>
+      }
+    >
+      <p className="text-lg text-ink-muted">{t('auth.invalid.body')}</p>
+    </Screen>
+  );
+}

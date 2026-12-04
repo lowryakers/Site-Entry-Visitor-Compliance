@@ -1,0 +1,231 @@
+// Sign-up, emailed sign-in links, and sessions.
+//
+// Sign-in is by a link emailed to the user: no passwords to choose, forget or
+// reset. A link works once, for 15 minutes. Using it opens a session: a random
+// token in an HttpOnly cookie, stored only as a hash, valid for 30 days.
+import type { Language, Pack, SessionInfo } from '@app/shared';
+import { sql } from 'kysely';
+import type { Database } from '../db/database.ts';
+import { withTenant, type TenantTx } from '../db/tenant.ts';
+import { HttpError } from '../http/http-error.ts';
+import type { TemplateName } from '../email/templates.ts';
+import { createCustomer, isTimeZone } from './setup.ts';
+import { hashToken, newToken } from './tokens.ts';
+import { badRequest } from '../http/http-error.ts';
+
+export const LOGIN_LINK_MINUTES = 15;
+export const SESSION_DAYS = 30;
+
+export interface AccountsContext {
+  db: Database;
+  /** Where links in emails point, e.g. https://site-entry.up.railway.app */
+  publicUrl: string;
+  /** Called after a transaction that queued email has committed. */
+  emailQueued: () => void;
+}
+
+/** Writes a sign-in link and the email carrying it, inside the caller's transaction. */
+async function queueLoginLink(
+  tx: TenantTx,
+  ctx: AccountsContext,
+  target: { orgId: string; userId: string; email: string; name: string; organizationName: string },
+  template: TemplateName,
+  language: Language,
+): Promise<void> {
+  const token = newToken();
+  await tx
+    .insertInto('login_tokens')
+    .values({
+      org_id: target.orgId,
+      user_id: target.userId,
+      token_hash: hashToken(token),
+      expires_at: new Date(Date.now() + LOGIN_LINK_MINUTES * 60_000),
+    })
+    .execute();
+  await tx
+    .insertInto('outbound_emails')
+    .values({
+      org_id: target.orgId,
+      to_address: target.email,
+      template,
+      language,
+      data: JSON.stringify({
+        link: new URL(`/auth/${token}`, ctx.publicUrl).toString(),
+        organizationName: target.organizationName,
+        name: target.name,
+      }),
+    })
+    .execute();
+}
+
+export interface SignUp {
+  organizationName: string;
+  locationName: string;
+  timezone: string;
+  packId: string;
+  name: string;
+  email: string;
+  language: Language;
+}
+
+export async function signUp(
+  ctx: AccountsContext,
+  packs: ReadonlyMap<string, Pack>,
+  input: SignUp,
+): Promise<void> {
+  const pack = packs.get(input.packId);
+  if (!pack) throw badRequest('Choose one of the industries offered');
+  if (!isTimeZone(input.timezone)) throw badRequest('Unknown time zone');
+  await createCustomer(ctx.db, {
+    organizationName: input.organizationName,
+    locationName: input.locationName,
+    timezone: input.timezone,
+    pack,
+    owner: { name: input.name, email: input.email },
+    then: async (tx, created) => {
+      if (!created.ownerId) throw new Error('sign-up created no owner');
+      await queueLoginLink(
+        tx,
+        ctx,
+        {
+          orgId: created.orgId,
+          userId: created.ownerId,
+          email: input.email,
+          name: input.name,
+          organizationName: input.organizationName,
+        },
+        'welcome_link',
+        input.language,
+      );
+      await tx
+        .insertInto('audit_log')
+        .values({
+          org_id: created.orgId,
+          actor_type: 'user',
+          actor_id: created.ownerId,
+          action: 'organization.created',
+          data: JSON.stringify({ pack: pack.id, packVersion: pack.version }),
+        })
+        .execute();
+    },
+  });
+  ctx.emailQueued();
+}
+
+/** Emails a sign-in link for every account this address has. Says nothing about whether there are any. */
+export async function requestLogin(
+  ctx: AccountsContext,
+  email: string,
+  language: Language,
+): Promise<void> {
+  const { rows } = await sql<{ org_id: string; user_id: string; org_name: string }>`
+    SELECT * FROM app.find_login_accounts(${email})`.execute(ctx.db);
+  for (const account of rows) {
+    await withTenant(ctx.db, account.org_id, async (tx) => {
+      const user = await tx
+        .selectFrom('users')
+        .select(['email', 'name'])
+        .where('id', '=', account.user_id)
+        .executeTakeFirstOrThrow();
+      await queueLoginLink(
+        tx,
+        ctx,
+        {
+          orgId: account.org_id,
+          userId: account.user_id,
+          email: user.email,
+          name: user.name,
+          organizationName: account.org_name,
+        },
+        'login_link',
+        language,
+      );
+    });
+  }
+  if (rows.length) ctx.emailQueued();
+}
+
+const linkInvalid = () =>
+  new HttpError(
+    400,
+    'link_invalid',
+    'This sign-in link has expired or was already used. Request a new one.',
+  );
+
+/** Uses a sign-in link once and opens a session. Returns the session token for the cookie. */
+export async function useLoginLink(
+  db: Database,
+  token: string,
+): Promise<{ sessionToken: string; info: SessionInfo }> {
+  const { rows } = await sql<{ org_id: string; user_id: string }>`
+    SELECT * FROM app.resolve_login_token(${hashToken(token)})`.execute(db);
+  const found = rows[0];
+  if (!found) throw linkInvalid();
+  return withTenant(db, found.org_id, async (tx) => {
+    // Conditional on used_at IS NULL: two clicks racing each other cannot both win.
+    const used = await tx
+      .updateTable('login_tokens')
+      .set({ used_at: new Date() })
+      .where('token_hash', '=', hashToken(token))
+      .where('used_at', 'is', null)
+      .returning('user_id')
+      .executeTakeFirst();
+    if (!used) throw linkInvalid();
+    const sessionToken = newToken();
+    const session = await tx
+      .insertInto('sessions')
+      .values({
+        org_id: found.org_id,
+        user_id: used.user_id,
+        token_hash: hashToken(sessionToken),
+        expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: found.org_id,
+        actor_type: 'user',
+        actor_id: used.user_id,
+        action: 'user.signed_in',
+        subject_type: 'session',
+        subject_id: session.id,
+      })
+      .execute();
+    return { sessionToken, info: await sessionInfo(tx, used.user_id) };
+  });
+}
+
+export async function sessionInfo(tx: TenantTx, userId: string): Promise<SessionInfo> {
+  const row = await tx
+    .selectFrom('users as u')
+    .innerJoin('organizations as o', 'o.id', 'u.org_id')
+    .where('u.id', '=', userId)
+    .select(['u.name', 'u.email', 'u.role', 'o.name as org_name'])
+    .executeTakeFirstOrThrow();
+  return {
+    user: { name: row.name, email: row.email, role: row.role as SessionInfo['user']['role'] },
+    organization: { name: row.org_name },
+  };
+}
+
+export async function endSession(tx: TenantTx, sessionId: string, userId: string): Promise<void> {
+  await tx
+    .updateTable('sessions')
+    .set({ revoked_at: new Date() })
+    .where('id', '=', sessionId)
+    .where('revoked_at', 'is', null)
+    .execute();
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: sql<string>`app.current_org_id()`,
+      actor_type: 'user',
+      actor_id: userId,
+      action: 'user.signed_out',
+      subject_type: 'session',
+      subject_id: sessionId,
+    })
+    .execute();
+}

@@ -1,0 +1,133 @@
+// One visit in full: who, when, what they were asked, and every agreement they
+// signed, in the language they signed it, with the fingerprint of the exact words.
+import type { VisitDetail } from '@app/shared';
+import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
+import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
+import { api } from '../api.ts';
+import { useI18n } from '../i18n/i18n.tsx';
+import { Notice } from '../ui/ui.tsx';
+import { formatDateTime, visitStatus } from './format.ts';
+
+export function VisitPage({ visitId }: { visitId: string }) {
+  const { t, language } = useI18n();
+  const [visit, setVisit] = useState<VisitDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    api.visit(visitId).then(setVisit, () => {
+      setFailed(true);
+    });
+  }, [visitId]);
+
+  if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
+  if (!visit) return <p>{t('common.loading')}</p>;
+
+  return (
+    <>
+      <Link href="/visits" className="text-sm font-medium text-accent print:hidden">
+        ← {t('visit.back')}
+      </Link>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{visit.visitorName}</h1>
+        <p className="text-ink-muted">
+          {[localize(visit.visitorTypeName, language), visit.company, visit.locationName]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm text-ink-muted">{t('visit.signedIn')}</dt>
+          <dd>{formatDateTime(language, visit.signedInAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-muted">{t('visit.status')}</dt>
+          <dd>
+            {visit.signedOutAt && visit.signedOutMethod !== 'auto'
+              ? `${formatDateTime(language, visit.signedOutAt)} · `
+              : ''}
+            {visitStatus(t, visit)}
+          </dd>
+        </div>
+        {visit.hostName && (
+          <div>
+            <dt className="text-sm text-ink-muted">{t('visit.host')}</dt>
+            <dd>{visit.hostName}</dd>
+          </div>
+        )}
+        {(visit.email ?? visit.phone) && (
+          <div>
+            <dt className="text-sm text-ink-muted">{t('visit.contact')}</dt>
+            <dd>{[visit.email, visit.phone].filter(Boolean).join(' · ')}</dd>
+          </div>
+        )}
+      </dl>
+
+      {visit.answers.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t('visit.answers')}</h2>
+          <dl className="flex flex-col gap-2">
+            {visit.answers.map((a) => (
+              <div key={a.key}>
+                <dt className="text-sm text-ink-muted">{localize(a.label, language)}</dt>
+                <dd>
+                  {a.answerLabel
+                    ? localize(a.answerLabel, language)
+                    : a.answer === 'yes'
+                      ? t('questions.yes')
+                      : a.answer === 'no'
+                        ? t('questions.no')
+                        : (a.answer ?? t('visit.noAnswer'))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {visit.signatures.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{t('visit.signatures')}</h2>
+          {visit.signatures.map((s) => (
+            <article
+              key={`${s.agreementTitle.en}-${s.signedAt}`}
+              className="flex flex-col gap-2 rounded-(--radius-control) border border-line p-4"
+            >
+              <h3 className="font-semibold">
+                {localize(s.agreementTitle, s.language)}{' '}
+                <span className="font-normal text-ink-muted">
+                  · {t('visit.revision', { n: s.revision })} · {t(`visit.language.${s.language}`)}
+                </span>
+              </h3>
+              {s.drawing ? (
+                <svg
+                  role="img"
+                  aria-label={s.signedName}
+                  viewBox={`0 0 ${SIGNATURE_VIEWBOX.width} ${SIGNATURE_VIEWBOX.height}`}
+                  className="aspect-[3/1] w-full max-w-sm rounded-(--radius-control) bg-surface"
+                >
+                  <path
+                    d={s.drawing}
+                    fill="none"
+                    className="stroke-ink"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : (
+                <p className="text-sm text-ink-muted">{t('visit.typedOnly')}</p>
+              )}
+              <p className="text-lg">{s.signedName}</p>
+              <p className="text-sm text-ink-muted">{formatDateTime(language, s.signedAt)}</p>
+              <p className="text-xs break-all text-ink-muted">
+                {t('visit.wordingHash')}: <code>{s.contentSha256}</code>
+              </p>
+            </article>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
