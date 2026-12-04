@@ -1,0 +1,132 @@
+// The one place that knows about Stripe. Everything else works with these
+// plain shapes, so the domain code and the tests never touch Stripe itself.
+import type { Plan, SubscriptionStatus } from '@app/shared';
+import Stripe from 'stripe';
+
+export interface SubscriptionSnapshot {
+  orgId: string;
+  customerId: string;
+  subscriptionId: string;
+  status: SubscriptionStatus;
+  plan: Plan | null;
+  quantity: number;
+  trialEnd: Date | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface BillingEvent {
+  id: string;
+  type: string;
+  created: Date;
+  /** Present for subscription events this product acts on. */
+  subscription: SubscriptionSnapshot | null;
+}
+
+export interface CheckoutInput {
+  orgId: string;
+  email: string;
+  plan: Plan;
+  quantity: number;
+  withTrial: boolean;
+  successUrl: string;
+  cancelUrl: string;
+}
+
+export interface BillingProvider {
+  /** Returns the URL of a hosted checkout page. */
+  createCheckout(input: CheckoutInput): Promise<string>;
+  /** Returns the URL of the hosted page where a customer manages card, plan and cancellation. */
+  createPortal(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /** Verifies the signature and reads the event. Throws when the signature does not match. */
+  parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
+}
+
+export class WebhookSignatureError extends Error {
+  override name = 'WebhookSignatureError';
+}
+
+export interface StripeOptions {
+  secretKey: string;
+  webhookSecret: string;
+  prices: Record<Plan, string>;
+  trialDays: number;
+}
+
+const SUBSCRIPTION_EVENTS = new Set([
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'customer.subscription.paused',
+  'customer.subscription.resumed',
+]);
+
+const toDate = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000) : null);
+
+export function stripeProvider(options: StripeOptions): BillingProvider {
+  const stripe = new Stripe(options.secretKey);
+  const planOf = (priceId: string | undefined): Plan | null =>
+    priceId === options.prices.monthly
+      ? 'monthly'
+      : priceId === options.prices.yearly
+        ? 'yearly'
+        : null;
+
+  return {
+    async createCheckout(input) {
+      const session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        line_items: [{ price: options.prices[input.plan], quantity: input.quantity }],
+        payment_method_collection: 'always',
+        customer_email: input.email,
+        client_reference_id: input.orgId,
+        metadata: { orgId: input.orgId },
+        subscription_data: {
+          metadata: { orgId: input.orgId },
+          ...(input.withTrial ? { trial_period_days: options.trialDays } : {}),
+        },
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+      });
+      if (!session.url) throw new Error('Stripe returned no checkout URL');
+      return session.url;
+    },
+
+    async createPortal(input) {
+      const session = await stripe.billingPortal.sessions.create({
+        customer: input.customerId,
+        return_url: input.returnUrl,
+      });
+      return session.url;
+    },
+
+    parseWebhook(rawBody, signature) {
+      let event: Stripe.Event;
+      try {
+        event = stripe.webhooks.constructEvent(rawBody, signature ?? '', options.webhookSecret);
+      } catch (err) {
+        throw new WebhookSignatureError((err as Error).message);
+      }
+      const base = { id: event.id, type: event.type, created: new Date(event.created * 1000) };
+      if (!SUBSCRIPTION_EVENTS.has(event.type)) return { ...base, subscription: null };
+      const sub = event.data.object as Stripe.Subscription;
+      const orgId = sub.metadata.orgId;
+      if (!orgId) return { ...base, subscription: null };
+      const item = sub.items.data[0];
+      return {
+        ...base,
+        subscription: {
+          orgId,
+          customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
+          subscriptionId: sub.id,
+          status: sub.status as SubscriptionStatus,
+          plan: planOf(item?.price.id),
+          quantity: item?.quantity ?? 1,
+          trialEnd: toDate(sub.trial_end),
+          currentPeriodEnd: toDate(item?.current_period_end),
+          cancelAtPeriodEnd: sub.cancel_at_period_end,
+        },
+      };
+    },
+  };
+}

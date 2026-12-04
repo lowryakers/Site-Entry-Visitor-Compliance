@@ -1,6 +1,12 @@
 // Builds a valid sign-in for any visitor type straight from the entry config, so
 // tests cover whatever a pack defines without knowing its contents.
-import type { EntryConfig, EntryVisitorType, Language, SignInRequest } from '@app/shared';
+import {
+  shownQuestions,
+  type EntryConfig,
+  type EntryVisitorType,
+  type Language,
+  type SignInRequest,
+} from '@app/shared';
 
 export function answerFor(q: EntryVisitorType['questions'][number]): string {
   switch (q.type) {
@@ -13,6 +19,15 @@ export function answerFor(q: EntryVisitorType['questions'][number]): string {
   }
 }
 
+/** Answers every question the visitor would actually be asked, in order. */
+export function answersFor(type: EntryVisitorType): Record<string, string> {
+  const answers: Record<string, string> = {};
+  for (const q of type.questions) {
+    if (shownQuestions(type.questions, answers).includes(q)) answers[q.key] = answerFor(q);
+  }
+  return answers;
+}
+
 export function validSignIn(
   type: EntryVisitorType,
   language: Language,
@@ -22,7 +37,7 @@ export function validSignIn(
     visitorTypeId: type.id,
     language,
     person,
-    answers: Object.fromEntries(type.questions.map((q) => [q.key, answerFor(q)])),
+    answers: answersFor(type),
     signatures: type.agreements.map((a) => ({
       revisionId: a.revisionId,
       contentHash: (language === 'es' ? a.contentHash.es : undefined) ?? a.contentHash.en ?? '',

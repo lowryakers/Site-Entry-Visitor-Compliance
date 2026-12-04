@@ -13,17 +13,19 @@ import { fromOurSite } from '../support/http.ts';
 // which anyone holding a poster's QR code can call. Adding to either list widens
 // what strangers can reach. It changes in review, on purpose.
 const UNAUTHENTICATED_ROUTES = {
-  // GET /* serves the built web app's files (an asset route; see routes/web.ts).
+  // GET /* serves the built web app's files (a file route; see routes/web.ts).
   public: [
     'GET /*',
     'GET /api/health',
     'GET /api/packs',
     'POST /api/auth/consume',
     'POST /api/auth/login',
+    'POST /api/billing/webhook',
     'POST /api/signup',
   ],
   entry: [
     'GET /api/entry/:entryToken',
+    'GET /api/entry/:entryToken/logo',
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',
@@ -73,9 +75,23 @@ describe('the server', () => {
       /Id$/.test(name) ? '00000000-0000-4000-8000-000000000000' : 'AAAAAAAAAAAAAAAAAAAAAAAA',
     );
 
+  // The only routes that may skip the same-origin rule: webhooks that prove
+  // themselves by signature. Adding one changes in review, on purpose.
+  const SIGNED_WEBHOOKS = ['POST /api/billing/webhook'];
+
+  it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const exempt = app.routeTable.filter((r) => r.signedWebhook);
+    expect(exempt.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...SIGNED_WEBHOOKS].sort());
+    expect(exempt.every((r) => r.access === 'public' && r.rateLimited)).toBe(true);
+    await app.close();
+  });
+
   it('refuses every change request that does not come from our own site', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });
-    const changing = app.routeTable.filter((r) => !['GET', 'HEAD', 'OPTIONS'].includes(r.method));
+    const changing = app.routeTable.filter(
+      (r) => !['GET', 'HEAD', 'OPTIONS'].includes(r.method) && !r.signedWebhook,
+    );
     expect(changing.length).toBeGreaterThan(0);
     for (const r of changing) {
       for (const headers of [{}, { origin: 'https://attacker.example' }]) {
@@ -135,22 +151,20 @@ describe('applyRouteAccess', () => {
     );
   });
 
-  it('allows only public routes to serve files instead of JSON', () => {
-    expect(() =>
-      applyRouteAccess(route({ config: { access: 'entry', asset: true }, schema: {} }), {
-        entry: () => Promise.resolve(),
-      }),
-    ).toThrow(/asset routes must be public/);
+  it('lets a route that responds with a file skip the response schema, and no other', () => {
     expect(
-      applyRouteAccess(route({ config: { access: 'public', asset: true }, schema: {} }), {}),
+      applyRouteAccess(route({ config: { access: 'public', file: true }, schema: {} }), {}),
     ).toBe('public');
+    expect(() => applyRouteAccess(route({ config: { access: 'public' }, schema: {} }), {})).toThrow(
+      /response schema/,
+    );
   });
 
-  it('puts the authenticator in front of every other pre-handler', () => {
+  it('checks access first: before the route’s own hooks, and before the body is read', () => {
     const authenticate = () => Promise.resolve();
     const own = () => Promise.resolve();
-    const r = route({ config: { access: 'entry' }, preHandler: own });
+    const r = route({ config: { access: 'entry' }, onRequest: own });
     applyRouteAccess(r, { entry: authenticate });
-    expect(r.preHandler).toEqual([authenticate, own]);
+    expect(r.onRequest).toEqual([authenticate, own]);
   });
 });

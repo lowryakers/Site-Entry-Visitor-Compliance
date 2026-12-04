@@ -1,17 +1,18 @@
-// English is the source catalog. Every other language must supply every key,
-// which the type of `es` enforces at compile time. Use {name} for values.
+// Text the visitor's sign-in flow needs. English is the source; every other
+// language must supply every key, which the type of `es` enforces. Text for
+// the staff and account screens lives in staff-en.ts / staff-es.ts, which load
+// only with those screens, so a visitor's phone never downloads it.
+// Use {name} for values.
 export const en = {
   'app.name': 'Site Entry',
   'app.tagline': 'Visitor and contractor compliance for plants, warehouses and job sites.',
   'language.switchTo': 'Español',
-
   'common.continue': 'Continue',
   'common.back': 'Back',
   'common.optional': 'optional',
   'common.loading': 'Loading…',
   'common.retry': 'Try again',
   'common.required': 'Required',
-
   'entry.chooseType': 'What brings you here?',
   'entry.notFound.title': 'This QR code isn’t active',
   'entry.notFound.body': 'Please ask site staff to help you sign in.',
@@ -19,7 +20,6 @@ export const en = {
   'entry.alreadySignedIn': 'You’re signed in here.',
   'entry.viewPass': 'View my pass',
   'entry.someoneElse': 'Sign in someone else',
-
   'details.title': 'Your details',
   'details.firstName': 'First name',
   'details.lastName': 'Last name',
@@ -29,12 +29,11 @@ export const en = {
   'details.phone': 'Mobile phone',
   'details.company': 'Company',
   'details.host': 'Who are you here to see?',
-
+  'details.notYou': 'Not {name}? Start fresh',
   'questions.title': 'A few questions',
   'questions.yes': 'Yes',
   'questions.no': 'No',
   'questions.answerThis': 'Please answer this question.',
-
   'agreement.progress': 'Agreement {n} of {total}',
   'agreement.typeName': 'Type your full name to sign',
   'agreement.nameRequired': 'Type your full name.',
@@ -45,13 +44,10 @@ export const en = {
   'agreement.drawingRequired': 'Draw your signature, or choose to sign with your typed name only.',
   'agreement.sign': 'I agree and sign',
   'agreement.changed': 'An agreement was just updated. Please read it again.',
-
   'signIn.submitting': 'Signing you in…',
   'signIn.failed': 'Sign-in didn’t go through. Please try again.',
   'signIn.rateLimited': 'Too many attempts. Wait a minute and try again.',
-
   'blocked.title': 'Please don’t enter yet',
-
   'pass.title': 'Visitor pass',
   'pass.now': 'Now',
   'pass.signedIn': 'Signed in',
@@ -64,85 +60,7 @@ export const en = {
   'pass.signedOutBody': 'Thanks for visiting. You can close this page.',
   'pass.keep': 'Keep this page, or scan the QR code again, to sign out when you leave.',
   'pass.invalid': 'This pass isn’t valid.',
-
   'notFound.title': 'Page not found',
-
-  'nav.onSite': 'On site',
-  'nav.log': 'Visit log',
-  'nav.qr': 'QR code',
-  'nav.signOut': 'Sign out',
-
-  'signup.title': 'Set up your site',
-  'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
-  'signup.company': 'Company name',
-  'signup.location': 'Site name',
-  'signup.locationHint': 'For example: Main plant, or the street name.',
-  'signup.timezone': 'Time zone',
-  'signup.industry': 'What kind of site is it?',
-  'signup.name': 'Your name',
-  'signup.email': 'Your work email',
-  'signup.submit': 'Create my site',
-  'signup.haveAccount': 'Already set up? Sign in',
-
-  'login.title': 'Sign in',
-  'login.intro': 'We’ll email you a link. No password needed.',
-  'login.email': 'Work email',
-  'login.submit': 'Email me a sign-in link',
-  'login.noAccount': 'New here? Set up your site',
-
-  'checkEmail.title': 'Check your email',
-  'checkEmail.body':
-    'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',
-
-  'auth.signingIn': 'Signing you in…',
-  'auth.invalid.title': 'This link has expired or was already used',
-  'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',
-  'auth.requestNew': 'Get a new link',
-
-  'onSite.title': 'On site now',
-  'onSite.count': '{n} on site',
-  'onSite.empty': 'Nobody is signed in right now.',
-  'onSite.since': 'Since {time}',
-  'onSite.print': 'Print list',
-  'onSite.signOut': 'Sign out',
-  'onSite.confirmSignOut': 'Sign out {name}?',
-  'onSite.updated': 'Updated {time}',
-
-  'log.title': 'Visit log',
-  'log.search': 'Search name, email or company',
-  'log.from': 'From date',
-  'log.empty': 'No visits match.',
-
-  'visit.back': 'Back to the log',
-  'visit.answers': 'Answers',
-  'visit.signatures': 'Signed agreements',
-  'visit.revision': 'Revision {n}',
-  'visit.signedIn': 'Signed in',
-  'visit.signedOut': 'Signed out',
-  'visit.status': 'Status',
-  'visit.host': 'Visiting',
-  'visit.contact': 'Contact',
-  'visit.typedOnly': 'Signed with typed name only',
-  'visit.wordingHash': 'Fingerprint of the exact wording signed',
-  'visit.noAnswer': 'No answer',
-  'visit.language.en': 'English',
-  'visit.language.es': 'Spanish',
-
-  'status.onSite': 'On site',
-  'status.self': 'Signed out by the visitor',
-  'status.host': 'Signed out by {name}',
-  'status.hostUnknown': 'Signed out by staff',
-  'status.replaced': 'Signed in again before signing out',
-  'status.auto': 'Closed automatically: actual departure time not recorded',
-
-  'qr.title': 'Your QR code',
-  'qr.body':
-    'Visitors open this link by scanning your QR code. A printable poster is coming soon; for now, share or test the link.',
-  'qr.copy': 'Copy link',
-  'qr.copied': 'Copied',
-  'qr.open': 'Open sign-in page',
-  'qr.unavailable':
-    'This QR code was created before links were kept. It still works; reprinting needs a new code.',
 } as const;
 
 export type MessageKey = keyof typeof en;

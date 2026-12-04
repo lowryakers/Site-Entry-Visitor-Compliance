@@ -56,6 +56,13 @@ export interface AuditLog {
   subject_type: string | null;
 }
 
+export interface BillingEvents {
+  org_id: string;
+  received_at: Generated<Timestamp>;
+  stripe_event_id: string;
+  type: string;
+}
+
 export interface EntryPoints {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -91,6 +98,14 @@ export interface Organizations {
   created_at: Generated<Timestamp>;
   id: string;
   name: string;
+}
+
+export interface OrgLogos {
+  content_type: string;
+  data: Buffer;
+  org_id: string;
+  sha256: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface OutboundEmails {
@@ -143,6 +158,20 @@ export interface Signatures {
   visit_id: string;
 }
 
+export interface Subscriptions {
+  cancel_at_period_end: Generated<boolean>;
+  current_period_end: Timestamp | null;
+  last_event_at: Timestamp;
+  org_id: string;
+  plan: string | null;
+  quantity: Generated<number>;
+  status: string;
+  stripe_customer_id: string;
+  stripe_subscription_id: string;
+  trial_end: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Users {
   created_at: Generated<Timestamp>;
   deactivated_at: Timestamp | null;
@@ -192,14 +221,17 @@ export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
   audit_log: AuditLog;
+  billing_events: BillingEvents;
   entry_points: EntryPoints;
   locations: Locations;
   login_tokens: LoginTokens;
+  org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
   sessions: Sessions;
   signatures: Signatures;
+  subscriptions: Subscriptions;
   users: Users;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;

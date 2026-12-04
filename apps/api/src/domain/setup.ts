@@ -3,7 +3,7 @@
 // Sign-up, the development seed and the tests all call this, so all three set
 // up a customer the same way.
 import { randomUUID } from 'node:crypto';
-import type { Pack } from '@app/shared';
+import { packContent, type Pack, type Setup } from '@app/shared';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { applyPack } from '../packs/apply.ts';
@@ -14,6 +14,8 @@ export interface NewCustomer {
   locationName: string;
   timezone: string;
   pack: Pack;
+  /** Lean (essential questions and agreements only) or full. Defaults to full. */
+  setup?: Setup;
   /** Fixed entry token, for the development seed only. Otherwise one is generated. */
   entryToken?: string;
   /** The first user, an owner. Created in the same transaction as the customer. */
@@ -63,7 +65,7 @@ export async function createCustomer(db: Database, input: NewCustomer): Promise<
         token_hash: hashToken(entryToken),
       })
       .execute();
-    await applyPack(tx, orgId, input.pack);
+    await applyPack(tx, orgId, packContent(input.pack, input.setup ?? 'full'));
     const owner = input.owner
       ? await tx
           .insertInto('users')

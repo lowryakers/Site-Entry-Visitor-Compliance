@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import type { Pack } from '@app/shared';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
+import { staffEn } from '../src/i18n/staff-en.ts';
+import { staffEs } from '../src/i18n/staff-es.ts';
 
 const dir = fileURLToPath(new URL('../../../packs/', import.meta.url));
 
@@ -16,4 +18,5 @@ export const PACKS: Pack[] = readdirSync(dir)
 
 export const entryUrl = (packId: string) => `/e/e2e_${packId}_entry_token`;
 
-export const CATALOG = { en, es } as const;
+/** Every UI string the tests click or read, visitor and staff, per language. */
+export const CATALOG = { en: { ...en, ...staffEn }, es: { ...es, ...staffEs } } as const;

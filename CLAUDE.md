@@ -49,13 +49,18 @@ decision record first.
    the list in `test/invariants/routes.test.ts`.
 4. **Migrations** are immutable once merged; schema changes are new files. Run
    `pnpm db:types` after adding one and commit the result.
-5. **UI strings** live in `apps/web/src/i18n/en.ts`; `es.ts` must have every key.
-   Every screen passes axe (WCAG 2.1 AA) and never scrolls sideways on a phone.
+5. **UI strings**: the visitor flow's in `apps/web/src/i18n/en.ts`, staff and
+   account screens' in `staff-en.ts` (loaded only with those screens); the `es`
+   files must have every key. Every screen passes axe (WCAG 2.1 AA) and never
+   scrolls sideways on a phone.
 6. **Initial JavaScript stays under the budget** in `apps/web/scripts/check-bundle-size.ts`.
    The web app imports `@app/shared` as types only; values from `@app/shared/locale`.
 7. **Cross-tenant code** is a `SECURITY DEFINER` function owned by `app_resolver`,
    listed in `test/invariants/definer-functions.test.ts`. Keep the list short.
-8. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
+8. **Fewest clicks** (decision 0012): the ten-minute setup eval budgets the
+   owner's and visitor's actions and screens. Prefer a default, a pre-fill or
+   an existing screen to a new field or step; optional fields go last.
+9. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
    `@app/shared`. Adding one needs no code; the API and browser suites cover it.
 
 ## Writing tests

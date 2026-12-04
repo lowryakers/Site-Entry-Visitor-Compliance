@@ -14,6 +14,7 @@ import {
   type EntryConfig,
   type Language,
   type LocalizedText,
+  shownQuestions,
   type Question,
   type SignInData,
   type SignInResponse,
@@ -23,6 +24,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
+import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
 // ── Reading what a visitor is offered ───────────────────────────────────────
@@ -97,12 +99,18 @@ async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<Ent
   };
 }
 
-export async function loadEntryConfig(tx: TenantTx, entry: EntryContext): Promise<EntryConfig> {
+export async function loadEntryConfig(
+  tx: TenantTx,
+  entry: EntryContext,
+  entryToken: string,
+): Promise<EntryConfig> {
   const site = await tx
     .selectFrom('locations as l')
     .innerJoin('organizations as o', 'o.id', 'l.org_id')
+    .innerJoin('entry_points as e', 'e.location_id', 'l.id')
     .where('l.id', '=', entry.locationId)
-    .select(['o.name as organizationName', 'l.name as locationName'])
+    .where('e.id', '=', entry.entryPointId)
+    .select(['o.name as organizationName', 'l.name as locationName', 'e.kind'])
     .executeTakeFirstOrThrow();
   const types = await tx
     .selectFrom('visitor_types')
@@ -129,7 +137,16 @@ export async function loadEntryConfig(tx: TenantTx, entry: EntryContext): Promis
       agreements,
     });
   }
-  return { site, visitorTypes };
+  const version = await logoVersion(tx);
+  return {
+    site: {
+      organizationName: site.organizationName,
+      locationName: site.locationName,
+      logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
+      kiosk: site.kind === 'kiosk',
+    },
+    visitorTypes,
+  };
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────
@@ -151,9 +168,17 @@ function checkAnswers(
   const unknown = Object.keys(answers).find((k) => !known.has(k));
   if (unknown) throw badRequest(`There is no question "${unknown}"`);
 
+  // Only the questions actually asked, given the answers (shared with the
+  // phone). An answer to a question that was not asked is refused, so the
+  // record never holds one.
+  const asked = shownQuestions(questions, answers);
+  const askedKeys = new Set(asked.map((q) => q.key));
+  const notAsked = Object.keys(answers).find((k) => !askedKeys.has(k) && answers[k]?.trim());
+  if (notAsked) throw badRequest(`The question "${notAsked}" was not asked`);
+
   const records: AnswerRecord[] = [];
   let blockedBy: Question | null = null;
-  for (const q of questions) {
+  for (const q of asked) {
     const given = answers[q.key]?.trim() ?? '';
     if (given === '') {
       if (q.required) throw badRequest(`Please answer: ${q.label.en}`);

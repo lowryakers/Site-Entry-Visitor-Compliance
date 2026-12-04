@@ -1,8 +1,9 @@
 // The site's side, end to end: sign up, confirm by the emailed link, see a
 // visitor arrive, read exactly what they signed, sign them out, find them in
 // the log, and sign in again by email. Every screen passes axe and fits a phone.
-import { expect, test, type Page } from '@playwright/test';
-import { answer, screenIsSound, useLanguage } from './flows.ts';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test.ts';
+import { answerAll, screenIsSound, useLanguage } from './flows.ts';
 import { emailCount, latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { trackPageErrors } from './support.ts';
@@ -18,8 +19,7 @@ async function visitorSignsIn(page: Page, qrPath: string, name: { first: string;
   await page.getByLabel(m['details.firstName']).fill(name.first);
   await page.getByLabel(m['details.lastName']).fill(name.last);
   await page.getByLabel(m['details.company']).fill('Rapid Freight');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  for (const q of driver.questions) await answer(page, q, 'en');
+  await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   for (let i = 0; i < driver.agreements.length; i++) {
     await page.getByLabel(m['agreement.typeName']).fill(`${name.first} ${name.last}`);

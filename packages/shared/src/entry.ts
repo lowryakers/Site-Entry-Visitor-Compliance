@@ -37,7 +37,14 @@ export const EntryVisitorType = z.object({
 export type EntryVisitorType = z.infer<typeof EntryVisitorType>;
 
 export const EntryConfig = z.object({
-  site: z.object({ organizationName: z.string(), locationName: z.string() }),
+  site: z.object({
+    organizationName: z.string(),
+    locationName: z.string(),
+    /** The site's logo, if it has one. */
+    logoUrl: z.string().nullable(),
+    /** A shared tablet at the site, not a visitor's own phone: nothing is remembered between visitors. */
+    kiosk: z.boolean(),
+  }),
   visitorTypes: z.array(EntryVisitorType),
 });
 export type EntryConfig = z.infer<typeof EntryConfig>;

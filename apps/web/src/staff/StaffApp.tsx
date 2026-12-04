@@ -1,12 +1,17 @@
 // The site's own app, loaded only after a staff member opens it, so none of it
 // is downloaded by a visitor scanning a QR code.
-import type { SessionInfo } from '@app/shared';
+import type { BillingState, SessionInfo } from '@app/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
+import { BillingPage } from './BillingPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
+import { PosterPage } from './PosterPage.tsx';
+import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { SetupPage } from './setup/SetupPage.tsx';
+import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
@@ -25,18 +30,31 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 export default function StaffApp() {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const [, navigate] = useLocation();
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [billing, setBilling] = useState<BillingState | null>(null);
 
   useEffect(() => {
-    api.me().then(setSession, (e: unknown) => {
-      if (e instanceof ApiError && e.code === 'unauthorized')
-        navigate('~/login', { replace: true });
-    });
+    api.me().then(
+      (s) => {
+        setSession(s);
+        // Billing state decides the banner and the Billing link; without it the app still works.
+        api.billing().then(setBilling, () => {
+          setBilling(null);
+        });
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && e.code === 'unauthorized')
+          navigate('~/login', { replace: true });
+      },
+    );
   }, [navigate]);
 
   if (!session) return <Screen title={t('common.loading')} />;
+
+  // Changing questions and agreements is for owners and admins (the API enforces it too).
+  const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);
@@ -65,11 +83,31 @@ export default function StaffApp() {
         <NavLink href="/">{t('nav.onSite')}</NavLink>
         <NavLink href="/visits">{t('nav.log')}</NavLink>
         <NavLink href="/qr">{t('nav.qr')}</NavLink>
+        {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
+        {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
       </nav>
       <main className="flex flex-1 flex-col gap-5 pt-2">
+        {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
+        {billing && !billing.qrActive && billing.status !== null && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 print:hidden"
+          >
+            <p>{t('billing.qrOff')}</p>
+            {canEdit && (
+              <Link href="/billing" className="font-semibold text-accent">
+                {t('billing.qrOffAction')}
+              </Link>
+            )}
+          </div>
+        )}
         <Switch>
           <Route path="/">
-            <OnSitePage />
+            <OnSitePage
+              canEdit={canEdit}
+              billing={billing}
+              organizationName={session.organization.name}
+            />
           </Route>
           <Route path="/visits">
             <VisitLogPage />
@@ -78,6 +116,35 @@ export default function StaffApp() {
           <Route path="/qr">
             <QrPage />
           </Route>
+          {billing?.enabled && (
+            <Route path="/billing">
+              <BillingPage billing={billing} canManage={canEdit} />
+            </Route>
+          )}
+          <Route path="/qr/:entryPointId/poster">
+            {(p) => (
+              <PosterPage
+                entryPointId={p.entryPointId}
+                organizationName={session.organization.name}
+              />
+            )}
+          </Route>
+          {canEdit && (
+            <>
+              <Route path="/setup">
+                <SetupPage organizationName={session.organization.name} />
+              </Route>
+              <Route path="/setup/types/:typeId">
+                {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}
+              </Route>
+              <Route path="/setup/agreements/new">
+                <AgreementEditor agreementId={null} />
+              </Route>
+              <Route path="/setup/agreements/:agreementId">
+                {(p) => <AgreementEditor key={p.agreementId} agreementId={p.agreementId} />}
+              </Route>
+            </>
+          )}
         </Switch>
       </main>
     </div>

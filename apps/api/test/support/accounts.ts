@@ -2,6 +2,10 @@
 // browser would. Returns what the tests need: the session cookie and QR token.
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
+import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
+import { hashToken, newToken } from '../../src/domain/tokens.ts';
 import { fromOurSite } from './http.ts';
 import { latestLinkToken } from './outbox.ts';
 
@@ -29,6 +33,7 @@ export async function signUpAndSignIn(
       locationName: 'Plant 1',
       timezone: 'America/Denver',
       packId: 'starter',
+      setup: 'full',
       name: 'Sam Lee',
       email,
       language: 'en',
@@ -55,4 +60,40 @@ export async function signUpAndSignIn(
   const entryToken = url ? new URL(url).pathname.split('/').at(-1) : undefined;
   if (!entryToken) throw new Error('no QR link for the new customer');
   return { email, cookie, entryToken };
+}
+
+/**
+ * A second, plain 'staff' member of the same site, signed in. There is no
+ * invitation feature yet, so the user and session are written directly.
+ */
+export async function staffMemberOf(db: Database, site: SignedUp): Promise<string> {
+  const token = site.cookie.split('=')[1] ?? '';
+  const { rows } = await sql<{
+    org_id: string;
+  }>`SELECT org_id FROM app.resolve_session(${hashToken(token)})`.execute(db);
+  const orgId = rows[0]?.org_id;
+  if (!orgId) throw new Error('site session not found');
+  const sessionToken = newToken();
+  await withTenant(db, orgId, async (tx) => {
+    const user = await tx
+      .insertInto('users')
+      .values({
+        org_id: orgId,
+        email: `staff-${randomUUID().slice(0, 8)}@example.com`,
+        name: 'Pat Staff',
+        role: 'staff',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('sessions')
+      .values({
+        org_id: orgId,
+        user_id: user.id,
+        token_hash: hashToken(sessionToken),
+        expires_at: new Date(Date.now() + 3_600_000),
+      })
+      .execute();
+  });
+  return `se_session=${sessionToken}`;
 }

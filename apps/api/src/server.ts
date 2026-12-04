@@ -14,6 +14,10 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
+import type { BillingProvider } from './billing/provider.ts';
+import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { brandingRoutes } from './routes/branding.ts';
+import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -25,6 +29,8 @@ export interface RouteRecord {
   url: string;
   access: RouteAccess;
   rateLimited: boolean;
+  roles: readonly string[] | null;
+  signedWebhook: boolean;
 }
 
 declare module 'fastify' {
@@ -48,6 +54,8 @@ export interface ServerDeps {
   allowDraftPacks?: boolean;
   /** Called after a request has queued email, so it can be sent straight away. */
   onEmailQueued?: () => void;
+  /** Stripe, where billing is switched on. Null or absent: billing off, QR codes always live. */
+  billing?: BillingProvider | null;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -55,7 +63,7 @@ export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
-    entry: entryAuthenticator(deps.db),
+    entry: entryAuthenticator(deps.db, Boolean(deps.billing)),
     user: userAuthenticator(deps.db),
   };
   const offeredPacks = new Map(
@@ -83,6 +91,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         url: route.url,
         access,
         rateLimited: route.config?.rateLimit !== undefined,
+        roles: route.config?.roles ?? null,
+        signedWebhook: route.config?.signedWebhook === true,
       });
     }
   });
@@ -102,6 +112,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ),
   );
   await app.register(staffRoutes(deps.db, publicUrl));
+  await app.register(contentRoutes(deps.db));
+  await app.register(brandingRoutes(deps.db));
+  await app.register(billingRoutes(deps.db, deps.billing ?? null, publicUrl));
+  await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
 
   await app.ready();

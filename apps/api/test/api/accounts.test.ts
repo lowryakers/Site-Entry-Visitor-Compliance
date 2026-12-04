@@ -84,6 +84,7 @@ describe('sign-up', () => {
       name: 'Z',
       email: 'z@example.com',
       language: 'en',
+      setup: 'full',
     };
     expect(
       (await post('/api/signup', { ...base, timezone: 'America/Denver', packId: 'nope' }))
@@ -93,6 +94,37 @@ describe('sign-up', () => {
       (await post('/api/signup', { ...base, timezone: 'Mars/Olympus', packId: 'starter' }))
         .statusCode,
     ).toBe(400);
+  });
+});
+
+describe('setups', () => {
+  const base = {
+    organizationName: 'X',
+    locationName: 'Y',
+    timezone: 'America/Denver',
+    name: 'Z',
+    language: 'en',
+  };
+  it('offers lean only for packs that mark essentials, and refuses it elsewhere', async () => {
+    const choices = PackChoices.parse(
+      (await app.inject({ method: 'GET', url: '/api/packs' })).json(),
+    );
+    expect(choices.find((c) => c.id === 'food_plant')?.hasLean).toBe(true);
+    expect(choices.find((c) => c.id === 'starter')?.hasLean).toBe(false);
+    const refused = await post('/api/signup', {
+      ...base,
+      email: 'lean-starter@example.com',
+      packId: 'starter',
+      setup: 'lean',
+    });
+    expect(refused.statusCode).toBe(400);
+    const lean = await post('/api/signup', {
+      ...base,
+      email: 'lean-food@example.com',
+      packId: 'food_plant',
+      setup: 'lean',
+    });
+    expect(lean.statusCode).toBe(200);
   });
 });
 

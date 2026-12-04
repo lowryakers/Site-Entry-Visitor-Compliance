@@ -3,12 +3,13 @@
 // agreement, and get a pass. One step per screen, in their language.
 import type { EntryAgreement, EntryConfig, EntryVisitorType, LocalizedText } from '@app/shared';
 import { localize } from '@app/shared/locale';
+import { shownQuestions } from '@app/shared/rules';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
-import { passStore } from './pass-store.ts';
+import { passStore, rememberedPerson } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 
 interface Person {
@@ -28,8 +29,7 @@ interface Signature {
 
 type Step =
   | { name: 'type' }
-  | { name: 'details' }
-  | { name: 'questions' }
+  | { name: 'about' }
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText };
 
@@ -105,6 +105,14 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   return <SignInFlow config={config} entryToken={entryToken} onConfigChanged={setConfig} />;
 }
 
+type SiteLogo = { src: string; alt: string } | undefined;
+
+function siteLogo(config: EntryConfig): SiteLogo {
+  return config.site.logoUrl
+    ? { src: config.site.logoUrl, alt: config.site.organizationName }
+    : undefined;
+}
+
 function siteLabel(config: EntryConfig) {
   return `${config.site.organizationName} · ${config.site.locationName}`;
 }
@@ -157,8 +165,13 @@ function SignInFlow({
   const [, navigate] = useLocation();
   const onlyType = config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined;
   const [typeId, setTypeId] = useState<string | undefined>(onlyType?.id);
-  const [step, setStep] = useState<Step>(onlyType ? { name: 'details' } : { name: 'type' });
-  const [person, setPerson] = useState<Person>(EMPTY_PERSON);
+  const [step, setStep] = useState<Step>(onlyType ? { name: 'about' } : { name: 'type' });
+  // A returning visitor on their own phone starts with their details filled in.
+  // Never on a shared kiosk tablet.
+  const [remembered, setRemembered] = useState(() =>
+    config.site.kiosk ? null : rememberedPerson.get(),
+  );
+  const [person, setPerson] = useState<Person>(() => ({ ...EMPTY_PERSON, ...remembered }));
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -166,14 +179,8 @@ function SignInFlow({
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const eyebrow = siteLabel(config);
-
-  /** The step after the details screen, or null when there is nothing left but to sign in. */
-  const stepAfterDetails = (vt: EntryVisitorType): Step | null =>
-    vt.questions.length
-      ? { name: 'questions' }
-      : vt.agreements.length
-        ? { name: 'agreement', index: 0 }
-        : null;
+  const logo = siteLogo(config);
+  const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
 
   async function submit(vt: EntryVisitorType, signed: Record<string, Signature>) {
     setSubmitting(true);
@@ -190,7 +197,10 @@ function SignInFlow({
           company: person.company,
         },
         hostName: person.hostName,
-        answers,
+        // Only questions actually asked: an earlier answer may have hidden one.
+        answers: Object.fromEntries(
+          shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
+        ),
         signatures: vt.agreements
           .filter((a) => signed[a.revisionId])
           .map((a) => {
@@ -208,6 +218,7 @@ function SignInFlow({
         setStep({ name: 'blocked', message: result.message });
         return;
       }
+      if (!config.site.kiosk) rememberedPerson.set(person);
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -233,7 +244,7 @@ function SignInFlow({
 
   if (step.name === 'blocked') {
     return (
-      <Screen eyebrow={eyebrow} title={t('blocked.title')}>
+      <Screen eyebrow={eyebrow} logo={logo} title={t('blocked.title')}>
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
@@ -245,24 +256,35 @@ function SignInFlow({
     return (
       <TypeStep
         eyebrow={eyebrow}
+        logo={logo}
         config={config}
         selected={typeId}
         onChoose={(id) => {
           setTypeId(id);
           setAnswers({});
           setSignatures({});
-          setStep({ name: 'details' });
+          setStep({ name: 'about' });
         }}
       />
     );
   }
 
-  if (step.name === 'details') {
+  if (step.name === 'about') {
     return (
-      <DetailsStep
+      <AboutStep
         eyebrow={eyebrow}
+        logo={logo}
+        type={type}
         person={person}
-        onChange={setPerson}
+        onPersonChange={setPerson}
+        answers={answers}
+        onAnswersChange={setAnswers}
+        rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
+        onForget={() => {
+          rememberedPerson.clear();
+          setRemembered(null);
+          setPerson(EMPTY_PERSON);
+        }}
         onBack={
           onlyType
             ? undefined
@@ -270,27 +292,6 @@ function SignInFlow({
                 setStep({ name: 'type' });
               }
         }
-        onNext={() => {
-          const next = stepAfterDetails(type);
-          if (next) setStep(next);
-          else void submit(type, {});
-        }}
-        submitting={submitting}
-        notice={notice}
-      />
-    );
-  }
-
-  if (step.name === 'questions') {
-    return (
-      <QuestionsStep
-        eyebrow={eyebrow}
-        type={type}
-        answers={answers}
-        onChange={setAnswers}
-        onBack={() => {
-          setStep({ name: 'details' });
-        }}
         onNext={() => {
           if (type.agreements.length) setStep({ name: 'agreement', index: 0 });
           else void submit(type, {});
@@ -307,21 +308,17 @@ function SignInFlow({
     <AgreementStep
       key={agreement.revisionId}
       eyebrow={eyebrow}
+      logo={logo}
       agreement={agreement}
       index={step.index}
       total={type.agreements.length}
-      initial={signatures[agreement.revisionId] ?? EMPTY_SIGNATURE}
+      // The name just given is the name to sign with; the visitor can change it.
+      initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
       notice={notice}
       onBack={() => {
         setNotice(null);
-        setStep(
-          step.index > 0
-            ? { name: 'agreement', index: step.index - 1 }
-            : type.questions.length
-              ? { name: 'questions' }
-              : { name: 'details' },
-        );
+        setStep(step.index > 0 ? { name: 'agreement', index: step.index - 1 } : { name: 'about' });
       }}
       onSign={(signature) => {
         const signed = { ...signatures, [agreement.revisionId]: signature };
@@ -337,18 +334,20 @@ function SignInFlow({
 
 function TypeStep({
   eyebrow,
+  logo,
   config,
   selected,
   onChoose,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   config: EntryConfig;
   selected: string | undefined;
   onChoose: (id: string) => void;
 }) {
   const { t, language } = useI18n();
   return (
-    <Screen eyebrow={eyebrow} title={t('entry.chooseType')}>
+    <Screen eyebrow={eyebrow} logo={logo} title={t('entry.chooseType')}>
       <div className="flex flex-col gap-3">
         {config.visitorTypes.map((vt) => (
           <button
@@ -368,28 +367,45 @@ function TypeStep({
   );
 }
 
-function DetailsStep({
+/** Who the visitor is, and the site's questions, on one screen with one Continue. */
+function AboutStep({
   eyebrow,
+  logo,
+  type,
   person,
-  onChange,
+  onPersonChange,
+  answers,
+  onAnswersChange,
+  rememberedName,
+  onForget,
   onBack,
   onNext,
   submitting,
   notice,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
+  type: EntryVisitorType;
   person: Person;
-  onChange: (p: Person) => void;
+  onPersonChange: (p: Person) => void;
+  answers: Record<string, string>;
+  onAnswersChange: (a: Record<string, string>) => void;
+  rememberedName: string | null;
+  onForget: () => void;
   onBack: (() => void) | undefined;
   onNext: () => void;
   submitting: boolean;
   notice: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
-  const set = (field: keyof Person) => (value: string) => {
-    onChange({ ...person, [field]: value });
+  const setPerson = (field: keyof Person) => (value: string) => {
+    onPersonChange({ ...person, [field]: value });
   };
+  const setAnswer = (key: string) => (value: string) => {
+    onAnswersChange({ ...answers, [key]: value });
+  };
+  const asked = shownQuestions(type.questions, answers);
   const errors = {
     firstName: person.firstName.trim() ? undefined : t('common.required'),
     lastName: person.lastName.trim() ? undefined : t('common.required'),
@@ -398,11 +414,17 @@ function DetailsStep({
         ? undefined
         : t('details.emailInvalid'),
   };
+  const unanswered = (key: string, required: boolean) => required && !answers[key]?.trim();
   const shown = (e: string | undefined) => (showErrors ? e : undefined);
 
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
-    if (errors.firstName || errors.lastName || errors.email) {
+    if (
+      errors.firstName ||
+      errors.lastName ||
+      errors.email ||
+      asked.some((q) => unanswered(q.key, q.required))
+    ) {
       setShowErrors(true);
       return;
     }
@@ -412,10 +434,11 @@ function DetailsStep({
   return (
     <Screen
       eyebrow={eyebrow}
+      logo={logo}
       title={t('details.title')}
       footer={
         <>
-          <Button type="submit" form="details" disabled={submitting}>
+          <Button type="submit" form="about" disabled={submitting}>
             {t(submitting ? 'signIn.submitting' : 'common.continue')}
           </Button>
           {onBack && (
@@ -427,11 +450,20 @@ function DetailsStep({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
-      <form id="details" onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {rememberedName && (
+        <button
+          type="button"
+          onClick={onForget}
+          className="self-start text-sm font-medium text-accent"
+        >
+          {t('details.notYou', { name: rememberedName })}
+        </button>
+      )}
+      <form id="about" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
           label={t('details.firstName')}
           value={person.firstName}
-          onChange={set('firstName')}
+          onChange={setPerson('firstName')}
           autoComplete="given-name"
           maxLength={80}
           error={shown(errors.firstName)}
@@ -439,106 +471,16 @@ function DetailsStep({
         <TextField
           label={t('details.lastName')}
           value={person.lastName}
-          onChange={set('lastName')}
+          onChange={setPerson('lastName')}
           autoComplete="family-name"
           maxLength={80}
           error={shown(errors.lastName)}
         />
-        <TextField
-          label={t('details.email')}
-          type="email"
-          value={person.email}
-          onChange={set('email')}
-          autoComplete="email"
-          maxLength={254}
-          optional
-          hint={t('details.emailHint')}
-          error={shown(errors.email)}
-        />
-        <TextField
-          label={t('details.phone')}
-          type="tel"
-          value={person.phone}
-          onChange={set('phone')}
-          autoComplete="tel"
-          maxLength={40}
-          optional
-        />
-        <TextField
-          label={t('details.company')}
-          value={person.company}
-          onChange={set('company')}
-          autoComplete="organization"
-          maxLength={160}
-          optional
-        />
-        <TextField
-          label={t('details.host')}
-          value={person.hostName}
-          onChange={set('hostName')}
-          maxLength={120}
-          optional
-        />
-      </form>
-    </Screen>
-  );
-}
-
-function QuestionsStep({
-  eyebrow,
-  type,
-  answers,
-  onChange,
-  onBack,
-  onNext,
-  submitting,
-  notice,
-}: {
-  eyebrow: string;
-  type: EntryVisitorType;
-  answers: Record<string, string>;
-  onChange: (a: Record<string, string>) => void;
-  onBack: () => void;
-  onNext: () => void;
-  submitting: boolean;
-  notice: string | null;
-}) {
-  const { t, language } = useI18n();
-  const [showErrors, setShowErrors] = useState(false);
-  const set = (key: string) => (value: string) => {
-    onChange({ ...answers, [key]: value });
-  };
-  const missing = (key: string, required: boolean) =>
-    showErrors && required && !answers[key]?.trim() ? t('questions.answerThis') : undefined;
-
-  const submit = (e: SyntheticEvent) => {
-    e.preventDefault();
-    if (type.questions.some((q) => q.required && !answers[q.key]?.trim())) {
-      setShowErrors(true);
-      return;
-    }
-    onNext();
-  };
-
-  return (
-    <Screen
-      eyebrow={eyebrow}
-      title={t('questions.title')}
-      footer={
-        <>
-          <Button type="submit" form="questions" disabled={submitting}>
-            {t(submitting ? 'signIn.submitting' : 'common.continue')}
-          </Button>
-          <Button variant="secondary" onClick={onBack}>
-            {t('common.back')}
-          </Button>
-        </>
-      }
-    >
-      {notice && <Notice tone="warning">{notice}</Notice>}
-      <form id="questions" onSubmit={submit} noValidate className="flex flex-col gap-6">
-        {type.questions.map((q) => {
+        {asked.length > 0 && <h2 className="pt-2 text-lg font-semibold">{t('questions.title')}</h2>}
+        {asked.map((q) => {
           const label = localize(q.label, language);
+          const error =
+            showErrors && unanswered(q.key, q.required) ? t('questions.answerThis') : undefined;
           switch (q.type) {
             case 'text':
               return (
@@ -546,10 +488,10 @@ function QuestionsStep({
                   key={q.key}
                   label={label}
                   value={answers[q.key] ?? ''}
-                  onChange={set(q.key)}
+                  onChange={setAnswer(q.key)}
                   maxLength={q.maxLength}
                   optional={!q.required}
-                  error={missing(q.key, q.required)}
+                  error={error}
                 />
               );
             case 'yes_no':
@@ -559,8 +501,8 @@ function QuestionsStep({
                   legend={label}
                   layout="row"
                   value={answers[q.key]}
-                  onChange={set(q.key)}
-                  error={missing(q.key, q.required)}
+                  onChange={setAnswer(q.key)}
+                  error={error}
                   options={[
                     { value: 'yes', label: t('questions.yes') },
                     { value: 'no', label: t('questions.no') },
@@ -573,8 +515,8 @@ function QuestionsStep({
                   key={q.key}
                   legend={label}
                   value={answers[q.key]}
-                  onChange={set(q.key)}
-                  error={missing(q.key, q.required)}
+                  onChange={setAnswer(q.key)}
+                  error={error}
                   options={q.options.map((o) => ({
                     value: o.value,
                     label: localize(o.label, language),
@@ -583,6 +525,42 @@ function QuestionsStep({
               );
           }
         })}
+        {/* Required first: name, then the site's questions. Optional details last. */}
+        <TextField
+          label={t('details.company')}
+          value={person.company}
+          onChange={setPerson('company')}
+          autoComplete="organization"
+          maxLength={160}
+          optional
+        />
+        <TextField
+          label={t('details.host')}
+          value={person.hostName}
+          onChange={setPerson('hostName')}
+          maxLength={120}
+          optional
+        />
+        <TextField
+          label={t('details.email')}
+          type="email"
+          value={person.email}
+          onChange={setPerson('email')}
+          autoComplete="email"
+          maxLength={254}
+          optional
+          hint={t('details.emailHint')}
+          error={shown(errors.email)}
+        />
+        <TextField
+          label={t('details.phone')}
+          type="tel"
+          value={person.phone}
+          onChange={setPerson('phone')}
+          autoComplete="tel"
+          maxLength={40}
+          optional
+        />
       </form>
     </Screen>
   );
@@ -590,6 +568,7 @@ function QuestionsStep({
 
 function AgreementStep({
   eyebrow,
+  logo,
   agreement,
   index,
   total,
@@ -600,6 +579,7 @@ function AgreementStep({
   onSign,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   agreement: EntryAgreement;
   index: number;
   total: number;
@@ -632,6 +612,7 @@ function AgreementStep({
   return (
     <Screen
       eyebrow={t('agreement.progress', { n: index + 1, total })}
+      logo={logo}
       title={localize(agreement.title, shownIn)}
       footer={
         <>

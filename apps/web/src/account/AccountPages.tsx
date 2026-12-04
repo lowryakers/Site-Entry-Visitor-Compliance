@@ -6,13 +6,13 @@ import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'r
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
 function CheckEmail({ email }: { email: string }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   return (
     <Screen title={t('checkEmail.title')}>
       <p className="text-lg">{t('checkEmail.body', { email })}</p>
@@ -32,13 +32,15 @@ function useSubmitError() {
 }
 
 export function SignUpPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
   const [form, setForm] = useState({
     organizationName: '',
-    locationName: '',
+    // Pre-filled: most sites have one location, and it can be renamed later.
+    locationName: t('signup.defaultLocation'),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     packId: '',
+    setup: '',
     name: '',
     email: '',
   });
@@ -55,11 +57,14 @@ export function SignUpPage() {
     setForm({ ...form, [key]: value });
   };
   const required = (v: string) => (showErrors && !v.trim() ? t('common.required') : undefined);
+  // Lean is offered only for an industry pack that defines its essentials.
+  const offersLean = packs?.find((p) => p.id === form.packId)?.hasLean === true;
   const errors = {
     organizationName: required(form.organizationName),
     locationName: required(form.locationName),
     timezone: required(form.timezone),
     packId: required(form.packId),
+    setup: required(form.setup),
     name: required(form.name),
     email: showErrors && !looksLikeEmail(form.email) ? t('details.emailInvalid') : undefined,
   };
@@ -72,12 +77,17 @@ export function SignUpPage() {
       form.locationName.trim() &&
       form.timezone.trim() &&
       form.packId &&
+      (form.setup || !offersLean) &&
       form.name.trim();
     if (!complete || !looksLikeEmail(form.email)) return;
     setBusy(true);
     setError(null);
     try {
-      await api.signUp({ ...form, language });
+      await api.signUp({
+        ...form,
+        setup: offersLean && form.setup === 'lean' ? 'lean' : 'full',
+        language,
+      });
       setSentTo(form.email.trim());
     } catch (err) {
       fail(err);
@@ -131,10 +141,29 @@ export function SignUpPage() {
           <ChoiceGroup
             legend={t('signup.industry')}
             value={form.packId}
-            onChange={set('packId')}
+            onChange={(packId) => {
+              // Lean is chosen for them where it exists: the fewest decisions to get going.
+              const lean = packs.find((p) => p.id === packId)?.hasLean === true;
+              setForm({ ...form, packId, setup: lean ? 'lean' : 'full' });
+            }}
             error={errors.packId}
             options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
           />
+        )}
+        {offersLean && (
+          <div className="flex flex-col gap-2">
+            <ChoiceGroup
+              legend={t('signup.setup')}
+              value={form.setup}
+              onChange={set('setup')}
+              error={errors.setup}
+              options={[
+                { value: 'lean', label: t('signup.setup.lean') },
+                { value: 'full', label: t('signup.setup.full') },
+              ]}
+            />
+            <p className="text-sm text-ink-muted">{t('signup.setup.hint')}</p>
+          </div>
         )}
         <TextField
           label={t('signup.name')}
@@ -159,7 +188,7 @@ export function SignUpPage() {
 }
 
 export function LoginPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [email, setEmail] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,7 +249,7 @@ export function LoginPage() {
  * them cannot use it up before the person clicks.
  */
 export function AuthPage({ token }: { token: string }) {
-  const { t } = useI18n();
+  const { t } = useStaffI18n();
   const [, navigate] = useLocation();
   const [failed, setFailed] = useState(false);
   const started = useRef(false);

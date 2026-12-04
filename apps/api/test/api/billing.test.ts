@@ -1,0 +1,213 @@
+// Billing: a site's QR codes go live when its trial starts, stay live while a
+// card is retried, and stop when the subscription ends. Webhooks are verified,
+// applied once, and never let an older event undo a newer one.
+import { randomUUID } from 'node:crypto';
+import { BillingState, ErrorResponse, RedirectTo } from '@app/shared';
+import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { hashToken } from '../../src/domain/tokens.ts';
+import { buildServer } from '../../src/server.ts';
+import { signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
+import { FakeBilling } from '../support/billing.ts';
+import { runtimeDatabase } from '../support/db.ts';
+import { fromOurSite } from '../support/http.ts';
+import { closeOutbox } from '../support/outbox.ts';
+
+let db: Database;
+let app: FastifyInstance;
+let billing: FakeBilling;
+beforeAll(async () => {
+  db = runtimeDatabase();
+  billing = new FakeBilling();
+  app = await buildServer({ db, logLevel: 'silent', allowDraftPacks: true, billing });
+});
+afterAll(async () => {
+  await app.close();
+  await db.destroy();
+  await closeOutbox();
+});
+
+const orgOf = async (site: SignedUp) => {
+  const token = site.cookie.split('=')[1] ?? '';
+  const r = await sql<{
+    org_id: string;
+  }>`SELECT org_id FROM app.resolve_session(${hashToken(token)})`.execute(db);
+  const orgId = r.rows[0]?.org_id;
+  if (!orgId) throw new Error('no session');
+  return orgId;
+};
+
+const state = async (site: SignedUp) =>
+  BillingState.parse(
+    (
+      await app.inject({ method: 'GET', url: '/api/billing', headers: { cookie: site.cookie } })
+    ).json(),
+  );
+const qrStatus = async (site: SignedUp) =>
+  (await app.inject({ method: 'GET', url: `/api/entry/${site.entryToken}` })).statusCode;
+
+let seconds = 0;
+function webhook(
+  orgId: string,
+  status: string,
+  options: { id?: string; at?: Date; signature?: string } = {},
+) {
+  const event = {
+    id: options.id ?? `evt_${randomUUID()}`,
+    type: 'customer.subscription.updated',
+    created: (options.at ?? new Date(Date.now() + ++seconds * 1000)).toISOString(),
+    subscription: {
+      orgId,
+      customerId: `cus_${orgId.slice(0, 8)}`,
+      subscriptionId: `sub_${orgId.slice(0, 8)}`,
+      status,
+      plan: 'monthly',
+      quantity: 1,
+      trialEnd: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    },
+  };
+  return app.inject({
+    method: 'POST',
+    url: '/api/billing/webhook',
+    payload: JSON.stringify(event),
+    headers: {
+      'content-type': 'application/json',
+      'stripe-signature': options.signature ?? 'valid',
+    },
+  });
+}
+
+describe('a new site', () => {
+  it('has a trial to start, and its QR code is not live until it does', async () => {
+    const site = await signUpAndSignIn(app);
+    expect(await state(site)).toMatchObject({
+      enabled: true,
+      status: null,
+      qrActive: false,
+      trialAvailable: true,
+    });
+    expect(await qrStatus(site)).toBe(403);
+    const body = ErrorResponse.parse(
+      (await app.inject({ method: 'GET', url: `/api/entry/${site.entryToken}` })).json(),
+    );
+    expect(body.error.code).toBe('site_inactive');
+  });
+
+  it('starts the trial through checkout: one location, with the trial, for the owner', async () => {
+    const site = await signUpAndSignIn(app);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/billing/checkout',
+      payload: { plan: 'yearly' },
+      headers: { ...fromOurSite, cookie: site.cookie },
+    });
+    expect(RedirectTo.parse(res.json()).url).toMatch(/^https:\/\/checkout\.example\//);
+    expect(billing.checkouts.at(-1)).toMatchObject({
+      orgId: await orgOf(site),
+      email: site.email,
+      plan: 'yearly',
+      quantity: 1,
+      withTrial: true,
+    });
+  });
+
+  it('cannot be checked out by a plain staff member', async () => {
+    const site = await signUpAndSignIn(app);
+    const staff = await staffMemberOf(db, site);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/billing/checkout',
+      payload: { plan: 'monthly' },
+      headers: { ...fromOurSite, cookie: staff },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('the subscription', () => {
+  it('makes the QR code live while trialing, active or past due, and not once canceled', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    for (const [status, live] of [
+      ['trialing', true],
+      ['active', true],
+      ['past_due', true],
+      ['canceled', false],
+      ['unpaid', false],
+    ] as const) {
+      expect((await webhook(orgId, status)).statusCode).toBe(200);
+      expect(await qrStatus(site), status).toBe(live ? 200 : 403);
+      expect((await state(site)).status).toBe(status);
+    }
+  });
+
+  it('offers no second free trial, and refuses a second checkout while live', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await webhook(orgId, 'active');
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/billing/checkout',
+      payload: { plan: 'monthly' },
+      headers: { ...fromOurSite, cookie: site.cookie },
+    });
+    expect(again.statusCode).toBe(400);
+    await webhook(orgId, 'canceled');
+    expect((await state(site)).trialAvailable).toBe(false);
+    await app.inject({
+      method: 'POST',
+      url: '/api/billing/checkout',
+      payload: { plan: 'monthly' },
+      headers: { ...fromOurSite, cookie: site.cookie },
+    });
+    expect(billing.checkouts.at(-1)).toMatchObject({ orgId, withTrial: false });
+  });
+
+  it('opens the billing portal for an existing customer', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await webhook(orgId, 'trialing');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/billing/portal',
+      headers: { ...fromOurSite, cookie: site.cookie },
+    });
+    expect(RedirectTo.parse(res.json()).url).toBe('https://billing.example/portal');
+  });
+});
+
+describe('the webhook', () => {
+  it('refuses an event whose signature does not match, and changes nothing', async () => {
+    const site = await signUpAndSignIn(app);
+    const res = await webhook(await orgOf(site), 'active', { signature: 'forged' });
+    expect(res.statusCode).toBe(400);
+    expect((await state(site)).status).toBeNull();
+  });
+
+  it('applies a redelivered event once', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const id = `evt_${randomUUID()}`;
+    await webhook(orgId, 'trialing', { id });
+    await webhook(orgId, 'canceled', { id }); // same event id: a redelivery, ignored
+    expect((await state(site)).status).toBe('trialing');
+  });
+
+  it('never lets an older event undo a newer one', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    await webhook(orgId, 'active', { at: new Date(now + 60_000) });
+    await webhook(orgId, 'trialing', { at: new Date(now) }); // arrives late, but is older
+    expect((await state(site)).status).toBe('active');
+  });
+
+  it('needs no Origin header, unlike every other change request', async () => {
+    const site = await signUpAndSignIn(app);
+    expect((await webhook(await orgOf(site), 'trialing')).statusCode).toBe(200);
+  });
+});

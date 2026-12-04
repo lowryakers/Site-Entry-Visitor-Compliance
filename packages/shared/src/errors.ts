@@ -11,6 +11,8 @@ export const ErrorCode = z.enum([
   'forbidden',
   // A sign-in link that has been used, has expired, or never existed.
   'link_invalid',
+  // The site's subscription does not allow sign-in right now.
+  'site_inactive',
   'rate_limited',
   'internal',
 ]);

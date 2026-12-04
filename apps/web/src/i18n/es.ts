@@ -4,14 +4,12 @@ export const es: Messages = {
   'app.name': 'Site Entry',
   'app.tagline': 'Cumplimiento de visitantes y contratistas para plantas, almacenes y obras.',
   'language.switchTo': 'English',
-
   'common.continue': 'Continuar',
   'common.back': 'Atrás',
   'common.optional': 'opcional',
   'common.loading': 'Cargando…',
   'common.retry': 'Intentar de nuevo',
   'common.required': 'Obligatorio',
-
   'entry.chooseType': '¿Qué le trae por aquí?',
   'entry.notFound.title': 'Este código QR no está activo',
   'entry.notFound.body': 'Pida ayuda al personal del sitio para registrarse.',
@@ -19,7 +17,6 @@ export const es: Messages = {
   'entry.alreadySignedIn': 'Ya está registrado aquí.',
   'entry.viewPass': 'Ver mi pase',
   'entry.someoneElse': 'Registrar a otra persona',
-
   'details.title': 'Sus datos',
   'details.firstName': 'Nombre',
   'details.lastName': 'Apellido',
@@ -29,12 +26,11 @@ export const es: Messages = {
   'details.phone': 'Teléfono celular',
   'details.company': 'Empresa',
   'details.host': '¿A quién viene a ver?',
-
+  'details.notYou': '¿No es {name}? Empezar de nuevo',
   'questions.title': 'Algunas preguntas',
   'questions.yes': 'Sí',
   'questions.no': 'No',
   'questions.answerThis': 'Por favor responda esta pregunta.',
-
   'agreement.progress': 'Acuerdo {n} de {total}',
   'agreement.typeName': 'Escriba su nombre completo para firmar',
   'agreement.nameRequired': 'Escriba su nombre completo.',
@@ -45,13 +41,10 @@ export const es: Messages = {
   'agreement.drawingRequired': 'Dibuje su firma, o elija firmar solo con su nombre escrito.',
   'agreement.sign': 'Acepto y firmo',
   'agreement.changed': 'Un acuerdo se acaba de actualizar. Por favor léalo de nuevo.',
-
   'signIn.submitting': 'Registrando su entrada…',
   'signIn.failed': 'No se pudo completar el registro. Por favor intente de nuevo.',
   'signIn.rateLimited': 'Demasiados intentos. Espere un minuto e intente de nuevo.',
-
   'blocked.title': 'Por favor no entre todavía',
-
   'pass.title': 'Pase de visitante',
   'pass.now': 'Ahora',
   'pass.signedIn': 'Entrada',
@@ -65,83 +58,5 @@ export const es: Messages = {
   'pass.keep':
     'Guarde esta página, o escanee el código QR de nuevo, para registrar su salida al irse.',
   'pass.invalid': 'Este pase no es válido.',
-
   'notFound.title': 'Página no encontrada',
-
-  'nav.onSite': 'En el sitio',
-  'nav.log': 'Registro de visitas',
-  'nav.qr': 'Código QR',
-  'nav.signOut': 'Cerrar sesión',
-
-  'signup.title': 'Configure su sitio',
-  'signup.intro': 'Toma unos minutos. Le enviaremos un enlace por correo para confirmar.',
-  'signup.company': 'Nombre de la empresa',
-  'signup.location': 'Nombre del sitio',
-  'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
-  'signup.timezone': 'Zona horaria',
-  'signup.industry': '¿Qué tipo de sitio es?',
-  'signup.name': 'Su nombre',
-  'signup.email': 'Su correo de trabajo',
-  'signup.submit': 'Crear mi sitio',
-  'signup.haveAccount': '¿Ya lo configuró? Entrar',
-
-  'login.title': 'Entrar',
-  'login.intro': 'Le enviaremos un enlace por correo. No necesita contraseña.',
-  'login.email': 'Correo de trabajo',
-  'login.submit': 'Enviarme un enlace para entrar',
-  'login.noAccount': '¿Es nuevo? Configure su sitio',
-
-  'checkEmail.title': 'Revise su correo',
-  'checkEmail.body':
-    'Si {email} tiene una cuenta, le llegará un enlace para entrar. Funciona una sola vez, durante 15 minutos.',
-
-  'auth.signingIn': 'Entrando…',
-  'auth.invalid.title': 'Este enlace venció o ya se usó',
-  'auth.invalid.body': 'Los enlaces para entrar funcionan una sola vez, durante 15 minutos.',
-  'auth.requestNew': 'Obtener un enlace nuevo',
-
-  'onSite.title': 'En el sitio ahora',
-  'onSite.count': '{n} en el sitio',
-  'onSite.empty': 'No hay nadie registrado en este momento.',
-  'onSite.since': 'Desde las {time}',
-  'onSite.print': 'Imprimir lista',
-  'onSite.signOut': 'Registrar salida',
-  'onSite.confirmSignOut': '¿Registrar la salida de {name}?',
-  'onSite.updated': 'Actualizado a las {time}',
-
-  'log.title': 'Registro de visitas',
-  'log.search': 'Buscar nombre, correo o empresa',
-  'log.from': 'Desde la fecha',
-  'log.empty': 'Ninguna visita coincide.',
-
-  'visit.back': 'Volver al registro',
-  'visit.answers': 'Respuestas',
-  'visit.signatures': 'Acuerdos firmados',
-  'visit.revision': 'Revisión {n}',
-  'visit.signedIn': 'Entrada',
-  'visit.signedOut': 'Salida',
-  'visit.status': 'Estado',
-  'visit.host': 'Visita a',
-  'visit.contact': 'Contacto',
-  'visit.typedOnly': 'Firmado solo con el nombre escrito',
-  'visit.wordingHash': 'Huella del texto exacto firmado',
-  'visit.noAnswer': 'Sin respuesta',
-  'visit.language.en': 'Inglés',
-  'visit.language.es': 'Español',
-
-  'status.onSite': 'En el sitio',
-  'status.self': 'Salida registrada por el visitante',
-  'status.host': 'Salida registrada por {name}',
-  'status.hostUnknown': 'Salida registrada por el personal',
-  'status.replaced': 'Se registró de nuevo antes de salir',
-  'status.auto': 'Cerrado automáticamente: no se registró la hora real de salida',
-
-  'qr.title': 'Su código QR',
-  'qr.body':
-    'Los visitantes abren este enlace al escanear su código QR. Pronto habrá un cartel para imprimir; por ahora, comparta o pruebe el enlace.',
-  'qr.copy': 'Copiar enlace',
-  'qr.copied': 'Copiado',
-  'qr.open': 'Abrir la página de registro',
-  'qr.unavailable':
-    'Este código QR se creó antes de que se guardaran los enlaces. Sigue funcionando; para reimprimirlo se necesita un código nuevo.',
 };

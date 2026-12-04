@@ -3,12 +3,12 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
+import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
 import { formatDateTime, visitStatus } from './format.ts';
 
 export function VisitLogPage() {
-  const { t, language } = useI18n();
+  const { t, language } = useStaffI18n();
   const [q, setQ] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);

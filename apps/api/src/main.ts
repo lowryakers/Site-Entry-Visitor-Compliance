@@ -1,3 +1,5 @@
+import { TRIAL_DAYS } from '@app/shared';
+import { stripeProvider } from './billing/provider.ts';
 import { parseConfig, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { logTransport, postmarkTransport } from './email/transport.ts';
@@ -6,6 +8,20 @@ import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
+
+const billing =
+  config.BILLING_PROVIDER === 'stripe' &&
+  config.STRIPE_SECRET_KEY &&
+  config.STRIPE_WEBHOOK_SECRET &&
+  config.STRIPE_PRICE_MONTHLY &&
+  config.STRIPE_PRICE_YEARLY
+    ? stripeProvider({
+        secretKey: config.STRIPE_SECRET_KEY,
+        webhookSecret: config.STRIPE_WEBHOOK_SECRET,
+        prices: { monthly: config.STRIPE_PRICE_MONTHLY, yearly: config.STRIPE_PRICE_YEARLY },
+        trialDays: TRIAL_DAYS,
+      })
+    : null;
 
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
@@ -16,6 +32,7 @@ const app = await buildServer({
   trustProxy: config.TRUST_PROXY,
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
+  billing,
   onEmailQueued: () => {
     sendQueuedEmail.now();
   },

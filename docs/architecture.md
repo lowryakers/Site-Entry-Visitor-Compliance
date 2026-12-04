@@ -64,7 +64,9 @@ live clock → sign out from the pass, or by scanning the QR code again.
 - **M1b** the site's side (done): sign-up, sign-in by emailed link, who is on
   site, visit log, a visit in full, staff sign-out, automatic sign-out, QR link.
   Email outbox and background jobs (decision 0009).
-- **M2** the ten-minute setup: reviewed industry packs, editing questions and
-  agreement wording (new revisions), QR poster, billing, real email.
+- **M2** the ten-minute setup (done, apart from real email): lean or full
+  industry packs, conditional questions, editing questions and agreement
+  wording (new revisions), logo, printable QR poster, Stripe billing with a
+  14-day trial (decision 0011), and the ten-minute setup eval.
 - **M3** host alerts, contractor documents and COI reading, exports, evacuation.
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

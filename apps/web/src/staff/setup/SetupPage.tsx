@@ -1,0 +1,129 @@
+// Owners and admins: the site's visitor types and agreements at a glance.
+import type { SiteContent } from '@app/shared';
+import { localize } from '@app/shared/locale';
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import { Link, useLocation } from 'wouter';
+import { api, ApiError } from '../../api.ts';
+import { useStaffI18n } from '../../i18n/staff.tsx';
+import { Notice, TextField } from '../../ui/ui.tsx';
+import { BrandingSection } from './BrandingSection.tsx';
+
+export function useSiteContent() {
+  const [content, setContent] = useState<SiteContent | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api.content().then(setContent, () => {
+      setFailed(true);
+    });
+  }, []);
+  return { content, setContent, failed };
+}
+
+export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
+
+export function SetupPage({ organizationName }: { organizationName: string }) {
+  const { t, language } = useStaffI18n();
+  const [, navigate] = useLocation();
+  const { content, setContent, failed } = useSiteContent();
+  const [newType, setNewType] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const addType = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    if (!newType.trim()) return;
+    try {
+      const next = await api.createVisitorType({ name: { en: newType.trim() } });
+      setContent(next);
+      setNewType('');
+      const created = next.visitorTypes.at(-1);
+      if (created) navigate(`/setup/types/${created.id}`);
+    } catch (err) {
+      setError(t('setup.saveFailed', { reason: failureReason(err) }));
+    }
+  };
+
+  if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
+  if (!content) return <p>{t('common.loading')}</p>;
+
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('setup.title')}</h1>
+      {error && <Notice tone="warning">{error}</Notice>}
+      <BrandingSection organizationName={organizationName} />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t('setup.types')}</h2>
+        <p className="text-ink-muted">{t('setup.typesHint')}</p>
+        <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+          {content.visitorTypes.map((vt) => (
+            <li key={vt.id}>
+              <Link
+                href={`/setup/types/${vt.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface"
+              >
+                <span>
+                  <span className="font-semibold">{localize(vt.name, language)}</span>
+                  {!vt.active && (
+                    <span className="text-sm text-ink-muted"> · {t('setup.inactive')}</span>
+                  )}
+                  <span className="block text-sm text-ink-muted">
+                    {t('setup.counts', {
+                      questions: vt.questions.length,
+                      agreements: vt.agreementIds.length,
+                    })}
+                  </span>
+                </span>
+                <span className="text-sm font-medium text-accent">{t('setup.edit')}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={(e) => void addType(e)} className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <TextField
+              label={t('setup.newTypeName')}
+              value={newType}
+              onChange={setNewType}
+              maxLength={80}
+            />
+          </div>
+          <button
+            type="submit"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface"
+          >
+            {t('setup.addType')}
+          </button>
+        </form>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t('setup.agreements')}</h2>
+        <p className="text-ink-muted">{t('setup.agreementsHint')}</p>
+        <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+          {content.agreements.map((a) => (
+            <li key={a.id}>
+              <Link
+                href={`/setup/agreements/${a.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface"
+              >
+                <span>
+                  <span className="font-semibold">{localize(a.title, language)}</span>
+                  {a.retired && (
+                    <span className="text-sm text-ink-muted"> · {t('setup.retired')}</span>
+                  )}
+                  <span className="block text-sm text-ink-muted">
+                    {t('setup.revisionCount', { n: a.revision, count: a.signatureCount })}
+                  </span>
+                </span>
+                <span className="text-sm font-medium text-accent">{t('setup.edit')}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link href="/setup/agreements/new" className="self-start font-semibold text-accent">
+          {t('setup.addAgreement')}
+        </Link>
+      </section>
+    </>
+  );
+}

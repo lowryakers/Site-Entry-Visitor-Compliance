@@ -13,7 +13,12 @@ import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, type TenantTable } from '../support/factories.ts';
 
-const APPEND_ONLY: readonly TenantTable[] = ['agreement_revisions', 'audit_log', 'signatures'];
+const APPEND_ONLY: readonly TenantTable[] = [
+  'agreement_revisions',
+  'audit_log',
+  'billing_events',
+  'signatures',
+];
 
 const APPEND_ONLY_VIOLATION = 'SEA01';
 const INSUFFICIENT_PRIVILEGE = '42501';

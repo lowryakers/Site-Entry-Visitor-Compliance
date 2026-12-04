@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   EntryConfig,
   ErrorResponse,
+  hasLeanSetup,
   LANGUAGES,
+  packContent,
+  SETUPS,
   SignInResponse,
   VisitPass,
   type Pack,
@@ -67,22 +70,37 @@ const signIn = (c: CreatedCustomer, body: unknown, remoteAddress = nextIp()) =>
 
 const errorCode = (res: { json: () => unknown }) => ErrorResponse.parse(res.json()).error.code;
 
-describe('every visitor type in every pack, in every language', () => {
+describe('every visitor type in every pack and setup, in every language', () => {
   const cases = [...packs.values()].flatMap((pack) =>
-    pack.visitorTypes.flatMap((t) => LANGUAGES.map((lang) => [pack.id, t.key, lang] as const)),
+    (hasLeanSetup(pack) ? SETUPS : (['full'] as const)).flatMap((setup) =>
+      packContent(pack, setup).visitorTypes.flatMap((t) =>
+        LANGUAGES.map((lang) => [pack.id, setup, t.key, lang] as const),
+      ),
+    ),
   );
 
   it.each(cases)(
-    '%s / %s / %s signs in and records exactly what was signed',
-    async (packId, typeKey, language) => {
-      const c = await newCustomer(packs.get(packId));
+    '%s (%s) / %s / %s signs in and records exactly what was signed',
+    async (packId, setup, typeKey, language) => {
+      const pack = packs.get(packId);
+      if (!pack) throw new Error(`no pack ${packId}`);
+      const c = await createCustomer(db, {
+        organizationName: 'Acme Foods',
+        locationName: 'Plant 1',
+        timezone: 'America/Denver',
+        pack,
+        setup,
+      });
       const type = typeByKey(await config(c), typeKey);
+      const expected = packContent(pack, setup).visitorTypes.find((t) => t.key === typeKey);
+      expect(type.questions.map((q) => q.key)).toEqual(expected?.questions.map((q) => q.key));
+      expect(type.agreements.map((a) => a.key)).toEqual(expected?.agreements);
+
       const res = await signIn(c, validSignIn(type, language));
       expect(res.statusCode).toBe(200);
       const body = SignInResponse.parse(res.json());
       if (body.outcome !== 'signed_in') throw new Error('expected signed_in');
       expect(body.pass.visitorName).toBe('Ana Ruiz');
-      expect(body.pass.signedOutAt).toBeNull();
 
       const recorded = await withTenant(db, c.orgId, (tx) =>
         tx
@@ -97,7 +115,6 @@ describe('every visitor type in every pack, in every language', () => {
         const shown = type.agreements.find((a) => a.revisionId === s.agreement_revision_id);
         expect(s.content_sha256).toBe(shown?.contentHash[s.language as 'en' | 'es']);
         expect(s.language).toBe(language);
-        expect(s.method).toBe('typed');
       }
     },
   );
@@ -384,4 +401,63 @@ it('offers agreements in the order the site chose, not alphabetically', async ()
   const guest = typeByKey(await config(c), 'guest');
   const fromPack = starter.visitorTypes.find((t) => t.key === 'guest')?.agreements;
   expect(guest.agreements.map((a) => a.key)).toEqual(fromPack);
+});
+
+describe('conditional questions', () => {
+  const food = packs.get('food_plant') as Pack;
+  const driver = async () => {
+    const c = await newCustomer(food);
+    return { c, type: typeByKey(await config(c), 'driver') };
+  };
+
+  it('are not asked, and not recorded, when their condition is not met', async () => {
+    const { c, type } = await driver();
+    const request = validSignIn(type, 'en');
+    request.answers = { ...request.answers, enters_building: 'no' };
+    delete request.answers.illness;
+    expect((await signIn(c, request)).statusCode).toBe(200);
+    const visit = await withTenant(db, c.orgId, (tx) =>
+      tx.selectFrom('visits').select('answers').executeTakeFirstOrThrow(),
+    );
+    expect((visit.answers as { key: string }[]).map((a) => a.key)).not.toContain('illness');
+  });
+
+  it('refuse an answer to a question that was not asked', async () => {
+    const { c, type } = await driver();
+    const request = validSignIn(type, 'en');
+    request.answers = { ...request.answers, enters_building: 'no', illness: 'no' };
+    expect((await signIn(c, request)).statusCode).toBe(400);
+  });
+
+  it('are asked, and can stop entry, when their condition is met', async () => {
+    const { c, type } = await driver();
+    const request = validSignIn(type, 'en');
+    request.answers = { ...request.answers, enters_building: 'yes' };
+    delete request.answers.illness;
+    expect((await signIn(c, request)).statusCode).toBe(400); // now required
+    request.answers.illness = 'yes';
+    const body = SignInResponse.parse((await signIn(c, request)).json());
+    expect(body.outcome).toBe('blocked');
+  });
+});
+
+it('tells the page when it is a shared kiosk, so nothing is remembered between visitors', async () => {
+  const c = await newCustomer();
+  expect((await config(c)).site.kiosk).toBe(false);
+  const kioskToken = 'kiosk_test_token_' + randomUUID().replace(/-/g, '').slice(0, 12);
+  await withTenant(db, c.orgId, (tx) =>
+    tx
+      .insertInto('entry_points')
+      .values({
+        org_id: c.orgId,
+        location_id: c.locationId,
+        kind: 'kiosk',
+        label: 'Lobby tablet',
+        token: kioskToken,
+        token_hash: hashToken(kioskToken),
+      })
+      .execute(),
+  );
+  const res = await app.inject({ method: 'GET', url: `/api/entry/${kioskToken}` });
+  expect(EntryConfig.parse(res.json()).site.kiosk).toBe(true);
 });

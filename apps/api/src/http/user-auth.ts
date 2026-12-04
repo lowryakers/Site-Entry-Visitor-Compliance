@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import type { FastifyRequest } from 'fastify';
 import type { Database } from '../db/database.ts';
 import { hashToken } from '../domain/tokens.ts';
-import type { Authenticator } from './access.ts';
+import type { Authenticator, UserRole } from './access.ts';
 import { HttpError } from './http-error.ts';
 
 export const SESSION_COOKIE = 'se_session';
@@ -12,6 +12,7 @@ export interface UserContext {
   orgId: string;
   userId: string;
   sessionId: string;
+  role: UserRole;
 }
 
 declare module 'fastify' {
@@ -27,11 +28,21 @@ export function userAuthenticator(db: Database): Authenticator {
   return async (request) => {
     const token = request.cookies[SESSION_COOKIE];
     if (!token || !TOKEN.test(token)) throw signInRequired();
-    const { rows } = await sql<{ org_id: string; user_id: string; session_id: string }>`
+    const { rows } = await sql<{
+      org_id: string;
+      user_id: string;
+      session_id: string;
+      role: UserRole;
+    }>`
       SELECT * FROM app.resolve_session(${hashToken(token)})`.execute(db);
     const row = rows[0];
     if (!row) throw signInRequired();
-    request.user = { orgId: row.org_id, userId: row.user_id, sessionId: row.session_id };
+    request.user = {
+      orgId: row.org_id,
+      userId: row.user_id,
+      sessionId: row.session_id,
+      role: row.role,
+    };
   };
 }
 

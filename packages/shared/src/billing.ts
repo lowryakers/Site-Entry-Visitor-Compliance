@@ -1,0 +1,43 @@
+// Billing contracts. One published price per location; everything included.
+import { z } from 'zod';
+
+import { PLANS } from './plans.ts';
+
+export { PLANS, PRICES, TRIAL_DAYS } from './plans.ts';
+export const Plan = z.enum(PLANS);
+export type Plan = z.infer<typeof Plan>;
+
+export const SubscriptionStatus = z.enum([
+  'incomplete',
+  'incomplete_expired',
+  'trialing',
+  'active',
+  'past_due',
+  'canceled',
+  'unpaid',
+  'paused',
+]);
+export type SubscriptionStatus = z.infer<typeof SubscriptionStatus>;
+
+const instant = z.iso.datetime({ offset: true });
+
+export const BillingState = z.object({
+  /** False where billing is switched off (development, staging): QR codes are always live. */
+  enabled: z.boolean(),
+  status: SubscriptionStatus.nullable(),
+  plan: Plan.nullable(),
+  trialEnd: instant.nullable(),
+  currentPeriodEnd: instant.nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  /** Whether visitors can sign in through this site's QR codes right now. */
+  qrActive: z.boolean(),
+  /** Whether starting checkout includes the free trial (only a site's first subscription does). */
+  trialAvailable: z.boolean(),
+});
+export type BillingState = z.infer<typeof BillingState>;
+
+export const CheckoutRequest = z.strictObject({ plan: Plan });
+export type CheckoutRequest = z.input<typeof CheckoutRequest>;
+
+export const RedirectTo = z.object({ url: z.url() });
+export type RedirectTo = z.infer<typeof RedirectTo>;

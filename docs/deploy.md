@@ -60,6 +60,30 @@ What happens on each deploy:
 6. **Delete `DATABASE_ADMIN_URL`** from the app service's variables. The app
    never needs administrator access to run, and later deploys only migrate.
 
+## Switching on billing (Stripe)
+
+Billing is off until these are set; QR codes stay live meanwhile.
+
+1. In Stripe (test mode first): create one product, "Site entry, per
+   location", with two recurring prices: $39 per month and $390 per year.
+2. Developers → Webhooks → add endpoint `https://<domain>/api/billing/webhook`,
+   listening for `customer.subscription.created`, `.updated`, `.deleted`,
+   `.paused` and `.resumed`.
+3. Settings → Billing → Customer portal: allow updating payment methods,
+   switching between the two prices, and cancelling.
+4. App service variables:
+
+   ```
+   BILLING_PROVIDER=stripe
+   STRIPE_SECRET_KEY=<sk_test_... from Developers → API keys>
+   STRIPE_WEBHOOK_SECRET=<whsec_... from the webhook endpoint>
+   STRIPE_PRICE_MONTHLY=<price_... of the monthly price>
+   STRIPE_PRICE_YEARLY=<price_... of the yearly price>
+   ```
+
+   The secret key and webhook secret are secrets: paste them only into
+   Railway, never into a chat or a file.
+
 ## Checking a deploy
 
 - `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`. If
