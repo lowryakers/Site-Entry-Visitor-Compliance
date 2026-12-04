@@ -4,6 +4,7 @@ import type {
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
+  Branding,
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
@@ -36,13 +37,25 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+/** A JSON body, or a file sent as the raw body with its own type. */
+type Body = { json: unknown } | { file: Blob } | undefined;
+
+async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  return send<T>(method, path, body === undefined ? undefined : { json: body });
+}
+
+async function send<T>(method: Method, path: string, body: Body): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method,
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body && 'json' in body
+        ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body.json) }
+        : body && 'file' in body
+          ? { headers: { 'content-type': body.file.type }, body: body.file }
+          : {}),
     });
   } catch {
     throw new ApiError(0, 'network', 'No connection');
@@ -98,6 +111,9 @@ export const api = {
     call<SiteContent>('POST', '/api/staff/agreements', input),
   reviseAgreement: (id: string, input: AgreementRevisionCreate) =>
     call<SiteContent>('POST', `/api/staff/agreements/${encodeURIComponent(id)}/revisions`, input),
+  branding: () => call<Branding>('GET', '/api/staff/branding'),
+  uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
+  removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   agreementSettings: (id: string, input: AgreementSettings) =>
     call<SiteContent>('PUT', `/api/staff/agreements/${encodeURIComponent(id)}`, input),
 };

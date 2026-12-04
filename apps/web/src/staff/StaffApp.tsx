@@ -7,6 +7,7 @@ import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
+import { PosterPage } from './PosterPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
@@ -85,10 +86,18 @@ export default function StaffApp() {
           <Route path="/qr">
             <QrPage />
           </Route>
+          <Route path="/qr/:entryPointId/poster">
+            {(p) => (
+              <PosterPage
+                entryPointId={p.entryPointId}
+                organizationName={session.organization.name}
+              />
+            )}
+          </Route>
           {canEdit && (
             <>
               <Route path="/setup">
-                <SetupPage />
+                <SetupPage organizationName={session.organization.name} />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

@@ -24,6 +24,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
+import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
 // ── Reading what a visitor is offered ───────────────────────────────────────
@@ -98,7 +99,11 @@ async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<Ent
   };
 }
 
-export async function loadEntryConfig(tx: TenantTx, entry: EntryContext): Promise<EntryConfig> {
+export async function loadEntryConfig(
+  tx: TenantTx,
+  entry: EntryContext,
+  entryToken: string,
+): Promise<EntryConfig> {
   const site = await tx
     .selectFrom('locations as l')
     .innerJoin('organizations as o', 'o.id', 'l.org_id')
@@ -130,7 +135,11 @@ export async function loadEntryConfig(tx: TenantTx, entry: EntryContext): Promis
       agreements,
     });
   }
-  return { site, visitorTypes };
+  const version = await logoVersion(tx);
+  return {
+    site: { ...site, logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null },
+    visitorTypes,
+  };
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────

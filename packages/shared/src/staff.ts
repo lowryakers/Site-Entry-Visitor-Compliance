@@ -71,4 +71,7 @@ export const EntryPointInfo = z.object({
   url: z.string().nullable(),
 });
 export const EntryPointInfos = z.array(EntryPointInfo);
+
+export const Branding = z.object({ logoUrl: z.string().nullable() });
+export type Branding = z.infer<typeof Branding>;
 export type EntryPointInfo = z.infer<typeof EntryPointInfo>;

@@ -1,5 +1,6 @@
 import type { EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
@@ -45,6 +46,12 @@ export function QrPage() {
                 >
                   {copied === p.id ? t('qr.copied') : t('qr.copy')}
                 </button>
+                <Link
+                  href={`/qr/${p.id}/poster`}
+                  className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                >
+                  {t('poster.print')}
+                </Link>
                 <a
                   href={p.url}
                   className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 text-sm font-semibold"

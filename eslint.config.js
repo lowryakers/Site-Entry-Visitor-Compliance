@@ -58,9 +58,7 @@ export default tseslint.config(
   {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
-    plugins: { 'react-hooks': reactHooks },
     rules: {
-      ...reactHooks.configs.recommended.rules,
       'no-restricted-imports': [
         'error',
         {
@@ -82,6 +80,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // React's rules apply to the app's own code, not to tests or scripts.
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
   },
   {
     files: ['apps/web/scripts/**', 'apps/web/e2e/**', '**/*.config.ts'],

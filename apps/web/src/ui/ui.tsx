@@ -22,11 +22,14 @@ export function LanguageToggle() {
 
 export function Screen({
   eyebrow,
+  logo,
   title,
   children,
   footer,
 }: {
   eyebrow?: string | undefined;
+  /** The site's logo, shown first so a visitor knows whose sign-in this is. */
+  logo?: { src: string; alt: string } | undefined;
   title: string;
   children?: ReactNode;
   footer?: ReactNode;
@@ -34,7 +37,12 @@ export function Screen({
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          {logo && (
+            <img src={logo.src} alt={logo.alt} className="h-10 max-w-32 shrink-0 object-contain" />
+          )}
+          <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+        </div>
         <LanguageToggle />
       </header>
       <main className="flex flex-1 flex-col gap-5 pt-4">

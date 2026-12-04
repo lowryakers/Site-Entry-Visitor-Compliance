@@ -129,6 +129,23 @@ export const staffEn = {
   'agreement.retireHint':
     'A retired agreement is no longer offered to anyone. Existing signatures are kept.',
   'agreement.restore': 'Bring this agreement back',
+  'branding.title': 'Logo',
+  'branding.hint':
+    'Shown to visitors when they scan your QR code, and printed on your poster. PNG, JPEG or WebP, up to 300 KB.',
+  'branding.choose': 'Choose a logo',
+  'branding.remove': 'Remove logo',
+  'branding.none': 'No logo yet.',
+  'branding.alt': '{name} logo',
+  'poster.print': 'Print poster',
+  'poster.open': 'Poster',
+  'poster.headline': 'Sign in here',
+  'poster.headlineOther': 'Regístrese aquí',
+  'poster.step1': 'Open your phone’s camera and point it at the code.',
+  'poster.step2': 'Tap the link, choose who you are, and sign in. No app needed.',
+  'poster.step3': 'Scan again when you leave, to sign out.',
+  'poster.otherLanguage':
+    'Abra la cámara de su teléfono, apunte al código y siga los pasos. No necesita ninguna aplicación.',
+  'poster.orVisit': 'Or open:',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

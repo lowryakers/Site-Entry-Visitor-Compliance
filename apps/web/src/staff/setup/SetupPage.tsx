@@ -6,6 +6,7 @@ import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice, TextField } from '../../ui/ui.tsx';
+import { BrandingSection } from './BrandingSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -20,7 +21,7 @@ export function useSiteContent() {
 
 export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
-export function SetupPage() {
+export function SetupPage({ organizationName }: { organizationName: string }) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const { content, setContent, failed } = useSiteContent();
@@ -48,6 +49,7 @@ export function SetupPage() {
     <>
       <h1 className="text-2xl font-semibold tracking-tight">{t('setup.title')}</h1>
       {error && <Notice tone="warning">{error}</Notice>}
+      <BrandingSection organizationName={organizationName} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t('setup.types')}</h2>

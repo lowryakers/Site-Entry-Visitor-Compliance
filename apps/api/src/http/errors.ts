@@ -24,6 +24,12 @@ export function registerErrorHandling(app: FastifyInstance): void {
       const body: ErrorResponse = { error: { code: 'unauthorized', message: 'Sign in required' } };
       return reply.code(401).send(body);
     }
+    // Fastify's own refusals of a malformed request (too large, wrong content
+    // type, unparseable body) are the caller's mistake, not a server failure.
+    if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
+      const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
+      return reply.code(error.statusCode).send(body);
+    }
     request.log.error({ err: error }, 'unhandled error');
     const body: ErrorResponse = { error: { code: 'internal', message: 'Something went wrong' } };
     return reply.code(500).send(body);

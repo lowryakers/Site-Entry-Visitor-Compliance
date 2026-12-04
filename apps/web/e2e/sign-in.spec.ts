@@ -1,7 +1,7 @@
 // The visitor's whole journey on a phone, for every visitor type in every
 // pack, in both languages: QR link, details, questions, each agreement with a
 // drawn signature, pass, sign-out. Every screen must pass axe and fit the phone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.ts';
 import { LANGUAGES, localize } from '@app/shared/locale';
 import { answer, answerAll, drawSignature, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';

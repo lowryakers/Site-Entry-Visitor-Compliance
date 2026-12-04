@@ -25,8 +25,8 @@ export type Authenticators = Partial<Record<Exclude<RouteAccess, 'public'>, Auth
 declare module 'fastify' {
   interface FastifyContextConfig {
     access?: RouteAccess;
-    /** Serves files (the web app), not JSON. Exempt from the response-schema rule; public only. */
-    asset?: true;
+    /** Responds with a file (the web app, a logo), not JSON: exempt from the response-schema rule. */
+    file?: true;
     /** For 'user' routes: only these roles may call it. */
     roles?: readonly UserRole[];
   }
@@ -47,12 +47,7 @@ export function applyRouteAccess(route: RouteOptions, authenticators: Authentica
       `${label} must declare config.access (${ROUTE_ACCESS.join(' | ')})`,
     );
   }
-  if (route.config?.asset) {
-    if (access !== 'public')
-      throw new RouteDeclarationError(`${label}: asset routes must be public`);
-    return access;
-  }
-  if (!route.schema?.response) {
+  if (!route.config?.file && !route.schema?.response) {
     throw new RouteDeclarationError(`${label} must declare a response schema`);
   }
   if (access === 'public') return access;

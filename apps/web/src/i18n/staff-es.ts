@@ -130,4 +130,22 @@ export const staffEs: StaffMessages = {
   'agreement.retireHint':
     'Un acuerdo retirado ya no se ofrece a nadie. Las firmas existentes se conservan.',
   'agreement.restore': 'Volver a ofrecer este acuerdo',
+  'branding.title': 'Logotipo',
+  'branding.hint':
+    'Se muestra a los visitantes al escanear su código QR y se imprime en su cartel. PNG, JPEG o WebP, hasta 300 KB.',
+  'branding.choose': 'Elegir un logotipo',
+  'branding.remove': 'Quitar el logotipo',
+  'branding.none': 'Aún no hay logotipo.',
+  'branding.alt': 'Logotipo de {name}',
+  'poster.print': 'Imprimir cartel',
+  'poster.open': 'Cartel',
+  'poster.headline': 'Regístrese aquí',
+  'poster.headlineOther': 'Sign in here',
+  'poster.step1': 'Abra la cámara de su teléfono y apunte al código.',
+  'poster.step2':
+    'Toque el enlace, elija quién es usted y regístrese. No necesita ninguna aplicación.',
+  'poster.step3': 'Escanee de nuevo al irse, para registrar su salida.',
+  'poster.otherLanguage':
+    'Open your phone’s camera, point it at the code, and follow the steps. No app needed.',
+  'poster.orVisit': 'O abra:',
 };

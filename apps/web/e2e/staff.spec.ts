@@ -1,7 +1,8 @@
 // The site's side, end to end: sign up, confirm by the emailed link, see a
 // visitor arrive, read exactly what they signed, sign them out, find them in
 // the log, and sign in again by email. Every screen passes axe and fits a phone.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test.ts';
 import { answerAll, screenIsSound, useLanguage } from './flows.ts';
 import { emailCount, latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';

@@ -1,6 +1,6 @@
 // An owner changes what visitors are asked and what they sign, and the next
 // visitor sees exactly that. Every setup screen passes axe and fits a phone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { answerAll, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';

@@ -13,7 +13,7 @@ import { fromOurSite } from '../support/http.ts';
 // which anyone holding a poster's QR code can call. Adding to either list widens
 // what strangers can reach. It changes in review, on purpose.
 const UNAUTHENTICATED_ROUTES = {
-  // GET /* serves the built web app's files (an asset route; see routes/web.ts).
+  // GET /* serves the built web app's files (a file route; see routes/web.ts).
   public: [
     'GET /*',
     'GET /api/health',
@@ -24,6 +24,7 @@ const UNAUTHENTICATED_ROUTES = {
   ],
   entry: [
     'GET /api/entry/:entryToken',
+    'GET /api/entry/:entryToken/logo',
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',
@@ -135,15 +136,13 @@ describe('applyRouteAccess', () => {
     );
   });
 
-  it('allows only public routes to serve files instead of JSON', () => {
-    expect(() =>
-      applyRouteAccess(route({ config: { access: 'entry', asset: true }, schema: {} }), {
-        entry: () => Promise.resolve(),
-      }),
-    ).toThrow(/asset routes must be public/);
+  it('lets a route that responds with a file skip the response schema, and no other', () => {
     expect(
-      applyRouteAccess(route({ config: { access: 'public', asset: true }, schema: {} }), {}),
+      applyRouteAccess(route({ config: { access: 'public', file: true }, schema: {} }), {}),
     ).toBe('public');
+    expect(() => applyRouteAccess(route({ config: { access: 'public' }, schema: {} }), {})).toThrow(
+      /response schema/,
+    );
   });
 
   it('checks access first: before the route’s own hooks, and before the body is read', () => {

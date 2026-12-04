@@ -40,6 +40,8 @@ export default defineConfig({
         LOG_LEVEL: 'info',
         EMAIL_TRANSPORT: 'log',
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
+        // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.
+        TRUST_PROXY: 'true',
         ALLOW_DRAFT_PACKS: 'true',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,

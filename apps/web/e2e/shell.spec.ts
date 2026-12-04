@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll, trackPageErrors } from './support.ts';
 
 test('the app opens cleanly, accessibly and without sideways scrolling', async ({ page }) => {

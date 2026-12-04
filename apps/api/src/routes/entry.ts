@@ -27,7 +27,9 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        return withTenant(db, entry.orgId, (tx) => loadEntryConfig(tx, entry));
+        return withTenant(db, entry.orgId, (tx) =>
+          loadEntryConfig(tx, entry, request.params.entryToken),
+        );
       },
     );
 

@@ -20,7 +20,7 @@ export async function webRoutes(app: FastifyInstance, root: string): Promise<voi
     return existsSync(full) && statSync(full).isFile();
   };
 
-  app.get('/*', { config: { access: 'public', asset: true } }, async (request, reply) => {
+  app.get('/*', { config: { access: 'public', file: true } }, async (request, reply) => {
     const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).replace(/^\/+/, '');
     if (path === 'api' || path.startsWith('api/')) throw notFound();
 

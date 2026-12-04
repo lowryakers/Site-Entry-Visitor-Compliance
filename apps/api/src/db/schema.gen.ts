@@ -93,6 +93,14 @@ export interface Organizations {
   name: string;
 }
 
+export interface OrgLogos {
+  content_type: string;
+  data: Buffer;
+  org_id: string;
+  sha256: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface OutboundEmails {
   attempts: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -195,6 +203,7 @@ export interface DB {
   entry_points: EntryPoints;
   locations: Locations;
   login_tokens: LoginTokens;
+  org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;

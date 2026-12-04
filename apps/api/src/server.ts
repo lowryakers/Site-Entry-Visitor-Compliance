@@ -14,6 +14,7 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
+import { brandingRoutes } from './routes/branding.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
@@ -106,6 +107,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   );
   await app.register(staffRoutes(deps.db, publicUrl));
   await app.register(contentRoutes(deps.db));
+  await app.register(brandingRoutes(deps.db));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
 
   await app.ready();

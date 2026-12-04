@@ -106,6 +106,14 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   return <SignInFlow config={config} entryToken={entryToken} onConfigChanged={setConfig} />;
 }
 
+type SiteLogo = { src: string; alt: string } | undefined;
+
+function siteLogo(config: EntryConfig): SiteLogo {
+  return config.site.logoUrl
+    ? { src: config.site.logoUrl, alt: config.site.organizationName }
+    : undefined;
+}
+
 function siteLabel(config: EntryConfig) {
   return `${config.site.organizationName} · ${config.site.locationName}`;
 }
@@ -167,6 +175,7 @@ function SignInFlow({
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const eyebrow = siteLabel(config);
+  const logo = siteLogo(config);
 
   /** The step after the details screen, or null when there is nothing left but to sign in. */
   const stepAfterDetails = (vt: EntryVisitorType): Step | null =>
@@ -237,7 +246,7 @@ function SignInFlow({
 
   if (step.name === 'blocked') {
     return (
-      <Screen eyebrow={eyebrow} title={t('blocked.title')}>
+      <Screen eyebrow={eyebrow} logo={logo} title={t('blocked.title')}>
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
@@ -249,6 +258,7 @@ function SignInFlow({
     return (
       <TypeStep
         eyebrow={eyebrow}
+        logo={logo}
         config={config}
         selected={typeId}
         onChoose={(id) => {
@@ -265,6 +275,7 @@ function SignInFlow({
     return (
       <DetailsStep
         eyebrow={eyebrow}
+        logo={logo}
         person={person}
         onChange={setPerson}
         onBack={
@@ -289,6 +300,7 @@ function SignInFlow({
     return (
       <QuestionsStep
         eyebrow={eyebrow}
+        logo={logo}
         type={type}
         answers={answers}
         onChange={setAnswers}
@@ -311,6 +323,7 @@ function SignInFlow({
     <AgreementStep
       key={agreement.revisionId}
       eyebrow={eyebrow}
+      logo={logo}
       agreement={agreement}
       index={step.index}
       total={type.agreements.length}
@@ -341,18 +354,20 @@ function SignInFlow({
 
 function TypeStep({
   eyebrow,
+  logo,
   config,
   selected,
   onChoose,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   config: EntryConfig;
   selected: string | undefined;
   onChoose: (id: string) => void;
 }) {
   const { t, language } = useI18n();
   return (
-    <Screen eyebrow={eyebrow} title={t('entry.chooseType')}>
+    <Screen eyebrow={eyebrow} logo={logo} title={t('entry.chooseType')}>
       <div className="flex flex-col gap-3">
         {config.visitorTypes.map((vt) => (
           <button
@@ -374,6 +389,7 @@ function TypeStep({
 
 function DetailsStep({
   eyebrow,
+  logo,
   person,
   onChange,
   onBack,
@@ -382,6 +398,7 @@ function DetailsStep({
   notice,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   person: Person;
   onChange: (p: Person) => void;
   onBack: (() => void) | undefined;
@@ -416,6 +433,7 @@ function DetailsStep({
   return (
     <Screen
       eyebrow={eyebrow}
+      logo={logo}
       title={t('details.title')}
       footer={
         <>
@@ -490,6 +508,7 @@ function DetailsStep({
 
 function QuestionsStep({
   eyebrow,
+  logo,
   type,
   answers,
   onChange,
@@ -499,6 +518,7 @@ function QuestionsStep({
   notice,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   type: EntryVisitorType;
   answers: Record<string, string>;
   onChange: (a: Record<string, string>) => void;
@@ -529,6 +549,7 @@ function QuestionsStep({
   return (
     <Screen
       eyebrow={eyebrow}
+      logo={logo}
       title={t('questions.title')}
       footer={
         <>
@@ -596,6 +617,7 @@ function QuestionsStep({
 
 function AgreementStep({
   eyebrow,
+  logo,
   agreement,
   index,
   total,
@@ -606,6 +628,7 @@ function AgreementStep({
   onSign,
 }: {
   eyebrow: string;
+  logo: SiteLogo;
   agreement: EntryAgreement;
   index: number;
   total: number;
@@ -638,6 +661,7 @@ function AgreementStep({
   return (
     <Screen
       eyebrow={t('agreement.progress', { n: index + 1, total })}
+      logo={logo}
       title={localize(agreement.title, shownIn)}
       footer={
         <>
