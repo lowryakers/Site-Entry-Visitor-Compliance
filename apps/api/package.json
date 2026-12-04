@@ -1,0 +1,27 @@
+{
+  "name": "@app/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "db:provision": "node --env-file-if-exists=../../.env scripts/db-provision.ts",
+    "db:migrate": "node --env-file-if-exists=../../.env scripts/db-migrate.ts",
+    "db:types": "node --env-file-if-exists=../../.env scripts/db-types.ts"
+  },
+  "dependencies": {
+    "@app/shared": "workspace:*",
+    "fastify": "5.12.8",
+    "fastify-type-provider-zod": "7.0.0",
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "kysely-codegen": "0.20.0",
+    "vitest": "5.1.2"
+  }
+}

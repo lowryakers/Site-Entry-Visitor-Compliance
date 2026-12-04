@@ -1,0 +1,15 @@
+import { expect, it } from 'vitest';
+import { parseConfig, ServerConfig } from '../../src/config.ts';
+
+it('refuses to start without a database URL, naming the setting', () => {
+  expect(() => parseConfig(ServerConfig, {})).toThrow(/DATABASE_URL/);
+});
+
+it('refuses a database URL that is not postgres', () => {
+  expect(() => parseConfig(ServerConfig, { DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
+});
+
+it('applies defaults for everything optional', () => {
+  const c = parseConfig(ServerConfig, { DATABASE_URL: 'postgres://u:p@h/db' });
+  expect(c).toMatchObject({ PORT: 3000, NODE_ENV: 'development', LOG_LEVEL: 'info' });
+});

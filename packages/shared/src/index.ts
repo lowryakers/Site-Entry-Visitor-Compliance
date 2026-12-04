@@ -1,0 +1,4 @@
+// Contracts shared by the API and the web app. Every request and response shape
+// is defined once, here, so the two sides cannot disagree about it.
+export * from './health.ts';
+export * from './errors.ts';

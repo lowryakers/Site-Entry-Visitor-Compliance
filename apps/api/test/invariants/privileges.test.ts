@@ -1,0 +1,80 @@
+// INVARIANT: the API's database role can read and write rows, and nothing else.
+// If the API is ever compromised or simply buggy, it cannot change the schema,
+// switch off row-level security, or empty a table.
+import { sql } from 'kysely';
+import type pg from 'pg';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
+import { TEST_DB } from '../support/env.ts';
+
+let db: Database;
+let owner: pg.Client;
+
+beforeAll(async () => {
+  db = runtimeDatabase();
+  owner = await ownerClient();
+});
+
+afterAll(async () => {
+  await db.destroy();
+  await owner.end();
+});
+
+it('is an ordinary role that cannot bypass row-level security', async () => {
+  const { rows } = await owner.query(
+    `SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole,
+            pg_has_role(rolname, 'app_runtime', 'MEMBER') AS in_runtime_group
+     FROM pg_roles WHERE rolname = $1`,
+    [TEST_DB.runtimeUser],
+  );
+  expect(rows[0]).toEqual({
+    rolsuper: false,
+    rolbypassrls: false,
+    rolcreatedb: false,
+    rolcreaterole: false,
+    in_runtime_group: true,
+  });
+});
+
+it('owns nothing, so no table exempts it from its own policies', async () => {
+  const { rows } = await owner.query(
+    `SELECT c.relname FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner
+     WHERE r.rolname IN ($1, 'app_runtime')`,
+    [TEST_DB.runtimeUser],
+  );
+  expect(rows).toEqual([]);
+});
+
+it('has only row-level privileges on tenant tables', async () => {
+  const { rows } = await owner.query<{ table: string; privilege: string }>(
+    `SELECT c.relname AS table, p.privilege
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+     CROSS JOIN unnest(ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER']) AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND has_table_privilege($1, c.oid, p.privilege)`,
+    [TEST_DB.runtimeUser],
+  );
+  expect(rows).toEqual([]);
+});
+
+it('cannot create objects', async () => {
+  expect(await sqlstateOf(() => sql`CREATE TABLE public.intruder (id int)`.execute(db))).toBe(
+    '42501',
+  );
+  expect(await sqlstateOf(() => sql`CREATE SCHEMA intruder`.execute(db))).toBe('42501');
+});
+
+it('cannot read migration bookkeeping or call the DDL helpers', async () => {
+  expect(await sqlstateOf(() => sql`SELECT * FROM meta.schema_migrations`.execute(db))).toBe(
+    '42501',
+  );
+  expect(
+    await sqlstateOf(() => sql`SELECT app.enable_tenant_rls('public.locations')`.execute(db)),
+  ).toBe('42501');
+});
+
+it('cannot switch row-level security off', async () => {
+  expect(
+    await sqlstateOf(() => sql`ALTER TABLE locations DISABLE ROW LEVEL SECURITY`.execute(db)),
+  ).toBe('42501');
+});

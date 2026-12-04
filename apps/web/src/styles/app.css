@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. Every colour, radius and type size used in the app comes from
+ * here, so the look is changed in one place and stays consistent.
+ * Phone first: base sizes are for a 375px-wide screen held at arm's length,
+ * often outdoors, often with gloves; touch targets are at least 48px.
+ */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-paper: #ffffff;
+  --color-surface: #f8fafc;
+  --color-line: #e2e8f0;
+  --color-accent: #0f766e;
+  --color-accent-ink: #ffffff;
+  --color-danger: #b91c1c;
+
+  --radius-control: 0.75rem;
+  --spacing-touch: 3rem;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}

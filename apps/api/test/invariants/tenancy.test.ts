@@ -1,0 +1,195 @@
+// INVARIANT: one customer can never see or change another customer's data.
+//
+// Checked two ways, both driven by what is actually in the database rather than
+// by a list someone keeps up to date:
+//   1. the catalog: every table has forced RLS with a tenant policy, and every
+//      foreign key between tenant tables carries the tenant key;
+//   2. behaviour: for every table, rows written by one org are invisible to,
+//      and untouchable by, another org and by a connection with no org set.
+import { sql } from 'kysely';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
+import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
+import { FACTORIES, TENANT_KEY, type TenantTable } from '../support/factories.ts';
+
+let db: Database;
+let owner: pg.Client;
+let catalogTables: string[];
+
+beforeAll(async () => {
+  db = runtimeDatabase();
+  owner = await ownerClient();
+  const { rows } = await owner.query<{ name: string }>(`
+    SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') ORDER BY 1`);
+  catalogTables = rows.map((r) => r.name);
+});
+
+afterAll(async () => {
+  await db.destroy();
+  await owner.end();
+});
+
+const RLS_VIOLATION = '42501';
+
+describe('catalog', () => {
+  it('has a factory and tenant key for exactly the tables in the database', () => {
+    expect(Object.keys(FACTORIES).sort()).toEqual(catalogTables);
+    expect(Object.keys(TENANT_KEY).sort()).toEqual(catalogTables);
+  });
+
+  it('forces row-level security on every table, with a tenant policy on its tenant key', async () => {
+    const { rows } = await owner.query<{
+      table: string;
+      enabled: boolean;
+      forced: boolean;
+      using: string | null;
+      check: string | null;
+      key_type: string | null;
+      key_not_null: boolean | null;
+    }>(`
+      SELECT c.relname AS table, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
+             p.qual AS using, p.with_check AS check,
+             format_type(a.atttypid, a.atttypmod) AS key_type, a.attnotnull AS key_not_null
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+      LEFT JOIN pg_policies p ON p.schemaname = 'public' AND p.tablename = c.relname
+                             AND p.policyname = 'tenant_isolation'
+      LEFT JOIN pg_attribute a ON a.attrelid = c.oid
+                             AND a.attname = (CASE WHEN c.relname = 'organizations' THEN 'id' ELSE 'org_id' END)
+      WHERE c.relkind IN ('r', 'p')`);
+
+    for (const row of rows) {
+      const key = TENANT_KEY[row.table as TenantTable];
+      const expectation = `(${key} = app.current_org_id())`;
+      expect({ table: row.table, enabled: row.enabled, forced: row.forced }).toEqual({
+        table: row.table,
+        enabled: true,
+        forced: true,
+      });
+      expect(row.using, `${row.table} USING`).toBe(expectation);
+      expect(row.check, `${row.table} WITH CHECK`).toBe(expectation);
+      expect(row.key_type, `${row.table}.${key} type`).toBe('uuid');
+      expect(row.key_not_null, `${row.table}.${key} NOT NULL`).toBe(true);
+    }
+  });
+
+  it('has no other policies that could widen access', async () => {
+    const { rows } = await owner.query<{ tablename: string; policyname: string }>(
+      `SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND policyname <> 'tenant_isolation'`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('keeps every foreign key between tenant tables inside one tenant', async () => {
+    // A foreign key check ignores RLS, so a reference by id alone could point at
+    // another customer's row. Each FK must also match the tenant key.
+    const { rows } = await owner.query<{
+      name: string;
+      child: string;
+      parent: string;
+      child_cols: string[];
+      parent_cols: string[];
+    }>(`
+      SELECT con.conname AS name, ch.relname AS child, pa.relname AS parent,
+        ARRAY(SELECT attname::text FROM unnest(con.conkey) WITH ORDINALITY k(n, i)
+              JOIN pg_attribute ON attrelid = con.conrelid AND attnum = k.n ORDER BY i) AS child_cols,
+        ARRAY(SELECT attname::text FROM unnest(con.confkey) WITH ORDINALITY k(n, i)
+              JOIN pg_attribute ON attrelid = con.confrelid AND attnum = k.n ORDER BY i) AS parent_cols
+      FROM pg_constraint con
+      JOIN pg_class ch ON ch.oid = con.conrelid
+      JOIN pg_class pa ON pa.oid = con.confrelid
+      JOIN pg_namespace n ON n.oid = ch.relnamespace AND n.nspname = 'public'
+      WHERE con.contype = 'f'`);
+
+    for (const fk of rows) {
+      const childKey = TENANT_KEY[fk.child as TenantTable];
+      const parentKey = TENANT_KEY[fk.parent as TenantTable];
+      const i = fk.child_cols.indexOf(childKey);
+      expect(
+        i,
+        `${fk.name}: ${fk.child} -> ${fk.parent} must include ${childKey}`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        fk.parent_cols[i],
+        `${fk.name}: ${childKey} must reference ${fk.parent}.${parentKey}`,
+      ).toBe(parentKey);
+    }
+  });
+});
+
+describe('behaviour', () => {
+  let orgA: string;
+  let orgB: string;
+
+  beforeAll(async () => {
+    orgA = await createOrg(db, 'Org A');
+    orgB = await createOrg(db, 'Org B');
+    for (const table of Object.keys(FACTORIES) as TenantTable[]) {
+      // Org A's own row already exists; every other table gets one row for A.
+      if (table === 'organizations') continue;
+      await withTenant(db, orgA, (tx) => FACTORIES[table](tx, orgA));
+    }
+  });
+
+  const tables = Object.keys(FACTORIES) as TenantTable[];
+  const countAs = (orgId: string, table: TenantTable) =>
+    withTenant(db, orgId, async (tx) => {
+      const r = await sql<{
+        n: number;
+      }>`SELECT count(*)::int AS n FROM ${sql.table(table)}`.execute(tx);
+      return r.rows[0]?.n ?? 0;
+    });
+
+  it.each(tables)('%s: the owning org sees its rows', async (table) => {
+    expect(await countAs(orgA, table)).toBeGreaterThan(0);
+  });
+
+  it.each(tables)('%s: another org sees none of them', async (table) => {
+    const visible = await withTenant(db, orgB, async (tx) => {
+      const key = TENANT_KEY[table];
+      const r = await sql<{ n: number }>`SELECT count(*)::int AS n FROM ${sql.table(table)}
+        WHERE ${sql.ref(key)} = ${orgA}`.execute(tx);
+      return r.rows[0]?.n ?? 0;
+    });
+    expect(visible).toBe(0);
+  });
+
+  it.each(tables)('%s: another org can neither update nor delete them', async (table) => {
+    const key = TENANT_KEY[table];
+    const changed = await withTenant(db, orgB, async (tx) => {
+      const u = await sql`UPDATE ${sql.table(table)} SET ${sql.ref(key)} = ${sql.ref(key)}
+        WHERE ${sql.ref(key)} = ${orgA}`.execute(tx);
+      const d = await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(key)} = ${orgA}`.execute(
+        tx,
+      );
+      return Number(u.numAffectedRows ?? 0n) + Number(d.numAffectedRows ?? 0n);
+    });
+    expect(changed).toBe(0);
+    expect(await countAs(orgA, table)).toBeGreaterThan(0);
+  });
+
+  it.each(tables)('%s: another org cannot write a row into it', async (table) => {
+    const code = await sqlstateOf(() => withTenant(db, orgB, (tx) => FACTORIES[table](tx, orgA)));
+    expect(code).toBe(RLS_VIOLATION);
+  });
+
+  it.each(tables)('%s: a connection with no org set sees nothing', async (table) => {
+    const r = await sql<{ n: number }>`SELECT count(*)::int AS n FROM ${sql.table(table)}`.execute(
+      db,
+    );
+    expect(r.rows[0]?.n).toBe(0);
+  });
+
+  it('does not carry one request’s org into the next use of a pooled connection', async () => {
+    await withTenant(db, orgA, () => Promise.resolve());
+    const r = await sql<{ org: string | null }>`SELECT app.current_org_id() AS org`.execute(db);
+    expect(r.rows[0]?.org).toBeNull();
+  });
+
+  it('rejects an org id that is not a uuid before touching the database', async () => {
+    await expect(withTenant(db, "x' OR 1=1 --", () => Promise.resolve())).rejects.toThrow();
+  });
+});

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      MIGRATION_DATABASE_URL: postgres://se_owner:ci_owner_password@localhost:5432/site_entry_ci
+      DATABASE_URL: postgres://se_api:ci_api_password@localhost:5432/site_entry_ci
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Formatting
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: Types
+        run: pnpm typecheck
+
+      # A brand-new database, provisioned and migrated from 0001, exactly as a
+      # new deployment or a disaster-recovery restore would be.
+      - name: Provision and migrate a fresh database
+        run: pnpm db:provision && pnpm db:migrate
+      - name: Generated database types match the migrations
+        run: pnpm db:types --verify
+
+      # Unit tests and the invariant suites: tenant isolation, append-only
+      # evidence, database privileges, migrations, route access.
+      - name: Tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+      - name: JavaScript budget for phones
+        run: pnpm --filter @app/web check:bundle
+
+  e2e:
+    name: Browser tests (phone, tablet, iPhone)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install browsers
+        run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: End-to-end, accessibility and layout
+        run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

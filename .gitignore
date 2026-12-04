@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Real customer data (visitor exports, COIs) never enters git.
+# Anonymized copies that CI may use live in fixtures/ beside this folder.
+fixtures/private/*
+!fixtures/private/README.md
