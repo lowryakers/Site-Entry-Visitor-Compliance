@@ -14,6 +14,7 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
+import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -25,6 +26,7 @@ export interface RouteRecord {
   url: string;
   access: RouteAccess;
   rateLimited: boolean;
+  roles: readonly string[] | null;
 }
 
 declare module 'fastify' {
@@ -83,6 +85,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         url: route.url,
         access,
         rateLimited: route.config?.rateLimit !== undefined,
+        roles: route.config?.roles ?? null,
       });
     }
   });
@@ -102,6 +105,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ),
   );
   await app.register(staffRoutes(deps.db, publicUrl));
+  await app.register(contentRoutes(deps.db));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
 
   await app.ready();

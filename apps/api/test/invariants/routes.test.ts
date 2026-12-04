@@ -146,11 +146,11 @@ describe('applyRouteAccess', () => {
     ).toBe('public');
   });
 
-  it('puts the authenticator in front of every other pre-handler', () => {
+  it('checks access first: before the route’s own hooks, and before the body is read', () => {
     const authenticate = () => Promise.resolve();
     const own = () => Promise.resolve();
-    const r = route({ config: { access: 'entry' }, preHandler: own });
+    const r = route({ config: { access: 'entry' }, onRequest: own });
     applyRouteAccess(r, { entry: authenticate });
-    expect(r.preHandler).toEqual([authenticate, own]);
+    expect(r.onRequest).toEqual([authenticate, own]);
   });
 });

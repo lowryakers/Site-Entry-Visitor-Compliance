@@ -5,14 +5,19 @@
 //   public  anyone (health checks, and later the visitor's own sign-in page)
 //   entry   a QR poster or kiosk tablet, by the token in its URL. Resolves
 //           which customer and location the request is for.
-//   user    a signed-in customer user
+//   user    a signed-in customer user; `roles` narrows it further (e.g. only
+//           owners and admins may change what visitors are asked to sign)
 //
 // A route whose access level has no authenticator registered makes start-up
 // fail. Nothing is ever left reachable because its check was not written yet.
 import type { FastifyRequest, FastifyReply, RouteOptions } from 'fastify';
+import { HttpError } from './http-error.ts';
+import type {} from './user-auth.ts';
 
 export const ROUTE_ACCESS = ['public', 'entry', 'user'] as const;
 export type RouteAccess = (typeof ROUTE_ACCESS)[number];
+
+export type UserRole = 'owner' | 'admin' | 'staff';
 
 export type Authenticator = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 export type Authenticators = Partial<Record<Exclude<RouteAccess, 'public'>, Authenticator>>;
@@ -22,6 +27,8 @@ declare module 'fastify' {
     access?: RouteAccess;
     /** Serves files (the web app), not JSON. Exempt from the response-schema rule; public only. */
     asset?: true;
+    /** For 'user' routes: only these roles may call it. */
+    roles?: readonly UserRole[];
   }
 }
 
@@ -55,7 +62,28 @@ export function applyRouteAccess(route: RouteOptions, authenticators: Authentica
       `${label} needs '${access}' access, but no '${access}' authenticator is registered`,
     );
   }
-  const existing = route.preHandler;
-  route.preHandler = [authenticate, ...(existing ? [existing].flat() : [])];
+  const roles = route.config?.roles;
+  if (roles && access !== 'user') {
+    throw new RouteDeclarationError(`${label}: roles apply only to 'user' routes`);
+  }
+  const checkRole = roles
+    ? (request: FastifyRequest) => {
+        const role = request.user?.role;
+        if (!role || !roles.includes(role)) {
+          return Promise.reject(
+            new HttpError(403, 'forbidden', 'Your role cannot do this. Ask an owner or admin.'),
+          );
+        }
+        return Promise.resolve();
+      }
+    : undefined;
+  // onRequest: the earliest point, before the body is read or validated, so a
+  // caller without access learns nothing about what the route expects.
+  const existing = route.onRequest;
+  route.onRequest = [
+    authenticate,
+    ...(checkRole ? [checkRole] : []),
+    ...(existing ? [existing].flat() : []),
+  ];
   return access;
 }
