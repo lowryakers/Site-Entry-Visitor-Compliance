@@ -32,8 +32,14 @@ class Person {
     await this.look();
   }
 
-  /** Records the screen now showing, once it has loaded, if it is a new one. */
+  /**
+   * Records the screen now showing, if it is a new one. Only settled screens
+   * count (requests finished, nothing loading): a flash of "Signing you in…"
+   * is not a screen anyone reads, and counting it would make the measure
+   * depend on timing.
+   */
   async look(): Promise<void> {
+    await this.page.waitForLoadState('networkidle');
     const heading = this.page.locator('h1').first();
     await expect(heading).not.toHaveText(m['common.loading']);
     const text = (await heading.textContent())?.trim() ?? '';
