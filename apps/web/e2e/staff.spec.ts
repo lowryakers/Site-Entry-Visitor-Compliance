@@ -48,6 +48,8 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await screenIsSound(page);
   await page.getByRole('button', { name: m['signup.submit'] }).click();
   await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
+  // Just signed up: told plainly to confirm, not "if this email has an account".
+  await expect(page.getByText(m['checkEmail.confirm'].replace('{email}', email))).toBeVisible();
 
   // Confirm by the emailed link: lands on "on site now", empty.
   await page.goto(await latestLinkTo(email));

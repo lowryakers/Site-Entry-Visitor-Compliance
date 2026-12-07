@@ -1,6 +1,7 @@
 # 0013 Product name: Garita
 
-**Status:** Proposed (December 2026). Final once the three checks below pass.
+**Status:** Superseded by decision 0019 (Entrisa). Kept for the reasoning
+and the list of names ruled out. Was: proposed (December 2026). Final once the three checks below pass.
 Until then the code keeps the working name "Site Entry".
 
 **Decided:** The product is called **Garita**, Spanish for the guard booth at a

@@ -1,8 +1,7 @@
-# Garita: context brief
+# Entrisa: context brief
 
-_December 2026. The working name in the code is still "Site Entry"; Garita
-becomes final once it passes the trademark and "can they spell it" checks
-(decision 0013). Keep this brief current as the product changes._
+_December 2026. The product is named Entrisa (decision 0019); the trademark
+search is still to do. Keep this brief current as the product changes._
 
 ## What it is
 
@@ -13,9 +12,9 @@ the site's safety questions, sign its agreements and hand over their
 certificate of insurance. The site gets a record that's ready for an auditor,
 with nothing to install.
 
-**The concept:** _garita_ is Spanish for the guard booth at a plant gate, the
-place this product does its job. The name is the checkpoint, and the brand is
-the crossing. The right people get through quickly (scan, answer, sign, step
+**The concept:** Entrisa is an invented word built on "entry" (and _entrada_):
+the way in. Like the Bifrost to Heimdall, the product is both the crossing and
+the checkpoint. The right people get through quickly (scan, answer, sign, step
 through). The site keeps control at the gate: screening that can stop entry,
 signed rules, and a record that holds up in an audit.
 
@@ -93,19 +92,21 @@ except text messages and badges. 14-day trial with a card on file, no free tier
 
 ## Taglines
 
-- **Garita: the way in, done right.**
-- **Garita: sign in, sign the rules, step through.**
-- **Garita: la entrada, en regla.** ("The entrance, in order.")
-- Category line: **Garita: Visitor & Contractor Compliance for Food Plants**
+- **Entrisa: the way in, done right.**
+- **Entrisa: sign in, sign the rules, step through.**
+- **Entrisa: la entrada, en regla.** ("The entrance, in order.")
+- Category line: **Entrisa: Visitor & Contractor Compliance for Food Plants**
   (or Warehouses, Job Sites, per pack).
 
 ## Before launch
 
-- **The name:** say it to three plant managers and see if they can spell it
-  back, search the USPTO trademark database, then buy getgarita.com.
+- **The name:** entrisa.com is registered. Search the USPTO trademark
+  database for "Entrisa" and the similar "Entrica" (a visitor-management
+  listing) in classes 9 and 42; say it to three plant managers and see if they
+  can spell it back.
 - **The business** (`docs/launch-checklist.md`): the new LLC, with the IP
   assigned to it and a written release from Powder Ops, and the new Stripe
-  account, connected once its test key is available.
+  account (test mode connected and verified; live mode at launch).
 - **Legal and real-world checks:**
   - attorney review of the agreement templates, including the Spanish and the
     pre-filled signer name;

@@ -29,6 +29,8 @@ export const staffEn = {
   'checkEmail.title': 'Check your email',
   'checkEmail.body':
     'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',
+  'checkEmail.confirm':
+    'We sent a link to {email}. Open it to confirm your email and sign in. It works once, for 15 minutes.',
   'auth.signingIn': 'Signing you in…',
   'auth.invalid.title': 'This link has expired or was already used',
   'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',

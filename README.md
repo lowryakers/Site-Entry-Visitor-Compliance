@@ -1,4 +1,4 @@
-# Site Entry (working name)
+# Entrisa
 
 Site entry compliance for small plants, warehouses and job sites. Visitors,
 contractors and drivers sign in on their own phones from a QR poster, sign the

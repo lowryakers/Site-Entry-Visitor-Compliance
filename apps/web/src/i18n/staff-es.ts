@@ -30,6 +30,8 @@ export const staffEs: StaffMessages = {
   'checkEmail.title': 'Revise su correo',
   'checkEmail.body':
     'Si {email} tiene una cuenta, le llegará un enlace para entrar. Funciona una sola vez, durante 15 minutos.',
+  'checkEmail.confirm':
+    'Enviamos un enlace a {email}. Ábralo para confirmar su correo y entrar. Funciona una sola vez, durante 15 minutos.',
   'auth.signingIn': 'Entrando…',
   'auth.invalid.title': 'Este enlace venció o ya se usó',
   'auth.invalid.body': 'Los enlaces para entrar funcionan una sola vez, durante 15 minutos.',
