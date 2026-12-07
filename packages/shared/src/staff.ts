@@ -1,12 +1,25 @@
 // Contracts for the site's own screens: who is on site, the visit log, one
 // visit in full, and the QR codes the site has.
 import { z } from 'zod';
-import { Language, LocalizedText } from './content.ts';
+import { DocumentKind, Language, LocalizedText } from './content.ts';
 
 const instant = z.iso.datetime({ offset: true });
 
 export const SignedOutMethod = z.enum(['self', 'host', 'replaced', 'auto']);
 export type SignedOutMethod = z.infer<typeof SignedOutMethod>;
+
+/**
+ * A document a visit was asked for, and how it stood when the person came in:
+ * on file and current, on file but expired, or not given.
+ */
+export const VisitDocument = z.object({
+  kind: DocumentKind,
+  status: z.enum(['current', 'expired', 'missing']),
+  expiresOn: z.iso.date().nullable(),
+  /** The file, for staff to open; null when none was given. */
+  documentId: z.uuid().nullable(),
+});
+export type VisitDocument = z.infer<typeof VisitDocument>;
 
 export const VisitSummary = z.object({
   id: z.uuid(),
@@ -20,6 +33,7 @@ export const VisitSummary = z.object({
   signedOutMethod: SignedOutMethod.nullable(),
   /** The staff member who signed the visitor out, when one did. */
   signedOutBy: z.string().nullable(),
+  documents: z.array(VisitDocument),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);

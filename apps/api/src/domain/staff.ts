@@ -11,6 +11,7 @@ import type {
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { notFound } from '../http/http-error.ts';
+import { visitDocuments } from './documents.ts';
 
 const summaries = (tx: TenantTx) =>
   tx
@@ -30,11 +31,12 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_at',
       'v.signed_out_method',
       'v.signed_out_by',
+      'v.documents_required',
     ]);
 
 type SummaryRow = Awaited<ReturnType<ReturnType<typeof summaries>['executeTakeFirstOrThrow']>>;
 
-const toSummary = (r: SummaryRow): VisitSummary => ({
+const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSummary => ({
   id: r.id,
   visitorName: `${r.first_name} ${r.last_name}`,
   company: r.company,
@@ -45,7 +47,17 @@ const toSummary = (r: SummaryRow): VisitSummary => ({
   signedOutAt: r.signed_out_at?.toISOString() ?? null,
   signedOutMethod: r.signed_out_method as SignedOutMethod | null,
   signedOutBy: r.signed_out_by,
+  documents,
 });
+
+/** Summaries with each visit's documents, read in one query for the whole list. */
+async function toSummaries(tx: TenantTx, rows: SummaryRow[]): Promise<VisitSummary[]> {
+  const documents = await visitDocuments(
+    tx,
+    rows.map((r) => ({ id: r.id, documentsRequired: r.documents_required })),
+  );
+  return rows.map((r) => toSummary(r, documents.get(r.id) ?? []));
+}
 
 /** Everyone signed in and not yet out, newest first: the list to read out in an evacuation. */
 export async function onSite(tx: TenantTx): Promise<VisitSummary[]> {
@@ -53,7 +65,7 @@ export async function onSite(tx: TenantTx): Promise<VisitSummary[]> {
     .where('v.signed_out_at', 'is', null)
     .orderBy('v.signed_in_at', 'desc')
     .execute();
-  return rows.map(toSummary);
+  return toSummaries(tx, rows);
 }
 
 export interface LogQuery {
@@ -74,7 +86,7 @@ export async function visitLog(tx: TenantTx, query: LogQuery): Promise<VisitSumm
     );
   }
   const rows = await q.orderBy('v.signed_in_at', 'desc').limit(query.limit).execute();
-  return rows.map(toSummary);
+  return toSummaries(tx, rows);
 }
 
 export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitDetail> {
@@ -100,8 +112,10 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
     ])
     .orderBy('s.signed_at')
     .execute();
+  const [summary] = await toSummaries(tx, [base]);
+  if (!summary) throw notFound('Visit not found');
   return {
-    ...toSummary(base),
+    ...summary,
     email: base.email,
     phone: base.phone,
     language: base.language as VisitDetail['language'],

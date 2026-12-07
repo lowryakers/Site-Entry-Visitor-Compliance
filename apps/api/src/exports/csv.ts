@@ -1,7 +1,14 @@
 // The visit log as a spreadsheet: one row per visit, in the site's local time.
 import { localize } from '@app/shared/locale';
 import type { ExportRecords } from './records.ts';
-import { answerText, sheetTime, statusText, translator, type ExportLabel } from './labels.ts';
+import {
+  answerText,
+  documentText,
+  sheetTime,
+  statusText,
+  translator,
+  type ExportLabel,
+} from './labels.ts';
 import type { Language } from '@app/shared';
 
 const BOM = '\uFEFF';
@@ -22,6 +29,7 @@ const COLUMNS: ExportLabel[] = [
   'csv.language',
   'csv.answers',
   'csv.agreements',
+  'csv.documents',
   'csv.id',
 ];
 
@@ -56,6 +64,7 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
       .map((a) => `${localize(a.label, language)}: ${answerText(t, language, a)}`)
       .join('; '),
     v.signatures.map((s) => `${s.agreementTitle} (${t('revision', { n: s.revision })})`).join('; '),
+    v.documents.map((d) => documentText(t, d)).join('; '),
     v.id,
   ]);
   const lines = [COLUMNS.map((c) => t(c)), ...rows].map((r) => r.map(csvCell).join(','));

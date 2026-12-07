@@ -57,6 +57,12 @@ const en = {
   'csv.answers': 'Answers',
   'csv.agreements': 'Agreements signed',
   'csv.id': 'Record',
+  'csv.documents': 'Documents',
+  documents: 'Documents',
+  'document.insurance': 'Certificate of insurance',
+  'document.current': 'current, expires {date}',
+  'document.expired': 'expired {date}',
+  'document.missing': 'not given',
 };
 
 export type ExportLabel = keyof typeof en;
@@ -114,6 +120,12 @@ const es: Record<ExportLabel, string> = {
   'csv.answers': 'Respuestas',
   'csv.agreements': 'Acuerdos firmados',
   'csv.id': 'Registro',
+  'csv.documents': 'Documentos',
+  documents: 'Documentos',
+  'document.insurance': 'Certificado de seguro',
+  'document.current': 'vigente, vence el {date}',
+  'document.expired': 'vencido el {date}',
+  'document.missing': 'no se entregó',
 };
 
 const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };
@@ -187,4 +199,16 @@ export function answerText(
   if (a.answer === 'yes') return t('yes');
   if (a.answer === 'no') return t('no');
   return a.answer ?? t('noAnswer');
+}
+
+/** One document's standing on a visit, in words: "Certificate of insurance: expired 2026-11-30". */
+export function documentText(
+  t: Translate,
+  d: { kind: 'insurance'; status: 'current' | 'expired' | 'missing'; expiresOn: string | null },
+): string {
+  const state =
+    d.status === 'missing' || !d.expiresOn
+      ? t('document.missing')
+      : t(d.status === 'current' ? 'document.current' : 'document.expired', { date: d.expiresOn });
+  return `${t(`document.${d.kind}`)}: ${state}`;
 }

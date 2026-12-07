@@ -5,7 +5,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
-import { formatDateTime, visitStatus } from './format.ts';
+import { documentFlags, formatDateTime, visitStatus } from './format.ts';
 
 export function VisitLogPage({ canExport }: { canExport: boolean }) {
   const { t, language } = useStaffI18n();
@@ -79,6 +79,11 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                   .join(' · ')}
               </span>
               <span className="text-sm text-ink-muted">{visitStatus(t, v)}</span>
+              {documentFlags(t, v.documents).length > 0 && (
+                <span className="text-sm font-semibold text-danger">
+                  {documentFlags(t, v.documents).join(' · ')}
+                </span>
+              )}
             </Link>
           </li>
         ))}

@@ -8,7 +8,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { formatTime } from './format.ts';
+import { documentFlags, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 
 const REFRESH_MS = 30_000;
@@ -120,6 +120,11 @@ export function OnSitePage({
               <p className="text-sm text-ink-muted">
                 {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
               </p>
+              {documentFlags(t, v.documents).length > 0 && (
+                <p className="text-sm font-semibold text-danger">
+                  {documentFlags(t, v.documents).join(' · ')}
+                </p>
+              )}
             </Link>
             <div className="flex gap-2 print:hidden">
               {confirming === v.id ? (

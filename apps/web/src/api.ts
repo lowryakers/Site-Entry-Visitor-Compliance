@@ -1,6 +1,7 @@
 // The web app's only door to the API. Shapes come from @app/shared as types;
 // the API validates everything it receives.
 import type {
+  EntryDocument,
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
@@ -19,6 +20,7 @@ import type {
   SignInResponse,
   SignUpRequest,
   SiteContent,
+  SiteSettings,
   VisitDetail,
   VisitLogQuery,
   VisitPass,
@@ -87,6 +89,8 @@ export const api = {
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  documentOnFile: (token: string, documentToken: string) =>
+    call<EntryDocument>('GET', `${entry(token)}/documents/${encodeURIComponent(documentToken)}`),
   pass: (token: string, passToken: string) =>
     call<VisitPass>('GET', `${entry(token)}/passes/${encodeURIComponent(passToken)}`),
   signOut: (token: string, passToken: string) =>
@@ -109,6 +113,7 @@ export const api = {
   content: () => call<SiteContent>('GET', '/api/staff/content'),
   createVisitorType: (input: VisitorTypeCreate) =>
     call<SiteContent>('POST', '/api/staff/visitor-types', input),
+  updateSettings: (input: SiteSettings) => call<SiteContent>('PUT', '/api/staff/settings', input),
   updateVisitorType: (id: string, input: VisitorTypeUpdate) =>
     call<SiteContent>('PUT', `/api/staff/visitor-types/${encodeURIComponent(id)}`, input),
   createAgreement: (input: AgreementCreate) =>

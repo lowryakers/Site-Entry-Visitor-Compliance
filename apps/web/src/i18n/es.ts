@@ -31,6 +31,26 @@ export const es: Messages = {
   'questions.yes': 'Sí',
   'questions.no': 'No',
   'questions.answerThis': 'Por favor responda esta pregunta.',
+  'document.insurance.title': 'Certificado de seguro',
+  'document.insurance.intro': 'Tome una foto de su certificado de seguro o elija el PDF.',
+  'document.file': 'Foto o PDF del certificado',
+  'document.fileRequired': 'Agregue una foto o un PDF del certificado.',
+  'document.fileTooLarge':
+    'Ese archivo es demasiado grande. Tome una foto o elija un PDF más pequeño.',
+  'document.fileUnreadable': 'No se pudo leer ese archivo. Tome una foto en su lugar.',
+  'document.expiresOn': 'Fecha de vencimiento',
+  'document.expiresOnHint': 'El último día que cubre el certificado, como aparece impreso.',
+  'document.expiresOnRequired': 'Escriba la fecha de vencimiento.',
+  'document.expiredWarn':
+    'Esta fecha ya pasó. Puede continuar; el personal del sitio verá que está vencido.',
+  'document.expiredBlock':
+    'Esta fecha ya pasó. Este sitio necesita un certificado vigente antes de que entre.',
+  'document.onFile': 'Tenemos su certificado registrado. Es válido hasta el {date}.',
+  'document.onFileExpired':
+    'El certificado que tenemos registrado venció el {date}. Agregue el vigente.',
+  'document.useOnFile': 'Continuar con el registrado',
+  'document.replace': 'Agregar un certificado nuevo',
+  'document.skip': 'No lo tengo conmigo',
   'agreement.progress': 'Acuerdo {n} de {total}',
   'agreement.typeName': 'Escriba su nombre completo para firmar',
   'agreement.nameRequired': 'Escriba su nombre completo.',

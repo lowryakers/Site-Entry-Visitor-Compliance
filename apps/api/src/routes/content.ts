@@ -4,6 +4,7 @@ import {
   AgreementRevisionCreate,
   AgreementSettings,
   SiteContent,
+  SiteSettings,
   VisitorTypeCreate,
   VisitorTypeUpdate,
 } from '@app/shared';
@@ -18,6 +19,7 @@ import {
   loadContent,
   reviseAgreement,
   updateAgreementSettings,
+  updateSettings,
   updateVisitorType,
 } from '../domain/content.ts';
 import { userOf } from '../http/user-auth.ts';
@@ -42,6 +44,12 @@ export const contentRoutes =
       '/api/staff/content',
       { config: editors, schema: { response: { 200: SiteContent } } },
       async (request) => asEditor(request, (tx) => loadContent(tx)),
+    );
+
+    app.put(
+      '/api/staff/settings',
+      { config: editors, schema: { body: SiteSettings, response: { 200: SiteContent } } },
+      async (request) => asEditor(request, (tx, actor) => updateSettings(tx, actor, request.body)),
     );
 
     app.post(

@@ -9,7 +9,8 @@ import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
-import { passStore, rememberedPerson } from './pass-store.ts';
+import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
+import { passStore, rememberedDocument, rememberedPerson } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 
 interface Person {
@@ -30,6 +31,7 @@ interface Signature {
 type Step =
   | { name: 'type' }
   | { name: 'about' }
+  | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText };
 
@@ -174,6 +176,7 @@ function SignInFlow({
   const [person, setPerson] = useState<Person>(() => ({ ...EMPTY_PERSON, ...remembered }));
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
+  const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -182,7 +185,17 @@ function SignInFlow({
   const logo = siteLogo(config);
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
 
-  async function submit(vt: EntryVisitorType, signed: Record<string, Signature>) {
+  /** After the details and any documents: the first agreement, or straight to signing in. */
+  const toAgreements = (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
+    if (vt.agreements.length) setStep({ name: 'agreement', index: 0 });
+    else void submit(vt, {}, given);
+  };
+
+  async function submit(
+    vt: EntryVisitorType,
+    signed: Record<string, Signature>,
+    given: Record<string, GivenDocument> = documents,
+  ) {
     setSubmitting(true);
     setNotice(null);
     try {
@@ -213,12 +226,19 @@ function SignInFlow({
               ...(s.typedOnly ? {} : { drawing: s.drawing }),
             };
           }),
+        documents: vt.documents.flatMap((kind) => {
+          const d = given[kind];
+          return d ? [d] : [];
+        }),
       });
       if (result.outcome === 'blocked') {
         setStep({ name: 'blocked', message: result.message });
         return;
       }
-      if (!config.site.kiosk) rememberedPerson.set(person);
+      if (!config.site.kiosk) {
+        rememberedPerson.set(person);
+        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+      }
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -263,6 +283,7 @@ function SignInFlow({
           setTypeId(id);
           setAnswers({});
           setSignatures({});
+          setDocuments({});
           setStep({ name: 'about' });
         }}
       />
@@ -282,6 +303,7 @@ function SignInFlow({
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
         onForget={() => {
           rememberedPerson.clear();
+          rememberedDocument.clearAll();
           setRemembered(null);
           setPerson(EMPTY_PERSON);
         }}
@@ -293,8 +315,8 @@ function SignInFlow({
               }
         }
         onNext={() => {
-          if (type.agreements.length) setStep({ name: 'agreement', index: 0 });
-          else void submit(type, {});
+          if (type.documents.length) setStep({ name: 'document', index: 0 });
+          else toAgreements(type, documents);
         }}
         submitting={submitting}
         notice={notice}
@@ -302,8 +324,36 @@ function SignInFlow({
     );
   }
 
+  if (step.name === 'document') {
+    const kind = type.documents[step.index];
+    if (!kind) return null;
+    return (
+      <DocumentStep
+        key={kind}
+        eyebrow={eyebrow}
+        logo={logo}
+        kind={kind}
+        entryToken={entryToken}
+        remember={!config.site.kiosk}
+        policy={config.site.expiredDocuments}
+        initial={documents[kind] ?? null}
+        onBack={() => {
+          setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
+        }}
+        onNext={(given) => {
+          const next = { ...documents, [kind]: given };
+          setDocuments(next);
+          if (step.index + 1 < type.documents.length)
+            setStep({ name: 'document', index: step.index + 1 });
+          else toAgreements(type, next);
+        }}
+      />
+    );
+  }
+
   const agreement = type.agreements[step.index];
   if (!agreement) return null;
+  const lastDocument = type.documents.length - 1;
   return (
     <AgreementStep
       key={agreement.revisionId}
@@ -318,7 +368,13 @@ function SignInFlow({
       notice={notice}
       onBack={() => {
         setNotice(null);
-        setStep(step.index > 0 ? { name: 'agreement', index: step.index - 1 } : { name: 'about' });
+        setStep(
+          step.index > 0
+            ? { name: 'agreement', index: step.index - 1 }
+            : lastDocument >= 0
+              ? { name: 'document', index: lastDocument }
+              : { name: 'about' },
+        );
       }}
       onSign={(signature) => {
         const signed = { ...signatures, [agreement.revisionId]: signature };

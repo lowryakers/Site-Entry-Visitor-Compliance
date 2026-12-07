@@ -108,6 +108,17 @@ const packQuestions = questionSchemas(BilingualText, {
   essential: z.boolean().default(false),
 }).questions;
 
+// ── Documents ───────────────────────────────────────────────────────────────
+// What a visitor can be asked to bring. A fixed list: each kind's wording is in
+// the app's own catalogs, in both languages, not typed by each site.
+export const DOCUMENT_KINDS = ['insurance'] as const;
+export const DocumentKind = z.enum(DOCUMENT_KINDS);
+export type DocumentKind = z.infer<typeof DocumentKind>;
+
+/** What a site does when a visitor's document has expired or is missing. */
+export const ExpiredDocuments = z.enum(['warn', 'block']);
+export type ExpiredDocuments = z.infer<typeof ExpiredDocuments>;
+
 // ── Industry packs ──────────────────────────────────────────────────────────
 // A pack is data. It sets up a new customer's visitor types, questions and
 // agreements for their industry. Adding a pack is adding a file to packs/;
@@ -140,6 +151,8 @@ export const Pack = z
           name: BilingualText,
           questions: packQuestions,
           agreements: z.array(Key),
+          /** Documents this type is asked for at sign-in, in both setups. */
+          documents: z.array(DocumentKind).max(DOCUMENT_KINDS.length).default([]),
         }),
       )
       .min(1)

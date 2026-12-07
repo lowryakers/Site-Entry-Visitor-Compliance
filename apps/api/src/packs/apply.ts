@@ -35,6 +35,7 @@ export async function applyPack(tx: TenantTx, orgId: string, pack: Pack): Promis
         // `essential` belongs to the pack, not to the customer's content.
         questions: JSON.stringify(t.questions.map(({ essential, ...question }) => question)),
         sort_order: index,
+        documents: t.documents,
       })
       .returning('id')
       .executeTakeFirstOrThrow();

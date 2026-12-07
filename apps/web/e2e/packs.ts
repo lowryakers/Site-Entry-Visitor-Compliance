@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Pack } from '@app/shared';
+import { Pack } from '@app/shared';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
@@ -14,7 +14,8 @@ const dir = fileURLToPath(new URL('../../../packs/', import.meta.url));
 export const PACKS: Pack[] = readdirSync(dir)
   .filter((f) => f.endsWith('.json'))
   .sort()
-  .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Pack);
+  // Parsed as the API parses them, so defaults (no documents, not essential) apply here too.
+  .map((f) => Pack.parse(JSON.parse(readFileSync(join(dir, f), 'utf8'))));
 
 export const entryUrl = (packId: string) => `/e/e2e_${packId}_entry_token`;
 

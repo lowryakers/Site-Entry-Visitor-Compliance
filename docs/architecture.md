@@ -6,8 +6,10 @@
 apps/web  ──HTTP + @app/shared contracts──▶  apps/api  ──Kysely──▶  Postgres
 (React, phone first)                         (Fastify)               (RLS per customer)
                                                  │
-                                                 ├─ pg-boss jobs (M3): alerts, email, COI chasing
-                                                 └─ object storage (M3): documents, signatures
+                                                 ├─ in-process jobs: email outbox, auto sign-out,
+                                                 │  document reminders (src/jobs.ts)
+                                                 └─ files in Postgres: logos, visitor documents
+                                                    (bytea; object storage when volume needs it)
 ```
 
 - **One deployable API, one web bundle, one Postgres.** No microservices. A lean
@@ -69,6 +71,7 @@ live clock → sign out from the pass, or by scanning the QR code again.
   wording (new revisions), logo, printable QR poster, Stripe billing with a
   14-day trial (decision 0011), and the ten-minute setup eval.
 - **M3**, in this order (decision 0014: built for the site with few visitors):
-  audit exports (done, decision 0015), contractor documents and COI reading,
+  audit exports (done, decision 0015), contractor documents (done, decision
+  0016; reading certificates automatically still to come),
   host alerts, evacuation roll call.
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

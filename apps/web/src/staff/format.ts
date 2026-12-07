@@ -1,4 +1,4 @@
-import type { VisitSummary } from '@app/shared';
+import type { VisitDocument, VisitSummary } from '@app/shared';
 import type { StaffTranslate } from '../i18n/staff.tsx';
 
 type T = StaffTranslate;
@@ -28,4 +28,21 @@ export const formatTime = (language: string, iso: string) =>
 export const formatDateTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),
+  );
+
+/** What staff should notice about a visit's documents: expired or missing ones. */
+export function documentFlags(t: T, documents: readonly VisitDocument[]): string[] {
+  return documents.flatMap((d) =>
+    d.status === 'expired'
+      ? [t('documents.flag.expired')]
+      : d.status === 'missing'
+        ? [t('documents.flag.missing')]
+        : [],
+  );
+}
+
+/** A calendar date (YYYY-MM-DD) in words, without shifting it by the viewer's time zone. */
+export const formatDay = (language: string, day: string) =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
   );

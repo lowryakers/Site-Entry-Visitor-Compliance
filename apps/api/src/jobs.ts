@@ -1,11 +1,15 @@
-// Background work inside the API process: sending queued email, and closing
-// visits nobody signed out of. Both are safe to run on several instances at
-// once (claims are row-locked; closing a closed visit is a no-op).
+// Background work inside the API process: sending queued email, closing
+// visits nobody signed out of, and reminding sites of expiring documents. All
+// are safe to run on several instances at once (claims are row-locked; closing
+// a closed visit is a no-op; reminders take a lock and are sent once).
 import { sql } from 'kysely';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from './db/database.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
+
+/** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
+export const DOCUMENT_REMINDER_DAYS = 14;
 
 export interface Jobs {
   /** Send queued email now, rather than at the next tick. */
@@ -46,11 +50,27 @@ export function startJobs(db: Database, transport: EmailTransport, log: FastifyB
       log.error({ err }, 'closing stale visits failed');
     }
   };
+  const remindDocuments = async () => {
+    try {
+      const r = await sql<{
+        reminded: number;
+      }>`SELECT app.queue_document_reminders(${DOCUMENT_REMINDER_DAYS}) AS reminded`.execute(db);
+      const reminded = r.rows[0]?.reminded ?? 0;
+      if (reminded) {
+        log.info({ reminded }, 'queued reminders for expiring documents');
+        void sendEmail();
+      }
+    } catch (err) {
+      log.error({ err }, 'queueing document reminders failed');
+    }
+  };
   const timers = [
     setInterval(() => void sendEmail(), 15_000),
     setInterval(() => void closeStale(), 5 * 60_000),
+    setInterval(() => void remindDocuments(), 60 * 60_000),
   ];
   void closeStale();
+  void remindDocuments();
   return {
     kickEmail: () => void sendEmail(),
     stop: () => {

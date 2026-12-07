@@ -7,7 +7,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { formatDateTime, visitStatus } from './format.ts';
+import { formatDateTime, formatDay, visitStatus } from './format.ts';
 
 export function VisitPage({ visitId }: { visitId: string }) {
   const { t, language } = useStaffI18n();
@@ -63,6 +63,45 @@ export function VisitPage({ visitId }: { visitId: string }) {
           </div>
         )}
       </dl>
+
+      {visit.documents.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t('documents.title')}</h2>
+          {visit.documents.map((d) => (
+            <div
+              key={d.kind}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-(--radius-control) border border-line px-4 py-3"
+            >
+              <div>
+                <p className="font-medium">{t(`documents.kind.${d.kind}`)}</p>
+                <p
+                  className={
+                    d.status === 'current'
+                      ? 'text-sm text-ink-muted'
+                      : 'text-sm font-semibold text-danger'
+                  }
+                >
+                  {d.status === 'missing' || !d.expiresOn
+                    ? t('documents.missing')
+                    : t(d.status === 'current' ? 'documents.current' : 'documents.expiredOn', {
+                        date: formatDay(language, d.expiresOn),
+                      })}
+                </p>
+              </div>
+              {d.documentId && (
+                <a
+                  href={`/api/staff/documents/${d.documentId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface"
+                >
+                  {t('documents.open')}
+                </a>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       {visit.answers.length > 0 && (
         <section className="flex flex-col gap-2">

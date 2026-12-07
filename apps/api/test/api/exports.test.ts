@@ -93,6 +93,7 @@ describe('the visit log as a spreadsheet', () => {
     expect(lines[1]).toContain('Ana,Núñez,Ruiz HVAC');
     expect(lines[1]).toContain('America/Denver');
     expect(lines[1]).toContain('Still on site');
+    expect(lines[1]).toContain('Certificate of insurance: not given');
     expect(res.body).not.toContain('Other');
   });
 
@@ -162,8 +163,13 @@ describe('the audit packet', () => {
     // The fingerprint appears with the signature and again with the wording.
     expect(text.split(hash).length - 1).toBe(2);
     // The Spanish wording the visitor signed is reproduced in full.
+    // The revision this visitor signed: the one whose Spanish wording has that fingerprint.
     const wording = await withTenant(db, await orgOf(site), (tx) =>
-      tx.selectFrom('agreement_revisions').select(['title', 'body']).executeTakeFirstOrThrow(),
+      tx
+        .selectFrom('agreement_revisions')
+        .select(['title', 'body'])
+        .where(sql<boolean>`app.revision_content_hash(title, body, 'es') = ${hash}`)
+        .executeTakeFirstOrThrow(),
     );
     const es = wording.body as { es: string };
     expect(text).toContain(es.es.replace(/\s+/g, ' ').slice(0, 60));

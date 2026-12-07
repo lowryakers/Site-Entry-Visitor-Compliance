@@ -17,7 +17,10 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'agreement_revisions',
   'audit_log',
   'billing_events',
+  'document_notices',
+  'documents',
   'signatures',
+  'visit_documents',
 ];
 
 const APPEND_ONLY_VIOLATION = 'SEA01';

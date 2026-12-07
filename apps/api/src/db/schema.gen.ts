@@ -63,6 +63,26 @@ export interface BillingEvents {
   type: string;
 }
 
+export interface DocumentNotices {
+  document_id: string;
+  notice: string;
+  org_id: string;
+  sent_at: Generated<Timestamp>;
+}
+
+export interface Documents {
+  content_type: string;
+  data: Buffer;
+  expires_on: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  org_id: string;
+  person_id: string;
+  sha256: string;
+  token_hash: string;
+  uploaded_at: Generated<Timestamp>;
+}
+
 export interface EntryPoints {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -96,6 +116,7 @@ export interface LoginTokens {
 
 export interface Organizations {
   created_at: Generated<Timestamp>;
+  expired_documents: Generated<string>;
   id: string;
   name: string;
 }
@@ -182,6 +203,13 @@ export interface Users {
   role: string;
 }
 
+export interface VisitDocuments {
+  current: boolean;
+  document_id: string;
+  org_id: string;
+  visit_id: string;
+}
+
 export interface VisitorTypeAgreements {
   agreement_id: string;
   org_id: string;
@@ -192,6 +220,7 @@ export interface VisitorTypeAgreements {
 export interface VisitorTypes {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
+  documents: Generated<string[]>;
   id: Generated<string>;
   key: string;
   name: Json;
@@ -202,6 +231,7 @@ export interface VisitorTypes {
 
 export interface Visits {
   answers: Generated<Json>;
+  documents_required: Generated<string[]>;
   entry_point_id: string;
   host_name: string | null;
   id: Generated<string>;
@@ -222,6 +252,8 @@ export interface DB {
   agreements: Agreements;
   audit_log: AuditLog;
   billing_events: BillingEvents;
+  document_notices: DocumentNotices;
+  documents: Documents;
   entry_points: EntryPoints;
   locations: Locations;
   login_tokens: LoginTokens;
@@ -233,6 +265,7 @@ export interface DB {
   signatures: Signatures;
   subscriptions: Subscriptions;
   users: Users;
+  visit_documents: VisitDocuments;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;

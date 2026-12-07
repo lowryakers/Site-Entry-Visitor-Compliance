@@ -1,10 +1,17 @@
 // The records an export is made from: every visit in a date range with what was
 // asked, what was signed, and the exact wording of each agreement signed. One
 // query per kind of row, whatever the number of visits.
-import type { Language, LocalizedText, SignedOutMethod, VisitDetail } from '@app/shared';
+import type {
+  Language,
+  LocalizedText,
+  SignedOutMethod,
+  VisitDetail,
+  VisitDocument,
+} from '@app/shared';
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
+import { visitDocuments } from '../domain/documents.ts';
 
 /** More than a small site signs in in a year; past it, ask for a shorter range. */
 export const EXPORT_MAX_VISITS = 5000;
@@ -27,6 +34,7 @@ export interface ExportVisit {
   signedOutMethod: SignedOutMethod | null;
   signedOutBy: string | null;
   signatures: ExportSignature[];
+  documents: VisitDocument[];
 }
 
 export interface ExportSignature {
@@ -118,6 +126,7 @@ export async function loadExport(
       'v.signed_out_at',
       'v.signed_out_method',
       'v.signed_out_by',
+      'v.documents_required',
     ])
     .orderBy('v.signed_in_at')
     .orderBy('v.id')
@@ -186,6 +195,11 @@ export async function loadExport(
     byVisit.set(s.visit_id, list);
   }
 
+  const documents = await visitDocuments(
+    tx,
+    visits.map((v) => ({ id: v.id, documentsRequired: v.documents_required })),
+  );
+
   return {
     organizationName: org.name,
     timezone: home?.timezone ?? 'UTC',
@@ -212,6 +226,7 @@ export async function loadExport(
       signedOutMethod: v.signed_out_method as SignedOutMethod | null,
       signedOutBy: v.signed_out_by,
       signatures: byVisit.get(v.id) ?? [],
+      documents: documents.get(v.id) ?? [],
     })),
   };
 }

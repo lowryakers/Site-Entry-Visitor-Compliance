@@ -9,7 +9,14 @@ import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
 import type { ExportRecords, ExportSignature, ExportVisit } from './records.ts';
-import { answerText, siteTime, statusText, translator, type Translate } from './labels.ts';
+import {
+  answerText,
+  documentText,
+  siteTime,
+  statusText,
+  translator,
+  type Translate,
+} from './labels.ts';
 
 // DejaVu covers Latin, Greek and Cyrillic scripts, so any name a visitor types
 // in those prints as typed. (The built-in PDF fonts cannot print most of them.)
@@ -249,6 +256,14 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
     ),
     ...p.fields(details),
   ];
+  if (visit.documents.length) {
+    blocks.push(
+      p.textBlock(t('documents'), { font: 'bold', size: 11 }, 2),
+      ...visit.documents.map((d) =>
+        p.textBlock(documentText(t, d), d.status === 'current' ? {} : { font: 'bold' }, 4),
+      ),
+    );
+  }
   if (visit.answers.length) {
     blocks.push(
       p.textBlock(t('answers'), { font: 'bold', size: 11 }, 2),

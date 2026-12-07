@@ -5,7 +5,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Notice, TextField } from '../../ui/ui.tsx';
+import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { BrandingSection } from './BrandingSection.tsx';
 
 export function useSiteContent() {
@@ -96,6 +96,8 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
         </form>
       </section>
 
+      <DocumentSettings content={content} onSaved={setContent} />
+
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t('setup.agreements')}</h2>
         <p className="text-ink-muted">{t('setup.agreementsHint')}</p>
@@ -125,5 +127,42 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
         </Link>
       </section>
     </>
+  );
+}
+
+/** Shown once any visitor type asks for a document: what an expired or missing one does. */
+function DocumentSettings({
+  content,
+  onSaved,
+}: {
+  content: SiteContent;
+  onSaved: (content: SiteContent) => void;
+}) {
+  const { t } = useStaffI18n();
+  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  if (!content.visitorTypes.some((v) => v.documents.length > 0)) return null;
+  const choose = async (value: string) => {
+    if (value !== 'warn' && value !== 'block') return;
+    setStatus(null);
+    try {
+      onSaved(await api.updateSettings({ expiredDocuments: value }));
+      setStatus({ tone: 'info', text: t('settings.saved') });
+    } catch (err) {
+      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <ChoiceGroup
+        legend={t('settings.title')}
+        value={content.settings.expiredDocuments}
+        onChange={(v) => void choose(v)}
+        options={[
+          { value: 'warn', label: t('settings.warn') },
+          { value: 'block', label: t('settings.block') },
+        ]}
+      />
+      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+    </section>
   );
 }

@@ -26,6 +26,7 @@ const UNAUTHENTICATED_ROUTES = {
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/logo',
+    'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',

@@ -10,6 +10,7 @@
 import {
   localize,
   Questions,
+  type DocumentKind,
   type EntryAgreement,
   type EntryConfig,
   type Language,
@@ -24,6 +25,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
+import { checkDocuments, expiredDocumentsPolicy, recordDocuments, siteToday } from './documents.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
@@ -115,7 +117,7 @@ export async function loadEntryConfig(
   const types = await tx
     .selectFrom('visitor_types')
     .where('active', '=', true)
-    .select(['id', 'key', 'name', 'questions'])
+    .select(['id', 'key', 'name', 'questions', 'documents'])
     .orderBy('sort_order')
     .orderBy('key')
     .execute();
@@ -135,6 +137,7 @@ export async function loadEntryConfig(
       name: t.name as LocalizedText,
       questions: Questions.parse(t.questions),
       agreements,
+      documents: t.documents as DocumentKind[],
     });
   }
   const version = await logoVersion(tx);
@@ -144,12 +147,18 @@ export async function loadEntryConfig(
       locationName: site.locationName,
       logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
       kiosk: site.kind === 'kiosk',
+      expiredDocuments: await expiredDocumentsPolicy(tx),
     },
     visitorTypes,
   };
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────
+
+const DOCUMENT_BLOCKED: LocalizedText = {
+  en: 'This site needs a current certificate of insurance before you enter. Please contact site staff.',
+  es: 'Este sitio necesita un certificado de seguro vigente antes de que entre. Comuníquese con el personal del sitio.',
+};
 
 interface AnswerRecord {
   key: string;
@@ -273,9 +282,10 @@ export async function signIn(
     .selectFrom('visitor_types')
     .where('id', '=', request.visitorTypeId)
     .where('active', '=', true)
-    .select(['id', 'name', 'questions'])
+    .select(['id', 'name', 'questions', 'documents'])
     .executeTakeFirst();
   if (!type) throw badRequest('That visitor type is not available here');
+  const documentsRequired = type.documents as DocumentKind[];
 
   const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
   const visitorName = `${request.person.firstName} ${request.person.lastName}`;
@@ -347,6 +357,34 @@ export async function signIn(
   const missing = revisions.find((r) => r.requireSignature && !signedIds.has(r.revisionId));
   if (missing) throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
 
+  // Documents: an expired or missing one is flagged for staff, or stops entry
+  // if the site has chosen that (decision 0016).
+  const documents = await checkDocuments(
+    tx,
+    documentsRequired,
+    request.documents,
+    await siteToday(tx, entry.locationId),
+  );
+  if (documents.lacking.length && (await expiredDocumentsPolicy(tx)) === 'block') {
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        action: 'visit.blocked',
+        subject_type: 'visitor_type',
+        subject_id: type.id,
+        data: JSON.stringify({
+          name: visitorName,
+          email: request.person.email ?? null,
+          documents: documents.lacking,
+          entryPointId: entry.entryPointId,
+        }),
+      })
+      .execute();
+    return { outcome: 'blocked', message: DOCUMENT_BLOCKED };
+  }
+
   const personId = await findOrCreatePerson(tx, entry.orgId, request.person);
 
   // Signing in again without signing out closes the earlier visit, and says so.
@@ -371,6 +409,7 @@ export async function signIn(
       host_name: request.hostName ?? null,
       answers: JSON.stringify(records),
       pass_token_hash: hashToken(passToken),
+      documents_required: documentsRequired,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -408,7 +447,18 @@ export async function signIn(
     })
     .execute();
 
-  return { outcome: 'signed_in', passToken, pass: await readPass(tx, hashToken(passToken)) };
+  const issued = await recordDocuments(
+    tx,
+    { orgId: entry.orgId, personId, visitId: visit.id },
+    documents,
+  );
+
+  return {
+    outcome: 'signed_in',
+    passToken,
+    pass: await readPass(tx, hashToken(passToken)),
+    documents: issued,
+  };
 }
 
 // ── The phone pass ──────────────────────────────────────────────────────────

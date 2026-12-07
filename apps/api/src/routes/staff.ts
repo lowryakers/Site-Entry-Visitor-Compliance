@@ -5,10 +5,18 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
+import { documentFile } from '../domain/documents.ts';
 import { entryPoints, onSite, signOutByStaff, visitDetail, visitLog } from '../domain/staff.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const VisitParams = z.object({ visitId: z.uuid() });
+const DocumentParams = z.object({ documentId: z.uuid() });
+const EXTENSION = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+} as const;
 
 export const staffRoutes =
   (db: Database, publicUrl: string): FastifyPluginCallbackZod =>
@@ -58,6 +66,24 @@ export const staffRoutes =
       '/api/staff/entry-points',
       { config: { access: 'user' }, schema: { response: { 200: EntryPointInfos } } },
       async (request) => asUser(request, (tx) => entryPoints(tx, publicUrl)),
+    );
+
+    // A visitor's uploaded file, opened by staff. Served as an attachment-safe
+    // download with no scripting: the bytes came from a member of the public.
+    app.get(
+      '/api/staff/documents/:documentId',
+      { config: { access: 'user', file: true }, schema: { params: DocumentParams } },
+      async (request, reply) => {
+        const file = await asUser(request, (tx) => documentFile(tx, request.params.documentId));
+        const ext = EXTENSION[file.content_type as keyof typeof EXTENSION];
+        return reply
+          .type(file.content_type)
+          .header('content-disposition', `inline; filename="${file.kind}.${ext}"`)
+          .header('content-security-policy', "sandbox; default-src 'none'; img-src 'self'")
+          .header('x-content-type-options', 'nosniff')
+          .header('cache-control', 'private, no-store')
+          .send(file.data);
+      },
     );
 
     done();

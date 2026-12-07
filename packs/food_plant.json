@@ -1,6 +1,6 @@
 {
   "id": "food_plant",
-  "version": 2,
+  "version": 3,
   "status": "draft",
   "name": {
     "en": "Food, beverage or supplement plant",
@@ -167,7 +167,8 @@
           "essential": false
         }
       ],
-      "agreements": ["food_safety_rules", "contractor_rules", "confidentiality"]
+      "agreements": ["food_safety_rules", "contractor_rules", "confidentiality"],
+      "documents": ["insurance"]
     },
     {
       "key": "driver",

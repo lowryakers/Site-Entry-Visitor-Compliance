@@ -6,15 +6,18 @@ import {
   type AgreementCreate,
   type AgreementRevisionCreate,
   type AgreementSettings,
+  type DocumentKind,
   type EditableAgreement,
   type LocalizedText,
   type SiteContent,
+  type SiteSettings,
   type VisitorTypeCreate,
   type VisitorTypeUpdateData,
 } from '@app/shared';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
+import { expiredDocumentsPolicy } from './documents.ts';
 
 type Actor = { orgId: string; userId: string };
 
@@ -91,7 +94,7 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
     .execute();
   const types = await tx
     .selectFrom('visitor_types')
-    .select(['id', 'key', 'name', 'active', 'questions'])
+    .select(['id', 'key', 'name', 'active', 'questions', 'documents'])
     .orderBy('sort_order')
     .orderBy('created_at')
     .execute();
@@ -118,7 +121,9 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
       active: t.active,
       questions: Questions.parse(t.questions),
       agreementIds: links.filter((l) => l.visitor_type_id === t.id).map((l) => l.agreement_id),
+      documents: t.documents as DocumentKind[],
     })),
+    settings: { expiredDocuments: await expiredDocumentsPolicy(tx) },
   };
 }
 
@@ -156,10 +161,12 @@ export async function updateVisitorType(
 ): Promise<SiteContent> {
   const before = await tx
     .selectFrom('visitor_types')
-    .select(['name', 'active', 'questions'])
+    .select(['name', 'active', 'questions', 'documents'])
     .where('id', '=', id)
     .executeTakeFirst();
   if (!before) throw notFound('Visitor type not found');
+  if (new Set(input.documents).size !== input.documents.length)
+    throw badRequest('Each document is listed once');
   if (new Set(input.agreementIds).size !== input.agreementIds.length)
     throw badRequest('Each agreement is listed once');
   if (input.agreementIds.length) {
@@ -185,6 +192,7 @@ export async function updateVisitorType(
       name: JSON.stringify(input.name),
       active: input.active,
       questions: JSON.stringify(input.questions),
+      documents: input.documents,
     })
     .where('id', '=', id)
     .execute();
@@ -204,6 +212,25 @@ export async function updateVisitorType(
   }
   await audit(tx, actor, 'visitor_type.updated', 'visitor_type', id, {
     before: { ...before, agreementIds: linksBefore.map((l) => l.agreement_id) },
+    after: input,
+  });
+  return loadContent(tx);
+}
+
+/** The site's settings: for now, what an expired or missing document does. */
+export async function updateSettings(
+  tx: TenantTx,
+  actor: Actor,
+  input: SiteSettings,
+): Promise<SiteContent> {
+  const before = await expiredDocumentsPolicy(tx);
+  await tx
+    .updateTable('organizations')
+    .set({ expired_documents: input.expiredDocuments })
+    .where('id', '=', actor.orgId)
+    .execute();
+  await audit(tx, actor, 'settings.updated', 'organization', actor.orgId, {
+    before: { expiredDocuments: before },
     after: input,
   });
   return loadContent(tx);

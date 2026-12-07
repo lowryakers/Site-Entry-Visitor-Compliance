@@ -58,6 +58,11 @@ export default tseslint.config(
   {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // What ships to a phone. Tests and scripts run in Node and never reach a
+    // visitor, so they may validate with the real schemas.
+    files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
