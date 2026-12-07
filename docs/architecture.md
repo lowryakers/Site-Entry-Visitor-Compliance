@@ -68,5 +68,7 @@ live clock → sign out from the pass, or by scanning the QR code again.
   industry packs, conditional questions, editing questions and agreement
   wording (new revisions), logo, printable QR poster, Stripe billing with a
   14-day trial (decision 0011), and the ten-minute setup eval.
-- **M3** host alerts, contractor documents and COI reading, exports, evacuation.
+- **M3**, in this order (decision 0014: built for the site with few visitors):
+  audit exports (done, decision 0015), contractor documents and COI reading,
+  host alerts, evacuation roll call.
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

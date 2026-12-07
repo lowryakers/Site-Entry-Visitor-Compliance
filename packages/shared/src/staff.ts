@@ -75,3 +75,22 @@ export const EntryPointInfos = z.array(EntryPointInfo);
 export const Branding = z.object({ logoUrl: z.string().nullable() });
 export type Branding = z.infer<typeof Branding>;
 export type EntryPointInfo = z.infer<typeof EntryPointInfo>;
+
+/**
+ * A date range of visits to export, as calendar days at the site: a visit is
+ * in range when the day it began, in its location's time zone, falls between
+ * `from` and `to` inclusive. A year at most, so one request stays bounded.
+ */
+export const ExportQuery = z
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    /** The language of the headings; each agreement is shown in the language it was signed in. */
+    language: Language.default('en'),
+  })
+  .refine((q) => q.from <= q.to, { error: '`from` must not be after `to`', path: ['to'] })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 366 * 86_400_000, {
+    error: 'At most a year at a time',
+    path: ['to'],
+  });
+export type ExportQuery = z.input<typeof ExportQuery>;

@@ -1,0 +1,88 @@
+// Exports of the visit records: a spreadsheet of the log and a PDF audit
+// packet. Bulk copies of visitors' personal details leave the system here, so
+// only owners and admins may make them, and every export is written to the
+// audit log with who made it and for which dates.
+import { ExportQuery, type Language } from '@app/shared';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import type { Database } from '../db/database.ts';
+import { withTenant } from '../db/tenant.ts';
+import { visitsCsv } from '../exports/csv.ts';
+import { visitsPdf } from '../exports/pdf.ts';
+import { loadExport, TooManyVisits, type ExportRecords } from '../exports/records.ts';
+import { badRequest } from '../http/http-error.ts';
+import { userOf } from '../http/user-auth.ts';
+
+const exporters = { access: 'user', roles: ['owner', 'admin'], file: true } as const;
+
+type Format = 'csv' | 'pdf';
+
+export const exportRoutes =
+  (db: Database): FastifyPluginCallbackZod =>
+  (app, _options, done) => {
+    const load = async (
+      request: Parameters<typeof userOf>[0],
+      query: { from: string; to: string; language: Language },
+      format: Format,
+    ): Promise<ExportRecords> => {
+      const { orgId, userId } = userOf(request);
+      try {
+        return await withTenant(db, orgId, async (tx) => {
+          const records = await loadExport(tx, query, { id: userId });
+          await tx
+            .insertInto('audit_log')
+            .values({
+              org_id: orgId,
+              actor_type: 'user',
+              actor_id: userId,
+              action: 'visits.exported',
+              subject_type: 'organization',
+              subject_id: orgId,
+              data: JSON.stringify({
+                format,
+                from: query.from,
+                to: query.to,
+                visits: records.visits.length,
+              }),
+            })
+            .execute();
+          return records;
+        });
+      } catch (e) {
+        if (e instanceof TooManyVisits)
+          throw badRequest('Too many visits for one export; choose a shorter range');
+        throw e;
+      }
+    };
+
+    const filename = (query: { from: string; to: string }, format: Format) =>
+      `attachment; filename="visits-${query.from}-to-${query.to}.${format}"`;
+
+    app.get(
+      '/api/staff/exports/visits.csv',
+      { config: exporters, schema: { querystring: ExportQuery } },
+      async (request, reply) => {
+        const records = await load(request, request.query, 'csv');
+        return reply
+          .type('text/csv; charset=utf-8')
+          .header('content-disposition', filename(request.query, 'csv'))
+          .header('cache-control', 'no-store')
+          .send(visitsCsv(records, request.query.language));
+      },
+    );
+
+    app.get(
+      '/api/staff/exports/visits.pdf',
+      { config: exporters, schema: { querystring: ExportQuery } },
+      async (request, reply) => {
+        const records = await load(request, request.query, 'pdf');
+        const pdf = await visitsPdf(records, request.query.language);
+        return reply
+          .type('application/pdf')
+          .header('content-disposition', filename(request.query, 'pdf'))
+          .header('cache-control', 'no-store')
+          .send(pdf);
+      },
+    );
+
+    done();
+  };

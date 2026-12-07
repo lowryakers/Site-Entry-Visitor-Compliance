@@ -110,7 +110,7 @@ export default function StaffApp() {
             />
           </Route>
           <Route path="/visits">
-            <VisitLogPage />
+            <VisitLogPage canExport={canEdit} />
           </Route>
           <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
           <Route path="/qr">

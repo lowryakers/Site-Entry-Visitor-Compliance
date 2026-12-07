@@ -46,6 +46,15 @@ export const staffEs: StaffMessages = {
   'log.search': 'Buscar nombre, correo o empresa',
   'log.from': 'Desde la fecha',
   'log.empty': 'Ninguna visita coincide.',
+  'export.title': 'Registros para un auditor',
+  'export.intro':
+    'Todas las visitas en estas fechas, con respuestas, firmas y el texto exacto firmado.',
+  'export.from': 'Primer día',
+  'export.to': 'Último día',
+  'export.pdf': 'Descargar paquete de auditoría (PDF)',
+  'export.csv': 'Descargar hoja de cálculo (CSV)',
+  'export.invalid':
+    'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
   'visit.back': 'Volver al registro',
   'visit.answers': 'Respuestas',
   'visit.signatures': 'Acuerdos firmados',
