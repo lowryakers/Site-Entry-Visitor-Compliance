@@ -11,11 +11,18 @@ import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-function CheckEmail({ email }: { email: string }) {
+/**
+ * After sign-up the account certainly exists, so say so. After a sign-in
+ * request it stays vague on purpose: the screen must not reveal which emails
+ * have accounts.
+ */
+function CheckEmail({ email, after }: { email: string; after: 'signup' | 'login' }) {
   const { t } = useStaffI18n();
   return (
     <Screen title={t('checkEmail.title')}>
-      <p className="text-lg">{t('checkEmail.body', { email })}</p>
+      <p className="text-lg">
+        {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
+      </p>
     </Screen>
   );
 }
@@ -96,7 +103,7 @@ export function SignUpPage() {
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} />;
+  if (sentTo) return <CheckEmail email={sentTo} after="signup" />;
   return (
     <Screen
       title={t('signup.title')}
@@ -211,7 +218,7 @@ export function LoginPage() {
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} />;
+  if (sentTo) return <CheckEmail email={sentTo} after="login" />;
   return (
     <Screen
       title={t('login.title')}

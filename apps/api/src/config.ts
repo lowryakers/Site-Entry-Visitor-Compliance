@@ -31,7 +31,7 @@ export const ServerConfig = z
     /** Where emails go: 'log' (development, staging) or 'postmark'. */
     EMAIL_TRANSPORT: z.enum(['log', 'postmark']).default('log'),
     POSTMARK_SERVER_TOKEN: z.string().min(1).optional(),
-    /** The sender, e.g. "Site Entry <hello@example.com>". Required with Postmark. */
+    /** The sender, e.g. "Entrisa <hello@entrisa.com>". Required with Postmark. */
     EMAIL_FROM: z.string().min(1).optional(),
     /** Offer draft industry packs at sign-up. Development and staging only. */
     ALLOW_DRAFT_PACKS: flag,

@@ -1,7 +1,9 @@
 import type { Messages } from './en.ts';
 
 export const es: Messages = {
-  'app.name': 'Site Entry',
+  'app.name': 'Entrisa',
+  'home.signup': 'Empezar la prueba gratis',
+  'home.login': 'Entrar',
   'app.tagline': 'Cumplimiento de visitantes y contratistas para plantas, almacenes y obras.',
   'language.switchTo': 'English',
   'common.continue': 'Continuar',

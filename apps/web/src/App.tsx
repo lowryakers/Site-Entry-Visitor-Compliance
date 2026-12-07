@@ -1,14 +1,33 @@
 import { lazy, Suspense } from 'react';
-import { Route, Switch } from 'wouter';
+import { Link, Route, Switch } from 'wouter';
 import { EntryPage } from './entry/EntryPage.tsx';
 import { PassPage } from './entry/PassPage.tsx';
 import { useI18n } from './i18n/i18n.tsx';
 import { Screen } from './ui/ui.tsx';
 
+/** The front door for a site's owner: start a trial, or sign in. Visitors arrive by QR link instead. */
 function Home() {
   const { t } = useI18n();
   return (
-    <Screen title={t('app.name')}>
+    <Screen
+      title={t('app.name')}
+      footer={
+        <>
+          <Link
+            href="/signup"
+            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) bg-accent px-5 text-base font-semibold text-accent-ink hover:brightness-110"
+          >
+            {t('home.signup')}
+          </Link>
+          <Link
+            href="/login"
+            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-line bg-paper px-5 text-base font-semibold text-ink hover:bg-surface"
+          >
+            {t('home.login')}
+          </Link>
+        </>
+      }
+    >
       <p className="text-lg leading-relaxed text-ink-muted">{t('app.tagline')}</p>
     </Screen>
   );

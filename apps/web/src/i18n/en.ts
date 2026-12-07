@@ -4,7 +4,9 @@
 // only with those screens, so a visitor's phone never downloads it.
 // Use {name} for values.
 export const en = {
-  'app.name': 'Site Entry',
+  'app.name': 'Entrisa',
+  'home.signup': 'Start a free trial',
+  'home.login': 'Sign in',
   'app.tagline': 'Visitor and contractor compliance for plants, warehouses and job sites.',
   'language.switchTo': 'Español',
   'common.continue': 'Continue',
