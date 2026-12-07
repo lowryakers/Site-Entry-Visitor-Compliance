@@ -1,4 +1,4 @@
-# Site Entry (working name)
+# Site Entry (working name; Garita proposed, decision 0013)
 
 Self-serve site entry compliance for small plants, warehouses and job sites:
 visitor, contractor and driver sign-in with signed agreements and document
