@@ -100,7 +100,7 @@ except text messages and badges. 14-day trial with a card on file, no free tier
 
 ## Before launch
 
-- **The name:** register entrisa.com if not done; search the USPTO trademark
+- **The name:** entrisa.com is registered. Search the USPTO trademark
   database for "Entrisa" and the similar "Entrica" (a visitor-management
   listing) in classes 9 and 42; say it to three plant managers and see if they
   can spell it back.

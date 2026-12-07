@@ -9,8 +9,8 @@ and why).
 - English-speaking buyers hear "entry" at once; Garita needed explaining.
 - An invented word: the strongest kind of trademark, and Spanish-friendly for a
   bilingual product.
-- The bare .com (entrisa.com) was unregistered when checked; getentrisa.com,
-  useentrisa.com and entrisahq.com too. entrisa.app is taken.
+- The bare .com, entrisa.com, was free and is now registered (December 2026).
+  entrisa.app is taken.
 - Nothing called Entrisa turned up in software, apps or companies.
 
 **The concept:** the way in. The product is both the crossing (the right

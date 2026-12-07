@@ -151,7 +151,8 @@ export async function markPerson(
 export async function finishRollCall(tx: TenantTx, actor: Actor, id: string): Promise<RollCall> {
   const done = await tx
     .updateTable('roll_calls')
-    .set({ finished_at: new Date(), finished_by: actor.userId })
+    // The database's clock, like started_at: never the app server's, which can differ.
+    .set({ finished_at: sql`now()`, finished_by: actor.userId })
     .where('id', '=', id)
     .where('finished_at', 'is', null)
     .returning('id')

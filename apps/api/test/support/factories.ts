@@ -5,6 +5,7 @@
 // suite then proves the new table cannot leak between customers. Nobody has to
 // remember to write that test.
 import { randomBytes, randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
 
@@ -166,7 +167,14 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('roll_calls')
     // Finished, so a test can make as many as it needs (only one may be open).
-    .values({ org_id: orgId, started_by: user, finished_by: user, finished_at: new Date() })
+    // Both times from the database's clock, as the app does.
+    .values({
+      org_id: orgId,
+      started_by: user,
+      finished_by: user,
+      started_at: sql`now()`,
+      finished_at: sql`now()`,
+    })
     .returning('id')
     .executeTakeFirstOrThrow();
   return row.id;
