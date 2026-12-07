@@ -64,9 +64,13 @@ This is the one most people skip and regret.
   names, answers and signatures. Food plants under audit will ask for it.
 - **Insurance**: tech errors-and-omissions plus cyber liability. Customers who
   collect COIs from their contractors will want one from you.
-- **Sales tax**: SaaS is taxable in a number of states. Register in your home
-  state if it taxes SaaS, and turn on Stripe Tax so it tracks where you cross
-  thresholds elsewhere. *
+- **Sales tax: decide on Stripe Managed Payments.** The new Stripe account
+  has it on by default: Stripe becomes the merchant of record and calculates,
+  collects and files sales tax for you, for a fee on top of normal processing.
+  The alternative is Stripe Tax (Stripe calculates; you register and file
+  where you owe). For a one-person company selling to many states, Managed
+  Payments removes most of the tax work; check the current fee and its
+  eligibility rules for SaaS with your CPA before going live. *
 
 ## 4. Stripe
 
