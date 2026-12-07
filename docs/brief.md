@@ -65,6 +65,9 @@ can't justify $39 a month, the product is wrong, not the customer.**
 - **Host alerts** (decision 0017): the visitor picks who they're there to see
   from the site's list, and that person gets an email: arrived, with anything
   to watch for, or stopped at the gate (never saying why).
+- **Evacuation roll call** (decision 0018): one tap per person to account for
+  everyone on site, shared across staff phones, working without signal; each
+  one is kept as a drill record.
 - **Audit exports** (decision 0015): a PDF audit packet and a spreadsheet for
   any range of up to a year, in one tap each.
 - **Setup:** the site edits its questions and agreements (each change is a new
@@ -76,10 +79,9 @@ can't justify $39 a month, the product is wrong, not the customer.**
 
 ## Coming next
 
-1. **Evacuation roll call:** one tap through the on-site list.
-2. **Imports:** the Lobbytrack visitor directory, so a switching site starts
+1. **Imports:** the Lobbytrack visitor directory, so a switching site starts
    with its people already in.
-3. **Then:** reading the expiration date off a certificate automatically; a
+2. **Then:** reading the expiration date off a certificate automatically; a
    monthly audit packet emailed to the owner; text-message alerts and printed
    badges, the only paid extras.
 

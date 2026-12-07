@@ -42,6 +42,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   visit_documents: 'org_id',
   document_notices: 'org_id',
   hosts: 'org_id',
+  roll_calls: 'org_id',
+  roll_call_people: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -159,6 +161,17 @@ async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
+  const user = await makeUser(tx, orgId);
+  const row = await tx
+    .insertInto('roll_calls')
+    // Finished, so a test can make as many as it needs (only one may be open).
+    .values({ org_id: orgId, started_by: user, finished_by: user, finished_at: new Date() })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
@@ -223,6 +236,16 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .execute(),
   visits: makeVisit,
   documents: makeDocument,
+  roll_calls: makeRollCall,
+  roll_call_people: async (tx, orgId) =>
+    tx
+      .insertInto('roll_call_people')
+      .values({
+        org_id: orgId,
+        roll_call_id: await makeRollCall(tx, orgId),
+        visit_id: await makeVisit(tx, orgId),
+      })
+      .execute(),
   hosts: (tx, orgId) =>
     tx
       .insertInto('hosts')

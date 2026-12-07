@@ -166,6 +166,23 @@ export interface People {
   phone: string | null;
 }
 
+export interface RollCallPeople {
+  accounted_at: Timestamp | null;
+  accounted_by: string | null;
+  org_id: string;
+  roll_call_id: string;
+  visit_id: string;
+}
+
+export interface RollCalls {
+  finished_at: Timestamp | null;
+  finished_by: string | null;
+  id: Generated<string>;
+  org_id: string;
+  started_at: Generated<Timestamp>;
+  started_by: string;
+}
+
 export interface Sessions {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
@@ -273,6 +290,8 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  roll_call_people: RollCallPeople;
+  roll_calls: RollCalls;
   sessions: Sessions;
   signatures: Signatures;
   subscriptions: Subscriptions;

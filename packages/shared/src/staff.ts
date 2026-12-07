@@ -108,3 +108,42 @@ export const ExportQuery = z
     path: ['to'],
   });
 export type ExportQuery = z.input<typeof ExportQuery>;
+
+// ── Evacuation roll call (decision 0018) ─────────────────────────────────────
+
+export const RollCallPerson = z.object({
+  visitId: z.uuid(),
+  visitorName: z.string(),
+  company: z.string().nullable(),
+  visitorTypeName: LocalizedText,
+  accountedAt: instant.nullable(),
+  /** The staff member who marked them. */
+  accountedBy: z.string().nullable(),
+});
+export type RollCallPerson = z.infer<typeof RollCallPerson>;
+
+export const RollCall = z.object({
+  id: z.uuid(),
+  startedAt: instant,
+  startedBy: z.string(),
+  finishedAt: instant.nullable(),
+  finishedBy: z.string().nullable(),
+  /** Everyone on site when it started, in name order. */
+  people: z.array(RollCallPerson),
+});
+export type RollCall = z.infer<typeof RollCall>;
+
+export const RollCallSummary = z.object({
+  id: z.uuid(),
+  startedAt: instant,
+  startedBy: z.string(),
+  finishedAt: instant.nullable(),
+  total: z.int(),
+  accounted: z.int(),
+});
+export const RollCallSummaries = z.array(RollCallSummary);
+export type RollCallSummary = z.infer<typeof RollCallSummary>;
+
+/** Marking someone accounted for, or undoing a mistaken tap. */
+export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });
+export type RollCallMark = z.infer<typeof RollCallMark>;

@@ -73,5 +73,5 @@ live clock → sign out from the pass, or by scanning the QR code again.
 - **M3**, in this order (decision 0014: built for the site with few visitors):
   audit exports (done, decision 0015), contractor documents (done, decision
   0016; reading certificates automatically still to come), host alerts
-  (done, decision 0017), evacuation roll call.
+  (done, decision 0017), evacuation roll call (done, decision 0018).
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

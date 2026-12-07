@@ -91,15 +91,23 @@ export function OnSitePage({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            window.print();
-          }}
-          className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface print:hidden"
-        >
-          {t('onSite.print')}
-        </button>
+        <div className="flex shrink-0 gap-2 print:hidden">
+          <Link
+            href="/roll-call"
+            className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white hover:brightness-110"
+          >
+            {t('rollCall.start')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              window.print();
+            }}
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+          >
+            {t('onSite.print')}
+          </button>
+        </div>
       </div>
       {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
       {visits?.length === 0 && <p className="text-lg text-ink-muted">{t('onSite.empty')}</p>}

@@ -20,6 +20,9 @@ import type {
   SignInResponse,
   SignUpRequest,
   HostInput,
+  RollCall,
+  RollCallMark,
+  RollCallSummary,
   SiteContent,
   SiteSettings,
   VisitDetail,
@@ -109,6 +112,13 @@ export const api = {
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
+  rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),
+  currentRollCall: () => call<RollCall | null>('GET', '/api/staff/roll-calls/current'),
+  startRollCall: () => call<RollCall>('POST', '/api/staff/roll-calls'),
+  markRollCall: (id: string, mark: RollCallMark) =>
+    call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/marks`, mark),
+  finishRollCall: (id: string) =>
+    call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
 
   content: () => call<SiteContent>('GET', '/api/staff/content'),

@@ -1,16 +1,33 @@
 // The site's own screens. Every route is 'user': a signed-in staff member, and
 // every query runs as that member's org.
-import { EntryPointInfos, VisitDetail, VisitLogQuery, VisitSummaries } from '@app/shared';
+import {
+  EntryPointInfos,
+  RollCall,
+  RollCallMark,
+  RollCallSummaries,
+  VisitDetail,
+  VisitLogQuery,
+  VisitSummaries,
+} from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { documentFile } from '../domain/documents.ts';
+import {
+  currentRollCall,
+  finishRollCall,
+  markPerson,
+  readRollCall,
+  rollCallHistory,
+  startRollCall,
+} from '../domain/roll-calls.ts';
 import { entryPoints, onSite, signOutByStaff, visitDetail, visitLog } from '../domain/staff.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const VisitParams = z.object({ visitId: z.uuid() });
 const DocumentParams = z.object({ documentId: z.uuid() });
+const RollCallParams = z.object({ rollCallId: z.uuid() });
 const EXTENSION = {
   'application/pdf': 'pdf',
   'image/jpeg': 'jpg',
@@ -84,6 +101,61 @@ export const staffRoutes =
           .header('cache-control', 'private, no-store')
           .send(file.data);
       },
+    );
+
+    // ── Evacuation roll call: any staff member, since emergencies do not wait for an admin.
+    const actor = (request: Parameters<typeof userOf>[0]) => {
+      const { orgId, userId } = userOf(request);
+      return { orgId, userId };
+    };
+
+    app.get(
+      '/api/staff/roll-calls',
+      { config: { access: 'user' }, schema: { response: { 200: RollCallSummaries } } },
+      async (request) => asUser(request, rollCallHistory),
+    );
+
+    app.get(
+      '/api/staff/roll-calls/current',
+      { config: { access: 'user' }, schema: { response: { 200: RollCall.nullable() } } },
+      async (request) => asUser(request, currentRollCall),
+    );
+
+    app.post(
+      '/api/staff/roll-calls',
+      { config: { access: 'user' }, schema: { response: { 200: RollCall } } },
+      async (request) => asUser(request, (tx) => startRollCall(tx, actor(request))),
+    );
+
+    app.get(
+      '/api/staff/roll-calls/:rollCallId',
+      {
+        config: { access: 'user' },
+        schema: { params: RollCallParams, response: { 200: RollCall } },
+      },
+      async (request) => asUser(request, (tx) => readRollCall(tx, request.params.rollCallId)),
+    );
+
+    app.post(
+      '/api/staff/roll-calls/:rollCallId/marks',
+      {
+        config: { access: 'user' },
+        schema: { params: RollCallParams, body: RollCallMark, response: { 200: RollCall } },
+      },
+      async (request) =>
+        asUser(request, (tx) =>
+          markPerson(tx, actor(request), request.params.rollCallId, request.body),
+        ),
+    );
+
+    app.post(
+      '/api/staff/roll-calls/:rollCallId/finish',
+      {
+        config: { access: 'user' },
+        schema: { params: RollCallParams, response: { 200: RollCall } },
+      },
+      async (request) =>
+        asUser(request, (tx) => finishRollCall(tx, actor(request), request.params.rollCallId)),
     );
 
     done();
