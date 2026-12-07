@@ -30,7 +30,7 @@ const PassParams = EntryParams.extend({ passToken: z.string().regex(/^[A-Za-z0-9
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
 export const entryRoutes =
-  (db: Database): FastifyPluginCallbackZod =>
+  (db: Database, emailQueued: () => void = () => undefined): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     app.get(
       '/api/entry/:entryToken',
@@ -55,7 +55,10 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        return withTenant(db, entry.orgId, (tx) => signIn(tx, entry, request.body));
+        const result = await withTenant(db, entry.orgId, (tx) => signIn(tx, entry, request.body));
+        // A host may be waiting on this; send now rather than at the next tick.
+        if (request.body.hostId) emailQueued();
+        return result;
       },
     );
 

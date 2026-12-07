@@ -26,6 +26,7 @@ export const es: Messages = {
   'details.phone': 'Teléfono celular',
   'details.company': 'Empresa',
   'details.host': '¿A quién viene a ver?',
+  'details.hostNotListed': 'No aparece, o no estoy seguro',
   'details.notYou': '¿No es {name}? Empezar de nuevo',
   'questions.title': 'Algunas preguntas',
   'questions.yes': 'Sí',

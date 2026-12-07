@@ -72,6 +72,6 @@ live clock → sign out from the pass, or by scanning the QR code again.
   14-day trial (decision 0011), and the ten-minute setup eval.
 - **M3**, in this order (decision 0014: built for the site with few visitors):
   audit exports (done, decision 0015), contractor documents (done, decision
-  0016; reading certificates automatically still to come),
-  host alerts, evacuation roll call.
+  0016; reading certificates automatically still to come), host alerts
+  (done, decision 0017), evacuation roll call.
 - **M4** imports from Lobbytrack, Envoy and Sign In App. Then the trial.

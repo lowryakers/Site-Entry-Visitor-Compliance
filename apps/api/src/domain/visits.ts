@@ -25,7 +25,14 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
-import { checkDocuments, expiredDocumentsPolicy, recordDocuments, siteToday } from './documents.ts';
+import {
+  checkDocuments,
+  expiredDocumentsPolicy,
+  recordDocuments,
+  siteToday,
+  type DocumentCheck,
+} from './documents.ts';
+import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
@@ -148,12 +155,29 @@ export async function loadEntryConfig(
       logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
       kiosk: site.kind === 'kiosk',
       expiredDocuments: await expiredDocumentsPolicy(tx),
+      hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),
     },
     visitorTypes,
   };
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────
+
+/** What a host should know about the documents of the person arriving for them. */
+function documentNotes(check: DocumentCheck): LocalizedText[] {
+  const given = new Set(check.given.map((g) => g.kind));
+  return check.lacking.map((kind) =>
+    given.has(kind)
+      ? {
+          en: 'Their certificate of insurance has expired.',
+          es: 'Su certificado de seguro está vencido.',
+        }
+      : {
+          en: 'They did not give a certificate of insurance.',
+          es: 'No entregó un certificado de seguro.',
+        },
+  );
+}
 
 const DOCUMENT_BLOCKED: LocalizedText = {
   en: 'This site needs a current certificate of insurance before you enter. Please contact site staff.',
@@ -286,6 +310,21 @@ export async function signIn(
     .executeTakeFirst();
   if (!type) throw badRequest('That visitor type is not available here');
   const documentsRequired = type.documents as DocumentKind[];
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const alertHost = (arrival: Arrival) =>
+    host
+      ? queueHostAlert(
+          tx,
+          entry,
+          host,
+          {
+            name: `${request.person.firstName} ${request.person.lastName}`,
+            company: request.person.company ?? null,
+            visitorType: type.name as LocalizedText,
+          },
+          arrival,
+        )
+      : Promise.resolve();
 
   const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
   const visitorName = `${request.person.firstName} ${request.person.lastName}`;
@@ -315,6 +354,7 @@ export async function signIn(
             en: 'Please contact site staff before entering.',
             es: 'Comuníquese con el personal del sitio antes de entrar.',
           };
+    await alertHost({ outcome: 'stopped' });
     return { outcome: 'blocked', message };
   }
 
@@ -382,6 +422,7 @@ export async function signIn(
         }),
       })
       .execute();
+    await alertHost({ outcome: 'stopped' });
     return { outcome: 'blocked', message: DOCUMENT_BLOCKED };
   }
 
@@ -406,7 +447,8 @@ export async function signIn(
       person_id: personId,
       visitor_type_id: type.id,
       language: request.language,
-      host_name: request.hostName ?? null,
+      host_id: host?.id ?? null,
+      host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
       pass_token_hash: hashToken(passToken),
       documents_required: documentsRequired,
@@ -446,6 +488,8 @@ export async function signIn(
       }),
     })
     .execute();
+
+  await alertHost({ outcome: 'arrived', notes: documentNotes(documents) });
 
   const issued = await recordDocuments(
     tx,

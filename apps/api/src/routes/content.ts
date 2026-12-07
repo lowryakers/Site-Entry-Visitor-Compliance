@@ -3,6 +3,7 @@ import {
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
+  HostInput,
   SiteContent,
   SiteSettings,
   VisitorTypeCreate,
@@ -22,10 +23,12 @@ import {
   updateSettings,
   updateVisitorType,
 } from '../domain/content.ts';
+import { addHost, removeHost, updateHost } from '../domain/hosts.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const editors = { access: 'user', roles: ['owner', 'admin'] } as const;
 const TypeParams = z.object({ visitorTypeId: z.uuid() });
+const HostParams = z.object({ hostId: z.uuid() });
 const AgreementParams = z.object({ agreementId: z.uuid() });
 
 export const contentRoutes =
@@ -50,6 +53,40 @@ export const contentRoutes =
       '/api/staff/settings',
       { config: editors, schema: { body: SiteSettings, response: { 200: SiteContent } } },
       async (request) => asEditor(request, (tx, actor) => updateSettings(tx, actor, request.body)),
+    );
+
+    // The people visitors can ask for. Each change returns the whole content.
+    app.post(
+      '/api/staff/hosts',
+      { config: editors, schema: { body: HostInput, response: { 200: SiteContent } } },
+      async (request) =>
+        asEditor(request, async (tx, actor) => {
+          await addHost(tx, actor, request.body);
+          return loadContent(tx);
+        }),
+    );
+
+    app.put(
+      '/api/staff/hosts/:hostId',
+      {
+        config: editors,
+        schema: { params: HostParams, body: HostInput, response: { 200: SiteContent } },
+      },
+      async (request) =>
+        asEditor(request, async (tx, actor) => {
+          await updateHost(tx, actor, request.params.hostId, request.body);
+          return loadContent(tx);
+        }),
+    );
+
+    app.delete(
+      '/api/staff/hosts/:hostId',
+      { config: editors, schema: { params: HostParams, response: { 200: SiteContent } } },
+      async (request) =>
+        asEditor(request, async (tx, actor) => {
+          await removeHost(tx, actor, request.params.hostId);
+          return loadContent(tx);
+        }),
     );
 
     app.post(

@@ -95,6 +95,16 @@ export interface EntryPoints {
   token_hash: string;
 }
 
+export interface Hosts {
+  active: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  language: Generated<string>;
+  name: string;
+  org_id: string;
+}
+
 export interface Locations {
   auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -233,6 +243,7 @@ export interface Visits {
   answers: Generated<Json>;
   documents_required: Generated<string[]>;
   entry_point_id: string;
+  host_id: string | null;
   host_name: string | null;
   id: Generated<string>;
   language: string;
@@ -255,6 +266,7 @@ export interface DB {
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
+  hosts: Hosts;
   locations: Locations;
   login_tokens: LoginTokens;
   org_logos: OrgLogos;

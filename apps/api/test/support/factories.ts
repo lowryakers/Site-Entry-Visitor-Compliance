@@ -41,6 +41,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   documents: 'org_id',
   visit_documents: 'org_id',
   document_notices: 'org_id',
+  hosts: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -222,6 +223,15 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .execute(),
   visits: makeVisit,
   documents: makeDocument,
+  hosts: (tx, orgId) =>
+    tx
+      .insertInto('hosts')
+      .values({
+        org_id: orgId,
+        name: 'Sam Lee',
+        email: `sam-${randomUUID().slice(0, 8)}@example.com`,
+      })
+      .execute(),
   visit_documents: async (tx, orgId) =>
     tx
       .insertInto('visit_documents')

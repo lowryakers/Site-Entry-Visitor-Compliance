@@ -105,7 +105,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(rateLimit, { global: false });
 
   await app.register(healthRoutes(deps.db));
-  await app.register(entryRoutes(deps.db));
+  await app.register(entryRoutes(deps.db, deps.onEmailQueued));
   await app.register(
     authRoutes(
       { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },

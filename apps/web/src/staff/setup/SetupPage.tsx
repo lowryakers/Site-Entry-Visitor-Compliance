@@ -7,6 +7,7 @@ import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { BrandingSection } from './BrandingSection.tsx';
+import { HostsSection } from './HostsSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -95,6 +96,8 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
           </button>
         </form>
       </section>
+
+      <HostsSection content={content} onSaved={setContent} />
 
       <DocumentSettings content={content} onSaved={setContent} />
 

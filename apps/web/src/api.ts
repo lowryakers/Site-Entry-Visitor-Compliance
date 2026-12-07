@@ -19,6 +19,7 @@ import type {
   SignInRequest,
   SignInResponse,
   SignUpRequest,
+  HostInput,
   SiteContent,
   SiteSettings,
   VisitDetail,
@@ -113,6 +114,9 @@ export const api = {
   content: () => call<SiteContent>('GET', '/api/staff/content'),
   createVisitorType: (input: VisitorTypeCreate) =>
     call<SiteContent>('POST', '/api/staff/visitor-types', input),
+  addHost: (input: HostInput) => call<SiteContent>('POST', '/api/staff/hosts', input),
+  removeHost: (id: string) =>
+    call<SiteContent>('DELETE', `/api/staff/hosts/${encodeURIComponent(id)}`),
   updateSettings: (input: SiteSettings) => call<SiteContent>('PUT', '/api/staff/settings', input),
   updateVisitorType: (id: string, input: VisitorTypeUpdate) =>
     call<SiteContent>('PUT', `/api/staff/visitor-types/${encodeURIComponent(id)}`, input),

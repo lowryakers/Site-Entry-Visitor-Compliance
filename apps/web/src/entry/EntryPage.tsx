@@ -20,6 +20,8 @@ interface Person {
   phone: string;
   company: string;
   hostName: string;
+  /** Chosen from the site's list; the host is emailed. */
+  hostId: string;
 }
 
 interface Signature {
@@ -42,6 +44,7 @@ const EMPTY_PERSON: Person = {
   phone: '',
   company: '',
   hostName: '',
+  hostId: '',
 };
 const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: false };
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -209,7 +212,7 @@ function SignInFlow({
           phone: person.phone,
           company: person.company,
         },
-        hostName: person.hostName,
+        ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
         // Only questions actually asked: an earlier answer may have hidden one.
         answers: Object.fromEntries(
           shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
@@ -301,6 +304,7 @@ function SignInFlow({
         answers={answers}
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
+        hosts={config.site.hosts}
         onForget={() => {
           rememberedPerson.clear();
           rememberedDocument.clearAll();
@@ -438,9 +442,11 @@ function AboutStep({
   onNext,
   submitting,
   notice,
+  hosts,
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  hosts: EntryConfig['site']['hosts'];
   type: EntryVisitorType;
   person: Person;
   onPersonChange: (p: Person) => void;
@@ -590,13 +596,37 @@ function AboutStep({
           maxLength={160}
           optional
         />
-        <TextField
-          label={t('details.host')}
-          value={person.hostName}
-          onChange={setPerson('hostName')}
-          maxLength={120}
-          optional
-        />
+        {hosts.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="host" className="text-sm font-medium">
+              {t('details.host')}
+              <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>
+            </label>
+            <select
+              id="host"
+              value={person.hostId}
+              onChange={(e) => {
+                onPersonChange({ ...person, hostId: e.target.value, hostName: '' });
+              }}
+              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+            >
+              <option value="">{t('details.hostNotListed')}</option>
+              {hosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <TextField
+            label={t('details.host')}
+            value={person.hostName}
+            onChange={setPerson('hostName')}
+            maxLength={120}
+            optional
+          />
+        )}
         <TextField
           label={t('details.email')}
           type="email"

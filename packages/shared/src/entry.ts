@@ -55,6 +55,8 @@ export const EntryConfig = z.object({
     kiosk: z.boolean(),
     /** Whether an expired or missing document stops sign-in ('block') or is flagged for staff ('warn'). */
     expiredDocuments: ExpiredDocuments,
+    /** The people a visitor can say they are here to see. Names only; never their email. */
+    hosts: z.array(z.object({ id: z.uuid(), name: z.string() })),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -116,6 +118,9 @@ export const SignInRequest = z.strictObject({
     phone: optionalText(40),
     company: optionalText(160),
   }),
+  /** Who they are here to see, from the site's list. They are told by email. */
+  hostId: z.uuid().optional(),
+  /** Typed instead, at a site with no list. Not alerted. */
   hostName: optionalText(120),
   /** Answers by question key: free text, 'yes' / 'no', or a choice value. */
   answers: z.record(Key, z.string().trim().max(500)),

@@ -18,6 +18,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
 import { expiredDocumentsPolicy } from './documents.ts';
+import { listHosts } from './hosts.ts';
 
 type Actor = { orgId: string; userId: string };
 
@@ -124,6 +125,7 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
       documents: t.documents as DocumentKind[],
     })),
     settings: { expiredDocuments: await expiredDocumentsPolicy(tx) },
+    hosts: await listHosts(tx),
   };
 }
 

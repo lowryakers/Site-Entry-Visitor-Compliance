@@ -71,6 +71,16 @@ export const staffEs: StaffMessages = {
   'settings.warn': 'Dejarlos entrar y avisar al personal (recomendado)',
   'settings.block': 'Detener el registro hasta que tengan uno vigente',
   'settings.saved': 'Guardado.',
+  'hosts.title': 'A quién pueden buscar los visitantes',
+  'hosts.hint':
+    'El visitante elige a una de estas personas al registrarse, y esa persona recibe un correo. Los visitantes solo ven los nombres.',
+  'hosts.empty':
+    'Nadie todavía. Los visitantes pueden escribir un nombre, y no se envía ningún correo.',
+  'hosts.remove': 'Quitar a {name}',
+  'hosts.name': 'Nombre de la persona',
+  'hosts.email': 'Correo para avisos de llegada',
+  'hosts.language': 'Idioma del correo',
+  'hosts.add': 'Agregar persona',
   'visit.back': 'Volver al registro',
   'visit.answers': 'Respuestas',
   'visit.signatures': 'Acuerdos firmados',
