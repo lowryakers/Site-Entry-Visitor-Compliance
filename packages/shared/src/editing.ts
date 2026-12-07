@@ -3,7 +3,7 @@
 // place: a change publishes a new revision, and every earlier signature keeps
 // pointing at the words that were actually signed.
 import { z } from 'zod';
-import { Questions } from './content.ts';
+import { DOCUMENT_KINDS, DocumentKind, ExpiredDocuments, Language, Questions } from './content.ts';
 
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 const text = (max: number) => z.strictObject({ en: bounded(max), es: bounded(max).optional() });
@@ -40,12 +40,34 @@ export const EditableVisitorType = z.object({
   questions: Questions,
   /** The agreements this type signs, in the order they are shown. */
   agreementIds: z.array(z.uuid()),
+  documents: z.array(DocumentKind),
 });
 export type EditableVisitorType = z.infer<typeof EditableVisitorType>;
+
+export const SiteSettings = z.strictObject({ expiredDocuments: ExpiredDocuments });
+export type SiteSettings = z.infer<typeof SiteSettings>;
+
+export const Host = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  language: Language,
+});
+export type Host = z.infer<typeof Host>;
+
+export const HostInput = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  language: Language,
+});
+export type HostInput = z.input<typeof HostInput>;
 
 export const SiteContent = z.object({
   visitorTypes: z.array(EditableVisitorType),
   agreements: z.array(EditableAgreement),
+  settings: SiteSettings,
+  /** The people visitors can ask for, in the order shown. */
+  hosts: z.array(Host),
 });
 export type SiteContent = z.infer<typeof SiteContent>;
 
@@ -57,6 +79,7 @@ export const VisitorTypeUpdate = z.strictObject({
   active: z.boolean(),
   questions: Questions,
   agreementIds: z.array(z.uuid()).max(10),
+  documents: z.array(DocumentKind).max(DOCUMENT_KINDS.length).default([]),
 });
 export type VisitorTypeUpdate = z.input<typeof VisitorTypeUpdate>;
 /** After validation, with defaults applied, as the API uses it. */

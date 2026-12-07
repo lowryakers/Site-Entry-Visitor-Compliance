@@ -3,7 +3,14 @@
 // drawn signature, pass, sign-out. Every screen must pass axe and fit the phone.
 import { expect, test } from './test.ts';
 import { LANGUAGES, localize } from '@app/shared/locale';
-import { answer, answerAll, drawSignature, screenIsSound, useLanguage } from './flows.ts';
+import {
+  answer,
+  answerAll,
+  drawSignature,
+  giveDocuments,
+  screenIsSound,
+  useLanguage,
+} from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
 import { trackPageErrors } from './support.ts';
 
@@ -37,6 +44,7 @@ for (const pack of PACKS) {
         }
         await screenIsSound(page);
         await page.getByRole('button', { name: m['common.continue'] }).click();
+        await giveDocuments(page, type.documents, language, { check: true });
 
         for (const key of type.agreements) {
           const agreement = pack.agreements.find((a) => a.key === key);
@@ -96,6 +104,7 @@ test('a failed screening question stops entry with the site’s message', async 
     } else await answer(page, q, 'en');
   }
   await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, type.documents, 'en');
   for (let signed = 0; signed < type.agreements.length; signed++) {
     await page.getByLabel(m['agreement.typeName']).fill('Sam Lee');
     await page.getByLabel(m['agreement.typedOnly']).check();
@@ -119,6 +128,7 @@ test('scanning the QR code again leads back to the pass, to sign out', async ({ 
   await page.getByLabel(m['details.lastName']).fill('Chan');
   await answerAll(page, type.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, type.documents, 'en');
   for (let signed = 0; signed < type.agreements.length; signed++) {
     await page.getByLabel(m['agreement.typeName']).fill('Lee Chan');
     await page.getByLabel(m['agreement.typedOnly']).check();
@@ -182,6 +192,7 @@ test('a returning visitor’s details are remembered on their own phone, and can
     await page.getByRole('button', { name: type.name.en }).click();
     await answerAll(page, type.questions, 'en');
     await page.getByRole('button', { name: m['common.continue'] }).click();
+    await giveDocuments(page, type.documents, 'en');
     for (let signed = 0; signed < type.agreements.length; signed++) {
       await page.getByLabel(m['agreement.typedOnly']).check();
       await page.getByRole('button', { name: m['agreement.sign'] }).click();

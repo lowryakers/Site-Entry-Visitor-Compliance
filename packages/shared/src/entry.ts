@@ -1,7 +1,14 @@
 // Contracts for the public sign-in flow: what a visitor's phone loads after
 // scanning a QR code, what it sends to sign in, and the pass it gets back.
 import { z } from 'zod';
-import { Key, Language, LocalizedText, Questions } from './content.ts';
+import {
+  DocumentKind,
+  ExpiredDocuments,
+  Key,
+  Language,
+  LocalizedText,
+  Questions,
+} from './content.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -33,6 +40,8 @@ export const EntryVisitorType = z.object({
   name: LocalizedText,
   questions: Questions,
   agreements: z.array(EntryAgreement),
+  /** Documents this type is asked for. */
+  documents: z.array(DocumentKind),
 });
 export type EntryVisitorType = z.infer<typeof EntryVisitorType>;
 
@@ -44,10 +53,44 @@ export const EntryConfig = z.object({
     logoUrl: z.string().nullable(),
     /** A shared tablet at the site, not a visitor's own phone: nothing is remembered between visitors. */
     kiosk: z.boolean(),
+    /** Whether an expired or missing document stops sign-in ('block') or is flagged for staff ('warn'). */
+    expiredDocuments: ExpiredDocuments,
+    /** The people a visitor can say they are here to see. Names only; never their email. */
+    hosts: z.array(z.object({ id: z.uuid(), name: z.string() })),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
 export type EntryConfig = z.infer<typeof EntryConfig>;
+
+/** The largest document a visitor can upload. Phones shrink photos well below this first. */
+const DOCUMENT_KINDS_MAX = 5;
+
+export const DOCUMENT_MAX_BYTES = 8 * 1024 * 1024;
+
+const day = z.iso.date();
+
+/** A document given at sign-in: a new upload, or one this phone uploaded before. */
+export const SignInDocument = z.union([
+  z.strictObject({
+    kind: DocumentKind,
+    /** The last day it covers, as the visitor reads it off the document. */
+    expiresOn: day,
+    /** The file, base64-encoded. Its type is read from its own bytes, not declared. */
+    data: z
+      .string()
+      .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  }),
+  z.strictObject({
+    kind: DocumentKind,
+    /** The token the phone was given when it uploaded this document. */
+    token: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+  }),
+]);
+
+/** A document already on file, as the visitor's phone is shown it. */
+export const EntryDocument = z.object({ kind: DocumentKind, expiresOn: day });
+export type EntryDocument = z.infer<typeof EntryDocument>;
 
 const name = z.string().trim().min(1).max(80);
 const optionalText = (max: number) =>
@@ -75,6 +118,9 @@ export const SignInRequest = z.strictObject({
     phone: optionalText(40),
     company: optionalText(160),
   }),
+  /** Who they are here to see, from the site's list. They are told by email. */
+  hostId: z.uuid().optional(),
+  /** Typed instead, at a site with no list. Not alerted. */
   hostName: optionalText(120),
   /** Answers by question key: free text, 'yes' / 'no', or a choice value. */
   answers: z.record(Key, z.string().trim().max(500)),
@@ -89,6 +135,7 @@ export const SignInRequest = z.strictObject({
       }),
     )
     .max(10),
+  documents: z.array(SignInDocument).max(DOCUMENT_KINDS_MAX).default([]),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -113,6 +160,11 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
     /** Shown once. The phone keeps it to show the pass and to sign out. */
     passToken: z.string(),
     pass: VisitPass,
+    /**
+     * Each document uploaded in this sign-in, with the token that offers it
+     * again on this phone's next visit. Shown once.
+     */
+    documents: z.array(EntryDocument.extend({ token: z.string() })),
   }),
   // A screening answer stopped the sign-in. Not an error: the visitor did
   // nothing wrong, and the site has a message for them.

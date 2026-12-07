@@ -3,7 +3,7 @@
 // Sign-up, the development seed and the tests all call this, so all three set
 // up a customer the same way.
 import { randomUUID } from 'node:crypto';
-import { packContent, type Pack, type Setup } from '@app/shared';
+import { packContent, type Language, type Pack, type Setup } from '@app/shared';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { applyPack } from '../packs/apply.ts';
@@ -19,7 +19,7 @@ export interface NewCustomer {
   /** Fixed entry token, for the development seed only. Otherwise one is generated. */
   entryToken?: string;
   /** The first user, an owner. Created in the same transaction as the customer. */
-  owner?: { name: string; email: string };
+  owner?: { name: string; email: string; language?: Language };
   /** Runs inside the same transaction, after everything is created (sign-up queues its email here). */
   then?: (tx: TenantTx, created: CreatedCustomer) => Promise<void>;
 }
@@ -78,6 +78,19 @@ export async function createCustomer(db: Database, input: NewCustomer): Promise<
           .returning('id')
           .executeTakeFirstOrThrow()
       : null;
+    // The owner is the first person visitors can ask for, so arrival alerts
+    // work from day one without another setup step (decision 0012).
+    if (input.owner) {
+      await tx
+        .insertInto('hosts')
+        .values({
+          org_id: orgId,
+          name: input.owner.name,
+          email: input.owner.email,
+          language: input.owner.language ?? 'en',
+        })
+        .execute();
+    }
     const created = { orgId, locationId: location.id, entryToken, ownerId: owner?.id ?? null };
     if (input.then) await input.then(tx, created);
     return created;

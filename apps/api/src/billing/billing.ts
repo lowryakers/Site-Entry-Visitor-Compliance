@@ -86,6 +86,9 @@ export async function applyBillingEvent(
   const snapshot = event.subscription;
   if (!snapshot) return 'ignored';
   return withTenant(db, snapshot.orgId, async (tx) => {
+    // A site that no longer exists (or a test subscription made outside the
+    // app): acknowledged, so Stripe does not retry it for days.
+    if (!(await tx.selectFrom('organizations').select('id').executeTakeFirst())) return 'ignored';
     const recorded = await tx
       .insertInto('billing_events')
       .values({ org_id: snapshot.orgId, stripe_event_id: event.id, type: event.type })

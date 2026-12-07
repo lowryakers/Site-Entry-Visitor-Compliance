@@ -104,7 +104,7 @@ export function TextField({
   optional?: boolean;
   hint?: string;
   error?: string | undefined;
-  type?: 'text' | 'email' | 'tel';
+  type?: 'text' | 'email' | 'tel' | 'date';
   autoComplete?: string;
   maxLength?: number;
 }) {

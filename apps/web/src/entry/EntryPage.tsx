@@ -9,7 +9,8 @@ import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
-import { passStore, rememberedPerson } from './pass-store.ts';
+import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
+import { passStore, rememberedDocument, rememberedPerson } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 
 interface Person {
@@ -19,6 +20,8 @@ interface Person {
   phone: string;
   company: string;
   hostName: string;
+  /** Chosen from the site's list; the host is emailed. */
+  hostId: string;
 }
 
 interface Signature {
@@ -30,6 +33,7 @@ interface Signature {
 type Step =
   | { name: 'type' }
   | { name: 'about' }
+  | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText };
 
@@ -40,6 +44,7 @@ const EMPTY_PERSON: Person = {
   phone: '',
   company: '',
   hostName: '',
+  hostId: '',
 };
 const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: false };
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -174,6 +179,7 @@ function SignInFlow({
   const [person, setPerson] = useState<Person>(() => ({ ...EMPTY_PERSON, ...remembered }));
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
+  const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -182,7 +188,17 @@ function SignInFlow({
   const logo = siteLogo(config);
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
 
-  async function submit(vt: EntryVisitorType, signed: Record<string, Signature>) {
+  /** After the details and any documents: the first agreement, or straight to signing in. */
+  const toAgreements = (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
+    if (vt.agreements.length) setStep({ name: 'agreement', index: 0 });
+    else void submit(vt, {}, given);
+  };
+
+  async function submit(
+    vt: EntryVisitorType,
+    signed: Record<string, Signature>,
+    given: Record<string, GivenDocument> = documents,
+  ) {
     setSubmitting(true);
     setNotice(null);
     try {
@@ -196,7 +212,7 @@ function SignInFlow({
           phone: person.phone,
           company: person.company,
         },
-        hostName: person.hostName,
+        ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
         // Only questions actually asked: an earlier answer may have hidden one.
         answers: Object.fromEntries(
           shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
@@ -213,12 +229,19 @@ function SignInFlow({
               ...(s.typedOnly ? {} : { drawing: s.drawing }),
             };
           }),
+        documents: vt.documents.flatMap((kind) => {
+          const d = given[kind];
+          return d ? [d] : [];
+        }),
       });
       if (result.outcome === 'blocked') {
         setStep({ name: 'blocked', message: result.message });
         return;
       }
-      if (!config.site.kiosk) rememberedPerson.set(person);
+      if (!config.site.kiosk) {
+        rememberedPerson.set(person);
+        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+      }
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -263,6 +286,7 @@ function SignInFlow({
           setTypeId(id);
           setAnswers({});
           setSignatures({});
+          setDocuments({});
           setStep({ name: 'about' });
         }}
       />
@@ -280,8 +304,10 @@ function SignInFlow({
         answers={answers}
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
+        hosts={config.site.hosts}
         onForget={() => {
           rememberedPerson.clear();
+          rememberedDocument.clearAll();
           setRemembered(null);
           setPerson(EMPTY_PERSON);
         }}
@@ -293,8 +319,8 @@ function SignInFlow({
               }
         }
         onNext={() => {
-          if (type.agreements.length) setStep({ name: 'agreement', index: 0 });
-          else void submit(type, {});
+          if (type.documents.length) setStep({ name: 'document', index: 0 });
+          else toAgreements(type, documents);
         }}
         submitting={submitting}
         notice={notice}
@@ -302,8 +328,36 @@ function SignInFlow({
     );
   }
 
+  if (step.name === 'document') {
+    const kind = type.documents[step.index];
+    if (!kind) return null;
+    return (
+      <DocumentStep
+        key={kind}
+        eyebrow={eyebrow}
+        logo={logo}
+        kind={kind}
+        entryToken={entryToken}
+        remember={!config.site.kiosk}
+        policy={config.site.expiredDocuments}
+        initial={documents[kind] ?? null}
+        onBack={() => {
+          setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
+        }}
+        onNext={(given) => {
+          const next = { ...documents, [kind]: given };
+          setDocuments(next);
+          if (step.index + 1 < type.documents.length)
+            setStep({ name: 'document', index: step.index + 1 });
+          else toAgreements(type, next);
+        }}
+      />
+    );
+  }
+
   const agreement = type.agreements[step.index];
   if (!agreement) return null;
+  const lastDocument = type.documents.length - 1;
   return (
     <AgreementStep
       key={agreement.revisionId}
@@ -318,7 +372,13 @@ function SignInFlow({
       notice={notice}
       onBack={() => {
         setNotice(null);
-        setStep(step.index > 0 ? { name: 'agreement', index: step.index - 1 } : { name: 'about' });
+        setStep(
+          step.index > 0
+            ? { name: 'agreement', index: step.index - 1 }
+            : lastDocument >= 0
+              ? { name: 'document', index: lastDocument }
+              : { name: 'about' },
+        );
       }}
       onSign={(signature) => {
         const signed = { ...signatures, [agreement.revisionId]: signature };
@@ -382,9 +442,11 @@ function AboutStep({
   onNext,
   submitting,
   notice,
+  hosts,
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  hosts: EntryConfig['site']['hosts'];
   type: EntryVisitorType;
   person: Person;
   onPersonChange: (p: Person) => void;
@@ -534,13 +596,37 @@ function AboutStep({
           maxLength={160}
           optional
         />
-        <TextField
-          label={t('details.host')}
-          value={person.hostName}
-          onChange={setPerson('hostName')}
-          maxLength={120}
-          optional
-        />
+        {hosts.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="host" className="text-sm font-medium">
+              {t('details.host')}
+              <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>
+            </label>
+            <select
+              id="host"
+              value={person.hostId}
+              onChange={(e) => {
+                onPersonChange({ ...person, hostId: e.target.value, hostName: '' });
+              }}
+              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+            >
+              <option value="">{t('details.hostNotListed')}</option>
+              {hosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <TextField
+            label={t('details.host')}
+            value={person.hostName}
+            onChange={setPerson('hostName')}
+            maxLength={120}
+            optional
+          />
+        )}
         <TextField
           label={t('details.email')}
           type="email"

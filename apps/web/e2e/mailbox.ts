@@ -49,3 +49,6 @@ export async function latestLinkTo(address: string, after = 0): Promise<string> 
 }
 
 export const emailCount = (address: string) => emailsTo(address).length;
+
+/** The text of every email sent to this address so far, oldest first. */
+export const textsTo = (address: string): string[] => emailsTo(address).map((e) => e.text);

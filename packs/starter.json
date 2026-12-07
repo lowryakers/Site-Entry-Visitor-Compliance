@@ -67,7 +67,8 @@
           }
         }
       ],
-      "agreements": ["site_rules"]
+      "agreements": ["site_rules"],
+      "documents": ["insurance"]
     },
     {
       "key": "driver",

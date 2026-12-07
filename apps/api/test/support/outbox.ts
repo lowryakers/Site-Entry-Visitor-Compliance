@@ -11,7 +11,7 @@ const pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
 export interface Queued {
   template: string;
   language: string;
-  data: { link?: string; organizationName?: string; name?: string };
+  data: { link?: string; organizationName?: string; name?: string } & Record<string, unknown>;
 }
 
 export async function emailsTo(address: string): Promise<Queued[]> {

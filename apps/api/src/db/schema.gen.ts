@@ -63,6 +63,26 @@ export interface BillingEvents {
   type: string;
 }
 
+export interface DocumentNotices {
+  document_id: string;
+  notice: string;
+  org_id: string;
+  sent_at: Generated<Timestamp>;
+}
+
+export interface Documents {
+  content_type: string;
+  data: Buffer;
+  expires_on: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  org_id: string;
+  person_id: string;
+  sha256: string;
+  token_hash: string;
+  uploaded_at: Generated<Timestamp>;
+}
+
 export interface EntryPoints {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -73,6 +93,16 @@ export interface EntryPoints {
   revoked_at: Timestamp | null;
   token: string | null;
   token_hash: string;
+}
+
+export interface Hosts {
+  active: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  language: Generated<string>;
+  name: string;
+  org_id: string;
 }
 
 export interface Locations {
@@ -96,6 +126,7 @@ export interface LoginTokens {
 
 export interface Organizations {
   created_at: Generated<Timestamp>;
+  expired_documents: Generated<string>;
   id: string;
   name: string;
 }
@@ -133,6 +164,23 @@ export interface People {
   last_seen_at: Generated<Timestamp>;
   org_id: string;
   phone: string | null;
+}
+
+export interface RollCallPeople {
+  accounted_at: Timestamp | null;
+  accounted_by: string | null;
+  org_id: string;
+  roll_call_id: string;
+  visit_id: string;
+}
+
+export interface RollCalls {
+  finished_at: Timestamp | null;
+  finished_by: string | null;
+  id: Generated<string>;
+  org_id: string;
+  started_at: Generated<Timestamp>;
+  started_by: string;
 }
 
 export interface Sessions {
@@ -182,6 +230,13 @@ export interface Users {
   role: string;
 }
 
+export interface VisitDocuments {
+  current: boolean;
+  document_id: string;
+  org_id: string;
+  visit_id: string;
+}
+
 export interface VisitorTypeAgreements {
   agreement_id: string;
   org_id: string;
@@ -192,6 +247,7 @@ export interface VisitorTypeAgreements {
 export interface VisitorTypes {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
+  documents: Generated<string[]>;
   id: Generated<string>;
   key: string;
   name: Json;
@@ -202,7 +258,9 @@ export interface VisitorTypes {
 
 export interface Visits {
   answers: Generated<Json>;
+  documents_required: Generated<string[]>;
   entry_point_id: string;
+  host_id: string | null;
   host_name: string | null;
   id: Generated<string>;
   language: string;
@@ -222,17 +280,23 @@ export interface DB {
   agreements: Agreements;
   audit_log: AuditLog;
   billing_events: BillingEvents;
+  document_notices: DocumentNotices;
+  documents: Documents;
   entry_points: EntryPoints;
+  hosts: Hosts;
   locations: Locations;
   login_tokens: LoginTokens;
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  roll_call_people: RollCallPeople;
+  roll_calls: RollCalls;
   sessions: Sessions;
   signatures: Signatures;
   subscriptions: Subscriptions;
   users: Users;
+  visit_documents: VisitDocuments;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;

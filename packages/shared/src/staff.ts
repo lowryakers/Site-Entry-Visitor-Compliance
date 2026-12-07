@@ -1,12 +1,25 @@
 // Contracts for the site's own screens: who is on site, the visit log, one
 // visit in full, and the QR codes the site has.
 import { z } from 'zod';
-import { Language, LocalizedText } from './content.ts';
+import { DocumentKind, Language, LocalizedText } from './content.ts';
 
 const instant = z.iso.datetime({ offset: true });
 
 export const SignedOutMethod = z.enum(['self', 'host', 'replaced', 'auto']);
 export type SignedOutMethod = z.infer<typeof SignedOutMethod>;
+
+/**
+ * A document a visit was asked for, and how it stood when the person came in:
+ * on file and current, on file but expired, or not given.
+ */
+export const VisitDocument = z.object({
+  kind: DocumentKind,
+  status: z.enum(['current', 'expired', 'missing']),
+  expiresOn: z.iso.date().nullable(),
+  /** The file, for staff to open; null when none was given. */
+  documentId: z.uuid().nullable(),
+});
+export type VisitDocument = z.infer<typeof VisitDocument>;
 
 export const VisitSummary = z.object({
   id: z.uuid(),
@@ -20,6 +33,7 @@ export const VisitSummary = z.object({
   signedOutMethod: SignedOutMethod.nullable(),
   /** The staff member who signed the visitor out, when one did. */
   signedOutBy: z.string().nullable(),
+  documents: z.array(VisitDocument),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
@@ -75,3 +89,61 @@ export const EntryPointInfos = z.array(EntryPointInfo);
 export const Branding = z.object({ logoUrl: z.string().nullable() });
 export type Branding = z.infer<typeof Branding>;
 export type EntryPointInfo = z.infer<typeof EntryPointInfo>;
+
+/**
+ * A date range of visits to export, as calendar days at the site: a visit is
+ * in range when the day it began, in its location's time zone, falls between
+ * `from` and `to` inclusive. A year at most, so one request stays bounded.
+ */
+export const ExportQuery = z
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    /** The language of the headings; each agreement is shown in the language it was signed in. */
+    language: Language.default('en'),
+  })
+  .refine((q) => q.from <= q.to, { error: '`from` must not be after `to`', path: ['to'] })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 366 * 86_400_000, {
+    error: 'At most a year at a time',
+    path: ['to'],
+  });
+export type ExportQuery = z.input<typeof ExportQuery>;
+
+// ── Evacuation roll call (decision 0018) ─────────────────────────────────────
+
+export const RollCallPerson = z.object({
+  visitId: z.uuid(),
+  visitorName: z.string(),
+  company: z.string().nullable(),
+  visitorTypeName: LocalizedText,
+  accountedAt: instant.nullable(),
+  /** The staff member who marked them. */
+  accountedBy: z.string().nullable(),
+});
+export type RollCallPerson = z.infer<typeof RollCallPerson>;
+
+export const RollCall = z.object({
+  id: z.uuid(),
+  startedAt: instant,
+  startedBy: z.string(),
+  finishedAt: instant.nullable(),
+  finishedBy: z.string().nullable(),
+  /** Everyone on site when it started, in name order. */
+  people: z.array(RollCallPerson),
+});
+export type RollCall = z.infer<typeof RollCall>;
+
+export const RollCallSummary = z.object({
+  id: z.uuid(),
+  startedAt: instant,
+  startedBy: z.string(),
+  finishedAt: instant.nullable(),
+  total: z.int(),
+  accounted: z.int(),
+});
+export const RollCallSummaries = z.array(RollCallSummary);
+export type RollCallSummary = z.infer<typeof RollCallSummary>;
+
+/** Marking someone accounted for, or undoing a mistaken tap. */
+export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });
+export type RollCallMark = z.infer<typeof RollCallMark>;

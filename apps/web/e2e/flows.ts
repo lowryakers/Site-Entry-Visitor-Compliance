@@ -3,7 +3,8 @@
 import { expect, type Page } from '@playwright/test';
 import { localize, type Language } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
-import type { Pack } from '@app/shared';
+import type { DocumentKind, Pack } from '@app/shared';
+import { PNG } from 'pngjs';
 import { CATALOG } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -93,5 +94,36 @@ export async function answerAll(
   for (const q of questions) {
     if (shownQuestions(questions, answers).includes(q))
       answers[q.key] = await answer(page, q, language);
+  }
+}
+
+/** A small real image: what a phone sends after the visitor photographs a certificate. */
+export function certificatePhoto(): { name: string; mimeType: string; buffer: Buffer } {
+  const png = new PNG({ width: 400, height: 300 });
+  png.data.fill(230);
+  return { name: 'certificate.png', mimeType: 'image/png', buffer: PNG.sync.write(png) };
+}
+
+/** A date this many days from today, as a date field takes it. */
+export const dayFromToday = (days: number) =>
+  new Intl.DateTimeFormat('en-CA').format(new Date(Date.now() + days * 86_400_000));
+
+/**
+ * Gives each document a visitor type asks for, if any: a photo and an
+ * expiration date a year out, then on to the agreements.
+ */
+export async function giveDocuments(
+  page: Page,
+  kinds: readonly DocumentKind[],
+  language: Language,
+  { check = false }: { check?: boolean } = {},
+) {
+  const m = CATALOG[language];
+  for (const kind of kinds) {
+    await expect(page.getByRole('heading', { name: m[`document.${kind}.title`] })).toBeVisible();
+    await page.getByLabel(m['document.file']).setInputFiles(certificatePhoto());
+    await page.getByLabel(m['document.expiresOn']).fill(dayFromToday(365));
+    if (check) await screenIsSound(page);
+    await page.getByRole('button', { name: m['common.continue'] }).click();
   }
 }

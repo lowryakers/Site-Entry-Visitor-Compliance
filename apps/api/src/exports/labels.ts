@@ -1,0 +1,214 @@
+// The words an export is written in. Spanish must have every English key (a
+// type error otherwise), the same rule as the web app's catalogs.
+import type { Language, LocalizedText, SignedOutMethod } from '@app/shared';
+import { localize } from '@app/shared/locale';
+
+const en = {
+  title: 'Visitor records',
+  range: 'Visits from {from} to {to}',
+  generated: 'Generated {at} by {name}',
+  counts: '{visits} visits · {signatures} signatures',
+  howToVerify:
+    'Each signature carries the SHA-256 fingerprint of the exact wording signed. The wording is reproduced in full at the end of this document; its fingerprint can be recomputed from the title and text (title, a blank line, then the text).',
+  timesIn: 'Times are shown in each site’s local time zone.',
+  none: 'No visits in this period.',
+  visitorType: 'Visitor type',
+  company: 'Company',
+  location: 'Location',
+  host: 'Visiting',
+  contact: 'Contact',
+  signedIn: 'Signed in',
+  signedOut: 'Signed out',
+  language: 'Language',
+  answers: 'Answers',
+  noAnswer: '(not answered)',
+  yes: 'Yes',
+  no: 'No',
+  signatures: 'Signatures',
+  revision: 'revision {n}',
+  signedAt: 'Signed {at}',
+  typedOnly: 'Signed by typing their name',
+  fingerprint: 'Wording fingerprint (SHA-256)',
+  appendix: 'Agreement wording',
+  page: 'Page {n} of {total}',
+  visitId: 'Record',
+  'language.en': 'English',
+  'language.es': 'Spanish',
+  'status.onSite': 'Still on site',
+  'status.self': 'Signed out themselves',
+  'status.host': 'Signed out by {name}',
+  'status.hostUnknown': 'Signed out by staff',
+  'status.replaced': 'Closed when they signed in again',
+  'status.auto': 'Closed automatically (departure time not recorded)',
+  // The spreadsheet's column headings.
+  'csv.signedIn': 'Signed in',
+  'csv.signedOut': 'Signed out',
+  'csv.status': 'How the visit ended',
+  'csv.timezone': 'Time zone',
+  'csv.firstName': 'First name',
+  'csv.lastName': 'Last name',
+  'csv.company': 'Company',
+  'csv.email': 'Email',
+  'csv.phone': 'Phone',
+  'csv.type': 'Visitor type',
+  'csv.location': 'Location',
+  'csv.host': 'Visiting',
+  'csv.language': 'Language',
+  'csv.answers': 'Answers',
+  'csv.agreements': 'Agreements signed',
+  'csv.id': 'Record',
+  'csv.documents': 'Documents',
+  documents: 'Documents',
+  'document.insurance': 'Certificate of insurance',
+  'document.current': 'current, expires {date}',
+  'document.expired': 'expired {date}',
+  'document.missing': 'not given',
+};
+
+export type ExportLabel = keyof typeof en;
+
+const es: Record<ExportLabel, string> = {
+  title: 'Registro de visitas',
+  range: 'Visitas del {from} al {to}',
+  generated: 'Generado el {at} por {name}',
+  counts: '{visits} visitas · {signatures} firmas',
+  howToVerify:
+    'Cada firma lleva la huella SHA-256 del texto exacto que se firmó. El texto se reproduce completo al final de este documento; su huella puede recalcularse a partir del título y el texto (el título, una línea en blanco y luego el texto).',
+  timesIn: 'Las horas se muestran en la zona horaria local de cada sitio.',
+  none: 'No hubo visitas en este periodo.',
+  visitorType: 'Tipo de visitante',
+  company: 'Empresa',
+  location: 'Ubicación',
+  host: 'Visita a',
+  contact: 'Contacto',
+  signedIn: 'Entrada',
+  signedOut: 'Salida',
+  language: 'Idioma',
+  answers: 'Respuestas',
+  noAnswer: '(sin respuesta)',
+  yes: 'Sí',
+  no: 'No',
+  signatures: 'Firmas',
+  revision: 'versión {n}',
+  signedAt: 'Firmado el {at}',
+  typedOnly: 'Firmó escribiendo su nombre',
+  fingerprint: 'Huella del texto (SHA-256)',
+  appendix: 'Texto de los acuerdos',
+  page: 'Página {n} de {total}',
+  visitId: 'Registro',
+  'language.en': 'Inglés',
+  'language.es': 'Español',
+  'status.onSite': 'Todavía en el sitio',
+  'status.self': 'Registró su salida',
+  'status.host': 'Salida registrada por {name}',
+  'status.hostUnknown': 'Salida registrada por el personal',
+  'status.replaced': 'Cerrada al volver a registrarse',
+  'status.auto': 'Cerrada automáticamente (no se registró la hora de salida)',
+  'csv.signedIn': 'Entrada',
+  'csv.signedOut': 'Salida',
+  'csv.status': 'Cómo terminó la visita',
+  'csv.timezone': 'Zona horaria',
+  'csv.firstName': 'Nombre',
+  'csv.lastName': 'Apellido',
+  'csv.company': 'Empresa',
+  'csv.email': 'Correo electrónico',
+  'csv.phone': 'Teléfono',
+  'csv.type': 'Tipo de visitante',
+  'csv.location': 'Ubicación',
+  'csv.host': 'Visita a',
+  'csv.language': 'Idioma',
+  'csv.answers': 'Respuestas',
+  'csv.agreements': 'Acuerdos firmados',
+  'csv.id': 'Registro',
+  'csv.documents': 'Documentos',
+  documents: 'Documentos',
+  'document.insurance': 'Certificado de seguro',
+  'document.current': 'vigente, vence el {date}',
+  'document.expired': 'vencido el {date}',
+  'document.missing': 'no se entregó',
+};
+
+const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };
+
+export type Translate = (key: ExportLabel, values?: Record<string, string | number>) => string;
+
+export function translator(language: Language): Translate {
+  const catalog = catalogs[language];
+  return (key, values) =>
+    catalog[key].replace(/\{(\w+)\}/g, (match, name: string) =>
+      values && name in values ? String(values[name]) : match,
+    );
+}
+
+export function statusText(
+  t: Translate,
+  v: { signedOutMethod: SignedOutMethod | null; signedOutBy: string | null },
+): string {
+  switch (v.signedOutMethod) {
+    case null:
+      return t('status.onSite');
+    case 'self':
+      return t('status.self');
+    case 'host':
+      return v.signedOutBy ? t('status.host', { name: v.signedOutBy }) : t('status.hostUnknown');
+    case 'replaced':
+      return t('status.replaced');
+    case 'auto':
+      return t('status.auto');
+  }
+}
+
+/** A time at a site, in its own zone, with the zone named so the reader is never left guessing. */
+export function siteTime(language: Language, timezone: string, at: Date): string {
+  // (dateStyle cannot be combined with timeZoneName, so the parts are spelled out.)
+  return new Intl.DateTimeFormat(language, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: timezone,
+    timeZoneName: 'short',
+  }).format(at);
+}
+
+/** A sortable local time for a spreadsheet: 2026-12-07 14:05. */
+export function sheetTime(timezone: string, at: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+export function answerText(
+  t: Translate,
+  language: Language,
+  a: { answer: string | null; answerLabel?: LocalizedText | undefined },
+): string {
+  if (a.answerLabel) return localize(a.answerLabel, language);
+  if (a.answer === 'yes') return t('yes');
+  if (a.answer === 'no') return t('no');
+  return a.answer ?? t('noAnswer');
+}
+
+/** One document's standing on a visit, in words: "Certificate of insurance: expired 2026-11-30". */
+export function documentText(
+  t: Translate,
+  d: { kind: 'insurance'; status: 'current' | 'expired' | 'missing'; expiresOn: string | null },
+): string {
+  const state =
+    d.status === 'missing' || !d.expiresOn
+      ? t('document.missing')
+      : t(d.status === 'current' ? 'document.current' : 'document.expired', { date: d.expiresOn });
+  return `${t(`document.${d.kind}`)}: ${state}`;
+}

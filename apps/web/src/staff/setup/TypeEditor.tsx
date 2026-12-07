@@ -84,6 +84,7 @@ function TypeForm({
           : {}),
       })),
       agreementIds: draft.agreementIds,
+      documents: draft.documents,
     };
     try {
       const next = await api.updateVisitorType(typeId, update);
@@ -245,6 +246,24 @@ function TypeForm({
               + {localize(a.title, language)}
             </SmallButton>
           ))}
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t('type.documents')}</h2>
+        <label className="flex min-h-(--spacing-touch) items-start gap-3 rounded-(--radius-control) border border-line px-4 py-3">
+          <input
+            type="checkbox"
+            className="mt-1 size-5 shrink-0"
+            checked={draft.documents.includes('insurance')}
+            onChange={(e) => {
+              setDraft({ ...draft, documents: e.target.checked ? ['insurance'] : [] });
+            }}
+          />
+          <span>
+            <span className="font-medium">{t('type.askInsurance')}</span>
+            <span className="block text-sm text-ink-muted">{t('type.askInsuranceHint')}</span>
+          </span>
+        </label>
       </section>
 
       {status && <Notice tone={status.tone}>{status.text}</Notice>}

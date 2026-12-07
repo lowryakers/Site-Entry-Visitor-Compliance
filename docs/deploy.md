@@ -64,13 +64,19 @@ What happens on each deploy:
 
 Billing is off until these are set; QR codes stay live meanwhile.
 
-1. In Stripe (test mode first): create one product, "Site entry, per
-   location", with two recurring prices: $39 per month and $390 per year.
+1. In Stripe (test mode first): create one product (the product's name, e.g.
+   "Entrisa"), with two recurring prices: $39 per month and $390 per year.
+   Give the product the tax code `txcd_10103001` (software as a service,
+   business use). A new Stripe account has Managed Payments on by default
+   (Stripe as merchant of record, handling sales tax), and checkout fails
+   without a tax code. Whether to keep Managed Payments is a business decision
+   (`docs/launch-checklist.md`); the tax code is right either way.
 2. Developers → Webhooks → add endpoint `https://<domain>/api/billing/webhook`,
    listening for `customer.subscription.created`, `.updated`, `.deleted`,
    `.paused` and `.resumed`.
 3. Settings → Billing → Customer portal: allow updating payment methods,
-   switching between the two prices, and cancelling.
+   switching between the two prices (quantity not adjustable: one location
+   per subscription), and cancelling at the end of the period.
 4. App service variables:
 
    ```

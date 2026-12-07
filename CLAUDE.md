@@ -1,4 +1,4 @@
-# Site Entry (working name)
+# Site Entry (working name; Garita proposed, decision 0013)
 
 Self-serve site entry compliance for small plants, warehouses and job sites:
 visitor, contractor and driver sign-in with signed agreements and document
@@ -6,7 +6,8 @@ collection. Many customers on shared infrastructure. Phone first. English and
 Spanish.
 
 Keep this file short. Decisions go in `docs/decisions/` (one file each).
-Architecture is in `docs/architecture.md`, the quality system in `docs/evals.md`.
+Architecture is in `docs/architecture.md`, the quality system in `docs/evals.md`,
+what the product is and who it is for in `docs/brief.md`.
 
 ## Commands
 

@@ -85,7 +85,7 @@ export async function signUp(
     timezone: input.timezone,
     pack,
     setup: input.setup,
-    owner: { name: input.name, email: input.email },
+    owner: { name: input.name, email: input.email, language: input.language },
     then: async (tx, created) => {
       if (!created.ownerId) throw new Error('sign-up created no owner');
       await queueLoginLink(

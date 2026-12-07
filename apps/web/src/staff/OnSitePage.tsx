@@ -8,7 +8,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { formatTime } from './format.ts';
+import { documentFlags, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 
 const REFRESH_MS = 30_000;
@@ -91,15 +91,23 @@ export function OnSitePage({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            window.print();
-          }}
-          className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface print:hidden"
-        >
-          {t('onSite.print')}
-        </button>
+        <div className="flex shrink-0 gap-2 print:hidden">
+          <Link
+            href="/roll-call"
+            className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white hover:brightness-110"
+          >
+            {t('rollCall.start')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              window.print();
+            }}
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+          >
+            {t('onSite.print')}
+          </button>
+        </div>
       </div>
       {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
       {visits?.length === 0 && <p className="text-lg text-ink-muted">{t('onSite.empty')}</p>}
@@ -120,6 +128,11 @@ export function OnSitePage({
               <p className="text-sm text-ink-muted">
                 {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
               </p>
+              {documentFlags(t, v.documents).length > 0 && (
+                <p className="text-sm font-semibold text-danger">
+                  {documentFlags(t, v.documents).join(' · ')}
+                </p>
+              )}
             </Link>
             <div className="flex gap-2 print:hidden">
               {confirming === v.id ? (

@@ -188,6 +188,11 @@ describe('the webhook', () => {
     expect((await state(site)).status).toBeNull();
   });
 
+  it('acknowledges an event for a site that does not exist, so it is not retried for days', async () => {
+    const res = await webhook(randomUUID(), 'trialing');
+    expect(res.statusCode).toBe(200);
+  });
+
   it('applies a redelivered event once', async () => {
     const site = await signUpAndSignIn(app);
     const orgId = await orgOf(site);

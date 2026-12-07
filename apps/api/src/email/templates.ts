@@ -10,6 +10,27 @@ export interface RenderedEmail {
 
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 
+const ExpiringData = z.object({
+  organizationName: z.string(),
+  documents: z.array(
+    z.object({ name: z.string(), company: z.string().nullable(), expiresOn: z.iso.date() }),
+  ),
+});
+
+const ArrivalData = z.object({
+  organizationName: z.string(),
+  locationName: z.string(),
+  hostName: z.string(),
+  visitorName: z.string(),
+  company: z.string().nullable(),
+  visitorType: z.string(),
+  at: z.string(),
+  notes: z.array(z.string()),
+});
+type ArrivalData = z.infer<typeof ArrivalData>;
+
+const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
+
 export const TEMPLATES = {
   login_link: {
     data: LinkData,
@@ -37,12 +58,68 @@ export const TEMPLATES = {
             text: `Hi ${d.name},\n\nYour site ${d.organizationName} is ready. Use this link to confirm your email and sign in. It works once and expires in 15 minutes.\n\n${d.link}`,
           },
   },
+  documents_expiring: {
+    data: ExpiringData,
+    render: (d: z.infer<typeof ExpiringData>, language: Language): RenderedEmail => {
+      const lines = d.documents.map(
+        (x) => `- ${x.name}${x.company ? ` (${x.company})` : ''}: ${x.expiresOn}`,
+      );
+      return language === 'es'
+        ? {
+            subject: `${d.organizationName}: certificados de seguro por vencer`,
+            text: `Estos certificados de seguro vencen pronto. Pida el nuevo antes de la próxima visita:\n\n${lines.join('\n')}\n\nCuando vuelvan, el sitio les pedirá el nuevo al registrarse.`,
+          }
+        : {
+            subject: `${d.organizationName}: insurance certificates expiring soon`,
+            text: `These certificates of insurance expire soon. Ask for the new one before the next visit:\n\n${lines.join('\n')}\n\nWhen they come back, the sign-in will ask them for the new one.`,
+          };
+    },
+  },
+  visitor_arrived: {
+    data: ArrivalData,
+    render: (d: ArrivalData, language: Language): RenderedEmail => {
+      const notes = d.notes.length ? `\n\n${d.notes.join('\n')}` : '';
+      return language === 'es'
+        ? {
+            subject: `${who(d)} llegó a ${d.locationName} para verle`,
+            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y viene a verle.${notes}`,
+          }
+        : {
+            subject: `${who(d)} is here to see you at ${d.locationName}`,
+            text: `Hi ${d.hostName},\n\n${who(d)}, ${d.visitorType.toLowerCase()}, signed in at ${d.locationName} at ${d.at} and is here to see you.${notes}`,
+          };
+    },
+  },
+  visitor_stopped: {
+    data: ArrivalData,
+    render: (d: ArrivalData, language: Language): RenderedEmail =>
+      language === 'es'
+        ? {
+            subject: `${who(d)} no pudo registrarse en ${d.locationName}`,
+            text: `Hola ${d.hostName}:\n\n${who(d)} vino a verle a ${d.locationName}, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
+          }
+        : {
+            subject: `${who(d)} could not sign in at ${d.locationName}`,
+            text: `Hi ${d.hostName},\n\n${who(d)} came to see you at ${d.locationName}, but the site's sign-in did not let them in (${d.at}). They may be waiting at the entrance.`,
+          },
+  },
 } as const;
 
 export type TemplateName = keyof typeof TEMPLATES;
 
+/** Each template's data checked against its own schema; a new template is a type error until listed. */
+const RENDER: Record<TemplateName, (data: unknown, language: Language) => RenderedEmail> = {
+  login_link: (d, l) => TEMPLATES.login_link.render(TEMPLATES.login_link.data.parse(d), l),
+  welcome_link: (d, l) => TEMPLATES.welcome_link.render(TEMPLATES.welcome_link.data.parse(d), l),
+  visitor_arrived: (d, l) =>
+    TEMPLATES.visitor_arrived.render(TEMPLATES.visitor_arrived.data.parse(d), l),
+  visitor_stopped: (d, l) =>
+    TEMPLATES.visitor_stopped.render(TEMPLATES.visitor_stopped.data.parse(d), l),
+  documents_expiring: (d, l) =>
+    TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
+};
+
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {
-  if (!(template in TEMPLATES)) throw new Error(`Unknown email template ${template}`);
-  const t = TEMPLATES[template as TemplateName];
-  return t.render(t.data.parse(data), language);
+  if (!(template in RENDER)) throw new Error(`Unknown email template ${template}`);
+  return RENDER[template as TemplateName](data, language);
 }

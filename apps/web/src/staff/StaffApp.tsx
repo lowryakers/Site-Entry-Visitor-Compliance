@@ -13,6 +13,7 @@ import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
+import { RollCallPage } from './RollCallPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
 
@@ -109,8 +110,11 @@ export default function StaffApp() {
               organizationName={session.organization.name}
             />
           </Route>
+          <Route path="/roll-call">
+            <RollCallPage />
+          </Route>
           <Route path="/visits">
-            <VisitLogPage />
+            <VisitLogPage canExport={canEdit} />
           </Route>
           <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
           <Route path="/qr">

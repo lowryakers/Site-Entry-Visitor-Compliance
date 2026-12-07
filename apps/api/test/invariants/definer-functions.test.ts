@@ -15,6 +15,7 @@ const REVIEWED = [
   'app.close_stale_visits()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
+  'app.queue_document_reminders(p_days integer)',
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
