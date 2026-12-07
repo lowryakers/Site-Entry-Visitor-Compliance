@@ -9,6 +9,7 @@ import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
 import { passStore, rememberedDocument, rememberedPerson } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
@@ -118,10 +119,6 @@ function siteLogo(config: EntryConfig): SiteLogo {
     : undefined;
 }
 
-function siteLabel(config: EntryConfig) {
-  return `${config.site.organizationName} · ${config.site.locationName}`;
-}
-
 function AlreadySignedIn({
   config,
   entryToken,
@@ -137,7 +134,7 @@ function AlreadySignedIn({
   const [, navigate] = useLocation();
   return (
     <Screen
-      eyebrow={siteLabel(config)}
+      eyebrow={siteLabel(config.site)}
       title={t('entry.alreadySignedIn')}
       footer={
         <>
@@ -184,7 +181,7 @@ function SignInFlow({
   const [notice, setNotice] = useState<string | null>(null);
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
-  const eyebrow = siteLabel(config);
+  const eyebrow = siteLabel(config.site);
   const logo = siteLogo(config);
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
 

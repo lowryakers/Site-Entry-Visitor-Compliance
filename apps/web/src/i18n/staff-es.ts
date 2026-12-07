@@ -122,7 +122,10 @@ export const staffEs: StaffMessages = {
   'status.auto': 'Cerrado automáticamente: no se registró la hora real de salida',
   'qr.title': 'Su código QR',
   'qr.body':
-    'Los visitantes abren este enlace al escanear su código QR. Pronto habrá un cartel para imprimir; por ahora, comparta o pruebe el enlace.',
+    'Los visitantes escanean este código, o abren el enlace, para registrarse. Imprima el cartel para ponerlo en su entrada.',
+  'qr.live': 'Activo: los visitantes ya pueden registrarse',
+  'qr.notLive': 'Todavía no está activo: los visitantes no pueden registrarse.',
+  'qr.imageLabel': 'Código QR de {place}',
   'qr.copy': 'Copiar enlace',
   'qr.copied': 'Copiado',
   'qr.open': 'Abrir la página de registro',
@@ -233,6 +236,10 @@ export const staffEs: StaffMessages = {
   'billing.plan.yearly': 'Plan anual',
   'billing.renews': 'Se renueva el {date}',
   'billing.ends': 'Termina el {date}',
+  'billing.firstCharge': 'Se cobrarán ${price} a su tarjeta el {date}, a menos que cancele antes.',
+  'billing.manageHint':
+    'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
+  'billing.off': 'La facturación no está activada para este sitio.',
   'billing.manage': 'Administrar tarjeta, plan o cancelación',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',

@@ -119,7 +119,10 @@ export const staffEn = {
   'status.auto': 'Closed automatically: actual departure time not recorded',
   'qr.title': 'Your QR code',
   'qr.body':
-    'Visitors open this link by scanning your QR code. A printable poster is coming soon; for now, share or test the link.',
+    'Visitors scan this code, or open the link, to sign in. Print the poster to put it up at your entrance.',
+  'qr.live': 'Live: visitors can sign in now',
+  'qr.notLive': 'Not live yet: visitors cannot sign in.',
+  'qr.imageLabel': 'QR code for {place}',
   'qr.copy': 'Copy link',
   'qr.copied': 'Copied',
   'qr.open': 'Open sign-in page',
@@ -228,6 +231,10 @@ export const staffEn = {
   'billing.plan.yearly': 'Yearly plan',
   'billing.renews': 'Renews {date}',
   'billing.ends': 'Ends {date}',
+  'billing.firstCharge': 'Your card is charged ${price} on {date}, unless you cancel before then.',
+  'billing.manageHint':
+    'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
+  'billing.off': 'Billing is not switched on for this site.',
   'billing.manage': 'Manage card, plan or cancellation',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
   'start.title': 'Your site is ready',

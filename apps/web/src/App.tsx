@@ -46,6 +46,12 @@ const AuthPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.AuthPage })),
 );
 
+/** Shown at once while a screen's code downloads, so a slow connection never looks like a blank page. */
+function Loading() {
+  const { t } = useI18n();
+  return <Screen title={t('common.loading')} />;
+}
+
 function NotFound() {
   const { t } = useI18n();
   return <Screen title={t('notFound.title')} />;
@@ -61,24 +67,24 @@ export function App() {
         {(params) => <PassPage entryToken={params.entryToken} passToken={params.passToken} />}
       </Route>
       <Route path="/signup">
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <SignUpPage />
         </Suspense>
       </Route>
       <Route path="/login">
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <LoginPage />
         </Suspense>
       </Route>
       <Route path="/auth/:token">
         {(params) => (
-          <Suspense fallback={null}>
+          <Suspense fallback={<Loading />}>
             <AuthPage token={params.token} />
           </Suspense>
         )}
       </Route>
       <Route path="/app" nest>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           <StaffApp />
         </Suspense>
       </Route>

@@ -1,11 +1,13 @@
-import type { EntryPointInfo } from '@app/shared';
+import type { BillingState, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
+import { QrCode } from './QrCode.tsx';
 
-export function QrPage() {
+/** Live unless billing is on and the subscription does not allow sign-in (decision 0011). */
+export function QrPage({ billing, canEdit }: { billing: BillingState | null; canEdit: boolean }) {
   const { t } = useStaffI18n();
   const [points, setPoints] = useState<EntryPointInfo[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -20,6 +22,20 @@ export function QrPage() {
     <>
       <h1 className="text-2xl font-semibold tracking-tight">{t('qr.title')}</h1>
       <p className="text-ink-muted">{t('qr.body')}</p>
+      {billing?.enabled && !billing.qrActive ? (
+        <Notice tone="warning">
+          {t('qr.notLive')}{' '}
+          {canEdit && (
+            <Link href="/billing" className="font-semibold text-accent">
+              {t('billing.qrOffAction')}
+            </Link>
+          )}
+        </Notice>
+      ) : (
+        <p role="status" className="font-semibold text-accent">
+          ● {t('qr.live')}
+        </p>
+      )}
       {points?.map((p) => (
         <section
           key={p.id}
@@ -30,6 +46,11 @@ export function QrPage() {
           </h2>
           {p.url ? (
             <>
+              <QrCode
+                text={p.url}
+                label={t('qr.imageLabel', { place: `${p.locationName} · ${p.label}` })}
+                className="w-48 border border-line"
+              />
               <code className="rounded-(--radius-control) bg-surface p-3 text-sm break-all">
                 {p.url}
               </code>
