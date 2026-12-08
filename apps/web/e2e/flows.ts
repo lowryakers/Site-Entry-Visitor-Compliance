@@ -16,6 +16,64 @@ export async function useLanguage(page: Page, language: Language) {
   }, language);
 }
 
+/** The quiet "Step n of total" line every visitor screen shows. */
+export async function expectStep(page: Page, language: Language, n: number, total: number) {
+  await expect(
+    page.getByText(
+      CATALOG[language]['step.of'].replace('{n}', String(n)).replace('{total}', String(total)),
+      { exact: true },
+    ),
+  ).toBeVisible();
+}
+
+/** Unfolds the optional details (company, email, phone) on the details screen. */
+export async function openMoreDetails(page: Page, language: Language = 'en') {
+  await page.locator('summary', { hasText: CATALOG[language]['details.more'] }).click();
+}
+
+/**
+ * Visitor screens on a tablet or kiosk (768px and wider): 18px text and every
+ * button at least 56px high. On a phone, at least the 48px touch size.
+ */
+export async function targetsFitTheDevice(page: Page) {
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const found = await page.evaluate(() => ({
+    base: parseFloat(getComputedStyle(document.querySelector('main') ?? document.body).fontSize),
+    small: [
+      ...document.querySelectorAll(
+        'button, select, input:not([type=checkbox], [type=radio], [type=file])',
+      ),
+    ]
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => ({
+        label: el.textContent.trim() || el.getAttribute('aria-label') || el.tagName,
+        height: el.getBoundingClientRect().height,
+      })),
+  }));
+  const min = wide ? 56 : 48;
+  expect(found.small.filter((b) => b.height < min - 0.5)).toEqual([]);
+  expect(found.base).toBe(wide ? 18 : 16);
+}
+
+/**
+ * The agreement says "scroll to read all" exactly while there is more below,
+ * and signing never waits for it. Leaves the wording scrolled to the end.
+ */
+export async function scrollHintIsHonest(page: Page, language: Language) {
+  const m = CATALOG[language];
+  const box = page.locator('div[lang][tabindex="0"]');
+  const hint = page.getByText(m['agreement.scrollHint']);
+  await expect(page.getByRole('button', { name: m['agreement.sign'] })).toBeEnabled();
+  const overflows = await box.evaluate((el) => el.scrollHeight > el.clientHeight + 4);
+  if (overflows) await expect(hint).toBeVisible();
+  else await expect(hint).toHaveCount(0);
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toHaveCount(0);
+  return overflows;
+}
+
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);

@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
+import { PRICES } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { runtimeDatabase } from '../support/db.ts';
+import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
 let db: Database;
@@ -57,6 +60,34 @@ describe('the front page', () => {
       expect(html).toContain('<link rel="icon" href="/favicon.ico"');
       expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
     }
+  });
+
+  it('keeps what the payment processor reviewed word for word: pricing paragraph, refunds, footer', async () => {
+    const reviewed = readFileSync(
+      new URL('./fixtures/stripe-reviewed.html', import.meta.url),
+      'utf8',
+    );
+    expect(reviewedParts((await get('/')).body) + '\n').toBe(reviewed);
+  });
+
+  it('works out the yearly saving and monthly equivalent from the prices', async () => {
+    const html = (await get('/')).body;
+    const saving = PRICES.monthly * 12 - PRICES.yearly;
+    expect(html).toContain(`Save $${String(saving)} a year (two months free)`);
+    expect(html).toContain(`That's $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly`);
+    // "Two months free" has to be true of the prices.
+    expect(saving).toBe(PRICES.monthly * 2);
+  });
+
+  it('answers questions without script, and points to the privacy policy and DPA', async () => {
+    const html = (await get('/')).body;
+    const section = (id: string) =>
+      new RegExp(`<section aria-labelledby="${id}">[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+    expect(section('data')).toContain('href="/privacy"');
+    expect(section('data')).toContain('href="/dpa"');
+    expect(section('faq').match(/<details class="faq"><summary>/g)?.length).toBeGreaterThanOrEqual(
+      4,
+    );
   });
 });
 

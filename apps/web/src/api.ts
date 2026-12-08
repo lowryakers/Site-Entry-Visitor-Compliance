@@ -120,6 +120,7 @@ export const api = {
   finishRollCall: (id: string) =>
     call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
+  createKioskLink: () => call<EntryPointInfo[]>('POST', '/api/staff/entry-points/kiosk'),
 
   content: () => call<SiteContent>('GET', '/api/staff/content'),
   createVisitorType: (input: VisitorTypeCreate) =>

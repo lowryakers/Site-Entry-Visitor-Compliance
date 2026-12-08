@@ -18,6 +18,8 @@ export const PACKS: Pack[] = readdirSync(dir)
   .map((f) => Pack.parse(JSON.parse(readFileSync(join(dir, f), 'utf8'))));
 
 export const entryUrl = (packId: string) => `/e/e2e_${packId}_entry_token`;
+/** The same site's tablet at the door (an entry point of kind 'kiosk'). */
+export const kioskUrl = (packId: string) => `/e/e2e_${packId}_kiosk_token`;
 
 /** Every UI string the tests click or read, visitor and staff, per language. */
 export const CATALOG = { en: { ...en, ...staffEn }, es: { ...es, ...staffEs } } as const;

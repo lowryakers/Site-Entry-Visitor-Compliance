@@ -22,12 +22,18 @@ export function LanguageToggle() {
 
 export function Screen({
   eyebrow,
+  eyebrowHref,
   logo,
+  progress,
   title,
   children,
   footer,
 }: {
   eyebrow?: string | undefined;
+  /** Makes the eyebrow a link, e.g. the product name back to the public site. */
+  eyebrowHref?: string | undefined;
+  /** A quiet "Step n of total" under the site name, on the visitor's way in. */
+  progress?: string | undefined;
   /** The site's logo, shown first so a visitor knows whose sign-in this is. */
   logo?: { src: string; alt: string } | undefined;
   title: string;
@@ -35,17 +41,26 @@ export function Screen({
   footer?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    // On a tablet or kiosk (768px and wider): a wider column, 18px text and
+    // 56px targets, by resizing the tokens for this screen only. Phones unchanged.
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 md:max-w-lg md:text-lg md:[--spacing-touch:3.5rem] md:[--text-base:1.125rem] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {logo && (
             <img src={logo.src} alt={logo.alt} className="h-10 max-w-32 shrink-0 object-contain" />
           )}
-          <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+          {eyebrowHref ? (
+            <a href={eyebrowHref} className="min-w-0 truncate py-2 font-semibold text-ink">
+              {eyebrow}
+            </a>
+          ) : (
+            <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+          )}
         </div>
         <LanguageToggle />
       </header>
-      <main className="flex flex-1 flex-col gap-5 pt-4">
+      <main className="flex flex-1 flex-col gap-5 pt-4 md:flex-none">
+        {progress && <p className="-mb-3 text-sm text-ink-muted">{progress}</p>}
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {children}
       </main>

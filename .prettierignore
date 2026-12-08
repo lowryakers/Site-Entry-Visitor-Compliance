@@ -7,3 +7,5 @@ CLAUDE.md
 apps/web/public/**/*.svg
 apps/web/public/*.ico
 apps/web/public/site.webmanifest
+# Compared byte for byte with the rendered front page (site.test.ts).
+apps/api/test/api/fixtures/stripe-reviewed.html

@@ -65,6 +65,7 @@ async function prepare(file: File): Promise<Blob> {
 export function DocumentStep({
   eyebrow,
   logo,
+  progress,
   kind,
   entryToken,
   remember,
@@ -75,6 +76,7 @@ export function DocumentStep({
 }: {
   eyebrow: string;
   logo: { src: string; alt: string } | undefined;
+  progress: string | undefined;
   kind: DocumentKind;
   entryToken: string;
   /** False on a shared kiosk: nothing is looked up or kept between visitors. */
@@ -164,6 +166,7 @@ export function DocumentStep({
     <Screen
       eyebrow={eyebrow}
       logo={logo}
+      progress={progress}
       title={t(`document.${kind}.title`)}
       footer={
         <>
