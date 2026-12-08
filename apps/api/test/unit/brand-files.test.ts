@@ -32,7 +32,7 @@ const referenced = [
       .flatMap((file) =>
         [
           ...readFileSync(file, 'utf8').matchAll(
-            /["'`](\/(?:brand\/[\w.-]+|favicon[\w.-]*|apple-touch-icon\.png|site\.webmanifest|icon-[\w.-]+))["'`]/g,
+            /["'`](\/(?:brand\/[\w./-]+|favicon[\w.-]*|apple-touch-icon\.png|site\.webmanifest|icon-[\w.-]+))["'`]/g,
           ),
         ].map((m) => m[1] ?? ''),
       ),
@@ -76,6 +76,8 @@ describe('brand files', () => {
         '/site.webmanifest',
         '/brand/entrisa-logo-horizontal-light.svg',
         '/brand/entrisa-logo-horizontal-light.png',
+        '/brand/fonts/fraunces-display-normal.woff2',
+        '/brand/fonts/fraunces-display-italic.woff2',
       ]),
     );
   });
