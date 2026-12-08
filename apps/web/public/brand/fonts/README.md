@@ -9,9 +9,10 @@ and `-italic`) with fontTools:
 
 1. `pyftsubset` to Basic Latin, Latin-1, en/em dashes, curly quotes, bullet,
    ellipsis, arrow and minus (`U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2022,U+2026,U+2192,U+2212`).
-2. `fonttools varLib.instancer` with `opsz=72 wght=300:800`: the optical size
+2. `fonttools varLib.instancer` with `opsz=120 wght=300:800`: the optical size
    is fixed for display use, the weight stays variable.
 3. `pyftsubset --flavor=woff2` again.
 
-Roman 32 KB, italic 39 KB. Keeping the optical-size axis took each file to
+Roman 30 KB, italic 37 KB. At 72 the headings ran about 10% wider than the
+mockup's display cut. Keeping the optical-size axis took each file to
 134–149 KB.

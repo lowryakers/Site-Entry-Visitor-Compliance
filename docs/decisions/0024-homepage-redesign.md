@@ -22,8 +22,9 @@ JavaScript, legal documents as versioned files.
   unchanged.
 - **Fraunces is served from our own address** (`/brand/fonts`, with its OFL
   licence and a README saying how the files were made): a Latin subset, roman
-  and italic, weight variable, optical size fixed at 72, 71 KB together. The
-  roman file is preloaded; `font-display: swap` falls back to Georgia. No
+  and italic, weight variable, optical size fixed at 120 (the cut the mockup's
+  headings used), 67 KB together. The roman file is preloaded;
+  `font-display: swap` falls back to Georgia. No
   request leaves our address, so the Privacy Policy's list of subprocessors
   stays true, and a test checks every public page for it.
 - **The shared layout** (`site/pages.ts`) holds the header, the dark footer band
