@@ -9,7 +9,9 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
 
-export type TenantTable = keyof DB;
+// Every table in `public`. Lead data in `growth` is Clinker's own, not a
+// tenant's (decision 0023), and has its own checks (test/support/growth.ts).
+export type TenantTable = Exclude<keyof DB, `growth.${string}`>;
 
 /**
  * Inserts one row belonging to `orgId` using `tx`, creating whatever it depends

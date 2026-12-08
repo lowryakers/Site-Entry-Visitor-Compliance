@@ -12,6 +12,7 @@ import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, type TenantTable } from '../support/factories.ts';
+import { GROWTH_APPEND_ONLY } from '../support/growth.ts';
 
 const APPEND_ONLY: readonly TenantTable[] = [
   'agreement_revisions',
@@ -47,15 +48,15 @@ afterAll(async () => {
 
 it('the database protects exactly the tables declared append-only', async () => {
   const { rows } = await owner.query<{ table: string; triggers: string[] }>(`
-    SELECT c.relname AS table, array_agg(t.tgname::text ORDER BY t.tgname) AS triggers
+    SELECT CASE n.nspname WHEN 'public' THEN c.relname ELSE n.nspname || '.' || c.relname END AS table, array_agg(t.tgname::text ORDER BY t.tgname) AS triggers
     FROM pg_trigger t
     JOIN pg_class c ON c.oid = t.tgrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+    JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname IN ('public', 'growth')
     JOIN pg_proc p ON p.oid = t.tgfoid AND p.proname = 'forbid_mutation'
     WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'
-    GROUP BY c.relname ORDER BY 1`);
+    GROUP BY 1 ORDER BY 1`);
   expect(rows).toEqual(
-    [...APPEND_ONLY].sort().map((table) => ({
+    [...APPEND_ONLY, ...GROWTH_APPEND_ONLY].sort().map((table) => ({
       table,
       triggers: ['append_only_rows', 'append_only_truncate'],
     })),
@@ -98,5 +99,36 @@ describe.each(APPEND_ONLY)('%s', (table) => {
 
   it('still accepts new rows', async () => {
     await expect(withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId))).resolves.toBeDefined();
+  });
+});
+
+describe.each(GROWTH_APPEND_ONLY)('%s (lead record, decision 0023)', (table) => {
+  it('the API cannot update, delete or truncate it', async () => {
+    await sql`INSERT INTO growth.lead_events (lead_id, type) VALUES (gen_random_uuid(), 'lead_created')`.execute(
+      db,
+    );
+    for (const statement of [
+      sql`UPDATE ${sql.table(table)} SET dry_run = dry_run`,
+      sql`DELETE FROM ${sql.table(table)}`,
+      sql`TRUNCATE ${sql.table(table)}`,
+    ])
+      expect(await sqlstateOf(() => statement.execute(db))).toBe(INSUFFICIENT_PRIVILEGE);
+  });
+
+  it('the owner role cannot update, delete or truncate it either', async () => {
+    for (const statement of [
+      `UPDATE ${table} SET dry_run = dry_run`,
+      `DELETE FROM ${table}`,
+      `TRUNCATE ${table}`,
+    ]) {
+      await owner.query('BEGIN');
+      try {
+        expect(await sqlstateOf(() => owner.query(statement)), statement).toBe(
+          APPEND_ONLY_VIOLATION,
+        );
+      } finally {
+        await owner.query('ROLLBACK');
+      }
+    }
   });
 });

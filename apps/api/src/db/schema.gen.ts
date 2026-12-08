@@ -95,6 +95,55 @@ export interface EntryPoints {
   token_hash: string;
 }
 
+export interface GrowthLeadEvents {
+  at: Generated<Timestamp>;
+  channel: string | null;
+  dry_run: Generated<boolean>;
+  id: Generated<string>;
+  lead_id: string;
+  meta: Generated<Json>;
+  touch: string | null;
+  type: string;
+}
+
+export interface GrowthLeads {
+  company: string;
+  created_at: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  language: string;
+  name: string;
+  org_id: string;
+  phone_e164: string | null;
+  replied_at: Timestamp | null;
+  sms_consent_at: Timestamp | null;
+  sms_consent_version: string | null;
+  status: Generated<string>;
+  stop_reason: string | null;
+  timezone: string;
+}
+
+export interface GrowthSuppressions {
+  at: Generated<Timestamp>;
+  hash: string;
+  kind: string;
+  reason: string;
+}
+
+export interface GrowthTouches {
+  attempts: Generated<number>;
+  channel: string;
+  claimed_at: Timestamp | null;
+  due_at: Timestamp;
+  id: Generated<string>;
+  key: string;
+  lead_id: string;
+  next_attempt_at: Timestamp | null;
+  sent_at: Timestamp | null;
+  skip_reason: string | null;
+  status: Generated<string>;
+}
+
 export interface Hosts {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -295,6 +344,10 @@ export interface DB {
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
+  "growth.lead_events": GrowthLeadEvents;
+  "growth.leads": GrowthLeads;
+  "growth.suppressions": GrowthSuppressions;
+  "growth.touches": GrowthTouches;
   hosts: Hosts;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
