@@ -71,7 +71,7 @@ const setPolicy = (site: SignedUp, expiredDocuments: 'warn' | 'block', cookie = 
     method: 'PUT',
     url: '/api/staff/settings',
     headers: { ...fromOurSite, cookie },
-    payload: { expiredDocuments },
+    payload: { expiredDocuments, retentionYears: 2 },
   });
 
 describe('a visitor type that asks for insurance', () => {
@@ -274,5 +274,29 @@ describe('reminders before a document expires', () => {
     expect((await emailsTo(site.email)).filter((e) => e.template === 'documents_expiring')).toEqual(
       [],
     );
+  });
+});
+
+describe('the retention setting', () => {
+  it('takes 1 to 7 years and nothing else', async () => {
+    const site = await signUpAndSignIn(app);
+    const put = (retentionYears: number) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/staff/settings',
+        headers: { ...fromOurSite, cookie: site.cookie },
+        payload: { expiredDocuments: 'warn', retentionYears },
+      });
+    expect((await put(7)).statusCode).toBe(200);
+    expect((await put(0)).statusCode).toBe(400);
+    expect((await put(8)).statusCode).toBe(400);
+    const content = (
+      await app.inject({
+        method: 'GET',
+        url: '/api/staff/content',
+        headers: { cookie: site.cookie },
+      })
+    ).json<{ settings: { retentionYears: number } }>();
+    expect(content.settings.retentionYears).toBe(7);
   });
 });

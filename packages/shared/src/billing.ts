@@ -33,6 +33,8 @@ export const BillingState = z.object({
   qrActive: z.boolean(),
   /** Whether starting checkout includes the free trial (only a site's first subscription does). */
   trialAvailable: z.boolean(),
+  /** After the subscription ends: when the site's data will be deleted. Export before then. */
+  deletesOn: instant.nullable(),
 });
 export type BillingState = z.infer<typeof BillingState>;
 

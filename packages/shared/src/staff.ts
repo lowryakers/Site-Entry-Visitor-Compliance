@@ -60,6 +60,11 @@ export const VisitDetail = VisitSummary.extend({
       answer: z.string().nullable(),
       /** For a choice: the option's wording as shown. Absent for visits recorded before this was kept. */
       answerLabel: LocalizedText.optional(),
+      /**
+       * A screening question: only the result is kept, never the answer, which
+       * can be health information (decision 0021).
+       */
+      screening: z.literal('passed').optional(),
     }),
   ),
   signatures: z.array(

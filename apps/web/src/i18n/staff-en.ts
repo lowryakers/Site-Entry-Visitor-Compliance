@@ -119,6 +119,13 @@ export const staffEn = {
   'team.newRole': 'Role',
   'team.invite': 'Send invitation',
   'team.sent': 'Invitation sent to {email}. The link works for 7 days.',
+  'visit.screeningPassed': 'Passed screening',
+  'retention.title': 'How long records are kept',
+  'retention.hint':
+    'Visit records and signed agreements older than this are deleted automatically every night. Download what you need to keep longer first.',
+  'retention.year': '{n} year',
+  'retention.years': '{n} years',
+  'retention.default': '(default)',
   'visit.back': 'Back to the log',
   'visit.answers': 'Answers',
   'visit.signatures': 'Signed agreements',
@@ -257,6 +264,9 @@ export const staffEn = {
   'billing.manageHint':
     'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
+  'billing.deletesOn':
+    'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
+  'billing.downloadRecords': 'Download records',
   'billing.manage': 'Manage card, plan or cancellation',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
   'start.title': 'Your site is ready',

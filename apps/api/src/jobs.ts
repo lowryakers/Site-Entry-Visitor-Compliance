@@ -64,13 +64,34 @@ export function startJobs(db: Database, transport: EmailTransport, log: FastifyB
       log.error({ err }, 'queueing document reminders failed');
     }
   };
+  // Retention (decision 0021): records past each site's period, and sites whose
+  // 30-day export window after cancelling has closed. Once a day is the
+  // promise; both are idempotent, so a restart running them again is harmless.
+  const applyRetention = async () => {
+    try {
+      const purged = await sql<{
+        n: number;
+      }>`SELECT app.purge_expired_records() AS n`.execute(db);
+      const deleted = await sql<{
+        n: number;
+      }>`SELECT app.delete_ended_organizations() AS n`.execute(db);
+      log.info(
+        { visitsPurged: purged.rows[0]?.n ?? 0, sitesDeleted: deleted.rows[0]?.n ?? 0 },
+        'retention applied',
+      );
+    } catch (err) {
+      log.error({ err }, 'applying retention failed');
+    }
+  };
   const timers = [
     setInterval(() => void sendEmail(), 15_000),
     setInterval(() => void closeStale(), 5 * 60_000),
     setInterval(() => void remindDocuments(), 60 * 60_000),
+    setInterval(() => void applyRetention(), 24 * 60 * 60_000),
   ];
   void closeStale();
   void remindDocuments();
+  void applyRetention();
   return {
     kickEmail: () => void sendEmail(),
     stop: () => {
