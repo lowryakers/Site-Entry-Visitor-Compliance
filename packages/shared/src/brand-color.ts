@@ -115,7 +115,7 @@ export function cleanWelcome(
  * Spanish optional (an empty Spanish is no Spanish), or null for none.
  */
 export function normalizeWelcome(
-  input: { en?: string; es?: string } | null,
+  input: { en?: string | undefined; es?: string | undefined } | null,
 ):
   | { ok: true; value: { en: string; es?: string } | null }
   | { ok: false; error: WelcomeError; language: 'en' | 'es' } {

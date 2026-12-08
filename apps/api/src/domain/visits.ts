@@ -34,6 +34,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
+import { getBranding } from './branding.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
@@ -149,11 +150,14 @@ export async function loadEntryConfig(
     });
   }
   const version = await logoVersion(tx);
+  const { brandColor, welcome } = await getBranding(tx);
   return {
     site: {
       organizationName: site.organizationName,
       locationName: site.locationName,
       logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
+      brandColor,
+      welcome,
       kiosk: site.kind === 'kiosk',
       expiredDocuments: await expiredDocumentsPolicy(tx),
       hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),

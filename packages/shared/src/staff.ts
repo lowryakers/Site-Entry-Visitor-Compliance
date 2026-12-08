@@ -93,7 +93,26 @@ export const EntryPointInfo = z.object({
 });
 export const EntryPointInfos = z.array(EntryPointInfo);
 
-export const Branding = z.object({ logoUrl: z.string().nullable() });
+export const BrandColor = z.string().regex(/^#[0-9A-F]{6}$/);
+export const Branding = z.object({
+  logoUrl: z.string().nullable(),
+  /** The site's own color for its visitor check-in; null: Entrisa's default. */
+  brandColor: BrandColor.nullable(),
+  /** A short greeting on the first visitor screen; customer text, never HTML. */
+  welcome: LocalizedText.nullable(),
+});
+/**
+ * Saving branding. A field left out is left as it is; null resets it. The
+ * server checks the color's contrast and the welcome line's plain text.
+ */
+export const BrandingUpdate = z.strictObject({
+  brandColor: z.string().max(32).nullable().optional(),
+  welcome: z
+    .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+});
+export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;
 export type EntryPointInfo = z.infer<typeof EntryPointInfo>;
 

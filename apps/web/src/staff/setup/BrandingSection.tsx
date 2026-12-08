@@ -25,7 +25,7 @@ export function BrandingSection({
 
   useEffect(() => {
     api.branding().then(setBranding, () => {
-      setBranding({ logoUrl: null });
+      setBranding({ logoUrl: null, brandColor: null, welcome: null });
     });
   }, []);
 
