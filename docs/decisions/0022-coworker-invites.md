@@ -5,12 +5,15 @@
 team. No passwords: the invitation is a sign-in link that works once, for 7
 days; after that they ask for a link like anyone else (decision 0009).
 
-| Role  | Can                                                                                               |
-| ----- | ------------------------------------------------------------------------------------------------- |
-| Staff | Who is on site, visit log and visit details, sign visitors out, the QR page, evacuation roll call |
-| Admin | All of that, plus Setup (questions, agreements, hosts, settings, team), billing and exports       |
-| Owner | All of that, plus making, changing and removing owners                                            |
+| Role  | Can                                                                                                   |
+| ----- | ----------------------------------------------------------------------------------------------------- |
+| Staff | Who is on site, visit log and visit details, sign visitors out, the QR page, evacuation roll call     |
+| Admin | All of that, plus Setup (questions, agreements, hosts, settings, team) and exports                    |
+| Owner | All of that, plus billing (trial, card, plan, cancellation), and making, changing and removing owners |
 
+- **Billing is the owner's alone** (owner's decision, December 7, 2026): only
+  an owner can start the trial or open the billing portal. Admins and staff
+  see the plan and trial dates, not the controls.
 - **Only an owner can make, change or remove an owner**, so an admin can never
   lock the owner out.
 - **Nobody changes their own role or removes themselves**, so every site keeps

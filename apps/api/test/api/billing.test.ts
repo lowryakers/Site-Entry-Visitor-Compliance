@@ -115,6 +115,29 @@ describe('a new site', () => {
     });
   });
 
+  it('is the owner’s alone: an admin can neither start checkout nor open the portal', async () => {
+    const site = await signUpAndSignIn(app);
+    const admin = await staffMemberOf(db, site, 'admin');
+    const as = (cookie: string, url: string, payload?: object) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { ...fromOurSite, cookie },
+        ...(payload ? { payload } : {}),
+      });
+    expect((await as(admin, '/api/billing/checkout', { plan: 'monthly' })).statusCode).toBe(403);
+    expect((await as(admin, '/api/billing/portal')).statusCode).toBe(403);
+    // The admin still sees where billing stands.
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/billing', headers: { cookie: admin } }))
+        .statusCode,
+    ).toBe(200);
+    // The owner can.
+    expect((await as(site.cookie, '/api/billing/checkout', { plan: 'monthly' })).statusCode).toBe(
+      200,
+    );
+  });
+
   it('cannot be checked out by a plain staff member', async () => {
     const site = await signUpAndSignIn(app);
     const staff = await staffMemberOf(db, site);

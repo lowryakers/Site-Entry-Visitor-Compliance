@@ -123,8 +123,8 @@ export const staffEs: StaffMessages = {
   'team.role.owner': 'Propietario',
   'team.role.admin': 'Administrador',
   'team.role.staff': 'Personal',
-  'team.roleHint.owner': 'todo, incluido administrar propietarios',
-  'team.roleHint.admin': 'todo menos administrar propietarios',
+  'team.roleHint.owner': 'todo, incluida la facturación y administrar propietarios',
+  'team.roleHint.admin': 'todo menos la facturación y administrar propietarios',
   'team.roleHint.staff': 'quién está, registro de visitas, pase de lista',
   'team.roleOf': 'Rol de {name}',
   'team.remove': 'Quitar a {name}',
@@ -261,7 +261,8 @@ export const staffEs: StaffMessages = {
   'billing.qrOff':
     'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
   'billing.qrOffAction': 'Empezar la prueba gratuita',
-  'billing.ownerOnly': 'Pida al propietario o a un administrador del sitio que empiece la prueba.',
+  'billing.ownerOnly':
+    'Solo el propietario del sitio puede empezar la prueba o cambiar la facturación.',
   'billing.trialHint':
     'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',

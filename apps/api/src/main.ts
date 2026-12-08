@@ -52,7 +52,10 @@ const transport =
           config.PUBLIC_URL,
         )
       : logTransport(app.log);
-const jobs: Jobs = startJobs(db, transport, app.log);
+// With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
+const jobs: Jobs = startJobs(db, transport, app.log, {
+  billingEnabled: config.BILLING_PROVIDER === 'stripe',
+});
 sendQueuedEmail.now = jobs.kickEmail;
 
 const shutdown = async (signal: string) => {

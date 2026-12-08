@@ -10,7 +10,8 @@ import { withTenant } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
-const owners = { access: 'user', roles: ['owner', 'admin'] } as const;
+// Starting a subscription or changing card, plan or cancellation is the owner's alone (decision 0022).
+const owners = { access: 'user', roles: ['owner'] } as const;
 const notEnabled = () =>
   new HttpError(400, 'invalid_request', 'Billing is not switched on for this installation.');
 
