@@ -176,3 +176,29 @@ test('the color stays in the check-in: sign-in and the staff screens keep Entris
   await page.goto('/login');
   expect(await style(page, 'button[type=submit]', 'backgroundColor')).toBe(rgb('#0F766E'));
 });
+
+test('the pass after a branded check-in keeps Entrisa’s look and its own status colors', async ({
+  page,
+}) => {
+  if (!guest) throw new Error('starter pack has no guest');
+  await useLanguage(page, 'en');
+  await brandSite(page, { brandColor: '#0B5394', welcome: null });
+  await page.goto(entryUrl('starter'));
+  await page.getByRole('button', { name: guest.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Ana');
+  await page.getByLabel(m['details.lastName']).fill('Pass');
+  await answerAll(page, guest.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, guest.documents, 'en');
+  for (let i = 0; i < guest.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  expect(await headerBar(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  const html = await page.content();
+  expect(html).not.toContain('rgb(11, 83, 148)');
+  await screenIsSound(page);
+});
