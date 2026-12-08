@@ -24,6 +24,7 @@ function logoPng(): Buffer {
 
 test('the poster’s QR code scans to the site’s sign-in link, and the logo shows', async ({
   page,
+  browserName,
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `poster-${info.project.name}`);
@@ -48,6 +49,20 @@ test('the poster’s QR code scans to the site’s sign-in link, and the logo sh
     poster.getByRole('img', { name: m['branding.alt'].replace('{name}', company) }),
   ).toBeVisible();
   await screenIsSound(page);
+
+  // Entrisa's small mark, last, loaded, and still on one printed Letter page.
+  const mark = poster.getByRole('img', { name: 'Entrisa', exact: true });
+  await expect(mark).toHaveAttribute('src', '/brand/entrisa-mark-light.svg');
+  expect(await mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(
+    true,
+  );
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ media: 'print' });
+    await expect(mark).toBeVisible();
+    const pdf = (await page.pdf({ format: 'Letter' })).toString('latin1');
+    expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+    await page.emulateMedia({ media: 'screen' });
+  }
 
   const code = poster.getByRole('img', { name: new RegExp(`^${m['poster.headline']}`) });
   const image = PNG.sync.read(await code.screenshot());

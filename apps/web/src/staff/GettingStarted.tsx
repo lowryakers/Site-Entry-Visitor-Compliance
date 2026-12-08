@@ -8,22 +8,41 @@ import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { BrandingSection } from './setup/BrandingSection.tsx';
 
-function Step({ n, children }: { n: number; children: ReactNode }) {
+function Step({
+  n,
+  total,
+  done,
+  children,
+}: {
+  n: number;
+  total: number;
+  done: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useStaffI18n();
   return (
     <li className="flex gap-3">
       <span
-        aria-hidden
-        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-ink"
+        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+          done ? 'bg-accent text-accent-ink' : 'border-2 border-accent text-accent'
+        }`}
       >
-        {n}
+        <span aria-hidden>{done ? '✓' : n}</span>
+        <span className="sr-only">
+          {t('start.stepOf', { n, total })}
+          {done ? `, ${t('start.done')}` : ''}
+        </span>
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
     </li>
   );
 }
 
-const actionClass =
-  'flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) bg-accent px-5 font-semibold text-accent-ink';
+// Only the next step's action is filled; the rest are outlined (one primary at a time).
+const actionClass = (primary: boolean) =>
+  `flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) px-5 font-semibold ${
+    primary ? 'bg-accent text-accent-ink' : 'border border-line bg-paper text-ink hover:bg-surface'
+  }`;
 
 export function GettingStarted({
   billing,
@@ -46,27 +65,49 @@ export function GettingStarted({
     );
   }, []);
 
-  const needsTrial = billing?.enabled === true && !billing.qrActive;
-  // Only the steps this site still needs, numbered in order.
-  const steps: ReactNode[] = [
-    point && (
-      <>
-        <p>{t('start.poster')}</p>
-        <Link href={`/qr/${point.id}/poster`} className={actionClass}>
-          {t('start.posterAction')}
-        </Link>
-      </>
-    ),
-    needsTrial && (
-      <>
-        <p>{t('start.trial', { days: TRIAL_DAYS })}</p>
-        <Link href="/billing" className={actionClass}>
-          {t('start.trialAction')}
-        </Link>
-      </>
-    ),
-    <p>{t('start.test')}</p>,
-  ].filter(Boolean);
+  // In the order that works: the QR code only works once the trial has
+  // started, so the trial comes first, then the poster, then a test.
+  const billingOn = billing?.enabled === true;
+  const trialDone = !billingOn || billing.qrActive;
+  type Item = { key: string; done: boolean; render: (primary: boolean) => ReactNode };
+  const items: Item[] = [
+    ...(billingOn
+      ? [
+          {
+            key: 'trial',
+            done: trialDone,
+            render: (primary: boolean) => (
+              <>
+                <p>{t('start.trial', { days: TRIAL_DAYS })}</p>
+                {!trialDone && (
+                  <Link href="/billing" className={actionClass(primary)}>
+                    {t('start.trialAction')}
+                  </Link>
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(point
+      ? [
+          {
+            key: 'poster',
+            done: false,
+            render: (primary: boolean) => (
+              <>
+                <p>{t('start.poster')}</p>
+                <Link href={`/qr/${point.id}/poster`} className={actionClass(primary)}>
+                  {t('start.posterAction')}
+                </Link>
+              </>
+            ),
+          },
+        ]
+      : []),
+    { key: 'test', done: false, render: () => <p>{t('start.test')}</p> },
+  ];
+  const next = items.findIndex((item) => !item.done);
 
   return (
     <section
@@ -80,9 +121,9 @@ export function GettingStarted({
         <p className="text-ink-muted">{t('start.intro')}</p>
       </div>
       <ol className="flex flex-col gap-5">
-        {steps.map((content, i) => (
-          <Step key={i} n={i + 1}>
-            {content}
+        {items.map((item, i) => (
+          <Step key={item.key} n={i + 1} total={items.length} done={item.done}>
+            {item.render(i === next)}
           </Step>
         ))}
       </ol>

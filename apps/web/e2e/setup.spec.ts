@@ -21,6 +21,8 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await page.getByRole('link', { name: m['nav.setup'] }).click();
   await expect(page.getByRole('heading', { name: m['setup.types'] })).toBeVisible();
   await screenIsSound(page);
+  // Counts read as words do: "1 question", never "1 questions".
+  await expect(page.getByText(/\b1 questions\b|\b1 agreements\b/)).toHaveCount(0);
 
   // Add a question to the driver type.
   await page.getByRole('link', { name: new RegExp(driver.name.en) }).click();
@@ -29,9 +31,12 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
     .click();
   const newest = page.locator('article').last();
   await newest.getByLabel(m['setup.english']).first().fill('Seal number');
+  // A change not yet saved says so, next to the Save button at the end of the page.
+  await expect(page.getByText(m['setup.unsaved'])).toBeVisible();
   await screenIsSound(page);
   await page.getByRole('button', { name: m['setup.save'] }).click();
   await expect(page.getByText(m['setup.saved'])).toBeVisible();
+  await expect(page.getByText(m['setup.unsaved'])).toHaveCount(0);
 
   // Publish new wording for the site rules.
   await page.getByRole('link', { name: m['setup.back'] }).click();

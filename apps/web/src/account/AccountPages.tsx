@@ -1,6 +1,7 @@
 // Sign-up, sign-in and the emailed link. No passwords: an email link is the
 // credential, so there is nothing to forget, reset or leak.
-import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
+import { TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -17,16 +18,58 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()
  * request it stays vague on purpose: the screen must not reveal which emails
  * have accounts.
  */
-function CheckEmail({ email, after }: { email: string; after: 'signup' | 'login' }) {
-  const { t } = useStaffI18n();
+function CheckEmail({
+  email,
+  after,
+  onStartAgain,
+}: {
+  email: string;
+  after: 'signup' | 'login';
+  onStartAgain: () => void;
+}) {
+  const { t, language } = useStaffI18n();
+  const [status, setStatus] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+
+  // Sending again asks for a sign-in link to the same address: after sign-up
+  // too, since re-sending the sign-up itself would create a second site.
+  const resend = async () => {
+    setWaiting(true);
+    try {
+      await api.requestLogin({ email, language });
+      setStatus(t('checkEmail.sentAgain'));
+    } catch {
+      setStatus(t('checkEmail.resendFailed'));
+    }
+    setTimeout(() => {
+      setWaiting(false);
+    }, RESEND_WAIT_MS);
+  };
+
   return (
     <Screen title={t('checkEmail.title')}>
       <p className="text-lg">
         {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
       </p>
+      <Button variant="secondary" disabled={waiting} onClick={() => void resend()}>
+        {t('checkEmail.resend')}
+      </Button>
+      <p role="status" className="text-sm text-ink-muted">
+        {status}
+      </p>
+      <button
+        type="button"
+        onClick={onStartAgain}
+        className="self-start font-medium text-accent underline"
+      >
+        {t('checkEmail.startAgain')}
+      </button>
     </Screen>
   );
 }
+
+/** How long "Send the link again" waits before it can be pressed again. */
+const RESEND_WAIT_MS = 30_000;
 
 /** A failure to show, as a message key so it follows the language switch. */
 function useSubmitError() {
@@ -106,9 +149,20 @@ export function SignUpPage() {
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} after="signup" />;
+  if (sentTo)
+    return (
+      <CheckEmail
+        email={sentTo}
+        after="signup"
+        onStartAgain={() => {
+          setSentTo(null);
+        }}
+      />
+    );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('signup.title')}
       footer={
         <>
@@ -143,6 +197,7 @@ export function SignUpPage() {
         </>
       }
     >
+      <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
@@ -243,9 +298,20 @@ export function LoginPage() {
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} after="login" />;
+  if (sentTo)
+    return (
+      <CheckEmail
+        email={sentTo}
+        after="login"
+        onStartAgain={() => {
+          setSentTo(null);
+        }}
+      />
+    );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('login.title')}
       footer={
         <>
