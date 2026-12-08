@@ -60,7 +60,7 @@ img,svg{max-width:100%}
 .wrap{max-width:1240px;margin:0 auto;padding:0 32px}
 :focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
 header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
-header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;height:72px}
+header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 .brand{display:inline-flex;flex:none}
 .brand img{display:block;height:34px;width:auto}
 nav.top{display:flex;align-items:center;gap:6px}
@@ -89,12 +89,12 @@ footer.bottom nav a:hover{text-decoration:underline}
 @media (max-width:720px){
   body{font-size:16.5px}
   .wrap{padding:0 20px}
-  header.top .wrap{height:64px}
-  .brand img{height:30px}
-  nav.top{gap:2px}
+  header.top .wrap{min-height:64px;column-gap:8px}
+  .brand img{height:28px}
+  nav.top{gap:2px;margin-left:auto}
   nav.top .hide-sm{display:none}
-  nav.top a{padding:10px;font-size:15px}
-  nav.top a.cta{padding:0 16px;margin-left:2px}
+  nav.top a{padding:10px 8px;font-size:14.5px}
+  nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
