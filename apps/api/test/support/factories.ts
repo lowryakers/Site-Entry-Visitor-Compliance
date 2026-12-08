@@ -39,6 +39,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   sessions: 'org_id',
   outbound_emails: 'org_id',
   org_logos: 'org_id',
+  org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
   documents: 'org_id',
@@ -311,6 +312,15 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         content_type: 'image/png',
         data: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
         sha256: hex64(),
+      })
+      .execute(),
+  org_branding: (tx, orgId) =>
+    tx
+      .insertInto('org_branding')
+      .values({
+        org_id: orgId,
+        brand_color: '#1A73E8',
+        welcome: JSON.stringify({ en: 'Welcome', es: 'Bienvenido' }),
       })
       .execute(),
   subscriptions: (tx, orgId) =>
