@@ -16,6 +16,10 @@ export interface LeadsSettings {
   signingSecret: string;
   /** Turns on the inbound reply webhook (LEADS_INBOUND_SECRET). Null: the route answers 404. */
   inboundSecret: string | null;
+  /** The one text after sign-up (LEADS_SMS_ENABLED). */
+  smsEnabled: boolean;
+  /** The SMS provider answers STOP and HELP itself (SMS_PROVIDER_HANDLES_KEYWORDS). */
+  providerHandlesKeywords: boolean;
 }
 
 export const randomSecret = (): string => randomBytes(32).toString('hex');
@@ -26,4 +30,6 @@ export const LEADS_OFF: LeadsSettings = {
   retentionDays: 365,
   signingSecret: randomSecret(),
   inboundSecret: null,
+  smsEnabled: false,
+  providerHandlesKeywords: false,
 };

@@ -4,10 +4,14 @@ import { channelOf, type EmailKey } from './rules.ts';
 import { firstNameOf, renderLeadEmail } from './copy.ts';
 import type { LeadEmailTransport } from './email-transport.ts';
 import type { LeadSender } from './scheduler.ts';
+import { renderSms } from './sms/copy.ts';
+import type { SmsProvider } from './sms/provider.ts';
 import { unsubscribeToken } from './unsubscribe.ts';
 
 export interface LeadSenderOptions {
   email: LeadEmailTransport;
+  /** The one text. Absent: a text is never sent. */
+  sms?: SmsProvider;
   /** The app's address (PUBLIC_URL): links in the copy point here. */
   publicUrl: string;
   signingSecret: string;
@@ -35,9 +39,17 @@ export function copyVarsFor(
 export function leadSender(options: LeadSenderOptions): LeadSender {
   return {
     async send(lead, key) {
-      if (channelOf(key) !== 'email') throw new Error(`no sender for ${key}`);
-      const vars = copyVarsFor(lead, options.publicUrl, options.signingSecret);
       const language = lead.language === 'es' ? 'es' : 'en';
+      if (channelOf(key) === 'sms') {
+        if (!options.sms || !lead.phone_e164) throw new Error('no text provider or number');
+        await options.sms.send({
+          to: lead.phone_e164,
+          body: renderSms(language, firstNameOf(lead.name), lead.company),
+          idempotencyKey: `${lead.id}:${key}`,
+        });
+        return { dryRun: options.sms.dryRun };
+      }
+      const vars = copyVarsFor(lead, options.publicUrl, options.signingSecret);
       const email = renderLeadEmail(key as EmailKey, language, vars);
       await options.email.send({ to: lead.email, ...email, unsubscribeUrl: vars.unsubscribe_url });
       return { dryRun: options.email.dryRun };

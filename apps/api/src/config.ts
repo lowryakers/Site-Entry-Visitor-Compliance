@@ -62,6 +62,15 @@ export const ServerConfig = z
     LEADS_SIGNING_SECRET: z.string().min(32).optional(),
     /** Turns on the inbound reply webhook. Unset: it answers 404. */
     LEADS_INBOUND_SECRET: z.string().min(24).optional(),
+    /** The one text after sign-up. */
+    LEADS_SMS_ENABLED: flag,
+    /** log (dry run: nothing sent) or twilio. */
+    SMS_PROVIDER: z.enum(['log', 'twilio']).default('log'),
+    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    TWILIO_MESSAGING_SERVICE_SID: z.string().min(1).optional(),
+    /** The provider answers STOP and HELP itself, so we do not answer twice. */
+    SMS_PROVIDER_HANDLES_KEYWORDS: flag,
   })
   .refine(
     (c) =>
@@ -109,6 +118,20 @@ export const ServerConfig = z
     {
       error: 'LEADS_EMAIL_PROVIDER=postmark needs POSTMARK_SERVER_TOKEN',
       path: ['LEADS_EMAIL_PROVIDER'],
+    },
+  )
+  .refine((c) => !c.LEADS_SMS_ENABLED || c.LEADS_ENABLED, {
+    error: 'LEADS_SMS_ENABLED=true needs LEADS_ENABLED=true',
+    path: ['LEADS_SMS_ENABLED'],
+  })
+  .refine(
+    (c) =>
+      !(c.LEADS_SMS_ENABLED || c.SMS_PROVIDER === 'twilio') ||
+      (c.TWILIO_ACCOUNT_SID && c.TWILIO_AUTH_TOKEN && c.TWILIO_MESSAGING_SERVICE_SID),
+    {
+      error:
+        'LEADS_SMS_ENABLED=true and SMS_PROVIDER=twilio need TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_MESSAGING_SERVICE_SID',
+      path: ['LEADS_SMS_ENABLED'],
     },
   );
 export type ServerConfig = z.infer<typeof ServerConfig>;

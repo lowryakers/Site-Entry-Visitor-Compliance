@@ -31,6 +31,8 @@ const ON: LeadsSettings = {
   retentionDays: 365,
   signingSecret: 'test-signing-secret',
   inboundSecret: null,
+  smsEnabled: false,
+  providerHandlesKeywords: false,
 };
 const quiet = { info: () => undefined, error: () => undefined };
 
@@ -104,9 +106,10 @@ describe('stopping', () => {
     async (why) => {
       const { lead } = await newLead();
       const sender = memorySender();
-      const deps: LeadJobDeps = { db, settings: ON, sender, log: quiet };
+      const only = { leadIds: [lead.id] };
+      const deps: LeadJobDeps = { db, settings: ON, sender, log: quiet, only };
       await refreshLeads(deps); // schedules V1-E2 for tomorrow
-      const claimed = (await claimDue(db, new Date())).filter((t) => t.lead_id === lead.id);
+      const claimed = await claimDue(db, new Date(), { only });
       expect(claimed.map((t) => t.key)).toEqual(['V1-E1']);
 
       await stopLead(db, lead.id, why, new Date());
@@ -131,7 +134,13 @@ describe('stopping', () => {
         })
         .execute(),
     );
-    const deps: LeadJobDeps = { db, settings: ON, sender: memorySender(), log: quiet };
+    const deps: LeadJobDeps = {
+      db,
+      settings: ON,
+      sender: memorySender(),
+      log: quiet,
+      only: { leadIds: [lead.id] },
+    };
     await refreshLeads(deps);
     const after = await db
       .selectFrom('growth.leads')
@@ -149,7 +158,14 @@ describe('sending', () => {
     const sender = memorySender();
     // 3:00 in Denver: the instant email goes, the next morning's waits.
     const night = new Date('2026-12-08T10:00:00Z');
-    const deps: LeadJobDeps = { db, settings: ON, sender, log: quiet, now: () => night };
+    const deps: LeadJobDeps = {
+      db,
+      settings: ON,
+      sender,
+      log: quiet,
+      now: () => night,
+      only: { leadIds: [lead.id] },
+    };
     await refreshLeads(deps);
     await db
       .updateTable('growth.touches')
@@ -192,16 +208,15 @@ describe('sending', () => {
     });
     const sender = memorySender();
     const noon = new Date();
-    const deps: LeadJobDeps = { db, settings: ON, sender, log: quiet, now: () => noon };
+    const only = { leadIds: [lead.id] };
+    const deps: LeadJobDeps = { db, settings: ON, sender, log: quiet, now: () => noon, only };
     await refreshLeads(deps);
     await db
       .updateTable('growth.touches')
       .set({ due_at: noon, next_attempt_at: null })
       .where('lead_id', '=', lead.id)
       .execute();
-    const [e2] = (await claimDue(db, noon)).filter(
-      (t) => t.lead_id === lead.id && t.key === 'V1-E2',
-    );
+    const [e2] = (await claimDue(db, noon, { only })).filter((t) => t.key === 'V1-E2');
     if (!e2) throw new Error('V1-E2 not claimed');
     await processTouch(deps, e2);
     expect((await touchesOf(lead.id))['V1-E2']).toBe('skipped');
@@ -214,7 +229,13 @@ describe('sending', () => {
     const failing = {
       send: () => Promise.reject(new Error('provider said 503')),
     };
-    const deps: LeadJobDeps = { db, settings: ON, sender: failing, log: quiet };
+    const deps: LeadJobDeps = {
+      db,
+      settings: ON,
+      sender: failing,
+      log: quiet,
+      only: { leadIds: [lead.id] },
+    };
     await sendDueTouches(deps);
     const e1 = await db
       .selectFrom('growth.touches')
@@ -232,7 +253,13 @@ describe('sending', () => {
 describe('retention', () => {
   it('deletes a lead’s personal data after the period, and keeps the events record', async () => {
     const { lead } = await newLead(new Date(Date.now() - 400 * 86_400_000));
-    const deps: LeadJobDeps = { db, settings: ON, sender: memorySender(), log: quiet };
+    const deps: LeadJobDeps = {
+      db,
+      settings: ON,
+      sender: memorySender(),
+      log: quiet,
+      only: { leadIds: [lead.id] },
+    };
     const r = await refreshLeads(deps);
     expect(r.purged).toBeGreaterThanOrEqual(1);
     expect(
@@ -248,7 +275,8 @@ describe('retention', () => {
 describe('the 60-second promise', () => {
   it('sends the instant email within seconds of sign-up, not at the next tick', async () => {
     const sender = memorySender();
-    const jobs = startLeadJobs({ db, settings: ON, sender, log: quiet });
+    const email = `fast-${randomUUID().slice(0, 8)}@example.com`;
+    const jobs = startLeadJobs({ db, settings: ON, sender, log: quiet, only: { emails: [email] } });
     let app: FastifyInstance | undefined;
     try {
       app = await buildServer({
@@ -258,7 +286,6 @@ describe('the 60-second promise', () => {
         leads: ON,
         onLeadQueued: jobs.kick,
       });
-      const email = `fast-${randomUUID().slice(0, 8)}@example.com`;
       const started = Date.now();
       const res = await app.inject({
         method: 'POST',

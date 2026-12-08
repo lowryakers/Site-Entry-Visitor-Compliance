@@ -119,6 +119,21 @@ export async function captureLead(
       .insertInto('growth.touches')
       .values({ lead_id: created.id, key: 'V1-E1', channel: 'email', due_at: now })
       .execute();
+    // The one text: only with the flag on, a number, the ticked box, and a
+    // number that has not said STOP before.
+    if (settings.smsEnabled && lead.contact) {
+      const stopped = await tx
+        .selectFrom('growth.suppressions')
+        .select('hash')
+        .where('kind', '=', 'phone')
+        .where('hash', '=', suppressionHash(lead.contact.phone))
+        .executeTakeFirst();
+      if (!stopped)
+        await tx
+          .insertInto('growth.touches')
+          .values({ lead_id: created.id, key: 'V1-SMS1', channel: 'sms', due_at: now })
+          .execute();
+    }
     return 'captured';
   });
 }

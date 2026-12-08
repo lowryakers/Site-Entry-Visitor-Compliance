@@ -13,6 +13,7 @@ import {
 } from './leads/email-transport.ts';
 import { leadSender } from './leads/senders.ts';
 import { randomSecret, type LeadsSettings } from './leads/settings.ts';
+import { logSmsProvider, twilioSmsProvider } from './leads/sms/provider.ts';
 import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
@@ -43,7 +44,21 @@ const leads: LeadsSettings = {
   retentionDays: config.LEADS_RETENTION_DAYS,
   signingSecret: config.LEADS_SIGNING_SECRET ?? randomSecret(),
   inboundSecret: config.LEADS_INBOUND_SECRET ?? null,
+  smsEnabled: config.LEADS_SMS_ENABLED,
+  providerHandlesKeywords: config.SMS_PROVIDER_HANDLES_KEYWORDS,
 };
+// The one text: dry run unless SMS_PROVIDER=twilio with its values.
+const leadsSms =
+  config.SMS_PROVIDER === 'twilio' &&
+  config.TWILIO_ACCOUNT_SID &&
+  config.TWILIO_AUTH_TOKEN &&
+  config.TWILIO_MESSAGING_SERVICE_SID
+    ? twilioSmsProvider({
+        accountSid: config.TWILIO_ACCOUNT_SID,
+        authToken: config.TWILIO_AUTH_TOKEN,
+        messagingServiceSid: config.TWILIO_MESSAGING_SERVICE_SID,
+      })
+    : null;
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -52,6 +67,7 @@ const app = await buildServer({
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
   billing,
   leads,
+  ...(leadsSms ? { leadsSms } : {}),
   onLeadQueued: () => {
     sendLeadTouch.now();
   },
@@ -101,6 +117,7 @@ const jobs: Jobs = startJobs(db, transport, app.log, {
     settings: leads,
     sender: leadSender({
       email: leadEmail,
+      sms: leadsSms ?? logSmsProvider(app.log),
       publicUrl: config.PUBLIC_URL,
       signingSecret: leads.signingSecret,
     }),

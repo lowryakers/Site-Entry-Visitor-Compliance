@@ -30,6 +30,8 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /leads/unsubscribe/:token',
     // A reply to a follow-up, forwarded by the mail host; 404 unless switched on.
     'POST /api/leads/email/inbound/:secret',
+    // Texts back from leads, from the SMS provider; refused (403) unless signed.
+    'POST /api/leads/sms/inbound',
     'POST /api/auth/consume',
     'POST /api/auth/login',
     'POST /api/billing/webhook',
@@ -96,6 +98,8 @@ describe('the server', () => {
     'POST /leads/unsubscribe/:token',
     // Lead replies, forwarded by the mail host; the secret in the path is the proof.
     'POST /api/leads/email/inbound/:secret',
+    // Texts back from leads; the SMS provider's signature is the proof.
+    'POST /api/leads/sms/inbound',
   ];
 
   it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {

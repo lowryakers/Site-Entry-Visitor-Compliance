@@ -27,6 +27,7 @@ import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
+import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -67,6 +68,8 @@ export interface ServerDeps {
   leads?: LeadsSettings;
   /** Called after a sign-up has scheduled a lead's first email, so it goes at once. */
   onLeadQueued?: () => void;
+  /** The SMS provider, for inbound texts. Absent: the dry-run one, which accepts none. */
+  leadsSms?: SmsProvider;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -133,7 +136,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
     ),
   );
-  await app.register(leadsRoutes(deps.db, deps.leads ?? LEADS_OFF, publicUrl));
+  await app.register(
+    leadsRoutes(
+      deps.db,
+      deps.leads ?? LEADS_OFF,
+      publicUrl,
+      deps.leadsSms ?? logSmsProvider(app.log),
+    ),
+  );
   await app.register(staffRoutes(deps.db, publicUrl));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));

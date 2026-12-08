@@ -7,6 +7,8 @@ import { notFound } from '../http/http-error.ts';
 import { escapeHtml, layout } from '../site/pages.ts';
 import type { LeadsSettings } from './settings.ts';
 import { InboundEmail, receiveReply, secretMatches } from './inbound-email.ts';
+import { receiveSms } from './sms/inbound.ts';
+import type { SmsProvider } from './sms/provider.ts';
 import { unsubscribe, verifyUnsubscribeToken } from './unsubscribe.ts';
 
 const TokenParams = z.object({ token: z.string().max(120) });
@@ -33,10 +35,16 @@ function unsubscribePage(appUrl: string, action: string | null, done: boolean): 
 }
 
 export const leadsRoutes =
-  (db: Database, settings: LeadsSettings, publicUrl: string): FastifyPluginCallbackZod =>
+  (
+    db: Database,
+    settings: LeadsSettings,
+    publicUrl: string,
+    sms: SmsProvider,
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
-    // One-click unsubscribe (RFC 8058) posts a form body; nothing in it is used.
+    // One-click unsubscribe (RFC 8058) posts a form body, nothing in it used;
+    // the SMS provider posts one too, read as parameters.
     app.addContentTypeParser(
       'application/x-www-form-urlencoded',
       { parseAs: 'string', bodyLimit: 4096 },
@@ -118,6 +126,42 @@ export const leadsRoutes =
         const outcome = await receiveReply(db, request.body, new Date());
         request.log.info({ outcome }, 'lead reply received');
         return { received: true as const };
+      },
+    );
+    // Texts back to Lowry's number, from the SMS provider. Its signature is
+    // its proof: unsigned requests are refused with 403.
+    app.post(
+      '/api/leads/sms/inbound',
+      {
+        config: {
+          access: 'public',
+          file: true,
+          signedWebhook: true,
+          rateLimit: { max: 120, timeWindow: '1 minute' },
+        },
+      },
+      async (request, reply) => {
+        const params = Object.fromEntries(
+          new URLSearchParams(typeof request.body === 'string' ? request.body : ''),
+        );
+        const message = sms.verifyInbound({
+          url: `${appUrl}${request.url}`,
+          headers: request.headers,
+          params,
+        });
+        if (!message) return reply.code(403).type('text/plain').send('Signature does not match');
+        const outcome = await receiveSms(db, message, new Date(), {
+          providerHandlesKeywords: settings.providerHandlesKeywords,
+        });
+        request.log.info({ outcome: outcome.kind }, 'lead text received');
+        const answer = outcome.kind === 'help' && outcome.reply ? outcome.reply : null;
+        return reply
+          .type('text/xml')
+          .send(
+            answer
+              ? `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeHtml(answer)}</Message></Response>`
+              : '<?xml version="1.0" encoding="UTF-8"?><Response/>',
+          );
       },
     );
     done();

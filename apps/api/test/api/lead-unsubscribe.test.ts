@@ -17,6 +17,8 @@ const ON: LeadsSettings = {
   retentionDays: 365,
   signingSecret: 'test-signing-secret',
   inboundSecret: null,
+  smsEnabled: false,
+  providerHandlesKeywords: false,
 };
 
 let db: Database;
@@ -75,7 +77,7 @@ describe('the unsubscribe page', () => {
 describe('unsubscribing', () => {
   it('by one-click, from a mail app on another origin: stops every follow-up, claimed ones too', async () => {
     const { url, row, email } = await lead();
-    await claimDue(db, new Date()); // V1-E1 is claimed by a sender, mid-send
+    await claimDue(db, new Date(), { only: { leadIds: [row.id] } }); // mid-send
     const res = await app.inject({
       method: 'POST',
       url,

@@ -30,9 +30,31 @@ export interface LeadJobDeps {
   settings: LeadsSettings;
   sender: LeadSender;
   log: { info: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
-  smsEnabled?: boolean;
+
   now?: () => Date;
+  /**
+   * Work only on these leads (by id or address). For tests that share one
+   * database, and for previews; the running job leaves it unset.
+   */
+  only?: LeadScope;
 }
+
+export interface LeadScope {
+  leadIds?: readonly string[];
+  emails?: readonly string[];
+}
+
+/** The SQL condition for a scope over a lead id column; true when unscoped. */
+const inScope = (
+  scope: LeadScope | undefined,
+  column: 'growth.leads.id' | 'growth.touches.lead_id',
+) => {
+  if (!scope) return sql<boolean>`true`;
+  const ids = [...(scope.leadIds ?? [])];
+  const emails = [...(scope.emails ?? [])];
+  const ref = sql.ref(column);
+  return sql<boolean>`(${ref} = ANY(${ids}::uuid[]) OR ${ref} IN (SELECT id FROM growth.leads WHERE email = ANY(${emails}::text[])))`;
+};
 
 type StopReason = 'replied' | 'paid' | 'unsubscribed' | 'bounced' | 'complaint' | 'manual';
 
@@ -179,12 +201,14 @@ export async function refreshLeads(
   const purged = await db
     .deleteFrom('growth.leads')
     .where('created_at', '<', new Date(now.getTime() - settings.retentionDays * DAY_MS))
+    .where(inScope(deps.only, 'growth.leads.id'))
     .executeTakeFirst();
 
   const leads = await db
     .selectFrom('growth.leads')
     .selectAll()
     .where('status', '=', 'active')
+    .where(inScope(deps.only, 'growth.leads.id'))
     .execute();
   const signals = await loadSignals(db, [...new Set(leads.map((l) => l.org_id))]);
   let paid = 0;
@@ -226,12 +250,18 @@ export async function refreshLeads(
 }
 
 /** Claims due touches; several instances never claim the same one. */
-export async function claimDue(db: Database, now: Date, limit = 20): Promise<TouchRow[]> {
+export async function claimDue(
+  db: Database,
+  now: Date,
+  options: { limit?: number; only?: LeadScope } = {},
+): Promise<TouchRow[]> {
+  const limit = options.limit ?? 20;
   await db
     .updateTable('growth.touches')
     .set({ status: 'pending' })
     .where('status', '=', 'claimed')
     .where('claimed_at', '<', new Date(now.getTime() - CLAIM_TIMEOUT_MS))
+    .where(inScope(options.only, 'growth.touches.lead_id'))
     .execute();
   const { rows } = await sql<TouchRow>`
     UPDATE growth.touches t
@@ -239,6 +269,7 @@ export async function claimDue(db: Database, now: Date, limit = 20): Promise<Tou
      WHERE t.id IN (
        SELECT id FROM growth.touches
         WHERE status = 'pending' AND coalesce(next_attempt_at, due_at) <= ${now}
+          AND ${inScope(options.only, 'growth.touches.lead_id')}
         ORDER BY due_at
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED)
@@ -268,7 +299,7 @@ export async function processTouch(deps: LeadJobDeps, touch: TouchRow): Promise<
 
   const signals = (await loadSignals(db, [lead.org_id])).get(lead.org_id) ?? NO_SIGNALS;
   const decision = shouldSend(await factsOf(db, lead), { key, dueAt: touch.due_at }, signals, now, {
-    smsEnabled: deps.smsEnabled ?? false,
+    smsEnabled: deps.settings.smsEnabled,
   });
   const finish = (set: Partial<Omit<TouchRow, 'id'>>) =>
     db
@@ -332,7 +363,7 @@ export async function processTouch(deps: LeadJobDeps, touch: TouchRow): Promise<
 
 export async function sendDueTouches(deps: LeadJobDeps): Promise<number> {
   const now = (deps.now ?? (() => new Date()))();
-  const claimed = await claimDue(deps.db, now);
+  const claimed = await claimDue(deps.db, now, deps.only ? { only: deps.only } : {});
   for (const touch of claimed) await processTouch(deps, touch);
   return claimed.length;
 }

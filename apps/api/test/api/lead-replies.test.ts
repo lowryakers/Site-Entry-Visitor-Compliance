@@ -18,6 +18,8 @@ const ON: LeadsSettings = {
   retentionDays: 365,
   signingSecret: 'test-signing-secret',
   inboundSecret: SECRET,
+  smsEnabled: false,
+  providerHandlesKeywords: false,
 };
 
 let db: Database;
