@@ -4,7 +4,7 @@
 import type { EntryAgreement, EntryConfig, EntryVisitorType, LocalizedText } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -36,7 +36,9 @@ type Step =
   | { name: 'about' }
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
-  | { name: 'blocked'; message: LocalizedText };
+  | { name: 'blocked'; message: LocalizedText }
+  /** Kiosk only: the confirmation before the tablet resets for the next person. */
+  | { name: 'done'; firstName: string; hostName: string | null };
 
 const EMPTY_PERSON: Person = {
   firstName: '',
@@ -53,9 +55,11 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export function EntryPage({ entryToken }: { entryToken: string }) {
   const { t } = useI18n();
   const [config, setConfig] = useState<EntryConfig | null>(null);
-  const [loadError, setLoadError] = useState<'not_found' | 'failed' | null>(null);
+  const [loadError, setLoadError] = useState<'not_found' | 'inactive' | 'failed' | null>(null);
   const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
   const [attempt, setAttempt] = useState(0);
+  // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -64,8 +68,16 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
         if (current) setConfig(c);
       },
       (e: unknown) => {
-        if (current)
-          setLoadError(e instanceof ApiError && e.code === 'not_found' ? 'not_found' : 'failed');
+        if (!current) return;
+        // Only a real network failure is worth "Try again"; a site whose
+        // subscription has not started will not change by retrying.
+        setLoadError(
+          e instanceof ApiError && e.code === 'not_found'
+            ? 'not_found'
+            : e instanceof ApiError && e.code === 'site_inactive'
+              ? 'inactive'
+              : 'failed',
+        );
       },
     );
     return () => {
@@ -85,6 +97,9 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
       </Screen>
     );
   }
+  if (loadError === 'inactive') {
+    return <Screen title={t('entry.inactive')} />;
+  }
   if (loadError === 'failed') {
     return (
       <Screen
@@ -96,7 +111,8 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   if (!config) {
     return <Screen title={t('common.loading')} />;
   }
-  if (existingPass) {
+  // A shared tablet never shows anyone's pass: the next person must not reach it.
+  if (existingPass && !config.site.kiosk) {
     return (
       <AlreadySignedIn
         config={config}
@@ -108,7 +124,17 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
       />
     );
   }
-  return <SignInFlow config={config} entryToken={entryToken} onConfigChanged={setConfig} />;
+  return (
+    <SignInFlow
+      key={round}
+      config={config}
+      entryToken={entryToken}
+      onConfigChanged={setConfig}
+      onReset={() => {
+        setRound((n) => n + 1);
+      }}
+    />
+  );
 }
 
 type SiteLogo = { src: string; alt: string } | undefined;
@@ -158,10 +184,13 @@ function SignInFlow({
   config,
   entryToken,
   onConfigChanged,
+  onReset,
 }: {
   config: EntryConfig;
   entryToken: string;
   onConfigChanged: (config: EntryConfig) => void;
+  /** Kiosk: back to the welcome step with everything cleared. */
+  onReset: () => void;
 }) {
   const { t, language } = useI18n();
   const [, navigate] = useLocation();
@@ -184,6 +213,15 @@ function SignInFlow({
   const eyebrow = siteLabel(config.site);
   const logo = siteLogo(config);
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
+  // Steps: the type (when there is a choice), details, each document, each
+  // agreement. Shown only when there is more than one.
+  const typeSteps = onlyType ? 0 : 1;
+  const totalFor = (vt: EntryVisitorType) =>
+    typeSteps + 1 + vt.documents.length + vt.agreements.length;
+  const progress = (n: number) => {
+    const total = type ? totalFor(type) : 0;
+    return total > 1 ? t('step.of', { n, total }) : undefined;
+  };
 
   /** After the details and any documents: the first agreement, or straight to signing in. */
   const toAgreements = (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
@@ -235,10 +273,18 @@ function SignInFlow({
         setStep({ name: 'blocked', message: result.message });
         return;
       }
-      if (!config.site.kiosk) {
-        rememberedPerson.set(person);
-        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+      if (config.site.kiosk) {
+        // A shared tablet keeps nothing: no pass, no details, no documents. The
+        // visit is closed by staff from On site, or automatically.
+        setStep({
+          name: 'done',
+          firstName: person.firstName.trim(),
+          hostName: person.hostId ? result.pass.hostName : null,
+        });
+        return;
       }
+      rememberedPerson.set(person);
+      for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -262,9 +308,29 @@ function SignInFlow({
     }
   }
 
+  if (step.name === 'done') {
+    return <KioskDone eyebrow={eyebrow} logo={logo} step={step} onDone={onReset} />;
+  }
+
   if (step.name === 'blocked') {
     return (
-      <Screen eyebrow={eyebrow} logo={logo} title={t('blocked.title')}>
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('blocked.title')}
+        footer={
+          // A mistaken tap is easy on a phone: back to the details, answers kept.
+          // The site's rule still applies when they continue.
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setStep({ name: 'about' });
+            }}
+          >
+            {t('blocked.back')}
+          </Button>
+        }
+      >
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
@@ -277,6 +343,12 @@ function SignInFlow({
       <TypeStep
         eyebrow={eyebrow}
         logo={logo}
+        progress={(() => {
+          // Before a type is chosen the total is known only if every type agrees.
+          const totals = new Set(config.visitorTypes.map(totalFor));
+          const [total = 1] = totals;
+          return totals.size === 1 ? t('step.of', { n: 1, total }) : t('step.first');
+        })()}
         config={config}
         selected={typeId}
         onChoose={(id) => {
@@ -295,6 +367,7 @@ function SignInFlow({
       <AboutStep
         eyebrow={eyebrow}
         logo={logo}
+        progress={progress(typeSteps + 1)}
         type={type}
         person={person}
         onPersonChange={setPerson}
@@ -333,6 +406,7 @@ function SignInFlow({
         key={kind}
         eyebrow={eyebrow}
         logo={logo}
+        progress={progress(typeSteps + 2 + step.index)}
         kind={kind}
         entryToken={entryToken}
         remember={!config.site.kiosk}
@@ -360,9 +434,8 @@ function SignInFlow({
       key={agreement.revisionId}
       eyebrow={eyebrow}
       logo={logo}
+      progress={progress(typeSteps + 2 + type.documents.length + step.index)}
       agreement={agreement}
-      index={step.index}
-      total={type.agreements.length}
       // The name just given is the name to sign with; the visitor can change it.
       initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
@@ -389,22 +462,59 @@ function SignInFlow({
   );
 }
 
+/** How long the kiosk confirmation stays before the tablet resets on its own. */
+const KIOSK_RESET_MS = 10_000;
+
+function KioskDone({
+  eyebrow,
+  logo,
+  step,
+  onDone,
+}: {
+  eyebrow: string;
+  logo: SiteLogo;
+  step: { firstName: string; hostName: string | null };
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  useEffect(() => {
+    const timer = setTimeout(onDone, KIOSK_RESET_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [onDone]);
+  return (
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      title={t('kiosk.done.title', { name: step.firstName })}
+      footer={<Button onClick={onDone}>{t('kiosk.done.button')}</Button>}
+    >
+      {step.hostName && (
+        <p className="text-lg">{t('kiosk.done.hostTold', { host: step.hostName })}</p>
+      )}
+    </Screen>
+  );
+}
+
 function TypeStep({
   eyebrow,
   logo,
+  progress,
   config,
   selected,
   onChoose,
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string;
   config: EntryConfig;
   selected: string | undefined;
   onChoose: (id: string) => void;
 }) {
   const { t, language } = useI18n();
   return (
-    <Screen eyebrow={eyebrow} logo={logo} title={t('entry.chooseType')}>
+    <Screen eyebrow={eyebrow} logo={logo} progress={progress} title={t('entry.chooseType')}>
       <div className="flex flex-col gap-3">
         {config.visitorTypes.map((vt) => (
           <button
@@ -428,6 +538,7 @@ function TypeStep({
 function AboutStep({
   eyebrow,
   logo,
+  progress,
   type,
   person,
   onPersonChange,
@@ -443,6 +554,7 @@ function AboutStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
   type: EntryVisitorType;
   person: Person;
@@ -458,6 +570,10 @@ function AboutStep({
 }) {
   const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
+  // Optional details fold away, unless something is already in them.
+  const [moreOpen, setMoreOpen] = useState(
+    () => !!(person.company.trim() || person.email.trim() || person.phone.trim()),
+  );
   const setPerson = (field: keyof Person) => (value: string) => {
     onPersonChange({ ...person, [field]: value });
   };
@@ -485,6 +601,8 @@ function AboutStep({
       asked.some((q) => unanswered(q.key, q.required))
     ) {
       setShowErrors(true);
+      // A mistake in a folded field must be seen.
+      if (errors.email) setMoreOpen(true);
       return;
     }
     onNext();
@@ -494,6 +612,7 @@ function AboutStep({
     <Screen
       eyebrow={eyebrow}
       logo={logo}
+      progress={progress}
       title={t('details.title')}
       footer={
         <>
@@ -510,13 +629,10 @@ function AboutStep({
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
       {rememberedName && (
-        <button
-          type="button"
-          onClick={onForget}
-          className="self-start text-sm font-medium text-accent"
-        >
+        // Plain to see on a shared phone: the next person starts over in one tap.
+        <Button variant="secondary" onClick={onForget}>
           {t('details.notYou', { name: rememberedName })}
-        </button>
+        </Button>
       )}
       <form id="about" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
@@ -585,14 +701,6 @@ function AboutStep({
           }
         })}
         {/* Required first: name, then the site's questions. Optional details last. */}
-        <TextField
-          label={t('details.company')}
-          value={person.company}
-          onChange={setPerson('company')}
-          autoComplete="organization"
-          maxLength={160}
-          optional
-        />
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
@@ -624,26 +732,50 @@ function AboutStep({
             optional
           />
         )}
-        <TextField
-          label={t('details.email')}
-          type="email"
-          value={person.email}
-          onChange={setPerson('email')}
-          autoComplete="email"
-          maxLength={254}
-          optional
-          hint={t('details.emailHint')}
-          error={shown(errors.email)}
-        />
-        <TextField
-          label={t('details.phone')}
-          type="tel"
-          value={person.phone}
-          onChange={setPerson('phone')}
-          autoComplete="tel"
-          maxLength={40}
-          optional
-        />
+        <details
+          open={moreOpen}
+          onToggle={(e) => {
+            setMoreOpen(e.currentTarget.open);
+          }}
+          className="group"
+        >
+          <summary className="flex min-h-(--spacing-touch) cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2 font-medium text-accent">
+            <span aria-hidden className="transition-transform group-open:rotate-90">
+              ›
+            </span>
+            {t('details.more')}
+          </summary>
+          <div className="flex flex-col gap-4 pt-2">
+            <TextField
+              label={t('details.company')}
+              value={person.company}
+              onChange={setPerson('company')}
+              autoComplete="organization"
+              maxLength={160}
+              optional
+            />
+            <TextField
+              label={t('details.email')}
+              type="email"
+              value={person.email}
+              onChange={setPerson('email')}
+              autoComplete="email"
+              maxLength={254}
+              optional
+              hint={t('details.emailHint')}
+              error={shown(errors.email)}
+            />
+            <TextField
+              label={t('details.phone')}
+              type="tel"
+              value={person.phone}
+              onChange={setPerson('phone')}
+              autoComplete="tel"
+              maxLength={40}
+              optional
+            />
+          </div>
+        </details>
       </form>
     </Screen>
   );
@@ -652,9 +784,8 @@ function AboutStep({
 function AgreementStep({
   eyebrow,
   logo,
+  progress,
   agreement,
-  index,
-  total,
   initial,
   submitting,
   notice,
@@ -663,9 +794,8 @@ function AgreementStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string | undefined;
   agreement: EntryAgreement;
-  index: number;
-  total: number;
   initial: Signature;
   submitting: boolean;
   notice: string | null;
@@ -678,6 +808,25 @@ function AgreementStep({
   // An agreement with no Spanish wording is shown, and signed, in English.
   const shownIn = language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
   const hasStroke = /L/.test(signature.drawing);
+  // Wording taller than its box says so, until the visitor reaches the end.
+  // Signing never waits for scrolling.
+  const box = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => {
+      setMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const resized = new ResizeObserver(check);
+    resized.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      resized.disconnect();
+    };
+  }, []);
   const errors = {
     name: signature.signedName.trim() ? undefined : t('agreement.nameRequired'),
     drawing: signature.typedOnly || hasStroke ? undefined : t('agreement.drawingRequired'),
@@ -694,8 +843,9 @@ function AgreementStep({
 
   return (
     <Screen
-      eyebrow={t('agreement.progress', { n: index + 1, total })}
+      eyebrow={eyebrow}
       logo={logo}
+      progress={progress}
       title={localize(agreement.title, shownIn)}
       footer={
         <>
@@ -708,14 +858,27 @@ function AgreementStep({
         </>
       }
     >
-      <p className="sr-only">{eyebrow}</p>
       {notice && <Notice tone="warning">{notice}</Notice>}
-      <div
-        lang={shownIn}
-        className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
-        tabIndex={0}
-      >
-        {localize(agreement.body, shownIn)}
+      <div className="flex flex-col gap-1">
+        <div className="relative">
+          <div
+            ref={box}
+            lang={shownIn}
+            className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
+            tabIndex={0}
+          >
+            {localize(agreement.body, shownIn)}
+          </div>
+          {moreBelow && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-px bottom-px h-12 rounded-b-(--radius-control) bg-linear-to-t from-surface to-transparent"
+            />
+          )}
+        </div>
+        {moreBelow && (
+          <p className="text-sm font-medium text-ink-muted">↓ {t('agreement.scrollHint')}</p>
+        )}
       </div>
       <form id="agreement" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField

@@ -85,6 +85,8 @@ export type VisitDetail = z.infer<typeof VisitDetail>;
 export const EntryPointInfo = z.object({
   id: z.uuid(),
   label: z.string(),
+  /** A printed QR poster, or a tablet at the door that resets after every visitor. */
+  kind: z.enum(['qr', 'kiosk']),
   locationName: z.string(),
   /** The QR code's link, or null for an entry point created before links were kept. */
   url: z.string().nullable(),

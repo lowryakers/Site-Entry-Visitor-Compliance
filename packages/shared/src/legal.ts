@@ -19,4 +19,5 @@ export const COMPANY = {
   legalName: 'Clinker Software LLC',
   place: 'Vineyard, Utah',
   email: 'hello@entrisa.com',
+  website: 'https://entrisa.com',
 } as const;

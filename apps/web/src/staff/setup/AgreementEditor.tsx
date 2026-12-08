@@ -132,13 +132,17 @@ function AgreementForm({
           </Button>
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             <p className="text-sm text-ink-muted">{t('agreement.retireHint')}</p>
-            <Button
-              variant={existing.retired ? 'secondary' : 'danger'}
+            {/* Quieter than Publish: retiring is undone with Restore, so no confirm. */}
+            <button
+              type="button"
               onClick={() => void setRetired(!existing.retired)}
               disabled={busy}
+              className={`min-h-(--spacing-touch) self-start rounded-(--radius-control) border px-4 text-sm font-semibold hover:bg-surface disabled:opacity-60 ${
+                existing.retired ? 'border-line text-ink' : 'border-danger/60 text-danger'
+              }`}
             >
               {existing.retired ? t('agreement.restore') : t('agreement.retire')}
-            </Button>
+            </button>
           </div>
         </>
       ) : (
