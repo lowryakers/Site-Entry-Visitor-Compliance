@@ -55,7 +55,7 @@ const CSS_HERO = `
 .hero{padding:40px 0 96px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center}
 .hero-copy{min-width:0}
-.hero h1{font-size:clamp(44px,5.6vw,80px);margin:0 0 26px}
+.hero h1{font-size:clamp(44px,5.6vw,76px);margin:0 0 26px}
 .hero h1 .beat,.hero h1 .b2,.hero h1 .b3{display:block}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}

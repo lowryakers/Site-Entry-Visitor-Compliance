@@ -91,6 +91,69 @@ describe('the front page', () => {
   });
 });
 
+describe('the front page story', () => {
+  it('has one h1, the headline, and every section a link or a test points to', async () => {
+    const html = (await get('/')).body;
+    const h1s = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) =>
+      (m[1] ?? '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    expect(h1s).toEqual(['Every visitor. Screened, signed, accounted for.']);
+    for (const id of ['problem-h', 'guide-h', 'what', 'who', 'audit', 'pricing', 'faq'])
+      expect(html, id).toContain(`id="${id}"`);
+    for (const id of ['refunds', 'data', 'contact']) expect(html, id).toContain(`id="${id}"`);
+    // Every in-page link lands somewhere.
+    for (const [, id] of html.matchAll(/href="(?:\/)?#([\w-]+)"/g))
+      expect(html, `#${id ?? ''}`).toContain(`id="${id ?? ''}"`);
+  });
+
+  it('labels every illustration as sample data', async () => {
+    const html = (await get('/')).body;
+    const pictures = [...html.matchAll(/role="img"(?: [\w-]+="[^"]*")*/g)].map((m) => m[0]);
+    expect(pictures.length).toBeGreaterThanOrEqual(3);
+    for (const p of pictures) expect(p).toMatch(/aria-label="Illustration, with sample data: /);
+    expect(html).toContain('Illustration with sample data');
+  });
+});
+
+describe('every public page', () => {
+  const PAGES = ['/', '/terms', '/privacy', '/dpa'];
+
+  it('loads nothing from another address: no third-party fonts, scripts or images', async () => {
+    for (const url of PAGES) {
+      const html = (await get(url)).body;
+      const refs = [
+        ...[...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1] ?? ''),
+        ...[...html.matchAll(/url\(['"]?([^'")]+)/g)].map((m) => m[1] ?? ''),
+      ];
+      expect(refs.length).toBeGreaterThan(0);
+      for (const ref of refs)
+        expect(ref, `${url}: ${ref}`).toMatch(
+          new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
+        );
+    }
+  });
+
+  it('shares the header, the font and the footer: the legal pages look like the front page', async () => {
+    const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
+    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    const home = (await get('/')).body;
+    expect(footer(home)).toBeDefined();
+    for (const url of PAGES.slice(1)) {
+      const html = (await get(url)).body;
+      expect(header(html), url).toBe(header(home));
+      expect(footer(html), url).toBe(footer(home));
+      expect(html).toContain(
+        '<link rel="preload" href="/brand/fonts/fraunces-display-normal.woff2" as="font" type="font/woff2" crossorigin>',
+      );
+      // The front page's own rules stay off the legal pages.
+      expect(html).not.toContain('.hero{');
+    }
+  });
+});
+
 describe('the legal documents', () => {
   it.each(LEGAL_DOCUMENTS)('%s has a file for its current version, marked as a draft', (doc) => {
     expect(legalSource(doc, LEGAL_VERSIONS[doc])).toContain(

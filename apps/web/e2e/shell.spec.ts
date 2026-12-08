@@ -16,6 +16,38 @@ test('the public pages open cleanly, accessibly and without sideways scrolling',
   expect(errors).toEqual([]);
 });
 
+test('the public pages read on a phone: accessible, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/', '/terms', '/privacy', '/dpa']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      if (width === 390) await expectAccessible(page);
+      await expectNoHorizontalScroll(page);
+    }
+  }
+});
+
+test('the front page shows its illustrations as pictures of sample data, nothing more', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // Every drawing is decorative: hidden itself, or inside one labelled picture.
+  const loose = await page.evaluate(() =>
+    [...document.querySelectorAll('main svg, main img')]
+      .filter((el) => !el.closest('[aria-hidden="true"], [role="img"]'))
+      .map((el) => el.outerHTML.slice(0, 80)),
+  );
+  expect(loose).toEqual([]);
+  for (const picture of await page.getByRole('img').all()) {
+    const label = await picture.getAttribute('aria-label');
+    if (label !== null) expect(label).toMatch(/^Illustration, with sample data: /);
+  }
+  await expect(page.getByText('Illustration with sample data')).toBeVisible();
+});
+
 test('the front page leads a site owner to a free trial, and shows the price and refund terms', async ({
   page,
 }) => {
