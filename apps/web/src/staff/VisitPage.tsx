@@ -111,13 +111,15 @@ export function VisitPage({ visitId }: { visitId: string }) {
               <div key={a.key}>
                 <dt className="text-sm text-ink-muted">{localize(a.label, language)}</dt>
                 <dd>
-                  {a.answerLabel
-                    ? localize(a.answerLabel, language)
-                    : a.answer === 'yes'
-                      ? t('questions.yes')
-                      : a.answer === 'no'
-                        ? t('questions.no')
-                        : (a.answer ?? t('visit.noAnswer'))}
+                  {a.screening
+                    ? t('visit.screeningPassed')
+                    : a.answerLabel
+                      ? localize(a.answerLabel, language)
+                      : a.answer === 'yes'
+                        ? t('questions.yes')
+                        : a.answer === 'no'
+                          ? t('questions.no')
+                          : (a.answer ?? t('visit.noAnswer'))}
                 </dd>
               </div>
             ))}

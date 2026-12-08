@@ -193,6 +193,24 @@ describe('the webhook', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('starts the 30-day export window when the subscription ends, and closes it if it comes back', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await webhook(orgId, 'active');
+    expect((await state(site)).deletesOn).toBeNull();
+    await webhook(orgId, 'canceled');
+    const first = (await state(site)).deletesOn;
+    expect(first).not.toBeNull();
+    const days = (Date.parse(first ?? '') - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29);
+    expect(days).toBeLessThan(31);
+    // A later "still canceled" event does not restart the window.
+    await webhook(orgId, 'canceled');
+    expect((await state(site)).deletesOn).toBe(first);
+    await webhook(orgId, 'active');
+    expect((await state(site)).deletesOn).toBeNull();
+  });
+
   it('applies a redelivered event once', async () => {
     const site = await signUpAndSignIn(app);
     const orgId = await orgOf(site);

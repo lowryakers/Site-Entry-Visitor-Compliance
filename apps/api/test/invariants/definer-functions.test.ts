@@ -13,8 +13,11 @@ import { createOrg, ownerClient, runtimeDatabase } from '../support/db.ts';
 const REVIEWED = [
   'app.claim_outbound_emails(p_limit integer)',
   'app.close_stale_visits()',
+  'app.delete_ended_organizations()',
+  'app.delete_organization(p_org uuid)',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
+  'app.purge_expired_records()',
   'app.queue_document_reminders(p_days integer)',
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',

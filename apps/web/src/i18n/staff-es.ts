@@ -104,6 +104,13 @@ export const staffEs: StaffMessages = {
   'rollCall.history': 'Pases de lista anteriores',
   'rollCall.historyItem': '{date} · {n} de {total} · iniciado por {name}',
   'rollCall.back': 'Volver a quién está en el sitio',
+  'visit.screeningPassed': 'Pasó la revisión',
+  'retention.title': 'Cuánto tiempo se guardan los registros',
+  'retention.hint':
+    'Los registros de visitas y los acuerdos firmados más antiguos se eliminan automáticamente cada noche. Descargue antes lo que necesite guardar por más tiempo.',
+  'retention.year': '{n} año',
+  'retention.years': '{n} años',
+  'retention.default': '(predeterminado)',
   'visit.back': 'Volver al registro',
   'visit.answers': 'Respuestas',
   'visit.signatures': 'Acuerdos firmados',
@@ -244,6 +251,9 @@ export const staffEs: StaffMessages = {
   'billing.manageHint':
     'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
   'billing.off': 'La facturación no está activada para este sitio.',
+  'billing.deletesOn':
+    'Su suscripción terminó. Descargue sus registros antes del {date}; después, los datos de este sitio se eliminan definitivamente.',
+  'billing.downloadRecords': 'Descargar registros',
   'billing.manage': 'Administrar tarjeta, plan o cancelación',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',

@@ -22,6 +22,7 @@ const en = {
   language: 'Language',
   answers: 'Answers',
   noAnswer: '(not answered)',
+  screeningPassed: 'Passed screening',
   yes: 'Yes',
   no: 'No',
   signatures: 'Signatures',
@@ -86,6 +87,7 @@ const es: Record<ExportLabel, string> = {
   language: 'Idioma',
   answers: 'Respuestas',
   noAnswer: '(sin respuesta)',
+  screeningPassed: 'Pasó la revisión',
   yes: 'Sí',
   no: 'No',
   signatures: 'Firmas',
@@ -193,8 +195,13 @@ export function sheetTime(timezone: string, at: Date): string {
 export function answerText(
   t: Translate,
   language: Language,
-  a: { answer: string | null; answerLabel?: LocalizedText | undefined },
+  a: {
+    answer: string | null;
+    answerLabel?: LocalizedText | undefined;
+    screening?: 'passed' | undefined;
+  },
 ): string {
+  if (a.screening) return t('screeningPassed');
   if (a.answerLabel) return localize(a.answerLabel, language);
   if (a.answer === 'yes') return t('yes');
   if (a.answer === 'no') return t('no');

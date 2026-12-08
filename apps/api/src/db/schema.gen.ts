@@ -138,6 +138,7 @@ export interface Organizations {
   expired_documents: Generated<string>;
   id: string;
   name: string;
+  retention_years: Generated<number>;
 }
 
 export interface OrgLogos {
@@ -218,6 +219,7 @@ export interface Signatures {
 export interface Subscriptions {
   cancel_at_period_end: Generated<boolean>;
   current_period_end: Timestamp | null;
+  ended_at: Timestamp | null;
   last_event_at: Timestamp;
   org_id: string;
   plan: string | null;
@@ -277,6 +279,7 @@ export interface Visits {
   org_id: string;
   pass_token_hash: string;
   person_id: string;
+  questions_sha256: string | null;
   signed_in_at: Generated<Timestamp>;
   signed_out_at: Timestamp | null;
   signed_out_by: string | null;

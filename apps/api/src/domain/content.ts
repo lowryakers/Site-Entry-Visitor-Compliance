@@ -17,7 +17,6 @@ import {
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
-import { expiredDocumentsPolicy } from './documents.ts';
 import { listHosts } from './hosts.ts';
 
 type Actor = { orgId: string; userId: string };
@@ -124,7 +123,7 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
       agreementIds: links.filter((l) => l.visitor_type_id === t.id).map((l) => l.agreement_id),
       documents: t.documents as DocumentKind[],
     })),
-    settings: { expiredDocuments: await expiredDocumentsPolicy(tx) },
+    settings: await readSettings(tx),
     hosts: await listHosts(tx),
   };
 }
@@ -220,19 +219,30 @@ export async function updateVisitorType(
 }
 
 /** The site's settings: for now, what an expired or missing document does. */
+async function readSettings(tx: TenantTx): Promise<SiteSettings> {
+  const org = await tx
+    .selectFrom('organizations')
+    .select(['expired_documents', 'retention_years'])
+    .executeTakeFirstOrThrow();
+  return {
+    expiredDocuments: org.expired_documents as SiteSettings['expiredDocuments'],
+    retentionYears: org.retention_years,
+  };
+}
+
 export async function updateSettings(
   tx: TenantTx,
   actor: Actor,
   input: SiteSettings,
 ): Promise<SiteContent> {
-  const before = await expiredDocumentsPolicy(tx);
+  const before = await readSettings(tx);
   await tx
     .updateTable('organizations')
-    .set({ expired_documents: input.expiredDocuments })
+    .set({ expired_documents: input.expiredDocuments, retention_years: input.retentionYears })
     .where('id', '=', actor.orgId)
     .execute();
   await audit(tx, actor, 'settings.updated', 'organization', actor.orgId, {
-    before: { expiredDocuments: before },
+    before,
     after: input,
   });
   return loadContent(tx);

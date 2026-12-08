@@ -31,7 +31,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 export default function StaffApp() {
-  const { t } = useStaffI18n();
+  const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
@@ -96,7 +96,23 @@ export default function StaffApp() {
             role="status"
             className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 print:hidden"
           >
-            <p>{t('billing.qrOff')}</p>
+            {billing.deletesOn ? (
+              <>
+                {/* The 30-day export window after cancelling (decision 0021). */}
+                <p>
+                  {t('billing.deletesOn', {
+                    date: new Intl.DateTimeFormat(language, {
+                      dateStyle: 'long',
+                    }).format(new Date(billing.deletesOn)),
+                  })}
+                </p>
+                <Link href="/visits" className="font-semibold text-accent">
+                  {t('billing.downloadRecords')}
+                </Link>
+              </>
+            ) : (
+              <p>{t('billing.qrOff')}</p>
+            )}
             {canEdit && (
               <Link href="/billing" className="font-semibold text-accent">
                 {t('billing.qrOffAction')}

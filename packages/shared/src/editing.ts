@@ -44,7 +44,11 @@ export const EditableVisitorType = z.object({
 });
 export type EditableVisitorType = z.infer<typeof EditableVisitorType>;
 
-export const SiteSettings = z.strictObject({ expiredDocuments: ExpiredDocuments });
+export const SiteSettings = z.strictObject({
+  expiredDocuments: ExpiredDocuments,
+  /** How long visit records and signed agreements are kept (decision 0021). */
+  retentionYears: z.int().min(1).max(7),
+});
 export type SiteSettings = z.infer<typeof SiteSettings>;
 
 export const Host = z.object({

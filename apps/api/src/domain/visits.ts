@@ -21,6 +21,7 @@ import {
   type SignInResponse,
   type VisitPass,
 } from '@app/shared';
+import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
@@ -190,6 +191,8 @@ interface AnswerRecord {
   answer: string | null;
   /** For a choice, the option's wording as the visitor saw it. */
   answerLabel?: LocalizedText;
+  /** For a screening question, the result in place of the answer. */
+  screening?: 'passed';
 }
 
 /** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
@@ -224,7 +227,13 @@ function checkAnswers(
         break;
       case 'yes_no':
         if (given !== 'yes' && given !== 'no') throw badRequest(`Answer yes or no: ${q.label.en}`);
-        if (q.allowedAnswer !== undefined && given !== q.allowedAnswer) blockedBy ??= q;
+        if (q.allowedAnswer !== undefined) {
+          if (given !== q.allowedAnswer) blockedBy ??= q;
+          // A screening answer can be health information: only the result is
+          // kept, and a visit exists only if it passed (decision 0021).
+          records.push({ key: q.key, label: q.label, answer: null, screening: 'passed' });
+          continue;
+        }
         break;
       case 'choice': {
         const option = q.options.find((o) => o.value === given);
@@ -450,6 +459,7 @@ export async function signIn(
       host_id: host?.id ?? null,
       host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
+      questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
       pass_token_hash: hashToken(passToken),
       documents_required: documentsRequired,
     })
