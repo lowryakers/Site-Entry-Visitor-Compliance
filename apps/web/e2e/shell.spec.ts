@@ -46,6 +46,17 @@ test('the front page shows its illustrations as pictures of sample data, nothing
     if (label !== null) expect(label).toMatch(/^Illustration, with sample data: /);
   }
   await expect(page.getByText('Illustration with sample data')).toBeVisible();
+  // Visible, and not covered by the drawing it labels: on a phone the staff
+  // card and the phone once sat on top of it.
+  const onTop = await page.evaluate(() => {
+    const label = document.querySelector('.sample');
+    if (!label) return 'no label';
+    label.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = label.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit === label ? 'label' : (hit?.className ?? 'nothing');
+  });
+  expect(onTop).toBe('label');
 });
 
 test('the front page leads a site owner to a free trial, and shows the price and refund terms', async ({

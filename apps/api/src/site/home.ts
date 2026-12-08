@@ -55,7 +55,7 @@ const CSS_HERO = `
 .hero{padding:40px 0 96px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center}
 .hero-copy{min-width:0}
-.hero h1{font-size:clamp(44px,5.6vw,76px);margin:0 0 26px}
+.hero h1{font-size:clamp(44px,5.6vw,80px);margin:0 0 26px}
 .hero h1 .beat,.hero h1 .b2,.hero h1 .b3{display:block}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
@@ -119,10 +119,11 @@ const CSS_HERO = `
 @media (max-width:720px){
   .hero{padding:28px 0 64px}
   .hero h1{margin-top:18px}
+  .stage{height:740px}
   .block{inset:0}
   .sample{left:0;right:0;bottom:12px;text-align:center}
   .phone{left:50%;transform:translateX(-50%);top:112px;width:300px;height:580px}
-  .onsite{left:50%;right:auto;transform:translateX(-50%);bottom:40px;width:min(330px,calc(100% - 36px));padding:14px 16px}
+  .onsite{left:50%;right:auto;transform:translateX(-50%);bottom:80px;width:min(330px,calc(100% - 36px));padding:14px 16px}
   .onsite .person:nth-of-type(n+3){display:none}
   .chip{font-size:13.5px;padding:8px 14px 8px 9px}
   .chip i{width:22px;height:22px}
