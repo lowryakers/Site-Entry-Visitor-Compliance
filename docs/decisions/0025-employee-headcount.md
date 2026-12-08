@@ -1,9 +1,12 @@
 # 0025 Employee headcount: read-only presence
 
-**Status: proposed.** Waiting on Lowry for the open questions at the end, and on
-the attorney before any real customer turns it on. Builds on 0018 (roll call),
-which it extends without changing; its "Later: staff and employees on the list"
-is this.
+**Status: agreed, parked.** Lowry accepted the design and every
+recommendation below on December 8, 2026. No customer has asked for it yet, so
+nothing is built: no code, and migration `0015_employee_headcount.sql` is a
+reserved number only. Start when a plant asks. Before any real customer turns
+it on, the attorney still has to add employee data to the Privacy Policy and
+the DPA. Builds on 0018 (roll call), which it extends without changing; its
+"Later: staff and employees on the list" is this.
 
 **Decided:**
 
@@ -75,6 +78,11 @@ with `org_id`, RLS and composite foreign keys, a factory, `schema.gen.ts`):
   ("QR check-in", "Roster", "Time clock: <token label>") and since when. Staff
   can end one (audit-logged). The printable evacuation list includes employees
   and says which are which.
+- **How each employee's source reads** on On site now, the roll call and the
+  printed list, so a warden knows what each line is worth: **"Self-reported"**
+  for an employee-QR check-in (nobody verified who typed it), **"On roster
+  (not confirmed)"** for roster-only presence, and **"Time clock: <token
+  label>"** for the feed.
 - **Roll call:** Start snapshots visitors and employees present at that moment.
   "n of total" counts both. Marks behave exactly as visitors' (first mark
   stands, kept on the phone and resent, undo while open, finished is final).
@@ -183,34 +191,25 @@ model with hours (not our product).
 location per organization (today each organization has one; "On site now" and
 roll calls are organization-wide, and would gain a `location_id` then).
 
-**Still open (recommendations; Lowry decides):**
+**Decided by the owner (December 8, 2026)**, all as recommended:
 
-1. **Screening for employees?** No: one tap, no questions. The plant's own
-   health policy covers employees, and screening is built to stop visitors.
-   Per-site screening later.
-2. **Expiry hours:** a separate per-site setting, 14 by default, 4 to 24. Not
-   the visitors' `auto_sign_out_hours` (12 by default), which suits a visit,
-   not a 12-hour shift plus handover.
-3. **Employees on the visitor poster?** No. A separate employee poster with its
+1. **No screening for employees.** One tap. Per-site screening later.
+2. **Expiry:** its own per-site setting, 14 hours by default, 4 to 24, separate
+   from the visitors' `auto_sign_out_hours`.
+3. **Employees never use the visitor poster.** They have their own, with its
    own revocable token.
-4. **Feed push-only in v1?** Yes. No polling until a vendor adapter needs it.
-5. **Price: recommended included in $39 per location** (0010: everything is
-   included except texts and badges). **Pending Lowry.** No billing code either
-   way.
+4. **The feed is push-only** until a vendor adapter needs polling.
+5. **Price: included in $39 per location** (0010). No billing code.
 6. **"Per site" means per location** for the switch, directory, tokens, expiry
-   and the employee QR, with `org_id` on every row. As every organization has
-   one location today, this changes nothing yet and is right when that changes.
-7. **An unrecognised name or ID on the employee QR:** recommend **refuse**
-   (generic message, try your employee ID or ask your supervisor), with no
-   "unlisted" presence. Unlisted names let anyone with the QR put invented
-   people on the roll call, and a warden would look for them during an
-   evacuation. A site could switch unlisted check-ins on later if it asks.
-8. **Roster-only people on a roll call:** included, marked "On roster" (not
-   confirmed), so a warden knows the difference between "scanned in at 6:02"
-   and "was on today's list".
-9. **No audit entry per check-in** (a change from the brief): `system` entries
-   are kept for good, so one per check-in would keep a permanent log of each
-   employee's comings and goings, longer than the 90 days the presence rows
-   themselves are kept. Presence rows are the record; the audit log records
-   people managing the feature. If you want per-check-in audit entries, they
-   need an expiry rule first.
+   and the employee QR, with `org_id` on every row.
+7. **An unrecognised name or ID on the employee QR is refused**, with one
+   generic message. There is no "unlisted" presence, so nobody holding the QR
+   can put invented people on a roll call.
+8. **Roster-only people are on the roll call**, labelled "On roster (not
+   confirmed)"; employee-QR check-ins are labelled "Self-reported".
+9. **No audit entry per check-in.** Presence rows are the record and go after
+   90 days; the audit log records people managing the feature.
+
+**Still open:** the attorney's additions to the Privacy Policy and DPA (from
+`docs/attorney-employee-headcount.md`, to be written with the build), and
+whether a plant wants it at all.
