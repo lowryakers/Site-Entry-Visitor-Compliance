@@ -2,3 +2,8 @@ pnpm-lock.yaml
 apps/api/src/db/schema.gen.ts
 fixtures/private/
 CLAUDE.md
+
+# Brand assets, copied as delivered (entrisa-brand-assets.zip): never reformatted.
+apps/web/public/**/*.svg
+apps/web/public/*.ico
+apps/web/public/site.webmanifest
