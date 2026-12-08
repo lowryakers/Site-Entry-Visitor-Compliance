@@ -5,6 +5,7 @@ import type { Branding, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { QrCode } from './QrCode.tsx';
 
@@ -87,6 +88,8 @@ export function PosterPage({
             {t('poster.orVisit')} <span className="break-all">{point.url}</span>
           </span>
         </p>
+        {/* Small, last, and printed: the site's own logo leads the poster. */}
+        <EntrisaLogo variant="mark-light" height={22} />
       </article>
     </>
   );
