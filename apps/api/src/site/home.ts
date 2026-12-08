@@ -132,6 +132,35 @@ const CSS_HERO = `
 }
 `;
 
+const CSS_PROBLEM = `
+.problem{padding-bottom:96px}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lvl{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line);position:relative;overflow:hidden;margin:0}
+.lvl h3{font:500 clamp(26px,2.4vw,34px)/1.12 var(--serif);letter-spacing:-.01em;margin:0 0 12px}
+.lvl p{margin:0;color:var(--muted);max-width:30rem}
+.lvl .clip{position:absolute;right:26px;bottom:-18px;width:96px;transform:rotate(8deg);opacity:.9}
+.lvl:first-child{padding-right:130px}
+.quote{grid-column:1/-1;background:var(--ink);color:#fff;box-shadow:none;padding:56px clamp(28px,6vw,88px);display:flex;align-items:center}
+.quote::before{content:'\\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--serif);color:var(--teal)}
+.quote p{font:400 clamp(28px,3.7vw,52px)/1.12 var(--serif);letter-spacing:-.012em;color:#fff;max-width:none;position:relative}
+.stakes{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.stakes li{background:#FBF3E4;border:1px solid #EBD9B3;border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
+.stakes svg{width:26px;height:26px;color:#A5640A;flex:none}
+.stakes b{font:600 19px/1.25 var(--sans)}
+@media (max-width:1100px){
+  .levels{grid-template-columns:1fr}
+  .stakes{grid-template-columns:1fr 1fr}
+}
+@media (max-width:720px){
+  .problem{padding-bottom:64px}
+  .lvl{padding:26px}
+  .lvl:first-child{padding-right:26px;padding-bottom:84px}
+  .quote{padding:64px 26px 40px}
+  .quote::before{top:-8px;font-size:120px}
+  .stakes{grid-template-columns:1fr}
+}
+`;
+
 const CSS_FACTS = `
 .facts{background:var(--ink);color:#fff;padding:72px 0}
 .facts h2{font-size:clamp(30px,3.2vw,46px);color:#fff;margin:0 0 40px}
@@ -259,6 +288,33 @@ const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h"
   </div>
 </section>`;
 
+const problem = `<section class="sec problem" aria-labelledby="problem-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="problem-h" class="display">A clipboard or a <span style="white-space:nowrap">Google Form</span> <em style="white-space:nowrap">was never a system.</em></h2>
+    </div>
+    <div class="levels">
+      <article class="lvl">
+        <h3>Neither screens visitors or keeps records</h3>
+        <svg class="clip" viewBox="0 0 120 150" aria-hidden="true"><rect x="14" y="14" width="92" height="124" rx="10" fill="#E9E3D4" stroke="#CFC7B3" stroke-width="2"/><rect x="40" y="6" width="40" height="20" rx="6" fill="#B9B09A"/><path d="M30 48h60M30 66h60M30 84h46M30 102h58M30 120h34" stroke="#B9B09A" stroke-width="3" stroke-linecap="round"/></svg>
+      </article>
+      <article class="lvl">
+        <h3>You're the one who answers for it</h3>
+        <p>The auditor asks. The alarm sounds. You don't know.</p>
+      </article>
+      <blockquote class="lvl quote">
+        <p>Everyone who walks in should go home safe, and you shouldn't need a binder to prove it.</p>
+      </blockquote>
+    </div>
+    <ul class="stakes" aria-label="What a clipboard or a Google Form leaves to chance">
+      <li>${icon('doc')}<b>A finding at audit</b></li>
+      <li>${icon('stop')}<b>A sick visitor on the floor</b></li>
+      <li>${icon('gear')}<b>A contractor without insurance</b></li>
+      <li>${icon('users')}<b>A gap at roll call</b></li>
+    </ul>
+  </div>
+</section>`;
+
 const facts = `<section class="facts" aria-labelledby="guide-h">
   <div class="wrap">
     <h2 id="guide-h" class="display">Built for <em>the front door.</em></h2>
@@ -276,6 +332,7 @@ export function homePage(appUrl: string): string {
   const body = `${ICONS}
 <main>
 ${hero(signup)}
+${problem}
 ${facts}
 <div class="legacy wrap">
 <section aria-labelledby="who">
@@ -368,6 +425,6 @@ ${facts}
     `Visitor sign-in for plants and warehouses. Print a QR code and you're live. Screening, signed site rules and certificates of insurance. $${String(PRICES.monthly)} per location per month, ${String(TRIAL_DAYS)}-day free trial.`,
     appUrl,
     body,
-    CSS_BASE + CSS_HERO + CSS_FACTS + LEGACY_STYLE,
+    CSS_BASE + CSS_HERO + CSS_PROBLEM + CSS_FACTS + LEGACY_STYLE,
   );
 }
