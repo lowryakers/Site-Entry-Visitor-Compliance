@@ -38,7 +38,9 @@ export function Screen({
   footer?: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    // On a tablet or kiosk (768px and wider): a wider column, 18px text and
+    // 56px targets, by resizing the tokens for this screen only. Phones unchanged.
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 md:max-w-lg md:text-lg md:[--spacing-touch:3.5rem] md:[--text-base:1.125rem] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {logo && (

@@ -31,6 +31,30 @@ export async function openMoreDetails(page: Page, language: Language = 'en') {
   await page.locator('summary', { hasText: CATALOG[language]['details.more'] }).click();
 }
 
+/**
+ * Visitor screens on a tablet or kiosk (768px and wider): 18px text and every
+ * button at least 56px high. On a phone, at least the 48px touch size.
+ */
+export async function targetsFitTheDevice(page: Page) {
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const found = await page.evaluate(() => ({
+    base: parseFloat(getComputedStyle(document.querySelector('main') ?? document.body).fontSize),
+    small: [
+      ...document.querySelectorAll(
+        'button, select, input:not([type=checkbox], [type=radio], [type=file])',
+      ),
+    ]
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => ({
+        label: el.textContent.trim() || el.getAttribute('aria-label') || el.tagName,
+        height: el.getBoundingClientRect().height,
+      })),
+  }));
+  const min = wide ? 56 : 48;
+  expect(found.small.filter((b) => b.height < min - 0.5)).toEqual([]);
+  expect(found.base).toBe(wide ? 18 : 16);
+}
+
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);

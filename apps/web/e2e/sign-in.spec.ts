@@ -11,6 +11,7 @@ import {
   giveDocuments,
   openMoreDetails,
   screenIsSound,
+  targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
@@ -57,6 +58,7 @@ for (const pack of PACKS) {
           await answerAll(page, type.questions, language);
         }
         await screenIsSound(page);
+        await targetsFitTheDevice(page);
         await page.getByRole('button', { name: m['common.continue'] }).click();
         await giveDocuments(page, type.documents, language, { check: true });
 
@@ -73,6 +75,7 @@ for (const pack of PACKS) {
           );
           await drawSignature(page, info.project.use.hasTouch ? 'touch' : 'mouse');
           await screenIsSound(page);
+          await targetsFitTheDevice(page);
           await page.getByRole('button', { name: m['agreement.sign'] }).click();
         }
 
