@@ -2,7 +2,7 @@ import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
 import { parseConfig, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
-import { logTransport, postmarkTransport } from './email/transport.ts';
+import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
 import { startJobs, type Jobs } from './jobs.ts';
 import { buildServer } from './server.ts';
 
@@ -38,10 +38,13 @@ const app = await buildServer({
   },
 });
 
+// The config check has already refused to start without each transport's settings.
 const transport =
   config.EMAIL_TRANSPORT === 'postmark' && config.POSTMARK_SERVER_TOKEN && config.EMAIL_FROM
     ? postmarkTransport({ serverToken: config.POSTMARK_SERVER_TOKEN, from: config.EMAIL_FROM })
-    : logTransport(app.log);
+    : config.EMAIL_TRANSPORT === 'resend' && config.RESEND_API_KEY && config.EMAIL_FROM
+      ? resendTransport({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM })
+      : logTransport(app.log);
 const jobs: Jobs = startJobs(db, transport, app.log);
 sendQueuedEmail.now = jobs.kickEmail;
 

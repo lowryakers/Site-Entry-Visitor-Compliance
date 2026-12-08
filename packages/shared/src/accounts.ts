@@ -24,6 +24,11 @@ export const SignUpRequest = z.strictObject({
   name: z.string().trim().min(1).max(120),
   email,
   language: Language,
+  /**
+   * The versions of the Terms and Privacy Policy the form showed. Starting the
+   * trial accepts them; the server refuses versions that are no longer current.
+   */
+  acceptedLegal: z.strictObject({ terms: z.string().max(40), privacy: z.string().max(40) }),
 });
 export type SignUpRequest = z.input<typeof SignUpRequest>;
 

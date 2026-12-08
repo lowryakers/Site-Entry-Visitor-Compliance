@@ -26,6 +26,10 @@ export const staffEn = {
   'login.email': 'Work email',
   'login.submit': 'Email me a sign-in link',
   'login.noAccount': 'New here? Set up your site',
+  'signup.legal.before': 'By starting your trial you agree to the',
+  'signup.legal.terms': 'Terms of Service',
+  'signup.legal.and': 'and',
+  'signup.legal.privacy': 'Privacy Policy',
   'checkEmail.title': 'Check your email',
   'checkEmail.body':
     'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',

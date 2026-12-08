@@ -3,6 +3,7 @@
 // Sign-in is by a link emailed to the user: no passwords to choose, forget or
 // reset. A link works once, for 15 minutes. Using it opens a session: a random
 // token in an HttpOnly cookie, stored only as a hash, valid for 30 days.
+import { ACCEPTED_AT_SIGNUP, LEGAL_VERSIONS } from '@app/shared/legal';
 import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
@@ -67,6 +68,7 @@ export interface SignUp {
   name: string;
   email: string;
   language: Language;
+  acceptedLegal: { terms: string; privacy: string };
 }
 
 export async function signUp(
@@ -79,6 +81,12 @@ export async function signUp(
   if (input.setup === 'lean' && !hasLeanSetup(pack))
     throw badRequest('This industry has no lean setup');
   if (!isTimeZone(input.timezone)) throw badRequest('Unknown time zone');
+  // Acceptance is only of the words the form showed: a page loaded before new
+  // terms were published must be reloaded, not silently signed to the new ones.
+  for (const doc of ACCEPTED_AT_SIGNUP) {
+    if (input.acceptedLegal[doc as 'terms' | 'privacy'] !== LEGAL_VERSIONS[doc])
+      throw badRequest('Our terms were just updated. Please reload the page and try again.');
+  }
   await createCustomer(ctx.db, {
     organizationName: input.organizationName,
     locationName: input.locationName,
@@ -88,6 +96,17 @@ export async function signUp(
     owner: { name: input.name, email: input.email, language: input.language },
     then: async (tx, created) => {
       if (!created.ownerId) throw new Error('sign-up created no owner');
+      await tx
+        .insertInto('legal_acceptances')
+        .values(
+          ACCEPTED_AT_SIGNUP.map((document) => ({
+            org_id: created.orgId,
+            user_id: created.ownerId ?? '',
+            document,
+            version: LEGAL_VERSIONS[document],
+          })),
+        )
+        .execute();
       await queueLoginLink(
         tx,
         ctx,

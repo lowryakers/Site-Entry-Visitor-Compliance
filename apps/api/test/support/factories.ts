@@ -45,6 +45,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   hosts: 'org_id',
   roll_calls: 'org_id',
   roll_call_people: 'org_id',
+  legal_acceptances: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -245,6 +246,16 @@ export const FACTORIES: Record<TenantTable, Factory> = {
   visits: makeVisit,
   documents: makeDocument,
   roll_calls: makeRollCall,
+  legal_acceptances: async (tx, orgId) =>
+    tx
+      .insertInto('legal_acceptances')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        document: 'terms',
+        version: '2026-12',
+      })
+      .execute(),
   roll_call_people: async (tx, orgId) =>
     tx
       .insertInto('roll_call_people')

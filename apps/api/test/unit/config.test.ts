@@ -20,3 +20,14 @@ it('trusts the proxy only when told to', () => {
   expect(parseConfig(ServerConfig, { ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
   expect(() => parseConfig(ServerConfig, { ...base, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
 });
+
+it('refuses to start with Resend chosen but no key, naming the setting', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db', EMAIL_FROM: 'x@entrisa.com' };
+  expect(() => parseConfig(ServerConfig, { ...base, EMAIL_TRANSPORT: 'resend' })).toThrow(
+    /RESEND_API_KEY/,
+  );
+  expect(
+    parseConfig(ServerConfig, { ...base, EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_x' })
+      .EMAIL_TRANSPORT,
+  ).toBe('resend');
+});

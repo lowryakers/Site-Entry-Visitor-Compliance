@@ -15,8 +15,13 @@ import { fromOurSite } from '../support/http.ts';
 const UNAUTHENTICATED_ROUTES = {
   // GET /* serves the built web app's files (a file route; see routes/web.ts).
   public: [
+    'GET /',
     'GET /*',
     'GET /api/health',
+    'GET /dpa',
+    'GET /health',
+    'GET /privacy',
+    'GET /terms',
     'GET /api/packs',
     'POST /api/auth/consume',
     'POST /api/auth/login',

@@ -105,6 +105,15 @@ export interface Hosts {
   org_id: string;
 }
 
+export interface LegalAcceptances {
+  accepted_at: Generated<Timestamp>;
+  document: string;
+  id: Generated<string>;
+  org_id: string;
+  user_id: string;
+  version: string;
+}
+
 export interface Locations {
   auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -284,6 +293,7 @@ export interface DB {
   documents: Documents;
   entry_points: EntryPoints;
   hosts: Hosts;
+  legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;
   org_logos: OrgLogos;

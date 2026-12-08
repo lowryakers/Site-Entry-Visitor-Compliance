@@ -27,6 +27,10 @@ export const staffEs: StaffMessages = {
   'login.email': 'Correo de trabajo',
   'login.submit': 'Enviarme un enlace para entrar',
   'login.noAccount': '¿Es nuevo? Configure su sitio',
+  'signup.legal.before': 'Al empezar su prueba acepta los',
+  'signup.legal.terms': 'Términos del servicio (en inglés)',
+  'signup.legal.and': 'y la',
+  'signup.legal.privacy': 'Política de privacidad (en inglés)',
   'checkEmail.title': 'Revise su correo',
   'checkEmail.body':
     'Si {email} tiene una cuenta, le llegará un enlace para entrar. Funciona una sola vez, durante 15 minutos.',
