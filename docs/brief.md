@@ -48,8 +48,10 @@ can't justify $39 a month, the product is wrong, not the customer.**
   - sign each agreement by drawing or typing their name;
   - get a pass on the phone and sign out from it.
 - **Industry packs:** ready-made questions and agreements per industry, in a
-  lean or full version. The food plant pack is a draft for the owner's review;
-  a generic starter pack is used for development and tests.
+  lean or full version: **warehouse, 3PL and manufacturing** (reviewed:
+  forklift and dock safety, contractor permits and lockout/tagout, driver
+  rules) and **food, beverage and supplement plants** (draft, pending the
+  owner's review). A generic starter pack is used for development and tests.
 - **Certificates of insurance** (decision 0016):
   - a contractor photographs or uploads it, and it's reused while current;
   - expired or missing certificates are flagged for staff (or stop sign-in, if
