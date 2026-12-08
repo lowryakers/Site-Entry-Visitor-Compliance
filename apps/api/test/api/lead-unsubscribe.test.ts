@@ -16,6 +16,7 @@ const ON: LeadsSettings = {
   phoneCapture: false,
   retentionDays: 365,
   signingSecret: 'test-signing-secret',
+  inboundSecret: null,
 };
 
 let db: Database;

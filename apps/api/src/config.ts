@@ -60,6 +60,8 @@ export const ServerConfig = z
     LEADS_EMAIL_STREAM: z.string().min(1).default('broadcast'),
     /** Signs unsubscribe links. Required to send for real. */
     LEADS_SIGNING_SECRET: z.string().min(32).optional(),
+    /** Turns on the inbound reply webhook. Unset: it answers 404. */
+    LEADS_INBOUND_SECRET: z.string().min(24).optional(),
   })
   .refine(
     (c) =>

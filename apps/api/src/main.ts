@@ -42,6 +42,7 @@ const leads: LeadsSettings = {
   phoneCapture: config.LEADS_PHONE_CAPTURE,
   retentionDays: config.LEADS_RETENTION_DAYS,
   signingSecret: config.LEADS_SIGNING_SECRET ?? randomSecret(),
+  inboundSecret: config.LEADS_INBOUND_SECRET ?? null,
 };
 const app = await buildServer({
   db,

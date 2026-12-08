@@ -14,6 +14,8 @@ export interface LeadsSettings {
    * secret for this process: fine for a dry run, where nothing is sent.
    */
   signingSecret: string;
+  /** Turns on the inbound reply webhook (LEADS_INBOUND_SECRET). Null: the route answers 404. */
+  inboundSecret: string | null;
 }
 
 export const randomSecret = (): string => randomBytes(32).toString('hex');
@@ -23,4 +25,5 @@ export const LEADS_OFF: LeadsSettings = {
   phoneCapture: false,
   retentionDays: 365,
   signingSecret: randomSecret(),
+  inboundSecret: null,
 };

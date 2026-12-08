@@ -1,6 +1,6 @@
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -25,7 +25,7 @@ import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
-import { leadsRoutes } from './leads/routes.ts';
+import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
@@ -49,6 +49,8 @@ export interface ServerDeps {
   /** Replaces the default authenticators, e.g. to test an access level in isolation. */
   authenticators?: Authenticators;
   logLevel?: string;
+  /** Where log lines go instead of stdout (tests that read the log). */
+  logStream?: NodeJS.WritableStream;
   /** Behind the host's proxy, the client IP comes from X-Forwarded-For. */
   trustProxy?: boolean;
   /** The built web app to serve. Defaults to apps/web/dist. */
@@ -84,7 +86,17 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     trustProxy: deps.trustProxy ?? false,
     logger: {
       level: deps.logLevel ?? 'info',
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
       redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // A secret carried in a path (the lead reply webhook) never reaches a log.
+      serializers: {
+        req: (req: FastifyRequest) => ({
+          method: req.method,
+          url: redactPathSecrets(req.url),
+          host: req.host,
+          remoteAddress: req.ip,
+        }),
+      },
     },
   }).withTypeProvider<ZodTypeProvider>();
 

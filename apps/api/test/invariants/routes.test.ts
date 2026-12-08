@@ -28,6 +28,8 @@ const UNAUTHENTICATED_ROUTES = {
     // The unsubscribe link in every follow-up email, and its one-click POST.
     'GET /leads/unsubscribe/:token',
     'POST /leads/unsubscribe/:token',
+    // A reply to a follow-up, forwarded by the mail host; 404 unless switched on.
+    'POST /api/leads/email/inbound/:secret',
     'POST /api/auth/consume',
     'POST /api/auth/login',
     'POST /api/billing/webhook',
@@ -92,6 +94,8 @@ describe('the server', () => {
     'POST /api/billing/webhook',
     // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
     'POST /leads/unsubscribe/:token',
+    // Lead replies, forwarded by the mail host; the secret in the path is the proof.
+    'POST /api/leads/email/inbound/:secret',
   ];
 
   it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {

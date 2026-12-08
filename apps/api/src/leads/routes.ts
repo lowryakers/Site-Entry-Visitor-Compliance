@@ -3,11 +3,17 @@ import { LeadsConfig } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
+import { notFound } from '../http/http-error.ts';
 import { escapeHtml, layout } from '../site/pages.ts';
 import type { LeadsSettings } from './settings.ts';
+import { InboundEmail, receiveReply, secretMatches } from './inbound-email.ts';
 import { unsubscribe, verifyUnsubscribeToken } from './unsubscribe.ts';
 
 const TokenParams = z.object({ token: z.string().max(120) });
+
+/** For logs: the reply webhook's path secret, masked. */
+export const redactPathSecrets = (url: string): string =>
+  url.replace(/(\/api\/leads\/email\/inbound\/)[^/?#]+/, '$1[redacted]');
 
 function unsubscribePage(appUrl: string, action: string | null, done: boolean): string {
   const body = done
@@ -83,6 +89,35 @@ export const leadsRoutes =
           .header('cache-control', 'no-store')
           .type('text/html; charset=utf-8')
           .send(unsubscribePage(appUrl, null, hash !== null));
+      },
+    );
+    // A reply to a follow-up, forwarded by the Reply-To address's mail host.
+    // Off (404) unless LEADS_INBOUND_SECRET is set; the secret in the path is
+    // its proof, as a signature is a webhook's.
+    app.post(
+      '/api/leads/email/inbound/:secret',
+      {
+        config: {
+          access: 'public',
+          signedWebhook: true,
+          rateLimit: { max: 120, timeWindow: '1 minute' },
+        },
+        schema: {
+          params: z.object({ secret: z.string().max(200) }),
+          body: InboundEmail,
+          response: { 200: z.object({ received: z.literal(true) }) },
+        },
+        // Before the body is read or checked: without the secret, the route
+        // is not there.
+        onRequest: (request, _reply, next) => {
+          const { secret } = request.params as { secret?: string };
+          next(secretMatches(settings.inboundSecret, secret ?? '') ? undefined : notFound());
+        },
+      },
+      async (request) => {
+        const outcome = await receiveReply(db, request.body, new Date());
+        request.log.info({ outcome }, 'lead reply received');
+        return { received: true as const };
       },
     );
     done();
