@@ -6,6 +6,7 @@ export const staffEs: StaffMessages = {
   'nav.qr': 'Código QR',
   'nav.signOut': 'Cerrar sesión',
   'signup.title': 'Configure su sitio',
+  'signup.trial': 'Prueba gratuita de {days} días. Cancele cuando quiera.',
   'signup.intro': 'Toma unos minutos. Le enviaremos un enlace por correo para confirmar.',
   'signup.company': 'Nombre de la empresa',
   'signup.location': 'Nombre del sitio',

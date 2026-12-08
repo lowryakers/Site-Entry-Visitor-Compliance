@@ -1,6 +1,7 @@
 // Sign-up, sign-in and the emailed link. No passwords: an email link is the
 // credential, so there is nothing to forget, reset or leak.
-import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
+import { TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -160,6 +161,8 @@ export function SignUpPage() {
     );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('signup.title')}
       footer={
         <>
@@ -194,6 +197,7 @@ export function SignUpPage() {
         </>
       }
     >
+      <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
@@ -306,6 +310,8 @@ export function LoginPage() {
     );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('login.title')}
       footer={
         <>

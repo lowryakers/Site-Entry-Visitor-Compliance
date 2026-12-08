@@ -6,6 +6,7 @@ export const staffEn = {
   'nav.qr': 'QR code',
   'nav.signOut': 'Sign out',
   'signup.title': 'Set up your site',
+  'signup.trial': '{days}-day free trial. Cancel any time.',
   'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
   'signup.company': 'Company name',
   'signup.location': 'Site name',

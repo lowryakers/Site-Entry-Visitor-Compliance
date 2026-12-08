@@ -22,6 +22,7 @@ export function LanguageToggle() {
 
 export function Screen({
   eyebrow,
+  eyebrowHref,
   logo,
   progress,
   title,
@@ -29,6 +30,8 @@ export function Screen({
   footer,
 }: {
   eyebrow?: string | undefined;
+  /** Makes the eyebrow a link, e.g. the product name back to the public site. */
+  eyebrowHref?: string | undefined;
   /** A quiet "Step n of total" under the site name, on the visitor's way in. */
   progress?: string | undefined;
   /** The site's logo, shown first so a visitor knows whose sign-in this is. */
@@ -46,11 +49,17 @@ export function Screen({
           {logo && (
             <img src={logo.src} alt={logo.alt} className="h-10 max-w-32 shrink-0 object-contain" />
           )}
-          <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+          {eyebrowHref ? (
+            <a href={eyebrowHref} className="min-w-0 truncate py-2 font-semibold text-ink">
+              {eyebrow}
+            </a>
+          ) : (
+            <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
+          )}
         </div>
         <LanguageToggle />
       </header>
-      <main className="flex flex-1 flex-col gap-5 pt-4">
+      <main className="flex flex-1 flex-col gap-5 pt-4 md:flex-none">
         {progress && <p className="-mb-3 text-sm text-ink-muted">{progress}</p>}
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {children}
