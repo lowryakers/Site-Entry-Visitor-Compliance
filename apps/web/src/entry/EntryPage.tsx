@@ -8,7 +8,15 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
-import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
+import {
+  Button,
+  ChoiceGroup,
+  Notice,
+  Screen,
+  SiteBrandProvider,
+  siteBrandOf,
+  TextField,
+} from '../ui/ui.tsx';
 import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
 import { passStore, rememberedDocument, rememberedPerson } from './pass-store.ts';
@@ -111,29 +119,35 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   if (!config) {
     return <Screen title={t('common.loading')} />;
   }
+  // The site's own brand color, on its check-in screens only.
+  const brand = siteBrandOf(config.site.brandColor);
   // A shared tablet never shows anyone's pass: the next person must not reach it.
   if (existingPass && !config.site.kiosk) {
     return (
-      <AlreadySignedIn
-        config={config}
-        entryToken={entryToken}
-        passToken={existingPass}
-        onSomeoneElse={() => {
-          setExistingPass(null);
-        }}
-      />
+      <SiteBrandProvider brand={brand}>
+        <AlreadySignedIn
+          config={config}
+          entryToken={entryToken}
+          passToken={existingPass}
+          onSomeoneElse={() => {
+            setExistingPass(null);
+          }}
+        />
+      </SiteBrandProvider>
     );
   }
   return (
-    <SignInFlow
-      key={round}
-      config={config}
-      entryToken={entryToken}
-      onConfigChanged={setConfig}
-      onReset={() => {
-        setRound((n) => n + 1);
-      }}
-    />
+    <SiteBrandProvider brand={brand}>
+      <SignInFlow
+        key={round}
+        config={config}
+        entryToken={entryToken}
+        onConfigChanged={setConfig}
+        onReset={() => {
+          setRound((n) => n + 1);
+        }}
+      />
+    </SiteBrandProvider>
   );
 }
 
@@ -212,6 +226,8 @@ function SignInFlow({
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const eyebrow = siteLabel(config.site);
   const logo = siteLogo(config);
+  // The site's own greeting, in the visitor's language; on the first screen only.
+  const welcome = config.site.welcome ? localize(config.site.welcome, language) : undefined;
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
   // Steps: the type (when there is a choice), details, each document, each
   // agreement. Shown only when there is more than one.
@@ -343,6 +359,7 @@ function SignInFlow({
       <TypeStep
         eyebrow={eyebrow}
         logo={logo}
+        welcome={welcome}
         progress={(() => {
           // Before a type is chosen the total is known only if every type agrees.
           const totals = new Set(config.visitorTypes.map(totalFor));
@@ -367,6 +384,8 @@ function SignInFlow({
       <AboutStep
         eyebrow={eyebrow}
         logo={logo}
+        // With one visitor type the flow starts here: this is the first screen.
+        welcome={onlyType ? welcome : undefined}
         progress={progress(typeSteps + 1)}
         type={type}
         person={person}
@@ -500,6 +519,7 @@ function KioskDone({
 function TypeStep({
   eyebrow,
   logo,
+  welcome,
   progress,
   config,
   selected,
@@ -507,6 +527,7 @@ function TypeStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  welcome: string | undefined;
   progress: string;
   config: EntryConfig;
   selected: string | undefined;
@@ -514,7 +535,13 @@ function TypeStep({
 }) {
   const { t, language } = useI18n();
   return (
-    <Screen eyebrow={eyebrow} logo={logo} progress={progress} title={t('entry.chooseType')}>
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      welcome={welcome}
+      progress={progress}
+      title={t('entry.chooseType')}
+    >
       <div className="flex flex-col gap-3">
         {config.visitorTypes.map((vt) => (
           <button
@@ -538,6 +565,7 @@ function TypeStep({
 function AboutStep({
   eyebrow,
   logo,
+  welcome,
   progress,
   type,
   person,
@@ -554,6 +582,7 @@ function AboutStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  welcome: string | undefined;
   progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
   type: EntryVisitorType;
@@ -612,6 +641,7 @@ function AboutStep({
     <Screen
       eyebrow={eyebrow}
       logo={logo}
+      welcome={welcome}
       progress={progress}
       title={t('details.title')}
       footer={
