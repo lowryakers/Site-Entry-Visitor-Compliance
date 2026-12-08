@@ -17,7 +17,14 @@ export const isLive = (status: SubscriptionStatus | null) => status !== null && 
 export async function billingState(tx: TenantTx, enabled: boolean): Promise<BillingState> {
   const sub = await tx
     .selectFrom('subscriptions')
-    .select(['status', 'plan', 'trial_end', 'current_period_end', 'cancel_at_period_end'])
+    .select([
+      'status',
+      'plan',
+      'trial_end',
+      'current_period_end',
+      'cancel_at_period_end',
+      'ended_at',
+    ])
     .executeTakeFirst();
   const status = (sub?.status ?? null) as SubscriptionStatus | null;
   return {
@@ -29,6 +36,10 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     cancelAtPeriodEnd: sub?.cancel_at_period_end ?? false,
     qrActive: !enabled || isLive(status),
     trialAvailable: !sub,
+    // The site's data is deleted 30 days after the subscription ends (decision 0021).
+    deletesOn: sub?.ended_at
+      ? new Date(sub.ended_at.getTime() + EXPORT_WINDOW_DAYS * 86_400_000).toISOString()
+      : null,
   };
 }
 
@@ -79,6 +90,10 @@ export async function portalUrl(
  * Applies one verified webhook event. Idempotent (an event already recorded is
  * skipped) and order-safe (an event older than the stored state is ignored).
  */
+const ENDED = new Set(['canceled', 'incomplete_expired']);
+/** Days a cancelled site can still sign in and export before its data is deleted. */
+export const EXPORT_WINDOW_DAYS = 30;
+
 export async function applyBillingEvent(
   db: Database,
   event: BillingEvent,
@@ -109,6 +124,8 @@ export async function applyBillingEvent(
       cancel_at_period_end: snapshot.cancelAtPeriodEnd,
       last_event_at: event.created,
       updated_at: new Date(),
+      // When it ended, for the 30-day export window (decision 0021); cleared if it is live again.
+      ended_at: ENDED.has(snapshot.status) ? event.created : null,
     };
     const written = await tx
       .insertInto('subscriptions')
@@ -116,7 +133,13 @@ export async function applyBillingEvent(
       .onConflict((oc) =>
         oc
           .column('org_id')
-          .doUpdateSet(values)
+          .doUpdateSet({
+            ...values,
+            // The first ending stands: a later "still canceled" event does not restart the window.
+            ended_at: ENDED.has(snapshot.status)
+              ? sql`coalesce(subscriptions.ended_at, ${event.created})`
+              : null,
+          })
           .where('subscriptions.last_event_at', '<=', event.created),
       )
       .returning('org_id')

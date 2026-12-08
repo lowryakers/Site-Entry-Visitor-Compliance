@@ -101,6 +101,8 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
 
       <DocumentSettings content={content} onSaved={setContent} />
 
+      <RetentionSettings content={content} onSaved={setContent} />
+
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t('setup.agreements')}</h2>
         <p className="text-ink-muted">{t('setup.agreementsHint')}</p>
@@ -148,7 +150,7 @@ function DocumentSettings({
     if (value !== 'warn' && value !== 'block') return;
     setStatus(null);
     try {
-      onSaved(await api.updateSettings({ expiredDocuments: value }));
+      onSaved(await api.updateSettings({ ...content.settings, expiredDocuments: value }));
       setStatus({ tone: 'info', text: t('settings.saved') });
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
@@ -165,6 +167,49 @@ function DocumentSettings({
           { value: 'block', label: t('settings.block') },
         ]}
       />
+      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+    </section>
+  );
+}
+
+/** How long this site keeps visit records and signed agreements (decision 0021). */
+function RetentionSettings({
+  content,
+  onSaved,
+}: {
+  content: SiteContent;
+  onSaved: (content: SiteContent) => void;
+}) {
+  const { t } = useStaffI18n();
+  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const choose = async (years: number) => {
+    setStatus(null);
+    try {
+      onSaved(await api.updateSettings({ ...content.settings, retentionYears: years }));
+      setStatus({ tone: 'info', text: t('settings.saved') });
+    } catch (err) {
+      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2">
+      <label htmlFor="retention" className="text-lg font-semibold">
+        {t('retention.title')}
+      </label>
+      <p className="text-ink-muted">{t('retention.hint')}</p>
+      <select
+        id="retention"
+        value={content.settings.retentionYears}
+        onChange={(e) => void choose(Number(e.target.value))}
+        className="min-h-(--spacing-touch) w-full max-w-xs rounded-(--radius-control) border border-line bg-paper px-3 text-base"
+      >
+        {[1, 2, 3, 4, 5, 6, 7].map((y) => (
+          <option key={y} value={y}>
+            {t(y === 1 ? 'retention.year' : 'retention.years', { n: y })}
+            {y === 2 ? ` ${t('retention.default')}` : ''}
+          </option>
+        ))}
+      </select>
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
     </section>
   );
