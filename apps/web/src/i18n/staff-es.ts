@@ -166,7 +166,11 @@ export const staffEs: StaffMessages = {
   'setup.addType': 'Agregar un tipo de visitante',
   'setup.newTypeName': 'Nombre del nuevo tipo de visitante',
   'setup.inactive': 'Oculto',
-  'setup.counts': '{questions} preguntas · {agreements} acuerdos',
+  'setup.countQuestion': '{n} pregunta',
+  'setup.countQuestions': '{n} preguntas',
+  'setup.countAgreement': '{n} acuerdo',
+  'setup.countAgreements': '{n} acuerdos',
+  'setup.unsaved': 'Cambios sin guardar',
   'setup.agreements': 'Acuerdos',
   'setup.agreementsHint':
     'Cambiar el texto publica una nueva revisión. Las firmas ya dadas conservan el texto exacto que se firmó.',

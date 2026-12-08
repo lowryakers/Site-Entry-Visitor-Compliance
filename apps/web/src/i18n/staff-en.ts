@@ -163,7 +163,11 @@ export const staffEn = {
   'setup.addType': 'Add a visitor type',
   'setup.newTypeName': 'Name of the new visitor type',
   'setup.inactive': 'Hidden',
-  'setup.counts': '{questions} questions · {agreements} agreements',
+  'setup.countQuestion': '{n} question',
+  'setup.countQuestions': '{n} questions',
+  'setup.countAgreement': '{n} agreement',
+  'setup.countAgreements': '{n} agreements',
+  'setup.unsaved': 'Unsaved changes',
   'setup.agreements': 'Agreements',
   'setup.agreementsHint':
     'Changing wording publishes a new revision. Signatures already given keep the exact words that were signed.',

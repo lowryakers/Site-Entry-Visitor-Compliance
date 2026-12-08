@@ -55,6 +55,9 @@ function TypeForm({
 }) {
   const { t, language } = useStaffI18n();
   const [draft, setDraft] = useState<EditableVisitorType>(initial);
+  // What was last saved, to tell the editor when there is something to save.
+  const [saved, setSaved] = useState<EditableVisitorType>(initial);
+  const unsaved = JSON.stringify(draft) !== JSON.stringify(saved);
   // One question open at a time keeps a long list scannable on a phone.
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
@@ -89,8 +92,11 @@ function TypeForm({
     try {
       const next = await api.updateVisitorType(typeId, update);
       setContent(next);
-      const saved = next.visitorTypes.find((v) => v.id === typeId);
-      if (saved) setDraft(saved);
+      const fresh = next.visitorTypes.find((v) => v.id === typeId);
+      if (fresh) {
+        setDraft(fresh);
+        setSaved(fresh);
+      }
       setStatus({ tone: 'info', text: t('setup.saved') });
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
@@ -267,7 +273,13 @@ function TypeForm({
       </section>
 
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
-      <div className="sticky bottom-0 bg-paper py-3">
+      {/* Last on the page, after everything it saves, not floating over the middle. */}
+      <div className="flex flex-col gap-2 border-t border-line pt-4">
+        {unsaved && (
+          <p role="status" className="text-sm font-semibold text-danger">
+            {t('setup.unsaved')}
+          </p>
+        )}
         <Button onClick={() => void save()} disabled={busy}>
           {t('setup.save')}
         </Button>

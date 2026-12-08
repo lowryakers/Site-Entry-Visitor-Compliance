@@ -68,10 +68,17 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
                     <span className="text-sm text-ink-muted"> · {t('setup.inactive')}</span>
                   )}
                   <span className="block text-sm text-ink-muted">
-                    {t('setup.counts', {
-                      questions: vt.questions.length,
-                      agreements: vt.agreementIds.length,
-                    })}
+                    {/* "1 question · 2 agreements": singular and plural in both languages. */}
+                    {t(vt.questions.length === 1 ? 'setup.countQuestion' : 'setup.countQuestions', {
+                      n: vt.questions.length,
+                    })}{' '}
+                    ·{' '}
+                    {t(
+                      vt.agreementIds.length === 1
+                        ? 'setup.countAgreement'
+                        : 'setup.countAgreements',
+                      { n: vt.agreementIds.length },
+                    )}
                   </span>
                 </span>
                 <span className="text-sm font-medium text-accent">{t('setup.edit')}</span>
