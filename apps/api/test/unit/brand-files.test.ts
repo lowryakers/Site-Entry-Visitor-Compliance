@@ -1,0 +1,115 @@
+// Every brand file the code points at exists and is served, on the app's own
+// address and on the public site's; the manifest lists real icons of the
+// sizes it says. Covers references added later: it reads them from the source.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { buildServer } from '../../src/server.ts';
+import { runtimeDatabase } from '../support/db.ts';
+
+const REPO = fileURLToPath(new URL('../../../../', import.meta.url));
+// Vite copies public/ to the root of the build as it is, so serving public/
+// answers exactly as the built app will.
+const PUBLIC = join(REPO, 'apps/web/public');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (name === 'node_modules' || name === 'dist' || name.startsWith('.')) return [];
+    if (statSync(full).isDirectory()) return sourceFiles(full);
+    return /\.(ts|tsx|html)$/.test(name) ? [full] : [];
+  });
+}
+
+/** Every root-relative brand or icon path the code refers to. */
+const referenced = [
+  ...new Set(
+    [join(REPO, 'apps/web/src'), join(REPO, 'apps/api/src'), join(REPO, 'apps/web/index.html')]
+      .flatMap((p) => (statSync(p).isDirectory() ? sourceFiles(p) : [p]))
+      .flatMap((file) =>
+        [
+          ...readFileSync(file, 'utf8').matchAll(
+            /["'`](\/(?:brand\/[\w.-]+|favicon[\w.-]*|apple-touch-icon\.png|site\.webmanifest|icon-[\w.-]+))["'`]/g,
+          ),
+        ].map((m) => m[1] ?? ''),
+      ),
+  ),
+];
+
+const manifest = JSON.parse(readFileSync(join(PUBLIC, 'site.webmanifest'), 'utf8')) as {
+  icons: { src: string; sizes: string; type: string; purpose: string }[];
+};
+
+/** A PNG's width and height, from its header. */
+const pngSize = (file: string) => {
+  const b = readFileSync(file);
+  expect(b.subarray(1, 4).toString()).toBe('PNG');
+  return `${String(b.readUInt32BE(16))}x${String(b.readUInt32BE(20))}`;
+};
+
+let db: Database;
+let app: FastifyInstance;
+beforeAll(async () => {
+  db = runtimeDatabase();
+  app = await buildServer({
+    db,
+    logLevel: 'silent',
+    webRoot: PUBLIC,
+    publicUrl: 'https://app.entrisa.test',
+  });
+});
+afterAll(async () => {
+  await app.close();
+  await db.destroy();
+});
+
+describe('brand files', () => {
+  it('finds the references it is meant to check', () => {
+    expect(referenced).toEqual(
+      expect.arrayContaining([
+        '/favicon.ico',
+        '/favicon-32x32.png',
+        '/apple-touch-icon.png',
+        '/site.webmanifest',
+        '/brand/entrisa-logo-horizontal-light.svg',
+        '/brand/entrisa-logo-horizontal-light.png',
+      ]),
+    );
+  });
+
+  it('exist for every path the code refers to, and are served on both addresses', async () => {
+    for (const path of [...referenced, ...manifest.icons.map((i) => i.src)]) {
+      expect(statSync(join(PUBLIC, path)).isFile(), path).toBe(true);
+      for (const host of ['app.entrisa.test', 'entrisa.test']) {
+        const res = await app.inject({ method: 'GET', url: path, headers: { host } });
+        expect(res.statusCode, `${host}${path}`).toBe(200);
+        expect(res.rawPayload.equals(readFileSync(join(PUBLIC, path))), path).toBe(true);
+      }
+    }
+  });
+
+  it('has a manifest listing the four app icons, each the size it says', () => {
+    expect(manifest.icons.map((i) => `${i.src} ${i.purpose}`).sort()).toEqual([
+      '/icon-192.png any',
+      '/icon-512.png any',
+      '/icon-maskable-192.png maskable',
+      '/icon-maskable-512.png maskable',
+    ]);
+    for (const icon of manifest.icons) {
+      expect(icon.type).toBe('image/png');
+      expect(pngSize(join(PUBLIC, icon.src)), icon.src).toBe(icon.sizes);
+    }
+  });
+
+  it('keeps the favicon PNGs at their named sizes', () => {
+    for (const name of readdirSync(PUBLIC).filter((n) => /^favicon-\d+x\d+\.png$/.test(n)))
+      expect(pngSize(join(PUBLIC, name)), name).toBe(/(\d+x\d+)/.exec(name)?.[1]);
+    expect(pngSize(join(PUBLIC, 'apple-touch-icon.png'))).toBe('180x180');
+    // An ICO starts with reserved 0, type 1 (icon), then the image count.
+    const ico = readFileSync(join(PUBLIC, 'favicon.ico'));
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 3]);
+  });
+});
