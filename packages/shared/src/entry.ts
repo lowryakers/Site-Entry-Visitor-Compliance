@@ -51,6 +51,13 @@ export const EntryConfig = z.object({
     locationName: z.string(),
     /** The site's logo, if it has one. */
     logoUrl: z.string().nullable(),
+    /** The site's own color for the header bar and main button; null: Entrisa's. */
+    brandColor: z
+      .string()
+      .regex(/^#[0-9A-F]{6}$/)
+      .nullable(),
+    /** A greeting on the first screen, in the visitor's language. Plain text. */
+    welcome: LocalizedText.nullable(),
     /** A shared tablet at the site, not a visitor's own phone: nothing is remembered between visitors. */
     kiosk: z.boolean(),
     /** Whether an expired or missing document stops sign-in ('block') or is flagged for staff ('warn'). */

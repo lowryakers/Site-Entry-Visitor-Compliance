@@ -190,6 +190,13 @@ export interface Organizations {
   retention_years: Generated<number>;
 }
 
+export interface OrgBranding {
+  brand_color: string | null;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  welcome: Json | null;
+}
+
 export interface OrgLogos {
   content_type: string;
   data: Buffer;
@@ -352,6 +359,7 @@ export interface DB {
   legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;
+  org_branding: OrgBranding;
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;

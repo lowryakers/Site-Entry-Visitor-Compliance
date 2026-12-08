@@ -2,6 +2,7 @@
 // the API validates everything it receives.
 import type {
   LeadsConfig,
+  BrandingUpdate,
   EntryDocument,
   AgreementCreate,
   AgreementRevisionCreate,
@@ -153,6 +154,7 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
+  saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),
   agreementSettings: (id: string, input: AgreementSettings) =>
     call<SiteContent>('PUT', `/api/staff/agreements/${encodeURIComponent(id)}`, input),
 };

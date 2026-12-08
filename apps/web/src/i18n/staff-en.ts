@@ -310,6 +310,34 @@ export const staffEn = {
   'signup.phone': 'Mobile number',
   'signup.phoneHint': 'If you get stuck, Lowry can text you.',
   'signup.phoneInvalid': 'Enter a US or Canadian mobile number, or leave it empty.',
+  // Customer branding: the site's own color and welcome line.
+  'branding.color.title': 'Brand color',
+  'branding.color.hint':
+    'Used for the header bar and the main button on your visitor check-in screens, and as an accent on your poster.',
+  'branding.color.label': 'Color',
+  'branding.color.picker': 'Pick a color',
+  'branding.color.hex': 'Hex code',
+  'branding.color.invalid': 'Enter a color like #1A73E8.',
+  'branding.color.pass': '{ratio}:1 contrast with {text} text. Passes AA.',
+  'branding.color.textWhite': 'white',
+  'branding.color.textDark': 'dark',
+  'branding.color.fail':
+    'This color is hard to read with either white or dark text. Try {suggested}, or pick a darker or lighter shade.',
+  'branding.color.useSuggested': 'Use {suggested}',
+  'branding.color.save': 'Save brand color',
+  'branding.color.reset': 'Reset to Entrisa default',
+  'branding.preview': 'Preview',
+  'branding.welcome.title': 'Welcome line',
+  'branding.welcome.hint':
+    'A short message shown under your site name on the first check-in screen. Up to 140 characters, plain text only.',
+  'branding.welcome.legal':
+    'This is a greeting only. It does not replace the safety and legal acknowledgements visitors sign.',
+  'branding.welcome.englishFirst': 'Write the welcome line in English first.',
+  'branding.welcome.plain': 'The welcome line is plain text: no links or HTML.',
+  'branding.welcome.oneLine': 'Keep the welcome line on one line.',
+  'branding.welcome.count': '{n}/140',
+  'branding.welcome.save': 'Save welcome line',
+  'branding.welcome.remove': 'Remove welcome line',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;
