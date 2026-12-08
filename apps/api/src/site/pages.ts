@@ -52,7 +52,8 @@ a{color:#0f766e}
 .wrap{max-width:60rem;margin:0 auto;padding:0 1.25rem}
 header.top{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 0}
 .brand{font-weight:700;font-size:1.25rem;color:#0f172a;text-decoration:none}
-nav.top a{margin-left:1rem;font-weight:600}
+nav.top a{font-weight:600}
+nav.top a.cta{color:#fff}
 .hero{padding:2.5rem 0 1.5rem}
 h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.2em 0}
 h2{font-size:1.5rem;margin:2rem 0 .5rem}
@@ -65,6 +66,9 @@ h3{font-size:1.15rem;margin:1.25rem 0 .25rem}
 .card{border:1px solid #e2e8f0;border-radius:.75rem;padding:1.25rem;background:#f8fafc}
 .price{font-size:2.25rem;font-weight:700}
 .muted{color:#475569}
+.tag{font-size:.95rem;margin-left:.5rem}
+nav.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.cta.small{min-height:2.75rem;padding:0 1rem}
 ul.checks{padding-left:1.2rem}
 main.doc{max-width:46rem}
 main.doc h1{font-size:2rem}
@@ -90,10 +94,11 @@ function layout(title: string, description: string, appUrl: string, body: string
 <body>
 <div class="wrap">
 <header class="top">
-  <a class="brand" href="/">${COMPANY.product}</a>
+  <p style="margin:0"><a class="brand" href="/">${COMPANY.product}</a><span class="tag muted">the way in, done right.</span></p>
   <nav class="top" aria-label="Main">
     <a href="/#pricing">Pricing</a>
     <a href="${app}/login">Sign in</a>
+    <a class="cta small" href="${app}/signup">Start free trial</a>
   </nav>
 </header>
 ${body}
@@ -118,13 +123,13 @@ export function homePage(appUrl: string): string {
   const body = `<main>
 <section class="hero">
   <p class="muted">Visitor &amp; contractor compliance for food plants, warehouses and manufacturers</p>
-  <h1>${COMPANY.product}: the way in, done right.</h1>
-  <p class="lead">Visitors, contractors and drivers scan a QR code at your entrance and sign in on their own phone: screening questions, your site rules signed, certificate of insurance handed over. You get an audit-ready record, with nothing to install. In English and Spanish.</p>
+  <h1>Visitor and contractor sign-in for plants and warehouses</h1>
+  <p class="lead">Visitors scan a QR code and, on their own phone, answer your screening questions, sign your site rules and hand over their certificate of insurance. You get an audit-ready record in English and Spanish, with nothing to install.</p>
   <div class="actions">
     <a class="cta" href="${signup}">Start free trial</a>
     <a class="cta secondary" href="#pricing">See pricing</a>
   </div>
-  <p class="muted">${String(TRIAL_DAYS)}-day free trial · set up in about ten minutes · cancel any time</p>
+  <p class="muted">${String(TRIAL_DAYS)}-day free trial · card required, not charged until the trial ends · cancel any time</p>
 </section>
 
 <section aria-labelledby="who">

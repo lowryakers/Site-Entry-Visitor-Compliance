@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -5,6 +6,7 @@ import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { runtimeDatabase } from '../support/db.ts';
+import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
 let db: Database;
@@ -46,6 +48,14 @@ describe('the front page', () => {
     expect(html).toContain(`href="${APP}/signup"`);
     // No script: it reads the same with or without JavaScript.
     expect(html).not.toContain('<script');
+  });
+
+  it('keeps what the payment processor reviewed word for word: pricing paragraph, refunds, footer', async () => {
+    const reviewed = readFileSync(
+      new URL('./fixtures/stripe-reviewed.html', import.meta.url),
+      'utf8',
+    );
+    expect(reviewedParts((await get('/')).body) + '\n').toBe(reviewed);
   });
 });
 

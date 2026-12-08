@@ -2,3 +2,6 @@ pnpm-lock.yaml
 apps/api/src/db/schema.gen.ts
 fixtures/private/
 CLAUDE.md
+
+# Compared byte for byte with the rendered front page (site.test.ts).
+apps/api/test/api/fixtures/stripe-reviewed.html
