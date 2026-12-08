@@ -1,8 +1,8 @@
 -- Lead follow-up, version 1 (decision 0023). Clinker's own prospects live in
 -- their own schema, `growth`: `public` holds customers' (tenant) tables only.
 --
--- Numbered 0014: 0012 is the retention follow-up (PR #13) and 0013 the
--- customer branding table (PR #14), both merging before this draft.
+-- Numbered 0013, right after the retention follow-up (0012, PR #13). The
+-- customer branding table (PR #14) follows as 0014.
 
 CREATE SCHEMA growth;
 REVOKE ALL ON SCHEMA growth FROM PUBLIC;
