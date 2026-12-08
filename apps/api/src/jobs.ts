@@ -7,6 +7,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from './db/database.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
+import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
 
 /** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
 export const DOCUMENT_REMINDER_DAYS = 14;
@@ -14,6 +15,8 @@ export const DOCUMENT_REMINDER_DAYS = 14;
 export interface Jobs {
   /** Send queued email now, rather than at the next tick. */
   kickEmail: () => void;
+  /** Send a lead's due follow-up now (after a sign-up), rather than at the next tick. */
+  kickLeads: () => void;
   stop: () => void;
 }
 
@@ -21,7 +24,7 @@ export function startJobs(
   db: Database,
   transport: EmailTransport,
   log: FastifyBaseLogger,
-  options: { billingEnabled: boolean },
+  options: { billingEnabled: boolean; leads?: Omit<LeadJobDeps, 'db' | 'log'> },
 ): Jobs {
   const outbox = sqlOutbox(db);
   // A kick that arrives mid-run is remembered, so email queued during a send
@@ -97,10 +100,16 @@ export function startJobs(
   void closeStale();
   void remindDocuments();
   void applyRetention();
+  // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
+  const leads = options.leads
+    ? startLeadJobs({ ...options.leads, db, log })
+    : { kick: () => undefined, stop: () => undefined };
   return {
     kickEmail: () => void sendEmail(),
+    kickLeads: leads.kick,
     stop: () => {
       timers.forEach(clearInterval);
+      leads.stop();
     },
   };
 }

@@ -5,6 +5,7 @@ import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
 import { startJobs, type Jobs } from './jobs.ts';
+import { dryRunSender } from './leads/senders.ts';
 import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
@@ -27,6 +28,13 @@ const billing =
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
 const sendQueuedEmail = { now: (): void => undefined };
+const sendLeadTouch = { now: (): void => undefined };
+// Lead follow-up (decision 0023): off, and dry-run, unless switched on.
+const leads = {
+  enabled: config.LEADS_ENABLED,
+  phoneCapture: config.LEADS_PHONE_CAPTURE,
+  retentionDays: config.LEADS_RETENTION_DAYS,
+};
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -34,10 +42,9 @@ const app = await buildServer({
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
   billing,
-  leads: {
-    enabled: config.LEADS_ENABLED,
-    phoneCapture: config.LEADS_PHONE_CAPTURE,
-    retentionDays: config.LEADS_RETENTION_DAYS,
+  leads,
+  onLeadQueued: () => {
+    sendLeadTouch.now();
   },
   onEmailQueued: () => {
     sendQueuedEmail.now();
@@ -60,7 +67,9 @@ const transport =
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  leads: { settings: leads, sender: dryRunSender(app.log) },
 });
+sendLeadTouch.now = jobs.kickLeads;
 sendQueuedEmail.now = jobs.kickEmail;
 
 const shutdown = async (signal: string) => {
