@@ -67,6 +67,7 @@ export const en = {
   'agreement.typeName': 'Type your full name to sign',
   'agreement.nameRequired': 'Type your full name.',
   'agreement.draw': 'Sign here',
+  'agreement.scrollHint': 'Scroll to read all',
   'agreement.drawHint': 'Use your finger or a stylus.',
   'agreement.clear': 'Clear',
   'agreement.typedOnly': 'I can’t draw a signature. Sign with my typed name only.',

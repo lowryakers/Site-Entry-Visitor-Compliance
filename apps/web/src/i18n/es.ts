@@ -65,6 +65,7 @@ export const es: Messages = {
   'agreement.typeName': 'Escriba su nombre completo para firmar',
   'agreement.nameRequired': 'Escriba su nombre completo.',
   'agreement.draw': 'Firme aquí',
+  'agreement.scrollHint': 'Desplácese para leerlo todo',
   'agreement.drawHint': 'Use su dedo o un lápiz digital.',
   'agreement.clear': 'Borrar',
   'agreement.typedOnly': 'No puedo dibujar una firma. Firmar solo con mi nombre escrito.',

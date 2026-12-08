@@ -11,6 +11,7 @@ import {
   giveDocuments,
   openMoreDetails,
   screenIsSound,
+  scrollHintIsHonest,
   targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
@@ -73,6 +74,7 @@ for (const pack of PACKS) {
           await expect(page.getByLabel(m['agreement.typeName'])).toHaveValue(
             `${name.first} ${name.last}`,
           );
+          await scrollHintIsHonest(page, language);
           await drawSignature(page, info.project.use.hasTouch ? 'touch' : 'mouse');
           await screenIsSound(page);
           await targetsFitTheDevice(page);
@@ -276,5 +278,26 @@ test('a mistake in the folded optional details opens them, so it can be seen', a
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await expect(page.getByText(m['details.emailInvalid'])).toBeVisible();
   await expect(page.getByLabel(m['details.email'])).toBeVisible();
+  await screenIsSound(page);
+});
+
+test('long agreement wording says there is more to read, and signing does not wait for it', async ({
+  page,
+}) => {
+  const pack = PACKS.find((p) => p.id === 'starter');
+  const type = pack?.visitorTypes.find((t) => t.agreements.length > 0);
+  if (!pack || !type) throw new Error('starter pack has no agreement');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  await page.goto(entryUrl(pack.id));
+  await page.getByRole('button', { name: type.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Long');
+  await page.getByLabel(m['details.lastName']).fill('Read');
+  await answerAll(page, type.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, type.documents, 'en');
+  // A small window, so the wording is certainly taller than its box.
+  await page.setViewportSize({ width: 360, height: 560 });
+  expect(await scrollHintIsHonest(page, 'en')).toBe(true);
   await screenIsSound(page);
 });

@@ -4,7 +4,7 @@
 import type { EntryAgreement, EntryConfig, EntryVisitorType, LocalizedText } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -808,6 +808,25 @@ function AgreementStep({
   // An agreement with no Spanish wording is shown, and signed, in English.
   const shownIn = language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
   const hasStroke = /L/.test(signature.drawing);
+  // Wording taller than its box says so, until the visitor reaches the end.
+  // Signing never waits for scrolling.
+  const box = useRef<HTMLDivElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => {
+      setMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const resized = new ResizeObserver(check);
+    resized.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      resized.disconnect();
+    };
+  }, []);
   const errors = {
     name: signature.signedName.trim() ? undefined : t('agreement.nameRequired'),
     drawing: signature.typedOnly || hasStroke ? undefined : t('agreement.drawingRequired'),
@@ -840,12 +859,26 @@ function AgreementStep({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
-      <div
-        lang={shownIn}
-        className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
-        tabIndex={0}
-      >
-        {localize(agreement.body, shownIn)}
+      <div className="flex flex-col gap-1">
+        <div className="relative">
+          <div
+            ref={box}
+            lang={shownIn}
+            className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
+            tabIndex={0}
+          >
+            {localize(agreement.body, shownIn)}
+          </div>
+          {moreBelow && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-px bottom-px h-12 rounded-b-(--radius-control) bg-linear-to-t from-surface to-transparent"
+            />
+          )}
+        </div>
+        {moreBelow && (
+          <p className="text-sm font-medium text-ink-muted">↓ {t('agreement.scrollHint')}</p>
+        )}
       </div>
       <form id="agreement" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField

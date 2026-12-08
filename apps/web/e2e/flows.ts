@@ -55,6 +55,25 @@ export async function targetsFitTheDevice(page: Page) {
   expect(found.base).toBe(wide ? 18 : 16);
 }
 
+/**
+ * The agreement says "scroll to read all" exactly while there is more below,
+ * and signing never waits for it. Leaves the wording scrolled to the end.
+ */
+export async function scrollHintIsHonest(page: Page, language: Language) {
+  const m = CATALOG[language];
+  const box = page.locator('div[lang][tabindex="0"]');
+  const hint = page.getByText(m['agreement.scrollHint']);
+  await expect(page.getByRole('button', { name: m['agreement.sign'] })).toBeEnabled();
+  const overflows = await box.evaluate((el) => el.scrollHeight > el.clientHeight + 4);
+  if (overflows) await expect(hint).toBeVisible();
+  else await expect(hint).toHaveCount(0);
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toHaveCount(0);
+  return overflows;
+}
+
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
