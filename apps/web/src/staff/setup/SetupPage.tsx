@@ -1,5 +1,5 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
-import type { SiteContent } from '@app/shared';
+import type { Role, SiteContent } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -8,6 +8,7 @@ import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
+import { TeamSection } from './TeamSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -22,7 +23,13 @@ export function useSiteContent() {
 
 export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
-export function SetupPage({ organizationName }: { organizationName: string }) {
+export function SetupPage({
+  organizationName,
+  myRole,
+}: {
+  organizationName: string;
+  myRole: Role;
+}) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const { content, setContent, failed } = useSiteContent();
@@ -103,6 +110,8 @@ export function SetupPage({ organizationName }: { organizationName: string }) {
           </button>
         </form>
       </section>
+
+      <TeamSection myRole={myRole} />
 
       <HostsSection content={content} onSaved={setContent} />
 

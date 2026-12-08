@@ -24,6 +24,9 @@ import type {
   RollCallMark,
   RollCallSummary,
   SiteContent,
+  TeamInvite,
+  TeamMember,
+  TeamRoleChange,
   SiteSettings,
   VisitDetail,
   VisitLogQuery,
@@ -125,6 +128,12 @@ export const api = {
   content: () => call<SiteContent>('GET', '/api/staff/content'),
   createVisitorType: (input: VisitorTypeCreate) =>
     call<SiteContent>('POST', '/api/staff/visitor-types', input),
+  team: () => call<TeamMember[]>('GET', '/api/staff/team'),
+  invite: (input: TeamInvite) => call<TeamMember[]>('POST', '/api/staff/team', input),
+  changeRole: (id: string, input: TeamRoleChange) =>
+    call<TeamMember[]>('PUT', `/api/staff/team/${encodeURIComponent(id)}`, input),
+  removeMember: (id: string) =>
+    call<TeamMember[]>('DELETE', `/api/staff/team/${encodeURIComponent(id)}`),
   addHost: (input: HostInput) => call<SiteContent>('POST', '/api/staff/hosts', input),
   removeHost: (id: string) =>
     call<SiteContent>('DELETE', `/api/staff/hosts/${encodeURIComponent(id)}`),
