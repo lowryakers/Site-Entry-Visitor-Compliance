@@ -69,6 +69,12 @@ h3{font-size:1.15rem;margin:1.25rem 0 .25rem}
 .tag{font-size:.95rem;margin-left:.5rem}
 nav.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
 .cta.small{min-height:2.75rem;padding:0 1rem}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));counter-reset:step}
+ol.steps li{counter-increment:step;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.25rem}
+ol.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:999px;background:#0f766e;color:#fff;font-weight:700;margin-bottom:.5rem}
+ol.steps h3{margin-top:0}
+.card.recommended{border:2px solid #0f766e;background:#fff}
+.badge{font-size:.9rem;font-weight:700;color:#0f766e;margin:0}
 ul.checks{padding-left:1.2rem}
 main.doc{max-width:46rem}
 main.doc h1{font-size:2rem}
@@ -117,6 +123,11 @@ ${body}
 </html>`;
 }
 
+// The yearly plan against twelve monthly payments: what it saves, and what it
+// comes to a month. Worked out from the prices, never typed in.
+const YEARLY_SAVING = PRICES.monthly * 12 - PRICES.yearly;
+const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
+
 export function homePage(appUrl: string): string {
   const app = escapeHtml(appUrl);
   const signup = `${app}/signup`;
@@ -142,7 +153,13 @@ export function homePage(appUrl: string): string {
 </section>
 
 <section aria-labelledby="what">
-  <h2 id="what">What ${COMPANY.product} does</h2>
+  <h2 id="what">How it works</h2>
+  <ol class="steps">
+    <li><h3>Scan</h3><p>Visitors scan the QR code at your gate or dock, or use a tablet at the door.</p></li>
+    <li><h3>Sign</h3><p>Screening questions, your rules signed in English or Spanish, certificate of insurance.</p></li>
+    <li><h3>Know who's on site</h3><p>Live list, evacuation roll call that works without signal, audit packet in one tap.</p></li>
+  </ol>
+  <h3>In detail</h3>
   <ul class="checks">
     <li><strong>QR sign-in on the visitor's own phone,</strong> or a tablet at the door. English and Spanish.</li>
     <li><strong>Screening questions</strong> that can stop entry, with your own message.</li>
@@ -161,8 +178,10 @@ export function homePage(appUrl: string): string {
       <p class="price">$${String(PRICES.monthly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per month</span></p>
       <p>Everything included. Billed monthly.</p>
     </div>
-    <div class="card">
+    <div class="card recommended">
+      <p class="badge">Save $${String(YEARLY_SAVING)} a year (two months free)</p>
       <p class="price">$${String(PRICES.yearly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per year</span></p>
+      <p class="muted">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
       <p>Everything included. Two months free.</p>
     </div>
   </div>
