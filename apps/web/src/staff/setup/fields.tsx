@@ -16,12 +16,15 @@ export function LocalizedFields({
   onChange,
   multiline = false,
   maxLength,
+  count,
 }: {
   legend: string;
   value: LocalizedText;
   onChange: (v: LocalizedText) => void;
   multiline?: boolean;
   maxLength: number;
+  /** Shows "n/max" under each field, worded by the caller. */
+  count?: (n: number) => string;
 }) {
   const { t } = useStaffI18n();
   const id = useId();
@@ -48,10 +51,14 @@ export function LocalizedFields({
         {t('setup.english')}
       </label>
       {field('en')}
+      {count && <p className="text-right text-sm text-ink-muted">{count(value.en.length)}</p>}
       <label htmlFor={`${id}-es`} className="text-sm text-ink-muted">
         {t('setup.spanish')}
       </label>
       {field('es')}
+      {count && (
+        <p className="text-right text-sm text-ink-muted">{count((value.es ?? '').length)}</p>
+      )}
     </fieldset>
   );
 }

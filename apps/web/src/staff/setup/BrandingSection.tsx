@@ -1,10 +1,12 @@
-// The site's logo: upload, preview, remove.
+// The site's logo (upload, preview, remove), and in Setup its own color and
+// welcome line for the visitor check-in.
 import type { Branding } from '@app/shared';
 import { useEffect, useId, useState } from 'react';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
 import { SmallButton } from './fields.tsx';
+import { SiteLookSection } from './SiteLookSection.tsx';
 import { failureReason } from './SetupPage.tsx';
 
 const ACCEPTED = 'image/png,image/jpeg,image/webp';
@@ -84,6 +86,10 @@ export function BrandingSection({
           </SmallButton>
         )}
       </div>
+      {/* The first-run checklist shows the logo only; Setup has the rest. */}
+      {!compact && branding && (
+        <SiteLookSection branding={branding} onSaved={setBranding} siteName={organizationName} />
+      )}
     </section>
   );
 }

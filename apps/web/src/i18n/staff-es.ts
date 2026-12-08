@@ -317,4 +317,32 @@ export const staffEs: StaffMessages = {
   'signup.phone': 'Número de celular',
   'signup.phoneHint': 'Si se atasca, Lowry le puede enviar un mensaje de texto.',
   'signup.phoneInvalid': 'Escriba un número de celular de EE. UU. o Canadá, o déjelo vacío.',
+  // Marca del cliente: el color propio del sitio y su mensaje de bienvenida.
+  'branding.color.title': 'Color de marca',
+  'branding.color.hint':
+    'Se usa en la barra superior y el botón principal de las pantallas de registro de visitantes, y como acento en su cartel.',
+  'branding.color.label': 'Color',
+  'branding.color.picker': 'Elegir un color',
+  'branding.color.hex': 'Código hexadecimal',
+  'branding.color.invalid': 'Escriba un color como #1A73E8.',
+  'branding.color.pass': 'Contraste de {ratio}:1 con texto {text}. Cumple AA.',
+  'branding.color.textWhite': 'blanco',
+  'branding.color.textDark': 'oscuro',
+  'branding.color.fail':
+    'Este color es difícil de leer con texto blanco o con texto oscuro. Pruebe {suggested} o elija un tono más oscuro o más claro.',
+  'branding.color.useSuggested': 'Usar {suggested}',
+  'branding.color.save': 'Guardar color de marca',
+  'branding.color.reset': 'Volver al color predeterminado de Entrisa',
+  'branding.preview': 'Vista previa',
+  'branding.welcome.title': 'Mensaje de bienvenida',
+  'branding.welcome.hint':
+    'Un mensaje corto que aparece debajo del nombre de su sitio en la primera pantalla de registro. Hasta 140 caracteres, solo texto.',
+  'branding.welcome.legal':
+    'Esto es solo un saludo. No reemplaza los reconocimientos de seguridad y legales que firman los visitantes.',
+  'branding.welcome.englishFirst': 'Escriba primero el mensaje de bienvenida en inglés.',
+  'branding.welcome.plain': 'El mensaje de bienvenida es solo texto: sin enlaces ni HTML.',
+  'branding.welcome.oneLine': 'Escriba el mensaje de bienvenida en una sola línea.',
+  'branding.welcome.count': '{n}/140',
+  'branding.welcome.save': 'Guardar mensaje de bienvenida',
+  'branding.welcome.remove': 'Quitar mensaje de bienvenida',
 };
