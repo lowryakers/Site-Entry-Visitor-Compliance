@@ -244,33 +244,97 @@ const CSS_WHO = `
 @media (max-width:720px){.tile{padding:26px}}
 `;
 
-// The sections not yet redesigned, until the commits that replace them.
-const LEGACY_STYLE = `
-.legacy .hero{padding:2.5rem 0 1.5rem}
-.legacy h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.2em 0}
-.legacy h2{font-size:1.5rem;margin:2rem 0 .5rem}
-.legacy h3{font-size:1.15rem;margin:1.25rem 0 .25rem}
-.legacy .lead{font-size:1.2rem;color:var(--muted);max-width:42rem}
-.legacy .cta.secondary{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.legacy .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.25rem 0}
-.legacy .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
-.legacy .card{border:1px solid var(--line);border-radius:.75rem;padding:1.25rem;background:#fff}
-.legacy .price{font-size:2.25rem;font-weight:700}
-.legacy .muted{color:var(--muted)}
-.legacy ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));counter-reset:step}
-.legacy ol.steps li{counter-increment:step;border:1px solid var(--line);border-radius:.75rem;padding:1.25rem;background:#fff}
-.legacy ol.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:999px;background:var(--teal);color:#fff;font-weight:700;margin-bottom:.5rem}
-.legacy ol.steps h3{margin-top:0}
-.legacy .card.recommended{border:2px solid var(--teal)}
-.legacy .badge{font-size:.9rem;font-weight:700;color:var(--teal-700);margin:0}
-.legacy details.faq{border-bottom:1px solid var(--line)}
-.legacy details.faq summary{cursor:pointer;font-weight:600;min-height:3rem;display:flex;align-items:center;gap:.6rem;list-style:none}
-.legacy details.faq summary::-webkit-details-marker{display:none}
-.legacy details.faq summary::before{content:'+';color:var(--teal);font-weight:700;width:1rem}
-.legacy details.faq[open] summary::before{content:'\u2212'}
-.legacy details.faq p{margin:0 0 1rem}
-.legacy ul.checks{padding-left:1.2rem}
-.legacy main.wrap{padding-bottom:4rem}
+const CSS_SUCCESS = `
+.counts{background:var(--ink);color:#fff}
+.counts .sec-head h2{color:#fff}
+.counts .sec-head h2 em{color:var(--mint)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
+.panel{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column}
+.panel .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.panel .title{font:700 19px var(--sans);margin:0}
+.badge-offline{display:inline-flex;align-items:center;gap:8px;background:var(--mint-100);color:var(--teal-900);font:700 12.5px var(--sans);padding:6px 12px;border-radius:99px}
+.badge-offline.plain{background:#F1F4F5;color:#33464f}
+.badge-offline svg{width:15px;height:15px}
+.meter{margin:14px 0 8px;font-weight:700;font-size:15px;display:flex;justify-content:space-between}
+.meter span+span{color:#586a73;font-weight:600}
+.bar{height:10px;border-radius:99px;background:#E4EAEC;overflow:hidden}
+.bar i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--teal),#1BB37B);border-radius:99px}
+.roll{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.roll li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:#F4F7F7;font-weight:700;font-size:15.5px}
+.roll li span.m{margin-left:auto;font-weight:600;font-size:13px;color:#586a73}
+.roll .cb{width:26px;height:26px;border-radius:8px;border:2px solid #AAB9BF;display:grid;place-items:center;flex:none;background:#fff;color:#fff}
+.roll li.ok .cb{background:#1BB37B;border-color:#1BB37B}
+.roll li.ok .cb svg{width:14px;height:14px}
+.roll li.open{background:#FFF5DD}
+.roll li.open .cb{border-color:var(--amber)}
+.doc-card{margin-top:16px;border:1px solid #E1E6E8;border-radius:16px;padding:20px;background:#FBFCFC}
+.doc-card .name{font:500 24px/1.15 var(--serif);letter-spacing:-.01em;margin:0 0 2px}
+.doc-card small{color:#586a73;font-size:13.5px}
+.doc-card ul{list-style:none;margin:16px 0 0;padding:0}
+.doc-card li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #E8ECEE;font-weight:600;font-size:15.5px}
+.doc-card li svg{width:20px;height:20px;color:var(--teal);flex:none}
+.doc-card li span{margin-left:auto;font-size:13px;font-weight:600;color:#586a73}
+.dl{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.dl span{display:inline-flex;align-items:center;gap:8px;font:700 14.5px var(--sans);padding:12px 18px;border-radius:99px;background:var(--teal);color:#fff}
+.dl span+span{background:#fff;color:var(--ink);box-shadow:0 0 0 1.5px #CBD5D9 inset}
+.dl svg{width:16px;height:16px}
+@media (max-width:1100px){.pair{grid-template-columns:1fr}}
+@media (max-width:720px){.panel{padding:22px}.doc-card li span{display:none}}
+`;
+
+const CSS_PRICING = `
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
+.plan{display:flex;flex-direction:column;justify-content:center;background:#fff;border-radius:var(--r-lg);padding:38px;box-shadow:0 0 0 1px var(--line);position:relative}
+.plan p{margin:0}
+.plan.rec{background:var(--teal);color:#fff;box-shadow:0 30px 60px -28px rgba(3,110,126,.8)}
+.plan .badge{display:inline-block;align-self:flex-start;background:var(--amber);color:#2b1d00;font:700 13.5px var(--sans);padding:6px 13px;border-radius:99px;margin:0 0 16px}
+.plan .tier{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--muted)}
+.plan.rec .tier{color:#fff}
+.price{font:500 clamp(56px,6vw,84px)/1 var(--serif);letter-spacing:-.025em}
+.price small{font:600 17px var(--sans);letter-spacing:0;margin-left:8px}
+.plan .sub{margin-top:10px}
+.price-note{max-width:760px;margin:28px 0 24px;color:var(--muted);font-size:16px}
+.price-note strong{color:var(--ink)}
+@media (max-width:1100px){.price-grid{grid-template-columns:1fr}}
+@media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
+`;
+
+const CSS_FAQ = `
+section[aria-labelledby="faq"]{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:64px;align-items:start}
+section[aria-labelledby="faq"] .sec-head{margin:0}
+details.faq{border-top:1px solid var(--line)}
+details.faq:last-of-type{border-bottom:1px solid var(--line)}
+details.faq summary{cursor:pointer;font:600 19px/1.3 var(--sans);min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;padding:14px 0}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
+details.faq[open] summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
+details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
+@media (max-width:1100px){section[aria-labelledby="faq"]{grid-template-columns:1fr;gap:32px}}
+@media (max-width:720px){details.faq summary{font-size:17px}}
+`;
+
+const CSS_FINE = `
+.fine-print{padding:0 0 112px}
+.fine-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
+.fine-grid section{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line)}
+.fine-grid h2{font:500 30px/1.1 var(--serif);letter-spacing:-.02em;margin:0 0 14px}
+.fine-grid ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
+.fine-grid li::marker{color:var(--teal)}
+.fine-grid li strong{color:var(--ink)}
+.fine-grid p{color:var(--muted);margin:14px 0 0;font-size:16px}
+.fine-grid .stack{display:grid;gap:24px}
+@media (max-width:1100px){.fine-grid{grid-template-columns:1fr}}
+@media (max-width:720px){.fine-print{padding-bottom:72px}.fine-grid section{padding:26px}}
+`;
+
+const CSS_CLOSER = `
+.closer{background:var(--teal);color:#fff;position:relative;overflow:hidden;text-align:center;padding:120px 0}
+.closer::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.16) 1.4px,transparent 1.6px);background-size:28px 28px;mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent);-webkit-mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent)}
+.closer .wrap{position:relative}
+.closer h2{font-size:clamp(40px,5.4vw,76px);margin:0 auto 38px;max-width:18ch;color:#fff}
+.closer h2 em{color:var(--mint)}
+.closer .actions{justify-content:center}
+@media (max-width:720px){.closer{padding:84px 0}}
 `;
 
 /* ---------------------------------------------------------------- markup */
@@ -462,44 +526,93 @@ const who = `<section class="sec tight" aria-labelledby="who">
   </div>
 </section>`;
 
-export function homePage(appUrl: string): string {
-  const signup = `${escapeHtml(appUrl)}/signup`;
-  const body = `${ICONS}
-<main>
-${hero(signup)}
-${problem}
-${facts}
-${plan(signup)}
-${who}
-<div class="legacy wrap">
-<section aria-labelledby="pricing">
-  <h2 id="pricing">Pricing</h2>
-  <div class="grid">
-    <div class="card">
-      <p class="price">$${String(PRICES.monthly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per month</span></p>
-      <p>Everything included. Billed monthly.</p>
+const roll = (name: string, role: string, ok: boolean) =>
+  `<li class="${ok ? 'ok' : 'open'}"><span class="cb">${ok ? tick : ''}</span>${name}<span class="m">${role}</span></li>`;
+const packetLine = (what: string, note: string) =>
+  `<li>${icon('doc')}${what}<span>${note}</span></li>`;
+
+const success = `<section class="sec counts" aria-labelledby="counts-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="counts-h" class="display">Walk into any audit <em>calm.</em></h2>
     </div>
-    <div class="card recommended">
-      <p class="badge">Save $${String(YEARLY_SAVING)} a year (two months free)</p>
-      <p class="price">$${String(PRICES.yearly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per year</span></p>
-      <p class="muted">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
-      <p>Everything included. Two months free.</p>
+    <div class="pair">
+      <div class="panel" role="img" aria-label="Illustration, with sample data: an evacuation roll call showing three of five people accounted for, marked as working without signal.">
+        <div class="head"><p class="title">Evacuation roll call</p><span class="badge-offline">${icon('wifi-off')}Works without signal</span></div>
+        <div class="meter"><span>3 of 5 accounted for</span><span>2 to find</span></div>
+        <div class="bar"><i></i></div>
+        <ul class="roll">
+          ${roll('Dana Whitfield', 'Visitor', true)}
+          ${roll('Marcos Reyes', 'HVAC contractor', true)}
+          ${roll('Priya Nair', 'Auditor', true)}
+          ${roll('Tom Becker', 'Driver', false)}
+          ${roll('Luis Ortega', 'Contractor', false)}
+        </ul>
+      </div>
+      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening answers, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
+        <div class="head"><p class="title">Audit packet</p><span class="badge-offline plain">One tap</span></div>
+        <div class="doc-card">
+          <p class="name">Visit records</p>
+          <small>Riverside Plant · sample data</small>
+          <ul>
+            ${packetLine('Every visit, in order', 'who and when')}
+            ${packetLine('Screening answers', 'per visit')}
+            ${packetLine('Signed site rules', 'exact wording kept')}
+            ${packetLine('Certificates of insurance', 'current and expired')}
+          </ul>
+          <div class="dl"><span>${icon('down')}Audit packet (PDF)</span><span>${icon('down')}Spreadsheet</span></div>
+        </div>
+      </div>
     </div>
   </div>
-  <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
-  <div class="actions"><a class="cta" href="${signup}">Start free trial</a></div>
-</section>
+</section>`;
 
+// The paragraph under the plans is one of the parts a payment processor
+// reviewed (test/api/fixtures/stripe-reviewed.html): keep it word for word.
+const pricing = (signup: string) => `<section class="sec" aria-labelledby="pricing">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="pricing" class="display">One price per location. <em>Everything included.</em></h2>
+    </div>
+    <div class="price-grid">
+      <div class="plan">
+        <p class="tier">Monthly</p>
+        <p class="price">$${String(PRICES.monthly)}<small>per location per month</small></p>
+      </div>
+      <div class="plan rec">
+        <p class="badge">Save $${String(YEARLY_SAVING)} a year (two months free)</p>
+        <p class="tier">Yearly</p>
+        <p class="price">$${String(PRICES.yearly)}<small>per location per year</small></p>
+        <p class="sub">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
+      </div>
+    </div>
+    <div class="price-note">
+<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
+    </div>
+    <div class="actions">${trialButton(signup)}</div>
+  </div>
+</section>`;
+
+// The FAQ and data <section> tags stay bare: tests find them by their exact tag.
+const faq = `<div class="sec tight">
+  <div class="wrap">
 <section aria-labelledby="faq">
-  <h2 id="faq">Questions before you start</h2>
+    <div class="sec-head">
+      <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
+    </div>
+    <div>
   <details class="faq"><summary>Do I need a card for the trial?</summary><p>Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.</p></details>
   <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
   <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</p></details>
-  <details class="faq"><summary>Can I get a refund?</summary><p>Cancel within 14 days after your first paid charge and we refund it in full on request. See <a href="#refunds">Refund &amp; Cancellation</a>.</p></details>
-  <details class="faq"><summary>What happens to my records if I cancel?</summary><p>You can sign in and download them for 30 days after your subscription ends; then they are deleted.</p></details>
   <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.</p></details>
+    </div>
 </section>
+  </div>
+</div>`;
 
+// The Refund & Cancellation section is reviewed too: word for word.
+const finePrint = `<div class="fine-print">
+  <div class="wrap fine-grid">
 <section aria-labelledby="refunds">
   <h2 id="refunds">Refund &amp; Cancellation</h2>
   <ul>
@@ -510,7 +623,7 @@ ${who}
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
 </section>
-
+    <div class="stack">
 <section aria-labelledby="data">
   <h2 id="data">Your data</h2>
   <ul>
@@ -520,18 +633,51 @@ ${who}
     <li>The details are in the <a href="/privacy">Privacy Policy</a> and the <a href="/dpa">Data Processing Addendum</a>.</li>
   </ul>
 </section>
-
 <section aria-labelledby="contact">
   <h2 id="contact">Questions?</h2>
   <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. We reply within two business days.</p>
 </section>
-</div>
+    </div>
+  </div>
+</div>`;
+
+const closer = (signup: string) => `<section class="closer" aria-labelledby="closer-h">
+  <div class="wrap">
+    <h2 id="closer-h" class="display">Walk into your next audit <em>calm.</em></h2>
+    <div class="actions">${trialButton(signup, 'light')}</div>
+  </div>
+</section>`;
+
+export function homePage(appUrl: string): string {
+  const signup = `${escapeHtml(appUrl)}/signup`;
+  const body = `${ICONS}
+<main>
+${hero(signup)}
+${problem}
+${facts}
+${plan(signup)}
+${who}
+${success}
+${pricing(signup)}
+${faq}
+${finePrint}
+${closer(signup)}
 </main>`;
   return layout(
     `${COMPANY.product}: Every visitor. Screened, signed, accounted for.`,
     `Visitor sign-in for plants and warehouses. Print a QR code and you're live. Screening, signed site rules and certificates of insurance. $${String(PRICES.monthly)} per location per month, ${String(TRIAL_DAYS)}-day free trial.`,
     appUrl,
     body,
-    CSS_BASE + CSS_HERO + CSS_PROBLEM + CSS_FACTS + CSS_PLAN + CSS_WHO + LEGACY_STYLE,
+    CSS_BASE +
+      CSS_HERO +
+      CSS_PROBLEM +
+      CSS_FACTS +
+      CSS_PLAN +
+      CSS_WHO +
+      CSS_SUCCESS +
+      CSS_PRICING +
+      CSS_FAQ +
+      CSS_FINE +
+      CSS_CLOSER,
   );
 }
