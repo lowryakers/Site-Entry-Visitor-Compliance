@@ -76,7 +76,7 @@ main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 .draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:.75rem 1rem;color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
-th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0}
 .footlogo img{display:block;height:34px;width:auto}
@@ -100,6 +100,7 @@ footer.bottom nav a:hover{text-decoration:underline}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
+@media (max-width:380px){nav.top a.cta{display:none}}
 @media print{header.top{position:static}header.top nav,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
