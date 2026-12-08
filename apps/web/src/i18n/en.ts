@@ -60,6 +60,7 @@ export const en = {
   'kiosk.done.hostTold': '{host} has been told you’re here.',
   'kiosk.done.button': 'Done',
   'entry.inactive': 'This sign-in isn’t switched on yet. Please ask the site.',
+  'blocked.back': 'Go back and change my answer',
   'agreement.progress': 'Agreement {n} of {total}',
   'agreement.typeName': 'Type your full name to sign',
   'agreement.nameRequired': 'Type your full name.',

@@ -305,7 +305,23 @@ function SignInFlow({
 
   if (step.name === 'blocked') {
     return (
-      <Screen eyebrow={eyebrow} logo={logo} title={t('blocked.title')}>
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('blocked.title')}
+        footer={
+          // A mistaken tap is easy on a phone: back to the details, answers kept.
+          // The site's rule still applies when they continue.
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setStep({ name: 'about' });
+            }}
+          >
+            {t('blocked.back')}
+          </Button>
+        }
+      >
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
