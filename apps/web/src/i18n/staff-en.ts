@@ -35,6 +35,10 @@ export const staffEn = {
     'If {email} has an account, a sign-in link is on its way. It works once, for 15 minutes.',
   'checkEmail.confirm':
     'We sent a link to {email}. Open it to confirm your email and sign in. It works once, for 15 minutes.',
+  'checkEmail.resend': 'Send the link again',
+  'checkEmail.sentAgain': 'Sent again.',
+  'checkEmail.resendFailed': 'Could not send. Check your connection and try again.',
+  'checkEmail.startAgain': 'Wrong email? Start again',
   'auth.signingIn': 'Signing you in…',
   'auth.invalid.title': 'This link has expired or was already used',
   'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',
