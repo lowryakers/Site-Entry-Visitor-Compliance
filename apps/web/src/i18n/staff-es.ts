@@ -137,6 +137,12 @@ export const staffEs: StaffMessages = {
   'qr.live': 'Activo: los visitantes ya pueden registrarse',
   'qr.notLive': 'Todavía no está activo: los visitantes no pueden registrarse.',
   'qr.imageLabel': 'Código QR de {place}',
+  'tablet.title': 'Tableta en la entrada',
+  'tablet.body':
+    'Abra este enlace en una tableta y déjela en la pantalla de bienvenida. Se reinicia después de cada visitante.',
+  'tablet.link': 'Enlace de la tableta',
+  'tablet.create': 'Crear enlace de tableta',
+  'tablet.askOwner': 'Un propietario o administrador puede crear el enlace de la tableta.',
   'qr.copy': 'Copiar enlace',
   'qr.copied': 'Copiado',
   'qr.open': 'Abrir la página de registro',

@@ -1,9 +1,15 @@
-import { SignInResponse, VisitDetail, VisitSummaries, type EntryConfig } from '@app/shared';
+import {
+  EntryPointInfos,
+  SignInResponse,
+  VisitDetail,
+  VisitSummaries,
+  type EntryConfig,
+} from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
-import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
+import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox } from '../support/outbox.ts';
@@ -136,4 +142,34 @@ it('gives the site its QR link', async () => {
   const site = await signUpAndSignIn(app);
   const points = (await get(site, '/api/staff/entry-points')).json<{ url: string }[]>();
   expect(points[0]?.url).toBe(`http://localhost:5173/e/${site.entryToken}`);
+});
+
+describe('the tablet at the door', () => {
+  it('is created once, by an owner or admin, and listed after the QR poster', async () => {
+    const site = await signUpAndSignIn(app);
+    const create = (cookie: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/staff/entry-points/kiosk',
+        headers: { ...fromOurSite, cookie },
+      });
+    const made = EntryPointInfos.parse((await create(site.cookie)).json());
+    expect(made.map((p) => p.kind)).toEqual(['qr', 'kiosk']);
+    const again = EntryPointInfos.parse((await create(site.cookie)).json());
+    expect(again.filter((p) => p.kind === 'kiosk').map((p) => p.id)).toEqual(
+      made.filter((p) => p.kind === 'kiosk').map((p) => p.id),
+    );
+    // The link opens a sign-in that says it is a kiosk.
+    const url = again.find((p) => p.kind === 'kiosk')?.url ?? '';
+    const config = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/entry/${new URL(url).pathname.split('/').at(-1) ?? ''}`,
+      })
+    ).json<EntryConfig>();
+    expect(config.site.kiosk).toBe(true);
+
+    const staff = await staffMemberOf(db, site);
+    expect((await create(staff)).statusCode).toBe(403);
+  });
 });

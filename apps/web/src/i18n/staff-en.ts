@@ -134,6 +134,12 @@ export const staffEn = {
   'qr.live': 'Live: visitors can sign in now',
   'qr.notLive': 'Not live yet: visitors cannot sign in.',
   'qr.imageLabel': 'QR code for {place}',
+  'tablet.title': 'Tablet at the door',
+  'tablet.body':
+    'Open this link on a tablet and leave it on the welcome screen. It resets after every visitor.',
+  'tablet.link': 'Tablet link',
+  'tablet.create': 'Create tablet link',
+  'tablet.askOwner': 'An owner or admin can create the tablet link.',
   'qr.copy': 'Copy link',
   'qr.copied': 'Copied',
   'qr.open': 'Open sign-in page',

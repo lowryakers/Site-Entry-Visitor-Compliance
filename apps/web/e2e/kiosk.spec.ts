@@ -2,6 +2,7 @@
 // the person before them.
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
+import { signUpSite } from './accounts.ts';
 import { answerAll, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, kioskUrl, PACKS } from './packs.ts';
 
@@ -77,4 +78,19 @@ test('on someone’s own phone, starting over is a button, not a small link', as
   await expect(startOver).toBeVisible();
   await startOver.click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('');
+});
+
+test('an owner creates the tablet link from the QR page, and it opens the kiosk sign-in', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `tablet-${info.project.name}`);
+  await page.goto('/app/qr');
+  await expect(page.getByRole('heading', { name: m['tablet.title'] })).toBeVisible();
+  await page.getByRole('button', { name: m['tablet.create'] }).click();
+  const link = page.getByLabel(m['tablet.link']);
+  await expect(link).toHaveValue(/\/e\/[A-Za-z0-9_-]+$/);
+  await screenIsSound(page);
+  await page.goto(new URL(await link.inputValue()).pathname);
+  await expect(page.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
 });
