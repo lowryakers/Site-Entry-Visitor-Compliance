@@ -57,6 +57,7 @@ export const es: Messages = {
   'kiosk.done.title': 'Ya está registrado, {name}',
   'kiosk.done.hostTold': '{host} ya sabe que usted está aquí.',
   'kiosk.done.button': 'Listo',
+  'entry.inactive': 'Este registro todavía no está activado. Pregunte en el sitio.',
   'agreement.progress': 'Acuerdo {n} de {total}',
   'agreement.typeName': 'Escriba su nombre completo para firmar',
   'agreement.nameRequired': 'Escriba su nombre completo.',

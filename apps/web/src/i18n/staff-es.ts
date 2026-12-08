@@ -267,7 +267,9 @@ export const staffEs: StaffMessages = {
   'start.intro': 'Unos pasos y los visitantes podrán registrarse.',
   'start.poster': 'Imprima su cartel con el código QR y colóquelo en la entrada.',
   'start.posterAction': 'Imprimir cartel',
-  'start.trial': 'Empiece su prueba gratuita de {days} días para que su código QR funcione.',
+  'start.trial': 'Empiece su prueba gratuita de {days} días.',
+  'start.stepOf': 'Paso {n} de {total}',
+  'start.done': 'hecho',
   'start.trialAction': 'Empezar prueba gratuita',
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
   'start.test':

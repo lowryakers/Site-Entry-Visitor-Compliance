@@ -55,7 +55,7 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 export function EntryPage({ entryToken }: { entryToken: string }) {
   const { t } = useI18n();
   const [config, setConfig] = useState<EntryConfig | null>(null);
-  const [loadError, setLoadError] = useState<'not_found' | 'failed' | null>(null);
+  const [loadError, setLoadError] = useState<'not_found' | 'inactive' | 'failed' | null>(null);
   const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
   const [attempt, setAttempt] = useState(0);
   // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
@@ -68,8 +68,16 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
         if (current) setConfig(c);
       },
       (e: unknown) => {
-        if (current)
-          setLoadError(e instanceof ApiError && e.code === 'not_found' ? 'not_found' : 'failed');
+        if (!current) return;
+        // Only a real network failure is worth "Try again"; a site whose
+        // subscription has not started will not change by retrying.
+        setLoadError(
+          e instanceof ApiError && e.code === 'not_found'
+            ? 'not_found'
+            : e instanceof ApiError && e.code === 'site_inactive'
+              ? 'inactive'
+              : 'failed',
+        );
       },
     );
     return () => {
@@ -88,6 +96,9 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
         <p className="text-lg text-ink-muted">{t('entry.notFound.body')}</p>
       </Screen>
     );
+  }
+  if (loadError === 'inactive') {
+    return <Screen title={t('entry.inactive')} />;
   }
   if (loadError === 'failed') {
     return (

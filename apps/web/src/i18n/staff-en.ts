@@ -261,7 +261,9 @@ export const staffEn = {
   'start.intro': 'A few steps and visitors can sign in.',
   'start.poster': 'Print your QR poster and put it up at the entrance.',
   'start.posterAction': 'Print poster',
-  'start.trial': 'Start your free {days}-day trial so your QR code works.',
+  'start.trial': 'Start your free {days}-day trial.',
+  'start.stepOf': 'Step {n} of {total}',
+  'start.done': 'done',
   'start.trialAction': 'Start free trial',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.test':
