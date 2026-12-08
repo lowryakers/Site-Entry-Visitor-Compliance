@@ -67,6 +67,17 @@ describe('the front page', () => {
     // "Two months free" has to be true of the prices.
     expect(saving).toBe(PRICES.monthly * 2);
   });
+
+  it('answers questions without script, and points to the privacy policy and DPA', async () => {
+    const html = (await get('/')).body;
+    const section = (id: string) =>
+      new RegExp(`<section aria-labelledby="${id}">[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+    expect(section('data')).toContain('href="/privacy"');
+    expect(section('data')).toContain('href="/dpa"');
+    expect(section('faq').match(/<details class="faq"><summary>/g)?.length).toBeGreaterThanOrEqual(
+      4,
+    );
+  });
 });
 
 describe('the legal documents', () => {

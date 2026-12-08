@@ -75,6 +75,12 @@ ol.steps li::before{content:counter(step);display:inline-flex;align-items:center
 ol.steps h3{margin-top:0}
 .card.recommended{border:2px solid #0f766e;background:#fff}
 .badge{font-size:.9rem;font-weight:700;color:#0f766e;margin:0}
+details.faq{border-bottom:1px solid #e2e8f0}
+details.faq summary{cursor:pointer;font-weight:600;min-height:3rem;display:flex;align-items:center;gap:.6rem;list-style:none}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::before{content:'+';color:#0f766e;font-weight:700;width:1rem}
+details.faq[open] summary::before{content:'−'}
+details.faq p{margin:0 0 1rem}
 ul.checks{padding-left:1.2rem}
 main.doc{max-width:46rem}
 main.doc h1{font-size:2rem}
@@ -189,6 +195,16 @@ export function homePage(appUrl: string): string {
   <div class="actions"><a class="cta" href="${signup}">Start free trial</a></div>
 </section>
 
+<section aria-labelledby="faq">
+  <h2 id="faq">Questions before you start</h2>
+  <details class="faq"><summary>Do I need a card for the trial?</summary><p>Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.</p></details>
+  <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
+  <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</p></details>
+  <details class="faq"><summary>Can I get a refund?</summary><p>Cancel within 14 days after your first paid charge and we refund it in full on request. See <a href="#refunds">Refund &amp; Cancellation</a>.</p></details>
+  <details class="faq"><summary>What happens to my records if I cancel?</summary><p>You can sign in and download them for 30 days after your subscription ends; then they are deleted.</p></details>
+  <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.</p></details>
+</section>
+
 <section aria-labelledby="refunds">
   <h2 id="refunds">Refund &amp; Cancellation</h2>
   <ul>
@@ -198,6 +214,16 @@ export function homePage(appUrl: string): string {
     <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
+</section>
+
+<section aria-labelledby="data">
+  <h2 id="data">Your data</h2>
+  <ul>
+    <li><strong>Visit records and signed agreements</strong> are kept for the period each site chooses, from 1 to 7 years (2 years unless the site changes it). Every night, records older than that are deleted.</li>
+    <li><strong>When a customer cancels,</strong> the site's staff can sign in and export its records for 30 days after the subscription ends. Then all of the site's data is deleted.</li>
+    <li><strong>ID photos:</strong> ${COMPANY.product} does not collect them.</li>
+    <li>The details are in the <a href="/privacy">Privacy Policy</a> and the <a href="/dpa">Data Processing Addendum</a>.</li>
+  </ul>
 </section>
 
 <section aria-labelledby="contact">
