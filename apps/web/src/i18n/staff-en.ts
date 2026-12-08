@@ -243,8 +243,13 @@ export const staffEn = {
   'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
   'billing.monthly': '${price} per location per month',
   'billing.yearly': '${price} per location per year (two months free)',
-  'billing.startMonthly': 'Start trial, pay monthly',
-  'billing.startYearly': 'Start trial, pay yearly',
+  'billing.startMonthly': 'Start free trial, ${price} a month',
+  'billing.startYearly': 'Start free trial, ${price} a year',
+  'billing.cardOnStripe':
+    'You’ll enter your card on Stripe’s page. Nothing is charged until the trial ends.',
+  'billing.checkoutFailed': 'We couldn’t open checkout. Please try again, or write to {email}.',
+  'billing.portalFailed':
+    'We couldn’t open the billing portal. Please try again, or write to {email}.',
   'billing.subscribeMonthly': 'Subscribe monthly',
   'billing.subscribeYearly': 'Subscribe yearly',
   'billing.included':

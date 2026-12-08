@@ -69,3 +69,28 @@ test('a visitor scanning before the trial starts is told plainly, with no pointl
   await expect(page.getByRole('button', { name: m['common.retry'] })).toHaveCount(0);
   await screenIsSound(page);
 });
+
+test('billing says what each button starts, and a failed checkout says so in plain words', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `billing-${info.project.name}`);
+  await page.route('**/api/billing', (route) => route.fulfill({ json: billing(false) }));
+  await page.route('**/api/billing/checkout', (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: 'unauthorized', message: 'Sign in required' } },
+    }),
+  );
+  await page.goto('/app/billing');
+  const monthly = page.getByRole('button', { name: 'Start free trial, $39 a month' });
+  await expect(monthly).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start free trial, $390 a year' })).toBeVisible();
+  await expect(page.getByText(m['billing.cardOnStripe'])).toBeVisible();
+  await monthly.click();
+  await expect(
+    page.getByText(m['billing.checkoutFailed'].replace('{email}', 'hello@entrisa.com')),
+  ).toBeVisible();
+  await expect(page.getByText('Sign in required')).toHaveCount(0);
+  await screenIsSound(page);
+});

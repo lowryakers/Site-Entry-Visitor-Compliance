@@ -248,8 +248,13 @@ export const staffEs: StaffMessages = {
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
   'billing.monthly': '${price} por ubicación al mes',
   'billing.yearly': '${price} por ubicación al año (dos meses gratis)',
-  'billing.startMonthly': 'Empezar prueba, pago mensual',
-  'billing.startYearly': 'Empezar prueba, pago anual',
+  'billing.startMonthly': 'Empezar prueba gratuita, ${price} al mes',
+  'billing.startYearly': 'Empezar prueba gratuita, ${price} al año',
+  'billing.cardOnStripe':
+    'Ingresará su tarjeta en la página de Stripe. No se cobra nada hasta que termine la prueba.',
+  'billing.checkoutFailed': 'No pudimos abrir el pago. Inténtelo de nuevo o escríbanos a {email}.',
+  'billing.portalFailed':
+    'No pudimos abrir el portal de facturación. Inténtelo de nuevo o escríbanos a {email}.',
   'billing.subscribeMonthly': 'Suscribirse mensualmente',
   'billing.subscribeYearly': 'Suscribirse anualmente',
   'billing.included':

@@ -1,13 +1,13 @@
 // The site's subscription: start the free trial (card in Stripe's own checkout),
 // see where it stands, and manage card, plan or cancellation in Stripe's portal.
 import type { BillingState } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime } from './format.ts';
-import { failureReason } from './setup/SetupPage.tsx';
 
 export function BillingPage({ billing, canManage }: { billing: BillingState; canManage: boolean }) {
   const { t, language } = useStaffI18n();
@@ -16,13 +16,17 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
   const justStarted = new URLSearchParams(window.location.search).has('started');
   const date = (iso: string) => formatDateTime(language, iso).replace(/,? \d{1,2}:\d{2}.*$/, '');
 
-  const go = async (work: () => Promise<{ url: string }>) => {
+  // A payment step that fails says so in its own words, with where to get help.
+  const go = async (
+    work: () => Promise<{ url: string }>,
+    failed: 'billing.checkoutFailed' | 'billing.portalFailed',
+  ) => {
     setBusy(true);
     setError(null);
     try {
       window.location.assign((await work()).url);
-    } catch (err) {
-      setError(t('setup.saveFailed', { reason: failureReason(err) }));
+    } catch {
+      setError(t(failed, { email: COMPANY.email }));
       setBusy(false);
     }
   };
@@ -91,10 +95,12 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
                   <Button
                     variant={plan === 'monthly' ? 'primary' : 'secondary'}
                     disabled={busy}
-                    onClick={() => void go(() => api.checkout({ plan }))}
+                    onClick={() => void go(() => api.checkout({ plan }), 'billing.checkoutFailed')}
                   >
                     {billing.trialAvailable
-                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly')
+                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
+                          price: PRICES[plan],
+                        })
                       : t(
                           plan === 'monthly'
                             ? 'billing.subscribeMonthly'
@@ -104,6 +110,9 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
                 </div>
               ))}
             </div>
+            {billing.trialAvailable && (
+              <p className="text-sm text-ink-muted">{t('billing.cardOnStripe')}</p>
+            )}
           </section>
         ) : (
           <Notice>{t('billing.ownerOnly')}</Notice>
@@ -113,7 +122,7 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() => void go(() => api.billingPortal())}
+          onClick={() => void go(() => api.billingPortal(), 'billing.portalFailed')}
         >
           {t('billing.manage')}
         </Button>
