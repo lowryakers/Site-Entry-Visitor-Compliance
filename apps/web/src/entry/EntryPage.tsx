@@ -36,7 +36,9 @@ type Step =
   | { name: 'about' }
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
-  | { name: 'blocked'; message: LocalizedText };
+  | { name: 'blocked'; message: LocalizedText }
+  /** Kiosk only: the confirmation before the tablet resets for the next person. */
+  | { name: 'done'; firstName: string; hostName: string | null };
 
 const EMPTY_PERSON: Person = {
   firstName: '',
@@ -56,6 +58,8 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   const [loadError, setLoadError] = useState<'not_found' | 'failed' | null>(null);
   const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
   const [attempt, setAttempt] = useState(0);
+  // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -96,7 +100,8 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   if (!config) {
     return <Screen title={t('common.loading')} />;
   }
-  if (existingPass) {
+  // A shared tablet never shows anyone's pass: the next person must not reach it.
+  if (existingPass && !config.site.kiosk) {
     return (
       <AlreadySignedIn
         config={config}
@@ -108,7 +113,17 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
       />
     );
   }
-  return <SignInFlow config={config} entryToken={entryToken} onConfigChanged={setConfig} />;
+  return (
+    <SignInFlow
+      key={round}
+      config={config}
+      entryToken={entryToken}
+      onConfigChanged={setConfig}
+      onReset={() => {
+        setRound((n) => n + 1);
+      }}
+    />
+  );
 }
 
 type SiteLogo = { src: string; alt: string } | undefined;
@@ -158,10 +173,13 @@ function SignInFlow({
   config,
   entryToken,
   onConfigChanged,
+  onReset,
 }: {
   config: EntryConfig;
   entryToken: string;
   onConfigChanged: (config: EntryConfig) => void;
+  /** Kiosk: back to the welcome step with everything cleared. */
+  onReset: () => void;
 }) {
   const { t, language } = useI18n();
   const [, navigate] = useLocation();
@@ -235,10 +253,18 @@ function SignInFlow({
         setStep({ name: 'blocked', message: result.message });
         return;
       }
-      if (!config.site.kiosk) {
-        rememberedPerson.set(person);
-        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+      if (config.site.kiosk) {
+        // A shared tablet keeps nothing: no pass, no details, no documents. The
+        // visit is closed by staff from On site, or automatically.
+        setStep({
+          name: 'done',
+          firstName: person.firstName.trim(),
+          hostName: person.hostId ? result.pass.hostName : null,
+        });
+        return;
       }
+      rememberedPerson.set(person);
+      for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -260,6 +286,10 @@ function SignInFlow({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (step.name === 'done') {
+    return <KioskDone eyebrow={eyebrow} logo={logo} step={step} onDone={onReset} />;
   }
 
   if (step.name === 'blocked') {
@@ -389,6 +419,41 @@ function SignInFlow({
   );
 }
 
+/** How long the kiosk confirmation stays before the tablet resets on its own. */
+const KIOSK_RESET_MS = 10_000;
+
+function KioskDone({
+  eyebrow,
+  logo,
+  step,
+  onDone,
+}: {
+  eyebrow: string;
+  logo: SiteLogo;
+  step: { firstName: string; hostName: string | null };
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  useEffect(() => {
+    const timer = setTimeout(onDone, KIOSK_RESET_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [onDone]);
+  return (
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      title={t('kiosk.done.title', { name: step.firstName })}
+      footer={<Button onClick={onDone}>{t('kiosk.done.button')}</Button>}
+    >
+      {step.hostName && (
+        <p className="text-lg">{t('kiosk.done.hostTold', { host: step.hostName })}</p>
+      )}
+    </Screen>
+  );
+}
+
 function TypeStep({
   eyebrow,
   logo,
@@ -510,13 +575,10 @@ function AboutStep({
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
       {rememberedName && (
-        <button
-          type="button"
-          onClick={onForget}
-          className="self-start text-sm font-medium text-accent"
-        >
+        // Plain to see on a shared phone: the next person starts over in one tap.
+        <Button variant="secondary" onClick={onForget}>
           {t('details.notYou', { name: rememberedName })}
-        </button>
+        </Button>
       )}
       <form id="about" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
