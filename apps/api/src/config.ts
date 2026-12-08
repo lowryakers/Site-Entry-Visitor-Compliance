@@ -49,6 +49,17 @@ export const ServerConfig = z
     LEADS_PHONE_CAPTURE: flag,
     /** A lead's personal data is deleted this many days after sign-up. */
     LEADS_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
+    /** dry-run: rendered, logged and recorded, nothing sent. live: sent. */
+    LEADS_EMAIL_MODE: z.enum(['dry-run', 'live']).default('dry-run'),
+    /** The follow-up path, separate from transactional email. */
+    LEADS_EMAIL_PROVIDER: z.enum(['log', 'resend', 'postmark']).default('log'),
+    LEADS_FROM_EMAIL: z.string().min(3).default('Lowry at Entrisa <hello@entrisa.com>'),
+    /** Where replies go. Defaults to EMAIL_FROM's address, never a no-reply sender. */
+    LEADS_REPLY_TO: z.string().min(3).optional(),
+    /** Postmark only: the Broadcast message stream. */
+    LEADS_EMAIL_STREAM: z.string().min(1).default('broadcast'),
+    /** Signs unsubscribe links. Required to send for real. */
+    LEADS_SIGNING_SECRET: z.string().min(32).optional(),
   })
   .refine(
     (c) =>
@@ -70,7 +81,34 @@ export const ServerConfig = z
   .refine((c) => c.EMAIL_TRANSPORT !== 'resend' || (c.RESEND_API_KEY && c.EMAIL_FROM), {
     error: 'EMAIL_TRANSPORT=resend needs RESEND_API_KEY and EMAIL_FROM',
     path: ['EMAIL_TRANSPORT'],
-  });
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_ENABLED, {
+    error: 'LEADS_EMAIL_MODE=live needs LEADS_ENABLED=true',
+    path: ['LEADS_EMAIL_MODE'],
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_EMAIL_PROVIDER !== 'log', {
+    error: 'LEADS_EMAIL_MODE=live needs LEADS_EMAIL_PROVIDER=resend or postmark',
+    path: ['LEADS_EMAIL_PROVIDER'],
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_SIGNING_SECRET, {
+    error:
+      'LEADS_EMAIL_MODE=live needs LEADS_SIGNING_SECRET (32+ characters) for unsubscribe links',
+    path: ['LEADS_SIGNING_SECRET'],
+  })
+  .refine(
+    (c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_EMAIL_PROVIDER !== 'resend' || c.RESEND_API_KEY,
+    { error: 'LEADS_EMAIL_PROVIDER=resend needs RESEND_API_KEY', path: ['LEADS_EMAIL_PROVIDER'] },
+  )
+  .refine(
+    (c) =>
+      c.LEADS_EMAIL_MODE !== 'live' ||
+      c.LEADS_EMAIL_PROVIDER !== 'postmark' ||
+      c.POSTMARK_SERVER_TOKEN,
+    {
+      error: 'LEADS_EMAIL_PROVIDER=postmark needs POSTMARK_SERVER_TOKEN',
+      path: ['LEADS_EMAIL_PROVIDER'],
+    },
+  );
 export type ServerConfig = z.infer<typeof ServerConfig>;
 
 export const MigrationConfig = z.object({

@@ -25,6 +25,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/packs',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',
+    // The unsubscribe link in every follow-up email, and its one-click POST.
+    'GET /leads/unsubscribe/:token',
+    'POST /leads/unsubscribe/:token',
     'POST /api/auth/consume',
     'POST /api/auth/login',
     'POST /api/billing/webhook',
@@ -85,7 +88,11 @@ describe('the server', () => {
 
   // The only routes that may skip the same-origin rule: webhooks that prove
   // themselves by signature. Adding one changes in review, on purpose.
-  const SIGNED_WEBHOOKS = ['POST /api/billing/webhook'];
+  const SIGNED_WEBHOOKS = [
+    'POST /api/billing/webhook',
+    // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
+    'POST /leads/unsubscribe/:token',
+  ];
 
   it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });

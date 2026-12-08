@@ -25,7 +25,12 @@ import { createOrg, runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox } from '../support/outbox.ts';
 
-const ON: LeadsSettings = { enabled: true, phoneCapture: false, retentionDays: 365 };
+const ON: LeadsSettings = {
+  enabled: true,
+  phoneCapture: false,
+  retentionDays: 365,
+  signingSecret: 'test-signing-secret',
+};
 const quiet = { info: () => undefined, error: () => undefined };
 
 let db: Database;

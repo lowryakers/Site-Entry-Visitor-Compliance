@@ -5,7 +5,14 @@ import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
 import { startJobs, type Jobs } from './jobs.ts';
-import { dryRunSender } from './leads/senders.ts';
+import {
+  addressOf,
+  logLeadTransport,
+  postmarkLeadTransport,
+  resendLeadTransport,
+} from './leads/email-transport.ts';
+import { leadSender } from './leads/senders.ts';
+import { randomSecret, type LeadsSettings } from './leads/settings.ts';
 import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
@@ -30,10 +37,11 @@ const billing =
 const sendQueuedEmail = { now: (): void => undefined };
 const sendLeadTouch = { now: (): void => undefined };
 // Lead follow-up (decision 0023): off, and dry-run, unless switched on.
-const leads = {
+const leads: LeadsSettings = {
   enabled: config.LEADS_ENABLED,
   phoneCapture: config.LEADS_PHONE_CAPTURE,
   retentionDays: config.LEADS_RETENTION_DAYS,
+  signingSecret: config.LEADS_SIGNING_SECRET ?? randomSecret(),
 };
 const app = await buildServer({
   db,
@@ -64,10 +72,38 @@ const transport =
           config.PUBLIC_URL,
         )
       : logTransport(app.log);
+// Follow-up email has its own path (decision 0023). Dry run unless
+// LEADS_EMAIL_MODE=live, which the config check allows only with a provider,
+// its key and a signing secret.
+const leadIdentity = {
+  from: config.LEADS_FROM_EMAIL,
+  replyTo: addressOf(config.LEADS_REPLY_TO ?? config.EMAIL_FROM ?? config.LEADS_FROM_EMAIL),
+};
+const leadEmail =
+  config.LEADS_EMAIL_MODE === 'live' &&
+  config.LEADS_EMAIL_PROVIDER === 'resend' &&
+  config.RESEND_API_KEY
+    ? resendLeadTransport({ ...leadIdentity, apiKey: config.RESEND_API_KEY })
+    : config.LEADS_EMAIL_MODE === 'live' &&
+        config.LEADS_EMAIL_PROVIDER === 'postmark' &&
+        config.POSTMARK_SERVER_TOKEN
+      ? postmarkLeadTransport({
+          ...leadIdentity,
+          serverToken: config.POSTMARK_SERVER_TOKEN,
+          stream: config.LEADS_EMAIL_STREAM,
+        })
+      : logLeadTransport(app.log);
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
-  leads: { settings: leads, sender: dryRunSender(app.log) },
+  leads: {
+    settings: leads,
+    sender: leadSender({
+      email: leadEmail,
+      publicUrl: config.PUBLIC_URL,
+      signingSecret: leads.signingSecret,
+    }),
+  },
 });
 sendLeadTouch.now = jobs.kickLeads;
 sendQueuedEmail.now = jobs.kickEmail;

@@ -15,7 +15,12 @@ import { runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox } from '../support/outbox.ts';
 
-const ON: LeadsSettings = { enabled: true, phoneCapture: true, retentionDays: 365 };
+const ON: LeadsSettings = {
+  enabled: true,
+  phoneCapture: true,
+  retentionDays: 365,
+  signingSecret: 'test-signing-secret',
+};
 
 let db: Database;
 const servers: FastifyInstance[] = [];

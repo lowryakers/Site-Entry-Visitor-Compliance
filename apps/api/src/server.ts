@@ -121,7 +121,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
     ),
   );
-  await app.register(leadsRoutes(deps.leads ?? LEADS_OFF));
+  await app.register(leadsRoutes(deps.db, deps.leads ?? LEADS_OFF, publicUrl));
   await app.register(staffRoutes(deps.db, publicUrl));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
