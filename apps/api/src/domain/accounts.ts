@@ -25,13 +25,17 @@ export interface AccountsContext {
   emailQueued: () => void;
 }
 
+/** How long an invitation's link works: long enough to be opened the next working day. */
+export const INVITE_LINK_DAYS = 7;
+
 /** Writes a sign-in link and the email carrying it, inside the caller's transaction. */
-async function queueLoginLink(
+export async function queueLoginLink(
   tx: TenantTx,
-  ctx: AccountsContext,
+  ctx: Pick<AccountsContext, 'publicUrl'>,
   target: { orgId: string; userId: string; email: string; name: string; organizationName: string },
   template: TemplateName,
   language: Language,
+  extra: { validMinutes?: number; invitedBy?: string } = {},
 ): Promise<void> {
   const token = newToken();
   await tx
@@ -40,7 +44,7 @@ async function queueLoginLink(
       org_id: target.orgId,
       user_id: target.userId,
       token_hash: hashToken(token),
-      expires_at: new Date(Date.now() + LOGIN_LINK_MINUTES * 60_000),
+      expires_at: new Date(Date.now() + (extra.validMinutes ?? LOGIN_LINK_MINUTES) * 60_000),
     })
     .execute();
   await tx
@@ -54,6 +58,7 @@ async function queueLoginLink(
         link: new URL(`/auth/${token}`, ctx.publicUrl).toString(),
         organizationName: target.organizationName,
         name: target.name,
+        ...(extra.invitedBy ? { invitedBy: extra.invitedBy } : {}),
       }),
     })
     .execute();

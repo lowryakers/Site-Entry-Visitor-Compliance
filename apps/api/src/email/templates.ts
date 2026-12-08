@@ -9,6 +9,7 @@ export interface RenderedEmail {
 }
 
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
+const InviteData = LinkData.extend({ invitedBy: z.string() });
 
 const ExpiringData = z.object({
   organizationName: z.string(),
@@ -56,6 +57,19 @@ export const TEMPLATES = {
         : {
             subject: `Welcome: confirm your email for ${d.organizationName}`,
             text: `Hi ${d.name},\n\nYour site ${d.organizationName} is ready. Use this link to confirm your email and sign in. It works once and expires in 15 minutes.\n\n${d.link}`,
+          },
+  },
+  invite_link: {
+    data: InviteData,
+    render: (d: z.infer<typeof InviteData>, language: Language): RenderedEmail =>
+      language === 'es'
+        ? {
+            subject: `${d.invitedBy} le invitó a ${d.organizationName} en Entrisa`,
+            text: `Hola ${d.name}:\n\n${d.invitedBy} le invitó a ver quién está en ${d.organizationName} y sus registros de visitas, en Entrisa. Use este enlace para entrar. Funciona una sola vez, durante 7 días.\n\n${d.link}\n\nDespués, para entrar de nuevo, pida un enlace nuevo con este mismo correo.`,
+          }
+        : {
+            subject: `${d.invitedBy} invited you to ${d.organizationName} on Entrisa`,
+            text: `Hi ${d.name},\n\n${d.invitedBy} invited you to see who is on site at ${d.organizationName} and its visit records, on Entrisa. Use this link to sign in. It works once, for 7 days.\n\n${d.link}\n\nAfter that, to sign in again, ask for a new link with this same email.`,
           },
   },
   documents_expiring: {
@@ -115,6 +129,7 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.visitor_arrived.render(TEMPLATES.visitor_arrived.data.parse(d), l),
   visitor_stopped: (d, l) =>
     TEMPLATES.visitor_stopped.render(TEMPLATES.visitor_stopped.data.parse(d), l),
+  invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
 };

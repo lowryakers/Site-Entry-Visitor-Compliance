@@ -143,7 +143,10 @@ export default function StaffApp() {
           {canEdit && (
             <>
               <Route path="/setup">
-                <SetupPage organizationName={session.organization.name} />
+                <SetupPage
+                  organizationName={session.organization.name}
+                  myRole={session.user.role}
+                />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

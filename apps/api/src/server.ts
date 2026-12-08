@@ -19,6 +19,7 @@ import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { siteRoutes } from './routes/site.ts';
+import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
@@ -117,6 +118,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));
+  await app.register(
+    teamRoutes({ db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) }),
+  );
   await app.register(billingRoutes(deps.db, deps.billing ?? null, publicUrl));
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
   await app.register(siteRoutes(publicUrl));
