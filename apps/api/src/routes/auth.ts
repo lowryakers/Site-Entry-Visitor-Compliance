@@ -22,11 +22,17 @@ import {
   type AccountsContext,
 } from '../domain/accounts.ts';
 import { SESSION_COOKIE, userOf } from '../http/user-auth.ts';
+import { captureLead, leadContactOf } from '../leads/capture.ts';
+import type { LeadsSettings } from '../leads/settings.ts';
 
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
 export const authRoutes =
-  (ctx: AccountsContext, packs: ReadonlyMap<string, Pack>): FastifyPluginCallbackZod =>
+  (
+    ctx: AccountsContext,
+    packs: ReadonlyMap<string, Pack>,
+    leads: { settings: LeadsSettings; onQueued: () => void },
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const secure = new URL(ctx.publicUrl).protocol === 'https:';
     const cookie = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure };
@@ -50,7 +56,24 @@ export const authRoutes =
         schema: { body: SignUpRequest, response: { 200: LinkSent } },
       },
       async (request) => {
-        await signUp(ctx, packs, request.body);
+        // Checked first: a bad number or stale consent wording creates nothing.
+        const contact = leadContactOf(request.body, leads.settings);
+        const { orgId } = await signUp(ctx, packs, request.body);
+        // After the sign-up has committed, and never a reason for it to fail.
+        try {
+          const captured = await captureLead(ctx.db, leads.settings, {
+            orgId,
+            name: request.body.name,
+            email: request.body.email,
+            language: request.body.language,
+            timezone: request.body.timezone,
+            company: request.body.organizationName,
+            contact,
+          });
+          if (captured === 'captured') leads.onQueued();
+        } catch (err) {
+          request.log.error({ err }, 'lead capture failed; sign-up went ahead');
+        }
         return { sent: true as const };
       },
     );

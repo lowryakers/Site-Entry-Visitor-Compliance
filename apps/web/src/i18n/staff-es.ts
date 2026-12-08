@@ -313,4 +313,8 @@ export const staffEs: StaffMessages = {
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
   'start.test':
     'Pruébelo: escanee el cartel con su teléfono y regístrese como visitante. Aparecerá en esta pantalla.',
+  // Seguimiento de clientes potenciales (decisión 0023): el celular opcional al registrarse.
+  'signup.phone': 'Número de celular',
+  'signup.phoneHint': 'Si se atasca, Lowry le puede enviar un mensaje de texto.',
+  'signup.phoneInvalid': 'Escriba un número de celular de EE. UU. o Canadá, o déjelo vacío.',
 };

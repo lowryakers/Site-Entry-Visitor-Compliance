@@ -1,6 +1,7 @@
 // The web app's only door to the API. Shapes come from @app/shared as types;
 // the API validates everything it receives.
 import type {
+  LeadsConfig,
   EntryDocument,
   AgreementCreate,
   AgreementRevisionCreate,
@@ -104,6 +105,7 @@ export const api = {
     call<VisitPass>('POST', `${entry(token)}/passes/${encodeURIComponent(passToken)}/sign-out`),
 
   packs: () => call<PackChoice[]>('GET', '/api/packs'),
+  leadsConfig: () => call<LeadsConfig>('GET', '/api/leads/config'),
   signUp: (request: SignUpRequest) => call<{ sent: true }>('POST', '/api/signup', request),
   requestLogin: (request: LoginRequest) => call<{ sent: true }>('POST', '/api/auth/login', request),
   useLink: (token: string) => call<SessionInfo>('POST', '/api/auth/consume', { token }),

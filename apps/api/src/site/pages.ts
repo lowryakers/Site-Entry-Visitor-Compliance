@@ -95,7 +95,7 @@ footer.bottom a{margin-right:1rem}
 @media print{header.top nav,footer.bottom nav{display:none}}
 `;
 
-function layout(title: string, description: string, appUrl: string, body: string): string {
+export function layout(title: string, description: string, appUrl: string, body: string): string {
   const app = escapeHtml(appUrl);
   return `<!doctype html>
 <html lang="en">

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { TEST_DB } from '../support/env.ts';
+import { GROWTH_APPEND_ONLY, GROWTH_TABLES } from '../support/growth.ts';
 
 let db: Database;
 let owner: pg.Client;
@@ -57,11 +58,33 @@ it('has only row-level privileges on tenant tables', async () => {
   expect(rows).toEqual([]);
 });
 
+it('has only row-level privileges on lead data, and only add and read on its record', async () => {
+  const { rows } = await owner.query<{ table: string; privilege: string }>(
+    `SELECT n.nspname || '.' || c.relname AS table, p.privilege
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'growth'
+     CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+       AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND has_table_privilege($1, c.oid, p.privilege)
+     ORDER BY 1, 2`,
+    [TEST_DB.runtimeUser],
+  );
+  const expected = GROWTH_TABLES.flatMap((table) =>
+    (GROWTH_APPEND_ONLY.includes(table as (typeof GROWTH_APPEND_ONLY)[number])
+      ? ['INSERT', 'SELECT']
+      : ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
+    ).map((privilege) => ({ table, privilege })),
+  );
+  expect(rows).toEqual(expected);
+});
+
 it('cannot create objects', async () => {
   expect(await sqlstateOf(() => sql`CREATE TABLE public.intruder (id int)`.execute(db))).toBe(
     '42501',
   );
   expect(await sqlstateOf(() => sql`CREATE SCHEMA intruder`.execute(db))).toBe('42501');
+  expect(await sqlstateOf(() => sql`CREATE TABLE growth.intruder (id int)`.execute(db))).toBe(
+    '42501',
+  );
 });
 
 it('cannot read migration bookkeeping or call the DDL helpers', async () => {

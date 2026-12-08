@@ -42,6 +42,35 @@ export const ServerConfig = z
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
     STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
+    // ── Lead follow-up (decision 0023). All off by default. ──
+    /** Master switch for capturing leads at sign-up, scheduling and sending. */
+    LEADS_ENABLED: flag,
+    /** Show the optional mobile number and consent box at sign-up. */
+    LEADS_PHONE_CAPTURE: flag,
+    /** A lead's personal data is deleted this many days after sign-up. */
+    LEADS_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
+    /** dry-run: rendered, logged and recorded, nothing sent. live: sent. */
+    LEADS_EMAIL_MODE: z.enum(['dry-run', 'live']).default('dry-run'),
+    /** The follow-up path, separate from transactional email. */
+    LEADS_EMAIL_PROVIDER: z.enum(['log', 'resend', 'postmark']).default('log'),
+    LEADS_FROM_EMAIL: z.string().min(3).default('Lowry at Entrisa <hello@entrisa.com>'),
+    /** Where replies go. Defaults to EMAIL_FROM's address, never a no-reply sender. */
+    LEADS_REPLY_TO: z.string().min(3).optional(),
+    /** Postmark only: the Broadcast message stream. */
+    LEADS_EMAIL_STREAM: z.string().min(1).default('broadcast'),
+    /** Signs unsubscribe links. Required to send for real. */
+    LEADS_SIGNING_SECRET: z.string().min(32).optional(),
+    /** Turns on the inbound reply webhook. Unset: it answers 404. */
+    LEADS_INBOUND_SECRET: z.string().min(24).optional(),
+    /** The one text after sign-up. */
+    LEADS_SMS_ENABLED: flag,
+    /** log (dry run: nothing sent) or twilio. */
+    SMS_PROVIDER: z.enum(['log', 'twilio']).default('log'),
+    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    TWILIO_MESSAGING_SERVICE_SID: z.string().min(1).optional(),
+    /** The provider answers STOP and HELP itself, so we do not answer twice. */
+    SMS_PROVIDER_HANDLES_KEYWORDS: flag,
   })
   .refine(
     (c) =>
@@ -63,7 +92,48 @@ export const ServerConfig = z
   .refine((c) => c.EMAIL_TRANSPORT !== 'resend' || (c.RESEND_API_KEY && c.EMAIL_FROM), {
     error: 'EMAIL_TRANSPORT=resend needs RESEND_API_KEY and EMAIL_FROM',
     path: ['EMAIL_TRANSPORT'],
-  });
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_ENABLED, {
+    error: 'LEADS_EMAIL_MODE=live needs LEADS_ENABLED=true',
+    path: ['LEADS_EMAIL_MODE'],
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_EMAIL_PROVIDER !== 'log', {
+    error: 'LEADS_EMAIL_MODE=live needs LEADS_EMAIL_PROVIDER=resend or postmark',
+    path: ['LEADS_EMAIL_PROVIDER'],
+  })
+  .refine((c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_SIGNING_SECRET, {
+    error:
+      'LEADS_EMAIL_MODE=live needs LEADS_SIGNING_SECRET (32+ characters) for unsubscribe links',
+    path: ['LEADS_SIGNING_SECRET'],
+  })
+  .refine(
+    (c) => c.LEADS_EMAIL_MODE !== 'live' || c.LEADS_EMAIL_PROVIDER !== 'resend' || c.RESEND_API_KEY,
+    { error: 'LEADS_EMAIL_PROVIDER=resend needs RESEND_API_KEY', path: ['LEADS_EMAIL_PROVIDER'] },
+  )
+  .refine(
+    (c) =>
+      c.LEADS_EMAIL_MODE !== 'live' ||
+      c.LEADS_EMAIL_PROVIDER !== 'postmark' ||
+      c.POSTMARK_SERVER_TOKEN,
+    {
+      error: 'LEADS_EMAIL_PROVIDER=postmark needs POSTMARK_SERVER_TOKEN',
+      path: ['LEADS_EMAIL_PROVIDER'],
+    },
+  )
+  .refine((c) => !c.LEADS_SMS_ENABLED || c.LEADS_ENABLED, {
+    error: 'LEADS_SMS_ENABLED=true needs LEADS_ENABLED=true',
+    path: ['LEADS_SMS_ENABLED'],
+  })
+  .refine(
+    (c) =>
+      !(c.LEADS_SMS_ENABLED || c.SMS_PROVIDER === 'twilio') ||
+      (c.TWILIO_ACCOUNT_SID && c.TWILIO_AUTH_TOKEN && c.TWILIO_MESSAGING_SERVICE_SID),
+    {
+      error:
+        'LEADS_SMS_ENABLED=true and SMS_PROVIDER=twilio need TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_MESSAGING_SERVICE_SID',
+      path: ['LEADS_SMS_ENABLED'],
+    },
+  );
 export type ServerConfig = z.infer<typeof ServerConfig>;
 
 export const MigrationConfig = z.object({

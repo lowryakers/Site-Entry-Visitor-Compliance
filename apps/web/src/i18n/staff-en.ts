@@ -306,6 +306,10 @@ export const staffEn = {
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.test':
     'Test it: scan the poster with your phone and sign in as a visitor. You’ll appear on this screen.',
+  // Lead follow-up (decision 0023): the optional mobile number at sign-up.
+  'signup.phone': 'Mobile number',
+  'signup.phoneHint': 'If you get stuck, Lowry can text you.',
+  'signup.phoneInvalid': 'Enter a US or Canadian mobile number, or leave it empty.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

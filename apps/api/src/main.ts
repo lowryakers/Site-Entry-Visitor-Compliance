@@ -5,6 +5,15 @@ import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
 import { startJobs, type Jobs } from './jobs.ts';
+import {
+  addressOf,
+  logLeadTransport,
+  postmarkLeadTransport,
+  resendLeadTransport,
+} from './leads/email-transport.ts';
+import { leadSender } from './leads/senders.ts';
+import { randomSecret, type LeadsSettings } from './leads/settings.ts';
+import { logSmsProvider, twilioSmsProvider } from './leads/sms/provider.ts';
 import { buildServer } from './server.ts';
 
 const config = parseConfig(ServerConfig);
@@ -27,6 +36,29 @@ const billing =
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
 const sendQueuedEmail = { now: (): void => undefined };
+const sendLeadTouch = { now: (): void => undefined };
+// Lead follow-up (decision 0023): off, and dry-run, unless switched on.
+const leads: LeadsSettings = {
+  enabled: config.LEADS_ENABLED,
+  phoneCapture: config.LEADS_PHONE_CAPTURE,
+  retentionDays: config.LEADS_RETENTION_DAYS,
+  signingSecret: config.LEADS_SIGNING_SECRET ?? randomSecret(),
+  inboundSecret: config.LEADS_INBOUND_SECRET ?? null,
+  smsEnabled: config.LEADS_SMS_ENABLED,
+  providerHandlesKeywords: config.SMS_PROVIDER_HANDLES_KEYWORDS,
+};
+// The one text: dry run unless SMS_PROVIDER=twilio with its values.
+const leadsSms =
+  config.SMS_PROVIDER === 'twilio' &&
+  config.TWILIO_ACCOUNT_SID &&
+  config.TWILIO_AUTH_TOKEN &&
+  config.TWILIO_MESSAGING_SERVICE_SID
+    ? twilioSmsProvider({
+        accountSid: config.TWILIO_ACCOUNT_SID,
+        authToken: config.TWILIO_AUTH_TOKEN,
+        messagingServiceSid: config.TWILIO_MESSAGING_SERVICE_SID,
+      })
+    : null;
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -34,6 +66,11 @@ const app = await buildServer({
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
   billing,
+  leads,
+  ...(leadsSms ? { leadsSms } : {}),
+  onLeadQueued: () => {
+    sendLeadTouch.now();
+  },
   onEmailQueued: () => {
     sendQueuedEmail.now();
   },
@@ -52,10 +89,41 @@ const transport =
           config.PUBLIC_URL,
         )
       : logTransport(app.log);
+// Follow-up email has its own path (decision 0023). Dry run unless
+// LEADS_EMAIL_MODE=live, which the config check allows only with a provider,
+// its key and a signing secret.
+const leadIdentity = {
+  from: config.LEADS_FROM_EMAIL,
+  replyTo: addressOf(config.LEADS_REPLY_TO ?? config.EMAIL_FROM ?? config.LEADS_FROM_EMAIL),
+};
+const leadEmail =
+  config.LEADS_EMAIL_MODE === 'live' &&
+  config.LEADS_EMAIL_PROVIDER === 'resend' &&
+  config.RESEND_API_KEY
+    ? resendLeadTransport({ ...leadIdentity, apiKey: config.RESEND_API_KEY })
+    : config.LEADS_EMAIL_MODE === 'live' &&
+        config.LEADS_EMAIL_PROVIDER === 'postmark' &&
+        config.POSTMARK_SERVER_TOKEN
+      ? postmarkLeadTransport({
+          ...leadIdentity,
+          serverToken: config.POSTMARK_SERVER_TOKEN,
+          stream: config.LEADS_EMAIL_STREAM,
+        })
+      : logLeadTransport(app.log);
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  leads: {
+    settings: leads,
+    sender: leadSender({
+      email: leadEmail,
+      sms: leadsSms ?? logSmsProvider(app.log),
+      publicUrl: config.PUBLIC_URL,
+      signingSecret: leads.signingSecret,
+    }),
+  },
 });
+sendLeadTouch.now = jobs.kickLeads;
 sendQueuedEmail.now = jobs.kickEmail;
 
 const shutdown = async (signal: string) => {
