@@ -80,7 +80,7 @@ export async function signUp(
   ctx: AccountsContext,
   packs: ReadonlyMap<string, Pack>,
   input: SignUp,
-): Promise<void> {
+): Promise<{ orgId: string }> {
   const pack = packs.get(input.packId);
   if (!pack) throw badRequest('Choose one of the industries offered');
   if (input.setup === 'lean' && !hasLeanSetup(pack))
@@ -92,6 +92,7 @@ export async function signUp(
     if (input.acceptedLegal[doc as 'terms' | 'privacy'] !== LEGAL_VERSIONS[doc])
       throw badRequest('Our terms were just updated. Please reload the page and try again.');
   }
+  let orgId = '';
   await createCustomer(ctx.db, {
     organizationName: input.organizationName,
     locationName: input.locationName,
@@ -101,6 +102,7 @@ export async function signUp(
     owner: { name: input.name, email: input.email, language: input.language },
     then: async (tx, created) => {
       if (!created.ownerId) throw new Error('sign-up created no owner');
+      orgId = created.orgId;
       await tx
         .insertInto('legal_acceptances')
         .values(
@@ -138,6 +140,7 @@ export async function signUp(
     },
   });
   ctx.emailQueued();
+  return { orgId };
 }
 
 /** Emails a sign-in link for every account this address has. Says nothing about whether there are any. */

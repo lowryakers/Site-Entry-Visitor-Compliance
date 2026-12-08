@@ -29,6 +29,11 @@ export const SignUpRequest = z.strictObject({
    * trial accepts them; the server refuses versions that are no longer current.
    */
   acceptedLegal: z.strictObject({ terms: z.string().max(40), privacy: z.string().max(40) }),
+  /** Optional mobile number; kept only with consent to one text (decision 0023). */
+  phone: z.string().trim().max(32).optional(),
+  smsConsent: z
+    .strictObject({ granted: z.literal(true), textVersion: z.string().max(40) })
+    .optional(),
 });
 export type SignUpRequest = z.input<typeof SignUpRequest>;
 

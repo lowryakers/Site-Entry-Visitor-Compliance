@@ -42,6 +42,13 @@ export const ServerConfig = z
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
     STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
+    // ── Lead follow-up (decision 0023). All off by default. ──
+    /** Master switch for capturing leads at sign-up, scheduling and sending. */
+    LEADS_ENABLED: flag,
+    /** Show the optional mobile number and consent box at sign-up. */
+    LEADS_PHONE_CAPTURE: flag,
+    /** A lead's personal data is deleted this many days after sign-up. */
+    LEADS_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
   })
   .refine(
     (c) =>

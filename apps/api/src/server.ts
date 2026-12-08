@@ -25,6 +25,8 @@ import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
+import { leadsRoutes } from './leads/routes.ts';
+import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -59,6 +61,10 @@ export interface ServerDeps {
   onEmailQueued?: () => void;
   /** Stripe, where billing is switched on. Null or absent: billing off, QR codes always live. */
   billing?: BillingProvider | null;
+  /** Lead follow-up (decision 0023). Absent: off. */
+  leads?: LeadsSettings;
+  /** Called after a sign-up has scheduled a lead's first email, so it goes at once. */
+  onLeadQueued?: () => void;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -112,8 +118,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     authRoutes(
       { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },
       offeredPacks,
+      { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
     ),
   );
+  await app.register(leadsRoutes(deps.leads ?? LEADS_OFF));
   await app.register(staffRoutes(deps.db, publicUrl));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));

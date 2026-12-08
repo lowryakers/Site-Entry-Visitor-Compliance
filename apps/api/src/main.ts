@@ -34,6 +34,11 @@ const app = await buildServer({
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
   billing,
+  leads: {
+    enabled: config.LEADS_ENABLED,
+    phoneCapture: config.LEADS_PHONE_CAPTURE,
+    retentionDays: config.LEADS_RETENTION_DAYS,
+  },
   onEmailQueued: () => {
     sendQueuedEmail.now();
   },

@@ -1,6 +1,7 @@
 // Sign-up, sign-in and the emailed link. No passwords: an email link is the
 // credential, so there is nothing to forget, reset or leak.
 import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
+import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
 import { TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
@@ -99,9 +100,21 @@ export function SignUpPage() {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { error, setError, fail } = useSubmitError();
+  // Optional and last (decision 0012): a mobile number, offered only while
+  // phone capture is switched on, kept only with the ticked box (decision 0023).
+  const [phoneCapture, setPhoneCapture] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [smsConsent, setSmsConsent] = useState(false);
+  const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
 
   useEffect(() => {
     api.packs().then(setPacks, fail);
+    api.leadsConfig().then(
+      (c) => {
+        setPhoneCapture(c.phoneCapture);
+      },
+      () => undefined,
+    );
   }, [fail]);
 
   const set = (key: keyof typeof form) => (value: string) => {
@@ -131,6 +144,8 @@ export function SignUpPage() {
       (form.setup || !offersLean) &&
       form.name.trim();
     if (!complete || !looksLikeEmail(form.email)) return;
+    const texting = phoneCapture && smsConsent && phone.trim() !== '';
+    if (texting && !textable) return;
     setBusy(true);
     setError(null);
     try {
@@ -140,6 +155,10 @@ export function SignUpPage() {
         language,
         // The versions this page links to, accepted by submitting it (decision 0020).
         acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
+        // A number without the ticked box is not sent at all.
+        ...(texting
+          ? { phone, smsConsent: { granted: true as const, textVersion: SMS_CONSENT.version } }
+          : {}),
       });
       setSentTo(form.email.trim());
     } catch (err) {
@@ -269,6 +288,36 @@ export function SignUpPage() {
           maxLength={254}
           error={errors.email}
         />
+        {phoneCapture && (
+          <TextField
+            label={t('signup.phone')}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+            autoComplete="tel"
+            maxLength={32}
+            optional
+            hint={t('signup.phoneHint')}
+            error={
+              showErrors && smsConsent && phone.trim() && !textable
+                ? t('signup.phoneInvalid')
+                : undefined
+            }
+          />
+        )}
+        {phoneCapture && phone.trim() && (
+          <label className="flex min-h-(--spacing-touch) items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={smsConsent}
+              onChange={(e) => {
+                setSmsConsent(e.target.checked);
+              }}
+              className="mt-0.5 size-5 shrink-0 accent-(--color-accent)"
+            />
+            {SMS_CONSENT.text[language]}
+          </label>
+        )}
       </form>
     </Screen>
   );

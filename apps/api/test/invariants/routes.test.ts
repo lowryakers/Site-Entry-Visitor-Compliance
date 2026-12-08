@@ -23,6 +23,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /privacy',
     'GET /terms',
     'GET /api/packs',
+    // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
+    'GET /api/leads/config',
     'POST /api/auth/consume',
     'POST /api/auth/login',
     'POST /api/billing/webhook',
