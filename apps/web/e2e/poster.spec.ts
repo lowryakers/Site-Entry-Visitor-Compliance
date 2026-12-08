@@ -73,3 +73,39 @@ test('the poster’s QR code scans to the site’s sign-in link, and the logo sh
   await page.goto(site.qrPath);
   await expect(page.getByRole('img', { name: company })).toBeVisible();
 });
+
+test('a site with a brand color gets a strip of it across the top, in print too', async ({
+  page,
+  browserName,
+}, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `poster-brand-${info.project.name}`);
+  // The site's branding, with a color added in flight.
+  await page.route('**/api/staff/branding', async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...json, brandColor: '#0B5394' } });
+  });
+  await page.getByRole('link', { name: m['nav.qr'] }).click();
+  await page.getByRole('link', { name: m['poster.print'] }).click();
+  const poster = page.getByRole('article', { name: m['poster.open'] });
+  const strip = poster.locator('[data-brand-strip]');
+  await expect(strip).toBeVisible();
+  expect(await strip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgb(11, 83, 148)',
+  );
+  // It is the first thing on the poster; the site's own logo and text follow.
+  expect(
+    await poster.evaluate((el) => el.firstElementChild?.hasAttribute('data-brand-strip')),
+  ).toBe(true);
+  await screenIsSound(page);
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ media: 'print' });
+    expect(await strip.evaluate((el) => getComputedStyle(el).printColorAdjust)).toBe('exact');
+    const box = await strip.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(12);
+    const pdf = (await page.pdf({ format: 'Letter', printBackground: false })).toString('latin1');
+    expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+    await page.emulateMedia({ media: 'screen' });
+  }
+});

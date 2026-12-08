@@ -52,8 +52,22 @@ export function PosterPage({
       </div>
       <article
         aria-label={t('poster.open')}
-        className="mx-auto flex w-full max-w-[8.5in] flex-col items-center gap-6 rounded-2xl border border-line p-8 text-center print:rounded-none print:border-0 print:p-0"
+        className="mx-auto flex w-full max-w-[8.5in] flex-col items-center gap-6 overflow-hidden rounded-2xl border border-line p-8 text-center print:rounded-none print:border-0 print:p-0"
       >
+        {/* The site's own color: a strip across the top, decorative only. Kept
+            when printing, which otherwise drops background colors. */}
+        {branding.brandColor && (
+          <div
+            aria-hidden
+            data-brand-strip
+            style={{
+              backgroundColor: branding.brandColor,
+              printColorAdjust: 'exact',
+              WebkitPrintColorAdjust: 'exact',
+            }}
+            className="-mx-8 -mt-8 h-[0.15in] self-stretch print:mx-0 print:mt-0"
+          />
+        )}
         {branding.logoUrl && (
           <img
             src={branding.logoUrl}
