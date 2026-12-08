@@ -52,6 +52,8 @@ a{color:#0f766e}
 .wrap{max-width:60rem;margin:0 auto;padding:0 1.25rem}
 header.top{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 0}
 .brand{font-weight:700;font-size:1.25rem;color:#0f172a;text-decoration:none}
+.brand img{display:block;height:34px;width:auto}
+@media(min-width:768px){.brand img{height:40px}}
 nav.top a{margin-left:1rem;font-weight:600}
 .hero{padding:2.5rem 0 1.5rem}
 h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.2em 0}
@@ -94,7 +96,7 @@ function layout(title: string, description: string, appUrl: string, body: string
 <body>
 <div class="wrap">
 <header class="top">
-  <a class="brand" href="/">${COMPANY.product}</a>
+  <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="172" height="40"></a>
   <nav class="top" aria-label="Main">
     <a href="/#pricing">Pricing</a>
     <a href="${app}/login">Sign in</a>

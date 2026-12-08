@@ -47,6 +47,17 @@ describe('the front page', () => {
     // No script: it reads the same with or without JavaScript.
     expect(html).not.toContain('<script');
   });
+
+  it('heads every public page with the Entrisa logo, linked home, named for screen readers', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const html = (await get(url)).body;
+      expect(html).toMatch(
+        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-light\.svg" alt="Entrisa"[^>]*><\/a>/,
+      );
+      expect(html).toContain('<link rel="icon" href="/favicon.ico"');
+      expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
+    }
+  });
 });
 
 describe('the legal documents', () => {
