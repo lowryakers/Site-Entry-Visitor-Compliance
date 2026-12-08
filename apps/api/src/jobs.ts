@@ -17,7 +17,12 @@ export interface Jobs {
   stop: () => void;
 }
 
-export function startJobs(db: Database, transport: EmailTransport, log: FastifyBaseLogger): Jobs {
+export function startJobs(
+  db: Database,
+  transport: EmailTransport,
+  log: FastifyBaseLogger,
+  options: { billingEnabled: boolean },
+): Jobs {
   const outbox = sqlOutbox(db);
   // A kick that arrives mid-run is remembered, so email queued during a send
   // is not left for the next tick.
@@ -74,7 +79,7 @@ export function startJobs(db: Database, transport: EmailTransport, log: FastifyB
       }>`SELECT app.purge_expired_records() AS n`.execute(db);
       const deleted = await sql<{
         n: number;
-      }>`SELECT app.delete_ended_organizations() AS n`.execute(db);
+      }>`SELECT app.delete_ended_organizations(${options.billingEnabled}) AS n`.execute(db);
       log.info(
         { visitsPurged: purged.rows[0]?.n ?? 0, sitesDeleted: deleted.rows[0]?.n ?? 0 },
         'retention applied',

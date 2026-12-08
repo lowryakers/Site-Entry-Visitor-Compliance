@@ -36,14 +36,19 @@
 connection to re-provision production); soft deletion (the data would still be
 held); purging open visits (someone may still be on site).
 
-**Still open (owner):**
+**Decided by the owner (December 7, 2026):**
 
-- A site that signs up but never starts its trial has no subscription, so it
-  is never deleted. Suggest: delete such sites after 90 days. Needs a yes.
-- Whether audit-log entries made by staff (exports, setting changes) should
-  also expire, or be kept as the site's own accountability record. Kept for
-  now.
-- The attorney should confirm the defaults (2 years; 30 days after
-  cancelling) and that backups expiring on a rolling schedule is acceptable
-  wording; Railway's backup retention decides how long deleted data lingers
-  there.
+- **Sites that never start a trial** are deleted 90 days after sign-up, by the
+  same nightly job and through the same `app.delete_organization` (so the
+  "leaves nothing behind" test covers it). Only where billing is on: with
+  billing off (development, staging) no site has a subscription, and none is
+  deleted for that reason.
+- **Staff entries in the activity log** (exports, setting changes, invitations)
+  expire on the site's own retention period, like visitor entries. System
+  entries (billing changes, automatic sign-outs) are kept.
+- Privacy Policy 2026-12-3 says both.
+
+**Still open:** the attorney should confirm the defaults (2 years; 30 days
+after cancelling; 90 days for a site that never started) and the wording about
+backups expiring on a rolling schedule; Railway's backup retention decides how
+long deleted data lingers there.

@@ -13,7 +13,7 @@ import { createOrg, ownerClient, runtimeDatabase } from '../support/db.ts';
 const REVIEWED = [
   'app.claim_outbound_emails(p_limit integer)',
   'app.close_stale_visits()',
-  'app.delete_ended_organizations()',
+  'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',

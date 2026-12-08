@@ -180,9 +180,58 @@ describe('a cancelled site', () => {
   it('is deleted 30 days after its subscription ended, and not before', async () => {
     const past = await ended(31);
     const within = await ended(29);
-    await sql`SELECT app.delete_ended_organizations()`.execute(db);
+    await sql`SELECT app.delete_ended_organizations(${true})`.execute(db);
     expect(await exists(past)).toBe(false);
     expect(await exists(within)).toBe(true);
+  });
+});
+
+describe('a site that never started its trial', () => {
+  async function signedUpDaysAgo(days: number): Promise<string> {
+    const orgId = await createOrg(db);
+    await admin.query(
+      `UPDATE organizations SET created_at = now() - make_interval(days => $2) WHERE id = $1`,
+      [orgId, days],
+    );
+    return orgId;
+  }
+  const exists = async (orgId: string) =>
+    (await admin.query('SELECT 1 FROM organizations WHERE id = $1', [orgId])).rowCount === 1;
+
+  it('is deleted 90 days after sign-up when billing is on, and never when it is off', async () => {
+    const stale = await signedUpDaysAgo(91);
+    const fresh = await signedUpDaysAgo(89);
+    // Billing off (development, staging): no site has a subscription, so none is touched.
+    await sql`SELECT app.delete_ended_organizations(${false})`.execute(db);
+    expect(await exists(stale)).toBe(true);
+    await sql`SELECT app.delete_ended_organizations(${true})`.execute(db);
+    expect(await exists(stale)).toBe(false);
+    expect(await exists(fresh)).toBe(true);
+  });
+});
+
+describe('the activity log', () => {
+  it('expires visitor and staff entries with the site’s period, and keeps system entries', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await withTenant(db, orgId, (tx) =>
+      tx
+        .insertInto('audit_log')
+        .values(
+          (['user', 'visitor', 'system'] as const).map((actor_type) => ({
+            org_id: orgId,
+            actor_type,
+            action: `old.${actor_type}`,
+            occurred_at: new Date(Date.now() - 3 * 365 * 86_400_000),
+          })),
+        )
+        .execute(),
+    );
+    await purge();
+    const left = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('audit_log').select('action').where('action', 'like', 'old.%').execute(),
+    );
+    expect(left.map((r) => r.action)).toEqual(['old.system']);
   });
 });
 

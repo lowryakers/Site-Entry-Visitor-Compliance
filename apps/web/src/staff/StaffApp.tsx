@@ -58,6 +58,8 @@ export default function StaffApp() {
 
   // Changing questions and agreements is for owners and admins (the API enforces it too).
   const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
+  // Billing is the owner's alone (decision 0022); the API enforces it too.
+  const isOwner = session.user.role === 'owner';
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);
@@ -113,7 +115,7 @@ export default function StaffApp() {
             ) : (
               <p>{t('billing.qrOff')}</p>
             )}
-            {canEdit && (
+            {isOwner && (
               <Link href="/billing" className="font-semibold text-accent">
                 {t('billing.qrOffAction')}
               </Link>
@@ -143,7 +145,7 @@ export default function StaffApp() {
             {billing === null ? (
               <p>{t(billingFailed ? 'entry.loadFailed' : 'common.loading')}</p>
             ) : billing.enabled ? (
-              <BillingPage billing={billing} canManage={canEdit} />
+              <BillingPage billing={billing} canManage={isOwner} />
             ) : (
               <p className="text-ink-muted">{t('billing.off')}</p>
             )}
