@@ -183,6 +183,67 @@ const CSS_FACTS = `
 }
 `;
 
+const CSS_PLAN = `
+.how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.how-grid article{background:#fff;border-radius:var(--r-lg);padding:28px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column}
+.viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--mint-100),#EEF7F4);display:grid;place-items:center;position:relative;overflow:hidden}
+.num{font:italic 400 56px/1 var(--serif);color:var(--teal);margin:26px 0 6px;letter-spacing:-.01em}
+.how-grid h3{font:500 29px/1.1 var(--serif);letter-spacing:-.01em;margin:0 0 10px}
+.how-grid p{margin:0;color:var(--muted)}
+.how-cta{margin-top:40px}
+.qr-sign{background:#fff;border-radius:22px;padding:16px 16px 12px;text-align:center;box-shadow:var(--shadow);transform:rotate(-3deg)}
+.qr-sign svg{width:122px;height:122px;margin:0 auto}
+.qr-sign b{display:block;font-size:13.5px;margin-top:9px}
+.qr-sign small{color:#586a73;font-size:12px}
+.checklist{width:78%;display:grid;gap:10px}
+.checklist div{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;box-shadow:0 6px 16px -8px rgba(11,31,42,.3)}
+.checklist i{width:24px;height:24px;border-radius:50%;background:#1BB37B;display:grid;place-items:center;flex:none;color:#fff}
+.checklist i svg{width:13px;height:13px}
+.checklist span{margin-left:auto;font:700 12px var(--sans);color:var(--teal-700);background:var(--mint-100);padding:3px 9px;border-radius:99px}
+.mini-live{width:78%;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}
+.mini-live .row{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;padding:6px 0}
+.mini-live .row.plain{font-weight:600;color:#33464f}
+.mini-live .row small{margin-left:auto;font-weight:600;color:#586a73}
+.mini-live .btns{display:flex;gap:8px;margin-top:10px}
+.mini-live .btns span{flex:1;text-align:center;font:700 12.5px var(--sans);padding:9px 6px;border-radius:10px;background:var(--ink);color:#fff}
+.mini-live .btns span+span{background:var(--mint-100);color:var(--teal-900)}
+@media (max-width:1100px){
+  .how-grid{grid-template-columns:1fr}
+  .how-grid article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center}
+  .how-grid .viz{grid-row:span 3;height:260px}
+}
+@media (max-width:720px){
+  .how-grid article{display:flex;flex-direction:column;align-items:stretch;padding:22px}
+  .how-grid .viz{height:auto;min-height:220px;padding:24px 0}
+  .mini-live{width:88%}
+}
+`;
+
+const CSS_WHO = `
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
+.tile{border-radius:var(--r-lg);padding:36px;position:relative;overflow:hidden}
+.tile h3{font:500 clamp(26px,2.3vw,32px)/1.12 var(--serif);letter-spacing:-.01em;margin:22px 0 12px}
+.tile p{margin:0}
+.ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center}
+.ico svg{width:28px;height:28px}
+.t-food{grid-column:span 7;grid-row:span 2;background:var(--teal);color:#fff;display:flex;flex-direction:column}
+.t-food .ico{background:rgba(255,255,255,.16);color:#fff}
+.t-food p{font-size:18px;max-width:30rem}
+.t-other{grid-column:span 5;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.t-other .ico{background:var(--mint-100);color:var(--teal-700)}
+.t-other p{color:var(--muted)}
+.stop{margin-top:auto;padding-top:34px}
+.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
+.stop-ui .q{font-weight:700;margin:4px 0 12px;font-size:16px}
+.stop-ui .yn{max-width:230px}
+.stop-ui .yn span.warn{background:#B42318;border-color:#B42318;color:#fff}
+.stop-msg{margin-top:14px;display:flex;gap:12px;background:#FDECEA;border-radius:14px;padding:13px 14px;color:#7A1A12;font-size:14.5px;line-height:1.4}
+.stop-msg svg{width:22px;height:22px;flex:none;color:#B42318}
+.stop-msg b{display:block}
+@media (max-width:1100px){.t-food,.t-other{grid-column:span 12}}
+@media (max-width:720px){.tile{padding:26px}}
+`;
+
 // The sections not yet redesigned, until the commits that replace them.
 const LEGACY_STYLE = `
 .legacy .hero{padding:2.5rem 0 1.5rem}
@@ -232,6 +293,10 @@ const icon = (name: string) => `<svg aria-hidden="true"><use href="#i-${name}"/>
 const tick = icon('check');
 const trialButton = (signup: string, kind = 'primary') =>
   `<a class="btn ${kind}" href="${signup}">Start free trial ${icon('arrow')}</a>`;
+
+// A sample sign-in QR code (decorative). Path drawn from a 29-module code.
+const QR_PATH =
+  'M0 0h7v1h-7zM8 0h1v1h-1zM10 0h2v1h-2zM13 0h3v1h-3zM17 0h4v1h-4zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM12 1h2v1h-2zM16 1h3v1h-3zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM10 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h4v1h-4zM14 3h2v1h-2zM17 3h3v1h-3zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h4v1h-4zM15 5h6v1h-6zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM8 7h3v1h-3zM15 7h6v1h-6zM0 8h1v1h-1zM2 8h2v1h-2zM5 8h3v1h-3zM9 8h2v1h-2zM13 8h1v1h-1zM15 8h1v1h-1zM17 8h3v1h-3zM22 8h1v1h-1zM25 8h1v1h-1zM27 8h2v1h-2zM2 9h3v1h-3zM7 9h1v1h-1zM10 9h1v1h-1zM12 9h4v1h-4zM18 9h7v1h-7zM28 9h1v1h-1zM0 10h5v1h-5zM6 10h3v1h-3zM11 10h3v1h-3zM16 10h3v1h-3zM20 10h2v1h-2zM23 10h2v1h-2zM26 10h2v1h-2zM4 11h2v1h-2zM7 11h2v1h-2zM16 11h1v1h-1zM18 11h1v1h-1zM20 11h5v1h-5zM28 11h1v1h-1zM0 12h3v1h-3zM4 12h3v1h-3zM9 12h2v1h-2zM12 12h1v1h-1zM14 12h2v1h-2zM17 12h3v1h-3zM25 12h2v1h-2zM2 13h1v1h-1zM4 13h1v1h-1zM8 13h4v1h-4zM14 13h1v1h-1zM16 13h1v1h-1zM19 13h2v1h-2zM22 13h2v1h-2zM26 13h3v1h-3zM0 14h2v1h-2zM3 14h5v1h-5zM9 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM15 14h7v1h-7zM26 14h3v1h-3zM1 15h1v1h-1zM4 15h2v1h-2zM7 15h2v1h-2zM14 15h1v1h-1zM16 15h1v1h-1zM21 15h2v1h-2zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM3 16h1v1h-1zM6 16h4v1h-4zM12 16h1v1h-1zM14 16h2v1h-2zM18 16h1v1h-1zM20 16h2v1h-2zM24 16h2v1h-2zM27 16h1v1h-1zM4 17h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM18 17h1v1h-1zM20 17h2v1h-2zM23 17h1v1h-1zM25 17h3v1h-3zM0 18h1v1h-1zM3 18h1v1h-1zM6 18h1v1h-1zM9 18h1v1h-1zM12 18h7v1h-7zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM5 19h1v1h-1zM9 19h1v1h-1zM13 19h2v1h-2zM16 19h5v1h-5zM23 19h1v1h-1zM26 19h1v1h-1zM1 20h4v1h-4zM6 20h1v1h-1zM10 20h2v1h-2zM13 20h2v1h-2zM16 20h11v1h-11zM8 21h2v1h-2zM16 21h1v1h-1zM18 21h3v1h-3zM24 21h5v1h-5zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h2v1h-2zM14 22h1v1h-1zM17 22h1v1h-1zM19 22h2v1h-2zM22 22h1v1h-1zM24 22h2v1h-2zM27 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h2v1h-2zM11 23h1v1h-1zM13 23h2v1h-2zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h2v1h-2zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM9 24h4v1h-4zM17 24h1v1h-1zM20 24h5v1h-5zM26 24h2v1h-2zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h1v1h-1zM11 25h3v1h-3zM15 25h2v1h-2zM19 25h3v1h-3zM24 25h2v1h-2zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM8 26h2v1h-2zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h1v1h-1zM18 26h4v1h-4zM23 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM15 27h1v1h-1zM20 27h2v1h-2zM23 27h3v1h-3zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h1v1h-1zM13 28h2v1h-2zM16 28h1v1h-1zM18 28h3v1h-3zM22 28h2v1h-2zM27 28h1v1h-1z';
 
 const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h">
   <div class="wrap">
@@ -327,6 +392,76 @@ const facts = `<section class="facts" aria-labelledby="guide-h">
   </div>
 </section>`;
 
+const plan = (signup: string) => `<section class="sec" aria-labelledby="what">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="what" class="display">Three steps. <em>No binder.</em></h2>
+    </div>
+    <div class="how-grid">
+      <article>
+        <div class="viz"><div class="qr-sign" aria-hidden="true"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#0B1F2A" d="${QR_PATH}"/></svg><b>Scan to sign in</b><small>Gate · Dock · Front desk</small></div></div>
+        <div class="num" aria-hidden="true">01</div>
+        <h3>Scan</h3>
+        <p>QR code at your gate or dock.</p>
+      </article>
+      <article>
+        <div class="viz"><div class="checklist" aria-hidden="true">
+          <div><i>${tick}</i>Screening questions</div>
+          <div><i>${tick}</i>Rules signed<span>EN / ES</span></div>
+          <div><i>${tick}</i>Certificate of insurance</div>
+        </div></div>
+        <div class="num" aria-hidden="true">02</div>
+        <h3>Sign</h3>
+        <p>Screening, signed rules, insurance.</p>
+      </article>
+      <article>
+        <div class="viz"><div class="mini-live" aria-hidden="true">
+          <div class="row"><span class="dot"></span>On site now<small>4 people</small></div>
+          <div class="row plain">Roll call, no signal needed</div>
+          <div class="btns"><span>Roll call</span><span>Audit packet</span></div>
+        </div></div>
+        <div class="num" aria-hidden="true">03</div>
+        <h3>Know who's on site</h3>
+        <p>Live list, roll call, audit packet.</p>
+      </article>
+    </div>
+    <div class="actions how-cta">${trialButton(signup)}</div>
+  </div>
+</section>`;
+
+const who = `<section class="sec tight" aria-labelledby="who">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 id="who" class="display">Built for plants and <em>warehouses.</em></h2>
+    </div>
+    <div class="bento">
+      <article class="tile t-food">
+        <div class="ico">${icon('factory')}</div>
+        <h3>Food, beverage and supplement plants</h3>
+        <p>Illness screening that stops entry, and the records SQF and FDA auditors ask for.</p>
+        <div class="stop" aria-hidden="true">
+          <div class="stop-ui">
+            <div class="k">Health check</div>
+            <div class="q">Any vomiting, diarrhea or fever in the last 48 hours?</div>
+            <div class="yn"><span class="warn">Yes</span><span>No</span></div>
+            <div class="stop-msg">${icon('stop')}<div><b>Entry stopped</b>Please don't enter the plant today.</div></div>
+          </div>
+        </div>
+      </article>
+      <article class="tile t-other">
+        <div class="ico">${icon('truck')}</div>
+        <h3>Warehouses and 3PL</h3>
+        <p>Drivers and contractors signed in at the dock, and a live list of who's on site.</p>
+      </article>
+      <article class="tile t-other">
+        <div class="ico">${icon('gear')}</div>
+        <h3>Manufacturing</h3>
+        <p>Contractor rules and current insurance on file before work starts.</p>
+      </article>
+    </div>
+  </div>
+</section>`;
+
 export function homePage(appUrl: string): string {
   const signup = `${escapeHtml(appUrl)}/signup`;
   const body = `${ICONS}
@@ -334,37 +469,9 @@ export function homePage(appUrl: string): string {
 ${hero(signup)}
 ${problem}
 ${facts}
+${plan(signup)}
+${who}
 <div class="legacy wrap">
-<section aria-labelledby="who">
-  <h2 id="who">Who it's for</h2>
-  <div class="grid">
-    <div class="card"><h3>Food, beverage and supplement plants</h3><p>Illness screening that stops entry, food-safety rules signed in the visitor's language, and the records an SQF or FDA (21 CFR 111/117) auditor asks for.</p></div>
-    <div class="card"><h3>Warehouses and 3PL</h3><p>Drivers, carriers and contractors signed in at the dock or the gate, site safety rules acknowledged, and a live list of who is on site.</p></div>
-    <div class="card"><h3>Manufacturing</h3><p>Contractor rules, lockout/tagout and hot-work reminders, and current insurance on file before anyone starts work.</p></div>
-  </div>
-</section>
-
-
-<section aria-labelledby="what">
-  <h2 id="what">How it works</h2>
-  <ol class="steps">
-    <li><h3>Scan</h3><p>Visitors scan the QR code at your gate or dock, or use a tablet at the door.</p></li>
-    <li><h3>Sign</h3><p>Screening questions, your rules signed in English or Spanish, certificate of insurance.</p></li>
-    <li><h3>Know who's on site</h3><p>Live list, evacuation roll call that works without signal, audit packet in one tap.</p></li>
-  </ol>
-  <h3>In detail</h3>
-  <ul class="checks">
-    <li><strong>QR sign-in on the visitor's own phone,</strong> or a tablet at the door. English and Spanish.</li>
-    <li><strong>Screening questions</strong> that can stop entry, with your own message.</li>
-    <li><strong>Agreements signed</strong> with a drawn or typed signature, and the exact wording kept.</li>
-    <li><strong>Certificates of insurance</strong> collected, reused while current, and flagged when they expire.</li>
-    <li><strong>Host alerts</strong> by email when someone arrives for you.</li>
-    <li><strong>Who is on site now,</strong> and an evacuation roll call that works without signal.</li>
-    <li><strong>Audit packet</strong> (PDF) and spreadsheet of every visit, in one tap.</li>
-  </ul>
-</section>
-
-
 <section aria-labelledby="pricing">
   <h2 id="pricing">Pricing</h2>
   <div class="grid">
@@ -425,6 +532,6 @@ ${facts}
     `Visitor sign-in for plants and warehouses. Print a QR code and you're live. Screening, signed site rules and certificates of insurance. $${String(PRICES.monthly)} per location per month, ${String(TRIAL_DAYS)}-day free trial.`,
     appUrl,
     body,
-    CSS_BASE + CSS_HERO + CSS_PROBLEM + CSS_FACTS + LEGACY_STYLE,
+    CSS_BASE + CSS_HERO + CSS_PROBLEM + CSS_FACTS + CSS_PLAN + CSS_WHO + LEGACY_STYLE,
   );
 }
