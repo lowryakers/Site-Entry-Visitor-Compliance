@@ -213,6 +213,15 @@ function SignInFlow({
   const eyebrow = siteLabel(config.site);
   const logo = siteLogo(config);
   const fullName = `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
+  // Steps: the type (when there is a choice), details, each document, each
+  // agreement. Shown only when there is more than one.
+  const typeSteps = onlyType ? 0 : 1;
+  const totalFor = (vt: EntryVisitorType) =>
+    typeSteps + 1 + vt.documents.length + vt.agreements.length;
+  const progress = (n: number) => {
+    const total = type ? totalFor(type) : 0;
+    return total > 1 ? t('step.of', { n, total }) : undefined;
+  };
 
   /** After the details and any documents: the first agreement, or straight to signing in. */
   const toAgreements = (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
@@ -334,6 +343,12 @@ function SignInFlow({
       <TypeStep
         eyebrow={eyebrow}
         logo={logo}
+        progress={(() => {
+          // Before a type is chosen the total is known only if every type agrees.
+          const totals = new Set(config.visitorTypes.map(totalFor));
+          const [total = 1] = totals;
+          return totals.size === 1 ? t('step.of', { n: 1, total }) : t('step.first');
+        })()}
         config={config}
         selected={typeId}
         onChoose={(id) => {
@@ -352,6 +367,7 @@ function SignInFlow({
       <AboutStep
         eyebrow={eyebrow}
         logo={logo}
+        progress={progress(typeSteps + 1)}
         type={type}
         person={person}
         onPersonChange={setPerson}
@@ -390,6 +406,7 @@ function SignInFlow({
         key={kind}
         eyebrow={eyebrow}
         logo={logo}
+        progress={progress(typeSteps + 2 + step.index)}
         kind={kind}
         entryToken={entryToken}
         remember={!config.site.kiosk}
@@ -417,9 +434,8 @@ function SignInFlow({
       key={agreement.revisionId}
       eyebrow={eyebrow}
       logo={logo}
+      progress={progress(typeSteps + 2 + type.documents.length + step.index)}
       agreement={agreement}
-      index={step.index}
-      total={type.agreements.length}
       // The name just given is the name to sign with; the visitor can change it.
       initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
@@ -484,19 +500,21 @@ function KioskDone({
 function TypeStep({
   eyebrow,
   logo,
+  progress,
   config,
   selected,
   onChoose,
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string;
   config: EntryConfig;
   selected: string | undefined;
   onChoose: (id: string) => void;
 }) {
   const { t, language } = useI18n();
   return (
-    <Screen eyebrow={eyebrow} logo={logo} title={t('entry.chooseType')}>
+    <Screen eyebrow={eyebrow} logo={logo} progress={progress} title={t('entry.chooseType')}>
       <div className="flex flex-col gap-3">
         {config.visitorTypes.map((vt) => (
           <button
@@ -520,6 +538,7 @@ function TypeStep({
 function AboutStep({
   eyebrow,
   logo,
+  progress,
   type,
   person,
   onPersonChange,
@@ -535,6 +554,7 @@ function AboutStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
   type: EntryVisitorType;
   person: Person;
@@ -550,6 +570,10 @@ function AboutStep({
 }) {
   const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
+  // Optional details fold away, unless something is already in them.
+  const [moreOpen, setMoreOpen] = useState(
+    () => !!(person.company.trim() || person.email.trim() || person.phone.trim()),
+  );
   const setPerson = (field: keyof Person) => (value: string) => {
     onPersonChange({ ...person, [field]: value });
   };
@@ -577,6 +601,8 @@ function AboutStep({
       asked.some((q) => unanswered(q.key, q.required))
     ) {
       setShowErrors(true);
+      // A mistake in a folded field must be seen.
+      if (errors.email) setMoreOpen(true);
       return;
     }
     onNext();
@@ -586,6 +612,7 @@ function AboutStep({
     <Screen
       eyebrow={eyebrow}
       logo={logo}
+      progress={progress}
       title={t('details.title')}
       footer={
         <>
@@ -674,14 +701,6 @@ function AboutStep({
           }
         })}
         {/* Required first: name, then the site's questions. Optional details last. */}
-        <TextField
-          label={t('details.company')}
-          value={person.company}
-          onChange={setPerson('company')}
-          autoComplete="organization"
-          maxLength={160}
-          optional
-        />
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
@@ -713,26 +732,50 @@ function AboutStep({
             optional
           />
         )}
-        <TextField
-          label={t('details.email')}
-          type="email"
-          value={person.email}
-          onChange={setPerson('email')}
-          autoComplete="email"
-          maxLength={254}
-          optional
-          hint={t('details.emailHint')}
-          error={shown(errors.email)}
-        />
-        <TextField
-          label={t('details.phone')}
-          type="tel"
-          value={person.phone}
-          onChange={setPerson('phone')}
-          autoComplete="tel"
-          maxLength={40}
-          optional
-        />
+        <details
+          open={moreOpen}
+          onToggle={(e) => {
+            setMoreOpen(e.currentTarget.open);
+          }}
+          className="group"
+        >
+          <summary className="flex min-h-(--spacing-touch) cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2 font-medium text-accent">
+            <span aria-hidden className="transition-transform group-open:rotate-90">
+              ›
+            </span>
+            {t('details.more')}
+          </summary>
+          <div className="flex flex-col gap-4 pt-2">
+            <TextField
+              label={t('details.company')}
+              value={person.company}
+              onChange={setPerson('company')}
+              autoComplete="organization"
+              maxLength={160}
+              optional
+            />
+            <TextField
+              label={t('details.email')}
+              type="email"
+              value={person.email}
+              onChange={setPerson('email')}
+              autoComplete="email"
+              maxLength={254}
+              optional
+              hint={t('details.emailHint')}
+              error={shown(errors.email)}
+            />
+            <TextField
+              label={t('details.phone')}
+              type="tel"
+              value={person.phone}
+              onChange={setPerson('phone')}
+              autoComplete="tel"
+              maxLength={40}
+              optional
+            />
+          </div>
+        </details>
       </form>
     </Screen>
   );
@@ -741,9 +784,8 @@ function AboutStep({
 function AgreementStep({
   eyebrow,
   logo,
+  progress,
   agreement,
-  index,
-  total,
   initial,
   submitting,
   notice,
@@ -752,9 +794,8 @@ function AgreementStep({
 }: {
   eyebrow: string;
   logo: SiteLogo;
+  progress: string | undefined;
   agreement: EntryAgreement;
-  index: number;
-  total: number;
   initial: Signature;
   submitting: boolean;
   notice: string | null;
@@ -783,8 +824,9 @@ function AgreementStep({
 
   return (
     <Screen
-      eyebrow={t('agreement.progress', { n: index + 1, total })}
+      eyebrow={eyebrow}
       logo={logo}
+      progress={progress}
       title={localize(agreement.title, shownIn)}
       footer={
         <>
@@ -797,7 +839,6 @@ function AgreementStep({
         </>
       }
     >
-      <p className="sr-only">{eyebrow}</p>
       {notice && <Notice tone="warning">{notice}</Notice>}
       <div
         lang={shownIn}

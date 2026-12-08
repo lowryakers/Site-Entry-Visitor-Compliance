@@ -23,11 +23,14 @@ export function LanguageToggle() {
 export function Screen({
   eyebrow,
   logo,
+  progress,
   title,
   children,
   footer,
 }: {
   eyebrow?: string | undefined;
+  /** A quiet "Step n of total" under the site name, on the visitor's way in. */
+  progress?: string | undefined;
   /** The site's logo, shown first so a visitor knows whose sign-in this is. */
   logo?: { src: string; alt: string } | undefined;
   title: string;
@@ -46,6 +49,7 @@ export function Screen({
         <LanguageToggle />
       </header>
       <main className="flex flex-1 flex-col gap-5 pt-4">
+        {progress && <p className="-mb-3 text-sm text-ink-muted">{progress}</p>}
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {children}
       </main>

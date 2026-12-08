@@ -16,6 +16,21 @@ export async function useLanguage(page: Page, language: Language) {
   }, language);
 }
 
+/** The quiet "Step n of total" line every visitor screen shows. */
+export async function expectStep(page: Page, language: Language, n: number, total: number) {
+  await expect(
+    page.getByText(
+      CATALOG[language]['step.of'].replace('{n}', String(n)).replace('{total}', String(total)),
+      { exact: true },
+    ),
+  ).toBeVisible();
+}
+
+/** Unfolds the optional details (company, email, phone) on the details screen. */
+export async function openMoreDetails(page: Page, language: Language = 'en') {
+  await page.locator('summary', { hasText: CATALOG[language]['details.more'] }).click();
+}
+
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);

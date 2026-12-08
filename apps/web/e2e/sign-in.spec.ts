@@ -7,7 +7,9 @@ import {
   answer,
   answerAll,
   drawSignature,
+  expectStep,
   giveDocuments,
+  openMoreDetails,
   screenIsSound,
   useLanguage,
 } from './flows.ts';
@@ -27,14 +29,26 @@ for (const pack of PACKS) {
         const name = { first: `Ana${info.workerIndex}x${++visitor}`, last: 'Ruiz' };
         await useLanguage(page, language);
         await page.goto(entryUrl(pack.id));
+        // Every screen says where the visitor is: the type (when there is a
+        // choice), details, each document, each agreement.
+        const typeSteps = pack.visitorTypes.length > 1 ? 1 : 0;
+        const steps = (t: typeof type) => typeSteps + 1 + t.documents.length + t.agreements.length;
+        const total = steps(type);
 
         if (pack.visitorTypes.length > 1) {
           await expect(page.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
+          if (new Set(pack.visitorTypes.map(steps)).size === 1)
+            await expectStep(page, language, 1, total);
+          else await expect(page.getByText(m['step.first'], { exact: true })).toBeVisible();
           await screenIsSound(page);
           await page.getByRole('button', { name: localize(type.name, language) }).click();
         }
 
         await expect(page.getByRole('heading', { name: m['details.title'] })).toBeVisible();
+        if (total > 1) await expectStep(page, language, typeSteps + 1, total);
+        // Optional details are folded away; the host picker stays in view.
+        await expect(page.getByLabel(m['details.company'])).toBeHidden();
+        await expect(page.getByLabel(m['details.host'])).toBeVisible();
         await page.getByLabel(m['details.firstName']).fill(name.first);
         await page.getByLabel(m['details.lastName']).fill(name.last);
         // The site's questions are on the same screen as the visitor's details.
@@ -46,12 +60,13 @@ for (const pack of PACKS) {
         await page.getByRole('button', { name: m['common.continue'] }).click();
         await giveDocuments(page, type.documents, language, { check: true });
 
-        for (const key of type.agreements) {
+        for (const [i, key] of type.agreements.entries()) {
           const agreement = pack.agreements.find((a) => a.key === key);
           if (!agreement) throw new Error(`unknown agreement ${key}`);
           await expect(
             page.getByRole('heading', { name: localize(agreement.title, language) }),
           ).toBeVisible();
+          await expectStep(page, language, total - type.agreements.length + 1 + i, total);
           // The name just given is already there; the visitor only draws and signs.
           await expect(page.getByLabel(m['agreement.typeName'])).toHaveValue(
             `${name.first} ${name.last}`,
@@ -220,6 +235,7 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill('Diaz');
+  await openMoreDetails(page);
   await page.getByLabel(m['details.company']).fill('Diaz Electric');
   await page.getByRole('button', { name: m['common.back'] }).click();
   await signIn();
@@ -237,4 +253,25 @@ test('a returning visitor’s details are remembered on their own phone, and can
     .getByRole('button', { name: m['details.notYou'].replace('{name}', 'Rosa Diaz') })
     .click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('');
+});
+
+test('a mistake in the folded optional details opens them, so it can be seen', async ({ page }) => {
+  const pack = PACKS[0];
+  const type = pack?.visitorTypes[0];
+  if (!pack || !type) throw new Error('no visitor type');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  await page.goto(entryUrl(pack.id));
+  if (pack.visitorTypes.length > 1) await page.getByRole('button', { name: type.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Diaz');
+  await answerAll(page, type.questions, 'en');
+  await openMoreDetails(page);
+  await page.getByLabel(m['details.email']).fill('not-an-email');
+  await openMoreDetails(page); // fold it again
+  await expect(page.getByLabel(m['details.email'])).toBeHidden();
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await expect(page.getByText(m['details.emailInvalid'])).toBeVisible();
+  await expect(page.getByLabel(m['details.email'])).toBeVisible();
+  await screenIsSound(page);
 });
