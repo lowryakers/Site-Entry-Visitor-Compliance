@@ -35,6 +35,7 @@ export default function StaffApp() {
   const [, navigate] = useLocation();
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
+  const [billingFailed, setBillingFailed] = useState(false);
 
   useEffect(() => {
     api.me().then(
@@ -43,6 +44,7 @@ export default function StaffApp() {
         // Billing state decides the banner and the Billing link; without it the app still works.
         api.billing().then(setBilling, () => {
           setBilling(null);
+          setBillingFailed(true);
         });
       },
       (e: unknown) => {
@@ -118,13 +120,18 @@ export default function StaffApp() {
           </Route>
           <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
           <Route path="/qr">
-            <QrPage />
+            <QrPage billing={billing} canEdit={canEdit} />
           </Route>
-          {billing?.enabled && (
-            <Route path="/billing">
+          <Route path="/billing">
+            {/* Always routed, so the page shows "Loading…" rather than nothing while billing loads. */}
+            {billing === null ? (
+              <p>{t(billingFailed ? 'entry.loadFailed' : 'common.loading')}</p>
+            ) : billing.enabled ? (
               <BillingPage billing={billing} canManage={canEdit} />
-            </Route>
-          )}
+            ) : (
+              <p className="text-ink-muted">{t('billing.off')}</p>
+            )}
+          </Route>
           <Route path="/qr/:entryPointId/poster">
             {(p) => (
               <PosterPage

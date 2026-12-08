@@ -17,24 +17,26 @@ const NOT_MIGRATED = new Set(['3F000', '42883', '42P01']);
 export const healthRoutes =
   (db: Database): FastifyPluginCallbackZod =>
   (app, _options, done) => {
-    app.get(
-      '/api/health',
-      {
-        config: { access: 'public' },
-        schema: { response: { 200: HealthResponse, 503: HealthResponse } },
-      },
-      async (request, reply) => {
-        try {
-          await sql`SELECT app.current_org_id()`.execute(db);
-          return { status: 'ok' as const, database: 'ok' as const };
-        } catch (err) {
-          const code = (err as { code?: string }).code;
-          const database =
-            code && NOT_MIGRATED.has(code) ? ('not_migrated' as const) : ('unreachable' as const);
-          request.log.error({ err, code, database }, 'health check: database not ready');
-          return reply.code(503).send({ status: 'unavailable' as const, database });
-        }
-      },
-    );
+    // /health is the same check at a short address, for an uptime monitor.
+    for (const path of ['/api/health', '/health'])
+      app.get(
+        path,
+        {
+          config: { access: 'public' },
+          schema: { response: { 200: HealthResponse, 503: HealthResponse } },
+        },
+        async (request, reply) => {
+          try {
+            await sql`SELECT app.current_org_id()`.execute(db);
+            return { status: 'ok' as const, database: 'ok' as const };
+          } catch (err) {
+            const code = (err as { code?: string }).code;
+            const database =
+              code && NOT_MIGRATED.has(code) ? ('not_migrated' as const) : ('unreachable' as const);
+            request.log.error({ err, code, database }, 'health check: database not ready');
+            return reply.code(503).send({ status: 'unavailable' as const, database });
+          }
+        },
+      );
     done();
   };

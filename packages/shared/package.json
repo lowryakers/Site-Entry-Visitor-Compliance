@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./locale": "./src/locale.ts",
     "./rules": "./src/rules.ts",
-    "./plans": "./src/plans.ts"
+    "./plans": "./src/plans.ts",
+    "./legal": "./src/legal.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

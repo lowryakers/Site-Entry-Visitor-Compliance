@@ -11,7 +11,17 @@ import { notFound } from '../http/http-error.ts';
 
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', import.meta.url));
 
-export async function webRoutes(app: FastifyInstance, root: string): Promise<void> {
+// The app's own pages. Opened at another address the service answers to (the
+// root domain, the host's default address), they move to the app's address, so
+// sign-in cookies and same-origin checks always see one origin.
+const APP_PATHS = /^\/(app|signup|login|auth|e)(\/|$)/;
+
+export async function webRoutes(
+  app: FastifyInstance,
+  root: string,
+  publicUrl: string,
+): Promise<void> {
+  const appOrigin = new URL(publicUrl);
   await app.register(fastifyStatic, { root, serve: false });
 
   const isFile = (relative: string) => {
@@ -23,6 +33,9 @@ export async function webRoutes(app: FastifyInstance, root: string): Promise<voi
   app.get('/*', { config: { access: 'public', file: true } }, async (request, reply) => {
     const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).replace(/^\/+/, '');
     if (path === 'api' || path.startsWith('api/')) throw notFound();
+    if (request.host !== appOrigin.host && APP_PATHS.test(`/${path}`)) {
+      return reply.redirect(new URL(request.url, appOrigin).toString(), 308);
+    }
 
     if (path && isFile(path)) {
       // Built assets carry a content hash in their name and never change.

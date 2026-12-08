@@ -1,8 +1,10 @@
+import { LEGAL_VERSIONS } from '@app/shared/legal';
 import { ErrorResponse, LinkSent, PackChoices, SessionInfo } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn } from '../support/accounts.ts';
@@ -84,6 +86,7 @@ describe('sign-up', () => {
       name: 'Z',
       email: 'z@example.com',
       language: 'en',
+      acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
       setup: 'full',
     };
     expect(
@@ -104,6 +107,7 @@ describe('setups', () => {
     timezone: 'America/Denver',
     name: 'Z',
     language: 'en',
+    acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
   };
   it('offers lean only for packs that mark essentials, and refuses it elsewhere', async () => {
     const choices = PackChoices.parse(
@@ -206,5 +210,48 @@ describe('sign-in links', () => {
     await owner.end();
     const res = await post('/api/auth/consume', { token });
     expect(code(res)).toBe('link_invalid');
+  });
+});
+
+describe('the terms a new customer accepts', () => {
+  it('records which versions of the Terms and Privacy Policy the owner accepted, and when', async () => {
+    const { cookie } = await signUpAndSignIn(app);
+    const token = cookie.split('=')[1] ?? '';
+    const session = (
+      await sql<{
+        org_id: string;
+        user_id: string;
+      }>`SELECT org_id, user_id FROM app.resolve_session(${hashToken(token)})`.execute(db)
+    ).rows[0];
+    if (!session) throw new Error('no session');
+    const rows = await withTenant(db, session.org_id, (tx) =>
+      tx
+        .selectFrom('legal_acceptances as a')
+        .innerJoin('users as u', 'u.id', 'a.user_id')
+        .select(['a.document', 'a.version', 'a.accepted_at', 'u.role'])
+        .where('a.user_id', '=', session.user_id)
+        .orderBy('a.document')
+        .execute(),
+    );
+    expect(rows.map((r) => [r.document, r.version, r.role])).toEqual([
+      ['privacy', LEGAL_VERSIONS.privacy, 'owner'],
+      ['terms', LEGAL_VERSIONS.terms, 'owner'],
+    ]);
+    expect(Date.now() - (rows[0]?.accepted_at.getTime() ?? 0)).toBeLessThan(60_000);
+  });
+
+  it('refuses a sign-up that accepted versions no longer in force', async () => {
+    const res = await post('/api/signup', {
+      organizationName: 'Stale Foods',
+      locationName: 'Plant',
+      timezone: 'America/Denver',
+      packId: 'starter',
+      setup: 'full',
+      name: 'Sam',
+      email: `stale-${Date.now()}@example.com`,
+      language: 'en',
+      acceptedLegal: { terms: '2020-01', privacy: LEGAL_VERSIONS.privacy },
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

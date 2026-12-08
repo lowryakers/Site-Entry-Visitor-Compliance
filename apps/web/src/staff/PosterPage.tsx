@@ -3,32 +3,10 @@
 // Letter-size print; everything but the poster is hidden when printing.
 import type { Branding, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
-import { encode } from 'uqr';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
-
-/** The QR code as SVG squares from the encoder's grid: no markup is injected. */
-function QrCode({ text, label }: { text: string; label: string }) {
-  const { data, size } = encode(text, { ecc: 'M', border: 2 });
-  const cells: string[] = [];
-  data.forEach((row, y) => {
-    row.forEach((dark, x) => {
-      if (dark) cells.push(`M${x} ${y}h1v1h-1z`);
-    });
-  });
-  return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${size} ${size}`}
-      shapeRendering="crispEdges"
-      className="aspect-square w-full max-w-[22rem] bg-white"
-    >
-      <path d={cells.join('')} fill="#000" />
-    </svg>
-  );
-}
+import { QrCode } from './QrCode.tsx';
 
 export function PosterPage({
   entryPointId,

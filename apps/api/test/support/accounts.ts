@@ -1,6 +1,7 @@
 // Signs up a new customer through the API and signs its owner in, the way a
 // browser would. Returns what the tests need: the session cookie and QR token.
 import { randomUUID } from 'node:crypto';
+import { LEGAL_VERSIONS } from '@app/shared/legal';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import type { Database } from '../../src/db/database.ts';
@@ -37,6 +38,7 @@ export async function signUpAndSignIn(
       name: 'Sam Lee',
       email,
       language: 'en',
+      acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
     },
   });
   if (res.statusCode !== 200) throw new Error(`sign-up failed: ${res.body}`);

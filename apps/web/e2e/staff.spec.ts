@@ -59,6 +59,9 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
 
   // The site's QR link.
   await page.getByRole('link', { name: m['nav.qr'] }).click();
+  // The code itself, ready to scan, and whether it works yet.
+  await expect(page.getByRole('img', { name: /^QR code for / })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: m['qr.live'] })).toBeVisible();
   const qrUrl = await page.locator('code').first().textContent();
   if (!qrUrl) throw new Error('no QR link shown');
   await screenIsSound(page);

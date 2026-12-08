@@ -1,5 +1,6 @@
 // Sign-up, sign-in and the emailed link. No passwords: an email link is the
 // credential, so there is nothing to forget, reset or leak.
+import { LEGAL_VERSIONS } from '@app/shared/legal';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -94,6 +95,8 @@ export function SignUpPage() {
         ...form,
         setup: offersLean && form.setup === 'lean' ? 'lean' : 'full',
         language,
+        // The versions this page links to, accepted by submitting it (decision 0020).
+        acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
       });
       setSentTo(form.email.trim());
     } catch (err) {
@@ -112,6 +115,28 @@ export function SignUpPage() {
           <Button type="submit" form="signup" disabled={busy}>
             {t('signup.submit')}
           </Button>
+          {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
+          <p className="text-center text-sm text-ink-muted">
+            {t('signup.legal.before')}{' '}
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-accent underline"
+            >
+              {t('signup.legal.terms')}
+            </a>{' '}
+            {t('signup.legal.and')}{' '}
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-accent underline"
+            >
+              {t('signup.legal.privacy')}
+            </a>
+            .
+          </p>
           <Link href="/login" className="py-2 text-center font-medium text-accent">
             {t('signup.haveAccount')}
           </Link>

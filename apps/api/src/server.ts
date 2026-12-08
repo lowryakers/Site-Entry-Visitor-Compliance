@@ -18,6 +18,7 @@ import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { exportRoutes } from './routes/exports.ts';
+import { siteRoutes } from './routes/site.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { staffRoutes } from './routes/staff.ts';
@@ -118,7 +119,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(exportRoutes(deps.db));
   await app.register(billingRoutes(deps.db, deps.billing ?? null, publicUrl));
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
-  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT);
+  await app.register(siteRoutes(publicUrl));
+  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl);
 
   await app.ready();
   return app;

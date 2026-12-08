@@ -24,15 +24,22 @@ afterAll(async () => {
   await db.destroy();
 });
 
+// The app's own address (PUBLIC_URL's default); other addresses are redirected to it.
+const APP_HOST = { host: 'localhost:5173' };
+
 it('serves the app shell, never cached', async () => {
-  const res = await app.inject({ method: 'GET', url: '/' });
+  const res = await app.inject({ method: 'GET', url: '/login', headers: APP_HOST });
   expect(res.statusCode).toBe(200);
   expect(res.body).toContain('<title>app</title>');
   expect(res.headers['cache-control']).toBe('no-cache');
 });
 
 it('answers the app’s own paths (a QR link, a pass) with the shell', async () => {
-  const res = await app.inject({ method: 'GET', url: '/e/some_token/pass/abc' });
+  const res = await app.inject({
+    method: 'GET',
+    url: '/e/some_token/pass/abc',
+    headers: APP_HOST,
+  });
   expect(res.statusCode).toBe(200);
   expect(res.body).toContain('<title>app</title>');
 });

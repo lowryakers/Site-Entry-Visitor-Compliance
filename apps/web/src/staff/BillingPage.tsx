@@ -38,12 +38,28 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
 
       {hasSubscription && billing.status && (
         <section className="flex flex-col gap-1 rounded-(--radius-control) border border-line p-4">
-          {billing.plan && <p className="font-semibold">{t(`billing.plan.${billing.plan}`)}</p>}
+          {billing.plan && (
+            <p className="font-semibold">
+              {t(`billing.plan.${billing.plan}`)} ·{' '}
+              {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+            </p>
+          )}
           <p>
             {billing.status === 'trialing' && billing.trialEnd
               ? t('billing.status.trialing', { date: date(billing.trialEnd) })
               : t(`billing.status.${billing.status}`)}
           </p>
+          {billing.status === 'trialing' &&
+            billing.trialEnd &&
+            billing.plan &&
+            !billing.cancelAtPeriodEnd && (
+              <p className="text-sm text-ink-muted">
+                {t('billing.firstCharge', {
+                  price: PRICES[billing.plan],
+                  date: date(billing.trialEnd),
+                })}
+              </p>
+            )}
           {billing.currentPeriodEnd && billing.status !== 'trialing' && (
             <p className="text-sm text-ink-muted">
               {t(billing.cancelAtPeriodEnd ? 'billing.ends' : 'billing.renews', {
@@ -101,6 +117,9 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
         >
           {t('billing.manage')}
         </Button>
+      )}
+      {hasSubscription && canManage && (
+        <p className="text-sm text-ink-muted">{t('billing.manageHint')}</p>
       )}
     </>
   );

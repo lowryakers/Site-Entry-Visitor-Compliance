@@ -28,10 +28,11 @@ export const ServerConfig = z
     TRUST_PROXY: flag,
     /** The address people use, e.g. https://site-entry.up.railway.app. Links in emails point here. */
     PUBLIC_URL: z.url().default('http://localhost:5173'),
-    /** Where emails go: 'log' (development, staging) or 'postmark'. */
-    EMAIL_TRANSPORT: z.enum(['log', 'postmark']).default('log'),
+    /** Where emails go: 'log' (development, staging), 'postmark' or 'resend'. */
+    EMAIL_TRANSPORT: z.enum(['log', 'postmark', 'resend']).default('log'),
     POSTMARK_SERVER_TOKEN: z.string().min(1).optional(),
-    /** The sender, e.g. "Entrisa <hello@entrisa.com>". Required with Postmark. */
+    RESEND_API_KEY: z.string().min(1).optional(),
+    /** The sender, e.g. "Entrisa <hello@entrisa.com>". Required with Postmark or Resend. */
     EMAIL_FROM: z.string().min(1).optional(),
     /** Offer draft industry packs at sign-up. Development and staging only. */
     ALLOW_DRAFT_PACKS: flag,
@@ -57,6 +58,10 @@ export const ServerConfig = z
   )
   .refine((c) => c.EMAIL_TRANSPORT !== 'postmark' || (c.POSTMARK_SERVER_TOKEN && c.EMAIL_FROM), {
     error: 'EMAIL_TRANSPORT=postmark needs POSTMARK_SERVER_TOKEN and EMAIL_FROM',
+    path: ['EMAIL_TRANSPORT'],
+  })
+  .refine((c) => c.EMAIL_TRANSPORT !== 'resend' || (c.RESEND_API_KEY && c.EMAIL_FROM), {
+    error: 'EMAIL_TRANSPORT=resend needs RESEND_API_KEY and EMAIL_FROM',
     path: ['EMAIL_TRANSPORT'],
   });
 export type ServerConfig = z.infer<typeof ServerConfig>;

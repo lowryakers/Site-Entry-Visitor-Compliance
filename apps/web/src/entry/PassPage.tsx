@@ -1,5 +1,6 @@
 // The visitor's pass, in place of a printed badge: who they are, who they are
 // seeing, when they arrived, and a live clock so a screenshot cannot pass for it.
+import { siteLabel } from './site-label.ts';
 import type { VisitPass } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
@@ -65,7 +66,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const signedOut = pass.signedOutAt !== null;
   return (
     <Screen
-      eyebrow={`${pass.organizationName} · ${pass.locationName}`}
+      eyebrow={siteLabel(pass)}
       title={signedOut ? t('pass.signedOut') : t('pass.title')}
       footer={
         signedOut ? undefined : confirming ? (
