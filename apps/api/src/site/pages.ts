@@ -52,6 +52,9 @@ a{color:#0f766e}
 .wrap{max-width:60rem;margin:0 auto;padding:0 1.25rem}
 header.top{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 0}
 .brand{font-weight:700;font-size:1.25rem;color:#0f172a;text-decoration:none}
+.brand{display:inline-block;vertical-align:middle}
+.brand img{display:block;height:34px;width:auto}
+@media(min-width:768px){.brand img{height:40px}}
 nav.top a{font-weight:600}
 nav.top a.cta{color:#fff}
 .hero{padding:2.5rem 0 1.5rem}
@@ -100,13 +103,18 @@ function layout(title: string, description: string, appUrl: string, body: string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
 <style>${STYLE}</style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
-  <p style="margin:0"><a class="brand" href="/">${COMPANY.product}</a><span class="tag muted">the way in, done right.</span></p>
+  <p style="margin:0"><a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="172" height="40"></a><span class="tag muted">the way in, done right.</span></p>
   <nav class="top" aria-label="Main">
     <a href="/#pricing">Pricing</a>
     <a href="${app}/login">Sign in</a>

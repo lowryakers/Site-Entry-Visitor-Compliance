@@ -18,6 +18,11 @@
   --color-accent-ink: #ffffff;
   --color-danger: #b91c1c;
 
+  /* Entrisa brand (logo). The UI accent stays --color-accent. */
+  --color-brand-teal: #036e7e;
+  --color-brand-mint: #5fcfbc;
+  --color-brand-ink: #0b1f2a;
+
   --radius-control: 0.75rem;
   --spacing-touch: 3rem;
 }
