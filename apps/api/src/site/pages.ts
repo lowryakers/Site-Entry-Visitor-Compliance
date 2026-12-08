@@ -90,6 +90,7 @@ function layout(title: string, description: string, appUrl: string, body: string
 <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
 <style>${STYLE}</style>
 </head>

@@ -104,6 +104,19 @@ describe('brand files', () => {
     }
   });
 
+  it('uses one theme colour: the manifest’s, in the app and on the public site', async () => {
+    const theme = (
+      JSON.parse(readFileSync(join(PUBLIC, 'site.webmanifest'), 'utf8')) as {
+        theme_color: string;
+      }
+    ).theme_color;
+    expect(theme).toBe('#036E7E');
+    const indexHtml = readFileSync(join(REPO, 'apps/web/index.html'), 'utf8');
+    expect(indexHtml).toContain(`<meta name="theme-color" content="${theme}" />`);
+    const site = (await app.inject({ method: 'GET', url: '/terms' })).body;
+    expect(site).toContain(`<meta name="theme-color" content="${theme}">`);
+  });
+
   it('keeps the favicon PNGs at their named sizes', () => {
     for (const name of readdirSync(PUBLIC).filter((n) => /^favicon-\d+x\d+\.png$/.test(n)))
       expect(pngSize(join(PUBLIC, name)), name).toBe(/(\d+x\d+)/.exec(name)?.[1]);
