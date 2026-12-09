@@ -551,7 +551,7 @@ function TypeStep({
             onClick={() => {
               onChoose(vt.id);
             }}
-            className="min-h-16 rounded-(--radius-control) border border-line px-5 text-left text-lg font-semibold hover:border-accent hover:bg-accent/5"
+            className="min-h-16 rounded-(--radius-control) border border-field px-5 text-left text-lg font-semibold hover:border-accent hover:bg-accent/5"
           >
             {localize(vt.name, language)}
           </button>

@@ -180,7 +180,7 @@ export function Button({
     primary: branded
       ? 'hover:brightness-110'
       : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong',
-    secondary: 'border border-line bg-paper text-ink enabled:hover:bg-surface',
+    secondary: 'border border-field bg-paper text-ink enabled:hover:bg-surface',
     danger: 'bg-danger text-white enabled:hover:brightness-110',
   }[variant];
   // Waiting for a change, or for a step to finish: flat and plainly inactive,
