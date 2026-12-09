@@ -173,3 +173,27 @@ export type RollCallSummary = z.infer<typeof RollCallSummary>;
 /** Marking someone accounted for, or undoing a mistaken tap. */
 export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });
 export type RollCallMark = z.infer<typeof RollCallMark>;
+
+/** What the visitor-entry procedure text is filled from (decision 0031): names and settings only. */
+export const ProcedureInfo = z.object({
+  organizationName: z.string(),
+  locationName: z.string(),
+  today: z.string(),
+  visitorTypes: z.array(
+    z.object({
+      name: z.string(),
+      agreementTitles: z.array(z.string()),
+      questionCount: z.int(),
+      screeningCount: z.int(),
+      asksInsurance: z.boolean(),
+    }),
+  ),
+  hostCount: z.int(),
+  retentionYears: z.int(),
+  expiredDocuments: z.enum(['warn', 'block']),
+  autoSignOutHours: z.int(),
+  hasTablet: z.boolean(),
+  agreementCount: z.int(),
+  agreementsWithSpanish: z.int(),
+});
+export type ProcedureInfo = z.infer<typeof ProcedureInfo>;
