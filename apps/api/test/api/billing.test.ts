@@ -52,7 +52,14 @@ let seconds = 0;
 function webhook(
   orgId: string,
   status: string,
-  options: { id?: string; at?: Date; signature?: string } = {},
+  options: {
+    id?: string;
+    at?: Date;
+    signature?: string;
+    trialEnd?: string;
+    currentPeriodEnd?: string;
+    cancelAtPeriodEnd?: boolean;
+  } = {},
 ) {
   const event = {
     id: options.id ?? `evt_${randomUUID()}`,
@@ -65,9 +72,9 @@ function webhook(
       status,
       plan: 'monthly',
       quantity: 1,
-      trialEnd: null,
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
+      trialEnd: options.trialEnd ?? null,
+      currentPeriodEnd: options.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: options.cancelAtPeriodEnd ?? false,
     },
   };
   return app.inject({
@@ -138,16 +145,57 @@ describe('a new site', () => {
     );
   });
 
-  it('cannot be checked out by a plain staff member', async () => {
+  it('cannot be checked out or managed by a plain staff member', async () => {
     const site = await signUpAndSignIn(app);
     const staff = await staffMemberOf(db, site);
-    const res = await app.inject({
+    const checkout = await app.inject({
       method: 'POST',
       url: '/api/billing/checkout',
       payload: { plan: 'monthly' },
       headers: { ...fromOurSite, cookie: staff },
     });
-    expect(res.statusCode).toBe(403);
+    expect(checkout.statusCode).toBe(403);
+    const portal = await app.inject({
+      method: 'POST',
+      url: '/api/billing/portal',
+      headers: { ...fromOurSite, cookie: staff },
+    });
+    expect(portal.statusCode).toBe(403);
+  });
+
+  it('shows staff whether the site is live, and nothing of the plan or its dates', async () => {
+    const site = await signUpAndSignIn(app);
+    const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString();
+    await webhook(await orgOf(site), 'trialing', {
+      trialEnd: inTwoWeeks,
+      currentPeriodEnd: inTwoWeeks,
+      cancelAtPeriodEnd: true,
+    });
+    const read = async (cookie: string) => {
+      const res = await app.inject({ method: 'GET', url: '/api/billing', headers: { cookie } });
+      expect(res.statusCode).toBe(200);
+      return BillingState.parse(res.json());
+    };
+    const owner = await read(site.cookie);
+    const admin = await read(await staffMemberOf(db, site, 'admin'));
+    const staff = await read(await staffMemberOf(db, site));
+    // Owners and admins see the plan and when the trial ends.
+    expect(owner.plan).toBe('monthly');
+    expect(owner.trialEnd).not.toBeNull();
+    expect(owner.currentPeriodEnd).not.toBeNull();
+    expect(owner.cancelAtPeriodEnd).toBe(true);
+    expect(admin).toEqual(owner);
+    // Staff: what the screens need (live or not, the status, the deletion
+    // date), and none of the plan or its dates.
+    expect(staff).toEqual({
+      ...owner,
+      plan: null,
+      trialEnd: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    });
+    expect(staff.qrActive).toBe(true);
+    expect(staff.status).toBe('trialing');
   });
 });
 

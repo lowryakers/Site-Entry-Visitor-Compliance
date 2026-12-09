@@ -12,17 +12,31 @@ import { userOf } from '../http/user-auth.ts';
 
 // Starting a subscription or changing card, plan or cancellation is the owner's alone (decision 0022).
 const owners = { access: 'user', roles: ['owner'] } as const;
+const forStaff = (state: BillingState): BillingState => ({
+  ...state,
+  plan: null,
+  trialEnd: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+});
 const notEnabled = () =>
   new HttpError(400, 'invalid_request', 'Billing is not switched on for this installation.');
 
 export const billingRoutes =
   (db: Database, provider: BillingProvider | null, publicUrl: string): FastifyPluginCallbackZod =>
   (app, _options, done) => {
+    // Every role reads this: each screen needs to know whether the QR code is
+    // live. Staff get only that, the subscription's status and the deletion
+    // date (for the lapsed banner and "download your records"); the plan and
+    // its dates are for owners and admins (decision 0026).
     app.get(
       '/api/billing',
       { config: { access: 'user' }, schema: { response: { 200: BillingState } } },
-      async (request) =>
-        withTenant(db, userOf(request).orgId, (tx) => billingState(tx, provider !== null)),
+      async (request) => {
+        const { orgId, role } = userOf(request);
+        const state = await withTenant(db, orgId, (tx) => billingState(tx, provider !== null));
+        return role === 'staff' ? forStaff(state) : state;
+      },
     );
 
     app.post(
