@@ -146,7 +146,7 @@ describe('every public page', () => {
       expect(header(html), url).toBe(header(home));
       expect(footer(html), url).toBe(footer(home));
       expect(html).toContain(
-        '<link rel="preload" href="/brand/fonts/fraunces-display-normal.woff2" as="font" type="font/woff2" crossorigin>',
+        '<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-normal.woff2" as="font" type="font/woff2" crossorigin>',
       );
       // The front page's own rules stay off the legal pages.
       expect(html).not.toContain('.hero{');

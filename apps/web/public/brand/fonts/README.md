@@ -1,18 +1,21 @@
-# Fraunces, for the public site's headings
+# Bricolage Grotesque, for headings on the public site and in the staff app
 
-Served from our own address so the site makes no third-party requests
-(decision 0024). Licence: SIL Open Font License 1.1, in `OFL.txt`; Fraunces
-declares no Reserved Font Name.
+Served from our own address so no page makes a third-party request
+(decisions 0024 and 0027). Licence: SIL Open Font License 1.1, in
+`OFL-bricolagegrotesque.txt`; Bricolage Grotesque declares no Reserved Font
+Name.
 
-Built from `@fontsource-variable/fraunces` 5.3.1 (`fraunces-latin-opsz-normal`
-and `-italic`) with fontTools:
+`bricolage-grotesque-display-normal.woff2`, 32.9 KB, built from the variable
+font in the google/fonts repository with fontTools:
 
-1. `pyftsubset` to Basic Latin, Latin-1, en/em dashes, curly quotes, bullet,
-   ellipsis, arrow and minus (`U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2022,U+2026,U+2192,U+2212`).
-2. `fonttools varLib.instancer` with `opsz=120 wght=300:800`: the optical size
-   is fixed for display use, the weight stays variable.
-3. `pyftsubset --flavor=woff2` again.
+1. `fonttools varLib.instancer` with `opsz=96 wdth=100`: optical size and width
+   fixed for display use; weight stays variable, `wght` 200 to 800.
+2. `pyftsubset --flavor=woff2` to the same character set as the previous
+   heading font:
+   Basic Latin, Latin-1, en/em dashes, curly quotes, bullet, ellipsis, arrow
+   and minus (`U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2022,U+2026,U+2192,U+2212`).
+   This file has no glyph for `U+00A4` (¤) or the soft hyphen (`U+00AD`);
+   neither appears in our headings.
 
-Roman 30 KB, italic 37 KB. At 72 the headings ran about 10% wider than the
-mockup's display cut. Keeping the optical-size axis took each file to
-134–149 KB.
+There is no italic: emphasis is upright, in colour, with
+`font-synthesis: none` so no browser slants it.

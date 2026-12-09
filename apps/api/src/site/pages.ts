@@ -44,14 +44,13 @@ const TITLES: Record<LegalDocument, string> = {
   dpa: 'Data Processing Addendum',
 };
 
-// Shared by every public page: colours, type (Fraunces for headings,
+// Shared by every public page: colours, type (Bricolage Grotesque for headings,
 // self-hosted from /brand/fonts; the system sans for text), the sticky header,
 // the dark footer band and the legal documents. The front page adds its own
 // rules (home.ts), so nothing here is written for one section of it.
 const BASE_STYLE = `
-@font-face{font-family:Fraunces;src:url('/brand/fonts/fraunces-display-normal.woff2') format('woff2');font-weight:300 800;font-style:normal;font-display:swap}
-@font-face{font-family:Fraunces;src:url('/brand/fonts/fraunces-display-italic.woff2') format('woff2');font-weight:300 800;font-style:italic;font-display:swap}
-:root{--teal:#036E7E;--teal-700:#02586A;--teal-900:#06323C;--ink:#0B1F2A;--ink-2:#13303D;--mint:#5FCFBC;--mint-100:#DDF5F0;--paper:#F4F1EA;--paper-2:#ECE7DC;--text:#0B1F2A;--muted:#44565F;--line:#DAD5C8;--amber:#F3B63F;--serif:Fraunces,Georgia,'Times New Roman',serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;--shadow:0 1px 2px rgba(11,31,42,.06),0 12px 32px -8px rgba(11,31,42,.22)}
+@font-face{font-family:'Bricolage Grotesque';src:url('/brand/fonts/bricolage-grotesque-display-normal.woff2') format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
+:root{--teal:#036E7E;--teal-700:#02586A;--teal-900:#06323C;--ink:#0B1F2A;--ink-2:#13303D;--mint:#5FCFBC;--mint-100:#DDF5F0;--paper:#F4F1EA;--paper-2:#ECE7DC;--text:#0B1F2A;--muted:#44565F;--line:#DAD5C8;--amber:#F3B63F;--display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;--shadow:0 1px 2px rgba(11,31,42,.06),0 12px 32px -8px rgba(11,31,42,.22)}
 *{box-sizing:border-box}
 html{scroll-padding-top:84px}
 body{margin:0;font-family:var(--sans);color:var(--text);background:var(--paper);line-height:1.55;font-size:17px;-webkit-font-smoothing:antialiased}
@@ -71,7 +70,7 @@ nav.top a:hover{background:rgba(11,31,42,.06)}
 nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
 nav.top a.cta:hover{background:var(--teal-700)}
 main.doc{max-width:calc(46rem + 64px);margin:0 auto;padding:48px 32px 96px}
-main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--serif);letter-spacing:-.015em;margin:0 0 24px}
+main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 .draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:.75rem 1rem;color:var(--ink)}
@@ -126,7 +125,7 @@ export function layout(
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
-<link rel="preload" href="/brand/fonts/fraunces-display-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${style}</style>
 </head>
 <body>

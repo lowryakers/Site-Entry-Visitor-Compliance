@@ -19,8 +19,8 @@ html{scroll-behavior:smooth}
 img,svg{display:block}
 section{scroll-margin-top:84px}
 .display,h2{text-wrap:balance}
-.display{font-family:var(--serif);font-weight:500;letter-spacing:-.018em;line-height:1.04;margin:0}
-.display em{font-style:italic;font-weight:400;color:var(--teal)}
+.display{font-family:var(--display);font-weight:500;letter-spacing:-.02em;line-height:1.04;margin:0}
+.display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--teal)}
 h2.display{font-size:clamp(38px,4.6vw,64px)}
 .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);line-height:1.55;max-width:34rem;margin:0}
 .sec{padding:112px 0}
@@ -55,7 +55,7 @@ const CSS_HERO = `
 .hero{padding:40px 0 96px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center}
 .hero-copy{min-width:0}
-.hero h1{font-size:clamp(44px,5.6vw,80px);margin:0 0 26px}
+.hero h1{font-size:clamp(44px,5.6vw,78px);margin:0 0 26px}
 .hero h1 .beat,.hero h1 .b2,.hero h1 .b3{display:block}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
@@ -113,7 +113,7 @@ const CSS_HERO = `
 @media (max-width:1100px){
   .hero .wrap{grid-template-columns:1fr;gap:48px}
   .hero-copy{container-type:inline-size}
-  .hero h1{font-size:clamp(36px,11.2cqw,72px);margin-bottom:76px}
+  .hero h1{font-size:clamp(36px,11.2cqw,78px);margin-bottom:76px}
   .stage{max-width:620px;margin:20px auto 0;width:100%}
 }
 @media (max-width:720px){
@@ -135,15 +135,16 @@ const CSS_HERO = `
 
 const CSS_PROBLEM = `
 .problem{padding-bottom:96px}
+.problem .sec-head{max-width:58rem}
 .levels{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .lvl{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line);position:relative;overflow:hidden;margin:0}
-.lvl h3{font:500 clamp(26px,2.4vw,34px)/1.12 var(--serif);letter-spacing:-.01em;margin:0 0 12px}
+.lvl h3{font:500 clamp(26px,2.4vw,34px)/1.12 var(--display);letter-spacing:-.015em;margin:0 0 12px}
 .lvl p{margin:0;color:var(--muted);max-width:30rem}
 .lvl .clip{position:absolute;right:26px;bottom:-18px;width:96px;transform:rotate(8deg);opacity:.9}
 .lvl:first-child{padding-right:130px}
 .quote{grid-column:1/-1;background:var(--ink);color:#fff;box-shadow:none;padding:56px clamp(28px,6vw,88px);display:flex;align-items:center}
-.quote::before{content:'\\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--serif);color:var(--teal)}
-.quote p{font:400 clamp(28px,3.7vw,52px)/1.12 var(--serif);letter-spacing:-.012em;color:#fff;max-width:none;position:relative}
+.quote::before{content:'\\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--display);color:var(--teal)}
+.quote p{font:500 clamp(28px,3.7vw,52px)/1.12 var(--display);letter-spacing:-.015em;color:#fff;max-width:none;position:relative}
 .stakes{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
 .stakes li{background:#FBF3E4;border:1px solid #EBD9B3;border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
 .stakes svg{width:26px;height:26px;color:#A5640A;flex:none}
@@ -152,6 +153,7 @@ const CSS_PROBLEM = `
   .levels{grid-template-columns:1fr}
   .stakes{grid-template-columns:1fr 1fr}
 }
+@media (max-width:420px){#problem-h{font-size:clamp(28px,9.4vw,38px)}}
 @media (max-width:720px){
   .problem{padding-bottom:64px}
   .lvl{padding:26px}
@@ -169,8 +171,8 @@ const CSS_FACTS = `
 .facts ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
 .facts li{display:flex;align-items:center;padding:6px 32px;border-left:1px solid rgba(255,255,255,.16)}
 .facts li:first-child{border-left:0;padding-left:0}
-.facts b{display:block;font:500 clamp(30px,3.1vw,44px)/1.08 var(--serif);letter-spacing:-.01em}
-.facts b em{font-style:italic;font-weight:400}
+.facts b{display:block;font:500 clamp(30px,3.1vw,44px)/1.08 var(--display);letter-spacing:-.015em}
+.facts b em{font-style:normal;font-weight:500;font-synthesis:none}
 @media (max-width:1100px){
   .facts ul{grid-template-columns:1fr 1fr;gap:36px 0}
   .facts li:nth-child(3){border-left:0;padding-left:0}
@@ -188,8 +190,8 @@ const CSS_PLAN = `
 .how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .how-grid article{background:#fff;border-radius:var(--r-lg);padding:28px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column}
 .viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--mint-100),#EEF7F4);display:grid;place-items:center;position:relative;overflow:hidden}
-.num{font:italic 400 56px/1 var(--serif);color:var(--teal);margin:26px 0 6px;letter-spacing:-.01em}
-.how-grid h3{font:500 29px/1.1 var(--serif);letter-spacing:-.01em;margin:0 0 10px}
+.num{font:500 56px/1 var(--display);font-synthesis:none;color:var(--teal);margin:26px 0 6px;letter-spacing:-.01em}
+.how-grid h3{font:500 29px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 10px}
 .how-grid p{margin:0;color:var(--muted)}
 .how-cta{margin-top:40px}
 .qr-sign{background:#fff;border-radius:22px;padding:16px 16px 12px;text-align:center;box-shadow:var(--shadow);transform:rotate(-3deg)}
@@ -223,7 +225,7 @@ const CSS_PLAN = `
 const CSS_WHO = `
 .bento{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
 .tile{border-radius:var(--r-lg);padding:36px;position:relative;overflow:hidden}
-.tile h3{font:500 clamp(26px,2.3vw,32px)/1.12 var(--serif);letter-spacing:-.01em;margin:22px 0 12px}
+.tile h3{font:500 clamp(26px,2.3vw,32px)/1.12 var(--display);letter-spacing:-.015em;margin:22px 0 12px}
 .tile p{margin:0}
 .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center}
 .ico svg{width:28px;height:28px}
@@ -269,7 +271,7 @@ const CSS_SUCCESS = `
 .roll li.open{background:#FFF5DD}
 .roll li.open .cb{border-color:var(--amber)}
 .doc-card{margin-top:16px;border:1px solid #E1E6E8;border-radius:16px;padding:20px;background:#FBFCFC}
-.doc-card .name{font:500 24px/1.15 var(--serif);letter-spacing:-.01em;margin:0 0 2px}
+.doc-card .name{font:500 24px/1.15 var(--display);letter-spacing:-.015em;margin:0 0 2px}
 .doc-card small{color:#586a73;font-size:13.5px}
 .doc-card ul{list-style:none;margin:16px 0 0;padding:0}
 .doc-card li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #E8ECEE;font-weight:600;font-size:15.5px}
@@ -291,7 +293,7 @@ const CSS_PRICING = `
 .plan .badge{display:inline-block;align-self:flex-start;background:var(--amber);color:#2b1d00;font:700 13.5px var(--sans);padding:6px 13px;border-radius:99px;margin:0 0 16px}
 .plan .tier{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--muted)}
 .plan.rec .tier{color:#fff}
-.price{font:500 clamp(56px,6vw,84px)/1 var(--serif);letter-spacing:-.025em}
+.price{font:500 clamp(56px,6vw,84px)/1 var(--display);letter-spacing:-.025em}
 .price small{font:600 17px var(--sans);letter-spacing:0;margin-left:8px}
 .plan .sub{margin-top:10px}
 .price-note{max-width:760px;margin:28px 0 24px;color:var(--muted);font-size:16px}
@@ -318,7 +320,7 @@ const CSS_FINE = `
 .fine-print{padding:0 0 112px}
 .fine-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
 .fine-grid section{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line)}
-.fine-grid h2{font:500 30px/1.1 var(--serif);letter-spacing:-.02em;margin:0 0 14px}
+.fine-grid h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 14px}
 .fine-grid ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
 .fine-grid li::marker{color:var(--teal)}
 .fine-grid li strong{color:var(--ink)}
