@@ -83,7 +83,7 @@ export function SignaturePad({
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
         viewBox={`0 0 ${W} ${H}`}
-        className={`aspect-[3/1] w-full touch-none rounded-(--radius-control) border bg-surface ${invalid ? 'border-danger' : 'border-line'}`}
+        className={`aspect-[3/1] w-full touch-none rounded-(--radius-control) border bg-surface ${invalid ? 'border-danger' : 'border-field'}`}
         // The stroke in progress is tracked here, not by asking the browser about
         // pointer capture: WebKit (every iPhone) answers that differently.
         // Capture is still requested, so a stroke continues past the edge.

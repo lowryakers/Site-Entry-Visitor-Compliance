@@ -743,7 +743,7 @@ function AboutStep({
               onChange={(e) => {
                 onPersonChange({ ...person, hostId: e.target.value, hostName: '' });
               }}
-              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             >
               <option value="">{t('details.hostNotListed')}</option>
               {hosts.map((h) => (

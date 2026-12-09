@@ -157,7 +157,7 @@ function TabletCard({
             onFocus={(e) => {
               e.target.select();
             }}
-            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-surface px-3 text-sm"
+            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-surface px-3 text-sm"
           />
           <button
             type="button"

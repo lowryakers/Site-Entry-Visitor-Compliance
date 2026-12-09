@@ -9,7 +9,7 @@ import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { failureReason } from './SetupPage.tsx';
 
 const SELECT =
-  'min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
 export function TeamSection({ myRole }: { myRole: Role }) {
   const { t, language } = useStaffI18n();

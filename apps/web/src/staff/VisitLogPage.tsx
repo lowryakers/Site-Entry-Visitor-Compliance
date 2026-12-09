@@ -59,7 +59,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
             onChange={(e) => {
               setFromDate(e.target.value);
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base"
           />
         </div>
       </div>
@@ -137,7 +137,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA').format(d);
 
 const DATE_INPUT =
-  'min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-line bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 const DOWNLOAD =
   'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-4 text-center font-semibold';
 

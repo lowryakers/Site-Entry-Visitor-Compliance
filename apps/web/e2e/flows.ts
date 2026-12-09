@@ -6,7 +6,7 @@ import { shownQuestions } from '@app/shared/rules';
 import type { DocumentKind, Pack } from '@app/shared';
 import { PNG } from 'pngjs';
 import { CATALOG, PACKS } from './packs.ts';
-import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+import { expectAccessible, expectFieldEdges, expectNoHorizontalScroll } from './support.ts';
 
 type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
 
@@ -77,6 +77,7 @@ export async function scrollHintIsHonest(page: Page, language: Language) {
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
+  await expectFieldEdges(page);
 }
 
 /** Answers one question the way the generated suites always do; returns the answer given. */

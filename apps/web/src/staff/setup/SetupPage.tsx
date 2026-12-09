@@ -273,7 +273,7 @@ function RetentionSettings({
         id="retention"
         value={content.settings.retentionYears}
         onChange={(e) => void choose(Number(e.target.value))}
-        className="min-h-(--spacing-touch) w-full max-w-xs rounded-(--radius-control) border border-line bg-paper px-3 text-base"
+        className="min-h-(--spacing-touch) w-full max-w-xs rounded-(--radius-control) border border-field bg-paper px-3 text-base"
       >
         {[1, 2, 3, 4, 5, 6, 7].map((y) => (
           <option key={y} value={y}>

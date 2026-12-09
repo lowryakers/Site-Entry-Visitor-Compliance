@@ -223,7 +223,7 @@ export function DocumentStep({
                 onChange={(e) => void choose(e.target.files?.[0])}
                 aria-invalid={showErrors && errors.file ? true : undefined}
                 aria-describedby={`${fileId}-error`}
-                className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+                className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
               />
               <FieldError
                 id={`${fileId}-error`}

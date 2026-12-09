@@ -131,7 +131,7 @@ function ColorSettings({
             onChange={(e) => {
               setText(e.target.value.toUpperCase());
             }}
-            className="h-(--spacing-touch) w-16 shrink-0 cursor-pointer rounded-(--radius-control) border border-line bg-paper p-1"
+            className="h-(--spacing-touch) w-16 shrink-0 cursor-pointer rounded-(--radius-control) border border-field bg-paper p-1"
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -150,7 +150,7 @@ function ColorSettings({
             placeholder={t('branding.color.notSet')}
             maxLength={9}
             aria-describedby={status ? `${id}-status` : undefined}
-            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 font-mono text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 font-mono text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
           />
         </div>
       </div>

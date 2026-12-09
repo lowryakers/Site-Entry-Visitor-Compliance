@@ -14,13 +14,17 @@
  */
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-display: var(--serif);
 
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
   --color-paper: #ffffff;
   --color-surface: #f8fafc;
   --color-line: #e2e8f0;
+  /* The edge of a field (input, select, signature pad, choice): at least 3:1
+     against the white field and what is around it (WCAG 1.4.11). --color-line
+     is for decorative dividers and card edges. */
+  --color-field: #7b8794;
   --color-accent: #036e7e;
   --color-accent-strong: #02586a;
   --color-accent-ink: #ffffff;
@@ -33,6 +37,7 @@
   --color-brand-ink: #0b1f2a;
   --color-brand-ink-muted: #44565f;
   --color-brand-line: #dad5c8;
+  --color-brand-field: #8a8170;
   --color-page: #f4f1ea;
   --color-page-2: #ece7dc;
 
@@ -43,6 +48,12 @@
   --radius-control: 0.75rem;
   --radius-card: 1.25rem;
   --spacing-touch: 3rem;
+}
+
+/* The heading font, by one name: --serif, as on the public site (pages.ts).
+ * Changing the typeface is this line and the @font-face below. */
+:root {
+  --serif: Fraunces, Georgia, 'Times New Roman', serif;
 }
 
 /* Fraunces for the staff app's headings, served with the public site's files
@@ -69,6 +80,7 @@ html {
   --color-ink: var(--color-brand-ink);
   --color-ink-muted: var(--color-brand-ink-muted);
   --color-line: var(--color-brand-line);
+  --color-field: var(--color-brand-field);
   --color-surface: var(--color-page);
   background: var(--color-page);
   color: var(--color-ink);
