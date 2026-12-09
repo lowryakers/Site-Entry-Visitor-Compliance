@@ -68,10 +68,10 @@ from 40rem. At 40rem full lines still ran to 83 characters on the Privacy
 Policy and 85 on the Terms at 1440px. At 36rem, full lines (a paragraph's
 last line excluded) measure:
 
-| Page | 40rem: min / median / max | 36rem: min / median / max |
-| --- | --- | --- |
-| Privacy | 65 / 76 / 83 | 58 / 67 / 73 |
-| Terms | 66 / 75 / 85 | 51 / 66 / 77 |
+| Page    | 40rem: min / median / max | 36rem: min / median / max |
+| ------- | ------------------------- | ------------------------- |
+| Privacy | 65 / 76 / 83              | 58 / 67 / 73              |
+| Terms   | 66 / 75 / 85              | 51 / 66 / 77              |
 
 A few Terms lines made of narrow letters still reach 77; the median sits well
 inside 45–75. The legal pages are English only.
