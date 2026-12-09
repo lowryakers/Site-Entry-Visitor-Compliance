@@ -141,7 +141,10 @@ export function OnSitePage({
               key={v.id}
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
             >
-              <Link href={`/visits/${v.id}`} className="min-w-0 hover:underline">
+              <Link
+                href={`/visits/${v.id}`}
+                className="min-w-0 [overflow-wrap:anywhere] hover:underline"
+              >
                 <p className="text-lg font-semibold">{v.visitorName}</p>
                 <p className="text-sm text-ink-muted">
                   {[
@@ -170,7 +173,7 @@ export function OnSitePage({
                     <button
                       type="button"
                       onClick={() => void signOut(v.id)}
-                      className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white"
+                      className="min-h-(--spacing-touch) max-w-full rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
                     >
                       {t('onSite.confirmSignOut', { name: v.visitorName })}
                     </button>

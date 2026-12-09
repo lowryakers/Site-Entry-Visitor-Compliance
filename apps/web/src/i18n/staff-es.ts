@@ -13,6 +13,7 @@ export const staffEs: StaffMessages = {
   'signup.defaultLocation': 'Sitio principal',
   'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
   'signup.timezone': 'Zona horaria',
+  'signup.timezoneUnknown': 'Elija su zona horaria de la lista.',
   'signup.industry': '¿Qué tipo de sitio es?',
   'signup.setup': '¿Cuánto quiere que configuremos?',
   'signup.setup.lean': 'Solo lo esencial: revisión, las reglas básicas y un registro firmado',
@@ -145,6 +146,9 @@ export const staffEs: StaffMessages = {
   'retention.year': '{n} año',
   'retention.years': '{n} años',
   'retention.default': '(predeterminado)',
+  'visit.notFound': 'Esta visita no es de este sitio.',
+  'staff.notFound': 'Página no encontrada',
+  'staff.notFound.back': 'Ir a En el sitio',
   'visit.back': 'Volver al registro',
   'visit.answers': 'Respuestas',
   'visit.signatures': 'Acuerdos firmados',
@@ -288,8 +292,7 @@ export const staffEs: StaffMessages = {
     'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
   'billing.qrOffAction': 'Empezar la prueba gratuita',
   'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
-  'billing.ownerOnly':
-    'Solo el propietario del sitio puede empezar la prueba o cambiar la facturación.',
+  'billing.ownerOnly': 'Solo el propietario puede cambiar la facturación.',
   'billing.trialHint':
     'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
