@@ -112,6 +112,38 @@ export async function applyBillingEvent(
       .executeTakeFirst();
     if (!recorded) return 'duplicate';
 
+    // An old subscription ending (a replaced trial, a duplicate checkout) must
+    // not end the live one: the ending belongs to a subscription this site no
+    // longer runs on. The event stays recorded in billing_events.
+    const current = await tx
+      .selectFrom('subscriptions')
+      .select(['stripe_subscription_id', 'status'])
+      .executeTakeFirst();
+    if (
+      current &&
+      current.stripe_subscription_id !== snapshot.subscriptionId &&
+      !ENDED.has(current.status) &&
+      ENDED.has(snapshot.status)
+    ) {
+      await tx
+        .insertInto('audit_log')
+        .values({
+          org_id: snapshot.orgId,
+          actor_type: 'system',
+          action: 'billing.ended_event_ignored',
+          subject_type: 'subscription',
+          subject_id: snapshot.subscriptionId,
+          data: JSON.stringify({
+            event: event.type,
+            status: snapshot.status,
+            reason: 'ignored ended event for other subscription',
+            current: current.stripe_subscription_id,
+          }),
+        })
+        .execute();
+      return 'stale';
+    }
+
     const values = {
       org_id: snapshot.orgId,
       stripe_customer_id: snapshot.customerId,
