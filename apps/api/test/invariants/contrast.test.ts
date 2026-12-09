@@ -77,7 +77,7 @@ function outlineColourOf(css: string, rule: RegExp): string {
   if (token) return s(token[1]);
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
   if (!hex) throw new Error(`focus rule colour ${value} is not a hex or a token`);
-  const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
+  const h = hex[1].length === 3 ? hex[1].replace(/./g, '$&$&') : hex[1];
   return `#${h.toUpperCase()}`;
 }
 const TEAL_AREA_RING = outlineColourOf(
