@@ -23,6 +23,7 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
       'trial_end',
       'current_period_end',
       'cancel_at_period_end',
+      'cancel_at',
       'ended_at',
     ])
     .executeTakeFirst();
@@ -34,6 +35,7 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     trialEnd: sub?.trial_end?.toISOString() ?? null,
     currentPeriodEnd: sub?.current_period_end?.toISOString() ?? null,
     cancelAtPeriodEnd: sub?.cancel_at_period_end ?? false,
+    cancelAt: sub?.cancel_at?.toISOString() ?? null,
     qrActive: !enabled || isLive(status),
     trialAvailable: !sub,
     // The site's data is deleted 30 days after the subscription ends (decision 0021).
@@ -83,6 +85,34 @@ export async function portalUrl(
   return provider.createPortal({
     customerId: sub.stripe_customer_id,
     returnUrl: new URL('/app/billing', publicUrl).toString(),
+  });
+}
+
+/**
+ * Opens Stripe's portal straight on cancelling the site's subscription, and
+ * brings the owner back to Billing when they are done. Only while the
+ * subscription is live and not already set to end.
+ */
+export async function cancelPortalUrl(
+  tx: TenantTx,
+  provider: BillingProvider,
+  publicUrl: string,
+): Promise<string> {
+  const sub = await tx
+    .selectFrom('subscriptions')
+    .select(['stripe_customer_id', 'stripe_subscription_id', 'status', 'cancel_at_period_end'])
+    .executeTakeFirst();
+  if (!sub || !isLive(sub.status as SubscriptionStatus))
+    throw badRequest('There is no plan to cancel.');
+  if (sub.cancel_at_period_end) throw badRequest('This plan is already set to end.');
+  return provider.createPortal({
+    customerId: sub.stripe_customer_id,
+    returnUrl: new URL('/app/billing', publicUrl).toString(),
+    flow: {
+      type: 'cancel',
+      subscriptionId: sub.stripe_subscription_id,
+      returnUrl: new URL('/app/billing?cancelled=1', publicUrl).toString(),
+    },
   });
 }
 
@@ -162,6 +192,7 @@ export async function applyBillingEvent(
       trial_end: snapshot.trialEnd,
       current_period_end: snapshot.currentPeriodEnd,
       cancel_at_period_end: snapshot.cancelAtPeriodEnd,
+      cancel_at: snapshot.cancelAt,
       last_event_at: event.created,
       updated_at: new Date(),
       // When it ended, for the 30-day export window (decision 0021); cleared if it is live again.

@@ -331,7 +331,7 @@ export const staffEn = {
   'billing.plan.monthly': 'Monthly plan',
   'billing.plan.yearly': 'Yearly plan',
   'billing.renews': 'Renews {date}',
-  'billing.ends': 'Ends {date}',
+  'billing.endsNoCharge': 'Your plan ends {date}. You won’t be charged.',
   'billing.firstCharge': 'Your card is charged ${price} on {date}, unless you cancel before then.',
   'billing.manageHint':
     'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
@@ -340,6 +340,8 @@ export const staffEn = {
     'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
   'billing.downloadRecords': 'Download records',
   'billing.manage': 'Manage card, plan or cancellation',
+  'billing.cancel': 'Cancel plan',
+  'billing.cancelled': 'Your cancellation went through. It can take a few seconds to show here.',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
   'start.title': 'Your site is ready',
   'start.intro': 'A few steps and visitors can sign in.',

@@ -293,6 +293,7 @@ export interface Signatures {
 }
 
 export interface Subscriptions {
+  cancel_at: Timestamp | null;
   cancel_at_period_end: Generated<boolean>;
   current_period_end: Timestamp | null;
   ended_at: Timestamp | null;

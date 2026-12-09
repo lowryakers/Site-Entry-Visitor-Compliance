@@ -338,7 +338,7 @@ export const staffEs: StaffMessages = {
   'billing.plan.monthly': 'Plan mensual',
   'billing.plan.yearly': 'Plan anual',
   'billing.renews': 'Se renueva el {date}',
-  'billing.ends': 'Termina el {date}',
+  'billing.endsNoCharge': 'Su plan termina el {date}. No se le cobrará.',
   'billing.firstCharge': 'Se cobrarán ${price} a su tarjeta el {date}, a menos que cancele antes.',
   'billing.manageHint':
     'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
@@ -347,6 +347,8 @@ export const staffEs: StaffMessages = {
     'Su suscripción terminó. Descargue sus registros antes del {date}; después, los datos de este sitio se eliminan definitivamente.',
   'billing.downloadRecords': 'Descargar registros',
   'billing.manage': 'Administrar tarjeta, plan o cancelación',
+  'billing.cancel': 'Cancelar el plan',
+  'billing.cancelled': 'Su cancelación se registró. Puede tardar unos segundos en aparecer aquí.',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',
   'start.title': 'Su sitio está listo',

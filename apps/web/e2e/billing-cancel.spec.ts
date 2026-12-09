@@ -1,0 +1,119 @@
+// A plan set to end (a trial cancelled in Stripe's portal arrives with
+// cancel_at) says when it ends and that no charge comes, never "your card is
+// charged". "Cancel plan" opens Stripe's cancel flow, and coming back with
+// ?cancelled=1 confirms it and reads billing again until it shows (decision
+// 0037). The browser suite's server has billing off, so billing is set in flight.
+import type { Page, Route } from '@playwright/test';
+import { expect, test } from './test.ts';
+import { signUpSite } from './accounts.ts';
+import { screenIsSound, useLanguage } from './flows.ts';
+import { CATALOG } from './packs.ts';
+
+const DAY = 86_400_000;
+const trialEnd = new Date(Date.now() + 14 * DAY).toISOString();
+const trial = (cancelling: boolean) => ({
+  enabled: true,
+  status: 'trialing',
+  plan: 'monthly',
+  trialEnd,
+  currentPeriodEnd: trialEnd,
+  cancelAtPeriodEnd: cancelling,
+  cancelAt: cancelling ? trialEnd : null,
+  qrActive: true,
+  trialAvailable: false,
+  deletesOn: null,
+});
+
+/** Answers /api/billing with each state in turn (the last one repeats), and counts the reads. */
+async function billingSequence(page: Page, states: object[]) {
+  const reads = { count: 0 };
+  await page.route('**/api/billing', (route: Route) => {
+    const state = states[Math.min(reads.count, states.length - 1)];
+    reads.count += 1;
+    return route.fulfill({ json: state });
+  });
+  return reads;
+}
+
+for (const language of ['en', 'es'] as const) {
+  const m = CATALOG[language];
+  test(`${language}: a trial set to end says when, and that no charge comes`, async ({
+    page,
+  }, testInfo) => {
+    await useLanguage(page, 'en');
+    await signUpSite(page, `cancel-at-${language}`);
+    await useLanguage(page, language); // registered last, so it wins on the next page load
+    await billingSequence(page, [trial(true)]);
+    await page.goto('/app/billing');
+    const [before, after] = m['billing.endsNoCharge'].split('{date}');
+    await expect(page.getByText(before ?? '', { exact: false })).toBeVisible();
+    await expect(page.getByText((after ?? '').trim(), { exact: false })).toBeVisible();
+    // Never the first-charge line, and nothing left to cancel.
+    const [charged] = m['billing.firstCharge'].split('$');
+    await expect(page.getByText(charged ?? '', { exact: false })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: m['billing.cancel'] })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: m['billing.manage'] })).toBeVisible();
+    await screenIsSound(page);
+    await page.screenshot({ path: testInfo.outputPath(`trial-ending-${language}.png`) });
+  });
+}
+
+const m = CATALOG.en;
+
+test('"Cancel plan" opens Stripe’s cancel flow, under the manage button', async ({
+  page,
+}, testInfo) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'cancel-plan');
+  await billingSequence(page, [trial(false)]);
+  let asked = 0;
+  await page.route('**/api/billing/portal/cancel', (route) => {
+    asked += 1;
+    return route.fulfill({ json: { url: new URL('/app/billing', page.url()).toString() } });
+  });
+  await page.goto('/app/billing');
+  // A running trial that is not set to end still shows its first charge.
+  await expect(page.getByText(m['billing.firstCharge'].split('$')[0] ?? '')).toBeVisible();
+  const manage = page.getByRole('button', { name: m['billing.manage'] });
+  const cancel = page.getByRole('button', { name: m['billing.cancel'] });
+  await expect(cancel).toBeVisible();
+  const [manageBox, cancelBox] = [await manage.boundingBox(), await cancel.boundingBox()];
+  expect(cancelBox?.y ?? 0).toBeGreaterThan((manageBox?.y ?? 0) + (manageBox?.height ?? 0));
+  await screenIsSound(page);
+  await page.screenshot({ path: testInfo.outputPath('cancel-plan-en.png') });
+  await cancel.click();
+  await expect.poll(() => asked).toBe(1);
+});
+
+test('back from cancelling: confirmed, and read again until the cancellation shows', async ({
+  page,
+}, testInfo) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'cancelled-back');
+  // The webhook lands a moment after Stripe sends the owner back.
+  const reads = await billingSequence(page, [trial(false), trial(false), trial(true)]);
+  await page.goto('/app/billing?cancelled=1');
+  await expect(page.getByText(m['billing.cancelled'])).toBeVisible();
+  await expect(page.getByText(m['billing.endsNoCharge'].split('{date}')[0] ?? '')).toBeVisible({
+    timeout: 10_000,
+  });
+  expect(reads.count).toBeGreaterThanOrEqual(3);
+  await expect(page.getByRole('button', { name: m['billing.cancel'] })).toHaveCount(0);
+  await screenIsSound(page);
+  await page.screenshot({ path: testInfo.outputPath('cancelled-en.png') });
+});
+
+test('billing is read again when the tab comes back', async ({ page }) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'billing-focus');
+  const reads = await billingSequence(page, [trial(false), trial(true)]);
+  await page.goto('/app/billing');
+  await expect(page.getByRole('button', { name: m['billing.cancel'] })).toBeVisible();
+  const before = reads.count;
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect.poll(() => reads.count).toBeGreaterThan(before);
+  await expect(page.getByText(m['billing.endsNoCharge'].split('{date}')[0] ?? '')).toBeVisible();
+});
