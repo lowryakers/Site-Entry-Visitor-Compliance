@@ -51,26 +51,36 @@ export function GettingStarted({
   billing,
   organizationName,
   isOwner,
+  onLoaded,
 }: {
   billing: BillingState | null;
   organizationName: string;
   /** Only an owner can start the trial (decision 0022). */
   isOwner: boolean;
+  /** Called once everything the panel shows has loaded, so the page knows its height. */
+  onLoaded?: () => void;
 }) {
   const { t } = useStaffI18n();
   const [point, setPoint] = useState<EntryPointInfo | null>(null);
+  const [pointIn, setPointIn] = useState(false);
   const [branding, setBranding] = useBranding();
 
   useEffect(() => {
     api.entryPoints().then(
       (points) => {
         setPoint(points.find((p) => p.url) ?? null);
+        setPointIn(true);
       },
       () => {
         setPoint(null);
+        setPointIn(true);
       },
     );
   }, []);
+  const loaded = pointIn && branding !== null && billing !== null;
+  useEffect(() => {
+    if (loaded) onLoaded?.();
+  }, [loaded, onLoaded]);
 
   // In the order that works: the QR code only works once the trial has
   // started, so the trial comes first, then the poster, then a test.

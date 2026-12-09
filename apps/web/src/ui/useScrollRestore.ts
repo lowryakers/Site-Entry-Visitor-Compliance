@@ -21,6 +21,17 @@ export function useScrollRestore(ready: boolean): void {
   const path = window.location.pathname;
   const done = useRef(false);
 
+  // While a restore waits, content arriving above the top of the screen must
+  // not move it (scroll anchoring would carry the position down with it).
+  useEffect(() => {
+    if (!reloadedAt(path)) return;
+    const root = document.documentElement;
+    root.style.overflowAnchor = 'none';
+    return () => {
+      root.style.overflowAnchor = '';
+    };
+  }, [path]);
+
   useEffect(() => {
     const before = history.scrollRestoration;
     history.scrollRestoration = 'manual';
@@ -42,16 +53,24 @@ export function useScrollRestore(ready: boolean): void {
     if (!ready || done.current) return;
     done.current = true;
     if (!reloadedAt(path)) return;
+    const anchorBack = () => {
+      document.documentElement.style.overflowAnchor = '';
+    };
     let saved: number;
     try {
       saved = Number(sessionStorage.getItem(keyOf(path)));
       sessionStorage.removeItem(keyOf(path));
     } catch {
+      anchorBack();
       return;
     }
-    if (!Number.isFinite(saved) || saved <= 0) return;
+    if (!Number.isFinite(saved) || saved <= 0) {
+      anchorBack();
+      return;
+    }
     requestAnimationFrame(() => {
       window.scrollTo(0, saved);
+      anchorBack();
     });
   }, [ready, path]);
 }

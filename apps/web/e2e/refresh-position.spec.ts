@@ -1,41 +1,98 @@
-// A reload keeps the person where they were. The sign-up form grows once its
-// industries load, so the browser's own restore (made against the shorter page)
-// would put them back at the top. useScrollRestore waits for the data.
+// A reload keeps the person where they were. Each of these screens grows once
+// its data loads, so the browser's own restore (made against the shorter page)
+// would put them back near the top. useScrollRestore waits for all the data.
+import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
+import { signUpSite } from './accounts.ts';
 import { useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
 const m = CATALOG.en;
+const TARGET = 500;
 
-test('sign-up: a reload lands where the person was, once the industries are in', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 600 });
-  await useLanguage(page, 'en');
-  await page.goto('/signup');
-  const industries = page.getByRole('group', { name: m['signup.industry'] });
-  await expect(industries.getByRole('radio').first()).toBeVisible();
-
-  const target = await page.evaluate(() => {
-    const room = document.documentElement.scrollHeight - window.innerHeight;
-    const y = Math.min(500, room - 4);
+/**
+ * Scrolls to 500px, reloads with the screen's data slowed down (as on a phone
+ * signal, so the page is short at first paint), and expects to land within
+ * 10px of 500 once everything is in.
+ */
+async function reloadKeepsPlace(page: Page, slow: string, loaded: () => Promise<void>) {
+  await loaded();
+  // The person scrolls a page that has finished loading: its height has settled.
+  let height = -1;
+  let same = 0;
+  await expect
+    .poll(
+      async () => {
+        const h = await page.evaluate(() => document.documentElement.scrollHeight);
+        same = h === height ? same + 1 : 0;
+        height = h;
+        return same >= 3;
+      },
+      { timeout: 5000, intervals: [100] },
+    )
+    .toBe(true);
+  // A short window, so 500px is a real position on every one of these screens.
+  const room = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(room, 'the page is tall enough to scroll to 500px').toBeGreaterThanOrEqual(TARGET);
+  await page.evaluate((y) => {
     window.scrollTo(0, y);
-    return y;
-  });
-  expect(target).toBeGreaterThan(200);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(target);
+  }, TARGET);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(TARGET);
 
-  // Slow the industries down, as on a phone signal: the page is short at first paint.
-  await page.route('**/api/packs', async (route) => {
+  await page.route(slow, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await route.continue();
   });
   await page.reload();
-  await expect(industries.getByRole('radio').first()).toBeVisible();
+  await loaded();
+  // Settled: the same position on three looks in a row, and the right one.
+  let last = -1;
+  let steady = 0;
   await expect
-    .poll(() => page.evaluate(() => window.scrollY), { timeout: 3000 })
-    .toBeGreaterThanOrEqual(target - 10);
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(target + 10);
+    .poll(
+      async () => {
+        const y = await page.evaluate(() => window.scrollY);
+        steady = y === last ? steady + 1 : 0;
+        last = y;
+        return steady >= 2 && Math.abs(y - TARGET) <= 10;
+      },
+      { timeout: 5000, intervals: [100] },
+    )
+    .toBe(true);
+}
+
+test('sign-up: a reload lands where the person was', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await useLanguage(page, 'en');
+  await page.goto('/signup');
+  await reloadKeepsPlace(page, '**/api/packs', async () => {
+    await expect(
+      page.getByRole('group', { name: m['signup.industry'] }).getByRole('radio').first(),
+    ).toBeVisible();
+  });
+});
+
+test('Setup: a reload lands where the person was, once every card is in', async ({ page }) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'refresh-setup');
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto('/app/setup');
+  await reloadKeepsPlace(page, '**/api/staff/content', async () => {
+    await expect(page.getByRole('heading', { name: m['team.title'] })).toBeVisible();
+  });
+});
+
+test('On site: a reload lands where the person was', async ({ page }) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'refresh-onsite');
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto('/app');
+  await reloadKeepsPlace(page, '**/api/staff/on-site', async () => {
+    await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
+    await expect(page.getByRole('status').first()).toBeVisible();
+  });
 });
 
 test('sign-up: the industry question holds its place while it loads', async ({ page }) => {
