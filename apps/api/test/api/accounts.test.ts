@@ -57,6 +57,20 @@ describe('packs offered at sign-up', () => {
     ).toBe(400);
     await strict.close();
   });
+
+  it('come industry first and the general option last, under their customer-facing names', async () => {
+    const offered = PackChoices.parse(
+      (await app.inject({ method: 'GET', url: '/api/packs' })).json(),
+    );
+    expect(offered.map((p) => [p.id, p.name.en, p.name.es])).toEqual([
+      [
+        'food_plant',
+        'Food, beverage or supplement plant',
+        'Planta de alimentos, bebidas o suplementos',
+      ],
+      ['starter', 'Other site (general rules)', 'Otro sitio (reglas generales)'],
+    ]);
+  });
 });
 
 describe('sign-up', () => {
