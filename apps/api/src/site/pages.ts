@@ -98,12 +98,32 @@ footer.bottom nav a:hover{text-decoration:underline}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
-/* The header stays on one row: Pricing needs about 480px with the other two
-   links (in a wide fallback font), so narrower screens leave it out; at 380px
-   and under, Start free trial goes too (the hero's button is just below). */
-@media (max-width:480px){nav.top a.pricing{display:none}}
-@media (max-width:380px){nav.top a.cta{display:none}}
-@media print{header.top{position:static}header.top nav,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+details.menu,header.top a.cta-m{display:none}
+/* Phones (480px and under): logo, Start free trial, menu button. The menu
+   holds Pricing and Sign in. At 360px and under the header CTA is left out
+   (it does not fit beside the logo and menu button); the hero's button is just below. */
+@media (max-width:480px){
+  header.top nav.top{display:none}
+  header.top .wrap{flex-wrap:nowrap}
+  header.top a.cta-m{display:inline-flex;margin-left:auto;white-space:nowrap;flex:none;padding:0 14px;font-size:14.5px}
+  details.menu{display:block;margin-left:6px}
+  .menu-btn{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  .menu-btn::-webkit-details-marker{display:none}
+  .menu-btn::marker{content:''}
+  details.menu[open] .menu-btn{background:var(--paper-2)}
+  .menu-btn .i-close{display:none}
+  details.menu[open] .menu-btn .i-open{display:none}
+  details.menu[open] .menu-btn .i-close{display:inline}
+  .menu-panel{position:absolute;left:0;right:0;top:100%;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 18px 32px -16px rgba(11,31,42,.28);padding:12px 20px 20px}
+  .menu-panel nav{display:grid;gap:10px}
+  .menu-panel a.menu-row{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 22px;border-radius:18px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font:500 24px/1 var(--display);letter-spacing:-.015em}
+  .menu-panel a.menu-row:hover{background:var(--paper-2)}
+  .menu-panel a.menu-row::after{content:'';width:9px;height:9px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg)}
+  /* <details> stays open after an anchor jump; land the target below the open panel. */
+  html:has(details.menu[open]){scroll-padding-top:244px}
+}
+@media (max-width:360px){header.top a.cta-m{display:none}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
 /** One public page: the shared head, header and footer around a body. The
@@ -138,8 +158,18 @@ export function layout(
     <nav class="top" aria-label="Main">
       <a class="pricing" href="/#pricing">Pricing</a>
       <a href="${app}/login">Sign in</a>
-      <a class="cta" href="${app}/signup">Start free trial</a>
+      <a class="cta cta-d" href="${app}/signup">Start free trial</a>
     </nav>
+    <a class="cta cta-m" href="${app}/signup">Start free trial</a>
+    <details class="menu">
+      <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <div class="menu-panel">
+        <nav aria-label="Menu">
+          <a class="menu-row" href="/#pricing">Pricing</a>
+          <a class="menu-row" href="${app}/login">Sign in</a>
+        </nav>
+      </div>
+    </details>
   </div>
 </header>
 ${body}
