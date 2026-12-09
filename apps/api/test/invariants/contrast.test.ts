@@ -73,11 +73,11 @@ const FOOTER_RING = ringOf(
 function outlineColourOf(css: string, rule: RegExp): string {
   const value = rule.exec(css)?.[1];
   if (!value) throw new Error(`no focus rule ${String(rule)}`);
-  const token = /^var\(--([a-z0-9-]+)\)$/.exec(value);
-  if (token) return s(token[1]);
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+  const token = /^var\(--([a-z0-9-]+)\)$/.exec(value)?.[1];
+  if (token) return s(token);
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
   if (!hex) throw new Error(`focus rule colour ${value} is not a hex or a token`);
-  const h = hex[1].length === 3 ? hex[1].replace(/./g, '$&$&') : hex[1];
+  const h = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
   return `#${h.toUpperCase()}`;
 }
 const TEAL_AREA_RING = outlineColourOf(
