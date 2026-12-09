@@ -5,7 +5,7 @@ Served from our own address so no page makes a third-party request
 `OFL-bricolagegrotesque.txt`; Bricolage Grotesque declares no Reserved Font
 Name.
 
-`bricolage-grotesque-display-normal.woff2`, 32.9 KB, built from the variable
+`bricolage-grotesque-display-v1.woff2`, 32.9 KB, built from the variable
 font in the google/fonts repository with fontTools:
 
 1. `fonttools varLib.instancer` with `opsz=96 wdth=100`: optical size and width
@@ -19,3 +19,12 @@ font in the google/fonts repository with fontTools:
 
 There is no italic: emphasis is upright, in colour, with
 `font-synthesis: none` so no browser slants it.
+
+## Changing a font: give it a new name
+
+Font files here are served as `public, max-age=31536000, immutable`
+(decision 0028): browsers keep them for a year without asking again. A file
+is never replaced under the same name. A changed or new font gets a new
+version, `…-v2.woff2`, and every reference moves to it. `brand-files.test.ts`
+refuses a font without `-v<number>` in its name, and any reference to a file
+that is not here.
