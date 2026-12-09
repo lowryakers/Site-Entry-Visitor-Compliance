@@ -2,7 +2,7 @@
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
+import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
@@ -107,7 +107,8 @@ export default function StaffApp() {
             <NavLink href="/visits">{t('nav.log')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
-            {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
+            {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
+            {canEdit && billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
           </nav>
         </div>
       </header>
@@ -116,9 +117,11 @@ export default function StaffApp() {
       >
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
         {billing && !billing.qrActive && billing.status !== null && (
+          // A lapsed subscription is a real problem, so a firmer amber than the
+          // new site's setup notice, but not an alarm.
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 print:hidden"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border-2 border-notice-line bg-notice p-4 print:hidden"
           >
             {billing.deletesOn ? (
               <>
@@ -137,10 +140,12 @@ export default function StaffApp() {
             ) : (
               <p>{t('billing.qrOff')}</p>
             )}
-            {isOwner && (
+            {isOwner ? (
               <Link href="/billing" className="font-semibold text-accent">
                 {t('billing.qrOffAction')}
               </Link>
+            ) : (
+              <p>{t('billing.askOwner')}</p>
             )}
           </div>
         )}
@@ -164,8 +169,11 @@ export default function StaffApp() {
             <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />
           </Route>
           <Route path="/billing">
-            {/* Always routed, so the page shows "Loading…" rather than nothing while billing loads. */}
-            {billing === null ? (
+            {/* Always routed, so the page shows "Loading…" rather than nothing while
+                billing loads. Staff do not see billing (decision 0026): to On site. */}
+            {!canEdit ? (
+              <Redirect to="/" replace />
+            ) : billing === null ? (
               <p>{t(billingFailed ? 'entry.loadFailed' : 'common.loading')}</p>
             ) : billing.enabled ? (
               <BillingPage billing={billing} canManage={isOwner} />

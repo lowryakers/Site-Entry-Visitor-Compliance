@@ -273,13 +273,15 @@ export const staffEs: StaffMessages = {
   'billing.qrOff':
     'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
   'billing.qrOffAction': 'Empezar la prueba gratuita',
+  'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
   'billing.ownerOnly':
     'Solo el propietario del sitio puede empezar la prueba o cambiar la facturación.',
   'billing.trialHint':
     'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
   'billing.monthly': '${price} por ubicación al mes',
-  'billing.yearly': '${price} por ubicación al año (dos meses gratis)',
+  'billing.yearly': '${price} por ubicación al año',
+  'billing.twoMonthsFree': 'dos meses gratis',
   'billing.startMonthly': 'Empezar prueba gratuita, ${price} al mes',
   'billing.startYearly': 'Empezar prueba gratuita, ${price} al año',
   'billing.cardOnStripe':

@@ -8,6 +8,10 @@ import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime } from './format.ts';
+import { Badge, PageTitle } from './parts.tsx';
+
+const CARD =
+  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
 
 export function BillingPage({ billing, canManage }: { billing: BillingState; canManage: boolean }) {
   const { t, language } = useStaffI18n();
@@ -36,16 +40,19 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('billing.title')}</h1>
+      <PageTitle title={t('billing.title')} />
       {justStarted && needsPlan && <Notice>{t('billing.started')}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
-        <section className="flex flex-col gap-1 rounded-(--radius-control) border border-line p-4">
+        <section className={`${CARD} gap-1`}>
           {billing.plan && (
-            <p className="font-semibold">
-              {t(`billing.plan.${billing.plan}`)} ·{' '}
-              {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+              <span>
+                {t(`billing.plan.${billing.plan}`)} ·{' '}
+                {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+              </span>
+              {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
             </p>
           )}
           <p>
@@ -83,30 +90,37 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
                 : t('billing.noTrialHint')}
             </p>
             <p className="text-ink-muted">{t('billing.included')}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            {/* Same height, buttons on one line, at every width. */}
+            <div className="grid items-stretch gap-4 sm:grid-cols-2">
               {(['monthly', 'yearly'] as const).map((plan) => (
-                <div
-                  key={plan}
-                  className="flex flex-col gap-3 rounded-(--radius-control) border border-line p-4"
-                >
+                <div key={plan} className={`${CARD} h-full`}>
                   <p className="text-lg font-semibold">
                     {t(`billing.${plan}`, { price: PRICES[plan] })}
                   </p>
-                  <Button
-                    variant={plan === 'monthly' ? 'primary' : 'secondary'}
-                    disabled={busy}
-                    onClick={() => void go(() => api.checkout({ plan }), 'billing.checkoutFailed')}
-                  >
-                    {billing.trialAvailable
-                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
-                          price: PRICES[plan],
-                        })
-                      : t(
-                          plan === 'monthly'
-                            ? 'billing.subscribeMonthly'
-                            : 'billing.subscribeYearly',
-                        )}
-                  </Button>
+                  {plan === 'yearly' && (
+                    <p>
+                      <Badge>{t('billing.twoMonthsFree')}</Badge>
+                    </p>
+                  )}
+                  <div className="mt-auto pt-2">
+                    <Button
+                      variant={plan === 'monthly' ? 'primary' : 'secondary'}
+                      disabled={busy}
+                      onClick={() =>
+                        void go(() => api.checkout({ plan }), 'billing.checkoutFailed')
+                      }
+                    >
+                      {billing.trialAvailable
+                        ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
+                            price: PRICES[plan],
+                          })
+                        : t(
+                            plan === 'monthly'
+                              ? 'billing.subscribeMonthly'
+                              : 'billing.subscribeYearly',
+                          )}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

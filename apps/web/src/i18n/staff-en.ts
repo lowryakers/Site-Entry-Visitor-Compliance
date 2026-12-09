@@ -268,12 +268,14 @@ export const staffEn = {
   'billing.title': 'Billing',
   'billing.qrOff': 'Your QR code is not live yet: visitors can’t sign in until your trial starts.',
   'billing.qrOffAction': 'Start your free trial',
+  'billing.askOwner': 'Ask your site’s owner to switch it back on.',
   'billing.ownerOnly': 'Only your site’s owner can start the trial or change billing.',
   'billing.trialHint':
     'Your QR code goes live as soon as your {days}-day free trial starts. Add a card now: nothing is charged until the trial ends, and you can cancel any time before.',
   'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
   'billing.monthly': '${price} per location per month',
-  'billing.yearly': '${price} per location per year (two months free)',
+  'billing.yearly': '${price} per location per year',
+  'billing.twoMonthsFree': 'two months free',
   'billing.startMonthly': 'Start free trial, ${price} a month',
   'billing.startYearly': 'Start free trial, ${price} a year',
   'billing.cardOnStripe':
