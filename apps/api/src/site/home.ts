@@ -637,7 +637,7 @@ const finePrint = `<div class="fine-print">
 </section>
 <section aria-labelledby="contact">
   <h2 id="contact">Questions?</h2>
-  <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. We reply within two business days.</p>
+  <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>.</p>
 </section>
     </div>
   </div>
