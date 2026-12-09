@@ -6,7 +6,7 @@ export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 
 export const LEGAL_VERSIONS: Record<LegalDocument, string> = {
   terms: '2026-12',
-  privacy: '2026-12',
+  privacy: '2026-12-3',
   dpa: '2026-12',
 };
 
@@ -19,4 +19,5 @@ export const COMPANY = {
   legalName: 'Clinker Software LLC',
   place: 'Vineyard, Utah',
   email: 'hello@entrisa.com',
+  website: 'https://entrisa.com',
 } as const;

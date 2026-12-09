@@ -3,7 +3,7 @@
 // the log, and sign in again by email. Every screen passes axe and fits a phone.
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, openMoreDetails, screenIsSound, useLanguage } from './flows.ts';
 import { emailCount, latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { trackPageErrors } from './support.ts';
@@ -18,6 +18,7 @@ async function visitorSignsIn(page: Page, qrPath: string, name: { first: string;
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill(name.first);
   await page.getByLabel(m['details.lastName']).fill(name.last);
+  await openMoreDetails(page);
   await page.getByLabel(m['details.company']).fill('Rapid Freight');
   await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
@@ -58,7 +59,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await screenIsSound(page);
 
   // The site's QR link.
-  await page.getByRole('link', { name: m['nav.qr'] }).click();
+  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
   // The code itself, ready to scan, and whether it works yet.
   await expect(page.getByRole('img', { name: /^QR code for / })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: m['qr.live'] })).toBeVisible();
@@ -87,7 +88,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await screenIsSound(page);
 
   // Staff sign them out.
-  await page.getByRole('link', { name: m['nav.onSite'] }).click();
+  await page.getByRole('link', { name: m['nav.onSite'], exact: true }).click();
   await page.getByRole('button', { name: `${m['onSite.signOut']}: ${fullName}` }).click();
   await page
     .getByRole('button', { name: m['onSite.confirmSignOut'].replace('{name}', fullName) })
@@ -95,7 +96,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await expect(page.getByText(m['onSite.empty'])).toBeVisible();
 
   // The log finds them, and says who signed them out.
-  await page.getByRole('link', { name: m['nav.log'] }).click();
+  await page.getByRole('link', { name: m['nav.log'], exact: true }).click();
   await page.getByLabel(m['log.search']).fill('rapid freight');
   await expect(page.getByText(m['status.host'].replace('{name}', 'Sam Lee'))).toBeVisible();
   await screenIsSound(page);

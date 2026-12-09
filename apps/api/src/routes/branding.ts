@@ -1,6 +1,6 @@
 // A site's logo: uploaded by owners and admins, shown to staff, and to visitors
 // through their QR link.
-import { Branding } from '@app/shared';
+import { Branding, BrandingUpdate } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
@@ -14,6 +14,7 @@ import {
   removeLogo,
   setLogo,
 } from '../domain/logo.ts';
+import { getBranding, saveBranding } from '../domain/branding.ts';
 import { entryOf } from '../http/entry-auth.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
@@ -34,15 +35,30 @@ export const brandingRoutes =
       },
     );
 
-    const branding = async (orgId: string) => {
-      const version = await withTenant(db, orgId, logoVersion);
-      return { logoUrl: version ? logoPath('/api/staff/logo', version) : null };
-    };
+    const branding = async (orgId: string) =>
+      withTenant(db, orgId, async (tx) => {
+        const version = await logoVersion(tx);
+        return {
+          logoUrl: version ? logoPath('/api/staff/logo', version) : null,
+          ...(await getBranding(tx)),
+        };
+      });
 
     app.get(
       '/api/staff/branding',
       { config: { access: 'user' }, schema: { response: { 200: Branding } } },
       async (request) => branding(userOf(request).orgId),
+    );
+
+    // The brand color and welcome line. A field left out stays as it is.
+    app.put(
+      '/api/staff/branding',
+      { config: editors, schema: { body: BrandingUpdate, response: { 200: Branding } } },
+      async (request) => {
+        const { orgId, userId } = userOf(request);
+        await withTenant(db, orgId, (tx) => saveBranding(tx, { orgId, userId }, request.body));
+        return branding(orgId);
+      },
     );
 
     app.put(

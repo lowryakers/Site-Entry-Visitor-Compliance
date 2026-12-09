@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 
 const inputClass =
-  'rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
+  'rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
 
 /** Empty Spanish is "no Spanish", never an empty string. */
 export const cleanText = (v: LocalizedText): LocalizedText =>
@@ -16,12 +16,15 @@ export function LocalizedFields({
   onChange,
   multiline = false,
   maxLength,
+  count,
 }: {
   legend: string;
   value: LocalizedText;
   onChange: (v: LocalizedText) => void;
   multiline?: boolean;
   maxLength: number;
+  /** Shows "n/max" under each field, worded by the caller. */
+  count?: (n: number) => string;
 }) {
   const { t } = useStaffI18n();
   const id = useId();
@@ -48,10 +51,14 @@ export function LocalizedFields({
         {t('setup.english')}
       </label>
       {field('en')}
+      {count && <p className="text-right text-sm text-ink-muted">{count(value.en.length)}</p>}
       <label htmlFor={`${id}-es`} className="text-sm text-ink-muted">
         {t('setup.spanish')}
       </label>
       {field('es')}
+      {count && (
+        <p className="text-right text-sm text-ink-muted">{count((value.es ?? '').length)}</p>
+      )}
     </fieldset>
   );
 }
@@ -97,7 +104,7 @@ export function SmallButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="min-h-(--spacing-touch) min-w-(--spacing-touch) rounded-(--radius-control) border border-line px-3 text-sm font-medium hover:bg-surface disabled:opacity-40"
+      className="min-h-(--spacing-touch) min-w-(--spacing-touch) rounded-(--radius-control) border border-line px-3 text-sm font-medium hover:bg-surface active:bg-line disabled:opacity-40"
     >
       {children}
     </button>

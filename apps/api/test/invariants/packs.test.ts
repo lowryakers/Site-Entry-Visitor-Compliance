@@ -49,6 +49,18 @@ describe.each(packs.map((p) => [p.id, p] as const))('pack %s', (_id, pack) => {
     );
     expect(stored.revisions).toHaveLength(pack.agreements.length);
   });
+
+  // Names and descriptions are read by customers at sign-up (decision 0032).
+  // The cap is the food plant's Spanish name, the longest today; it wraps on a
+  // 320px phone, which is fine (rows wrap, never overflow).
+  it('speaks to customers: no development wording, and a name that fits a phone row', () => {
+    const internal =
+      /\b(development|tests?|testing|staging)\b|\bdesarrollo\b|\bpruebas?\b|no se ofrece|not offered/i;
+    for (const text of [pack.name.en, pack.name.es, pack.description.en, pack.description.es])
+      expect(text).not.toMatch(internal);
+    expect(pack.name.en.length, pack.name.en).toBeLessThanOrEqual(42);
+    expect(pack.name.es.length, pack.name.es).toBeLessThanOrEqual(42);
+  });
 });
 
 describe('the pack schema refuses', () => {

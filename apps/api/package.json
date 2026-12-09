@@ -12,7 +12,9 @@
     "db:reset": "node --env-file-if-exists=../../.env scripts/db-reset.ts",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/db-migrate.ts",
     "e2e:serve": "node scripts/e2e-seed.ts && node src/main.ts",
-    "db:types": "node --env-file-if-exists=../../.env scripts/db-types.ts"
+    "db:types": "node --env-file-if-exists=../../.env scripts/db-types.ts",
+    "leads:preview": "node --env-file-if-exists=../../.env scripts/leads-preview.ts",
+    "leads:report": "node --env-file-if-exists=../../.env scripts/leads-report.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
@@ -21,6 +23,7 @@
     "@fastify/static": "11.0.0",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
+    "fflate": "0.8.4",
     "kysely": "0.29.9",
     "marked": "18.1.2",
     "pdfkit": "0.20.2",

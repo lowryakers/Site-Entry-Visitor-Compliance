@@ -1,14 +1,17 @@
 // Sign-up, sign-in and the emailed link. No passwords: an email link is the
 // credential, so there is nothing to forget, reset or leak.
-import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
+import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
+import { TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { Button, ChoiceGroup, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { useScrollRestore } from '../ui/useScrollRestore.ts';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -17,16 +20,99 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()
  * request it stays vague on purpose: the screen must not reveal which emails
  * have accounts.
  */
-function CheckEmail({ email, after }: { email: string; after: 'signup' | 'login' }) {
-  const { t } = useStaffI18n();
+function CheckEmail({
+  email,
+  after,
+  onStartAgain,
+}: {
+  email: string;
+  after: 'signup' | 'login';
+  onStartAgain: () => void;
+}) {
+  const { t, language } = useStaffI18n();
+  const [status, setStatus] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+
+  // Sending again asks for a sign-in link to the same address: after sign-up
+  // too, since re-sending the sign-up itself would create a second site.
+  const resend = async () => {
+    setWaiting(true);
+    try {
+      await api.requestLogin({ email, language });
+      setStatus(t('checkEmail.sentAgain'));
+    } catch {
+      setStatus(t('checkEmail.resendFailed'));
+    }
+    setTimeout(() => {
+      setWaiting(false);
+    }, RESEND_WAIT_MS);
+  };
+
   return (
     <Screen title={t('checkEmail.title')}>
       <p className="text-lg">
         {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
       </p>
+      <Button variant="secondary" disabled={waiting} onClick={() => void resend()}>
+        {t('checkEmail.resend')}
+      </Button>
+      <p role="status" className="text-sm text-ink-muted">
+        {status}
+      </p>
+      <button
+        type="button"
+        onClick={onStartAgain}
+        className="self-start font-medium text-accent underline"
+      >
+        {t('checkEmail.startAgain')}
+      </button>
     </Screen>
   );
 }
+
+/** The site's time zone: a list, so it is always one the server knows. */
+function TimeZoneField({
+  label,
+  zones,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  zones: string[];
+  value: string;
+  onChange: (value: string) => void;
+  error: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+      >
+        {zones.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone.replaceAll('_', ' ')}
+          </option>
+        ))}
+      </select>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+/** How long "Send the link again" waits before it can be pressed again. */
+const RESEND_WAIT_MS = 30_000;
 
 /** A failure to show, as a message key so it follows the language switch. */
 function useSubmitError() {
@@ -39,27 +125,72 @@ function useSubmitError() {
   return { error, setError, fail };
 }
 
+/** The browser's own time zone, and every zone it knows, for the time zone list. */
+function timeZones(): { current: string; all: string[] } {
+  const current = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const known = Intl.supportedValuesOf('timeZone');
+  // Some browsers report a zone ("UTC") that is not in their own list.
+  return { current, all: known.includes(current) ? known : [current, ...known] };
+}
+
 export function SignUpPage() {
   const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
-  const [form, setForm] = useState({
+  // Nothing to offer (none configured, or the list would not load): sign-up
+  // says so plainly instead of asking a required question with no answers.
+  const [packsFailed, setPacksFailed] = useState(false);
+  const [zones] = useState(timeZones);
+  const blankForm = () => ({
     organizationName: '',
     // Pre-filled: most sites have one location, and it can be renamed later.
     locationName: t('signup.defaultLocation'),
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    packId: '',
-    setup: '',
+    timezone: zones.current,
+    // One industry offered is the answer, also after "Start again".
+    packId: packs?.length === 1 ? (packs[0]?.id ?? '') : '',
+    setup: packs?.length === 1 ? (packs[0]?.hasLean ? 'lean' : 'full') : '',
     name: '',
     email: '',
   });
+  const [form, setForm] = useState(blankForm);
+  // The server's word on the time zone, shown on the field itself.
+  const [timezoneRefused, setTimezoneRefused] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { error, setError, fail } = useSubmitError();
+  // Optional and last (decision 0012): a mobile number, offered only while
+  // phone capture is switched on, kept only with the ticked box (decision 0023).
+  const [phoneCapture, setPhoneCapture] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [smsConsent, setSmsConsent] = useState(false);
+  const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
+
+  // A reload puts the person back where they were, once the industries are in.
+  useScrollRestore(packs !== null || packsFailed);
 
   useEffect(() => {
-    api.packs().then(setPacks, fail);
-  }, [fail]);
+    api.packs().then(
+      (offered) => {
+        setPacks(offered);
+        // One industry offered: it is the answer, so it is chosen for them.
+        const only = offered.length === 1 ? offered[0] : undefined;
+        if (only)
+          setForm((f) => ({ ...f, packId: only.id, setup: only.hasLean ? 'lean' : 'full' }));
+      },
+      () => {
+        setPacksFailed(true);
+      },
+    );
+    api.leadsConfig().then(
+      (c) => {
+        setPhoneCapture(c.phoneCapture);
+      },
+      () => undefined,
+    );
+  }, []);
+
+  const unavailable = packsFailed || packs?.length === 0;
+  const onlyPack = packs?.length === 1 ? packs[0] : undefined;
 
   const set = (key: keyof typeof form) => (value: string) => {
     setForm({ ...form, [key]: value });
@@ -70,7 +201,8 @@ export function SignUpPage() {
   const errors = {
     organizationName: required(form.organizationName),
     locationName: required(form.locationName),
-    timezone: required(form.timezone),
+    timezone:
+      required(form.timezone) ?? (timezoneRefused ? t('signup.timezoneUnknown') : undefined),
     packId: required(form.packId),
     setup: required(form.setup),
     name: required(form.name),
@@ -88,6 +220,8 @@ export function SignUpPage() {
       (form.setup || !offersLean) &&
       form.name.trim();
     if (!complete || !looksLikeEmail(form.email)) return;
+    const texting = phoneCapture && smsConsent && phone.trim() !== '';
+    if (texting && !textable) return;
     setBusy(true);
     setError(null);
     try {
@@ -97,22 +231,50 @@ export function SignUpPage() {
         language,
         // The versions this page links to, accepted by submitting it (decision 0020).
         acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
+        // A number without the ticked box is not sent at all.
+        ...(texting
+          ? { phone, smsConsent: { granted: true as const, textVersion: SMS_CONSENT.version } }
+          : {}),
       });
       setSentTo(form.email.trim());
     } catch (err) {
-      fail(err);
+      // A zone this server does not know is the field's problem, said on the field.
+      if (err instanceof ApiError && err.status === 400 && /time zone/i.test(err.message)) {
+        setTimezoneRefused(true);
+      } else {
+        fail(err);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} after="signup" />;
+  if (sentTo)
+    return (
+      <CheckEmail
+        email={sentTo}
+        after="signup"
+        onStartAgain={() => {
+          // Starting again is a clean form, not the last one sent.
+          setForm(blankForm());
+          setPhone('');
+          setSmsConsent(false);
+          setShowErrors(false);
+          setTimezoneRefused(false);
+          setError(null);
+          setSentTo(null);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('signup.title')}
       footer={
         <>
-          <Button type="submit" form="signup" disabled={busy}>
+          <Button type="submit" form="signup" disabled={busy || unavailable}>
             {t('signup.submit')}
           </Button>
           {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
@@ -143,6 +305,7 @@ export function SignUpPage() {
         </>
       }
     >
+      <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
@@ -162,14 +325,58 @@ export function SignUpPage() {
           maxLength={200}
           error={errors.locationName}
         />
-        <TextField
+        <TimeZoneField
           label={t('signup.timezone')}
+          zones={zones.all}
           value={form.timezone}
-          onChange={set('timezone')}
-          maxLength={64}
+          onChange={(timezone) => {
+            setTimezoneRefused(false);
+            setForm({ ...form, timezone });
+          }}
           error={errors.timezone}
         />
-        {packs && (
+        {(packs === null || unavailable) && (
+          // Holds the industry question's place while it loads, so the form
+          // does not grow under the person (or under a reload's scroll
+          // position). When nothing is offered, the notice takes that same
+          // place: one cell holds both, as tall as the taller, so nothing
+          // moves and no gap is left.
+          <div className="grid">
+            <div
+              aria-busy={unavailable ? undefined : true}
+              aria-hidden={unavailable ? true : undefined}
+              className={`flex flex-col gap-2 [grid-area:1/1] ${unavailable ? 'invisible' : ''}`}
+            >
+              <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+              </div>
+            </div>
+            {unavailable && (
+              // The notice fills the whole cell, so it reads as one block with no
+              // empty band under it before the next field.
+              <div className="[grid-area:1/1]">
+                <Notice tone="warning" fill>
+                  <p>
+                    {t('signup.unavailable.before')}{' '}
+                    <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+                      {COMPANY.email}
+                    </a>
+                    .
+                  </p>
+                </Notice>
+              </div>
+            )}
+          </div>
+        )}
+        {onlyPack && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">{t('signup.industry')}</p>
+            <p>{localize(onlyPack.name, language)}</p>
+          </div>
+        )}
+        {packs && packs.length > 1 && (
           <ChoiceGroup
             legend={t('signup.industry')}
             value={form.packId}
@@ -214,6 +421,36 @@ export function SignUpPage() {
           maxLength={254}
           error={errors.email}
         />
+        {phoneCapture && (
+          <TextField
+            label={t('signup.phone')}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+            autoComplete="tel"
+            maxLength={32}
+            optional
+            hint={t('signup.phoneHint')}
+            error={
+              showErrors && smsConsent && phone.trim() && !textable
+                ? t('signup.phoneInvalid')
+                : undefined
+            }
+          />
+        )}
+        {phoneCapture && phone.trim() && (
+          <label className="flex min-h-(--spacing-touch) items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={smsConsent}
+              onChange={(e) => {
+                setSmsConsent(e.target.checked);
+              }}
+              className="mt-0.5 size-5 shrink-0 accent-(--color-accent)"
+            />
+            {SMS_CONSENT.text[language]}
+          </label>
+        )}
       </form>
     </Screen>
   );
@@ -243,9 +480,20 @@ export function LoginPage() {
     }
   };
 
-  if (sentTo) return <CheckEmail email={sentTo} after="login" />;
+  if (sentTo)
+    return (
+      <CheckEmail
+        email={sentTo}
+        after="login"
+        onStartAgain={() => {
+          setSentTo(null);
+        }}
+      />
+    );
   return (
     <Screen
+      eyebrow={COMPANY.product}
+      eyebrowHref={COMPANY.website}
       title={t('login.title')}
       footer={
         <>

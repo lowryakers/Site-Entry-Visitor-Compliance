@@ -25,13 +25,17 @@ export interface AccountsContext {
   emailQueued: () => void;
 }
 
+/** How long an invitation's link works: long enough to be opened the next working day. */
+export const INVITE_LINK_DAYS = 7;
+
 /** Writes a sign-in link and the email carrying it, inside the caller's transaction. */
-async function queueLoginLink(
+export async function queueLoginLink(
   tx: TenantTx,
-  ctx: AccountsContext,
+  ctx: Pick<AccountsContext, 'publicUrl'>,
   target: { orgId: string; userId: string; email: string; name: string; organizationName: string },
   template: TemplateName,
   language: Language,
+  extra: { validMinutes?: number; invitedBy?: string } = {},
 ): Promise<void> {
   const token = newToken();
   await tx
@@ -40,7 +44,7 @@ async function queueLoginLink(
       org_id: target.orgId,
       user_id: target.userId,
       token_hash: hashToken(token),
-      expires_at: new Date(Date.now() + LOGIN_LINK_MINUTES * 60_000),
+      expires_at: new Date(Date.now() + (extra.validMinutes ?? LOGIN_LINK_MINUTES) * 60_000),
     })
     .execute();
   await tx
@@ -54,6 +58,7 @@ async function queueLoginLink(
         link: new URL(`/auth/${token}`, ctx.publicUrl).toString(),
         organizationName: target.organizationName,
         name: target.name,
+        ...(extra.invitedBy ? { invitedBy: extra.invitedBy } : {}),
       }),
     })
     .execute();
@@ -71,11 +76,35 @@ export interface SignUp {
   acceptedLegal: { terms: string; privacy: string };
 }
 
+/** Whether this address already owns a site, anywhere. */
+async function ownsASite(db: Database, email: string): Promise<boolean> {
+  const { rows } = await sql<{ org_id: string; user_id: string }>`
+    SELECT org_id, user_id FROM app.find_login_accounts(${email})`.execute(db);
+  for (const account of rows) {
+    const owner = await withTenant(db, account.org_id, (tx) =>
+      tx
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', account.user_id)
+        .where('role', '=', 'owner')
+        .executeTakeFirst(),
+    );
+    if (owner) return true;
+  }
+  return false;
+}
+
+/**
+ * Creates the customer, or, when the address already owns a site, creates
+ * nothing and emails it a sign-in link instead: one address, one trial. The
+ * caller answers the same either way, so sign-up never tells a stranger which
+ * addresses have accounts. orgId is null when nothing was created.
+ */
 export async function signUp(
   ctx: AccountsContext,
   packs: ReadonlyMap<string, Pack>,
   input: SignUp,
-): Promise<void> {
+): Promise<{ orgId: string | null }> {
   const pack = packs.get(input.packId);
   if (!pack) throw badRequest('Choose one of the industries offered');
   if (input.setup === 'lean' && !hasLeanSetup(pack))
@@ -87,6 +116,11 @@ export async function signUp(
     if (input.acceptedLegal[doc as 'terms' | 'privacy'] !== LEGAL_VERSIONS[doc])
       throw badRequest('Our terms were just updated. Please reload the page and try again.');
   }
+  if (await ownsASite(ctx.db, input.email)) {
+    await requestLogin(ctx, input.email, input.language);
+    return { orgId: null };
+  }
+  let orgId = '';
   await createCustomer(ctx.db, {
     organizationName: input.organizationName,
     locationName: input.locationName,
@@ -96,6 +130,7 @@ export async function signUp(
     owner: { name: input.name, email: input.email, language: input.language },
     then: async (tx, created) => {
       if (!created.ownerId) throw new Error('sign-up created no owner');
+      orgId = created.orgId;
       await tx
         .insertInto('legal_acceptances')
         .values(
@@ -133,6 +168,7 @@ export async function signUp(
     },
   });
   ctx.emailQueued();
+  return { orgId };
 }
 
 /** Emails a sign-in link for every account this address has. Says nothing about whether there are any. */

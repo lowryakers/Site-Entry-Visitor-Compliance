@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
 import { signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
@@ -52,7 +53,15 @@ let seconds = 0;
 function webhook(
   orgId: string,
   status: string,
-  options: { id?: string; at?: Date; signature?: string } = {},
+  options: {
+    id?: string;
+    at?: Date;
+    signature?: string;
+    trialEnd?: string;
+    currentPeriodEnd?: string;
+    cancelAtPeriodEnd?: boolean;
+    subscriptionId?: string;
+  } = {},
 ) {
   const event = {
     id: options.id ?? `evt_${randomUUID()}`,
@@ -61,13 +70,13 @@ function webhook(
     subscription: {
       orgId,
       customerId: `cus_${orgId.slice(0, 8)}`,
-      subscriptionId: `sub_${orgId.slice(0, 8)}`,
+      subscriptionId: options.subscriptionId ?? `sub_${orgId.slice(0, 8)}`,
       status,
       plan: 'monthly',
       quantity: 1,
-      trialEnd: null,
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
+      trialEnd: options.trialEnd ?? null,
+      currentPeriodEnd: options.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: options.cancelAtPeriodEnd ?? false,
     },
   };
   return app.inject({
@@ -115,16 +124,80 @@ describe('a new site', () => {
     });
   });
 
-  it('cannot be checked out by a plain staff member', async () => {
+  it('is the owner’s alone: an admin can neither start checkout nor open the portal', async () => {
+    const site = await signUpAndSignIn(app);
+    const admin = await staffMemberOf(db, site, 'admin');
+    const as = (cookie: string, url: string, payload?: object) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { ...fromOurSite, cookie },
+        ...(payload ? { payload } : {}),
+      });
+    expect((await as(admin, '/api/billing/checkout', { plan: 'monthly' })).statusCode).toBe(403);
+    expect((await as(admin, '/api/billing/portal')).statusCode).toBe(403);
+    // The admin still sees where billing stands.
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/billing', headers: { cookie: admin } }))
+        .statusCode,
+    ).toBe(200);
+    // The owner can.
+    expect((await as(site.cookie, '/api/billing/checkout', { plan: 'monthly' })).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('cannot be checked out or managed by a plain staff member', async () => {
     const site = await signUpAndSignIn(app);
     const staff = await staffMemberOf(db, site);
-    const res = await app.inject({
+    const checkout = await app.inject({
       method: 'POST',
       url: '/api/billing/checkout',
       payload: { plan: 'monthly' },
       headers: { ...fromOurSite, cookie: staff },
     });
-    expect(res.statusCode).toBe(403);
+    expect(checkout.statusCode).toBe(403);
+    const portal = await app.inject({
+      method: 'POST',
+      url: '/api/billing/portal',
+      headers: { ...fromOurSite, cookie: staff },
+    });
+    expect(portal.statusCode).toBe(403);
+  });
+
+  it('shows staff whether the site is live, and nothing of the plan or its dates', async () => {
+    const site = await signUpAndSignIn(app);
+    const inTwoWeeks = new Date(Date.now() + 14 * 86_400_000).toISOString();
+    await webhook(await orgOf(site), 'trialing', {
+      trialEnd: inTwoWeeks,
+      currentPeriodEnd: inTwoWeeks,
+      cancelAtPeriodEnd: true,
+    });
+    const read = async (cookie: string) => {
+      const res = await app.inject({ method: 'GET', url: '/api/billing', headers: { cookie } });
+      expect(res.statusCode).toBe(200);
+      return BillingState.parse(res.json());
+    };
+    const owner = await read(site.cookie);
+    const admin = await read(await staffMemberOf(db, site, 'admin'));
+    const staff = await read(await staffMemberOf(db, site));
+    // Owners and admins see the plan and when the trial ends.
+    expect(owner.plan).toBe('monthly');
+    expect(owner.trialEnd).not.toBeNull();
+    expect(owner.currentPeriodEnd).not.toBeNull();
+    expect(owner.cancelAtPeriodEnd).toBe(true);
+    expect(admin).toEqual(owner);
+    // Staff: what the screens need (live or not, the status, the deletion
+    // date), and none of the plan or its dates.
+    expect(staff).toEqual({
+      ...owner,
+      plan: null,
+      trialEnd: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    });
+    expect(staff.qrActive).toBe(true);
+    expect(staff.status).toBe('trialing');
   });
 });
 
@@ -193,6 +266,24 @@ describe('the webhook', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('starts the 30-day export window when the subscription ends, and closes it if it comes back', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await webhook(orgId, 'active');
+    expect((await state(site)).deletesOn).toBeNull();
+    await webhook(orgId, 'canceled');
+    const first = (await state(site)).deletesOn;
+    expect(first).not.toBeNull();
+    const days = (Date.parse(first ?? '') - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29);
+    expect(days).toBeLessThan(31);
+    // A later "still canceled" event does not restart the window.
+    await webhook(orgId, 'canceled');
+    expect((await state(site)).deletesOn).toBe(first);
+    await webhook(orgId, 'active');
+    expect((await state(site)).deletesOn).toBeNull();
+  });
+
   it('applies a redelivered event once', async () => {
     const site = await signUpAndSignIn(app);
     const orgId = await orgOf(site);
@@ -209,6 +300,117 @@ describe('the webhook', () => {
     await webhook(orgId, 'active', { at: new Date(now + 60_000) });
     await webhook(orgId, 'trialing', { at: new Date(now) }); // arrives late, but is older
     expect((await state(site)).status).toBe('active');
+  });
+
+  it('never lets an old subscription ending end the live one', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now),
+    });
+    const late = await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(late.statusCode).toBe(200);
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    expect(await qrStatus(site)).toBe(200);
+    const { events, ignored } = await withTenant(db, orgId, async (tx) => ({
+      events: await tx.selectFrom('billing_events').select('stripe_event_id').execute(),
+      ignored: await tx
+        .selectFrom('audit_log')
+        .select(['subject_id', sql<string>`data->>'reason'`.as('reason')])
+        .where('action', '=', 'billing.ended_event_ignored')
+        .execute(),
+    }));
+    expect(events).toHaveLength(2); // the ignored event is still recorded
+    expect(ignored).toEqual([
+      {
+        subject_id: `sub_OLD_${orgId.slice(0, 8)}`,
+        reason: 'ignored ended event for other subscription',
+      },
+    ]);
+  });
+
+  it.each(['unpaid', 'paused', 'incomplete'])(
+    'never lets another subscription going %s switch off the live one',
+    async (status) => {
+      const site = await signUpAndSignIn(app);
+      const orgId = await orgOf(site);
+      const now = Date.now();
+      const live = `sub_NEW_${orgId.slice(0, 8)}`;
+      await webhook(orgId, 'active', { subscriptionId: live, at: new Date(now) });
+      await webhook(orgId, status, {
+        subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+        at: new Date(now + 60_000),
+      });
+      expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+      const ignored = await withTenant(db, orgId, (tx) =>
+        tx
+          .selectFrom('audit_log')
+          .select(['subject_id', sql<string>`data->>'reason'`.as('reason')])
+          .where('action', '=', 'billing.ended_event_ignored')
+          .execute(),
+      );
+      expect(ignored).toEqual([
+        {
+          subject_id: `sub_OLD_${orgId.slice(0, 8)}`,
+          reason: 'ignored non-live event for other subscription',
+        },
+      ]);
+    },
+  );
+
+  it('lets a new live subscription replace an unpaid one, and the old one ending then changes nothing', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const old = `sub_A_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'unpaid', { subscriptionId: old, at: new Date(now) });
+    expect((await state(site)).qrActive).toBe(false);
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    await webhook(orgId, 'canceled', { subscriptionId: old, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
+  it('applies every event for the stored subscription itself, live or not', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const id = `sub_SAME_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now) });
+    await webhook(orgId, 'unpaid', { subscriptionId: id, at: new Date(now + 60_000) });
+    expect(await state(site)).toMatchObject({ status: 'unpaid', qrActive: false });
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
+  it('lets a new subscription replace one that has ended', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+      at: new Date(now),
+    });
+    expect((await state(site)).qrActive).toBe(false);
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    // And the replacement then ends normally.
+    await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 120_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'canceled', qrActive: false });
   });
 
   it('needs no Origin header, unlike every other change request', async () => {

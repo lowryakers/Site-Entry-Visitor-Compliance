@@ -5,6 +5,8 @@ import {
   DOCUMENT_MAX_BYTES,
   EntryConfig,
   EntryDocument,
+  ReturningRequest,
+  ReturningResponse,
   SignInRequest,
   SignInResponse,
   VisitPass,
@@ -14,7 +16,7 @@ import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { documentOnFile } from '../domain/documents.ts';
-import { getPass, loadEntryConfig, signIn, signOutSelf } from '../domain/visits.ts';
+import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
@@ -59,6 +61,24 @@ export const entryRoutes =
         // A host may be waiting on this; send now rather than at the next tick.
         if (request.body.hostId) emailQueued();
         return result;
+      },
+    );
+
+    // A returning visitor's phone asks what it need not ask again (decision
+    // 0035). A POST, so the token never sits in a URL or a log line.
+    app.post(
+      '/api/entry/:entryToken/returning',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: {
+          params: EntryParams,
+          body: ReturningRequest,
+          response: { 200: ReturningResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        return withTenant(db, entry.orgId, (tx) => returningCover(tx, entry, request.body));
       },
     );
 

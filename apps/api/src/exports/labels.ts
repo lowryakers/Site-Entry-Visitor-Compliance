@@ -7,7 +7,10 @@ const en = {
   title: 'Visitor records',
   range: 'Visits from {from} to {to}',
   generated: 'Generated {at} by {name}',
-  counts: '{visits} visits · {signatures} signatures',
+  'visits.one': '{n} visit',
+  'visits.other': '{n} visits',
+  'signatures.one': '{n} signature',
+  'signatures.other': '{n} signatures',
   howToVerify:
     'Each signature carries the SHA-256 fingerprint of the exact wording signed. The wording is reproduced in full at the end of this document; its fingerprint can be recomputed from the title and text (title, a blank line, then the text).',
   timesIn: 'Times are shown in each site’s local time zone.',
@@ -22,6 +25,7 @@ const en = {
   language: 'Language',
   answers: 'Answers',
   noAnswer: '(not answered)',
+  screeningPassed: 'Passed screening',
   yes: 'Yes',
   no: 'No',
   signatures: 'Signatures',
@@ -29,6 +33,10 @@ const en = {
   signedAt: 'Signed {at}',
   typedOnly: 'Signed by typing their name',
   fingerprint: 'Wording fingerprint (SHA-256)',
+  covered: 'Covered by an earlier signature',
+  coveredBy: 'Covered by signature on {date}',
+  coveredRecord: 'Signed in visit record {id}',
+  'csv.covered': 'Agreements covered by an earlier signature',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
   visitId: 'Record',
@@ -71,7 +79,10 @@ const es: Record<ExportLabel, string> = {
   title: 'Registro de visitas',
   range: 'Visitas del {from} al {to}',
   generated: 'Generado el {at} por {name}',
-  counts: '{visits} visitas · {signatures} firmas',
+  'visits.one': '{n} visita',
+  'visits.other': '{n} visitas',
+  'signatures.one': '{n} firma',
+  'signatures.other': '{n} firmas',
   howToVerify:
     'Cada firma lleva la huella SHA-256 del texto exacto que se firmó. El texto se reproduce completo al final de este documento; su huella puede recalcularse a partir del título y el texto (el título, una línea en blanco y luego el texto).',
   timesIn: 'Las horas se muestran en la zona horaria local de cada sitio.',
@@ -86,6 +97,7 @@ const es: Record<ExportLabel, string> = {
   language: 'Idioma',
   answers: 'Respuestas',
   noAnswer: '(sin respuesta)',
+  screeningPassed: 'Pasó la revisión',
   yes: 'Sí',
   no: 'No',
   signatures: 'Firmas',
@@ -93,6 +105,10 @@ const es: Record<ExportLabel, string> = {
   signedAt: 'Firmado el {at}',
   typedOnly: 'Firmó escribiendo su nombre',
   fingerprint: 'Huella del texto (SHA-256)',
+  covered: 'Cubiertos por una firma anterior',
+  coveredBy: 'Cubierto por la firma del {date}',
+  coveredRecord: 'Firmado en la visita con registro {id}',
+  'csv.covered': 'Acuerdos cubiertos por una firma anterior',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
   visitId: 'Registro',
@@ -138,6 +154,18 @@ export function translator(language: Language): Translate {
     catalog[key].replace(/\{(\w+)\}/g, (match, name: string) =>
       values && name in values ? String(values[name]) : match,
     );
+}
+
+/** "1 visit · 2 signatures", with each count's plural chosen by the language's own rules. */
+export function countsText(
+  t: Translate,
+  language: Language,
+  visits: number,
+  signatures: number,
+): string {
+  const rules = new Intl.PluralRules(language);
+  const form = (n: number) => (rules.select(n) === 'one' ? 'one' : 'other');
+  return `${t(`visits.${form(visits)}`, { n: visits })} · ${t(`signatures.${form(signatures)}`, { n: signatures })}`;
 }
 
 export function statusText(
@@ -193,8 +221,13 @@ export function sheetTime(timezone: string, at: Date): string {
 export function answerText(
   t: Translate,
   language: Language,
-  a: { answer: string | null; answerLabel?: LocalizedText | undefined },
+  a: {
+    answer: string | null;
+    answerLabel?: LocalizedText | undefined;
+    screening?: 'passed' | undefined;
+  },
 ): string {
+  if (a.screening) return t('screeningPassed');
   if (a.answerLabel) return localize(a.answerLabel, language);
   if (a.answer === 'yes') return t('yes');
   if (a.answer === 'no') return t('no');
@@ -211,4 +244,14 @@ export function documentText(
       ? t('document.missing')
       : t(d.status === 'current' ? 'document.current' : 'document.expired', { date: d.expiresOn });
   return `${t(`document.${d.kind}`)}: ${state}`;
+}
+
+/** A day in a site's own time zone, as YYYY-MM-DD, like a document's expiry. */
+export function siteDay(timezone: string, at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
 }

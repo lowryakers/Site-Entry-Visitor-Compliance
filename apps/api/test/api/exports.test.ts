@@ -65,15 +65,17 @@ const exportOf = (
     headers: { cookie: site.cookie },
   });
 
-async function pdfText(data: Buffer): Promise<string> {
+async function pdfPages(data: Buffer): Promise<string[]> {
   const pdf = await getDocument({ data: new Uint8Array(data), useSystemFonts: false }).promise;
   const pages: string[] = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const content = await (await pdf.getPage(n)).getTextContent();
     pages.push(content.items.map((i) => ('str' in i ? i.str : '')).join(' '));
   }
-  return pages.join('\n').replace(/\s+/g, ' ');
+  return pages;
 }
+
+const pdfText = async (data: Buffer) => (await pdfPages(data)).join('\n').replace(/\s+/g, ' ');
 
 describe('the visit log as a spreadsheet', () => {
   it('has one row per visit in range, for this site only, readable by Excel', async () => {
@@ -128,6 +130,18 @@ describe('the visit log as a spreadsheet', () => {
 });
 
 describe('the audit packet', () => {
+  it('carries Entrisa’s small mark and name in every page’s footer, beside the site’s own line', async () => {
+    const site = await signUpAndSignIn(app, 'Footer Foods');
+    await visitorSignsIn(site, { firstName: 'Ana', lastName: 'Núñez', company: 'Ruiz HVAC' });
+    const pages = await pdfPages((await exportOf(site, 'pdf')).rawPayload);
+    expect(pages.length).toBeGreaterThan(1);
+    for (const [i, page] of pages.entries()) {
+      expect(page).toContain('Entrisa');
+      expect(page).toContain(`Footer Foods`);
+      expect(page).toMatch(new RegExp(`${String(i + 1)}\\D+${String(pages.length)}`));
+    }
+  });
+
   it('holds each visit, its signature, and the exact wording signed with its fingerprint', async () => {
     const site = await signUpAndSignIn(app, 'Packet Foods');
     await visitorSignsIn(site, { firstName: 'Ana', lastName: 'Núñez', company: 'Ruiz HVAC' });
@@ -159,7 +173,7 @@ describe('the audit packet', () => {
     expect(text).toContain('Packet Foods');
     expect(text).toContain('Ana Núñez');
     expect(text).toContain('Ruiz HVAC');
-    expect(text).toContain('1 visits · 1 signatures');
+    expect(text).toContain('1 visit · 1 signature');
     // The fingerprint appears with the signature and again with the wording.
     expect(text.split(hash).length - 1).toBe(2);
     // The Spanish wording the visitor signed is reproduced in full.

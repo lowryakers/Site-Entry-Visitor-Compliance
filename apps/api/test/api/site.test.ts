@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { runtimeDatabase } from '../support/db.ts';
+import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
 let db: Database;
@@ -44,8 +47,163 @@ describe('the front page', () => {
     expect(html).toContain('href="/privacy"');
     // Starting a trial happens on the app's own address.
     expect(html).toContain(`href="${APP}/signup"`);
-    // No script: it reads the same with or without JavaScript.
-    expect(html).not.toContain('<script');
+    // It reads the same with or without JavaScript: the one script is the
+    // phone menu's, external, and only closes the menu (decision 0030).
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const page = (await get(url)).body;
+      const scripts = [...page.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+    }
+  });
+
+  it('heads every public page with the Entrisa logo, linked home, named for screen readers', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const html = (await get(url)).body;
+      expect(html).toMatch(
+        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-light\.svg" alt="Entrisa"[^>]*><\/a>/,
+      );
+      expect(html).toContain('<link rel="icon" href="/favicon.ico"');
+      expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
+    }
+  });
+
+  it('keeps what the payment processor reviewed word for word: pricing paragraph, refunds, footer', async () => {
+    const reviewed = readFileSync(
+      new URL('./fixtures/stripe-reviewed.html', import.meta.url),
+      'utf8',
+    );
+    expect(reviewedParts((await get('/')).body) + '\n').toBe(reviewed);
+  });
+
+  it('works out the yearly saving and monthly equivalent from the prices', async () => {
+    const html = (await get('/')).body;
+    const saving = PRICES.monthly * 12 - PRICES.yearly;
+    expect(html).toContain(`Save $${String(saving)} a year (two months free)`);
+    expect(html).toContain(`That's $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly`);
+    // "Two months free" has to be true of the prices.
+    expect(saving).toBe(PRICES.monthly * 2);
+  });
+
+  it('answers questions without script, and points to the privacy policy and DPA', async () => {
+    const html = (await get('/')).body;
+    const section = (id: string) =>
+      new RegExp(`<section aria-labelledby="${id}">[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+    expect(section('data')).toContain('href="/privacy"');
+    expect(section('data')).toContain('href="/dpa"');
+    expect(section('faq').match(/<details class="faq"><summary>/g)?.length).toBeGreaterThanOrEqual(
+      4,
+    );
+  });
+});
+
+describe('the front page story', () => {
+  it('has one h1, the headline, and every section a link or a test points to', async () => {
+    const html = (await get('/')).body;
+    const h1s = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) =>
+      (m[1] ?? '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    expect(h1s).toEqual(['Every visitor. Screened, signed, accounted for.']);
+    for (const id of ['problem-h', 'guide-h', 'what', 'who', 'audit', 'pricing', 'faq'])
+      expect(html, id).toContain(`id="${id}"`);
+    for (const id of ['refunds', 'data', 'contact']) expect(html, id).toContain(`id="${id}"`);
+    // Every in-page link lands somewhere.
+    for (const [, id] of html.matchAll(/href="(?:\/)?#([\w-]+)"/g))
+      expect(html, `#${id ?? ''}`).toContain(`id="${id ?? ''}"`);
+  });
+
+  it('says the trial and the current monthly price under the hero’s buttons, from the prices', async () => {
+    const html = (await get('/')).body;
+    const fine = /<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]?.replace(/<[^>]+>/g, '');
+    expect(fine).toBe(
+      `${String(TRIAL_DAYS)}-day free trial · $${String(PRICES.monthly)}/month per location · Cancel anytime`,
+    );
+    expect(/<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]).toContain(
+      `<a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a>`,
+    );
+  });
+
+  it('links Pricing from the header, before Sign in, on every public page', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa'])
+      expect((await get(url)).body, url).toMatch(
+        /<nav class="top" aria-label="Main">\s*<a class="pricing" href="\/#pricing">Pricing<\/a>\s*<a href="[^"]*\/login">Sign in<\/a>/,
+      );
+  });
+
+  it('labels every illustration as sample data', async () => {
+    const html = (await get('/')).body;
+    const pictures = [...html.matchAll(/role="img"(?: [\w-]+="[^"]*")*/g)].map((m) => m[0]);
+    expect(pictures.length).toBeGreaterThanOrEqual(3);
+    for (const p of pictures) expect(p).toMatch(/aria-label="Illustration, with sample data: /);
+    expect(html).toContain('Illustration with sample data');
+  });
+});
+
+describe('the phone menu (no script)', () => {
+  it('is in the header of every public page: a <details> menu with Pricing then Sign in, and the phone CTA', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const html = (await get(url)).body;
+      const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+      expect(header, url).toContain('<details class="menu">');
+      expect(header, url).toContain('<summary class="menu-btn" aria-label="Menu">');
+      expect(header, url).toMatch(
+        /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
+      );
+      expect(header, url).toContain(
+        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+      );
+      expect(header, url).toContain(
+        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+      );
+      const scripts = [...html.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+    }
+  });
+
+  it('shows the menu at 480px and under, lands anchors below the open panel, and drops the CTA at 360px', async () => {
+    const css = /<style>([\s\S]*?)<\/style>/.exec((await get('/')).body)?.[1] ?? '';
+    const phone = /@media \(max-width:480px\)\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(phone).toContain('details.menu{display:block');
+    expect(phone).toContain('html:has(details.menu[open]){scroll-padding-top:244px}');
+    expect(css).toContain('@media (max-width:360px){header.top a.cta-m{display:none}}');
+  });
+});
+
+describe('every public page', () => {
+  const PAGES = ['/', '/terms', '/privacy', '/dpa'];
+
+  it('loads nothing from another address: no third-party fonts, scripts or images', async () => {
+    for (const url of PAGES) {
+      const html = (await get(url)).body;
+      const refs = [
+        ...[...html.matchAll(/\s(?:src|href)="([^"]*)"/g)].map((m) => m[1] ?? ''),
+        ...[...html.matchAll(/url\(['"]?([^'")]+)/g)].map((m) => m[1] ?? ''),
+      ];
+      expect(refs.length).toBeGreaterThan(0);
+      for (const ref of refs)
+        expect(ref, `${url}: ${ref}`).toMatch(
+          new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
+        );
+    }
+  });
+
+  it('shares the header, the font and the footer: the legal pages look like the front page', async () => {
+    const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
+    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    const home = (await get('/')).body;
+    expect(footer(home)).toBeDefined();
+    for (const url of PAGES.slice(1)) {
+      const html = (await get(url)).body;
+      expect(header(html), url).toBe(header(home));
+      expect(footer(html), url).toBe(footer(home));
+      expect(html).toContain(
+        '<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>',
+      );
+      // The front page's own rules stay off the legal pages.
+      expect(html).not.toContain('.hero{');
+    }
   });
 });
 
@@ -94,5 +252,26 @@ describe('addresses', () => {
     const res = await get('/health');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok', database: 'ok' });
+  });
+});
+
+describe('for search engines', () => {
+  it('answers /robots.txt as plain text that allows everything and names the sitemap', async () => {
+    const res = await get('/robots.txt');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.body).toBe('User-agent: *\nAllow: /\nSitemap: https://entrisa.com/sitemap.xml\n');
+  });
+
+  it('lists the front page and every legal document in /sitemap.xml, and every one is a page', async () => {
+    const res = await get('/sitemap.xml');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/xml');
+    const locs = [...res.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? '');
+    expect(locs).toEqual([
+      'https://entrisa.com/',
+      ...LEGAL_DOCUMENTS.map((doc) => `https://entrisa.com/${doc}`),
+    ]);
+    for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
 });

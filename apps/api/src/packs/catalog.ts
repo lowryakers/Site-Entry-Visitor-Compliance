@@ -12,6 +12,21 @@ export class PackError extends Error {
   override name = 'PackError';
 }
 
+/**
+ * The packs sign-up offers (decision 0033): reviewed packs, and packs marked
+ * signUp "offer". ALLOW_DRAFT_PACKS (development, staging) offers every pack.
+ */
+export function offeredAtSignUp(
+  packs: ReadonlyMap<string, Pack>,
+  allowDraftPacks: boolean,
+): ReadonlyMap<string, Pack> {
+  return new Map(
+    [...packs].filter(
+      ([, pack]) => allowDraftPacks || pack.status === 'reviewed' || pack.signUp === 'offer',
+    ),
+  );
+}
+
 export function loadPacks(dir: string = PACKS_DIR): ReadonlyMap<string, Pack> {
   const packs = new Map<string, Pack>();
   for (const file of readdirSync(dir)

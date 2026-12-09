@@ -5,6 +5,7 @@ import type { Branding, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { QrCode } from './QrCode.tsx';
 
@@ -31,7 +32,7 @@ export function PosterPage({
       },
     );
     api.branding().then(setBranding, () => {
-      setBranding({ logoUrl: null });
+      setBranding({ logoUrl: null, brandColor: null, welcome: null });
     });
   }, [entryPointId]);
 
@@ -51,8 +52,22 @@ export function PosterPage({
       </div>
       <article
         aria-label={t('poster.open')}
-        className="mx-auto flex w-full max-w-[8.5in] flex-col items-center gap-6 rounded-2xl border border-line p-8 text-center print:rounded-none print:border-0 print:p-0"
+        className="mx-auto flex w-full max-w-[8.5in] flex-col items-center gap-6 overflow-hidden rounded-2xl border border-line p-8 text-center print:rounded-none print:border-0 print:p-0"
       >
+        {/* The site's own color: a strip across the top, decorative only. Kept
+            when printing, which otherwise drops background colors. */}
+        {branding.brandColor && (
+          <div
+            aria-hidden
+            data-brand-strip
+            style={{
+              backgroundColor: branding.brandColor,
+              printColorAdjust: 'exact',
+              WebkitPrintColorAdjust: 'exact',
+            }}
+            className="-mx-8 -mt-8 h-[0.15in] self-stretch print:mx-0 print:mt-0"
+          />
+        )}
         {branding.logoUrl && (
           <img
             src={branding.logoUrl}
@@ -61,7 +76,7 @@ export function PosterPage({
           />
         )}
         <div>
-          <h1 className="text-5xl font-bold tracking-tight">{t('poster.headline')}</h1>
+          <h1 className="font-sans text-5xl font-bold tracking-tight">{t('poster.headline')}</h1>
           <p className="text-3xl font-semibold text-ink-muted" lang={otherLanguage}>
             {t('poster.headlineOther')}
           </p>
@@ -87,6 +102,8 @@ export function PosterPage({
             {t('poster.orVisit')} <span className="break-all">{point.url}</span>
           </span>
         </p>
+        {/* Small, last, and printed: the site's own logo leads the poster. */}
+        <EntrisaLogo variant="mark-light" height={22} />
       </article>
     </>
   );

@@ -1,9 +1,42 @@
 // The handful of building blocks every screen is made of. Phone first: one
 // column, large type, touch targets at least 48px, nothing that scrolls sideways.
-import { useId, type ReactNode } from 'react';
+import { createContext, useContext, useId, type CSSProperties, type ReactNode } from 'react';
+import { contrastRatio, pickTextColor, WHITE } from '@app/shared/brand-color';
 import { useI18n } from '../i18n/i18n.tsx';
 
-export function LanguageToggle() {
+/**
+ * A site's own brand color, for its visitor check-in only. Provided by the
+ * visitor flow around its screens; everything else (staff, account, the pass
+ * page) has none, so nothing outside the check-in can pick it up by accident.
+ */
+export interface SiteBrand {
+  color: string;
+  text: string;
+  /** The button's edge is under 3:1 against the white page: outline it. */
+  outline: boolean;
+}
+const SiteBrandContext = createContext<SiteBrand | null>(null);
+
+export function siteBrandOf(color: string | null): SiteBrand | null {
+  if (!color) return null;
+  return {
+    color,
+    text: pickTextColor(color).text,
+    outline: contrastRatio(color, WHITE) < 3,
+  };
+}
+
+export function SiteBrandProvider({
+  brand,
+  children,
+}: {
+  brand: SiteBrand | null;
+  children: ReactNode;
+}) {
+  return <SiteBrandContext.Provider value={brand}>{children}</SiteBrandContext.Provider>;
+}
+
+export function LanguageToggle({ onBar = false }: { onBar?: boolean }) {
   const { t, language, setLanguage } = useI18n();
   return (
     <button
@@ -13,7 +46,10 @@ export function LanguageToggle() {
       }}
       // The label is written in the language it switches to, and marked so.
       lang={language === 'en' ? 'es' : 'en'}
-      className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+      className={`min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) px-3 text-sm font-medium ${
+        // On a brand bar: the bar's own text color, and a hover of it, light or dark.
+        onBar ? 'text-current hover:bg-current/15' : 'text-ink-muted hover:bg-surface'
+      }`}
     >
       {t('language.switchTo')}
     </button>
@@ -22,34 +58,93 @@ export function LanguageToggle() {
 
 export function Screen({
   eyebrow,
+  eyebrowHref,
   logo,
+  progress,
+  welcome,
   title,
   children,
   footer,
 }: {
+  /** The site's welcome line, on the first visitor screen only. Plain text. */
+  welcome?: string | undefined;
   eyebrow?: string | undefined;
+  /** Makes the eyebrow a link, e.g. the product name back to the public site. */
+  eyebrowHref?: string | undefined;
+  /** A quiet "Step n of total" under the site name, on the visitor's way in. */
+  progress?: string | undefined;
   /** The site's logo, shown first so a visitor knows whose sign-in this is. */
   logo?: { src: string; alt: string } | undefined;
   title: string;
   children?: ReactNode;
   footer?: ReactNode;
 }) {
-  return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {logo && (
-            <img src={logo.src} alt={logo.alt} className="h-10 max-w-32 shrink-0 object-contain" />
-          )}
-          <p className="min-w-0 truncate text-sm text-ink-muted">{eyebrow}</p>
-        </div>
-        <LanguageToggle />
-      </header>
-      <main className="flex flex-1 flex-col gap-5 pt-4">
+  const brand = useContext(SiteBrandContext);
+  const siteName = (onBar: boolean) =>
+    eyebrowHref ? (
+      <a href={eyebrowHref} className="min-w-0 truncate py-2 font-semibold text-ink">
+        {eyebrow}
+      </a>
+    ) : (
+      <p className={`min-w-0 truncate text-sm ${onBar ? 'text-current' : 'text-ink-muted'}`}>
+        {eyebrow}
+      </p>
+    );
+  const headerRow = (onBar: boolean) => (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        {logo && (
+          <img src={logo.src} alt={logo.alt} className="h-10 max-w-32 shrink-0 object-contain" />
+        )}
+        {siteName(onBar)}
+      </div>
+      <LanguageToggle onBar={onBar} />
+    </>
+  );
+  const body = (
+    <>
+      <main className="flex flex-1 flex-col gap-5 pt-4 md:flex-none">
+        {/* Customer text: a text node, never markup. */}
+        {welcome && <p className="text-lg text-ink">{welcome}</p>}
+        {progress && <p className="-mb-3 text-sm text-ink-muted">{progress}</p>}
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {children}
       </main>
       {footer && <footer className="flex flex-col gap-3 pt-6">{footer}</footer>}
+    </>
+  );
+  // On a tablet or kiosk (768px and wider): a wider column, 18px text and
+  // 56px targets, by resizing the tokens for this screen only. Phones unchanged.
+  const sizing = 'md:text-lg md:[--spacing-touch:3.5rem] md:[--text-base:1.125rem]';
+  const column = 'mx-auto w-full max-w-md px-5 md:max-w-lg';
+
+  if (brand)
+    // The site's color: a header bar across the whole width, its contents
+    // still on the column. Everything below is the usual white page.
+    return (
+      <div className={`flex min-h-dvh flex-col ${sizing}`}>
+        <header
+          style={{ backgroundColor: brand.color, color: brand.text }}
+          className="pt-[env(safe-area-inset-top)]"
+        >
+          <div className={`${column} flex min-h-14 items-center justify-between gap-3 py-2`}>
+            {headerRow(true)}
+          </div>
+        </header>
+        <div
+          className={`${column} flex flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))]`}
+        >
+          {body}
+        </div>
+      </div>
+    );
+
+  return (
+    <div
+      className={`mx-auto flex min-h-dvh max-w-md flex-col px-5 md:max-w-lg ${sizing} pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]`}
+    >
+      <header className="flex items-center justify-between gap-3">{headerRow(false)}</header>
+      {body}
     </div>
   );
 }
@@ -69,18 +164,42 @@ export function Button({
   disabled?: boolean;
   form?: string;
 }) {
+  const brand = useContext(SiteBrandContext);
+  // In a site's check-in, its main button takes the site's color.
+  const branded = variant === 'primary' && brand !== null;
+  const brandStyle: CSSProperties | undefined = branded
+    ? {
+        backgroundColor: brand.color,
+        color: brand.text,
+        // A pale button's edge would vanish on the white page (WCAG 1.4.11):
+        // outline it in its own text color.
+        ...(brand.outline ? { border: `1px solid ${brand.text}` } : {}),
+      }
+    : undefined;
   const styles = {
-    primary: 'bg-accent text-accent-ink hover:brightness-110',
-    secondary: 'border border-line bg-paper text-ink hover:bg-surface',
-    danger: 'bg-danger text-white hover:brightness-110',
+    primary: branded
+      ? 'enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]'
+      : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
+    secondary:
+      'border border-field bg-paper text-ink enabled:hover:bg-surface enabled:active:bg-line',
+    danger:
+      'bg-danger text-white enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
   }[variant];
+  // Waiting for a change, or for a step to finish: flat and plainly inactive,
+  // not a faded copy of the live button. A site's own colored button keeps
+  // its color, faded, exactly as before.
+  const disabledLook = branded
+    ? 'disabled:opacity-60'
+    : 'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-ink-muted';
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
       form={form}
-      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold disabled:opacity-60 ${styles}`}
+      style={brandStyle}
+      // Pressed: darker, and a pixel down unless the visitor asked for less motion.
+      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold motion-safe:enabled:active:translate-y-px ${styles} ${disabledLook}`}
     >
       {children}
     </button>
@@ -129,7 +248,7 @@ export function TextField({
         maxLength={maxLength}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -179,7 +298,7 @@ export function ChoiceGroup({
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-line px-4 py-3 text-base has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-3 text-base active:bg-line has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
           >
             <input
               type="radio"
@@ -203,15 +322,23 @@ export function ChoiceGroup({
 export function Notice({
   children,
   tone = 'info',
+  fill = false,
 }: {
   children: ReactNode;
-  tone?: 'info' | 'warning';
+  /** setup: something still to do (a site not live yet), calm amber, not an error. */
+  tone?: 'info' | 'warning' | 'setup';
+  /** Fill the space it is given, its text centred top to bottom. */
+  fill?: boolean;
 }) {
-  const styles = tone === 'warning' ? 'border-danger/40 bg-danger/5' : 'border-line bg-surface';
+  const styles = {
+    info: 'border-line bg-surface',
+    warning: 'border-danger/40 bg-danger/5',
+    setup: 'border-notice-line bg-notice text-ink',
+  }[tone];
   return (
     <div
       role={tone === 'warning' ? 'alert' : 'status'}
-      className={`rounded-(--radius-control) border p-4 text-base ${styles}`}
+      className={`rounded-(--radius-control) border p-4 text-base ${styles} ${fill ? 'flex h-full w-full items-center' : ''}`}
     >
       {children}
     </div>

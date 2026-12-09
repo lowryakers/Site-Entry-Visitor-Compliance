@@ -8,12 +8,15 @@ import { SignatureDrawing, type Language } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
+import { drawEntrisaMark } from './brand-mark.ts';
 import type { ExportRecords, ExportSignature, ExportVisit } from './records.ts';
 import {
   answerText,
   documentText,
+  siteDay,
   siteTime,
   statusText,
+  countsText,
   translator,
   type Translate,
 } from './labels.ts';
@@ -30,6 +33,9 @@ const MUTED = '#595959';
 const RULE = '#cccccc';
 const MARGIN = 54;
 const GUTTER = 18;
+/** Entrisa's mark in each page's footer (points), and the room it and its name take. */
+const BRAND_MARK = 11;
+const BRAND_WIDTH = 60;
 const SIGNATURE_WIDTH = 180;
 const SIGNATURE_HEIGHT = SIGNATURE_WIDTH * (SIGNATURE_VIEWBOX.height / SIGNATURE_VIEWBOX.width);
 
@@ -165,7 +171,7 @@ export async function visitsPdf(records: ExportRecords, language: Language): Pro
   p.text(t('title'), { size: 14, color: MUTED });
   doc.moveDown();
   p.text(t('range', { from: records.from, to: records.to }));
-  p.text(t('counts', { visits: records.visits.length, signatures: signatureCount }));
+  p.text(countsText(t, language, records.visits.length, signatureCount));
   p.text(
     t('generated', {
       at: siteTime(language, records.timezone, records.generatedAt),
@@ -210,16 +216,25 @@ export async function visitsPdf(records: ExportRecords, language: Language): Pro
     doc.switchToPage(pages.start + i);
     const bottom = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
+    const line = doc.page.height - MARGIN / 2 - 8;
+    // The site's line in the middle, kept clear of Entrisa's small mark and
+    // name at the left edge.
     doc
       .font('regular')
       .fontSize(8)
       .fillColor(MUTED)
       .text(
         `${records.organizationName} · ${t('title')} · ${t('page', { n: i + 1, total: pages.count })}`,
-        MARGIN,
-        doc.page.height - MARGIN / 2 - 8,
-        { width: p.width, align: 'center', lineBreak: false },
+        MARGIN + BRAND_WIDTH,
+        line,
+        { width: p.width - 2 * BRAND_WIDTH, align: 'center', lineBreak: false },
       );
+    drawEntrisaMark(doc, MARGIN, line - 1.5, BRAND_MARK);
+    doc
+      .font('regular')
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text('Entrisa', MARGIN + BRAND_MARK + 4, line, { lineBreak: false });
     doc.page.margins.bottom = bottom;
   }
 
@@ -275,6 +290,28 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
   if (visit.signatures.length) {
     blocks.push(p.textBlock(t('signatures'), { font: 'bold', size: 11 }, 2));
     for (const s of visit.signatures) blocks.push(signatureBlock(p, s, t, at));
+  }
+  if (visit.covered.length) {
+    // The original signature each was covered by (decision 0035); its wording
+    // is printed at the end with the rest, hash checked.
+    blocks.push(p.textBlock(t('covered'), { font: 'bold', size: 11 }, 2));
+    for (const c of visit.covered) {
+      blocks.push(
+        p.textBlock(c.agreementTitle, { font: 'bold' }),
+        p.textBlock(`${t('revision', { n: c.revision })} · ${t(`language.${c.language}`)}`, {
+          size: 9,
+          color: MUTED,
+        }),
+        p.textBlock(c.signedName, { size: 12 }),
+        p.textBlock(t('coveredBy', { date: siteDay(visit.timezone, c.signedAt) }), {
+          size: 9,
+          color: MUTED,
+        }),
+        // The original signing visit, findable by its record in the spreadsheet.
+        p.textBlock(t('coveredRecord', { id: c.signedInVisitId }), { size: 9, color: MUTED }),
+        p.textBlock(`${t('fingerprint')}: ${c.contentSha256}`, { size: 7, color: MUTED }, 6),
+      );
+    }
   }
   return blocks;
 }

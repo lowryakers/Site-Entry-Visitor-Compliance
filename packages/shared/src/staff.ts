@@ -60,6 +60,11 @@ export const VisitDetail = VisitSummary.extend({
       answer: z.string().nullable(),
       /** For a choice: the option's wording as shown. Absent for visits recorded before this was kept. */
       answerLabel: LocalizedText.optional(),
+      /**
+       * A screening question: only the result is kept, never the answer, which
+       * can be health information (decision 0021).
+       */
+      screening: z.literal('passed').optional(),
     }),
   ),
   signatures: z.array(
@@ -74,19 +79,56 @@ export const VisitDetail = VisitSummary.extend({
       signedAt: instant,
     }),
   ),
+  /**
+   * Agreements this visit relied on an earlier signature for, instead of a new
+   * one (decision 0035): the original signature, as it was made.
+   */
+  covered: z.array(
+    z.object({
+      agreementTitle: LocalizedText,
+      revision: z.int(),
+      language: Language,
+      signedName: z.string(),
+      contentSha256: z.string(),
+      signedAt: instant,
+      /** The visit the signature was made in. */
+      signedInVisitId: z.uuid(),
+    }),
+  ),
 });
 export type VisitDetail = z.infer<typeof VisitDetail>;
 
 export const EntryPointInfo = z.object({
   id: z.uuid(),
   label: z.string(),
+  /** A printed QR poster, or a tablet at the door that resets after every visitor. */
+  kind: z.enum(['qr', 'kiosk']),
   locationName: z.string(),
   /** The QR code's link, or null for an entry point created before links were kept. */
   url: z.string().nullable(),
 });
 export const EntryPointInfos = z.array(EntryPointInfo);
 
-export const Branding = z.object({ logoUrl: z.string().nullable() });
+export const BrandColor = z.string().regex(/^#[0-9A-F]{6}$/);
+export const Branding = z.object({
+  logoUrl: z.string().nullable(),
+  /** The site's own color for its visitor check-in; null: Entrisa's default. */
+  brandColor: BrandColor.nullable(),
+  /** A short greeting on the first visitor screen; customer text, never HTML. */
+  welcome: LocalizedText.nullable(),
+});
+/**
+ * Saving branding. A field left out is left as it is; null resets it. The
+ * server checks the color's contrast and the welcome line's plain text.
+ */
+export const BrandingUpdate = z.strictObject({
+  brandColor: z.string().max(32).nullable().optional(),
+  welcome: z
+    .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+});
+export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;
 export type EntryPointInfo = z.infer<typeof EntryPointInfo>;
 
@@ -147,3 +189,27 @@ export type RollCallSummary = z.infer<typeof RollCallSummary>;
 /** Marking someone accounted for, or undoing a mistaken tap. */
 export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });
 export type RollCallMark = z.infer<typeof RollCallMark>;
+
+/** What the visitor-entry procedure text is filled from (decision 0031): names and settings only. */
+export const ProcedureInfo = z.object({
+  organizationName: z.string(),
+  locationName: z.string(),
+  today: z.string(),
+  visitorTypes: z.array(
+    z.object({
+      name: z.string(),
+      agreementTitles: z.array(z.string()),
+      questionCount: z.int(),
+      screeningCount: z.int(),
+      asksInsurance: z.boolean(),
+    }),
+  ),
+  hostCount: z.int(),
+  retentionYears: z.int(),
+  expiredDocuments: z.enum(['warn', 'block']),
+  autoSignOutHours: z.int(),
+  hasTablet: z.boolean(),
+  agreementCount: z.int(),
+  agreementsWithSpanish: z.int(),
+});
+export type ProcedureInfo = z.infer<typeof ProcedureInfo>;

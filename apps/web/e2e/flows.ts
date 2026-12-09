@@ -5,8 +5,8 @@ import { localize, type Language } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import type { DocumentKind, Pack } from '@app/shared';
 import { PNG } from 'pngjs';
-import { CATALOG } from './packs.ts';
-import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+import { CATALOG, PACKS } from './packs.ts';
+import { expectAccessible, expectFieldEdges, expectNoHorizontalScroll } from './support.ts';
 
 type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
 
@@ -16,9 +16,68 @@ export async function useLanguage(page: Page, language: Language) {
   }, language);
 }
 
+/** The quiet "Step n of total" line every visitor screen shows. */
+export async function expectStep(page: Page, language: Language, n: number, total: number) {
+  await expect(
+    page.getByText(
+      CATALOG[language]['step.of'].replace('{n}', String(n)).replace('{total}', String(total)),
+      { exact: true },
+    ),
+  ).toBeVisible();
+}
+
+/** Unfolds the optional details (company, email, phone) on the details screen. */
+export async function openMoreDetails(page: Page, language: Language = 'en') {
+  await page.locator('summary', { hasText: CATALOG[language]['details.more'] }).click();
+}
+
+/**
+ * Visitor screens on a tablet or kiosk (768px and wider): 18px text and every
+ * button at least 56px high. On a phone, at least the 48px touch size.
+ */
+export async function targetsFitTheDevice(page: Page) {
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  const found = await page.evaluate(() => ({
+    base: parseFloat(getComputedStyle(document.querySelector('main') ?? document.body).fontSize),
+    small: [
+      ...document.querySelectorAll(
+        'button, select, input:not([type=checkbox], [type=radio], [type=file])',
+      ),
+    ]
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => ({
+        label: el.textContent.trim() || el.getAttribute('aria-label') || el.tagName,
+        height: el.getBoundingClientRect().height,
+      })),
+  }));
+  const min = wide ? 56 : 48;
+  expect(found.small.filter((b) => b.height < min - 0.5)).toEqual([]);
+  expect(found.base).toBe(wide ? 18 : 16);
+}
+
+/**
+ * The agreement says "scroll to read all" exactly while there is more below,
+ * and signing never waits for it. Leaves the wording scrolled to the end.
+ */
+export async function scrollHintIsHonest(page: Page, language: Language) {
+  const m = CATALOG[language];
+  const box = page.locator('div[lang][tabindex="0"]');
+  const hint = page.getByText(m['agreement.scrollHint']);
+  await expect(page.getByRole('button', { name: m['agreement.sign'] })).toBeEnabled();
+  const overflows = await box.evaluate((el) => el.scrollHeight > el.clientHeight + 4);
+  if (overflows) await expect(hint).toBeVisible();
+  else await expect(hint).toHaveCount(0);
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(hint).toHaveCount(0);
+  return overflows;
+}
+
 export async function screenIsSound(page: Page) {
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
+  await expectFieldEdges(page);
 }
 
 /** Answers one question the way the generated suites always do; returns the answer given. */
@@ -126,4 +185,28 @@ export async function giveDocuments(
     if (check) await screenIsSound(page);
     await page.getByRole('button', { name: m['common.continue'] }).click();
   }
+}
+
+/** A driver signs in at the site's QR code, start to pass, in English. */
+export async function driverArrives(page: Page, qrPath: string, first: string) {
+  const m = CATALOG.en;
+  const driver = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find(
+    (t) => t.key === 'driver',
+  );
+  if (!driver) throw new Error('starter pack has no driver');
+  await page.goto(qrPath);
+  const another = page.getByRole('button', { name: m['entry.someoneElse'] });
+  const type = page.getByRole('button', { name: driver.name.en });
+  await expect(another.or(type).first()).toBeVisible();
+  if (await another.isVisible()) await another.click();
+  await type.click();
+  await page.getByLabel(m['details.firstName']).fill(first);
+  await page.getByLabel(m['details.lastName']).fill('Muster');
+  await answerAll(page, driver.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  for (let i = 0; i < driver.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
 }

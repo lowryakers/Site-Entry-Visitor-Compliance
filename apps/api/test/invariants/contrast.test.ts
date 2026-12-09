@@ -1,0 +1,200 @@
+// INVARIANT: every colour pair the product actually uses meets WCAG 2.2 AA.
+// Text 4.5:1 (1.4.3; large display text 3:1), and field borders and focus
+// rings 3:1 against everything they are drawn on (1.4.11, 2.4.7). The colours
+// are read from the stylesheets themselves, so changing a token is checked
+// here without anyone remembering to update this file.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { contrastRatio } from '@app/shared/brand-color';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+const PUBLIC = read('../../src/site/pages.ts');
+const HOME = read('../../src/site/home.ts');
+const APP = read('../../../web/src/styles/app.css');
+
+/** The public site's :root tokens, by name: --ink → #0B1F2A. */
+function publicTokens(): Map<string, string> {
+  const root = /:root\{([^}]*)\}/.exec(PUBLIC)?.[1];
+  if (!root) throw new Error('no :root in pages.ts');
+  return new Map(
+    [...root.matchAll(/--([a-z0-9-]+):(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1] ?? '', m[2] ?? '']),
+  );
+}
+
+/** The app's colour tokens: the @theme values, then a scope's overrides (e.g. .staff-shell). */
+function appTokens(scope?: string): Map<string, string> {
+  const block = (re: RegExp) => re.exec(APP)?.[1] ?? '';
+  const tokens = new Map<string, string>();
+  const take = (css: string) => {
+    for (const m of css.matchAll(/--color-([a-z0-9-]+):\s*([^;]+);/g)) {
+      const value = (m[2] ?? '').trim();
+      const ref = /^var\(--color-([a-z0-9-]+)\)$/.exec(value)?.[1];
+      tokens.set(m[1] ?? '', ref ? (tokens.get(ref) ?? value) : value);
+    }
+  };
+  take(block(/@theme\s*\{([^}]*)\}/));
+  if (scope) take(block(new RegExp(`\\n${scope.replace('.', '\\.')}\\s*\\{([^}]*)\\}`)));
+  return tokens;
+}
+
+/** A literal colour the stylesheet uses directly; fails if it is no longer there. */
+function literal(css: string, hex: string): string {
+  if (!css.toLowerCase().includes(hex.toLowerCase())) throw new Error(`${hex} is no longer used`);
+  return hex;
+}
+
+const site = publicTokens();
+const app = appTokens();
+const staff = appTokens('.staff-shell');
+const tok = (map: Map<string, string>, name: string, where: string) => {
+  const v = map.get(name);
+  if (!v) throw new Error(`no token ${name} in ${where}`);
+  return v;
+};
+const s = (name: string) => tok(site, name, 'pages.ts');
+const a = (name: string) => tok(app, name, 'app.css @theme');
+const t = (name: string) => tok(staff, name, 'app.css .staff-shell');
+const WHITE = '#FFFFFF';
+
+/** The colour a focus rule draws its ring in, read from the rule itself. */
+function ringOf(css: string, rule: RegExp, tokens: (name: string) => string): string {
+  const name = rule.exec(css)?.[1];
+  if (!name) throw new Error(`no focus rule ${String(rule)}`);
+  return tokens(name);
+}
+const PUBLIC_RING = ringOf(PUBLIC, /\n:focus-visible\{outline:3px solid var\(--([a-z0-9-]+)\)/, s);
+const FOOTER_RING = ringOf(
+  PUBLIC,
+  /\.foot :focus-visible\{outline-color:var\(--([a-z0-9-]+)\)\}/,
+  s,
+);
+const STAFF_RING = ringOf(
+  APP,
+  /\.staff-shell :focus-visible \{[^}]*outline: 3px solid var\(--color-([a-z0-9-]+)\)/,
+  t,
+);
+
+type Kind = 'text' | 'large text' | 'border' | 'focus ring';
+const MIN: Record<Kind, number> = { text: 4.5, 'large text': 3, border: 3, 'focus ring': 3 };
+interface Pair {
+  kind: Kind;
+  what: string;
+  fg: string;
+  bg: string;
+}
+
+const PAIRS: Pair[] = [
+  // ── Public site: text ──
+  { kind: 'text', what: 'public: ink on cream paper', fg: s('ink'), bg: s('paper') },
+  { kind: 'text', what: 'public: ink on white', fg: s('ink'), bg: WHITE },
+  { kind: 'text', what: 'public: muted on cream paper', fg: s('muted'), bg: s('paper') },
+  { kind: 'text', what: 'public: muted on paper-2', fg: s('muted'), bg: s('paper-2') },
+  { kind: 'text', what: 'public: muted on white', fg: s('muted'), bg: WHITE },
+  { kind: 'text', what: 'public: teal on cream paper', fg: s('teal'), bg: s('paper') },
+  {
+    kind: 'text',
+    what: 'public: teal-700 links on cream paper',
+    fg: s('teal-700'),
+    bg: s('paper'),
+  },
+  { kind: 'text', what: 'public: teal-700 links on white', fg: s('teal-700'), bg: WHITE },
+  { kind: 'text', what: 'public: white on teal button', fg: WHITE, bg: s('teal') },
+  { kind: 'text', what: 'public: white on teal-700 (hover)', fg: WHITE, bg: s('teal-700') },
+  { kind: 'text', what: 'public: white on teal-900 (pressed)', fg: WHITE, bg: s('teal-900') },
+  { kind: 'text', what: 'public: teal-900 on mint-100', fg: s('teal-900'), bg: s('mint-100') },
+  {
+    kind: 'text',
+    what: 'public: footer #B7C7CE on ink',
+    fg: literal(PUBLIC, '#B7C7CE'),
+    bg: s('ink'),
+  },
+  {
+    kind: 'text',
+    what: 'public: footer links #E6EEF1 on ink',
+    fg: literal(PUBLIC, '#E6EEF1'),
+    bg: s('ink'),
+  },
+  { kind: 'text', what: 'public: footer white on ink', fg: WHITE, bg: s('ink') },
+  {
+    kind: 'large text',
+    what: 'public: mint display heading on teal (closing band)',
+    fg: s('mint'),
+    bg: s('teal'),
+  },
+  // ── Public site: focus rings (wherever each is drawn) ──
+  { kind: 'focus ring', what: 'public: ring on cream paper', fg: PUBLIC_RING, bg: s('paper') },
+  { kind: 'focus ring', what: 'public: ring on white', fg: PUBLIC_RING, bg: WHITE },
+  { kind: 'focus ring', what: 'public: ring on paper-2', fg: PUBLIC_RING, bg: s('paper-2') },
+  {
+    kind: 'focus ring',
+    what: 'public: teal button, white gap against the button',
+    fg: WHITE,
+    bg: s('teal'),
+  },
+  {
+    kind: 'focus ring',
+    what: 'public: teal button, ring against its white gap',
+    fg: PUBLIC_RING,
+    bg: WHITE,
+  },
+  {
+    kind: 'focus ring',
+    what: 'public: white ring inside teal areas',
+    fg: literal(HOME, '.closer :focus-visible') && WHITE,
+    bg: s('teal'),
+  },
+  {
+    kind: 'focus ring',
+    what: 'public: footer ring on the dark footer',
+    fg: FOOTER_RING,
+    bg: s('ink'),
+  },
+  // ── App (visitor screens): text ──
+  { kind: 'text', what: 'app: ink on white', fg: a('ink'), bg: a('paper') },
+  { kind: 'text', what: 'app: muted on white', fg: a('ink-muted'), bg: a('paper') },
+  { kind: 'text', what: 'app: muted on surface', fg: a('ink-muted'), bg: a('surface') },
+  { kind: 'text', what: 'app: accent links on white', fg: a('accent'), bg: a('paper') },
+  { kind: 'text', what: 'app: danger on white', fg: a('danger'), bg: a('paper') },
+  { kind: 'text', what: 'app: white on accent button', fg: a('accent-ink'), bg: a('accent') },
+  {
+    kind: 'text',
+    what: 'app: white on accent-strong (hover)',
+    fg: a('accent-ink'),
+    bg: a('accent-strong'),
+  },
+  { kind: 'text', what: 'app: ink on notice', fg: a('ink'), bg: a('notice') },
+  // ── App (visitor screens): borders ──
+  { kind: 'border', what: 'app: field edge on white', fg: a('field'), bg: a('paper') },
+  { kind: 'border', what: 'app: field edge on surface', fg: a('field'), bg: a('surface') },
+  // ── Staff app: text ──
+  { kind: 'text', what: 'staff: ink on warm page', fg: t('ink'), bg: t('surface') },
+  { kind: 'text', what: 'staff: ink on white cards', fg: t('ink'), bg: t('paper') },
+  { kind: 'text', what: 'staff: muted on warm page', fg: t('ink-muted'), bg: t('surface') },
+  { kind: 'text', what: 'staff: muted on white cards', fg: t('ink-muted'), bg: t('paper') },
+  { kind: 'text', what: 'staff: accent links on warm page', fg: t('accent'), bg: t('surface') },
+  { kind: 'text', what: 'staff: accent links on white cards', fg: t('accent'), bg: t('paper') },
+  { kind: 'text', what: 'staff: danger on white cards', fg: t('danger'), bg: t('paper') },
+  // ── Staff app: borders and focus rings ──
+  { kind: 'border', what: 'staff: field edge on white cards', fg: t('field'), bg: t('paper') },
+  { kind: 'border', what: 'staff: field edge on warm page', fg: t('field'), bg: t('surface') },
+  { kind: 'focus ring', what: 'staff: ring on warm page', fg: STAFF_RING, bg: t('surface') },
+  { kind: 'focus ring', what: 'staff: ring on white cards', fg: STAFF_RING, bg: t('paper') },
+];
+
+const rows: string[] = [];
+afterAll(() => {
+  // One line a pair, to paste back: the ratio, the minimum and the verdict.
+  process.stdout.write(`\nContrast (WCAG 2.2 AA)\n${rows.join('\n')}\n\n`);
+});
+
+describe('every colour pair in use', () => {
+  it.each(PAIRS.map((p) => [p.what, p] as const))('%s', (_what, p) => {
+    const ratio = contrastRatio(p.fg, p.bg);
+    const min = MIN[p.kind];
+    rows.push(
+      `${ratio >= min ? 'pass' : 'FAIL'}  ${ratio.toFixed(2).padStart(5)}:1  (min ${String(min)}:1, ${p.kind})  ${p.what}  ${p.fg} on ${p.bg}`,
+    );
+    expect(ratio, `${p.what}: ${p.fg} on ${p.bg}`).toBeGreaterThanOrEqual(min);
+  });
+});

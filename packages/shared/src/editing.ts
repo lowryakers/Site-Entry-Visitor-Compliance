@@ -3,6 +3,7 @@
 // place: a change publishes a new revision, and every earlier signature keeps
 // pointing at the words that were actually signed.
 import { z } from 'zod';
+import { AGREEMENT_REUSE, REUSE_MAX_MONTHS } from './reuse.ts';
 import { DOCUMENT_KINDS, DocumentKind, ExpiredDocuments, Language, Questions } from './content.ts';
 
 const bounded = (max: number) => z.string().trim().min(1).max(max);
@@ -19,11 +20,22 @@ const sameLanguages = (v: {
 }) => (v.title.es === undefined) === (v.body.es === undefined);
 const sameLanguagesMessage = { error: 'Give the title and wording in the same languages' };
 
+/** How long one signature covers a returning visitor (decision 0035). */
+export const AgreementReuse = z.enum(AGREEMENT_REUSE);
+export type AgreementReuse = z.infer<typeof AgreementReuse>;
+const ReuseMonths = z.int().min(1).max(REUSE_MAX_MONTHS).nullable();
+/** 'months' and only 'months' carries a number. */
+const reuseShape = (v: { reuse?: string | undefined; reuseMonths?: number | null | undefined }) =>
+  (v.reuse === 'months') === (v.reuseMonths !== null && v.reuseMonths !== undefined);
+const reuseShapeMessage = { error: 'Give a number of months for "every N months", and only then' };
+
 export const EditableAgreement = z.object({
   id: z.uuid(),
   key: z.string(),
   requireSignature: z.boolean(),
   retired: z.boolean(),
+  reuse: AgreementReuse,
+  reuseMonths: ReuseMonths,
   revision: z.int(),
   title: TitleText,
   body: WordingText,
@@ -44,7 +56,11 @@ export const EditableVisitorType = z.object({
 });
 export type EditableVisitorType = z.infer<typeof EditableVisitorType>;
 
-export const SiteSettings = z.strictObject({ expiredDocuments: ExpiredDocuments });
+export const SiteSettings = z.strictObject({
+  expiredDocuments: ExpiredDocuments,
+  /** How long visit records and signed agreements are kept (decision 0021). */
+  retentionYears: z.int().min(1).max(7),
+});
 export type SiteSettings = z.infer<typeof SiteSettings>;
 
 export const Host = z.object({
@@ -86,8 +102,15 @@ export type VisitorTypeUpdate = z.input<typeof VisitorTypeUpdate>;
 export type VisitorTypeUpdateData = z.output<typeof VisitorTypeUpdate>;
 
 export const AgreementCreate = z
-  .strictObject({ title: TitleText, body: WordingText, requireSignature: z.boolean() })
-  .refine(sameLanguages, sameLanguagesMessage);
+  .strictObject({
+    title: TitleText,
+    body: WordingText,
+    requireSignature: z.boolean(),
+    reuse: AgreementReuse.default('every_visit'),
+    reuseMonths: ReuseMonths.default(null),
+  })
+  .refine(sameLanguages, sameLanguagesMessage)
+  .refine(reuseShape, reuseShapeMessage);
 export type AgreementCreate = z.input<typeof AgreementCreate>;
 
 export const AgreementRevisionCreate = z
@@ -95,8 +118,13 @@ export const AgreementRevisionCreate = z
   .refine(sameLanguages, sameLanguagesMessage);
 export type AgreementRevisionCreate = z.input<typeof AgreementRevisionCreate>;
 
-export const AgreementSettings = z.strictObject({
-  requireSignature: z.boolean(),
-  retired: z.boolean(),
-});
+export const AgreementSettings = z
+  .strictObject({
+    requireSignature: z.boolean(),
+    retired: z.boolean(),
+    // Required, so a caller changing something else never resets the rule.
+    reuse: AgreementReuse,
+    reuseMonths: ReuseMonths,
+  })
+  .refine(reuseShape, reuseShapeMessage);
 export type AgreementSettings = z.input<typeof AgreementSettings>;

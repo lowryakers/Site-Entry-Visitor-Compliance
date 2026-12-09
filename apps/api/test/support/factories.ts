@@ -9,7 +9,9 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
 
-export type TenantTable = keyof DB;
+// Every table in `public`. Lead data in `growth` is Clinker's own, not a
+// tenant's (decision 0023), and has its own checks (test/support/growth.ts).
+export type TenantTable = Exclude<keyof DB, `growth.${string}`>;
 
 /**
  * Inserts one row belonging to `orgId` using `tx`, creating whatever it depends
@@ -37,6 +39,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   sessions: 'org_id',
   outbound_emails: 'org_id',
   org_logos: 'org_id',
+  org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
   documents: 'org_id',
@@ -46,6 +49,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   roll_calls: 'org_id',
   roll_call_people: 'org_id',
   legal_acceptances: 'org_id',
+  returning_tokens: 'org_id',
+  signature_reuses: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -301,6 +306,38 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         method: 'typed',
       })
       .execute(),
+  returning_tokens: async (tx, orgId) =>
+    tx
+      .insertInto('returning_tokens')
+      .values({ org_id: orgId, person_id: await makePerson(tx, orgId), token_hash: hex64() })
+      .execute(),
+  signature_reuses: async (tx, orgId) => {
+    // A visit covered by an earlier signature of the same revision.
+    const revision = await makeRevision(tx, orgId);
+    const signature = await tx
+      .insertInto('signatures')
+      .values({
+        org_id: orgId,
+        visit_id: await makeVisit(tx, orgId),
+        agreement_revision_id: revision,
+        language: 'en',
+        signed_name: 'Ana Ruiz',
+        method: 'typed',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return tx
+      .insertInto('signature_reuses')
+      .values({
+        org_id: orgId,
+        visit_id: await makeVisit(tx, orgId),
+        signature_id: signature.id,
+        agreement_revision_id: revision,
+        reuse_rule: 'months',
+        reuse_months: 12,
+      })
+      .execute();
+  },
   org_logos: (tx, orgId) =>
     tx
       .insertInto('org_logos')
@@ -309,6 +346,15 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         content_type: 'image/png',
         data: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
         sha256: hex64(),
+      })
+      .execute(),
+  org_branding: (tx, orgId) =>
+    tx
+      .insertInto('org_branding')
+      .values({
+        org_id: orgId,
+        brand_color: '#1A73E8',
+        welcome: JSON.stringify({ en: 'Welcome', es: 'Bienvenido' }),
       })
       .execute(),
   subscriptions: (tx, orgId) =>

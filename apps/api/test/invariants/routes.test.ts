@@ -22,7 +22,19 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /health',
     'GET /privacy',
     'GET /terms',
+    // For search engines: what may be read, and the list of public pages.
+    'GET /robots.txt',
+    'GET /sitemap.xml',
     'GET /api/packs',
+    // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
+    'GET /api/leads/config',
+    // The unsubscribe link in every follow-up email, and its one-click POST.
+    'GET /leads/unsubscribe/:token',
+    'POST /leads/unsubscribe/:token',
+    // A reply to a follow-up, forwarded by the mail host; 404 unless switched on.
+    'POST /api/leads/email/inbound/:secret',
+    // Texts back from leads, from the SMS provider; refused (403) unless signed.
+    'POST /api/leads/sms/inbound',
     'POST /api/auth/consume',
     'POST /api/auth/login',
     'POST /api/billing/webhook',
@@ -35,6 +47,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',
+    // A returning phone asking what it need not sign again (decision 0035).
+    'POST /api/entry/:entryToken/returning',
   ],
 };
 
@@ -83,7 +97,15 @@ describe('the server', () => {
 
   // The only routes that may skip the same-origin rule: webhooks that prove
   // themselves by signature. Adding one changes in review, on purpose.
-  const SIGNED_WEBHOOKS = ['POST /api/billing/webhook'];
+  const SIGNED_WEBHOOKS = [
+    'POST /api/billing/webhook',
+    // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
+    'POST /leads/unsubscribe/:token',
+    // Lead replies, forwarded by the mail host; the secret in the path is the proof.
+    'POST /api/leads/email/inbound/:secret',
+    // Texts back from leads; the SMS provider's signature is the proof.
+    'POST /api/leads/sms/inbound',
+  ];
 
   it('exempts only reviewed, public, signed webhooks from the same-origin rule', async () => {
     const app = await buildServer({ db, logLevel: 'silent' });

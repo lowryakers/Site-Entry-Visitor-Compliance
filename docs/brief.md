@@ -48,10 +48,11 @@ can't justify $39 a month, the product is wrong, not the customer.**
   - sign each agreement by drawing or typing their name;
   - get a pass on the phone and sign out from it.
 - **Industry packs:** ready-made questions and agreements per industry, in a
-  lean or full version: **warehouse, 3PL and manufacturing** (reviewed:
-  forklift and dock safety, contractor permits and lockout/tagout, driver
-  rules) and **food, beverage and supplement plants** (draft, pending the
-  owner's review). A generic starter pack is used for development and tests.
+  lean or full version: **food, beverage and supplement plants** (reviewed and
+  offered at sign-up, decision 0033) and **warehouse, 3PL and manufacturing**
+  (reviewed: forklift and dock safety, contractor permits and lockout/tagout,
+  driver rules), plus a general 'Other site' pack (id starter) for sites that
+  are neither.
 - **Certificates of insurance** (decision 0016):
   - a contractor photographs or uploads it, and it's reused while current;
   - expired or missing certificates are flagged for staff (or stop sign-in, if
@@ -71,6 +72,9 @@ can't justify $39 a month, the product is wrong, not the customer.**
   one is kept as a drill record.
 - **Audit exports** (decision 0015): a PDF audit packet and a spreadsheet for
   any range of up to a year, in one tap each.
+- **Procedure text** (decision 0031): optional ready-made 'Visitor and contractor
+  entry' text for a plant's own SOPs, copied or downloaded as Word, filled from
+  its setup.
 - **Setup:** the site edits its questions and agreements (each change is a new
   version, and old signatures keep the words actually signed), adds its logo
   and prints its QR poster.

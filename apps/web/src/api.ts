@@ -1,6 +1,9 @@
 // The web app's only door to the API. Shapes come from @app/shared as types;
 // the API validates everything it receives.
+import type { ProcedureData } from '@app/shared/procedure';
 import type {
+  LeadsConfig,
+  BrandingUpdate,
   EntryDocument,
   AgreementCreate,
   AgreementRevisionCreate,
@@ -24,6 +27,9 @@ import type {
   RollCallMark,
   RollCallSummary,
   SiteContent,
+  TeamInvite,
+  TeamMember,
+  TeamRoleChange,
   SiteSettings,
   VisitDetail,
   VisitLogQuery,
@@ -31,6 +37,8 @@ import type {
   VisitorTypeCreate,
   VisitorTypeUpdate,
   VisitSummary,
+  ReturningRequest,
+  ReturningResponse,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -93,6 +101,8 @@ export const api = {
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  returning: (token: string, request: ReturningRequest) =>
+    call<ReturningResponse>('POST', `${entry(token)}/returning`, request),
   documentOnFile: (token: string, documentToken: string) =>
     call<EntryDocument>('GET', `${entry(token)}/documents/${encodeURIComponent(documentToken)}`),
   pass: (token: string, passToken: string) =>
@@ -101,6 +111,7 @@ export const api = {
     call<VisitPass>('POST', `${entry(token)}/passes/${encodeURIComponent(passToken)}/sign-out`),
 
   packs: () => call<PackChoice[]>('GET', '/api/packs'),
+  leadsConfig: () => call<LeadsConfig>('GET', '/api/leads/config'),
   signUp: (request: SignUpRequest) => call<{ sent: true }>('POST', '/api/signup', request),
   requestLogin: (request: LoginRequest) => call<{ sent: true }>('POST', '/api/auth/login', request),
   useLink: (token: string) => call<SessionInfo>('POST', '/api/auth/consume', { token }),
@@ -120,10 +131,18 @@ export const api = {
   finishRollCall: (id: string) =>
     call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
+  procedure: () => call<ProcedureData>('GET', '/api/staff/procedure'),
+  createKioskLink: () => call<EntryPointInfo[]>('POST', '/api/staff/entry-points/kiosk'),
 
   content: () => call<SiteContent>('GET', '/api/staff/content'),
   createVisitorType: (input: VisitorTypeCreate) =>
     call<SiteContent>('POST', '/api/staff/visitor-types', input),
+  team: () => call<TeamMember[]>('GET', '/api/staff/team'),
+  invite: (input: TeamInvite) => call<TeamMember[]>('POST', '/api/staff/team', input),
+  changeRole: (id: string, input: TeamRoleChange) =>
+    call<TeamMember[]>('PUT', `/api/staff/team/${encodeURIComponent(id)}`, input),
+  removeMember: (id: string) =>
+    call<TeamMember[]>('DELETE', `/api/staff/team/${encodeURIComponent(id)}`),
   addHost: (input: HostInput) => call<SiteContent>('POST', '/api/staff/hosts', input),
   removeHost: (id: string) =>
     call<SiteContent>('DELETE', `/api/staff/hosts/${encodeURIComponent(id)}`),
@@ -141,6 +160,7 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
+  saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),
   agreementSettings: (id: string, input: AgreementSettings) =>
     call<SiteContent>('PUT', `/api/staff/agreements/${encodeURIComponent(id)}`, input),
 };

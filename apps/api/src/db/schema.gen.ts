@@ -42,6 +42,8 @@ export interface Agreements {
   org_id: string;
   require_signature: Generated<boolean>;
   retired_at: Timestamp | null;
+  reuse: Generated<string>;
+  reuse_months: number | null;
 }
 
 export interface AuditLog {
@@ -95,6 +97,55 @@ export interface EntryPoints {
   token_hash: string;
 }
 
+export interface GrowthLeadEvents {
+  at: Generated<Timestamp>;
+  channel: string | null;
+  dry_run: Generated<boolean>;
+  id: Generated<string>;
+  lead_id: string;
+  meta: Generated<Json>;
+  touch: string | null;
+  type: string;
+}
+
+export interface GrowthLeads {
+  company: string;
+  created_at: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  language: string;
+  name: string;
+  org_id: string;
+  phone_e164: string | null;
+  replied_at: Timestamp | null;
+  sms_consent_at: Timestamp | null;
+  sms_consent_version: string | null;
+  status: Generated<string>;
+  stop_reason: string | null;
+  timezone: string;
+}
+
+export interface GrowthSuppressions {
+  at: Generated<Timestamp>;
+  hash: string;
+  kind: string;
+  reason: string;
+}
+
+export interface GrowthTouches {
+  attempts: Generated<number>;
+  channel: string;
+  claimed_at: Timestamp | null;
+  due_at: Timestamp;
+  id: Generated<string>;
+  key: string;
+  lead_id: string;
+  next_attempt_at: Timestamp | null;
+  sent_at: Timestamp | null;
+  skip_reason: string | null;
+  status: Generated<string>;
+}
+
 export interface Hosts {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -138,6 +189,14 @@ export interface Organizations {
   expired_documents: Generated<string>;
   id: string;
   name: string;
+  retention_years: Generated<number>;
+}
+
+export interface OrgBranding {
+  brand_color: string | null;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  welcome: Json | null;
 }
 
 export interface OrgLogos {
@@ -175,6 +234,14 @@ export interface People {
   phone: string | null;
 }
 
+export interface ReturningTokens {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  org_id: string;
+  person_id: string;
+  token_hash: string;
+}
+
 export interface RollCallPeople {
   accounted_at: Timestamp | null;
   accounted_by: string | null;
@@ -202,6 +269,16 @@ export interface Sessions {
   user_id: string;
 }
 
+export interface SignatureReuses {
+  agreement_revision_id: string;
+  created_at: Generated<Timestamp>;
+  org_id: string;
+  reuse_months: number | null;
+  reuse_rule: string;
+  signature_id: string;
+  visit_id: string;
+}
+
 export interface Signatures {
   agreement_revision_id: string;
   content_sha256: Generated<string>;
@@ -218,6 +295,7 @@ export interface Signatures {
 export interface Subscriptions {
   cancel_at_period_end: Generated<boolean>;
   current_period_end: Timestamp | null;
+  ended_at: Timestamp | null;
   last_event_at: Timestamp;
   org_id: string;
   plan: string | null;
@@ -277,6 +355,8 @@ export interface Visits {
   org_id: string;
   pass_token_hash: string;
   person_id: string;
+  questions_sha256: string | null;
+  returning_token_id: string | null;
   signed_in_at: Generated<Timestamp>;
   signed_out_at: Timestamp | null;
   signed_out_by: string | null;
@@ -292,17 +372,24 @@ export interface DB {
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
+  "growth.lead_events": GrowthLeadEvents;
+  "growth.leads": GrowthLeads;
+  "growth.suppressions": GrowthSuppressions;
+  "growth.touches": GrowthTouches;
   hosts: Hosts;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;
+  org_branding: OrgBranding;
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  returning_tokens: ReturningTokens;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;
+  signature_reuses: SignatureReuses;
   signatures: Signatures;
   subscriptions: Subscriptions;
   users: Users;

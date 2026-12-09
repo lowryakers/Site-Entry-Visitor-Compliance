@@ -68,7 +68,11 @@ export async function signUpAndSignIn(
  * A second, plain 'staff' member of the same site, signed in. There is no
  * invitation feature yet, so the user and session are written directly.
  */
-export async function staffMemberOf(db: Database, site: SignedUp): Promise<string> {
+export async function staffMemberOf(
+  db: Database,
+  site: SignedUp,
+  role: 'staff' | 'admin' = 'staff',
+): Promise<string> {
   const token = site.cookie.split('=')[1] ?? '';
   const { rows } = await sql<{
     org_id: string;
@@ -83,7 +87,7 @@ export async function staffMemberOf(db: Database, site: SignedUp): Promise<strin
         org_id: orgId,
         email: `staff-${randomUUID().slice(0, 8)}@example.com`,
         name: 'Pat Staff',
-        role: 'staff',
+        role,
       })
       .returning('id')
       .executeTakeFirstOrThrow();

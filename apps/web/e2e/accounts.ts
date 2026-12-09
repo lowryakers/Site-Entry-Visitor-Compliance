@@ -27,7 +27,7 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
   await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
   await page.goto(await latestLinkTo(email));
   await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
-  await page.getByRole('link', { name: m['nav.qr'] }).click();
+  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
   const url = await page.locator('code').first().textContent();
   if (!url) throw new Error('no QR link');
   return { email, qrPath: new URL(url).pathname };

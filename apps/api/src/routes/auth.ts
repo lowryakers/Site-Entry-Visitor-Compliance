@@ -22,11 +22,20 @@ import {
   type AccountsContext,
 } from '../domain/accounts.ts';
 import { SESSION_COOKIE, userOf } from '../http/user-auth.ts';
+import { captureLead, leadContactOf } from '../leads/capture.ts';
+import type { LeadsSettings } from '../leads/settings.ts';
+
+// The general sign-up option, offered after the industry packs (decision 0032).
+const GENERAL_PACK = 'starter';
 
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
 export const authRoutes =
-  (ctx: AccountsContext, packs: ReadonlyMap<string, Pack>): FastifyPluginCallbackZod =>
+  (
+    ctx: AccountsContext,
+    packs: ReadonlyMap<string, Pack>,
+    leads: { settings: LeadsSettings; onQueued: () => void },
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const secure = new URL(ctx.publicUrl).protocol === 'https:';
     const cookie = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure };
@@ -35,12 +44,19 @@ export const authRoutes =
       '/api/packs',
       { config: { access: 'public' }, schema: { response: { 200: PackChoices } } },
       () =>
-        [...packs.values()].map((p) => ({
-          id: p.id,
-          name: p.name,
-          description: p.description,
-          hasLean: hasLeanSetup(p),
-        })),
+        [...packs.values()]
+          // Industry packs first, the general option last (decision 0032).
+          .sort(
+            (a, b) =>
+              Number(a.id === GENERAL_PACK) - Number(b.id === GENERAL_PACK) ||
+              a.id.localeCompare(b.id),
+          )
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            hasLean: hasLeanSetup(p),
+          })),
     );
 
     app.post(
@@ -50,7 +66,26 @@ export const authRoutes =
         schema: { body: SignUpRequest, response: { 200: LinkSent } },
       },
       async (request) => {
-        await signUp(ctx, packs, request.body);
+        // Checked first: a bad number or stale consent wording creates nothing.
+        const contact = leadContactOf(request.body, leads.settings);
+        const { orgId } = await signUp(ctx, packs, request.body);
+        // An address that already owns a site was sent a sign-in link: no new lead.
+        if (orgId === null) return { sent: true as const };
+        // After the sign-up has committed, and never a reason for it to fail.
+        try {
+          const captured = await captureLead(ctx.db, leads.settings, {
+            orgId,
+            name: request.body.name,
+            email: request.body.email,
+            language: request.body.language,
+            timezone: request.body.timezone,
+            company: request.body.organizationName,
+            contact,
+          });
+          if (captured === 'captured') leads.onQueued();
+        } catch (err) {
+          request.log.error({ err }, 'lead capture failed; sign-up went ahead');
+        }
         return { sent: true as const };
       },
     );

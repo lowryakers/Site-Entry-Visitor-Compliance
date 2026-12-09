@@ -22,7 +22,14 @@ import {
   rollCallHistory,
   startRollCall,
 } from '../domain/roll-calls.ts';
-import { entryPoints, onSite, signOutByStaff, visitDetail, visitLog } from '../domain/staff.ts';
+import {
+  ensureKioskEntryPoint,
+  entryPoints,
+  onSite,
+  signOutByStaff,
+  visitDetail,
+  visitLog,
+} from '../domain/staff.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const VisitParams = z.object({ visitId: z.uuid() });
@@ -77,6 +84,18 @@ export const staffRoutes =
         asUser(request, (tx) =>
           signOutByStaff(tx, request.params.visitId, { id: userOf(request).userId }),
         ),
+    );
+
+    app.post(
+      '/api/staff/entry-points/kiosk',
+      {
+        config: { access: 'user', roles: ['owner', 'admin'] },
+        schema: { response: { 200: EntryPointInfos } },
+      },
+      async (request) => {
+        const { orgId, userId } = userOf(request);
+        return asUser(request, (tx) => ensureKioskEntryPoint(tx, { orgId, userId }, publicUrl));
+      },
     );
 
     app.get(

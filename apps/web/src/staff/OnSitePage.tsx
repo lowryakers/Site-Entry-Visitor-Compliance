@@ -8,18 +8,25 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { documentFlags, formatTime } from './format.ts';
+import { useScrollRestore } from '../ui/useScrollRestore.ts';
+import { documentFlags, documentsOk, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
+import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
 
 export function OnSitePage({
   canEdit,
+  isOwner,
   billing,
+  billingFailed = false,
   organizationName,
 }: {
   canEdit: boolean;
+  isOwner: boolean;
   billing: BillingState | null;
+  /** Billing could not load: the panel is as complete as it will get without it. */
+  billingFailed?: boolean;
   organizationName: string;
 }) {
   const { t, language } = useStaffI18n();
@@ -29,6 +36,15 @@ export function OnSitePage({
   const [confirming, setConfirming] = useState<string | null>(null);
   // Until the first visitor ever signs in, owners see what is left to go live.
   const [hadVisitors, setHadVisitors] = useState<boolean | null>(null);
+  // The getting-started panel loads its own parts; a reload waits for them too.
+  const [startIn, setStartIn] = useState(false);
+  const startLoaded = useCallback(() => {
+    setStartIn(true);
+  }, []);
+  const showsStart = canEdit && hadVisitors === false && (visits?.length ?? 0) === 0;
+  useScrollRestore(
+    visits !== null && (!canEdit || hadVisitors !== null) && (!showsStart || startIn),
+  );
 
   useEffect(() => {
     if (!canEdit) return;
@@ -63,6 +79,10 @@ export function OnSitePage({
     };
   }, [load]);
 
+  // The list has loaded and says nobody is here: the only time the roll call
+  // button is quiet.
+  const nobodyHere = visits !== null && !failed && visits.length === 0;
+
   const signOut = async (id: string) => {
     await api.signOutVisit(id).catch(() => {
       setFailed(true);
@@ -74,13 +94,18 @@ export function OnSitePage({
   return (
     <>
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
-        <GettingStarted billing={billing} organizationName={organizationName} />
+        <GettingStarted
+          billing={billing}
+          organizationName={organizationName}
+          isOwner={isOwner}
+          billingFailed={billingFailed}
+          onLoaded={startLoaded}
+        />
       )}
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('onSite.title')}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageTitle title={t('onSite.title')}>
           {visits && (
-            <p className="text-lg text-ink-muted" role="status">
+            <p className="text-lg text-ink-muted tabular-nums" role="status">
               {t('onSite.count', { n: visits.length })}
               {updatedAt && (
                 <span className="text-sm">
@@ -90,11 +115,18 @@ export function OnSitePage({
               )}
             </p>
           )}
-        </div>
+        </PageTitle>
         <div className="flex shrink-0 gap-2 print:hidden">
+          {/* Always here, for every role (decision 0018). Solid red when anyone
+              is on site, or when we cannot tell (loading, or the list failed);
+              outlined only when the list says the site is empty. */}
           <Link
             href="/roll-call"
-            className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white hover:brightness-110"
+            className={`flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border-2 border-danger px-4 text-sm font-semibold ${
+              nobodyHere
+                ? 'bg-paper text-danger hover:bg-danger/5'
+                : 'bg-danger text-white hover:brightness-110'
+            }`}
           >
             {t('rollCall.start')}
           </Link>
@@ -103,73 +135,94 @@ export function OnSitePage({
             onClick={() => {
               window.print();
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface active:bg-line"
           >
             {t('onSite.print')}
           </button>
         </div>
       </div>
       {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
-      {visits?.length === 0 && <p className="text-lg text-ink-muted">{t('onSite.empty')}</p>}
-      <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
-        {visits?.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <Link href={`/visits/${v.id}`} className="min-w-0 hover:underline">
-              <p className="text-lg font-semibold">{v.visitorName}</p>
-              <p className="text-sm text-ink-muted">
-                {[
-                  localize(v.visitorTypeName, language),
-                  v.company,
-                  v.hostName && `${t('visit.host')}: ${v.hostName}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
-              </p>
-              {documentFlags(t, v.documents).length > 0 && (
-                <p className="text-sm font-semibold text-danger">
-                  {documentFlags(t, v.documents).join(' · ')}
+      {visits?.length === 0 && (
+        <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
+          <p className="text-lg">{t('onSite.empty')}</p>
+          <Link
+            href="/qr"
+            className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline underline-offset-4 print:hidden"
+          >
+            {t('onSite.openQr')}
+          </Link>
+        </div>
+      )}
+      {visits !== null && visits.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs print:rounded-none print:shadow-none">
+          {visits.map((v) => (
+            <li
+              key={v.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
+            >
+              <Link
+                href={`/visits/${v.id}`}
+                className="min-w-0 [overflow-wrap:anywhere] underline underline-offset-4"
+              >
+                <p className="text-lg font-semibold">{v.visitorName}</p>
+                <p className="text-sm text-ink-muted">
+                  {[
+                    localize(v.visitorTypeName, language),
+                    v.company,
+                    v.hostName && `${t('visit.host')}: ${v.hostName}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
-              )}
-            </Link>
-            <div className="flex gap-2 print:hidden">
-              {confirming === v.id ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void signOut(v.id)}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white"
-                  >
-                    {t('onSite.confirmSignOut', { name: v.visitorName })}
-                  </button>
+                <p className="text-sm text-ink-muted tabular-nums">
+                  {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
+                </p>
+                {documentFlags(t, v.documents).length > 0 && (
+                  <p className="text-sm font-semibold text-danger">
+                    {documentFlags(t, v.documents).join(' · ')}
+                  </p>
+                )}
+                {documentsOk(t, v.documents).map((ok) => (
+                  <Badge key={ok}>{ok}</Badge>
+                ))}
+              </Link>
+              <div className="flex gap-2 print:hidden">
+                {confirming === v.id ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void signOut(v.id)}
+                      className="min-h-(--spacing-touch) max-w-full rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
+                    >
+                      {t('onSite.confirmSignOut', { name: v.visitorName })}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirming(null);
+                      }}
+                      className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                    >
+                      {t('pass.cancel')}
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
-                      setConfirming(null);
+                      setConfirming(v.id);
                     }}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                    aria-label={`${t('onSite.signOut')}: ${v.visitorName}`}
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
                   >
-                    {t('pass.cancel')}
+                    {t('onSite.signOut')}
                   </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirming(v.id);
-                  }}
-                  aria-label={`${t('onSite.signOut')}: ${v.visitorName}`}
-                  className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
-                >
-                  {t('onSite.signOut')}
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

@@ -11,6 +11,7 @@ import type {
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { notFound } from '../http/http-error.ts';
+import { hashToken, newToken } from './tokens.ts';
 import { visitDocuments } from './documents.ts';
 
 const summaries = (tx: TenantTx) =>
@@ -112,6 +113,24 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
     ])
     .orderBy('s.signed_at')
     .execute();
+  // Agreements this visit was covered for by an earlier signature (decision
+  // 0035): the original signature, as it was made, and the visit it was made in.
+  const covered = await tx
+    .selectFrom('signature_reuses as c')
+    .innerJoin('signatures as s', 's.id', 'c.signature_id')
+    .innerJoin('agreement_revisions as r', 'r.id', 'c.agreement_revision_id')
+    .where('c.visit_id', '=', visitId)
+    .select([
+      'r.title',
+      'r.revision',
+      's.language',
+      's.signed_name',
+      's.content_sha256',
+      's.signed_at',
+      's.visit_id',
+    ])
+    .orderBy('s.signed_at')
+    .execute();
   const [summary] = await toSummaries(tx, [base]);
   if (!summary) throw notFound('Visit not found');
   return {
@@ -129,6 +148,15 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       drawing: s.drawing_svg_path,
       contentSha256: s.content_sha256,
       signedAt: s.signed_at.toISOString(),
+    })),
+    covered: covered.map((c) => ({
+      agreementTitle: c.title as LocalizedText,
+      revision: c.revision,
+      language: c.language as VisitDetail['language'],
+      signedName: c.signed_name,
+      contentSha256: c.content_sha256,
+      signedAt: c.signed_at.toISOString(),
+      signedInVisitId: c.visit_id,
     })),
   };
 }
@@ -173,14 +201,68 @@ export async function entryPoints(tx: TenantTx, publicUrl: string): Promise<Entr
     .selectFrom('entry_points as e')
     .innerJoin('locations as l', 'l.id', 'e.location_id')
     .where('e.revoked_at', 'is', null)
-    .select(['e.id', 'e.label', 'l.name as location_name', 'e.token'])
+    .select(['e.id', 'e.label', 'e.kind', 'l.name as location_name', 'e.token'])
     .orderBy('l.name')
+    // QR posters first: the first one is "the" QR code on setup screens.
+    .orderBy(sql`e.kind = 'kiosk'`)
     .orderBy('e.label')
     .execute();
   return rows.map((r) => ({
     id: r.id,
     label: r.label,
+    kind: r.kind as EntryPointInfo['kind'],
     locationName: r.location_name,
     url: r.token ? new URL(`/e/${r.token}`, publicUrl).toString() : null,
   }));
+}
+
+/**
+ * The site's tablet-at-the-door link: an entry point of kind 'kiosk', which
+ * resets after every visitor and never keeps anyone's pass. Created once, at
+ * the first location; asking again returns the same one.
+ */
+export async function ensureKioskEntryPoint(
+  tx: TenantTx,
+  actor: { orgId: string; userId: string },
+  publicUrl: string,
+): Promise<EntryPointInfo[]> {
+  const existing = await tx
+    .selectFrom('entry_points')
+    .select('id')
+    .where('kind', '=', 'kiosk')
+    .where('revoked_at', 'is', null)
+    .executeTakeFirst();
+  if (!existing) {
+    const location = await tx
+      .selectFrom('locations')
+      .select('id')
+      .orderBy('created_at')
+      .executeTakeFirstOrThrow();
+    const token = newToken();
+    const created = await tx
+      .insertInto('entry_points')
+      .values({
+        org_id: actor.orgId,
+        location_id: location.id,
+        kind: 'kiosk',
+        label: 'Tablet at the door',
+        token,
+        token_hash: hashToken(token),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: actor.orgId,
+        actor_type: 'user',
+        actor_id: actor.userId,
+        action: 'entry_point.created',
+        subject_type: 'entry_point',
+        subject_id: created.id,
+        data: JSON.stringify({ kind: 'kiosk' }),
+      })
+      .execute();
+  }
+  return entryPoints(tx, publicUrl);
 }

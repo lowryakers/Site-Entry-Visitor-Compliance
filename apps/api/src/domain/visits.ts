@@ -10,17 +10,21 @@
 import {
   localize,
   Questions,
+  type AgreementReuse,
   type DocumentKind,
   type EntryAgreement,
   type EntryConfig,
   type Language,
   type LocalizedText,
+  type ReturningRequest,
+  type ReturningResponse,
   shownQuestions,
   type Question,
   type SignInData,
   type SignInResponse,
   type VisitPass,
 } from '@app/shared';
+import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
@@ -33,8 +37,17 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
+import { getBranding } from './branding.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
+import {
+  coverFor,
+  coveredList,
+  isReusable,
+  tokenForVisit,
+  vouchingToken,
+  type Cover,
+} from './reuse.ts';
 
 // ── Reading what a visitor is offered ───────────────────────────────────────
 
@@ -42,6 +55,8 @@ interface CurrentRevision {
   agreementId: string;
   key: string;
   requireSignature: boolean;
+  reuse: AgreementReuse;
+  reuseMonths: number | null;
   revisionId: string;
   title: LocalizedText;
   body: LocalizedText;
@@ -72,6 +87,8 @@ async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
       'a.id as agreementId',
       'a.key',
       'a.require_signature as requireSignature',
+      'a.reuse',
+      'a.reuse_months as reuseMonths',
       'r.id as revisionId',
       'r.title',
       'r.body',
@@ -105,6 +122,7 @@ async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<Ent
     title: rev.title,
     body: rev.body,
     contentHash: contentHashes,
+    reusable: isReusable(rev),
   };
 }
 
@@ -148,17 +166,45 @@ export async function loadEntryConfig(
     });
   }
   const version = await logoVersion(tx);
+  const { brandColor, welcome } = await getBranding(tx);
   return {
     site: {
       organizationName: site.organizationName,
       locationName: site.locationName,
       logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
+      brandColor,
+      welcome,
       kiosk: site.kind === 'kiosk',
       expiredDocuments: await expiredDocumentsPolicy(tx),
       hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),
     },
     visitorTypes,
   };
+}
+
+// ── A returning visitor (decision 0035) ─────────────────────────────────────
+
+/**
+ * What a returning phone need not ask, before it shows the agreements. Empty
+ * for a kiosk, an unknown token, someone else's email, or nothing valid, with
+ * no hint which. Sign-in works it out again itself; this only saves taps.
+ */
+export async function returningCover(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: ReturningRequest,
+): Promise<ReturningResponse> {
+  const presented = await vouchingToken(tx, entry, request.token, request.email || undefined);
+  if (!presented) return { covered: [] };
+  const type = await tx
+    .selectFrom('visitor_types')
+    .select('id')
+    .where('id', '=', request.visitorTypeId)
+    .where('active', '=', true)
+    .executeTakeFirst();
+  if (!type) return { covered: [] };
+  const covers = await coverFor(tx, entry, presented.id, await currentRevisions(tx, [type.id]));
+  return { covered: coveredList(covers) };
 }
 
 // ── Signing in ──────────────────────────────────────────────────────────────
@@ -190,6 +236,8 @@ interface AnswerRecord {
   answer: string | null;
   /** For a choice, the option's wording as the visitor saw it. */
   answerLabel?: LocalizedText;
+  /** For a screening question, the result in place of the answer. */
+  screening?: 'passed';
 }
 
 /** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
@@ -224,7 +272,13 @@ function checkAnswers(
         break;
       case 'yes_no':
         if (given !== 'yes' && given !== 'no') throw badRequest(`Answer yes or no: ${q.label.en}`);
-        if (q.allowedAnswer !== undefined && given !== q.allowedAnswer) blockedBy ??= q;
+        if (q.allowedAnswer !== undefined) {
+          if (given !== q.allowedAnswer) blockedBy ??= q;
+          // A screening answer can be health information: only the result is
+          // kept, and a visit exists only if it passed (decision 0021).
+          records.push({ key: q.key, label: q.label, answer: null, screening: 'passed' });
+          continue;
+        }
         break;
       case 'choice': {
         const option = q.options.find((o) => o.value === given);
@@ -394,8 +448,32 @@ export async function signIn(
   }
   const signedIds = new Set(toRecord.map((s) => s.revision.revisionId));
   if (signedIds.size !== toRecord.length) throw badRequest('Each agreement is signed once');
-  const missing = revisions.find((r) => r.requireSignature && !signedIds.has(r.revisionId));
-  if (missing) throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
+  // A returning visitor's earlier signatures, on this phone only (decision
+  // 0035). Worked out here from the token; a phone never says what is covered.
+  const presented = await vouchingToken(tx, entry, request.returningToken, request.person.email);
+  const covers = presented
+    ? await coverFor(
+        tx,
+        entry,
+        presented.id,
+        revisions.filter((r) => !signedIds.has(r.revisionId)),
+      )
+    : new Map<string, Cover>();
+  const missing = revisions.find(
+    (r) => r.requireSignature && !signedIds.has(r.revisionId) && !covers.has(r.revisionId),
+  );
+  if (missing) {
+    // The phone may have expected it to be covered (it had expired, or the
+    // rule changed): the same answer as changed wording, so it asks again.
+    if (isReusable(missing)) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
+    throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
+  }
 
   // Documents: an expired or missing one is flagged for staff, or stops entry
   // if the site has chosen that (decision 0016).
@@ -437,6 +515,9 @@ export async function signIn(
     .where('signed_out_at', 'is', null)
     .execute();
 
+  // Which phone this visit was signed in on: the token it showed, or a new one.
+  const returning = await tokenForVisit(tx, entry, personId, presented, request.person.email);
+
   const passToken = newToken();
   const visit = await tx
     .insertInto('visits')
@@ -450,8 +531,10 @@ export async function signIn(
       host_id: host?.id ?? null,
       host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
+      questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
       pass_token_hash: hashToken(passToken),
       documents_required: documentsRequired,
+      returning_token_id: returning?.id ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -472,6 +555,21 @@ export async function signIn(
       )
       .execute();
   }
+  if (covers.size) {
+    await tx
+      .insertInto('signature_reuses')
+      .values(
+        [...covers.values()].map((c) => ({
+          org_id: entry.orgId,
+          visit_id: visit.id,
+          signature_id: c.signatureId,
+          agreement_revision_id: c.revisionId,
+          reuse_rule: c.rule,
+          reuse_months: c.months,
+        })),
+      )
+      .execute();
+  }
 
   await tx
     .insertInto('audit_log')
@@ -485,6 +583,11 @@ export async function signIn(
       data: JSON.stringify({
         entryPointId: entry.entryPointId,
         signed: toRecord.map((s) => ({ revisionId: s.revision.revisionId, language: s.language })),
+        covered: [...covers.values()].map((c) => ({
+          revisionId: c.revisionId,
+          signatureId: c.signatureId,
+          signedAt: c.signedAt.toISOString(),
+        })),
       }),
     })
     .execute();
@@ -502,6 +605,8 @@ export async function signIn(
     passToken,
     pass: await readPass(tx, hashToken(passToken)),
     documents: issued,
+    covered: coveredList(covers),
+    ...(returning?.issued ? { returningToken: returning.issued } : {}),
   };
 }
 

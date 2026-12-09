@@ -5,25 +5,110 @@
  * here, so the look is changed in one place and stays consistent.
  * Phone first: base sizes are for a 375px-wide screen held at arm's length,
  * often outdoors, often with gloves; touch targets are at least 48px.
+ *
+ * The Entrisa values are the public site's (apps/api/src/site/pages.ts,
+ * decision 0024), with parallel names: --teal is --color-accent, --ink
+ * --color-brand-ink, --paper --color-page, --line --color-brand-line. The
+ * visitor check-in keeps its white page and cool greys; only the accent is
+ * shared with it. The staff app takes the rest through .staff-shell below.
  */
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--display);
 
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
   --color-paper: #ffffff;
   --color-surface: #f8fafc;
   --color-line: #e2e8f0;
-  --color-accent: #0f766e;
+  /* The edge of a field (input, select, signature pad, choice): at least 3:1
+     against the white field and what is around it (WCAG 1.4.11). --color-line
+     is for decorative dividers and card edges. */
+  --color-field: #7b8794;
+  --color-accent: #036e7e;
+  --color-accent-strong: #02586a;
   --color-accent-ink: #ffffff;
   --color-danger: #b91c1c;
 
+  /* Entrisa brand: the logo, and the staff app's ink, page and lines. */
+  --color-brand-teal: #036e7e;
+  --color-brand-mint: #5fcfbc;
+  --color-mint-100: #ddf5f0;
+  --color-brand-ink: #0b1f2a;
+  --color-brand-ink-muted: #44565f;
+  --color-brand-line: #dad5c8;
+  --color-brand-field: #8a8170;
+  --color-page: #f4f1ea;
+  --color-page-2: #ece7dc;
+
+  /* A calm "to do" (a site that is not live yet), not an error. */
+  --color-notice: #fbf3e4;
+  --color-notice-line: #f3b63f;
+
   --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
   --spacing-touch: 3rem;
+}
+
+/* The heading font, by one name: --display, as on the public site (pages.ts).
+ * Changing the typeface is this line and the @font-face below. */
+:root {
+  --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Bricolage Grotesque for the staff app's headings, the public site's file
+ * (decisions 0024, 0027). Fetched only when a heading uses it, so a visitor's
+ * phone at the gate never downloads it. There is no italic. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/brand/fonts/bricolage-grotesque-display-v1.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
 }
 
 html {
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-text-size-adjust: 100%;
+}
+
+/* The signed-in staff app: Entrisa's ink, warm page and lines. Cards and
+ * fields stay white (--color-paper); --color-surface, the quiet fill for
+ * hovers and code, becomes the warm page tone. */
+.staff-shell {
+  --color-ink: var(--color-brand-ink);
+  --color-ink-muted: var(--color-brand-ink-muted);
+  --color-line: var(--color-brand-line);
+  --color-field: var(--color-brand-field);
+  --color-surface: var(--color-page);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+@layer base {
+  /* Body text only: buttons and labels keep the browser's own wrapping. */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  .staff-shell :focus-visible {
+    /* Dark ink: at least 3:1 on the white cards and on the warm page. */
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .staff-shell h1,
+  .staff-shell h2 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    /* Emphasis stays upright: no slanted copy of a font with no italic. */
+    font-synthesis: none;
+  }
+}
+
+@media print {
+  .staff-shell {
+    background: none;
+  }
 }

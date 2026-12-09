@@ -5,9 +5,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./locale": "./src/locale.ts",
+    "./brand-color": "./src/brand-color.ts",
     "./rules": "./src/rules.ts",
     "./plans": "./src/plans.ts",
-    "./legal": "./src/legal.ts"
+    "./legal": "./src/legal.ts",
+    "./leads": "./src/leads.ts",
+    "./procedure": "./src/procedure.ts",
+    "./reuse": "./src/reuse.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -141,62 +141,101 @@ export function RollCallPage() {
 
   return (
     <>
-      <Link href="/" className="text-sm font-medium text-accent">
+      <Link href="/" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('rollCall.back')}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('rollCall.title')}</h1>
+      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
       {offline && <Notice tone="warning">{t('rollCall.offline')}</Notice>}
 
       {!call || call.finishedAt ? (
         <>
-          {call?.finishedAt && (
-            <Notice tone="info">
-              {t('rollCall.finished', {
-                time: formatTime(language, call.finishedAt),
-                n: call.people.filter((p) => p.accountedAt).length,
-                total: call.people.length,
-              })}
-            </Notice>
+          {call?.finishedAt ? (
+            <FinishedCall call={call} />
+          ) : (
+            <p className="text-ink-muted">{t('rollCall.intro')}</p>
           )}
-          <p className="text-ink-muted">{t('rollCall.intro')}</p>
-          <Button onClick={() => void start()} disabled={busy}>
-            {t('rollCall.begin')}
+          <Button
+            variant={call?.finishedAt ? 'secondary' : 'primary'}
+            onClick={() => void start()}
+            disabled={busy}
+          >
+            {t(call?.finishedAt ? 'rollCall.newCall' : 'rollCall.begin')}
           </Button>
         </>
       ) : (
         <>
-          <p role="status" className="text-3xl font-semibold">
-            {t('rollCall.count', { n: accounted, total: people.length })}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p role="status" className="text-3xl font-semibold tabular-nums">
+              {t('rollCall.count', { n: accounted, total: people.length })}
+            </p>
+            {people.length > accounted && (
+              <p className="text-lg font-semibold text-danger">
+                {t('rollCall.stillMissing', { n: people.length - accounted })}
+              </p>
+            )}
+          </div>
           {people.length === 0 && <p className="text-ink-muted">{t('rollCall.nobody')}</p>}
-          <ul className="flex flex-col gap-2">
-            {people.map((p) => (
-              <li key={p.visitId}>
-                <button
-                  type="button"
-                  aria-pressed={p.accounted}
-                  onClick={() => {
-                    toggle(p.visitId, !p.accounted);
-                  }}
-                  className="flex min-h-16 w-full items-center justify-between gap-3 rounded-(--radius-control) border-2 border-line px-4 py-3 text-left aria-pressed:border-accent aria-pressed:bg-accent/10"
+          {/* Who is still missing first: that is who the wardens are looking for. */}
+          {(
+            [
+              ['missing', people.filter((p) => !p.accounted)],
+              ['accounted', people.filter((p) => p.accounted)],
+            ] as const
+          ).map(
+            ([group, list]) =>
+              list.length > 0 && (
+                <section
+                  key={group}
+                  aria-labelledby={`group-${group}`}
+                  className="flex flex-col gap-2"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-lg font-semibold">{p.visitorName}</span>
-                    <span className="block text-sm text-ink-muted">
-                      {[localize(p.visitorTypeName, language), p.company]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </span>
-                  <span
-                    className={`shrink-0 text-sm font-semibold ${p.accounted ? 'text-accent' : 'text-danger'}`}
-                  >
-                    {p.accounted ? `✓ ${t('rollCall.accounted')}` : t('rollCall.missing')}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <h2 id={`group-${group}`} className="text-lg font-semibold">
+                    {t(group === 'missing' ? 'rollCall.groupMissing' : 'rollCall.groupAccounted')}
+                  </h2>
+                  <ul className="flex flex-col gap-2">
+                    {list.map((p) => (
+                      <li key={p.visitId}>
+                        <button
+                          type="button"
+                          aria-pressed={p.accounted}
+                          onClick={() => {
+                            toggle(p.visitId, !p.accounted);
+                          }}
+                          className="flex min-h-16 w-full items-center gap-3 rounded-(--radius-control) border-2 border-line px-4 py-3 text-left aria-pressed:border-accent aria-pressed:bg-accent/10"
+                        >
+                          {/* A box that fills with a check: plainly something to tap. */}
+                          <span
+                            aria-hidden
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-md border-2 text-lg font-bold ${
+                              p.accounted
+                                ? 'border-accent bg-accent text-accent-ink'
+                                : 'border-ink-muted'
+                            }`}
+                          >
+                            {p.accounted ? '✓' : ''}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
+                              {p.visitorName}
+                            </span>
+                            <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                              {[localize(p.visitorTypeName, language), p.company]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </span>
+                          <span
+                            className={`shrink-0 text-sm font-semibold ${p.accounted ? 'text-accent' : 'text-danger'}`}
+                          >
+                            {t(p.accounted ? 'rollCall.here' : 'rollCall.tapWhenFound')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ),
+          )}
           {confirmFinish ? (
             <div className="flex flex-col gap-2">
               <p className="font-semibold">
@@ -236,7 +275,7 @@ export function RollCallPage() {
             {history
               .filter((h) => h.finishedAt)
               .map((h) => (
-                <li key={h.id} className="px-4 py-3 text-sm">
+                <li key={h.id} className="px-4 py-3 text-sm tabular-nums">
                   {t('rollCall.historyItem', {
                     date: formatDateTime(language, h.startedAt),
                     n: h.accounted,
@@ -248,6 +287,51 @@ export function RollCallPage() {
           </ul>
         </section>
       )}
+    </>
+  );
+}
+
+/** After a roll call: who was not accounted for, ready to print and hand over. */
+function FinishedCall({ call }: { call: RollCall }) {
+  const { t, language } = useStaffI18n();
+  const missing = call.people.filter((p) => !p.accountedAt);
+  return (
+    <>
+      <Notice tone="info">
+        {t('rollCall.finished', {
+          time: formatTime(language, call.finishedAt ?? call.startedAt),
+          n: call.people.length - missing.length,
+          total: call.people.length,
+        })}
+      </Notice>
+      {missing.length > 0 && (
+        <section aria-labelledby="not-accounted" className="flex flex-col gap-2">
+          <h2 id="not-accounted" className="text-lg font-semibold text-danger">
+            {t('rollCall.notAccounted')}
+          </h2>
+          <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border-2 border-danger/40">
+            {missing.map((p) => (
+              <li key={p.visitId} className="px-4 py-3">
+                <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
+                  {p.visitorName}
+                </span>
+                <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                  {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="print:hidden">
+        <Button
+          onClick={() => {
+            window.print();
+          }}
+        >
+          {t('rollCall.print')}
+        </Button>
+      </div>
     </>
   );
 }

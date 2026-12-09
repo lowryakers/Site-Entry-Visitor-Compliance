@@ -1,3 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import { LEGAL_VERSIONS } from '@app/shared/legal';
 import { ErrorResponse, LinkSent, PackChoices, SessionInfo } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
@@ -6,8 +11,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
+import { PACKS_DIR } from '../../src/packs/catalog.ts';
 import { buildServer } from '../../src/server.ts';
-import { nextIp, signUpAndSignIn } from '../support/accounts.ts';
+import { nextIp, signUpAndSignIn, staffMemberOf } from '../support/accounts.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox, emailsTo, latestLinkToken } from '../support/outbox.ts';
@@ -34,17 +40,83 @@ const post = (url: string, payload: object, headers: Record<string, string> = {}
   });
 const code = (res: { json: () => unknown }) => ErrorResponse.parse(res.json()).error.code;
 
+const signUpPayload = (over: Record<string, unknown> = {}) => ({
+  organizationName: 'Acme Foods',
+  locationName: 'Plant 1',
+  timezone: 'America/Denver',
+  packId: 'starter',
+  setup: 'full',
+  name: 'Sam Lee',
+  email: `owner-${randomUUID().slice(0, 8)}@example.com`,
+  language: 'en',
+  acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
+  ...over,
+});
+
 describe('packs offered at sign-up', () => {
-  it('include drafts only where drafts are allowed', async () => {
-    const withDrafts = PackChoices.parse(
-      (await app.inject({ method: 'GET', url: '/api/packs' })).json(),
-    );
-    expect(withDrafts.map((p) => p.id)).toContain('starter');
+  // Production runs without ALLOW_DRAFT_PACKS: what it offers is decided by
+  // each pack (decision 0033), not by the flag.
+  it('offer the food plant and the general option in production, under their names', async () => {
     const strict = await buildServer({ db, logLevel: 'silent' });
-    const reviewedOnly = PackChoices.parse(
+    const offered = PackChoices.parse(
       (await strict.inject({ method: 'GET', url: '/api/packs' })).json(),
     );
-    expect(reviewedOnly.map((p) => p.id)).not.toContain('starter');
+    expect(offered.map((p) => [p.id, p.name.en, p.name.es])).toEqual([
+      [
+        'food_plant',
+        'Food, beverage or supplement plant',
+        'Planta de alimentos, bebidas o suplementos',
+      ],
+      ['starter', 'Other site (general rules)', 'Otro sitio (reglas generales)'],
+    ]);
+    for (const packId of ['food_plant', 'starter']) {
+      const res = await strict.inject({
+        method: 'POST',
+        url: '/api/signup',
+        headers: fromOurSite,
+        remoteAddress: nextIp(),
+        payload: signUpPayload({
+          packId,
+          email: `prod-${packId}-${randomUUID().slice(0, 8)}@example.com`,
+        }),
+      });
+      expect(res.statusCode, packId).toBe(200);
+    }
+    await strict.close();
+  });
+
+  it('hide any other draft unless drafts are allowed, and refuse a sign-up for it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'packs-'));
+    for (const id of ['food_plant', 'starter'])
+      copyFileSync(join(PACKS_DIR, `${id}.json`), join(dir, `${id}.json`));
+    const hidden = JSON.parse(readFileSync(join(PACKS_DIR, 'starter.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    writeFileSync(
+      join(dir, 'hidden_draft.json'),
+      JSON.stringify({ ...hidden, id: 'hidden_draft', status: 'draft', signUp: 'hide' }),
+    );
+    const ids = async (server: FastifyInstance) =>
+      PackChoices.parse((await server.inject({ method: 'GET', url: '/api/packs' })).json()).map(
+        (p) => p.id,
+      );
+    const signUpFor = (server: FastifyInstance, packId: string) =>
+      server.inject({
+        method: 'POST',
+        url: '/api/signup',
+        headers: fromOurSite,
+        remoteAddress: nextIp(),
+        payload: signUpPayload({ packId, email: `hid-${randomUUID().slice(0, 8)}@example.com` }),
+      });
+
+    const strict = await buildServer({ db, logLevel: 'silent', packsDir: dir });
+    expect(await ids(strict)).toEqual(['food_plant', 'starter']);
+    const refused = await signUpFor(strict, 'hidden_draft');
+    expect(refused.statusCode).toBe(400);
+    expect(ErrorResponse.parse(refused.json()).error.message).toBe(
+      'Choose one of the industries offered',
+    );
     expect(
       (
         await strict.inject({
@@ -56,10 +128,99 @@ describe('packs offered at sign-up', () => {
       ).statusCode,
     ).toBe(400);
     await strict.close();
+
+    const staging = await buildServer({
+      db,
+      logLevel: 'silent',
+      packsDir: dir,
+      allowDraftPacks: true,
+    });
+    expect(await ids(staging)).toContain('hidden_draft');
+    expect((await signUpFor(staging, 'hidden_draft')).statusCode).toBe(200);
+    await staging.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('says so loudly at start-up when nothing is offered', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'packs-'));
+    const hidden = JSON.parse(readFileSync(join(PACKS_DIR, 'starter.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    writeFileSync(
+      join(dir, 'starter.json'),
+      JSON.stringify({ ...hidden, status: 'draft', signUp: 'hide' }),
+    );
+    const lines: string[] = [];
+    const logStream = new Writable({
+      write(chunk: Buffer, _enc, done) {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const empty = await buildServer({ db, logLevel: 'error', logStream, packsDir: dir });
+    expect(lines.join('')).toContain('no packs offered at sign-up');
+    expect(
+      PackChoices.parse((await empty.inject({ method: 'GET', url: '/api/packs' })).json()),
+    ).toEqual([]);
+    await empty.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('come industry first and the general option last, under their customer-facing names', async () => {
+    const offered = PackChoices.parse(
+      (await app.inject({ method: 'GET', url: '/api/packs' })).json(),
+    );
+    expect(offered.map((p) => [p.id, p.name.en, p.name.es])).toEqual([
+      [
+        'food_plant',
+        'Food, beverage or supplement plant',
+        'Planta de alimentos, bebidas o suplementos',
+      ],
+      ['starter', 'Other site (general rules)', 'Otro sitio (reglas generales)'],
+    ]);
   });
 });
 
 describe('sign-up', () => {
+  it('never makes a second site or trial for an address that already owns one', async () => {
+    const { email } = await signUpAndSignIn(app);
+    const before = await emailsTo(email);
+    const again = await post(
+      '/api/signup',
+      signUpPayload({ email, organizationName: 'Second Site' }),
+    );
+    // The same answer as a new sign-up: nothing says the address has an account.
+    expect(again.statusCode).toBe(200);
+    expect(LinkSent.parse(again.json())).toEqual({ sent: true });
+    const { rows } = await sql<{
+      org_name: string;
+    }>`SELECT org_name FROM app.find_login_accounts(${email})`.execute(db);
+    expect(rows.map((r) => r.org_name)).toEqual(['Acme Foods']);
+    // It is sent a sign-in link for the site it has, not a welcome to a new one.
+    const sent = (await emailsTo(email)).slice(before.length);
+    expect(sent.map((e) => [e.template, e.data.organizationName])).toEqual([
+      ['login_link', 'Acme Foods'],
+    ]);
+  });
+
+  it('still lets a staff member of one site sign up a site of their own', async () => {
+    const site = await signUpAndSignIn(app);
+    const cookie = await staffMemberOf(db, site, 'staff');
+    const staff = SessionInfo.parse(
+      (await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).json(),
+    ).user;
+    const res = await post(
+      '/api/signup',
+      signUpPayload({ email: staff.email, organizationName: 'Own Site' }),
+    );
+    expect(res.statusCode).toBe(200);
+    const { rows } = await sql<{
+      n: number;
+    }>`SELECT count(*)::int AS n FROM app.find_login_accounts(${staff.email})`.execute(db);
+    expect(rows[0]?.n).toBe(2);
+  });
+
   it('creates the customer and emails its owner a link that signs them in once', async () => {
     const { email, cookie } = await signUpAndSignIn(app);
     const mail = await emailsTo(email);

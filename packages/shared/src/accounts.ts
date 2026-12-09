@@ -29,6 +29,11 @@ export const SignUpRequest = z.strictObject({
    * trial accepts them; the server refuses versions that are no longer current.
    */
   acceptedLegal: z.strictObject({ terms: z.string().max(40), privacy: z.string().max(40) }),
+  /** Optional mobile number; kept only with consent to one text (decision 0023). */
+  phone: z.string().trim().max(32).optional(),
+  smsConsent: z
+    .strictObject({ granted: z.literal(true), textVersion: z.string().max(40) })
+    .optional(),
 });
 export type SignUpRequest = z.input<typeof SignUpRequest>;
 
@@ -49,6 +54,7 @@ export const ConsumeLinkRequest = z.strictObject({
 export type ConsumeLinkRequest = z.input<typeof ConsumeLinkRequest>;
 
 export const Role = z.enum(['owner', 'admin', 'staff']);
+export type Role = z.infer<typeof Role>;
 
 export const SessionInfo = z.object({
   user: z.object({ name: z.string(), email: z.string(), role: Role }),
@@ -57,3 +63,31 @@ export const SessionInfo = z.object({
 export type SessionInfo = z.infer<typeof SessionInfo>;
 
 export const SignedOut = z.object({ signedOut: z.literal(true) });
+
+// ── The site's team (decision 0022) ─────────────────────────────────────────
+
+/** Someone who can sign in to the site's own screens. */
+export const TeamMember = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  role: Role,
+  /** Invited but has not signed in yet. */
+  invited: z.boolean(),
+  /** The person looking at the list. */
+  you: z.boolean(),
+});
+export type TeamMember = z.infer<typeof TeamMember>;
+export const Team = z.array(TeamMember);
+
+export const TeamInvite = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  email,
+  role: Role,
+  /** The language of the invitation email. */
+  language: Language,
+});
+export type TeamInvite = z.input<typeof TeamInvite>;
+
+export const TeamRoleChange = z.strictObject({ role: Role });
+export type TeamRoleChange = z.input<typeof TeamRoleChange>;

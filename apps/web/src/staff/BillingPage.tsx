@@ -1,13 +1,17 @@
 // The site's subscription: start the free trial (card in Stripe's own checkout),
 // see where it stands, and manage card, plan or cancellation in Stripe's portal.
 import type { BillingState } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime } from './format.ts';
-import { failureReason } from './setup/SetupPage.tsx';
+import { Badge, PageTitle } from './parts.tsx';
+
+const CARD =
+  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
 
 export function BillingPage({ billing, canManage }: { billing: BillingState; canManage: boolean }) {
   const { t, language } = useStaffI18n();
@@ -16,13 +20,17 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
   const justStarted = new URLSearchParams(window.location.search).has('started');
   const date = (iso: string) => formatDateTime(language, iso).replace(/,? \d{1,2}:\d{2}.*$/, '');
 
-  const go = async (work: () => Promise<{ url: string }>) => {
+  // A payment step that fails says so in its own words, with where to get help.
+  const go = async (
+    work: () => Promise<{ url: string }>,
+    failed: 'billing.checkoutFailed' | 'billing.portalFailed',
+  ) => {
     setBusy(true);
     setError(null);
     try {
       window.location.assign((await work()).url);
-    } catch (err) {
-      setError(t('setup.saveFailed', { reason: failureReason(err) }));
+    } catch {
+      setError(t(failed, { email: COMPANY.email }));
       setBusy(false);
     }
   };
@@ -32,16 +40,21 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('billing.title')}</h1>
+      <PageTitle title={t('billing.title')} />
+      {/* Admins read billing (decision 0026); what they cannot do comes first. */}
+      {!canManage && <Notice>{t('billing.ownerOnly')}</Notice>}
       {justStarted && needsPlan && <Notice>{t('billing.started')}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
-        <section className="flex flex-col gap-1 rounded-(--radius-control) border border-line p-4">
+        <section className={`${CARD} gap-1 tabular-nums`}>
           {billing.plan && (
-            <p className="font-semibold">
-              {t(`billing.plan.${billing.plan}`)} ·{' '}
-              {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+              <span>
+                {t(`billing.plan.${billing.plan}`)} ·{' '}
+                {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+              </span>
+              {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
             </p>
           )}
           <p>
@@ -70,31 +83,36 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
         </section>
       )}
 
-      {needsPlan &&
-        (canManage ? (
-          <section className="flex flex-col gap-3">
-            <p>
-              {billing.trialAvailable
-                ? t('billing.trialHint', { days: TRIAL_DAYS })
-                : t('billing.noTrialHint')}
-            </p>
-            <p className="text-ink-muted">{t('billing.included')}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(['monthly', 'yearly'] as const).map((plan) => (
-                <div
-                  key={plan}
-                  className="flex flex-col gap-3 rounded-(--radius-control) border border-line p-4"
-                >
-                  <p className="text-lg font-semibold">
-                    {t(`billing.${plan}`, { price: PRICES[plan] })}
+      {needsPlan && canManage && (
+        <section className="flex flex-col gap-3">
+          <p>
+            {billing.trialAvailable
+              ? t('billing.trialHint', { days: TRIAL_DAYS })
+              : t('billing.noTrialHint')}
+          </p>
+          <p className="text-ink-muted">{t('billing.included')}</p>
+          {/* Same height, buttons on one line, at every width. */}
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
+            {(['monthly', 'yearly'] as const).map((plan) => (
+              <div key={plan} className={`${CARD} h-full`}>
+                <p className="text-lg font-semibold tabular-nums">
+                  {t(`billing.${plan}`, { price: PRICES[plan] })}
+                </p>
+                {plan === 'yearly' && (
+                  <p>
+                    <Badge>{t('billing.twoMonthsFree')}</Badge>
                   </p>
+                )}
+                <div className="mt-auto pt-2">
                   <Button
                     variant={plan === 'monthly' ? 'primary' : 'secondary'}
                     disabled={busy}
-                    onClick={() => void go(() => api.checkout({ plan }))}
+                    onClick={() => void go(() => api.checkout({ plan }), 'billing.checkoutFailed')}
                   >
                     {billing.trialAvailable
-                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly')
+                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
+                          price: PRICES[plan],
+                        })
                       : t(
                           plan === 'monthly'
                             ? 'billing.subscribeMonthly'
@@ -102,18 +120,20 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
                         )}
                   </Button>
                 </div>
-              ))}
-            </div>
-          </section>
-        ) : (
-          <Notice>{t('billing.ownerOnly')}</Notice>
-        ))}
+              </div>
+            ))}
+          </div>
+          {billing.trialAvailable && (
+            <p className="text-sm text-ink-muted">{t('billing.cardOnStripe')}</p>
+          )}
+        </section>
+      )}
 
       {hasSubscription && canManage && (
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() => void go(() => api.billingPortal())}
+          onClick={() => void go(() => api.billingPortal(), 'billing.portalFailed')}
         >
           {t('billing.manage')}
         </Button>

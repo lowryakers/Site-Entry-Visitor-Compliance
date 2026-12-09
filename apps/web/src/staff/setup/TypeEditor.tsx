@@ -7,6 +7,7 @@ import { Link } from 'wouter';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
+import { SaveRow } from '../parts.tsx';
 import { Checkbox, cleanText, LocalizedFields, SmallButton } from './fields.tsx';
 import { newQuestion, QuestionEditor } from './QuestionEditor.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
@@ -55,10 +56,14 @@ function TypeForm({
 }) {
   const { t, language } = useStaffI18n();
   const [draft, setDraft] = useState<EditableVisitorType>(initial);
+  // What was last saved, to tell the editor when there is something to save.
+  const [saved, setSaved] = useState<EditableVisitorType>(initial);
+  const unsaved = JSON.stringify(draft) !== JSON.stringify(saved);
   // One question open at a time keeps a long list scannable on a phone.
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const setQuestions = (questions: Question[]) => {
     setDraft({ ...draft, questions: keepValidConditions(questions) });
@@ -89,9 +94,12 @@ function TypeForm({
     try {
       const next = await api.updateVisitorType(typeId, update);
       setContent(next);
-      const saved = next.visitorTypes.find((v) => v.id === typeId);
-      if (saved) setDraft(saved);
-      setStatus({ tone: 'info', text: t('setup.saved') });
+      const fresh = next.visitorTypes.find((v) => v.id === typeId);
+      if (fresh) {
+        setDraft(fresh);
+        setSaved(fresh);
+      }
+      setJustSaved(true);
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
     } finally {
@@ -101,10 +109,10 @@ function TypeForm({
 
   return (
     <>
-      <Link href="/setup" className="text-sm font-medium text-accent">
+      <Link href="/setup" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('setup.back')}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
         {localize(draft.name, language) || t('type.name')}
       </h1>
 
@@ -267,10 +275,18 @@ function TypeForm({
       </section>
 
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
-      <div className="sticky bottom-0 bg-paper py-3">
-        <Button onClick={() => void save()} disabled={busy}>
-          {t('setup.save')}
-        </Button>
+      {/* Last on the page, after everything it saves, not floating over the middle. */}
+      <div className="flex flex-col gap-2 border-t border-line pt-4">
+        {unsaved && (
+          <p role="status" className="text-sm font-semibold text-danger">
+            {t('setup.unsaved')}
+          </p>
+        )}
+        <SaveRow changed={unsaved} saved={justSaved}>
+          <Button onClick={() => void save()} disabled={busy || !unsaved}>
+            {t('setup.save')}
+          </Button>
+        </SaveRow>
       </div>
     </>
   );

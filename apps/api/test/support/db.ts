@@ -30,3 +30,16 @@ export async function sqlstateOf(run: () => Promise<unknown>): Promise<string | 
     return (err as { code?: string }).code ?? 'unknown';
   }
 }
+
+/**
+ * A superuser connection to the test database, for setting up states the app
+ * itself never produces (a visit three years old). Its session skips triggers,
+ * so set-up can backdate a visit; it is never used to check a rule.
+ */
+export async function adminClient(): Promise<pg.Client> {
+  const url = new URL(TEST_DB.adminUrl);
+  url.pathname = '/site_entry_test';
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  return client;
+}

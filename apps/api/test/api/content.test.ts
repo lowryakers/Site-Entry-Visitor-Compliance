@@ -166,6 +166,9 @@ describe('agreement wording', () => {
     await send('PUT', `/api/staff/agreements/${conf.id}`, site.cookie, {
       requireSignature: true,
       retired: true,
+      // Settings carry the reuse rule too, so retiring never resets it (decision 0035).
+      reuse: conf.reuse,
+      reuseMonths: conf.reuseMonths,
     });
     const guest = typeByKey(await entryConfig(site), 'guest');
     expect(guest.agreements.map((a) => a.key)).toEqual(['site_rules']);

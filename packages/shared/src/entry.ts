@@ -31,8 +31,29 @@ export const EntryAgreement = z.object({
   body: LocalizedText,
   /** The hash of the exact words in each language offered. Echoed back on signing. */
   contentHash: z.partialRecord(Language, Sha256),
+  /** A returning visitor may be covered by an earlier signature (decision 0035). */
+  reusable: z.boolean(),
 });
 export type EntryAgreement = z.infer<typeof EntryAgreement>;
+
+/** The token a visitor's own phone is given, and shows on its next visit. */
+const ReturningToken = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/** An agreement a returning visitor already signed, and the day they signed it (site time). */
+export const CoveredAgreement = z.object({ revisionId: z.uuid(), signedOn: z.iso.date() });
+export type CoveredAgreement = z.infer<typeof CoveredAgreement>;
+
+/** What a returning phone asks before showing the agreements (decision 0035). */
+export const ReturningRequest = z.strictObject({
+  token: ReturningToken,
+  email: z.string().trim().toLowerCase().max(254),
+  visitorTypeId: z.uuid(),
+});
+export type ReturningRequest = z.input<typeof ReturningRequest>;
+
+/** Empty whenever nothing can be reused, for whatever reason: nothing says why. */
+export const ReturningResponse = z.object({ covered: z.array(CoveredAgreement) });
+export type ReturningResponse = z.infer<typeof ReturningResponse>;
 
 export const EntryVisitorType = z.object({
   id: z.uuid(),
@@ -51,6 +72,13 @@ export const EntryConfig = z.object({
     locationName: z.string(),
     /** The site's logo, if it has one. */
     logoUrl: z.string().nullable(),
+    /** The site's own color for the header bar and main button; null: Entrisa's. */
+    brandColor: z
+      .string()
+      .regex(/^#[0-9A-F]{6}$/)
+      .nullable(),
+    /** A greeting on the first screen, in the visitor's language. Plain text. */
+    welcome: LocalizedText.nullable(),
     /** A shared tablet at the site, not a visitor's own phone: nothing is remembered between visitors. */
     kiosk: z.boolean(),
     /** Whether an expired or missing document stops sign-in ('block') or is flagged for staff ('warn'). */
@@ -136,6 +164,8 @@ export const SignInRequest = z.strictObject({
     )
     .max(10),
   documents: z.array(SignInDocument).max(DOCUMENT_KINDS_MAX).default([]),
+  /** The token this phone was given at an earlier sign-in, if it has one. */
+  returningToken: ReturningToken.optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -165,6 +195,10 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
      * again on this phone's next visit. Shown once.
      */
     documents: z.array(EntryDocument.extend({ token: z.string() })),
+    /** Agreements this visit was covered for by an earlier signature (decision 0035). */
+    covered: z.array(CoveredAgreement),
+    /** For the phone to keep and show next time. Never given to a kiosk. */
+    returningToken: z.string().optional(),
   }),
   // A screening answer stopped the sign-in. Not an error: the visitor did
   // nothing wrong, and the site has a message for them.

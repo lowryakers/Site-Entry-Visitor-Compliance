@@ -241,7 +241,7 @@ export function QuestionEditor({
                   : rest,
               );
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base"
           >
             <option value="">{t('question.always')}</option>
             {conditions.map((c) => (
