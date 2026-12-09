@@ -25,7 +25,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className="flex min-h-(--spacing-touch) items-center rounded-full px-4 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
+      className="flex min-h-(--spacing-touch) items-center rounded-full px-3 text-sm font-medium text-ink-muted sm:px-4 hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
     >
       {children}
     </Link>
@@ -75,18 +75,18 @@ export default function StaffApp() {
     <div className="staff-shell flex min-h-dvh flex-col">
       <header className="border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
         <div className={`${COLUMN} flex flex-col gap-1 py-2`}>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex items-center justify-between gap-x-3">
             <div className="flex min-w-0 items-center gap-3">
               {/* Entrisa's mark first; the customer's own site name beside it, quieter. */}
               <Link href="/" className="flex min-h-(--spacing-touch) shrink-0 items-center">
                 <EntrisaLogo height={28} />
               </Link>
-              <span aria-hidden className="h-6 w-px shrink-0 bg-line" />
-              <p className="min-w-0 truncate text-sm font-medium text-ink-muted">
+              <span aria-hidden className="hidden h-6 w-px shrink-0 bg-line sm:block" />
+              <p className="hidden min-w-0 truncate text-sm font-medium text-ink-muted sm:block">
                 {session.organization.name}
               </p>
             </div>
-            <div className="flex items-center">
+            <div className="flex shrink-0 items-center">
               <LanguageToggle />
               <button
                 type="button"
@@ -97,6 +97,11 @@ export default function StaffApp() {
               </button>
             </div>
           </div>
+          {/* On a phone the site name gets its own line, so the logo and the
+              language and sign-out buttons share the first. */}
+          <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
+            {session.organization.name}
+          </p>
           <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             <NavLink href="/visits">{t('nav.log')}</NavLink>
