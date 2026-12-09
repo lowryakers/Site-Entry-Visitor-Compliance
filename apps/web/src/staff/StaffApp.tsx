@@ -145,11 +145,12 @@ export default function StaffApp() {
                 </Link>
               </>
             ) : (
-              <p>{t('billing.qrOff')}</p>
+              // Only a site's first subscription has a trial: a lapsed one chooses a plan.
+              <p>{t(billing.trialAvailable ? 'billing.qrOff' : 'billing.lapsed')}</p>
             )}
             {isOwner ? (
               <Link href="/billing" className="font-semibold text-accent">
-                {t('billing.qrOffAction')}
+                {t(billing.trialAvailable ? 'billing.qrOffAction' : 'billing.lapsedAction')}
               </Link>
             ) : (
               <p>{t('billing.askOwner')}</p>

@@ -13,6 +13,7 @@ export const staffEn = {
   'signup.defaultLocation': 'Main site',
   'signup.locationHint': 'For example: Main plant, or the street name.',
   'signup.timezone': 'Time zone',
+  'signup.unavailable.before': 'Sign-up is temporarily unavailable. Email',
   'signup.industry': 'What kind of site is it?',
   'signup.setup': 'How much should we set up for you?',
   'signup.setup.lean': 'Just the essentials: screening, the core rules and a signed record',
@@ -281,6 +282,8 @@ export const staffEn = {
   'billing.title': 'Billing',
   'billing.qrOff': 'Your QR code is not live yet: visitors can’t sign in until your trial starts.',
   'billing.qrOffAction': 'Start your free trial',
+  'billing.lapsed': 'Your QR code is off: visitors can’t sign in until a plan is active.',
+  'billing.lapsedAction': 'Choose a plan',
   'billing.askOwner': 'Ask your site’s owner to switch it back on.',
   'billing.ownerOnly': 'Only your site’s owner can start the trial or change billing.',
   'billing.trialHint':
@@ -299,7 +302,7 @@ export const staffEn = {
   'billing.subscribeMonthly': 'Subscribe monthly',
   'billing.subscribeYearly': 'Subscribe yearly',
   'billing.included':
-    'Everything is included: sign-in, agreements, documents, alerts by email and chat, exports. Only text-message alerts and physical badges cost extra.',
+    'Everything is included: sign-in, agreements, documents, alerts by email, exports. Only text-message alerts and physical badges cost extra.',
   'billing.status.trialing': 'Free trial until {date}',
   'billing.status.active': 'Active',
   'billing.status.past_due':
