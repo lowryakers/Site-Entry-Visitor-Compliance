@@ -14,6 +14,7 @@ import { useId, useState } from 'react';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
+import { SaveRow } from '../parts.tsx';
 import { LocalizedFields, SmallButton } from './fields.tsx';
 import { failureReason } from './SetupPage.tsx';
 
@@ -80,12 +81,24 @@ function ColorSettings({
 }) {
   const { t } = useStaffI18n();
   const id = useId();
-  const [text, setText] = useState(branding.brandColor ?? '');
+  const [text, setTextValue] = useState(branding.brandColor ?? '');
+  const [saved, setSaved] = useState(false);
+  const setText = (value: string) => {
+    setTextValue(value);
+    setSaved(false);
+  };
   const color = normalizeBrandColor(text);
+  // Nothing chosen and nothing saved: an empty swatch, not a made-up color.
+  const blank = !text.trim();
+  // The picker opens on Entrisa's teal; nothing is saved until Save.
+  const startAt = () =>
+    getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
   const choice = color ? pickTextColor(color) : null;
   const suggested = color && choice && !choice.ok ? suggestBrandColor(color) : null;
   const changed = color !== branding.brandColor;
-  const status = !text.trim()
+  // Typed but not yet a color: something is pending, not "no changes".
+  const pending = changed || (!blank && !color);
+  const status = blank
     ? null
     : !color
       ? t('branding.color.invalid')
@@ -103,15 +116,24 @@ function ColorSettings({
       </h3>
       <p className="text-sm text-ink-muted">{t('branding.color.hint')}</p>
       <div className="flex items-end gap-3">
-        <input
-          type="color"
-          aria-label={t('branding.color.picker')}
-          value={color ?? '#1A73E8'}
-          onChange={(e) => {
-            setText(e.target.value.toUpperCase());
-          }}
-          className="h-(--spacing-touch) w-16 shrink-0 cursor-pointer rounded-(--radius-control) border border-line bg-paper p-1"
-        />
+        {blank ? (
+          <span
+            aria-hidden
+            className="flex h-(--spacing-touch) w-16 shrink-0 items-center justify-center rounded-(--radius-control) border-2 border-dashed border-line bg-paper text-xs text-ink-muted"
+          >
+            {t('branding.color.none')}
+          </span>
+        ) : (
+          <input
+            type="color"
+            aria-label={t('branding.color.picker')}
+            value={color ?? startAt()}
+            onChange={(e) => {
+              setText(e.target.value.toUpperCase());
+            }}
+            className="h-(--spacing-touch) w-16 shrink-0 cursor-pointer rounded-(--radius-control) border border-line bg-paper p-1"
+          />
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <label htmlFor={`${id}-hex`} className="text-sm font-medium">
             {t('branding.color.hex')}
@@ -125,13 +147,29 @@ function ColorSettings({
             inputMode="text"
             autoComplete="off"
             spellCheck={false}
-            placeholder="#1A73E8"
+            placeholder={t('branding.color.notSet')}
             maxLength={9}
             aria-describedby={status ? `${id}-status` : undefined}
             className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 font-mono text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
           />
         </div>
       </div>
+      {blank && !branding.brandColor && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-ink-muted">{t('branding.color.unset')}</p>
+          <label className="flex min-h-(--spacing-touch) cursor-pointer items-center rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+            {t('branding.color.choose')}
+            <input
+              type="color"
+              defaultValue={startAt()}
+              onChange={(e) => {
+                setText(e.target.value.toUpperCase());
+              }}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      )}
       {color && <BarPreview color={color} logoUrl={branding.logoUrl} siteName={siteName} />}
       {status && (
         <p
@@ -165,12 +203,14 @@ function ColorSettings({
           </SmallButton>
         )}
       </div>
-      <Button
-        disabled={busy || !color || !choice?.ok || !changed}
-        onClick={() => void save(() => api.saveBranding({ brandColor: color }))}
-      >
-        {t('branding.color.save')}
-      </Button>
+      <SaveRow changed={pending} saved={saved}>
+        <Button
+          disabled={busy || !color || !choice?.ok || !changed}
+          onClick={() => void save(() => api.saveBranding({ brandColor: color })).then(setSaved)}
+        >
+          {t('branding.color.save')}
+        </Button>
+      </SaveRow>
     </section>
   );
 }
@@ -195,7 +235,12 @@ function WelcomeSettings({
 }) {
   const { t } = useStaffI18n();
   const id = useId();
-  const [value, setValue] = useState<LocalizedText>(branding.welcome ?? { en: '' });
+  const [value, setWelcome] = useState<LocalizedText>(branding.welcome ?? { en: '' });
+  const [savedNow, setSavedNow] = useState(false);
+  const setValue = (next: LocalizedText) => {
+    setWelcome(next);
+    setSavedNow(false);
+  };
   const checked = normalizeWelcome(value);
   const saved = branding.welcome;
   const changed =
@@ -256,14 +301,18 @@ function WelcomeSettings({
           </SmallButton>
         </div>
       )}
-      <Button
-        disabled={busy || !checked.ok || !changed}
-        onClick={() =>
-          void save(() => api.saveBranding({ welcome: checked.ok ? checked.value : null }))
-        }
-      >
-        {t('branding.welcome.save')}
-      </Button>
+      <SaveRow changed={!checked.ok || changed} saved={savedNow}>
+        <Button
+          disabled={busy || !checked.ok || !changed}
+          onClick={() =>
+            void save(() => api.saveBranding({ welcome: checked.ok ? checked.value : null })).then(
+              setSavedNow,
+            )
+          }
+        >
+          {t('branding.welcome.save')}
+        </Button>
+      </SaveRow>
     </section>
   );
 }
@@ -286,7 +335,6 @@ export function SiteLookSection({
     setMessage(null);
     try {
       onSaved(await work());
-      setMessage({ tone: 'info', text: t('settings.saved') });
       return true;
     } catch (err) {
       setMessage({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });

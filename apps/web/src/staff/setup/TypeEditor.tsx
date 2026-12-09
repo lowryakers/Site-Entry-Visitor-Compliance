@@ -7,6 +7,7 @@ import { Link } from 'wouter';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
+import { SaveRow } from '../parts.tsx';
 import { Checkbox, cleanText, LocalizedFields, SmallButton } from './fields.tsx';
 import { newQuestion, QuestionEditor } from './QuestionEditor.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
@@ -62,6 +63,7 @@ function TypeForm({
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const setQuestions = (questions: Question[]) => {
     setDraft({ ...draft, questions: keepValidConditions(questions) });
@@ -97,7 +99,7 @@ function TypeForm({
         setDraft(fresh);
         setSaved(fresh);
       }
-      setStatus({ tone: 'info', text: t('setup.saved') });
+      setJustSaved(true);
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
     } finally {
@@ -110,7 +112,7 @@ function TypeForm({
       <Link href="/setup" className="text-sm font-medium text-accent">
         ← {t('setup.back')}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
         {localize(draft.name, language) || t('type.name')}
       </h1>
 
@@ -280,9 +282,11 @@ function TypeForm({
             {t('setup.unsaved')}
           </p>
         )}
-        <Button onClick={() => void save()} disabled={busy}>
-          {t('setup.save')}
-        </Button>
+        <SaveRow changed={unsaved} saved={justSaved}>
+          <Button onClick={() => void save()} disabled={busy || !unsaved}>
+            {t('setup.save')}
+          </Button>
+        </SaveRow>
       </div>
     </>
   );

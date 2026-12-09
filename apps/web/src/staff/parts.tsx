@@ -1,6 +1,7 @@
 // Pieces only the staff app uses, kept out of ui.tsx so they never reach a
 // visitor's phone with the check-in's code.
 import type { ReactNode } from 'react';
+import { useStaffI18n } from '../i18n/staff.tsx';
 
 /** A white card on the warm page: one section of a screen. */
 export function Card({
@@ -41,6 +42,32 @@ export function PageTitle({ title, children }: { title: string; children?: React
     <div className="flex min-w-0 flex-col gap-1">
       <h1 className="text-[1.75rem] leading-tight text-ink sm:text-[2rem]">{title}</h1>
       {children}
+    </div>
+  );
+}
+
+/**
+ * A save button with a quiet word beside it: "No changes" while there is
+ * nothing to save (the button is disabled), "Saved" once it is.
+ */
+export function SaveRow({
+  children,
+  changed,
+  saved,
+}: {
+  /** The save Button itself. */
+  children: ReactNode;
+  changed: boolean;
+  /** Saved since the last change. */
+  saved: boolean;
+}) {
+  const { t } = useStaffI18n();
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="w-full sm:w-auto sm:min-w-56">{children}</div>
+      <p role="status" className="text-sm text-ink-muted">
+        {changed ? '' : saved ? t('setup.saved') : t('setup.noChanges')}
+      </p>
     </div>
   );
 }

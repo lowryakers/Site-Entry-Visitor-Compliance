@@ -8,6 +8,7 @@ import { Link, useLocation } from 'wouter';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
+import { SaveRow } from '../parts.tsx';
 import { Checkbox, cleanText, LocalizedFields } from './fields.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
 
@@ -36,6 +37,14 @@ function AgreementForm({
   const [requireSignature, setRequireSignature] = useState(existing?.requireSignature ?? true);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  // A new revision only when the words or the signature rule changed: the
+  // same text again would be a revision nobody needed to sign.
+  const changed =
+    !!existing &&
+    (JSON.stringify(cleanText(title)) !== JSON.stringify(cleanText(existing.title)) ||
+      JSON.stringify(cleanText(body)) !== JSON.stringify(cleanText(existing.body)) ||
+      requireSignature !== existing.requireSignature);
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -74,7 +83,7 @@ function AgreementForm({
         });
       }
       setContent(next);
-      setStatus({ tone: 'info', text: t('setup.saved') });
+      setJustSaved(true);
     });
 
   const setRetired = (retired: boolean) =>
@@ -93,7 +102,7 @@ function AgreementForm({
       <Link href="/setup" className="text-sm font-medium text-accent">
         ← {t('setup.back')}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
         {existing ? localize(existing.title, language) : t('setup.addAgreement')}
       </h1>
       {existing && (
@@ -127,9 +136,11 @@ function AgreementForm({
           <p className="text-sm text-ink-muted">
             {t('agreement.publishHint', { count: existing.signatureCount })}
           </p>
-          <Button onClick={() => void publish()} disabled={busy}>
-            {t('agreement.publish', { n: existing.revision + 1 })}
-          </Button>
+          <SaveRow changed={changed} saved={justSaved}>
+            <Button onClick={() => void publish()} disabled={busy || !changed}>
+              {t('agreement.publish', { n: existing.revision + 1 })}
+            </Button>
+          </SaveRow>
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             <p className="text-sm text-ink-muted">{t('agreement.retireHint')}</p>
             {/* Quieter than Publish: retiring is undone with Restore, so no confirm. */}

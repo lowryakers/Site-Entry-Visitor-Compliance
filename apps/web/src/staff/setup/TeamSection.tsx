@@ -63,7 +63,7 @@ export function TeamSection({ myRole }: { myRole: Role }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('team.title')}</h2>
+      <h2 className="text-xl">{t('team.title')}</h2>
       <p className="text-ink-muted">{t('team.hint')}</p>
       {team && (
         <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">

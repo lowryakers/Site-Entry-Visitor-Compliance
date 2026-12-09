@@ -48,7 +48,9 @@ test('an owner picks a readable color and a welcome line, and visitors see them'
   await screenIsSound(page);
   await expect(saveColor).toBeEnabled();
   await saveColor.click();
-  await expect(page.getByText(m['settings.saved'])).toBeVisible();
+  // Saved, said quietly beside the button, which waits for the next change.
+  await expect(saveColor.locator('xpath=../..').getByRole('status')).toHaveText(m['setup.saved']);
+  await expect(saveColor).toBeDisabled();
   await expect(page.getByRole('button', { name: m['branding.color.reset'] })).toBeVisible();
 
   // The welcome line: plain text only, counted, previewed, saved.
