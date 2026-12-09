@@ -319,10 +319,13 @@ export function ChoiceGroup({
 export function Notice({
   children,
   tone = 'info',
+  fill = false,
 }: {
   children: ReactNode;
   /** setup: something still to do (a site not live yet), calm amber, not an error. */
   tone?: 'info' | 'warning' | 'setup';
+  /** Fill the space it is given, its text centred top to bottom. */
+  fill?: boolean;
 }) {
   const styles = {
     info: 'border-line bg-surface',
@@ -332,7 +335,7 @@ export function Notice({
   return (
     <div
       role={tone === 'warning' ? 'alert' : 'status'}
-      className={`rounded-(--radius-control) border p-4 text-base ${styles}`}
+      className={`rounded-(--radius-control) border p-4 text-base ${styles} ${fill ? 'flex h-full w-full items-center' : ''}`}
     >
       {children}
     </div>

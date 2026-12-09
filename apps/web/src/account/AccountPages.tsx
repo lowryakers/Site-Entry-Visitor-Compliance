@@ -354,13 +354,17 @@ export function SignUpPage() {
               </div>
             </div>
             {unavailable && (
-              <div className="self-start [grid-area:1/1]">
-                <Notice tone="warning">
-                  {t('signup.unavailable.before')}{' '}
-                  <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
-                    {COMPANY.email}
-                  </a>
-                  .
+              // The notice fills the whole cell, so it reads as one block with no
+              // empty band under it before the next field.
+              <div className="[grid-area:1/1]">
+                <Notice tone="warning" fill>
+                  <p>
+                    {t('signup.unavailable.before')}{' '}
+                    <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+                      {COMPANY.email}
+                    </a>
+                    .
+                  </p>
                 </Notice>
               </div>
             )}

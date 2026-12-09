@@ -63,40 +63,48 @@ test('one industry offered is chosen for them and shown, not asked', async ({ pa
   await screenIsSound(page);
 });
 
-test('the unavailable notice keeps the industry question’s space, so the form does not shift', async ({
-  page,
-}) => {
-  const m = CATALOG.en;
-  await useLanguage(page, 'en');
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/api/packs', async (route) => {
-    await held;
-    await route.fulfill({ json: [] });
-  });
-  await page.goto('/signup');
-  // Where the form starts, and where the field after the industry block starts.
-  const positions = () =>
-    page.evaluate((name) => {
-      const form = document.getElementById('signup');
-      const label = [...document.querySelectorAll('label')].find((l) => l.textContent === name);
-      const field = label && document.getElementById(label.htmlFor);
-      if (!form || !field) throw new Error('no form');
-      return {
-        form: Math.round(form.getBoundingClientRect().top),
-        next: Math.round(field.getBoundingClientRect().top),
-      };
-    }, m['signup.name']);
-  await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-  const loading = await positions();
-  release();
-  const notice = page.getByText(m['signup.unavailable.before']);
-  await expect(notice).toBeVisible();
-  const after = await positions();
-  // Nothing above the form moves, and the notice fills the question's place.
-  expect(Math.abs(after.form - loading.form)).toBeLessThanOrEqual(2);
-  expect(Math.abs(after.next - loading.next)).toBeLessThanOrEqual(2);
-  await screenIsSound(page);
-});
+for (const language of ['en', 'es'] as const) {
+  for (const answer of ['empty', 'network'] as const) {
+    test(`${language}, ${answer}: the unavailable notice keeps the industry question’s space, so the form does not shift`, async ({
+      page,
+    }) => {
+      const m = CATALOG[language];
+      await useLanguage(page, language);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route('**/api/packs', async (route) => {
+        await held;
+        await (answer === 'empty' ? route.fulfill({ json: [] }) : route.abort());
+      });
+      await page.goto('/signup');
+      // Where the form starts, and where the field after the industry block starts.
+      const positions = () =>
+        page.evaluate((name) => {
+          const form = document.getElementById('signup');
+          const label = [...document.querySelectorAll('label')].find((l) => l.textContent === name);
+          if (!form || !label) throw new Error('no form');
+          return {
+            form: Math.round(form.getBoundingClientRect().top),
+            next: Math.round(label.getBoundingClientRect().top),
+          };
+        }, m['signup.name']);
+      await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+      const loading = await positions();
+      release();
+      const notice = page.getByRole('alert').filter({ hasText: m['signup.unavailable.before'] });
+      await expect(notice).toBeVisible();
+      const after = await positions();
+      // Nothing above the form moves, and the notice takes the question's place.
+      expect(Math.abs(after.form - loading.form)).toBeLessThanOrEqual(2);
+      expect(Math.abs(after.next - loading.next)).toBeLessThanOrEqual(2);
+      // And fills it: from the notice to the next field is the form's usual
+      // gap between fields, not an empty band.
+      const box = await notice.boundingBox();
+      if (!box) throw new Error('no notice');
+      expect(after.next - (box.y + box.height)).toBeLessThanOrEqual(24);
+      await screenIsSound(page);
+    });
+  }
+}
