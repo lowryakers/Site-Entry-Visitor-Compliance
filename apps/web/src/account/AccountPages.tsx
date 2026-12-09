@@ -349,7 +349,13 @@ export function SignUpPage() {
             >
               <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
               <div className="flex flex-col gap-2" aria-hidden="true">
-                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+                {/* One row per industry offered today: food plant, warehouse, other site.
+                    On a phone the two industry names wrap onto a second line (the
+                    warehouse one in every font, the food plant one in wider fonts), so
+                    their rows are as tall as a two-line option; the general one fits on
+                    one line. */}
+                <div className="min-h-[4.625rem] rounded-(--radius-control) border border-line" />
+                <div className="min-h-[4.625rem] rounded-(--radius-control) border border-line" />
                 <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
               </div>
             </div>

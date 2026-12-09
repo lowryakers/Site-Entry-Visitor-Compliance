@@ -48,8 +48,11 @@ can't justify $39 a month, the product is wrong, not the customer.**
   - sign each agreement by drawing or typing their name;
   - get a pass on the phone and sign out from it.
 - **Industry packs:** ready-made questions and agreements per industry, in a
-  lean or full version. The food plant pack is reviewed and offered at sign-up (decision 0033);
-  a general 'Other site' pack (id starter) for sites that are not food plants.
+  lean or full version: **food, beverage and supplement plants** (reviewed and
+  offered at sign-up, decision 0033) and **warehouse, 3PL and manufacturing**
+  (reviewed: forklift and dock safety, contractor permits and lockout/tagout,
+  driver rules), plus a general 'Other site' pack (id starter) for sites that
+  are neither.
 - **Certificates of insurance** (decision 0016):
   - a contractor photographs or uploads it, and it's reused while current;
   - expired or missing certificates are flagged for staff (or stop sign-in, if

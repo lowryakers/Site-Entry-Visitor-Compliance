@@ -1,0 +1,185 @@
+{
+  "id": "warehouse_manufacturing",
+  "version": 1,
+  "status": "reviewed",
+  "signUp": "offer",
+  "name": {
+    "en": "Warehouse, 3PL or manufacturing site",
+    "es": "Almacén, operador logístico (3PL) o planta de manufactura"
+  },
+  "description": {
+    "en": "Visitors, contractors and drivers at a warehouse, distribution center, third-party logistics (3PL) site or manufacturing plant. Covers forklift and dock safety, protective equipment, contractor permits and lockout/tagout, and driver rules in the yard and at the dock. Lean keeps the three sets of rules and the questions you need; full adds confidentiality and more detail.",
+    "es": "Visitantes, contratistas y conductores en un almacén, centro de distribución, operador logístico (3PL) o planta de manufactura. Cubre la seguridad con montacargas y en los andenes, el equipo de protección, los permisos y el bloqueo de energía para contratistas, y las reglas para conductores en el patio y en el andén. La versión básica incluye las tres reglas y las preguntas necesarias; la completa agrega confidencialidad y más detalle."
+  },
+  "agreements": [
+    {
+      "key": "site_safety_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Site safety rules",
+        "es": "Reglas de seguridad del sitio"
+      },
+      "body": {
+        "en": "Forklifts, trucks and machinery operate on this site. To keep myself and others safe, while I am on site I will:\n\n1. Wear the protective equipment required where I am: at least a high-visibility vest and closed-toe shoes in operating areas, and safety glasses, hearing protection or a hard hat where signs or site staff say so.\n2. Stay in marked pedestrian walkways, and cross only at marked crossings.\n3. Give forklifts and other vehicles the right of way, make eye contact with the driver before crossing their path, and never walk under a raised load or between a vehicle and a rack or wall.\n4. Not use my phone while walking in operating areas.\n5. Stay with my host or in the areas I have been cleared to enter, and not operate or touch equipment, controls or product unless asked to.\n6. Not take photos or video without permission from site staff.\n7. Not bring alcohol, drugs or weapons onto the site, or come onto it impaired.\n8. Not smoke or vape except in the areas set aside for it.\n9. If an alarm sounds or I am told to evacuate, leave by the nearest safe exit, go to the assembly point, and stay until I have been accounted for.\n10. Report any injury, near miss, spill or hazard to site staff straight away.\n11. Tell my host or site staff before I leave, so my visit can be closed and I am not counted as still on site.",
+        "es": "En este sitio operan montacargas, camiones y maquinaria. Para cuidar mi seguridad y la de los demás, mientras esté en el sitio:\n\n1. Usaré el equipo de protección requerido donde me encuentre: como mínimo un chaleco de alta visibilidad y calzado cerrado en las áreas de operación, y lentes de seguridad, protección auditiva o casco donde las señales o el personal del sitio lo indiquen.\n2. Caminaré por los pasillos peatonales marcados y cruzaré solo por los cruces señalados.\n3. Daré el paso a los montacargas y otros vehículos, haré contacto visual con el operador antes de cruzar su camino, y nunca caminaré bajo una carga levantada ni entre un vehículo y un rack o una pared.\n4. No usaré el teléfono mientras camine en las áreas de operación.\n5. Permaneceré con mi anfitrión o en las áreas a las que tengo autorización para entrar, y no operaré ni tocaré equipo, controles ni producto a menos que me lo pidan.\n6. No tomaré fotos ni video sin permiso del personal del sitio.\n7. No traeré alcohol, drogas ni armas al sitio, ni entraré bajo sus efectos.\n8. No fumaré ni vapearé, excepto en las áreas destinadas para ello.\n9. Si suena una alarma o me piden evacuar, saldré por la salida segura más cercana, iré al punto de reunión y me quedaré hasta que me hayan contado.\n10. Reportaré de inmediato al personal del sitio cualquier lesión, casi accidente, derrame o peligro.\n11. Avisaré a mi anfitrión o al personal del sitio antes de irme, para que se cierre mi visita y no me cuenten como si siguiera en el sitio."
+      },
+      "essential": true
+    },
+    {
+      "key": "contractor_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Contractor rules: safe work",
+        "es": "Reglas para contratistas: trabajo seguro"
+      },
+      "body": {
+        "en": "In addition to the site safety rules, while working on site I will:\n\n1. Check in with my site contact before starting, and work only in the area and on the job agreed.\n2. Do hot work (welding, cutting, grinding or open flame), confined-space entry, work at height or on the roof, or electrical work only with the site's permit or written approval.\n3. Before working on any machine or equipment, isolate and lock out its energy sources using my own lock and tag, verify it is de-energized, and never remove or bypass another person's lock or tag.\n4. Barricade or mark my work area so that forklifts and pedestrians are kept clear.\n5. Not operate the site's forklifts, lifts or other equipment unless the site has authorized me and I am trained and certified to operate it.\n6. Use only tools and equipment in good condition, bring in only chemicals the site has approved, and keep them labeled and attended.\n7. Keep my work area tidy, clean up when I finish, and tell my site contact before I leave so the area can be checked and released.\n8. Report any injury, near miss, spill or damage to site staff straight away.",
+        "es": "Además de las reglas de seguridad del sitio, mientras trabaje en el sitio:\n\n1. Me presentaré con mi contacto del sitio antes de empezar, y trabajaré solo en el área y en el trabajo acordados.\n2. Haré trabajos en caliente (soldadura, corte, esmerilado o llama abierta), entrada a espacios confinados, trabajo en altura o en el techo, o trabajo eléctrico solo con permiso o aprobación por escrito del sitio.\n3. Antes de trabajar en cualquier máquina o equipo, aislaré y bloquearé sus fuentes de energía con mi propio candado y etiqueta, verificaré que no tenga energía, y nunca quitaré ni evitaré el candado o la etiqueta de otra persona.\n4. Acordonaré o marcaré mi área de trabajo para mantener alejados a montacargas y peatones.\n5. No operaré los montacargas, elevadores u otro equipo del sitio a menos que el sitio me haya autorizado y yo esté capacitado y certificado para operarlo.\n6. Usaré solo herramientas y equipo en buen estado, traeré solo químicos aprobados por el sitio, y los mantendré etiquetados y vigilados.\n7. Mantendré ordenada mi área de trabajo, limpiaré al terminar y avisaré a mi contacto del sitio antes de irme para que revisen y liberen el área.\n8. Reportaré de inmediato al personal del sitio cualquier lesión, casi accidente, derrame o daño."
+      },
+      "essential": true
+    },
+    {
+      "key": "driver_rules",
+      "requireSignature": true,
+      "title": {
+        "en": "Driver rules: yard and dock",
+        "es": "Reglas para conductores: patio y andén"
+      },
+      "body": {
+        "en": "While I am on site I will:\n\n1. Drive at walking speed in the yard (5 mph / 8 km/h or as posted), and follow the yard's signs and directions.\n2. At the dock, turn off the engine, set the brakes, and chock my wheels or let site staff engage the trailer restraint when asked.\n3. Not move my truck or trailer away from the dock until dock staff tell me it is released.\n4. Stay with my vehicle or in the driver area, and not go onto the warehouse floor, the dock or into the building unless site staff direct me to.\n5. Wear a high-visibility vest whenever I am outside my cab.\n6. Not ride on or operate the site's forklifts or dock equipment.\n7. Not smoke or vape except in the areas set aside for it.\n8. Report any damage, spill, injury or near miss to site staff straight away.\n9. Tell site staff before I leave, so my visit can be closed.",
+        "es": "Mientras esté en el sitio:\n\n1. Manejaré a paso de peatón en el patio (8 km/h, 5 mph, o lo que indiquen las señales), y seguiré las señales y las indicaciones del patio.\n2. En el andén, apagaré el motor, pondré los frenos y calzaré las ruedas, o dejaré que el personal del sitio active el sujetador de remolque cuando me lo pidan.\n3. No retiraré mi camión ni mi remolque del andén hasta que el personal del andén me indique que está liberado.\n4. Permaneceré con mi vehículo o en el área de conductores, y no entraré al piso del almacén, al andén ni al edificio a menos que el personal del sitio me lo indique.\n5. Usaré un chaleco de alta visibilidad siempre que esté fuera de mi cabina.\n6. No subiré a los montacargas ni al equipo del andén, ni los operaré.\n7. No fumaré ni vapearé, excepto en las áreas destinadas para ello.\n8. Reportaré de inmediato al personal del sitio cualquier daño, derrame, lesión o casi accidente.\n9. Avisaré al personal del sitio antes de irme, para que se cierre mi visita."
+      },
+      "essential": true
+    },
+    {
+      "key": "confidentiality",
+      "requireSignature": true,
+      "reuse": "until_changed",
+      "title": {
+        "en": "Confidentiality",
+        "es": "Confidencialidad"
+      },
+      "body": {
+        "en": "I may see or learn things on site that the site keeps confidential, including customers, orders, inventory, processes, equipment, suppliers, prices, plans and documents.\n\nI will not photograph, record or copy any of it, and I will not share it with anyone or use it for any purpose other than my visit, without the site's written permission. This continues after my visit ends.",
+        "es": "Puedo ver o conocer en el sitio información que el sitio mantiene confidencial, como clientes, pedidos, inventario, procesos, equipo, proveedores, precios, planes y documentos.\n\nNo la fotografiaré, grabaré ni copiaré, y no la compartiré con nadie ni la usaré para ningún otro propósito que no sea mi visita, sin el permiso por escrito del sitio. Esto continúa después de terminar mi visita."
+      },
+      "essential": false
+    }
+  ],
+  "visitorTypes": [
+    {
+      "key": "visitor",
+      "name": {
+        "en": "Visitor",
+        "es": "Visitante"
+      },
+      "questions": [
+        {
+          "key": "operating_areas",
+          "type": "yes_no",
+          "label": {
+            "en": "Will you go into operating areas (the warehouse floor, production or the docks)?",
+            "es": "¿Va a entrar a áreas de operación (el piso del almacén, producción o los andenes)?"
+          },
+          "essential": false
+        }
+      ],
+      "agreements": ["site_safety_rules", "confidentiality"]
+    },
+    {
+      "key": "contractor",
+      "name": {
+        "en": "Contractor",
+        "es": "Contratista"
+      },
+      "questions": [
+        {
+          "key": "work_area",
+          "type": "text",
+          "label": {
+            "en": "Where will you be working, and on what?",
+            "es": "¿Dónde va a trabajar y en qué?"
+          },
+          "required": true,
+          "maxLength": 200,
+          "essential": true
+        },
+        {
+          "key": "permit_work",
+          "type": "yes_no",
+          "label": {
+            "en": "Does your work need a permit or lockout: hot work, lockout/tagout, confined space, work at height, roof or electrical work?",
+            "es": "¿Su trabajo necesita permiso o bloqueo: trabajo en caliente, bloqueo y etiquetado, espacio confinado, trabajo en altura, en el techo o eléctrico?"
+          },
+          "essential": true
+        }
+      ],
+      "agreements": ["site_safety_rules", "contractor_rules", "confidentiality"],
+      "documents": ["insurance"]
+    },
+    {
+      "key": "driver",
+      "name": {
+        "en": "Driver",
+        "es": "Conductor"
+      },
+      "questions": [
+        {
+          "key": "purpose",
+          "type": "choice",
+          "label": {
+            "en": "Are you picking up or delivering?",
+            "es": "¿Viene a recoger o a entregar?"
+          },
+          "options": [
+            {
+              "value": "pickup",
+              "label": {
+                "en": "Picking up",
+                "es": "Recoger"
+              }
+            },
+            {
+              "value": "delivery",
+              "label": {
+                "en": "Delivering",
+                "es": "Entregar"
+              }
+            },
+            {
+              "value": "both",
+              "label": {
+                "en": "Both",
+                "es": "Ambos"
+              }
+            }
+          ],
+          "essential": true
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "label": {
+            "en": "PO, BOL or load number",
+            "es": "Número de orden de compra, conocimiento de embarque o carga"
+          },
+          "required": false,
+          "maxLength": 60,
+          "essential": false
+        },
+        {
+          "key": "trailer",
+          "type": "text",
+          "label": {
+            "en": "Trailer number",
+            "es": "Número de remolque"
+          },
+          "required": false,
+          "maxLength": 40,
+          "essential": false
+        }
+      ],
+      "agreements": ["driver_rules"]
+    }
+  ]
+}

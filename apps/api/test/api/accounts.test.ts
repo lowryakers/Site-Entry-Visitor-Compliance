@@ -56,6 +56,33 @@ const signUpPayload = (over: Record<string, unknown> = {}) => ({
 describe('packs offered at sign-up', () => {
   // Production runs without ALLOW_DRAFT_PACKS: what it offers is decided by
   // each pack (decision 0033), not by the flag.
+  it('sign a warehouse up in production, with its four agreements and the NDA signed once', async () => {
+    const strict = await buildServer({ db, logLevel: 'silent' });
+    const email = `wh-${randomUUID().slice(0, 8)}@example.com`;
+    const res = await strict.inject({
+      method: 'POST',
+      url: '/api/signup',
+      headers: fromOurSite,
+      remoteAddress: nextIp(),
+      payload: signUpPayload({ packId: 'warehouse_manufacturing', setup: 'full', email }),
+    });
+    expect(res.statusCode).toBe(200);
+    const { rows } = await sql<{
+      org_id: string;
+    }>`SELECT org_id FROM app.find_login_accounts(${email})`.execute(db);
+    const orgId = rows[0]?.org_id ?? '';
+    const agreements = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('agreements').select(['key', 'reuse', 'reuse_months']).orderBy('key').execute(),
+    );
+    expect(agreements).toEqual([
+      { key: 'confidentiality', reuse: 'until_changed', reuse_months: null },
+      { key: 'contractor_rules', reuse: 'every_visit', reuse_months: null },
+      { key: 'driver_rules', reuse: 'every_visit', reuse_months: null },
+      { key: 'site_safety_rules', reuse: 'every_visit', reuse_months: null },
+    ]);
+    await strict.close();
+  });
+
   it('offer the food plant and the general option in production, under their names', async () => {
     const strict = await buildServer({ db, logLevel: 'silent' });
     const offered = PackChoices.parse(
@@ -67,9 +94,14 @@ describe('packs offered at sign-up', () => {
         'Food, beverage or supplement plant',
         'Planta de alimentos, bebidas o suplementos',
       ],
+      [
+        'warehouse_manufacturing',
+        'Warehouse, 3PL or manufacturing site',
+        'Almacén, operador logístico (3PL) o planta de manufactura',
+      ],
       ['starter', 'Other site (general rules)', 'Otro sitio (reglas generales)'],
     ]);
-    for (const packId of ['food_plant', 'starter']) {
+    for (const packId of ['food_plant', 'warehouse_manufacturing', 'starter']) {
       const res = await strict.inject({
         method: 'POST',
         url: '/api/signup',
@@ -176,6 +208,11 @@ describe('packs offered at sign-up', () => {
         'food_plant',
         'Food, beverage or supplement plant',
         'Planta de alimentos, bebidas o suplementos',
+      ],
+      [
+        'warehouse_manufacturing',
+        'Warehouse, 3PL or manufacturing site',
+        'Almacén, operador logístico (3PL) o planta de manufactura',
       ],
       ['starter', 'Other site (general rules)', 'Otro sitio (reglas generales)'],
     ]);
