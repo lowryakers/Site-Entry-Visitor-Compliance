@@ -134,6 +134,9 @@ export function layout(
   appUrl: string,
   body: string,
   style = '',
+  /** The phone menu's closing script (decision 0030). Off for a page that must
+   * run nothing at all when opened, such as the unsubscribe page. */
+  { menuScript = true }: { menuScript?: boolean } = {},
 ): string {
   const app = escapeHtml(appUrl);
   return `<!doctype html>
@@ -184,7 +187,7 @@ ${body}
     <a href="/dpa">Data Processing Addendum</a>
   </nav>
 </footer></div>
-</body>
+${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}</body>
 </html>`;
 }
 

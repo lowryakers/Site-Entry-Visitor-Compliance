@@ -38,10 +38,13 @@ export async function webRoutes(
     }
 
     if (path && isFile(path)) {
-      // Built assets carry a content hash in their name, and font files a
-      // version (decision 0028): neither ever changes under the same name, so
-      // browsers may keep them for a year without asking again.
-      const immutable = path.startsWith('assets/') || /^brand\/fonts\/[^/]+\.woff2$/.test(path);
+      // Built assets carry a content hash in their name; font files and the
+      // public site's scripts a version (decisions 0028, 0030). None ever
+      // changes under the same name, so browsers may keep them for a year.
+      const immutable =
+        path.startsWith('assets/') ||
+        /^brand\/fonts\/[^/]+\.woff2$/.test(path) ||
+        /^site\/[^/]+-v\d+\.js$/.test(path);
       return reply.sendFile(path, {
         maxAge: immutable ? 31_536_000_000 : 0,
         immutable,
