@@ -299,7 +299,10 @@ export function SignUpPage() {
             </a>
             .
           </p>
-          <Link href="/login" className="py-2 text-center font-medium text-accent">
+          <Link
+            href="/login"
+            className="py-2 text-center font-medium text-accent underline underline-offset-4"
+          >
             {t('signup.haveAccount')}
           </Link>
         </>
@@ -506,7 +509,10 @@ export function LoginPage() {
           <Button type="submit" form="login" disabled={busy}>
             {t('login.submit')}
           </Button>
-          <Link href="/signup" className="py-2 text-center font-medium text-accent">
+          <Link
+            href="/signup"
+            className="py-2 text-center font-medium text-accent underline underline-offset-4"
+          >
             {t('login.noAccount')}
           </Link>
         </>

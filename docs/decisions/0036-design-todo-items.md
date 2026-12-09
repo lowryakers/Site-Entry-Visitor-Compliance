@@ -60,3 +60,22 @@ typography puts a comfortable line at 45 to 75 characters.
 - the wording and markup of the Stripe-reviewed pricing, refunds and footer;
 - the public site's single script, `/site/menu-v1.js`;
 - the click budgets.
+
+## Update, December 9, 2026: legal column at 36rem
+
+The Terms, Privacy, DPA and 404 column is now 36rem (plus the 64px padding),
+from 40rem. At 40rem full lines still ran to 83 characters on the Privacy
+Policy and 85 on the Terms at 1440px. At 36rem, full lines (a paragraph's
+last line excluded) measure:
+
+| Page | 40rem: min / median / max | 36rem: min / median / max |
+| --- | --- | --- |
+| Privacy | 65 / 76 / 83 | 58 / 67 / 73 |
+| Terms | 66 / 75 / 85 | 51 / 66 / 77 |
+
+A few Terms lines made of narrow letters still reach 77; the median sits well
+inside 45–75. The legal pages are English only.
+
+The contrast test now reads the ring colour of the `.closer :focus-visible`
+rule (white inside teal areas) from `home.ts`, as it does for the other rings,
+instead of assuming white.

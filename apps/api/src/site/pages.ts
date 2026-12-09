@@ -74,7 +74,7 @@ nav.top a:active{background:rgba(11,31,42,.12)}
 nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
 nav.top a.cta:hover{background:var(--teal-700)}
 nav.top a.cta:active{background:var(--teal-900)}
-main.doc{max-width:calc(40rem + 64px);margin:0 auto;padding:48px 32px 96px}
+main.doc{max-width:calc(36rem + 64px);margin:0 auto;padding:48px 32px 96px}
 main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
