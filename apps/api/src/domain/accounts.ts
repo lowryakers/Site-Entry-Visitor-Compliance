@@ -76,11 +76,35 @@ export interface SignUp {
   acceptedLegal: { terms: string; privacy: string };
 }
 
+/** Whether this address already owns a site, anywhere. */
+async function ownsASite(db: Database, email: string): Promise<boolean> {
+  const { rows } = await sql<{ org_id: string; user_id: string }>`
+    SELECT org_id, user_id FROM app.find_login_accounts(${email})`.execute(db);
+  for (const account of rows) {
+    const owner = await withTenant(db, account.org_id, (tx) =>
+      tx
+        .selectFrom('users')
+        .select('id')
+        .where('id', '=', account.user_id)
+        .where('role', '=', 'owner')
+        .executeTakeFirst(),
+    );
+    if (owner) return true;
+  }
+  return false;
+}
+
+/**
+ * Creates the customer, or, when the address already owns a site, creates
+ * nothing and emails it a sign-in link instead: one address, one trial. The
+ * caller answers the same either way, so sign-up never tells a stranger which
+ * addresses have accounts. orgId is null when nothing was created.
+ */
 export async function signUp(
   ctx: AccountsContext,
   packs: ReadonlyMap<string, Pack>,
   input: SignUp,
-): Promise<{ orgId: string }> {
+): Promise<{ orgId: string | null }> {
   const pack = packs.get(input.packId);
   if (!pack) throw badRequest('Choose one of the industries offered');
   if (input.setup === 'lean' && !hasLeanSetup(pack))
@@ -91,6 +115,10 @@ export async function signUp(
   for (const doc of ACCEPTED_AT_SIGNUP) {
     if (input.acceptedLegal[doc as 'terms' | 'privacy'] !== LEGAL_VERSIONS[doc])
       throw badRequest('Our terms were just updated. Please reload the page and try again.');
+  }
+  if (await ownsASite(ctx.db, input.email)) {
+    await requestLogin(ctx, input.email, input.language);
+    return { orgId: null };
   }
   let orgId = '';
   await createCustomer(ctx.db, {
