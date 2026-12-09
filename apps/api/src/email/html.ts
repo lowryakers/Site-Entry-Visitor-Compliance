@@ -48,7 +48,7 @@ function signInLink(paragraph: string, publicUrl: string): string | null {
  */
 function button(url: string, cta: Cta): string {
   const href = escape(url);
-  return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 12px"><tr><td align="center" bgcolor="${TEAL}" style="border-radius:8px;background:${TEAL}"><a href="${href}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:${TEAL};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.25;text-decoration:none">${escape(cta.label)}</a></td></tr></table>
+  return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 12px"><tr><td align="center" bgcolor="${TEAL}" style="border-radius:8px;background:${TEAL};mso-padding-alt:12px 24px"><a href="${href}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:${TEAL};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.25;text-decoration:none">${escape(cta.label)}</a></td></tr></table>
 <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#475569">${escape(cta.fallback)}<br>${link(href)}</p>`;
 }
 
