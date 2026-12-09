@@ -5,6 +5,7 @@ import {
   Questions,
   type AgreementCreate,
   type AgreementRevisionCreate,
+  type AgreementReuse,
   type AgreementSettings,
   type DocumentKind,
   type EditableAgreement,
@@ -83,6 +84,8 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
       'a.key',
       'a.require_signature',
       'a.retired_at',
+      'a.reuse',
+      'a.reuse_months',
       'r.revision',
       'r.title',
       'r.body',
@@ -109,6 +112,8 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
       key: a.key,
       requireSignature: a.require_signature,
       retired: a.retired_at !== null,
+      reuse: a.reuse as AgreementReuse,
+      reuseMonths: a.reuse_months,
       revision: a.revision,
       title: a.title as LocalizedText,
       body: a.body as LocalizedText,
@@ -253,6 +258,7 @@ export async function createAgreement(
   actor: Actor,
   input: AgreementCreate,
 ): Promise<SiteContent> {
+  const reuse = reuseOf(input);
   const taken = new Set(
     (await tx.selectFrom('agreements').select('key').execute()).map((r) => r.key),
   );
@@ -262,6 +268,8 @@ export async function createAgreement(
       org_id: actor.orgId,
       key: keyFrom(input.title.en, taken),
       require_signature: input.requireSignature,
+      reuse: reuse.reuse,
+      reuse_months: reuse.reuseMonths,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -277,6 +285,21 @@ export async function createAgreement(
     .execute();
   await audit(tx, actor, 'agreement.created', 'agreement', agreement.id, { revision: 1 });
   return loadContent(tx);
+}
+
+/**
+ * The reuse rule to store. Only a signed agreement can be reused: one that
+ * needs no signature has nothing to cover a visitor with (decision 0035).
+ */
+function reuseOf(input: {
+  requireSignature: boolean;
+  reuse?: AgreementReuse | undefined;
+  reuseMonths?: number | null | undefined;
+}): { reuse: AgreementReuse; reuseMonths: number | null } {
+  const reuse = input.reuse ?? 'every_visit';
+  if (reuse !== 'every_visit' && !input.requireSignature)
+    throw badRequest('Only an agreement visitors sign can be reused on later visits');
+  return { reuse, reuseMonths: reuse === 'months' ? (input.reuseMonths ?? null) : null };
 }
 
 const sameText = (a: LocalizedText, b: LocalizedText) => a.en === b.en && a.es === b.es;
@@ -325,14 +348,19 @@ export async function updateAgreementSettings(
 ): Promise<SiteContent> {
   const before = await tx
     .selectFrom('agreements')
-    .select(['require_signature', 'retired_at'])
+    .select(['require_signature', 'retired_at', 'reuse', 'reuse_months'])
     .where('id', '=', id)
     .executeTakeFirst();
   if (!before) throw notFound('Agreement not found');
+  // A setting, not wording: it never publishes a revision, so nobody is asked
+  // to sign again because of it (decision 0035).
+  const reuse = reuseOf(input);
   await tx
     .updateTable('agreements')
     .set({
       require_signature: input.requireSignature,
+      reuse: reuse.reuse,
+      reuse_months: reuse.reuseMonths,
       // Keep the original retirement time if it is already retired.
       retired_at: input.retired ? (before.retired_at ?? new Date()) : null,
     })
@@ -343,8 +371,13 @@ export async function updateAgreementSettings(
     await tx.deleteFrom('visitor_type_agreements').where('agreement_id', '=', id).execute();
   }
   await audit(tx, actor, 'agreement.settings_changed', 'agreement', id, {
-    before: { requireSignature: before.require_signature, retired: before.retired_at !== null },
-    after: input,
+    before: {
+      requireSignature: before.require_signature,
+      retired: before.retired_at !== null,
+      reuse: before.reuse,
+      reuseMonths: before.reuse_months,
+    },
+    after: { ...input, ...reuse },
   });
   return loadContent(tx);
 }

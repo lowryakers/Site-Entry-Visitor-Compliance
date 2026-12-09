@@ -79,6 +79,22 @@ export const VisitDetail = VisitSummary.extend({
       signedAt: instant,
     }),
   ),
+  /**
+   * Agreements this visit relied on an earlier signature for, instead of a new
+   * one (decision 0035): the original signature, as it was made.
+   */
+  covered: z.array(
+    z.object({
+      agreementTitle: LocalizedText,
+      revision: z.int(),
+      language: Language,
+      signedName: z.string(),
+      contentSha256: z.string(),
+      signedAt: instant,
+      /** The visit the signature was made in. */
+      signedInVisitId: z.uuid(),
+    }),
+  ),
 });
 export type VisitDetail = z.infer<typeof VisitDetail>;
 

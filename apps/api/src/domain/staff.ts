@@ -113,6 +113,24 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
     ])
     .orderBy('s.signed_at')
     .execute();
+  // Agreements this visit was covered for by an earlier signature (decision
+  // 0035): the original signature, as it was made, and the visit it was made in.
+  const covered = await tx
+    .selectFrom('signature_reuses as c')
+    .innerJoin('signatures as s', 's.id', 'c.signature_id')
+    .innerJoin('agreement_revisions as r', 'r.id', 'c.agreement_revision_id')
+    .where('c.visit_id', '=', visitId)
+    .select([
+      'r.title',
+      'r.revision',
+      's.language',
+      's.signed_name',
+      's.content_sha256',
+      's.signed_at',
+      's.visit_id',
+    ])
+    .orderBy('s.signed_at')
+    .execute();
   const [summary] = await toSummaries(tx, [base]);
   if (!summary) throw notFound('Visit not found');
   return {
@@ -130,6 +148,15 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       drawing: s.drawing_svg_path,
       contentSha256: s.content_sha256,
       signedAt: s.signed_at.toISOString(),
+    })),
+    covered: covered.map((c) => ({
+      agreementTitle: c.title as LocalizedText,
+      revision: c.revision,
+      language: c.language as VisitDetail['language'],
+      signedName: c.signed_name,
+      contentSha256: c.content_sha256,
+      signedAt: c.signed_at.toISOString(),
+      signedInVisitId: c.visit_id,
     })),
   };
 }

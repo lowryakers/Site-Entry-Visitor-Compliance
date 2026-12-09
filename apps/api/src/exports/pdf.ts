@@ -13,6 +13,7 @@ import type { ExportRecords, ExportSignature, ExportVisit } from './records.ts';
 import {
   answerText,
   documentText,
+  siteDay,
   siteTime,
   statusText,
   countsText,
@@ -289,6 +290,26 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
   if (visit.signatures.length) {
     blocks.push(p.textBlock(t('signatures'), { font: 'bold', size: 11 }, 2));
     for (const s of visit.signatures) blocks.push(signatureBlock(p, s, t, at));
+  }
+  if (visit.covered.length) {
+    // The original signature each was covered by (decision 0035); its wording
+    // is printed at the end with the rest, hash checked.
+    blocks.push(p.textBlock(t('covered'), { font: 'bold', size: 11 }, 2));
+    for (const c of visit.covered) {
+      blocks.push(
+        p.textBlock(c.agreementTitle, { font: 'bold' }),
+        p.textBlock(`${t('revision', { n: c.revision })} · ${t(`language.${c.language}`)}`, {
+          size: 9,
+          color: MUTED,
+        }),
+        p.textBlock(c.signedName, { size: 12 }),
+        p.textBlock(t('coveredBy', { date: siteDay(visit.timezone, c.signedAt) }), {
+          size: 9,
+          color: MUTED,
+        }),
+        p.textBlock(`${t('fingerprint')}: ${c.contentSha256}`, { size: 7, color: MUTED }, 6),
+      );
+    }
   }
   return blocks;
 }

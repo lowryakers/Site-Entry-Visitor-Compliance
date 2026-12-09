@@ -5,6 +5,7 @@ import {
   answerText,
   documentText,
   sheetTime,
+  siteDay,
   statusText,
   translator,
   type ExportLabel,
@@ -31,6 +32,7 @@ const COLUMNS: ExportLabel[] = [
   'csv.agreements',
   'csv.documents',
   'csv.id',
+  'csv.covered',
 ];
 
 /**
@@ -66,6 +68,12 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
     v.signatures.map((s) => `${s.agreementTitle} (${t('revision', { n: s.revision })})`).join('; '),
     v.documents.map((d) => documentText(t, d)).join('; '),
     v.id,
+    v.covered
+      .map(
+        (c) =>
+          `${c.agreementTitle} (${t('revision', { n: c.revision })}), ${t('coveredBy', { date: siteDay(v.timezone, c.signedAt) })}`,
+      )
+      .join('; '),
   ]);
   const lines = [COLUMNS.map((c) => t(c)), ...rows].map((r) => r.map(csvCell).join(','));
   // The byte-order mark makes Excel read the file as UTF-8 (accents, ñ).

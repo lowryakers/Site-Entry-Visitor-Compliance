@@ -47,6 +47,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',
+    // A returning phone asking what it need not sign again (decision 0035).
+    'POST /api/entry/:entryToken/returning',
   ],
 };
 
