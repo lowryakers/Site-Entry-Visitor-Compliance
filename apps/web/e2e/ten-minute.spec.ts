@@ -43,8 +43,15 @@ class Person {
   async look(): Promise<void> {
     await this.page.waitForLoadState('networkidle');
     const heading = this.page.locator('h1').first();
-    await expect(heading).not.toHaveText(m['common.loading']);
-    const text = (await heading.textContent())?.trim() ?? '';
+    // Checked and read in one step: the heading read is the one checked, so a
+    // next screen starting to load in between can never be recorded.
+    let text = '';
+    await expect
+      .poll(async () => {
+        text = (await heading.textContent())?.trim() ?? '';
+        return text;
+      })
+      .not.toBe(m['common.loading']);
     if (text && this.screens.at(-1) !== text) this.screens.push(text);
   }
 }
