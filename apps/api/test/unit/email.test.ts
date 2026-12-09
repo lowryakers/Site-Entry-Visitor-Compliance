@@ -62,6 +62,29 @@ describe('templates', () => {
     expect(renderEmail('login_link', data, 'es').subject).toContain('Acme');
   });
 
+  it('render the cancel feedback in both languages, with who to reply to', () => {
+    const data = {
+      organizationName: 'Acme Foods',
+      ownerName: 'Sam Owner',
+      ownerEmail: 'sam@acme.example',
+      plan: 'monthly',
+      reason: 'missing_feature',
+      text: 'We need badge printing.',
+    };
+    for (const language of ['en', 'es'] as const) {
+      const mail = renderEmail('cancel_feedback', data, language);
+      expect(mail.subject).toContain('Acme Foods');
+      for (const part of ['Sam Owner', 'sam@acme.example', 'We need badge printing.'])
+        expect(mail.text).toContain(part);
+      expect(mail.cta).toBeUndefined();
+    }
+    expect(renderEmail('cancel_feedback', data, 'en').text).toContain('Plan: monthly');
+    expect(renderEmail('cancel_feedback', data, 'es').text).toContain('Plan: mensual');
+    expect(() =>
+      renderEmail('cancel_feedback', { ...data, reason: 'too_expensive' }, 'en'),
+    ).toThrow();
+  });
+
   it('refuse data a template cannot render', () => {
     expect(() => renderEmail('login_link', { link: 'not a url' }, 'en')).toThrow();
     expect(() => renderEmail('nope', {}, 'en')).toThrow(/Unknown email template/);

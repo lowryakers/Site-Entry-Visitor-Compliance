@@ -90,6 +90,34 @@ describe('the portal', () => {
     });
   });
 
+  it('portal params shape: a retention coupon rides on the cancel flow, and only when set', () => {
+    const flow = {
+      type: 'cancel' as const,
+      subscriptionId: 'sub_123',
+      returnUrl: 'https://app.example/app/billing?cancelled=1',
+    };
+    const withCoupon = portalSessionParams({
+      customerId: 'cus_123',
+      returnUrl: 'https://app.example/app/billing',
+      flow: { ...flow, retentionCoupon: 'coupon_50' },
+    });
+    expect(withCoupon.flow_data?.subscription_cancel?.retention).toEqual({
+      type: 'coupon_offer',
+      coupon_offer: { coupon: 'coupon_50' },
+    });
+    expect(withCoupon.flow_data?.after_completion).toEqual({
+      type: 'redirect',
+      redirect: { return_url: 'https://app.example/app/billing?cancelled=1' },
+    });
+    const without = portalSessionParams({
+      customerId: 'cus_123',
+      returnUrl: 'https://app.example/app/billing',
+      flow,
+    });
+    expect(without.flow_data?.subscription_cancel).toEqual({ subscription: 'sub_123' });
+    expect(without.flow_data?.subscription_cancel).not.toHaveProperty('retention');
+  });
+
   it('the manage button opens the portal with no flow, and comes back to Billing', () => {
     expect(
       portalSessionParams({ customerId: 'cus_123', returnUrl: 'https://app.example/app/billing' }),

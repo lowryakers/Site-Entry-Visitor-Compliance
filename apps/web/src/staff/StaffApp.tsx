@@ -8,6 +8,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
+import { CancelPage } from './CancelPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
@@ -203,6 +204,21 @@ export default function StaffApp() {
               <BillingPage billing={billing} canManage={isOwner} onRefresh={refreshBilling} />
             ) : (
               <p className="text-ink-muted">{t('billing.off')}</p>
+            )}
+          </Route>
+          <Route path="/billing/cancel">
+            {/* The owner's, while the plan runs and is not already set to end;
+                anyone else, or a plan with nothing to cancel, back to Billing. */}
+            {billing === null && !billingFailed ? (
+              <p>{t('common.loading')}</p>
+            ) : isOwner &&
+              billing?.enabled &&
+              billing.status !== null &&
+              ['trialing', 'active', 'past_due'].includes(billing.status) &&
+              !billing.cancelAtPeriodEnd ? (
+              <CancelPage />
+            ) : (
+              <Redirect to="/billing" replace />
             )}
           </Route>
           <Route path="/qr/:entryPointId/poster">

@@ -109,6 +109,30 @@ describe('a trial cancelled in the portal', () => {
     expect(await state(staff)).toMatchObject({ cancelAtPeriodEnd: false, cancelAt: null });
   });
 
+  it('later event clears cancel_at', async () => {
+    // Stripe sends the cancellation, then (the owner changed their mind) a later
+    // event with cancel_at null: the stored row must forget the date.
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const row = () =>
+      withTenant(db, orgId, (tx) =>
+        tx
+          .selectFrom('subscriptions')
+          .select(['cancel_at', 'cancel_at_period_end', 'last_event_at'])
+          .executeTakeFirstOrThrow(),
+      );
+    expect((await trialEvent(orgId, new Date(Date.now() + 14 * DAY))).statusCode).toBe(200);
+    const scheduled = await row();
+    expect(scheduled.cancel_at).not.toBeNull();
+    expect(scheduled.cancel_at_period_end).toBe(true);
+
+    expect((await trialEvent(orgId, null)).statusCode).toBe(200);
+    const cleared = await row();
+    expect(cleared.last_event_at.getTime()).toBeGreaterThan(scheduled.last_event_at.getTime());
+    expect(cleared).toMatchObject({ cancel_at: null, cancel_at_period_end: false });
+    expect(await state(site.cookie)).toMatchObject({ cancelAtPeriodEnd: false, cancelAt: null });
+  });
+
   it('the lead rules treat a trial with cancel_at as not running', async () => {
     // Stripe's own event, read by the real adapter: cancel_at set,
     // cancel_at_period_end false, as the portal sends it.
@@ -169,6 +193,8 @@ describe('"Cancel plan"', () => {
       method: 'POST',
       url: '/api/billing/portal/cancel',
       headers: { cookie, ...fromOurSite },
+      // The reason step (decision 0038); one with no coupon, so the flow is plain.
+      payload: { reason: 'other' },
     });
 
   it('opens the portal on cancelling the stored subscription, and comes back to Billing', async () => {

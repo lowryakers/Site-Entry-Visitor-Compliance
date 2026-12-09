@@ -51,6 +51,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   legal_acceptances: 'org_id',
   returning_tokens: 'org_id',
   signature_reuses: 'org_id',
+  retention_events: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -367,6 +368,11 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         status: 'trialing',
         last_event_at: new Date(),
       })
+      .execute(),
+  retention_events: (tx, orgId) =>
+    tx
+      .insertInto('retention_events')
+      .values({ org_id: orgId, reason: 'too_expensive', plan: 'monthly', trialing: false })
       .execute(),
   billing_events: (tx, orgId) =>
     tx

@@ -1,6 +1,6 @@
 // Billing: the site's subscription state, starting the trial through Stripe
 // Checkout, managing it through Stripe's portal, and Stripe's webhook.
-import { BillingState, CheckoutRequest, RedirectTo } from '@app/shared';
+import { BillingState, CancelRequest, CheckoutRequest, RedirectTo } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
@@ -11,6 +11,7 @@ import {
   startCheckout,
 } from '../billing/billing.ts';
 import { WebhookSignatureError, type BillingProvider } from '../billing/provider.ts';
+import { NO_COUPONS, type RetentionCoupons } from '../billing/retention.ts';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
@@ -30,7 +31,15 @@ const notEnabled = () =>
   new HttpError(400, 'invalid_request', 'Billing is not switched on for this installation.');
 
 export const billingRoutes =
-  (db: Database, provider: BillingProvider | null, publicUrl: string): FastifyPluginCallbackZod =>
+  (
+    db: Database,
+    provider: BillingProvider | null,
+    publicUrl: string,
+    retention: { coupons: RetentionCoupons; emailQueued: () => void } = {
+      coupons: NO_COUPONS,
+      emailQueued: () => undefined,
+    },
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     // Every role reads this: each screen needs to know whether the QR code is
     // live. Staff get only that, the subscription's status and the deletion
@@ -71,15 +80,25 @@ export const billingRoutes =
       },
     );
 
-    // Straight to cancelling in Stripe's portal, and back to Billing afterwards.
+    // The owner's reason, then straight to cancelling in Stripe's portal (with
+    // the coupon that fits, decision 0038), and back to Billing afterwards.
     app.post(
       '/api/billing/portal/cancel',
-      { config: owners, schema: { response: { 200: RedirectTo } } },
+      { config: owners, schema: { body: CancelRequest, response: { 200: RedirectTo } } },
       async (request) => {
         if (!provider) throw notEnabled();
-        const url = await withTenant(db, userOf(request).orgId, (tx) =>
-          cancelPortalUrl(tx, provider, publicUrl),
+        const { orgId, userId } = userOf(request);
+        const { url, feedbackQueued } = await withTenant(db, orgId, (tx) =>
+          cancelPortalUrl(tx, provider, publicUrl, {
+            orgId,
+            userId,
+            reason: request.body.reason,
+            note: request.body.note,
+            coupons: retention.coupons,
+            log: request.log,
+          }),
         );
+        if (feedbackQueued) retention.emailQueued();
         return { url };
       },
     );

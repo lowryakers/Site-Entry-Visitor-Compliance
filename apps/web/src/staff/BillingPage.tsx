@@ -4,6 +4,7 @@ import type { BillingState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
@@ -15,6 +16,8 @@ const CARD =
 
 /** Statuses in which the plan is running (the API's own list). */
 const LIVE = new Set(['trialing', 'active', 'past_due']);
+/** Statuses in which the plan has ended (the API's own list). */
+const ENDED = new Set(['canceled', 'incomplete_expired']);
 /** After cancelling in Stripe's portal: read billing again this often, this many times. */
 const RECHECK_MS = 2000;
 const RECHECKS = 5;
@@ -34,9 +37,16 @@ export function BillingPage({
   const [busy, setBusy] = useState(false);
   const query = new URLSearchParams(window.location.search);
   const justStarted = query.has('started');
-  // Back from cancelling in Stripe's portal (decision 0037).
-  const justCancelled = query.has('cancelled');
+  // Back from Stripe's cancel page (decision 0037), read once: the address is
+  // then cleaned, so a reload does not show the notice again.
+  const [justCancelled] = useState(() => query.has('cancelled'));
   const [rechecks, setRechecks] = useState(0);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('cancelled')) return;
+    url.searchParams.delete('cancelled');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, []);
 
   // Stripe's webhook can land a moment after the portal sends the owner back,
   // or while the tab was in the background: read billing again when the tab
@@ -52,7 +62,9 @@ export function BillingPage({
       document.removeEventListener('visibilitychange', again);
     };
   }, [onRefresh]);
-  const waitingForCancel = justCancelled && !billing.cancelAtPeriodEnd && rechecks < RECHECKS;
+  const ended = billing.status !== null && ENDED.has(billing.status);
+  const cancelShows = billing.cancelAtPeriodEnd || ended;
+  const waitingForCancel = justCancelled && !cancelShows && rechecks < RECHECKS;
   useEffect(() => {
     if (!waitingForCancel) return;
     const timer = window.setTimeout(
@@ -87,9 +99,11 @@ export function BillingPage({
   const hasSubscription = billing.status !== null;
   const needsPlan = !billing.qrActive;
   // A scheduled cancellation: the date it takes effect, and no charge (decision 0037).
-  const endsOn = billing.cancelAtPeriodEnd
-    ? (billing.cancelAt ?? billing.trialEnd ?? billing.currentPeriodEnd)
-    : null;
+  // A plan that has already ended says so in its status line instead.
+  const endsOn =
+    billing.cancelAtPeriodEnd && !ended
+      ? (billing.cancelAt ?? billing.trialEnd ?? billing.currentPeriodEnd)
+      : null;
   const canCancel =
     canManage && billing.status !== null && LIVE.has(billing.status) && !billing.cancelAtPeriodEnd;
 
@@ -99,7 +113,17 @@ export function BillingPage({
       {/* Admins read billing (decision 0026); what they cannot do comes first. */}
       {!canManage && <Notice>{t('billing.ownerOnly')}</Notice>}
       {justStarted && needsPlan && <Notice>{t('billing.started')}</Notice>}
-      {justCancelled && <Notice>{t('billing.cancelled')}</Notice>}
+      {/* Stripe's cancel page comes back here whether the owner cancelled or
+          redeemed an offer (decision 0038): say only what billing shows. */}
+      {justCancelled && (
+        <Notice>
+          {cancelShows
+            ? t('billing.cancelled')
+            : waitingForCancel
+              ? t('billing.checking')
+              : t('billing.stillActive')}
+        </Notice>
+      )}
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
@@ -118,7 +142,7 @@ export function BillingPage({
               ? t('billing.status.trialing', { date: date(billing.trialEnd) })
               : t(`billing.status.${billing.status}`)}
           </p>
-          {billing.cancelAtPeriodEnd
+          {billing.cancelAtPeriodEnd || ended
             ? endsOn && (
                 <p className="text-sm text-ink-muted">
                   {t('billing.endsNoCharge', { date: date(endsOn) })}
@@ -202,15 +226,13 @@ export function BillingPage({
       )}
       {canCancel && (
         // Under the manage button and its note (which says "the button above"):
-        // straight to cancelling in Stripe's portal, and Stripe brings the owner back here.
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void go(() => api.billingCancel(), 'billing.portalFailed')}
-          className="min-h-(--spacing-touch) self-center px-2 font-medium text-accent underline underline-offset-4 enabled:hover:text-accent-strong disabled:cursor-not-allowed disabled:text-ink-muted"
+        // first the reason step, then Stripe's cancel page (decision 0038).
+        <Link
+          href="/billing/cancel"
+          className="flex min-h-(--spacing-touch) items-center self-center px-2 font-medium text-accent underline underline-offset-4 hover:text-accent-strong"
         >
           {t('billing.cancel')}
-        </button>
+        </Link>
       )}
     </>
   );

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import { PLANS } from './plans.ts';
+import { NOTE_MAX, RETENTION_REASONS } from './retention.ts';
 
 export { PLANS, PRICES, TRIAL_DAYS } from './plans.ts';
 export const Plan = z.enum(PLANS);
@@ -43,6 +44,13 @@ export type BillingState = z.infer<typeof BillingState>;
 
 export const CheckoutRequest = z.strictObject({ plan: Plan });
 export type CheckoutRequest = z.input<typeof CheckoutRequest>;
+
+/** "Cancel plan": the owner's reason, and their words for some reasons (decision 0038). */
+export const CancelRequest = z.strictObject({
+  reason: z.enum(RETENTION_REASONS),
+  note: z.string().trim().max(NOTE_MAX).optional(),
+});
+export type CancelRequest = z.input<typeof CancelRequest>;
 
 export const RedirectTo = z.object({ url: z.url() });
 export type RedirectTo = z.infer<typeof RedirectTo>;

@@ -88,6 +88,18 @@ Billing is off until these are set; QR codes stay live meanwhile.
    STRIPE_PRICE_YEARLY=<price_... of the yearly price>
    ```
 
+   Optional, for the cancel page's retention offer (decision 0038). Each is a
+   coupon id; a missing one means that offer is not made:
+
+   ```
+   STRIPE_COUPON_RETENTION_50=<coupon: 50% off, repeating, 3 months>
+   STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: 100% off, once>
+   ```
+
+   With these, in Settings → Billing → Customer portal → Cancellations, turn
+   off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
+   "Retention coupons" off (Entrisa picks the coupon per session).
+
    The secret key and webhook secret are secrets: paste them only into
    Railway, never into a chat or a file.
 

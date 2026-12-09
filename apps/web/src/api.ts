@@ -2,6 +2,7 @@
 // the API validates everything it receives.
 import type { ProcedureData } from '@app/shared/procedure';
 import type {
+  CancelRequest,
   LeadsConfig,
   BrandingUpdate,
   EntryDocument,
@@ -158,7 +159,8 @@ export const api = {
   checkout: (request: CheckoutRequest) =>
     call<RedirectTo>('POST', '/api/billing/checkout', request),
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
-  billingCancel: () => call<RedirectTo>('POST', '/api/billing/portal/cancel', {}),
+  billingCancel: (request: CancelRequest) =>
+    call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),

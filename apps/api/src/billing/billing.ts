@@ -1,10 +1,13 @@
 // Subscription state, checkout, and applying Stripe's webhook events.
 import type { BillingState, Plan, SubscriptionStatus } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
+import { REASONS_WITH_NOTE, type RetentionReason } from '@app/shared/retention';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest } from '../http/http-error.ts';
 import type { BillingEvent, BillingProvider } from './provider.ts';
+import { couponFor, type RetentionCoupons } from './retention.ts';
 
 /**
  * Statuses in which visitors can sign in. past_due is included on purpose: while
@@ -88,32 +91,150 @@ export async function portalUrl(
   });
 }
 
+/** What cancelling needs to know about the request and who sent it. */
+export interface CancelContext {
+  orgId: string;
+  userId: string;
+  reason: RetentionReason;
+  note?: string | undefined;
+  coupons: RetentionCoupons;
+  log: { warn: (data: object, message: string) => void };
+}
+
 /**
  * Opens Stripe's portal straight on cancelling the site's subscription, and
  * brings the owner back to Billing when they are done. Only while the
- * subscription is live and not already set to end.
+ * subscription is live and not already set to end. Saves the owner's reason,
+ * and asks Stripe's cancel page to offer the coupon that fits it, if any
+ * (decision 0038). Cancelling always works: if Stripe refuses the coupon, the
+ * page is asked for again without it.
  */
 export async function cancelPortalUrl(
   tx: TenantTx,
   provider: BillingProvider,
   publicUrl: string,
-): Promise<string> {
+  ctx: CancelContext,
+): Promise<{ url: string; feedbackQueued: boolean }> {
   const sub = await tx
     .selectFrom('subscriptions')
-    .select(['stripe_customer_id', 'stripe_subscription_id', 'status', 'cancel_at_period_end'])
+    .select([
+      'stripe_customer_id',
+      'stripe_subscription_id',
+      'status',
+      'plan',
+      'cancel_at_period_end',
+    ])
     .executeTakeFirst();
   if (!sub || !isLive(sub.status as SubscriptionStatus))
     throw badRequest('There is no plan to cancel.');
   if (sub.cancel_at_period_end) throw badRequest('This plan is already set to end.');
-  return provider.createPortal({
-    customerId: sub.stripe_customer_id,
-    returnUrl: new URL('/app/billing', publicUrl).toString(),
-    flow: {
-      type: 'cancel',
-      subscriptionId: sub.stripe_subscription_id,
-      returnUrl: new URL('/app/billing?cancelled=1', publicUrl).toString(),
-    },
-  });
+  const status = sub.status as SubscriptionStatus;
+  const plan = (sub.plan ?? null) as Plan | null;
+
+  const shown = await tx
+    .selectFrom('retention_events')
+    .select('id')
+    .where('coupon', 'is not', null)
+    .where('created_at', '>', sql<Date>`now() - interval '12 months'`)
+    .executeTakeFirst();
+  const facts = {
+    reason: ctx.reason,
+    plan,
+    status,
+    shownInLast12Months: shown !== undefined,
+    coupons: ctx.coupons,
+  };
+  // Stripe is read only when a coupon could be offered at all.
+  let coupon = couponFor({ ...facts, hasDiscount: false });
+  if (coupon) {
+    const hasDiscount = await provider
+      .subscriptionHasDiscount(sub.stripe_subscription_id)
+      .catch(() => true);
+    coupon = couponFor({ ...facts, hasDiscount });
+  }
+
+  const portal = (retentionCoupon: string | null) =>
+    provider.createPortal({
+      customerId: sub.stripe_customer_id,
+      returnUrl: new URL('/app/billing', publicUrl).toString(),
+      flow: {
+        type: 'cancel',
+        subscriptionId: sub.stripe_subscription_id,
+        returnUrl: new URL('/app/billing?cancelled=1', publicUrl).toString(),
+        ...(retentionCoupon ? { retentionCoupon } : {}),
+      },
+    });
+  let url: string;
+  try {
+    url = await portal(coupon);
+  } catch (err) {
+    if (!coupon) throw err;
+    // An unknown or retired coupon: cancel without the offer. The reason and
+    // Stripe's message only; never keys, customer ids or the response body.
+    ctx.log.warn(
+      { reason: ctx.reason, error: (err as Error).message.slice(0, 200) },
+      'retention coupon refused; cancelling without it',
+    );
+    coupon = null;
+    url = await portal(null);
+  }
+
+  const note =
+    REASONS_WITH_NOTE.includes(ctx.reason) && ctx.note && ctx.note.trim() !== ''
+      ? ctx.note.trim()
+      : null;
+  await tx
+    .insertInto('retention_events')
+    .values({
+      org_id: ctx.orgId,
+      reason: ctx.reason,
+      note,
+      plan,
+      trialing: status === 'trialing',
+      coupon,
+    })
+    .execute();
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: ctx.orgId,
+      actor_type: 'user',
+      actor_id: ctx.userId,
+      action: 'billing.cancel_started',
+      subject_type: 'subscription',
+      subject_id: sub.stripe_subscription_id,
+      // No free text in the audit log.
+      data: JSON.stringify({ reason: ctx.reason, couponOffered: coupon !== null }),
+    })
+    .execute();
+
+  // What's missing, or where they're going: to the company's inbox, so it can be answered.
+  if (note) {
+    const owner = await tx
+      .selectFrom('users')
+      .select(['name', 'email'])
+      .where('id', '=', ctx.userId)
+      .executeTakeFirstOrThrow();
+    const org = await tx.selectFrom('organizations').select('name').executeTakeFirstOrThrow();
+    await tx
+      .insertInto('outbound_emails')
+      .values({
+        org_id: ctx.orgId,
+        to_address: COMPANY.email,
+        template: 'cancel_feedback',
+        language: 'en',
+        data: JSON.stringify({
+          organizationName: org.name,
+          ownerName: owner.name,
+          ownerEmail: owner.email,
+          plan,
+          reason: ctx.reason,
+          text: note,
+        }),
+      })
+      .execute();
+  }
+  return { url, feedbackQueued: note !== null };
 }
 
 /**

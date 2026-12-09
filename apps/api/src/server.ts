@@ -16,6 +16,7 @@ import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { procedureRoutes } from './routes/procedure.ts';
@@ -67,6 +68,8 @@ export interface ServerDeps {
   onEmailQueued?: () => void;
   /** Stripe, where billing is switched on. Null or absent: billing off, QR codes always live. */
   billing?: BillingProvider | null;
+  /** Coupons Stripe's cancel page may offer (decision 0038). Absent: none. */
+  retentionCoupons?: RetentionCoupons;
   /** Lead follow-up (decision 0023). Absent: off. */
   leads?: LeadsSettings;
   /** Called after a sign-up has scheduled a lead's first email, so it goes at once. */
@@ -151,7 +154,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(
     teamRoutes({ db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) }),
   );
-  await app.register(billingRoutes(deps.db, deps.billing ?? null, publicUrl));
+  await app.register(
+    billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
+      coupons: deps.retentionCoupons ?? NO_COUPONS,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
   await app.register(siteRoutes(publicUrl));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl);
