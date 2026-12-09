@@ -152,6 +152,8 @@ export const staffEs: StaffMessages = {
   'staff.notFound.back': 'Ir a En el sitio',
   'visit.back': 'Volver al registro',
   'visit.answers': 'Respuestas',
+  'visit.covered': 'Cubiertos por una firma anterior',
+  'visit.coveredBy': 'Cubierto por la firma del {date}',
   'visit.signatures': 'Acuerdos firmados',
   'visit.revision': 'Revisión {n}',
   'visit.signedIn': 'Entrada',
@@ -260,6 +262,16 @@ export const staffEs: StaffMessages = {
   'question.remove': 'Quitar',
   'agreement.titleLabel': 'Título',
   'agreement.wording': 'Texto',
+  'agreement.reuse': 'Pedir a los visitantes que firmen',
+  'agreement.reuse.every': 'En cada visita',
+  'agreement.reuse.once':
+    'Una vez (hasta que cambie el texto; se pide de nuevo después de {max} meses como máximo)',
+  'agreement.reuse.months': 'Cada cierto número de meses',
+  'agreement.reuse.monthsField': 'Meses entre firmas',
+  'agreement.reuse.monthsInvalid': 'Escriba un número de meses de 1 a {max}.',
+  'agreement.reuse.hint':
+    'Solo en el propio teléfono del visitante, nunca en una tableta compartida. Editar el texto vuelve a pedir la firma a todos.',
+  'agreement.save': 'Guardar',
   'agreement.requireSignature': 'Los visitantes deben firmarlo',
   'agreement.publish': 'Publicar como revisión {n}',
   'agreement.publishHint':

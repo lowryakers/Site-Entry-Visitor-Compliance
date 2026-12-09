@@ -73,6 +73,8 @@ export const en = {
   'agreement.typedOnly': 'I can’t draw a signature. Sign with my typed name only.',
   'agreement.drawingRequired': 'Draw your signature, or choose to sign with your typed name only.',
   'agreement.sign': 'I agree and sign',
+  'agreement.alreadySigned': 'You’ve already signed {title} (on {date}).',
+  'agreement.view': 'View',
   'agreement.changed': 'An agreement was just updated. Please read it again.',
   'signIn.submitting': 'Signing you in…',
   'signIn.failed': 'Sign-in didn’t go through. Please try again.',

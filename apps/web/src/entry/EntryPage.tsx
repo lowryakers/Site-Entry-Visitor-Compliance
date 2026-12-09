@@ -1,7 +1,14 @@
 // What a visitor sees after scanning a site's QR code: choose who they are,
 // give their details, answer the site's questions, read and sign each
 // agreement, and get a pass. One step per screen, in their language.
-import type { EntryAgreement, EntryConfig, EntryVisitorType, LocalizedText } from '@app/shared';
+import type {
+  CoveredAgreement,
+  EntryAgreement,
+  EntryConfig,
+  EntryVisitorType,
+  Language,
+  LocalizedText,
+} from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -19,7 +26,14 @@ import {
 } from '../ui/ui.tsx';
 import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
-import { passStore, rememberedDocument, rememberedPerson } from './pass-store.ts';
+import {
+  coveredNotes,
+  passStore,
+  rememberedDocument,
+  rememberedPerson,
+  rememberedReturning,
+  type CoveredNote,
+} from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 
 interface Person {
@@ -130,6 +144,9 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
           entryToken={entryToken}
           passToken={existingPass}
           onSomeoneElse={() => {
+            // Often the same person, back after leaving without signing out, so
+            // the returning token stays: it covers nothing without their own
+            // email, and "Not you?" on the details screen clears it (decision 0035).
             setExistingPass(null);
           }}
         />
@@ -222,8 +239,16 @@ function SignInFlow({
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Agreements this phone already signed and need not show again (decision
+  // 0035), as the site answered. The site decides again at sign-in.
+  const [covered, setCovered] = useState<CoveredAgreement[]>([]);
+  const returningToken = config.site.kiosk ? null : rememberedReturning.get(entryToken);
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
+  const coveredIds = new Set(covered.map((c) => c.revisionId));
+  /** The agreements still to sign: covered ones are not steps at all. */
+  const toSign = (vt: EntryVisitorType) =>
+    vt.agreements.filter((a) => !coveredIds.has(a.revisionId));
   const eyebrow = siteLabel(config.site);
   const logo = siteLogo(config);
   // The site's own greeting, in the visitor's language; on the first screen only.
@@ -233,15 +258,38 @@ function SignInFlow({
   // agreement. Shown only when there is more than one.
   const typeSteps = onlyType ? 0 : 1;
   const totalFor = (vt: EntryVisitorType) =>
-    typeSteps + 1 + vt.documents.length + vt.agreements.length;
+    typeSteps + 1 + vt.documents.length + toSign(vt).length;
   const progress = (n: number) => {
     const total = type ? totalFor(type) : 0;
     return total > 1 ? t('step.of', { n, total }) : undefined;
   };
 
-  /** After the details and any documents: the first agreement, or straight to signing in. */
-  const toAgreements = (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
-    if (vt.agreements.length) setStep({ name: 'agreement', index: 0 });
+  /**
+   * Asks the site which agreements this phone already signed, when it could
+   * matter: the phone holds a token, an email is given, and some agreement
+   * can be reused. Never on a kiosk. Any failure covers nothing.
+   */
+  async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[]> {
+    const email = person.email.trim();
+    if (!returningToken || !email || !vt.agreements.some((a) => a.reusable)) return [];
+    try {
+      const answer = await api.returning(entryToken, {
+        token: returningToken,
+        email,
+        visitorTypeId: vt.id,
+      });
+      return answer.covered;
+    } catch {
+      return [];
+    }
+  }
+
+  /** After the details and any documents: the first agreement to sign, or straight to signing in. */
+  const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
+    const found = await lookUpCovered(vt);
+    setCovered(found);
+    const ids = new Set(found.map((c) => c.revisionId));
+    if (vt.agreements.some((a) => !ids.has(a.revisionId))) setStep({ name: 'agreement', index: 0 });
     else void submit(vt, {}, given);
   };
 
@@ -284,6 +332,8 @@ function SignInFlow({
           const d = given[kind];
           return d ? [d] : [];
         }),
+        // Only the token: what it covers, the site works out itself.
+        ...(returningToken ? { returningToken } : {}),
       });
       if (result.outcome === 'blocked') {
         setStep({ name: 'blocked', message: result.message });
@@ -301,12 +351,19 @@ function SignInFlow({
       }
       rememberedPerson.set(person);
       for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+      if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
+      // The pass says what was already signed, as the site recorded it.
+      coveredNotes.set(result.passToken, coveredNotesFor(vt, result.covered, language));
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'agreement_changed') {
-        // Show the current wording and ask for signatures again.
-        onConfigChanged(await api.entryConfig(entryToken));
+        // Show the current wording, ask again what is covered, and ask for
+        // the signatures still needed.
+        const fresh = await api.entryConfig(entryToken);
+        onConfigChanged(fresh);
+        const freshType = fresh.visitorTypes.find((v) => v.id === vt.id) ?? vt;
+        setCovered(await lookUpCovered(freshType));
         setSignatures({});
         setStep({ name: 'agreement', index: 0 });
         setNotice(t('agreement.changed'));
@@ -397,6 +454,7 @@ function SignInFlow({
         onForget={() => {
           rememberedPerson.clear();
           rememberedDocument.clearAll();
+          rememberedReturning.clearAll();
           setRemembered(null);
           setPerson(EMPTY_PERSON);
         }}
@@ -409,7 +467,7 @@ function SignInFlow({
         }
         onNext={() => {
           if (type.documents.length) setStep({ name: 'document', index: 0 });
-          else toAgreements(type, documents);
+          else void toAgreements(type, documents);
         }}
         submitting={submitting}
         notice={notice}
@@ -439,13 +497,14 @@ function SignInFlow({
           setDocuments(next);
           if (step.index + 1 < type.documents.length)
             setStep({ name: 'document', index: step.index + 1 });
-          else toAgreements(type, next);
+          else void toAgreements(type, next);
         }}
       />
     );
   }
 
-  const agreement = type.agreements[step.index];
+  const pending = toSign(type);
+  const agreement = pending[step.index];
   if (!agreement) return null;
   const lastDocument = type.documents.length - 1;
   return (
@@ -455,6 +514,8 @@ function SignInFlow({
       logo={logo}
       progress={progress(typeSteps + 2 + type.documents.length + step.index)}
       agreement={agreement}
+      // What this phone already signed, said once, above the first agreement left.
+      alreadySigned={step.index === 0 ? coveredNotesFor(type, covered, language) : []}
       // The name just given is the name to sign with; the visitor can change it.
       initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
@@ -473,8 +534,7 @@ function SignInFlow({
         const signed = { ...signatures, [agreement.revisionId]: signature };
         setSignatures(signed);
         setNotice(null);
-        if (step.index + 1 < type.agreements.length)
-          setStep({ name: 'agreement', index: step.index + 1 });
+        if (step.index + 1 < pending.length) setStep({ name: 'agreement', index: step.index + 1 });
         else void submit(type, signed);
       }}
     />
@@ -816,6 +876,7 @@ function AgreementStep({
   logo,
   progress,
   agreement,
+  alreadySigned,
   initial,
   submitting,
   notice,
@@ -826,6 +887,7 @@ function AgreementStep({
   logo: SiteLogo;
   progress: string | undefined;
   agreement: EntryAgreement;
+  alreadySigned: CoveredNote[];
   initial: Signature;
   submitting: boolean;
   notice: string | null;
@@ -889,6 +951,7 @@ function AgreementStep({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
+      <AlreadySignedNotes notes={alreadySigned} />
       <div className="flex flex-col gap-1">
         <div className="relative">
           <div
@@ -949,5 +1012,60 @@ function AgreementStep({
         )}
       </form>
     </Screen>
+  );
+}
+
+/** The day an agreement was signed, as the visitor reads dates. */
+function signedOnText(day: string, language: Language): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+}
+
+/** The covered agreements of a type, in the visitor's language, for the notes. */
+function coveredNotesFor(
+  vt: EntryVisitorType,
+  covered: CoveredAgreement[],
+  language: Language,
+): CoveredNote[] {
+  return covered.flatMap((c) => {
+    const a = vt.agreements.find((x) => x.revisionId === c.revisionId);
+    if (!a) return [];
+    const lang = language === 'es' && a.body.es !== undefined ? 'es' : 'en';
+    return [
+      {
+        title: localize(a.title, lang),
+        body: localize(a.body, lang),
+        lang,
+        signedOn: signedOnText(c.signedOn, language),
+      },
+    ];
+  });
+}
+
+/**
+ * "You've already signed the site rules (on Jan 5, 2026)", with the wording
+ * one tap away. Nothing to do: the visitor continues as they were.
+ */
+export function AlreadySignedNotes({ notes }: { notes: CoveredNote[] }) {
+  const { t } = useI18n();
+  if (!notes.length) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {notes.map((n) => (
+        <details
+          key={n.title}
+          className="rounded-(--radius-control) border border-line bg-surface p-3"
+        >
+          <summary className="cursor-pointer">
+            {t('agreement.alreadySigned', { title: n.title, date: n.signedOn })}{' '}
+            <span className="font-medium text-accent underline">{t('agreement.view')}</span>
+          </summary>
+          <div lang={n.lang} className="mt-2 max-h-[40dvh] overflow-y-auto whitespace-pre-line">
+            {n.body}
+          </div>
+        </details>
+      ))}
+    </div>
   );
 }

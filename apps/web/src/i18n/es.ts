@@ -71,6 +71,8 @@ export const es: Messages = {
   'agreement.typedOnly': 'No puedo dibujar una firma. Firmar solo con mi nombre escrito.',
   'agreement.drawingRequired': 'Dibuje su firma, o elija firmar solo con su nombre escrito.',
   'agreement.sign': 'Acepto y firmo',
+  'agreement.alreadySigned': 'Ya firmó {title} (el {date}).',
+  'agreement.view': 'Ver',
   'agreement.changed': 'Un acuerdo se acaba de actualizar. Por favor léalo de nuevo.',
   'signIn.submitting': 'Registrando su entrada…',
   'signIn.failed': 'No se pudo completar el registro. Por favor intente de nuevo.',
