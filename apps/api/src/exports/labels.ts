@@ -33,6 +33,10 @@ const en = {
   signedAt: 'Signed {at}',
   typedOnly: 'Signed by typing their name',
   fingerprint: 'Wording fingerprint (SHA-256)',
+  covered: 'Covered by an earlier signature',
+  coveredBy: 'Covered by signature on {date}',
+  coveredRecord: 'Signed in visit record {id}',
+  'csv.covered': 'Agreements covered by an earlier signature',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
   visitId: 'Record',
@@ -101,6 +105,10 @@ const es: Record<ExportLabel, string> = {
   signedAt: 'Firmado el {at}',
   typedOnly: 'Firmó escribiendo su nombre',
   fingerprint: 'Huella del texto (SHA-256)',
+  covered: 'Cubiertos por una firma anterior',
+  coveredBy: 'Cubierto por la firma del {date}',
+  coveredRecord: 'Firmado en la visita con registro {id}',
+  'csv.covered': 'Acuerdos cubiertos por una firma anterior',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
   visitId: 'Registro',
@@ -236,4 +244,14 @@ export function documentText(
       ? t('document.missing')
       : t(d.status === 'current' ? 'document.current' : 'document.expired', { date: d.expiresOn });
   return `${t(`document.${d.kind}`)}: ${state}`;
+}
+
+/** A day in a site's own time zone, as YYYY-MM-DD, like a document's expiry. */
+export function siteDay(timezone: string, at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
 }

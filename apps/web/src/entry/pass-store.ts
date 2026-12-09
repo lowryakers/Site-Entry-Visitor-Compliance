@@ -77,3 +77,43 @@ export const rememberedDocument = {
       if (k.startsWith('document:')) localStorage.removeItem(k);
   },
 };
+
+const returningKey = (entryToken: string) => `returning:${entryToken}`;
+
+/**
+ * The returning token this phone was given at a site (decision 0035): with it,
+ * and the visitor's own email, the site can skip agreements this phone already
+ * signed. Kept per QR code; never on a kiosk; cleared by "Not you?".
+ */
+export const rememberedReturning = {
+  get: (entryToken: string): string | null => localStorage.getItem(returningKey(entryToken)),
+  set: (entryToken: string, token: string) => {
+    localStorage.setItem(returningKey(entryToken), token);
+  },
+  clearAll: () => {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith('returning:')) localStorage.removeItem(k);
+  },
+};
+
+/** What the pass screen says was already signed, for this pass only. */
+export interface CoveredNote {
+  title: string;
+  body: string;
+  lang: string;
+  signedOn: string;
+}
+const coveredKey = (passToken: string) => `covered:${passToken}`;
+export const coveredNotes = {
+  get: (passToken: string): CoveredNote[] => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(coveredKey(passToken)) ?? '[]') as unknown;
+      return Array.isArray(v) ? (v as CoveredNote[]) : [];
+    } catch {
+      return [];
+    }
+  },
+  set: (passToken: string, notes: CoveredNote[]) => {
+    if (notes.length) sessionStorage.setItem(coveredKey(passToken), JSON.stringify(notes));
+  },
+};

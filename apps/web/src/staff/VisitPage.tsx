@@ -181,6 +181,35 @@ export function VisitPage({ visitId }: { visitId: string }) {
           ))}
         </section>
       )}
+      {visit.covered.length > 0 && (
+        // Agreements this visit relied on an earlier signature for (decision
+        // 0035): the original, as it was made, and the visit it was made in.
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{t('visit.covered')}</h2>
+          {visit.covered.map((c) => (
+            <article
+              key={`${c.agreementTitle.en}-${c.signedAt}`}
+              className="flex flex-col gap-2 rounded-(--radius-control) border border-line p-4"
+            >
+              <h3 className="font-semibold">
+                {localize(c.agreementTitle, c.language)}{' '}
+                <span className="font-normal text-ink-muted">
+                  · {t('visit.revision', { n: c.revision })} · {t(`visit.language.${c.language}`)}
+                </span>
+              </h3>
+              <p className="text-lg [overflow-wrap:anywhere]">{c.signedName}</p>
+              <p className="text-sm">
+                <Link href={`/visits/${c.signedInVisitId}`} className="font-medium text-accent">
+                  {t('visit.coveredBy', { date: formatDateTime(language, c.signedAt) })}
+                </Link>
+              </p>
+              <p className="text-xs break-all text-ink-muted">
+                {t('visit.wordingHash')}: <code>{c.contentSha256}</code>
+              </p>
+            </article>
+          ))}
+        </section>
+      )}
     </>
   );
 }

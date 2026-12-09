@@ -34,7 +34,22 @@ export interface ExportVisit {
   signedOutMethod: SignedOutMethod | null;
   signedOutBy: string | null;
   signatures: ExportSignature[];
+  /** Agreements covered by an earlier signature instead of a new one (decision 0035). */
+  covered: ExportCover[];
   documents: VisitDocument[];
+}
+
+/** The original signature a visit relied on, as it was made. */
+export interface ExportCover {
+  wordingKey: string;
+  agreementTitle: string;
+  revision: number;
+  language: Language;
+  signedName: string;
+  contentSha256: string;
+  signedAt: Date;
+  /** The visit the signature was made in, which may be outside the range. */
+  signedInVisitId: string;
 }
 
 export interface ExportSignature {
@@ -68,7 +83,10 @@ export interface ExportRecords {
   from: string;
   to: string;
   visits: ExportVisit[];
-  /** Each wording signed in the range, once, in the order first signed. */
+  /**
+   * Each wording signed in the range, once, in the order first signed, then
+   * each wording a visit in the range was covered by, even if signed before it.
+   */
   wordings: ExportWording[];
 }
 
@@ -160,7 +178,15 @@ export async function loadExport(
 
   const wordings = new Map<string, ExportWording>();
   const byVisit = new Map<string, ExportSignature[]>();
-  for (const s of signatures) {
+  /** Adds a signature's wording, once, after checking it against the stored hash. */
+  const addWording = (s: {
+    agreement_revision_id: string;
+    language: string;
+    title: unknown;
+    body: unknown;
+    revision: number;
+    content_sha256: string;
+  }) => {
     const language = s.language as Language;
     const title = (s.title as Record<string, string>)[language] ?? '';
     const body = (s.body as Record<string, string>)[language] ?? '';
@@ -180,6 +206,10 @@ export async function loadExport(
         contentSha256: computed,
       });
     }
+    return { key, title, language };
+  };
+  for (const s of signatures) {
+    const { key, title, language } = addWording(s);
     const list = byVisit.get(s.visit_id) ?? [];
     list.push({
       wordingKey: key,
@@ -193,6 +223,46 @@ export async function loadExport(
       signedAt: s.signed_at,
     });
     byVisit.set(s.visit_id, list);
+  }
+
+  // Visits covered by an earlier signature: the original, wherever it was made.
+  const covers = ids.length
+    ? await tx
+        .selectFrom('signature_reuses as c')
+        .innerJoin('signatures as s', 's.id', 'c.signature_id')
+        .innerJoin('agreement_revisions as r', 'r.id', 'c.agreement_revision_id')
+        .where('c.visit_id', 'in', ids)
+        .select([
+          'c.visit_id',
+          's.visit_id as signed_in_visit_id',
+          's.agreement_revision_id',
+          's.language',
+          's.signed_name',
+          's.content_sha256',
+          's.signed_at',
+          'r.title',
+          'r.body',
+          'r.revision',
+        ])
+        .orderBy('s.signed_at')
+        .orderBy('s.id')
+        .execute()
+    : [];
+  const coveredByVisit = new Map<string, ExportCover[]>();
+  for (const c of covers) {
+    const { key, title, language } = addWording(c);
+    const list = coveredByVisit.get(c.visit_id) ?? [];
+    list.push({
+      wordingKey: key,
+      agreementTitle: title,
+      revision: c.revision,
+      language,
+      signedName: c.signed_name,
+      contentSha256: c.content_sha256,
+      signedAt: c.signed_at,
+      signedInVisitId: c.signed_in_visit_id,
+    });
+    coveredByVisit.set(c.visit_id, list);
   }
 
   const documents = await visitDocuments(
@@ -226,6 +296,7 @@ export async function loadExport(
       signedOutMethod: v.signed_out_method as SignedOutMethod | null,
       signedOutBy: v.signed_out_by,
       signatures: byVisit.get(v.id) ?? [],
+      covered: coveredByVisit.get(v.id) ?? [],
       documents: documents.get(v.id) ?? [],
     })),
   };

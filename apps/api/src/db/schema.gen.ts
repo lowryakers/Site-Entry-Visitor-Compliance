@@ -42,6 +42,8 @@ export interface Agreements {
   org_id: string;
   require_signature: Generated<boolean>;
   retired_at: Timestamp | null;
+  reuse: Generated<string>;
+  reuse_months: number | null;
 }
 
 export interface AuditLog {
@@ -232,6 +234,14 @@ export interface People {
   phone: string | null;
 }
 
+export interface ReturningTokens {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  org_id: string;
+  person_id: string;
+  token_hash: string;
+}
+
 export interface RollCallPeople {
   accounted_at: Timestamp | null;
   accounted_by: string | null;
@@ -257,6 +267,16 @@ export interface Sessions {
   revoked_at: Timestamp | null;
   token_hash: string;
   user_id: string;
+}
+
+export interface SignatureReuses {
+  agreement_revision_id: string;
+  created_at: Generated<Timestamp>;
+  org_id: string;
+  reuse_months: number | null;
+  reuse_rule: string;
+  signature_id: string;
+  visit_id: string;
 }
 
 export interface Signatures {
@@ -336,6 +356,7 @@ export interface Visits {
   pass_token_hash: string;
   person_id: string;
   questions_sha256: string | null;
+  returning_token_id: string | null;
   signed_in_at: Generated<Timestamp>;
   signed_out_at: Timestamp | null;
   signed_out_by: string | null;
@@ -364,9 +385,11 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  returning_tokens: ReturningTokens;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;
+  signature_reuses: SignatureReuses;
   signatures: Signatures;
   subscriptions: Subscriptions;
   users: Users;

@@ -10,7 +10,8 @@
     "./plans": "./src/plans.ts",
     "./legal": "./src/legal.ts",
     "./leads": "./src/leads.ts",
-    "./procedure": "./src/procedure.ts"
+    "./procedure": "./src/procedure.ts",
+    "./reuse": "./src/reuse.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

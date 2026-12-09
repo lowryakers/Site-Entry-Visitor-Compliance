@@ -148,6 +148,8 @@ export const staffEn = {
   'staff.notFound.back': 'Go to On site',
   'visit.back': 'Back to the log',
   'visit.answers': 'Answers',
+  'visit.covered': 'Covered by an earlier signature',
+  'visit.coveredBy': 'Covered by signature on {date}',
   'visit.signatures': 'Signed agreements',
   'visit.revision': 'Revision {n}',
   'visit.signedIn': 'Signed in',
@@ -256,6 +258,16 @@ export const staffEn = {
   'question.remove': 'Remove',
   'agreement.titleLabel': 'Title',
   'agreement.wording': 'Wording',
+  'agreement.reuse': 'Ask visitors to sign',
+  'agreement.reuse.every': 'Every visit',
+  'agreement.reuse.once':
+    'Once (until the wording changes; asked again after {max} months at most)',
+  'agreement.reuse.months': 'Every few months',
+  'agreement.reuse.monthsField': 'Months between signatures',
+  'agreement.reuse.monthsInvalid': 'Enter a number of months from 1 to {max}.',
+  'agreement.reuse.hint':
+    'Only on the visitor’s own phone, never on a shared kiosk tablet. Editing the wording asks everyone again.',
+  'agreement.save': 'Save',
   'agreement.requireSignature': 'Visitors must sign this',
   'agreement.publish': 'Publish as revision {n}',
   'agreement.publishHint':

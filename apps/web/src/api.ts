@@ -37,6 +37,8 @@ import type {
   VisitorTypeCreate,
   VisitorTypeUpdate,
   VisitSummary,
+  ReturningRequest,
+  ReturningResponse,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -99,6 +101,8 @@ export const api = {
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  returning: (token: string, request: ReturningRequest) =>
+    call<ReturningResponse>('POST', `${entry(token)}/returning`, request),
   documentOnFile: (token: string, documentToken: string) =>
     call<EntryDocument>('GET', `${entry(token)}/documents/${encodeURIComponent(documentToken)}`),
   pass: (token: string, passToken: string) =>
