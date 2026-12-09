@@ -80,7 +80,7 @@ test('the unavailable notice keeps the industry question’s space, so the form 
   // The gap between the time zone and the name field is the industry block.
   const gap = () =>
     page.evaluate(
-      ([zone, name]) => {
+      ({ zone, name }) => {
         const below = (label: string) => {
           const el = [...document.querySelectorAll('label')].find((l) => l.textContent === label);
           const field = el && document.getElementById(el.htmlFor);
@@ -89,7 +89,7 @@ test('the unavailable notice keeps the industry question’s space, so the form 
         };
         return Math.round(below(name).top - below(zone).bottom);
       },
-      [m['signup.timezone'], m['signup.name']],
+      { zone: m['signup.timezone'], name: m['signup.name'] },
     );
   await expect(page.locator('[aria-busy="true"]')).toBeVisible();
   const loading = await gap();
