@@ -5,7 +5,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
-import { legalPage } from '../site/pages.ts';
+import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
 
 export const siteRoutes =
   (publicUrl: string): FastifyPluginCallbackZod =>
@@ -40,6 +40,26 @@ export const siteRoutes =
           .send(page.body),
       );
     }
+
+    // For search engines: everything may be read, and the sitemap says what there is.
+    const robots = `User-agent: *\nAllow: /\nSitemap: ${appUrl}/sitemap.xml\n`;
+    app.get('/robots.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
+      reply
+        .headers({ 'cache-control': 'public, max-age=3600' })
+        .type('text/plain; charset=utf-8')
+        .send(robots),
+    );
+    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${SITEMAP_PATHS.map((path) => `  <url><loc>${appUrl}${path}</loc></url>`).join('\n')}
+</urlset>
+`;
+    app.get('/sitemap.xml', { config: { access: 'public', file: true } }, async (_request, reply) =>
+      reply
+        .headers({ 'cache-control': 'public, max-age=3600' })
+        .type('application/xml; charset=utf-8')
+        .send(sitemap),
+    );
 
     done();
   };

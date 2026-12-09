@@ -1,13 +1,15 @@
 // Serves the built web app (apps/web/dist) from the same origin as the API: one
 // service, one address, no cross-origin setup. Any path that is not a file is
 // the single-page app's own route (/e/<token>, a pass link...) and gets
-// index.html. Unknown /api paths still answer as API 404s.
+// index.html; any other address is the public site's 404 page. Unknown /api
+// paths still answer as API 404s.
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { notFound } from '../http/http-error.ts';
+import { notFoundPage } from '../site/pages.ts';
 
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', import.meta.url));
 
@@ -22,6 +24,7 @@ export async function webRoutes(
   publicUrl: string,
 ): Promise<void> {
   const appOrigin = new URL(publicUrl);
+  const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''));
   await app.register(fastifyStatic, { root, serve: false });
 
   const isFile = (relative: string) => {
@@ -49,6 +52,15 @@ export async function webRoutes(
         maxAge: immutable ? 31_536_000_000 : 0,
         immutable,
       });
+    }
+    // Not one of the app's own pages: the public site has no such page. A real
+    // 404, in the site's layout, so search engines and people both know it.
+    if (!APP_PATHS.test(`/${path}`)) {
+      return reply
+        .code(404)
+        .header('cache-control', 'no-cache')
+        .type('text/html; charset=utf-8')
+        .send(notFoundHtml);
     }
     if (!isFile('index.html')) throw notFound('The web app has not been built');
     // The app shell is never cached, so a deploy reaches every phone at once.

@@ -3,7 +3,7 @@
 // to a person, a search engine and a payment processor's reviewer.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { COMPANY, LEGAL_DOCUMENTS, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { Marked } from 'marked';
 
 const LEGAL_DIR = fileURLToPath(new URL('../../../../legal/', import.meta.url));
@@ -204,3 +204,22 @@ export function legalPage(doc: LegalDocument, appUrl: string): string {
     body,
   );
 }
+
+/** An address the public site does not have: a real 404, in the site's own
+ * layout, with the way home. English first, then Spanish. */
+export function notFoundPage(appUrl: string): string {
+  return layout(
+    `Page not found · ${COMPANY.product}`,
+    'There is no page at this address.',
+    appUrl,
+    `<main class="doc">
+<h1>Page not found</h1>
+<p>There is no page at this address. It may have moved, or the link may be mistyped.</p>
+<p><a href="/">Go to the ${COMPANY.product} home page</a></p>
+<p lang="es">No hay ninguna página en esta dirección. <a href="/">Ir a la página principal de ${COMPANY.product}</a></p>
+</main>`,
+  );
+}
+
+/** The pages a search engine should know: the front page and the legal documents. */
+export const SITEMAP_PATHS = ['/', ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`)];

@@ -66,3 +66,27 @@ it('never serves a file from outside the app folder', async () => {
     expect(res.body, url).not.toContain('"name"');
   }
 });
+
+// Any address that is neither a file nor one of the app's pages is the public
+// site's: it answers a real 404, in the site's layout, never the app shell.
+it('answers an unknown public address with a real 404 page', async () => {
+  for (const url of ['/nope', '/pricing/old', '/terms/extra', '/index.php']) {
+    const res = await app.inject({ method: 'GET', url, headers: APP_HOST });
+    expect(res.statusCode, url).toBe(404);
+    expect(res.headers['content-type'], url).toContain('text/html');
+    expect(res.body, url).toContain('<h1>Page not found</h1>');
+    expect(res.body, url).toContain('<a href="/">');
+    expect(res.body, url).not.toContain('<title>app</title>');
+    // The public site's one script, and no other (decisions 0020, 0030).
+    const scripts = [...res.body.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+  }
+});
+
+it('still answers every one of the app’s own pages with the shell', async () => {
+  for (const url of ['/app', '/app/visits/x', '/signup', '/login', '/auth/t', '/e/token']) {
+    const res = await app.inject({ method: 'GET', url, headers: APP_HOST });
+    expect(res.statusCode, url).toBe(200);
+    expect(res.body, url).toContain('<title>app</title>');
+  }
+});

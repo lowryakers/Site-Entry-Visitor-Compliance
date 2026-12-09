@@ -4,7 +4,7 @@ import type { VisitDetail } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { formatDateTime, formatDay, visitStatus } from './format.ts';
@@ -12,14 +12,24 @@ import { formatDateTime, formatDay, visitStatus } from './format.ts';
 export function VisitPage({ visitId }: { visitId: string }) {
   const { t, language } = useStaffI18n();
   const [visit, setVisit] = useState<VisitDetail | null>(null);
-  const [failed, setFailed] = useState(false);
+  // 'missing': no such visit on this site (a wrong or old link). 'failed': no answer.
+  const [failed, setFailed] = useState<'missing' | 'failed' | null>(null);
 
   useEffect(() => {
-    api.visit(visitId).then(setVisit, () => {
-      setFailed(true);
+    api.visit(visitId).then(setVisit, (err: unknown) => {
+      setFailed(err instanceof ApiError && err.status === 404 ? 'missing' : 'failed');
     });
   }, [visitId]);
 
+  if (failed === 'missing')
+    return (
+      <>
+        <Notice tone="warning">{t('visit.notFound')}</Notice>
+        <Link href="/visits" className="self-start font-semibold text-accent">
+          {t('visit.back')}
+        </Link>
+      </>
+    );
   if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
   if (!visit) return <p>{t('common.loading')}</p>;
 
@@ -28,8 +38,10 @@ export function VisitPage({ visitId }: { visitId: string }) {
       <Link href="/visits" className="text-sm font-medium text-accent print:hidden">
         ← {t('visit.back')}
       </Link>
-      <div>
-        <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{visit.visitorName}</h1>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        <h1 className="text-[1.75rem] leading-tight [overflow-wrap:anywhere] sm:text-[2rem]">
+          {visit.visitorName}
+        </h1>
         <p className="text-ink-muted">
           {[localize(visit.visitorTypeName, language), visit.company, visit.locationName]
             .filter(Boolean)
@@ -160,7 +172,7 @@ export function VisitPage({ visitId }: { visitId: string }) {
               ) : (
                 <p className="text-sm text-ink-muted">{t('visit.typedOnly')}</p>
               )}
-              <p className="text-lg">{s.signedName}</p>
+              <p className="text-lg [overflow-wrap:anywhere]">{s.signedName}</p>
               <p className="text-sm text-ink-muted">{formatDateTime(language, s.signedAt)}</p>
               <p className="text-xs break-all text-ink-muted">
                 {t('visit.wordingHash')}: <code>{s.contentSha256}</code>

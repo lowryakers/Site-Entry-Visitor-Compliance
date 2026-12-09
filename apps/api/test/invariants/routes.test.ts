@@ -22,6 +22,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /health',
     'GET /privacy',
     'GET /terms',
+    // For search engines: what may be read, and the list of public pages.
+    'GET /robots.txt',
+    'GET /sitemap.xml',
     'GET /api/packs',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',

@@ -18,6 +18,7 @@ import { QrPage } from './QrPage.tsx';
 import { RollCallPage } from './RollCallPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
+import { PageTitle } from './parts.tsx';
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
   const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
@@ -218,8 +219,24 @@ export default function StaffApp() {
               </Route>
             </>
           )}
+          {/* Last: any address no route above knows says so, rather than showing nothing. */}
+          <Route>
+            <StaffNotFound />
+          </Route>
         </Switch>
       </main>
     </div>
+  );
+}
+
+function StaffNotFound() {
+  const { t } = useStaffI18n();
+  return (
+    <>
+      <PageTitle title={t('staff.notFound')} />
+      <Link href="/" className="self-start font-semibold text-accent">
+        {t('staff.notFound.back')}
+      </Link>
+    </>
   );
 }
