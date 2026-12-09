@@ -48,8 +48,9 @@ What happens on each deploy:
      deploy logs instead of sending them. Staging only: replace it with
      Postmark (`EMAIL_TRANSPORT=postmark`, `POSTMARK_SERVER_TOKEN`,
      `EMAIL_FROM`) before any real customer signs up.
-   - `ALLOW_DRAFT_PACKS=true` offers draft industry packs at sign-up. Staging
-     only; remove it once reviewed packs exist.
+   - `ALLOW_DRAFT_PACKS=true` offers every industry pack at sign-up, drafts
+     included. Dev/staging only; production offerings = reviewed packs +
+     packs with signUp 'offer' (decision 0033). Leave it unset in production.
 
    Railway provides `PORT` itself; do not set it.
 
