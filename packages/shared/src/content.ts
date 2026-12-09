@@ -1,5 +1,6 @@
 // Customer-facing content: localized text, sign-in questions, and industry packs.
 import { z } from 'zod';
+import { AGREEMENT_REUSE, REUSE_MAX_MONTHS } from './reuse.ts';
 
 import { LANGUAGES } from './locale.ts';
 
@@ -136,14 +137,24 @@ export const Pack = z
     description: BilingualText,
     agreements: z
       .array(
-        z.strictObject({
-          key: Key,
-          requireSignature: z.boolean().default(true),
-          // Kept in the lean setup.
-          essential: z.boolean().default(false),
-          title: BilingualText,
-          body: BilingualText,
-        }),
+        z
+          .strictObject({
+            key: Key,
+            requireSignature: z.boolean().default(true),
+            // Kept in the lean setup.
+            essential: z.boolean().default(false),
+            // How long one signature covers a returning visitor (decision 0035).
+            reuse: z.enum(AGREEMENT_REUSE).default('every_visit'),
+            reuseMonths: z.int().min(1).max(REUSE_MAX_MONTHS).nullable().default(null),
+            title: BilingualText,
+            body: BilingualText,
+          })
+          .refine((a) => (a.reuse === 'months') === (a.reuseMonths !== null), {
+            error: 'Give reuseMonths for "months", and only then',
+          })
+          .refine((a) => a.reuse === 'every_visit' || a.requireSignature, {
+            error: 'Only an agreement visitors sign can be reused',
+          }),
       )
       .max(10),
     visitorTypes: z
