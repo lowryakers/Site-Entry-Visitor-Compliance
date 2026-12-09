@@ -31,6 +31,10 @@ function unsubscribePage(appUrl: string, action: string | null, done: boolean): 
     'Stop follow-up emails from Entrisa.',
     appUrl,
     `<main class="doc"><h1>${done ? 'You’re unsubscribed' : 'Unsubscribe'}</h1>\n${body}</main>`,
+    '',
+    // Opening this page must change nothing and run nothing; its menu still
+    // opens and closes without script (decision 0029).
+    { menuScript: false },
   );
 }
 

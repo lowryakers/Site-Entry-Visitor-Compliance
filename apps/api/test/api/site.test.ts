@@ -47,8 +47,13 @@ describe('the front page', () => {
     expect(html).toContain('href="/privacy"');
     // Starting a trial happens on the app's own address.
     expect(html).toContain(`href="${APP}/signup"`);
-    // No script: it reads the same with or without JavaScript.
-    expect(html).not.toContain('<script');
+    // It reads the same with or without JavaScript: the one script is the
+    // phone menu's, external, and only closes the menu (decision 0030).
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const page = (await get(url)).body;
+      const scripts = [...page.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+    }
   });
 
   it('heads every public page with the Entrisa logo, linked home, named for screen readers', async () => {
@@ -152,7 +157,8 @@ describe('the phone menu (no script)', () => {
       expect(header, url).toContain(
         `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
       );
-      expect(html, url).not.toContain('<script');
+      const scripts = [...html.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
     }
   });
 

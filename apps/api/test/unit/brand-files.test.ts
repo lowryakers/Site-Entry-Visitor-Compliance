@@ -92,6 +92,28 @@ describe('brand files', () => {
     }
   });
 
+  it('versions the public site’s scripts by name, keeps them a year, and serves every one a page loads', async () => {
+    // A script is cached as immutable, so a changed script gets a new name
+    // (decision 0030, as for fonts in 0028).
+    const scripts = readdirSync(join(PUBLIC, 'site')).filter((n) => n.endsWith('.js'));
+    expect(scripts).toContain('menu-v1.js');
+    for (const name of scripts) {
+      expect(name, name).toMatch(/-v\d+\.js$/);
+      const res = await app.inject({ method: 'GET', url: `/site/${name}` });
+      expect(res.statusCode, name).toBe(200);
+      expect(res.headers['cache-control'], name).toBe('public, max-age=31536000, immutable');
+    }
+    // Every script a public page asks for is one of them.
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const html = (await app.inject({ method: 'GET', url })).body;
+      const srcs = [...html.matchAll(/<script\b[^>]*\bsrc="(\/site\/[^"]+)"/g)].map(
+        (m) => m[1] ?? '',
+      );
+      expect(srcs.length, url).toBeGreaterThan(0);
+      for (const src of srcs) expect(scripts, `${url} ${src}`).toContain(src.replace('/site/', ''));
+    }
+  });
+
   it('versions every font file by name and lets browsers keep it for a year', async () => {
     // A font is cached as immutable, so a changed font must get a new name
     // (decision 0028); a font without a version in its name is refused here.

@@ -60,6 +60,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
+    // Plain scripts served as they are to the public site's pages (decision 0030).
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
+  {
     // What ships to a phone. Tests and scripts run in Node and never reach a
     // visitor, so they may validate with the real schemas.
     files: ['apps/web/src/**/*.{ts,tsx}'],

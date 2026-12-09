@@ -35,3 +35,7 @@ without JavaScript, and they would load the app's code).
 
 **Later:** a Spanish front page; marking the documents final once the attorney
 has reviewed them (a new version, without "draft").
+
+**See also:** 0030 adds one small external script to the public pages, which
+only closes the phone menu; without JavaScript they read and work as decided
+here.
