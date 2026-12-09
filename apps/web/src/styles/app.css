@@ -5,30 +5,91 @@
  * here, so the look is changed in one place and stays consistent.
  * Phone first: base sizes are for a 375px-wide screen held at arm's length,
  * often outdoors, often with gloves; touch targets are at least 48px.
+ *
+ * The Entrisa values are the public site's (apps/api/src/site/pages.ts,
+ * decision 0024), with parallel names: --teal is --color-accent, --ink
+ * --color-brand-ink, --paper --color-page, --line --color-brand-line. The
+ * visitor check-in keeps its white page and cool greys; only the accent is
+ * shared with it. The staff app takes the rest through .staff-shell below.
  */
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
 
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
   --color-paper: #ffffff;
   --color-surface: #f8fafc;
   --color-line: #e2e8f0;
-  --color-accent: #0f766e;
+  --color-accent: #036e7e;
+  --color-accent-strong: #02586a;
   --color-accent-ink: #ffffff;
   --color-danger: #b91c1c;
 
-  /* Entrisa brand (logo). The UI accent stays --color-accent. */
+  /* Entrisa brand: the logo, and the staff app's ink, page and lines. */
   --color-brand-teal: #036e7e;
   --color-brand-mint: #5fcfbc;
+  --color-mint-100: #ddf5f0;
   --color-brand-ink: #0b1f2a;
+  --color-brand-ink-muted: #44565f;
+  --color-brand-line: #dad5c8;
+  --color-page: #f4f1ea;
+  --color-page-2: #ece7dc;
+
+  /* A calm "to do" (a site that is not live yet), not an error. */
+  --color-notice: #fbf3e4;
+  --color-notice-line: #f3b63f;
 
   --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
   --spacing-touch: 3rem;
+}
+
+/* Fraunces for the staff app's headings, served with the public site's files
+ * (decision 0024). Fetched only when a heading uses it, so a visitor's phone
+ * at the gate never downloads it. Roman only: no staff heading is italic. */
+@font-face {
+  font-family: Fraunces;
+  src: url('/brand/fonts/fraunces-display-normal.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
 }
 
 html {
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-text-size-adjust: 100%;
+}
+
+/* The signed-in staff app: Entrisa's ink, warm page and lines. Cards and
+ * fields stay white (--color-paper); --color-surface, the quiet fill for
+ * hovers and code, becomes the warm page tone. */
+.staff-shell {
+  --color-ink: var(--color-brand-ink);
+  --color-ink-muted: var(--color-brand-ink-muted);
+  --color-line: var(--color-brand-line);
+  --color-surface: var(--color-page);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+@layer base {
+  .staff-shell :focus-visible {
+    /* Dark ink: at least 3:1 on the white cards and on the warm page. */
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .staff-shell h1,
+  .staff-shell h2 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+}
+
+@media print {
+  .staff-shell {
+    background: none;
+  }
 }
