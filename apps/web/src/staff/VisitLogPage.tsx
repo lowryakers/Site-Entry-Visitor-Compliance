@@ -5,6 +5,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
+import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatDateTime, visitStatus } from './format.ts';
 import { Badge, PageTitle } from './parts.tsx';
 
@@ -14,6 +15,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
   const [fromDate, setFromDate] = useState('');
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
+  useScrollRestore(visits !== null);
 
   // A search or a date is set: "no match", not "nothing yet".
   const filtered = q.trim() !== '' || fromDate !== '';
@@ -99,7 +101,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
             <li key={v.id}>
               <Link
                 href={`/visits/${v.id}`}
-                className="flex flex-col gap-0.5 px-4 py-3 hover:bg-surface sm:px-6"
+                className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere] hover:bg-surface sm:px-6"
               >
                 <span className="font-semibold">{v.visitorName}</span>
                 <span className="text-sm text-ink-muted">

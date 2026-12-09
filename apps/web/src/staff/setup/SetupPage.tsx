@@ -7,6 +7,7 @@ import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
+import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { TeamSection } from './TeamSection.tsx';
@@ -38,6 +39,7 @@ export function SetupPage({
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const { content, setContent, failed } = useSiteContent();
+  useScrollRestore(content !== null);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
 

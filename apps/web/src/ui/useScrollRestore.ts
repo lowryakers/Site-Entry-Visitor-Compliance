@@ -1,0 +1,57 @@
+// Puts a reloaded page back where the person was. The browser restores the
+// scroll position itself, but against the page as first painted: a screen that
+// grows once its data arrives (sign-up's industries, the visit log) is still
+// short then, so the position is clamped to the top. This waits for the data.
+//
+// The position is saved when the page is left (pagehide), per path, and used
+// only on a reload of that same path, once, when `ready` first turns true.
+import { useEffect, useRef } from 'react';
+
+const keyOf = (path: string) => `scroll:${path}`;
+
+/** Whether this document was opened by reloading the given path. */
+function reloadedAt(path: string): boolean {
+  const [nav] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  // In a single-page app the navigation entry describes the document's first
+  // load, so a later in-app move to another path is not a reload of it.
+  return nav?.type === 'reload' && new URL(nav.name).pathname === path;
+}
+
+export function useScrollRestore(ready: boolean): void {
+  const path = window.location.pathname;
+  const done = useRef(false);
+
+  useEffect(() => {
+    const before = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    const save = () => {
+      try {
+        sessionStorage.setItem(keyOf(path), String(Math.round(window.scrollY)));
+      } catch {
+        // Storage can be full or off (private modes): the page just opens at the top.
+      }
+    };
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      history.scrollRestoration = before;
+    };
+  }, [path]);
+
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    if (!reloadedAt(path)) return;
+    let saved: number;
+    try {
+      saved = Number(sessionStorage.getItem(keyOf(path)));
+      sessionStorage.removeItem(keyOf(path));
+    } catch {
+      return;
+    }
+    if (!Number.isFinite(saved) || saved <= 0) return;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, saved);
+    });
+  }, [ready, path]);
+}
