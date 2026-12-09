@@ -77,23 +77,26 @@ test('the unavailable notice keeps the industry question’s space, so the form 
     await route.fulfill({ json: [] });
   });
   await page.goto('/signup');
-  // The gap between the time zone and the name field is the industry block.
-  const gap = () =>
-    page.evaluate(
-      ({ zone, name }) => {
-        const below = (label: string) => {
-          const el = [...document.querySelectorAll('label')].find((l) => l.textContent === label);
-          const field = el && document.getElementById(el.htmlFor);
-          if (!field) throw new Error(`no field ${label}`);
-          return field.getBoundingClientRect();
-        };
-        return Math.round(below(name).top - below(zone).bottom);
-      },
-      { zone: m['signup.timezone'], name: m['signup.name'] },
-    );
+  // Where the form starts, and where the field after the industry block starts.
+  const positions = () =>
+    page.evaluate((name) => {
+      const form = document.getElementById('signup');
+      const label = [...document.querySelectorAll('label')].find((l) => l.textContent === name);
+      const field = label && document.getElementById(label.htmlFor);
+      if (!form || !field) throw new Error('no form');
+      return {
+        form: Math.round(form.getBoundingClientRect().top),
+        next: Math.round(field.getBoundingClientRect().top),
+      };
+    }, m['signup.name']);
   await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-  const loading = await gap();
+  const loading = await positions();
   release();
-  await expect(page.getByText(m['signup.unavailable.before'])).toBeVisible();
-  expect(Math.abs((await gap()) - loading)).toBeLessThanOrEqual(2);
+  const notice = page.getByText(m['signup.unavailable.before']);
+  await expect(notice).toBeVisible();
+  const after = await positions();
+  // Nothing above the form moves, and the notice fills the question's place.
+  expect(Math.abs(after.form - loading.form)).toBeLessThanOrEqual(2);
+  expect(Math.abs(after.next - loading.next)).toBeLessThanOrEqual(2);
+  await screenIsSound(page);
 });
