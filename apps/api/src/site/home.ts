@@ -60,6 +60,7 @@ const CSS_HERO = `
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
 .fine strong{color:var(--ink)}
+.fine a.fine-price{color:#036E7E;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 .stage{position:relative;height:700px}
 .block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:radial-gradient(120% 80% at 80% 0%,rgba(95,207,188,.38),transparent 55%),linear-gradient(160deg,#0A8396 0%,var(--teal) 45%,var(--teal-900) 120%)}
 .block::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
@@ -375,7 +376,7 @@ const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h"
         ${trialButton(signup)}
         <a class="btn ghost" href="#audit">See the audit packet</a>
       </div>
-      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · Cancel anytime</p>
+      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a> · Cancel anytime</p>
     </div>
 
     <div class="stage" role="img" aria-label="Illustration, with sample data: a visitor's phone showing a health question and a signed set of site rules, next to a staff list titled On site now with four names and arrival times.">

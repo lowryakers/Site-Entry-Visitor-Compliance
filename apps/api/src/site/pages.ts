@@ -91,7 +91,6 @@ footer.bottom nav a:hover{text-decoration:underline}
   header.top .wrap{min-height:64px;column-gap:8px}
   .brand img{height:28px}
   nav.top{gap:2px;margin-left:auto}
-  nav.top .hide-sm{display:none}
   nav.top a{padding:10px 8px;font-size:14.5px}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
@@ -99,6 +98,10 @@ footer.bottom nav a:hover{text-decoration:underline}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
+/* The header stays on one row: Pricing needs about 480px with the other two
+   links (in a wide fallback font), so narrower screens leave it out; at 380px
+   and under, Start free trial goes too (the hero's button is just below). */
+@media (max-width:480px){nav.top a.pricing{display:none}}
 @media (max-width:380px){nav.top a.cta{display:none}}
 @media print{header.top{position:static}header.top nav,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
@@ -133,7 +136,7 @@ export function layout(
   <div class="wrap">
     <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34"></a>
     <nav class="top" aria-label="Main">
-      <a class="hide-sm" href="/#pricing">Pricing</a>
+      <a class="pricing" href="/#pricing">Pricing</a>
       <a href="${app}/login">Sign in</a>
       <a class="cta" href="${app}/signup">Start free trial</a>
     </nav>
