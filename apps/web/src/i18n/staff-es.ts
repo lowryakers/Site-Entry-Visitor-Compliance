@@ -47,7 +47,8 @@ export const staffEs: StaffMessages = {
   'auth.requestNew': 'Obtener un enlace nuevo',
   'onSite.title': 'En el sitio ahora',
   'onSite.count': '{n} en el sitio',
-  'onSite.empty': 'No hay nadie en el sitio. Los visitantes aparecen aquí después de escanear su código QR.',
+  'onSite.empty':
+    'No hay nadie en el sitio. Los visitantes aparecen aquí después de escanear su código QR.',
   'onSite.openQr': 'Abrir su código QR',
   'onSite.since': 'Desde las {time}',
   'onSite.print': 'Imprimir lista',
