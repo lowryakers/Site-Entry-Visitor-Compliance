@@ -29,7 +29,7 @@ export function VisitPage({ visitId }: { visitId: string }) {
         ← {t('visit.back')}
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{visit.visitorName}</h1>
+        <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{visit.visitorName}</h1>
         <p className="text-ink-muted">
           {[localize(visit.visitorTypeName, language), visit.company, visit.locationName]
             .filter(Boolean)
