@@ -1,6 +1,7 @@
 // The HTML part of every email, made from its plain text: the same words and
 // the same link, under a small Entrisa logo. Templates stay plain text (one
 // source of wording); the text part is still sent, for clients that block HTML.
+import type { Cta } from './templates.ts';
 import type { EmailTransport, OutgoingEmail } from './transport.ts';
 
 const escape = (s: string) =>
@@ -14,24 +15,63 @@ const escape = (s: string) =>
 // A PNG: many mail clients (Gmail, Outlook) do not show SVG images.
 export const EMAIL_LOGO_PATH = '/brand/entrisa-logo-horizontal-light.png';
 
-/** Escaped text, paragraphs kept, each web address a link. */
-export function textToHtml(text: string, publicUrl: string): string {
+const TEAL = '#036E7E';
+const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+/** When a template names no button: the plain words, in English. */
+const DEFAULT_CTA: Cta = {
+  label: 'Sign in',
+  fallback: 'Button not working? Paste this link into your browser:',
+};
+
+const link = (url: string) =>
+  `<a href="${url}" style="color:${TEAL};word-break:break-all">${url}</a>`;
+
+/** A sign-in link of this app: a paragraph that is only that address. */
+function signInLink(paragraph: string, publicUrl: string): string | null {
+  const text = paragraph.trim();
+  if (!/^https?:\/\/\S+$/.test(text)) return null;
+  try {
+    const url = new URL(text);
+    return url.origin === new URL(publicUrl).origin && url.pathname.startsWith('/auth/')
+      ? text
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A button that holds up in Gmail, Apple Mail and Outlook: a one-cell table
+ * with inline styles and no images, the link itself carrying the colour so
+ * the whole button is the link. Outlook squares the corners, which is fine.
+ * Under it, the address written out, for clients that drop styles.
+ */
+function button(url: string, cta: Cta): string {
+  const href = escape(url);
+  return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 12px"><tr><td align="center" bgcolor="${TEAL}" style="border-radius:8px;background:${TEAL}"><a href="${href}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:${TEAL};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.25;text-decoration:none">${escape(cta.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#475569">${escape(cta.fallback)}<br>${link(href)}</p>`;
+}
+
+/**
+ * Escaped text, paragraphs kept, each web address a link. A paragraph that is
+ * only one of this app's sign-in links (/auth/…) becomes a button instead,
+ * with the email's own label; every other address stays an ordinary link.
+ */
+export function textToHtml(text: string, publicUrl: string, cta?: Cta): string {
   const paragraphs = text
     .split(/\n{2,}/)
-    .map(
-      (p) =>
-        `<p style="margin:0 0 16px">${escape(p)
-          .replace(
-            /https?:\/\/[^\s<]+/g,
-            (url) => `<a href="${url}" style="color:#0f766e;word-break:break-all">${url}</a>`,
-          )
-          .replace(/\n/g, '<br>')}</p>`,
-    )
+    .map((p) => {
+      const signIn = signInLink(p, publicUrl);
+      if (signIn) return button(signIn, cta ?? DEFAULT_CTA);
+      return `<p style="margin:0 0 16px">${escape(p)
+        .replace(/https?:\/\/[^\s<]+/g, link)
+        .replace(/\n/g, '<br>')}</p>`;
+    })
     .join('\n');
   const logo = escape(new URL(EMAIL_LOGO_PATH, publicUrl).toString());
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#ffffff">
-<div style="max-width:560px;margin:0 auto;padding:24px 20px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f172a">
+<div style="max-width:560px;margin:0 auto;padding:24px 20px;font-family:${FONT};font-size:16px;line-height:1.5;color:#0f172a">
 <div style="padding-bottom:20px"><img src="${logo}" width="137" height="32" alt="Entrisa" style="display:block;border:0;height:32px;width:137px"></div>
 ${paragraphs}
 </div>
@@ -42,6 +82,9 @@ ${paragraphs}
 export function withBrandedHtml(transport: EmailTransport, publicUrl: string): EmailTransport {
   return {
     send: (email: OutgoingEmail) =>
-      transport.send({ ...email, html: email.html ?? textToHtml(email.text, publicUrl) }),
+      transport.send({
+        ...email,
+        html: email.html ?? textToHtml(email.text, publicUrl, email.cta),
+      }),
   };
 }
