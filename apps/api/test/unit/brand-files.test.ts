@@ -76,8 +76,7 @@ describe('brand files', () => {
         '/site.webmanifest',
         '/brand/entrisa-logo-horizontal-light.svg',
         '/brand/entrisa-logo-horizontal-light.png',
-        '/brand/fonts/fraunces-display-normal.woff2',
-        '/brand/fonts/fraunces-display-italic.woff2',
+        '/brand/fonts/bricolage-grotesque-display-normal.woff2',
       ]),
     );
   });
