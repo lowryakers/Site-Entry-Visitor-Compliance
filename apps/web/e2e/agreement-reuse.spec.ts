@@ -190,3 +190,73 @@ async function driverVisitAtKiosk(
     page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', person.first) }),
   ).toBeVisible();
 }
+
+// One agreement covered, one still to sign: the note sits above the one left,
+// and its wording, opened, is a focusable scrolling region (axe checks it).
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: the note above the agreement still to sign, with its wording open`, async ({
+    page,
+    browser,
+  }, info) => {
+    test.skip(info.project.name === 'tablet-kiosk', 'a phone, not the tablet');
+    const guest = starter?.visitorTypes.find((t) => t.key === 'guest');
+    const confidentiality = starter?.agreements.find((a) => a.key === 'confidentiality');
+    if (!guest || !rules || !confidentiality) throw new Error('starter pack changed');
+    const l = CATALOG[language];
+    await useLanguage(page, 'en');
+    const site = await signUpSite(page, `reuse-note-${language}-${info.project.name}`);
+    await everyTwelveMonths(page);
+    const visitor = await phone(browser, info.project.use.baseURL ?? '', language);
+    // A short screen, so the opened wording is taller than its box and scrolls.
+    await visitor.setViewportSize({ width: 360, height: 360 });
+    const address = `gus-${language}-${String(Date.now())}@example.com`;
+
+    async function guestUpToAgreements() {
+      if (!guest) return;
+      await visitor.goto(site.qrPath);
+      const again = visitor.getByRole('button', { name: l['entry.someoneElse'] });
+      const type = visitor.getByRole('button', { name: guest.name[language] });
+      await expect(again.or(type).first()).toBeVisible();
+      if (await again.isVisible()) await again.click();
+      await type.click();
+      const first = visitor.getByLabel(l['details.firstName']);
+      if (!(await first.inputValue())) {
+        await first.fill('Gus');
+        await visitor.getByLabel(l['details.lastName']).fill('Muster');
+      }
+      const email = visitor.getByLabel(l['details.email']);
+      if (!(await email.isVisible())) await openMoreDetails(visitor, language);
+      await email.fill(address);
+      await answerAll(visitor, guest.questions, language);
+      await visitor.getByRole('button', { name: l['common.continue'] }).click();
+    }
+    const signHere = async () => {
+      await visitor.getByLabel(l['agreement.typedOnly']).check();
+      await visitor.getByRole('button', { name: l['agreement.sign'] }).click();
+    };
+
+    // First visit: both agreements.
+    await guestUpToAgreements();
+    for (let i = 0; i < guest.agreements.length; i++) await signHere();
+    await expect(visitor.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+
+    // Second visit: the site rules are covered, confidentiality is asked, with the note.
+    await guestUpToAgreements();
+    await expect(
+      visitor.getByRole('heading', { name: confidentiality.title[language] }),
+    ).toBeVisible();
+    await expect(alreadySigned(visitor, language)).toBeVisible();
+    await visitor.getByText(l['agreement.view'], { exact: true }).click();
+    await expect(visitor.getByText(rules.body[language].slice(0, 30))).toBeVisible();
+    // It scrolls, so it must be reachable from the keyboard.
+    const region = visitor.locator('details[open] div[lang]');
+    expect(await region.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await screenIsSound(visitor);
+    await signHere();
+    await expect(visitor.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+    // The pass says it too, and its wording, opened, passes the same check.
+    await expect(alreadySigned(visitor, language)).toBeVisible();
+    await visitor.getByText(l['agreement.view'], { exact: true }).click();
+    await screenIsSound(visitor);
+  });
+}

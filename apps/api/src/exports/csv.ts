@@ -71,7 +71,7 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
     v.covered
       .map(
         (c) =>
-          `${c.agreementTitle} (${t('revision', { n: c.revision })}), ${t('coveredBy', { date: siteDay(v.timezone, c.signedAt) })}`,
+          `${c.agreementTitle} (${t('revision', { n: c.revision })}), ${t('coveredBy', { date: siteDay(v.timezone, c.signedAt) })}, ${t('coveredRecord', { id: c.signedInVisitId })}`,
       )
       .join('; '),
   ]);

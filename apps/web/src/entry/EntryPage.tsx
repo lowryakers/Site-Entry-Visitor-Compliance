@@ -1061,7 +1061,12 @@ export function AlreadySignedNotes({ notes }: { notes: CoveredNote[] }) {
             {t('agreement.alreadySigned', { title: n.title, date: n.signedOn })}{' '}
             <span className="font-medium text-accent underline">{t('agreement.view')}</span>
           </summary>
-          <div lang={n.lang} className="mt-2 max-h-[40dvh] overflow-y-auto whitespace-pre-line">
+          {/* Focusable, like the agreement's own wording: it can scroll. */}
+          <div
+            lang={n.lang}
+            tabIndex={0}
+            className="mt-2 max-h-[40dvh] overflow-y-auto whitespace-pre-line"
+          >
             {n.body}
           </div>
         </details>

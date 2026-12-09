@@ -307,6 +307,8 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
           size: 9,
           color: MUTED,
         }),
+        // The original signing visit, findable by its record in the spreadsheet.
+        p.textBlock(t('coveredRecord', { id: c.signedInVisitId }), { size: 9, color: MUTED }),
         p.textBlock(`${t('fingerprint')}: ${c.contentSha256}`, { size: 7, color: MUTED }, 6),
       );
     }
