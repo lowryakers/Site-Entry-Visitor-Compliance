@@ -14,6 +14,7 @@ export const staffEs: StaffMessages = {
   'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
   'signup.timezone': 'Zona horaria',
   'signup.timezoneUnknown': 'Elija su zona horaria de la lista.',
+  'signup.unavailable.before': 'El registro no está disponible por el momento. Escriba a',
   'signup.industry': '¿Qué tipo de sitio es?',
   'signup.setup': '¿Cuánto quiere que configuremos?',
   'signup.setup.lean': 'Solo lo esencial: revisión, las reglas básicas y un registro firmado',
@@ -291,6 +292,9 @@ export const staffEs: StaffMessages = {
   'billing.qrOff':
     'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
   'billing.qrOffAction': 'Empezar la prueba gratuita',
+  'billing.lapsed':
+    'Su código QR está desactivado: los visitantes no pueden registrarse hasta que haya un plan activo.',
+  'billing.lapsedAction': 'Elegir un plan',
   'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
   'billing.ownerOnly': 'Solo el propietario puede cambiar la facturación.',
   'billing.trialHint':
@@ -309,7 +313,7 @@ export const staffEs: StaffMessages = {
   'billing.subscribeMonthly': 'Suscribirse mensualmente',
   'billing.subscribeYearly': 'Suscribirse anualmente',
   'billing.included':
-    'Todo está incluido: registro, acuerdos, documentos, alertas por correo y chat, exportaciones. Solo las alertas por mensaje de texto y los gafetes físicos tienen costo adicional.',
+    'Todo está incluido: registro, acuerdos, documentos, alertas por correo, exportaciones. Solo las alertas por mensaje de texto y los gafetes físicos tienen costo adicional.',
   'billing.status.trialing': 'Prueba gratuita hasta el {date}',
   'billing.status.active': 'Activa',
   'billing.status.past_due':

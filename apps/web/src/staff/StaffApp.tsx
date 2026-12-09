@@ -40,6 +40,8 @@ const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 export default function StaffApp() {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
+  // The QR screen says a lapsed site's QR code is off itself; the banner would repeat it.
+  const [onQrPage] = useRoute('/qr');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
@@ -124,39 +126,43 @@ export default function StaffApp() {
         className={`${COLUMN} flex flex-1 flex-col gap-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:gap-6 sm:pt-8`}
       >
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
-        {billing && !billing.qrActive && billing.status !== null && (
-          // A lapsed subscription is a real problem, so a firmer amber than the
-          // new site's setup notice, but not an alarm.
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border-2 border-notice-line bg-notice p-4 print:hidden"
-          >
-            {billing.deletesOn ? (
-              <>
-                {/* The 30-day export window after cancelling (decision 0021). */}
-                <p>
-                  {t('billing.deletesOn', {
-                    date: new Intl.DateTimeFormat(language, {
-                      dateStyle: 'long',
-                    }).format(new Date(billing.deletesOn)),
-                  })}
-                </p>
-                <Link href="/visits" className="font-semibold text-accent">
-                  {t('billing.downloadRecords')}
+        {billing &&
+          !billing.qrActive &&
+          billing.status !== null &&
+          !(onQrPage && !billing.deletesOn) && (
+            // A lapsed subscription is a real problem, so a firmer amber than the
+            // new site's setup notice, but not an alarm.
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border-2 border-notice-line bg-notice p-4 print:hidden"
+            >
+              {billing.deletesOn ? (
+                <>
+                  {/* The 30-day export window after cancelling (decision 0021). */}
+                  <p>
+                    {t('billing.deletesOn', {
+                      date: new Intl.DateTimeFormat(language, {
+                        dateStyle: 'long',
+                      }).format(new Date(billing.deletesOn)),
+                    })}
+                  </p>
+                  <Link href="/visits" className="font-semibold text-accent">
+                    {t('billing.downloadRecords')}
+                  </Link>
+                </>
+              ) : (
+                // Only a site's first subscription has a trial: a lapsed one chooses a plan.
+                <p>{t(billing.trialAvailable ? 'billing.qrOff' : 'billing.lapsed')}</p>
+              )}
+              {isOwner ? (
+                <Link href="/billing" className="font-semibold text-accent">
+                  {t(billing.trialAvailable ? 'billing.qrOffAction' : 'billing.lapsedAction')}
                 </Link>
-              </>
-            ) : (
-              <p>{t('billing.qrOff')}</p>
-            )}
-            {isOwner ? (
-              <Link href="/billing" className="font-semibold text-accent">
-                {t('billing.qrOffAction')}
-              </Link>
-            ) : (
-              <p>{t('billing.askOwner')}</p>
-            )}
-          </div>
-        )}
+              ) : (
+                <p>{t('billing.askOwner')}</p>
+              )}
+            </div>
+          )}
         <Switch>
           <Route path="/">
             <OnSitePage

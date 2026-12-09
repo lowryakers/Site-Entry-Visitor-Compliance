@@ -130,12 +130,13 @@ describe('with lead follow-up on', () => {
     expect(events.map((e) => e.type)).toEqual(['lead_created']);
   });
 
-  it('keeps one conversation per person: a second site with the same address starts nothing new', async () => {
+  it('keeps one conversation per person: signing up again with the same address starts nothing new', async () => {
     const app = await server(ON);
     const email = `twice-${randomUUID().slice(0, 8)}@example.com`;
     await signUp(app, {}, email);
     expect((await signUp(app, { organizationName: 'Second Site' }, email)).statusCode).toBe(200);
-    expect(await orgsNamed(email)).toBe(2);
+    // One address, one site and one trial (decision 0033): the second try is sent a sign-in link.
+    expect(await orgsNamed(email)).toBe(1);
     const lead = await leadOf(email);
     expect(lead?.company).toBe('Ruiz Cold Storage');
     expect(await touchesOf(lead?.id ?? '')).toHaveLength(1);

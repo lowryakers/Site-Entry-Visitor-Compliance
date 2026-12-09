@@ -136,14 +136,18 @@ function timeZones(): { current: string; all: string[] } {
 export function SignUpPage() {
   const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
+  // Nothing to offer (none configured, or the list would not load): sign-up
+  // says so plainly instead of asking a required question with no answers.
+  const [packsFailed, setPacksFailed] = useState(false);
   const [zones] = useState(timeZones);
   const blankForm = () => ({
     organizationName: '',
     // Pre-filled: most sites have one location, and it can be renamed later.
     locationName: t('signup.defaultLocation'),
     timezone: zones.current,
-    packId: '',
-    setup: '',
+    // One industry offered is the answer, also after "Start again".
+    packId: packs?.length === 1 ? (packs[0]?.id ?? '') : '',
+    setup: packs?.length === 1 ? (packs[0]?.hasLean ? 'lean' : 'full') : '',
     name: '',
     email: '',
   });
@@ -162,17 +166,31 @@ export function SignUpPage() {
   const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
 
   // A reload puts the person back where they were, once the industries are in.
-  useScrollRestore(packs !== null);
+  useScrollRestore(packs !== null || packsFailed);
 
   useEffect(() => {
-    api.packs().then(setPacks, fail);
+    api.packs().then(
+      (offered) => {
+        setPacks(offered);
+        // One industry offered: it is the answer, so it is chosen for them.
+        const only = offered.length === 1 ? offered[0] : undefined;
+        if (only)
+          setForm((f) => ({ ...f, packId: only.id, setup: only.hasLean ? 'lean' : 'full' }));
+      },
+      () => {
+        setPacksFailed(true);
+      },
+    );
     api.leadsConfig().then(
       (c) => {
         setPhoneCapture(c.phoneCapture);
       },
       () => undefined,
     );
-  }, [fail]);
+  }, []);
+
+  const unavailable = packsFailed || packs?.length === 0;
+  const onlyPack = packs?.length === 1 ? packs[0] : undefined;
 
   const set = (key: keyof typeof form) => (value: string) => {
     setForm({ ...form, [key]: value });
@@ -256,7 +274,7 @@ export function SignUpPage() {
       title={t('signup.title')}
       footer={
         <>
-          <Button type="submit" form="signup" disabled={busy}>
+          <Button type="submit" form="signup" disabled={busy || unavailable}>
             {t('signup.submit')}
           </Button>
           {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
@@ -289,6 +307,15 @@ export function SignUpPage() {
     >
       <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
+      {unavailable && (
+        <Notice tone="warning">
+          {t('signup.unavailable.before')}{' '}
+          <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+            {COMPANY.email}
+          </a>
+          .
+        </Notice>
+      )}
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
         <TextField
@@ -317,10 +344,16 @@ export function SignUpPage() {
           }}
           error={errors.timezone}
         />
-        {packs === null && (
+        {(packs === null || unavailable) && (
           // Holds the industry question's place while it loads, so the form
-          // does not grow under the person (or under a reload's scroll position).
-          <div aria-busy="true" className="flex flex-col gap-2">
+          // does not grow under the person (or under a reload's scroll
+          // position). When nothing is offered it stays, empty and unseen, so
+          // the notice does not move the form either.
+          <div
+            aria-busy={unavailable ? undefined : true}
+            aria-hidden={unavailable ? true : undefined}
+            className={`flex flex-col gap-2 ${unavailable ? 'invisible' : ''}`}
+          >
             <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
             <div className="flex flex-col gap-2" aria-hidden="true">
               <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
@@ -328,7 +361,13 @@ export function SignUpPage() {
             </div>
           </div>
         )}
-        {packs && (
+        {onlyPack && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">{t('signup.industry')}</p>
+            <p>{localize(onlyPack.name, language)}</p>
+          </div>
+        )}
+        {packs && packs.length > 1 && (
           <ChoiceGroup
             legend={t('signup.industry')}
             value={form.packId}

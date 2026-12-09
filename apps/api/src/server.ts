@@ -12,7 +12,7 @@ import { entryAuthenticator } from './http/entry-auth.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { requireSameOrigin } from './http/same-origin.ts';
 import { userAuthenticator } from './http/user-auth.ts';
-import { loadPacks } from './packs/catalog.ts';
+import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
@@ -59,8 +59,10 @@ export interface ServerDeps {
   webRoot?: string;
   /** The address people use. Links in emails point here; change requests must come from it. */
   publicUrl?: string;
-  /** Offer draft industry packs at sign-up (development, staging, tests). */
+  /** Offer every industry pack at sign-up, drafts included (development, staging). */
   allowDraftPacks?: boolean;
+  /** Where the industry packs are read from. Defaults to packs/ (tests point elsewhere). */
+  packsDir?: string;
   /** Called after a request has queued email, so it can be sent straight away. */
   onEmailQueued?: () => void;
   /** Stripe, where billing is switched on. Null or absent: billing off, QR codes always live. */
@@ -81,11 +83,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     entry: entryAuthenticator(deps.db, Boolean(deps.billing)),
     user: userAuthenticator(deps.db),
   };
-  const offeredPacks = new Map(
-    [...loadPacks()].filter(
-      ([, pack]) => pack.status === 'reviewed' || deps.allowDraftPacks === true,
-    ),
-  );
+  const offeredPacks = offeredAtSignUp(loadPacks(deps.packsDir), deps.allowDraftPacks === true);
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     logger: {
@@ -159,5 +157,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl);
 
   await app.ready();
+  // A server that offers nothing at sign-up cannot take a customer: say so loudly.
+  if (offeredPacks.size === 0) app.log.error('no packs offered at sign-up');
   return app;
 }

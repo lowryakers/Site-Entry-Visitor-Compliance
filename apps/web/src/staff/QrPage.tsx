@@ -42,16 +42,21 @@ export function QrPage({
         <Notice tone="setup">
           {isOwner ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p>{t('qr.notLive')}</p>
+              <p>{t(billing.trialAvailable ? 'qr.notLive' : 'billing.lapsed')}</p>
               <Link
                 href="/billing"
                 className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-accent px-4 font-semibold text-accent-ink hover:bg-accent-strong"
               >
-                {t('billing.qrOffAction')}
+                {t(billing.trialAvailable ? 'billing.qrOffAction' : 'billing.lapsedAction')}
               </Link>
             </div>
-          ) : (
+          ) : billing.trialAvailable ? (
             <p>{t('qr.askOwner')}</p>
+          ) : (
+            // A lapsed site is never told to start a trial (only the first subscription has one).
+            <p>
+              {t('billing.lapsed')} {t('billing.askOwner')}
+            </p>
           )}
         </Notice>
       ) : (

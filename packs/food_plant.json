@@ -1,7 +1,8 @@
 {
   "id": "food_plant",
   "version": 3,
-  "status": "draft",
+  "status": "reviewed",
+  "signUp": "offer",
   "name": {
     "en": "Food, beverage or supplement plant",
     "es": "Planta de alimentos, bebidas o suplementos"

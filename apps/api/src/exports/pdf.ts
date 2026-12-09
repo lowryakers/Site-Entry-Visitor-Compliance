@@ -15,6 +15,7 @@ import {
   documentText,
   siteTime,
   statusText,
+  countsText,
   translator,
   type Translate,
 } from './labels.ts';
@@ -169,7 +170,7 @@ export async function visitsPdf(records: ExportRecords, language: Language): Pro
   p.text(t('title'), { size: 14, color: MUTED });
   doc.moveDown();
   p.text(t('range', { from: records.from, to: records.to }));
-  p.text(t('counts', { visits: records.visits.length, signatures: signatureCount }));
+  p.text(countsText(t, language, records.visits.length, signatureCount));
   p.text(
     t('generated', {
       at: siteTime(language, records.timezone, records.generatedAt),

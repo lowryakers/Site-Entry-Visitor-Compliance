@@ -2,6 +2,7 @@
   "id": "starter",
   "version": 1,
   "status": "draft",
+  "signUp": "offer",
   "name": { "en": "Other site (general rules)", "es": "Otro sitio (reglas generales)" },
   "description": {
     "en": "Guests, contractors and drivers at any plant, warehouse or other site: general site rules, a confidentiality agreement, a health question for guests, and a certificate of insurance for contractors. You can change any of it after sign-up.",
