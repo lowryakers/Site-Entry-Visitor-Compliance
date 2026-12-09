@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
@@ -19,16 +20,20 @@ import { VisitPage } from './VisitPage.tsx';
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
   const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
+  // The current tab is a filled pill in bold, not just a different colour.
   return (
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+      className="flex min-h-(--spacing-touch) items-center rounded-full px-4 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
     >
       {children}
     </Link>
   );
 }
+
+// About 1040px on a desktop; the full width, less a margin, on a phone.
+const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 
 export default function StaffApp() {
   const { t, language } = useStaffI18n();
@@ -67,31 +72,43 @@ export default function StaffApp() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <p className="min-w-0 truncate font-semibold">{session.organization.name}</p>
-        <div className="flex items-center">
-          <LanguageToggle />
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
-          >
-            {t('nav.signOut')}
-          </button>
+    <div className="staff-shell flex min-h-dvh flex-col">
+      <header className="border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
+        <div className={`${COLUMN} flex flex-col gap-1 py-2`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Entrisa's mark first; the customer's own site name beside it, quieter. */}
+              <Link href="/" className="flex min-h-(--spacing-touch) shrink-0 items-center">
+                <EntrisaLogo height={28} />
+              </Link>
+              <span aria-hidden className="h-6 w-px shrink-0 bg-line" />
+              <p className="min-w-0 truncate text-sm font-medium text-ink-muted">
+                {session.organization.name}
+              </p>
+            </div>
+            <div className="flex items-center">
+              <LanguageToggle />
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink"
+              >
+                {t('nav.signOut')}
+              </button>
+            </div>
+          </div>
+          <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
+            <NavLink href="/">{t('nav.onSite')}</NavLink>
+            <NavLink href="/visits">{t('nav.log')}</NavLink>
+            <NavLink href="/qr">{t('nav.qr')}</NavLink>
+            {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
+            {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
+          </nav>
         </div>
       </header>
-      <nav
-        aria-label={session.organization.name}
-        className="-mx-3 flex flex-wrap gap-1 py-2 print:hidden"
+      <main
+        className={`${COLUMN} flex flex-1 flex-col gap-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:gap-6 sm:pt-8`}
       >
-        <NavLink href="/">{t('nav.onSite')}</NavLink>
-        <NavLink href="/visits">{t('nav.log')}</NavLink>
-        <NavLink href="/qr">{t('nav.qr')}</NavLink>
-        {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
-        {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
-      </nav>
-      <main className="flex flex-1 flex-col gap-5 pt-2">
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
         {billing && !billing.qrActive && billing.status !== null && (
           <div
