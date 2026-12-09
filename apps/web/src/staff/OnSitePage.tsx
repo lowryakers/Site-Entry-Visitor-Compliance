@@ -19,11 +19,14 @@ export function OnSitePage({
   canEdit,
   isOwner,
   billing,
+  billingFailed = false,
   organizationName,
 }: {
   canEdit: boolean;
   isOwner: boolean;
   billing: BillingState | null;
+  /** Billing could not load: the panel is as complete as it will get without it. */
+  billingFailed?: boolean;
   organizationName: string;
 }) {
   const { t, language } = useStaffI18n();
@@ -95,6 +98,7 @@ export function OnSitePage({
           billing={billing}
           organizationName={organizationName}
           isOwner={isOwner}
+          billingFailed={billingFailed}
           onLoaded={startLoaded}
         />
       )}

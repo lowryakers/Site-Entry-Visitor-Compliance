@@ -307,15 +307,6 @@ export function SignUpPage() {
     >
       <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
-      {unavailable && (
-        <Notice tone="warning">
-          {t('signup.unavailable.before')}{' '}
-          <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
-            {COMPANY.email}
-          </a>
-          .
-        </Notice>
-      )}
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
         <TextField
@@ -347,18 +338,36 @@ export function SignUpPage() {
         {(packs === null || unavailable) && (
           // Holds the industry question's place while it loads, so the form
           // does not grow under the person (or under a reload's scroll
-          // position). When nothing is offered it stays, empty and unseen, so
-          // the notice does not move the form either.
-          <div
-            aria-busy={unavailable ? undefined : true}
-            aria-hidden={unavailable ? true : undefined}
-            className={`flex flex-col gap-2 ${unavailable ? 'invisible' : ''}`}
-          >
-            <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
-            <div className="flex flex-col gap-2" aria-hidden="true">
-              <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
-              <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+          // position). When nothing is offered, the notice takes that same
+          // place: one cell holds both, as tall as the taller, so nothing
+          // moves and no gap is left.
+          <div className="grid">
+            <div
+              aria-busy={unavailable ? undefined : true}
+              aria-hidden={unavailable ? true : undefined}
+              className={`flex flex-col gap-2 [grid-area:1/1] ${unavailable ? 'invisible' : ''}`}
+            >
+              <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
+              <div className="flex flex-col gap-2" aria-hidden="true">
+                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+              </div>
             </div>
+            {unavailable && (
+              // The notice fills the whole cell, so it reads as one block with no
+              // empty band under it before the next field.
+              <div className="[grid-area:1/1]">
+                <Notice tone="warning" fill>
+                  <p>
+                    {t('signup.unavailable.before')}{' '}
+                    <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+                      {COMPANY.email}
+                    </a>
+                    .
+                  </p>
+                </Notice>
+              </div>
+            )}
           </div>
         )}
         {onlyPack && (
