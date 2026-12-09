@@ -375,7 +375,7 @@ const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h"
         ${trialButton(signup)}
         <a class="btn ghost" href="#audit">See the audit packet</a>
       </div>
-      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · Cancel anytime</p>
+      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · $${String(PRICES.monthly)}/month per location · Cancel anytime</p>
     </div>
 
     <div class="stage" role="img" aria-label="Illustration, with sample data: a visitor's phone showing a health question and a signed set of site rules, next to a staff list titled On site now with four names and arrival times.">

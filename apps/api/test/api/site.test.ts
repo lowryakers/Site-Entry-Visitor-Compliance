@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
-import { PRICES } from '@app/shared/plans';
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
@@ -107,6 +107,21 @@ describe('the front page story', () => {
     // Every in-page link lands somewhere.
     for (const [, id] of html.matchAll(/href="(?:\/)?#([\w-]+)"/g))
       expect(html, `#${id ?? ''}`).toContain(`id="${id ?? ''}"`);
+  });
+
+  it('says the trial and the current monthly price under the hero’s buttons, from the prices', async () => {
+    const html = (await get('/')).body;
+    const fine = /<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]?.replace(/<[^>]+>/g, '');
+    expect(fine).toBe(
+      `${String(TRIAL_DAYS)}-day free trial · $${String(PRICES.monthly)}/month per location · Cancel anytime`,
+    );
+  });
+
+  it('links Pricing from the header, before Sign in, on every public page', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa'])
+      expect((await get(url)).body, url).toMatch(
+        /<nav class="top" aria-label="Main">\s*<a class="pricing" href="\/#pricing">Pricing<\/a>\s*<a href="[^"]*\/login">Sign in<\/a>/,
+      );
   });
 
   it('labels every illustration as sample data', async () => {
