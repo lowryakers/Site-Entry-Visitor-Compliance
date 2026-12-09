@@ -25,7 +25,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className="flex min-h-(--spacing-touch) items-center rounded-full px-3 text-sm font-medium text-ink-muted sm:px-4 hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
+      className="flex min-h-(--spacing-touch) shrink-0 items-center rounded-full px-2.5 text-sm font-medium whitespace-nowrap text-ink-muted sm:px-4 hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
     >
       {children}
     </Link>
@@ -102,7 +102,13 @@ export default function StaffApp() {
           <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
             {session.organization.name}
           </p>
-          <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
+          {/* One row on a phone: narrower tabs, and if they still do not fit (in
+              Spanish, say), the row scrolls sideways on its own; the page never does.
+              The padding keeps the focus ring inside the scrolling row. */}
+          <nav
+            aria-label={session.organization.name}
+            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
+          >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             <NavLink href="/visits">{t('nav.log')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
