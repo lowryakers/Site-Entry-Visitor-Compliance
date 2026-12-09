@@ -173,7 +173,7 @@ describe('the audit packet', () => {
     expect(text).toContain('Packet Foods');
     expect(text).toContain('Ana Núñez');
     expect(text).toContain('Ruiz HVAC');
-    expect(text).toContain('1 visits · 1 signatures');
+    expect(text).toContain('1 visit · 1 signature');
     // The fingerprint appears with the signature and again with the wording.
     expect(text.split(hash).length - 1).toBe(2);
     // The Spanish wording the visitor signed is reproduced in full.

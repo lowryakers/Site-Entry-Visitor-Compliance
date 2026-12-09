@@ -128,8 +128,10 @@ export const Pack = z
   .strictObject({
     id: Key,
     version: z.int().min(1),
-    // Draft packs work in development and tests; sign-up offers only reviewed ones.
+    // Sign-up offers reviewed packs, and any pack marked signUp "offer"
+    // (decision 0033). ALLOW_DRAFT_PACKS offers every pack, in development and staging.
     status: z.enum(['draft', 'reviewed']),
+    signUp: z.enum(['offer', 'hide']).default('hide'),
     name: BilingualText,
     description: BilingualText,
     agreements: z

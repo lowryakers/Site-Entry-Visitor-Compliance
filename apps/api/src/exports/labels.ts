@@ -7,7 +7,10 @@ const en = {
   title: 'Visitor records',
   range: 'Visits from {from} to {to}',
   generated: 'Generated {at} by {name}',
-  counts: '{visits} visits · {signatures} signatures',
+  'visits.one': '{n} visit',
+  'visits.other': '{n} visits',
+  'signatures.one': '{n} signature',
+  'signatures.other': '{n} signatures',
   howToVerify:
     'Each signature carries the SHA-256 fingerprint of the exact wording signed. The wording is reproduced in full at the end of this document; its fingerprint can be recomputed from the title and text (title, a blank line, then the text).',
   timesIn: 'Times are shown in each site’s local time zone.',
@@ -72,7 +75,10 @@ const es: Record<ExportLabel, string> = {
   title: 'Registro de visitas',
   range: 'Visitas del {from} al {to}',
   generated: 'Generado el {at} por {name}',
-  counts: '{visits} visitas · {signatures} firmas',
+  'visits.one': '{n} visita',
+  'visits.other': '{n} visitas',
+  'signatures.one': '{n} firma',
+  'signatures.other': '{n} firmas',
   howToVerify:
     'Cada firma lleva la huella SHA-256 del texto exacto que se firmó. El texto se reproduce completo al final de este documento; su huella puede recalcularse a partir del título y el texto (el título, una línea en blanco y luego el texto).',
   timesIn: 'Las horas se muestran en la zona horaria local de cada sitio.',
@@ -140,6 +146,18 @@ export function translator(language: Language): Translate {
     catalog[key].replace(/\{(\w+)\}/g, (match, name: string) =>
       values && name in values ? String(values[name]) : match,
     );
+}
+
+/** "1 visit · 2 signatures", with each count's plural chosen by the language's own rules. */
+export function countsText(
+  t: Translate,
+  language: Language,
+  visits: number,
+  signatures: number,
+): string {
+  const rules = new Intl.PluralRules(language);
+  const form = (n: number) => (rules.select(n) === 'one' ? 'one' : 'other');
+  return `${t(`visits.${form(visits)}`, { n: visits })} · ${t(`signatures.${form(signatures)}`, { n: signatures })}`;
 }
 
 export function statusText(

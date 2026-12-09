@@ -86,6 +86,9 @@ function useSubmitError() {
 export function SignUpPage() {
   const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
+  // Nothing to offer (none configured, or the list would not load): sign-up
+  // says so plainly instead of asking a required question with no answers.
+  const [packsFailed, setPacksFailed] = useState(false);
   const [form, setForm] = useState({
     organizationName: '',
     // Pre-filled: most sites have one location, and it can be renamed later.
@@ -108,14 +111,28 @@ export function SignUpPage() {
   const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
 
   useEffect(() => {
-    api.packs().then(setPacks, fail);
+    api.packs().then(
+      (offered) => {
+        setPacks(offered);
+        // One industry offered: it is the answer, so it is chosen for them.
+        const only = offered.length === 1 ? offered[0] : undefined;
+        if (only)
+          setForm((f) => ({ ...f, packId: only.id, setup: only.hasLean ? 'lean' : 'full' }));
+      },
+      () => {
+        setPacksFailed(true);
+      },
+    );
     api.leadsConfig().then(
       (c) => {
         setPhoneCapture(c.phoneCapture);
       },
       () => undefined,
     );
-  }, [fail]);
+  }, []);
+
+  const unavailable = packsFailed || packs?.length === 0;
+  const onlyPack = packs?.length === 1 ? packs[0] : undefined;
 
   const set = (key: keyof typeof form) => (value: string) => {
     setForm({ ...form, [key]: value });
@@ -185,7 +202,7 @@ export function SignUpPage() {
       title={t('signup.title')}
       footer={
         <>
-          <Button type="submit" form="signup" disabled={busy}>
+          <Button type="submit" form="signup" disabled={busy || unavailable}>
             {t('signup.submit')}
           </Button>
           {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
@@ -218,6 +235,15 @@ export function SignUpPage() {
     >
       <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
+      {unavailable && (
+        <Notice tone="warning">
+          {t('signup.unavailable.before')}{' '}
+          <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+            {COMPANY.email}
+          </a>
+          .
+        </Notice>
+      )}
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
         <TextField
@@ -243,7 +269,13 @@ export function SignUpPage() {
           maxLength={64}
           error={errors.timezone}
         />
-        {packs && (
+        {onlyPack && (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">{t('signup.industry')}</p>
+            <p>{localize(onlyPack.name, language)}</p>
+          </div>
+        )}
+        {packs && packs.length > 1 && (
           <ChoiceGroup
             legend={t('signup.industry')}
             value={form.packId}

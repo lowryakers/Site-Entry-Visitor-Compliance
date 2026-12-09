@@ -76,6 +76,8 @@ export function GettingStarted({
   // started, so the trial comes first, then the poster, then a test.
   const billingOn = billing?.enabled === true;
   const trialDone = !billingOn || billing.qrActive;
+  // Only a site's first subscription has a trial: a lapsed site chooses a plan.
+  const lapsed = billingOn && !billing.trialAvailable;
   type Item = { key: string; done: boolean; render: (primary: boolean) => ReactNode };
   const items: Item[] = [
     ...(billingOn
@@ -85,14 +87,14 @@ export function GettingStarted({
             done: trialDone,
             render: (primary: boolean) => (
               <>
-                <p>{t('start.trial', { days: TRIAL_DAYS })}</p>
+                <p>{lapsed ? t('billing.lapsed') : t('start.trial', { days: TRIAL_DAYS })}</p>
                 {!trialDone &&
                   (isOwner ? (
                     <Link href="/billing" className={actionClass(primary)}>
-                      {t('start.trialAction')}
+                      {t(lapsed ? 'billing.lapsedAction' : 'start.trialAction')}
                     </Link>
                   ) : (
-                    <Notice tone="setup">{t('qr.askOwner')}</Notice>
+                    <Notice tone="setup">{t(lapsed ? 'billing.askOwner' : 'qr.askOwner')}</Notice>
                   ))}
               </>
             ),

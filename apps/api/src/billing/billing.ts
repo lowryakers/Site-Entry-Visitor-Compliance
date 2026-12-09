@@ -112,6 +112,46 @@ export async function applyBillingEvent(
       .executeTakeFirst();
     if (!recorded) return 'duplicate';
 
+    // Another subscription's bad news (an old trial ending, a duplicate checkout
+    // going unpaid or paused) must not switch off the one the site runs on. An
+    // event for a different subscription that is not live is ignored when the
+    // stored one is live, or when it is an ending and the stored one has not
+    // ended. A new live subscription still replaces the stored one, and events
+    // for the stored subscription itself apply as always. The event stays
+    // recorded in billing_events.
+    const current = await tx
+      .selectFrom('subscriptions')
+      .select(['stripe_subscription_id', 'status'])
+      .executeTakeFirst();
+    const currentStatus = (current?.status ?? null) as SubscriptionStatus | null;
+    if (
+      current &&
+      current.stripe_subscription_id !== snapshot.subscriptionId &&
+      !isLive(snapshot.status) &&
+      (isLive(currentStatus) || (!ENDED.has(current.status) && ENDED.has(snapshot.status)))
+    ) {
+      await tx
+        .insertInto('audit_log')
+        .values({
+          org_id: snapshot.orgId,
+          actor_type: 'system',
+          action: 'billing.ended_event_ignored',
+          subject_type: 'subscription',
+          subject_id: snapshot.subscriptionId,
+          data: JSON.stringify({
+            event: event.type,
+            status: snapshot.status,
+            reason: ENDED.has(snapshot.status)
+              ? 'ignored ended event for other subscription'
+              : 'ignored non-live event for other subscription',
+            stored: current.status,
+            current: current.stripe_subscription_id,
+          }),
+        })
+        .execute();
+      return 'stale';
+    }
+
     const values = {
       org_id: snapshot.orgId,
       stripe_customer_id: snapshot.customerId,

@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
+import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
 import { signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
@@ -59,6 +60,7 @@ function webhook(
     trialEnd?: string;
     currentPeriodEnd?: string;
     cancelAtPeriodEnd?: boolean;
+    subscriptionId?: string;
   } = {},
 ) {
   const event = {
@@ -68,7 +70,7 @@ function webhook(
     subscription: {
       orgId,
       customerId: `cus_${orgId.slice(0, 8)}`,
-      subscriptionId: `sub_${orgId.slice(0, 8)}`,
+      subscriptionId: options.subscriptionId ?? `sub_${orgId.slice(0, 8)}`,
       status,
       plan: 'monthly',
       quantity: 1,
@@ -298,6 +300,117 @@ describe('the webhook', () => {
     await webhook(orgId, 'active', { at: new Date(now + 60_000) });
     await webhook(orgId, 'trialing', { at: new Date(now) }); // arrives late, but is older
     expect((await state(site)).status).toBe('active');
+  });
+
+  it('never lets an old subscription ending end the live one', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now),
+    });
+    const late = await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(late.statusCode).toBe(200);
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    expect(await qrStatus(site)).toBe(200);
+    const { events, ignored } = await withTenant(db, orgId, async (tx) => ({
+      events: await tx.selectFrom('billing_events').select('stripe_event_id').execute(),
+      ignored: await tx
+        .selectFrom('audit_log')
+        .select(['subject_id', sql<string>`data->>'reason'`.as('reason')])
+        .where('action', '=', 'billing.ended_event_ignored')
+        .execute(),
+    }));
+    expect(events).toHaveLength(2); // the ignored event is still recorded
+    expect(ignored).toEqual([
+      {
+        subject_id: `sub_OLD_${orgId.slice(0, 8)}`,
+        reason: 'ignored ended event for other subscription',
+      },
+    ]);
+  });
+
+  it.each(['unpaid', 'paused', 'incomplete'])(
+    'never lets another subscription going %s switch off the live one',
+    async (status) => {
+      const site = await signUpAndSignIn(app);
+      const orgId = await orgOf(site);
+      const now = Date.now();
+      const live = `sub_NEW_${orgId.slice(0, 8)}`;
+      await webhook(orgId, 'active', { subscriptionId: live, at: new Date(now) });
+      await webhook(orgId, status, {
+        subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+        at: new Date(now + 60_000),
+      });
+      expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+      const ignored = await withTenant(db, orgId, (tx) =>
+        tx
+          .selectFrom('audit_log')
+          .select(['subject_id', sql<string>`data->>'reason'`.as('reason')])
+          .where('action', '=', 'billing.ended_event_ignored')
+          .execute(),
+      );
+      expect(ignored).toEqual([
+        {
+          subject_id: `sub_OLD_${orgId.slice(0, 8)}`,
+          reason: 'ignored non-live event for other subscription',
+        },
+      ]);
+    },
+  );
+
+  it('lets a new live subscription replace an unpaid one, and the old one ending then changes nothing', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const old = `sub_A_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'unpaid', { subscriptionId: old, at: new Date(now) });
+    expect((await state(site)).qrActive).toBe(false);
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    await webhook(orgId, 'canceled', { subscriptionId: old, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
+  it('applies every event for the stored subscription itself, live or not', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const id = `sub_SAME_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now) });
+    await webhook(orgId, 'unpaid', { subscriptionId: id, at: new Date(now + 60_000) });
+    expect(await state(site)).toMatchObject({ status: 'unpaid', qrActive: false });
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
+  it('lets a new subscription replace one that has ended', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+      at: new Date(now),
+    });
+    expect((await state(site)).qrActive).toBe(false);
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    // And the replacement then ends normally.
+    await webhook(orgId, 'canceled', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 120_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'canceled', qrActive: false });
   });
 
   it('needs no Origin header, unlike every other change request', async () => {
