@@ -115,6 +115,9 @@ describe('the front page story', () => {
     expect(fine).toBe(
       `${String(TRIAL_DAYS)}-day free trial · $${String(PRICES.monthly)}/month per location · Cancel anytime`,
     );
+    expect(/<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]).toContain(
+      `<a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a>`,
+    );
   });
 
   it('links Pricing from the header, before Sign in, on every public page', async () => {
