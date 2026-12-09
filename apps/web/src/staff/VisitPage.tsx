@@ -25,7 +25,10 @@ export function VisitPage({ visitId }: { visitId: string }) {
     return (
       <>
         <Notice tone="warning">{t('visit.notFound')}</Notice>
-        <Link href="/visits" className="self-start font-semibold text-accent">
+        <Link
+          href="/visits"
+          className="self-start font-semibold text-accent underline underline-offset-4"
+        >
           {t('visit.back')}
         </Link>
       </>
@@ -35,7 +38,10 @@ export function VisitPage({ visitId }: { visitId: string }) {
 
   return (
     <>
-      <Link href="/visits" className="text-sm font-medium text-accent print:hidden">
+      <Link
+        href="/visits"
+        className="text-sm font-medium text-accent underline underline-offset-4 print:hidden"
+      >
         ← {t('visit.back')}
       </Link>
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -48,7 +54,7 @@ export function VisitPage({ visitId }: { visitId: string }) {
             .join(' · ')}
         </p>
       </div>
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid gap-3 tabular-nums sm:grid-cols-2">
         <div>
           <dt className="text-sm text-ink-muted">{t('visit.signedIn')}</dt>
           <dd>{formatDateTime(language, visit.signedInAt)}</dd>
@@ -105,7 +111,7 @@ export function VisitPage({ visitId }: { visitId: string }) {
                   href={`/api/staff/documents/${d.documentId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface"
+                  className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface active:bg-line"
                 >
                   {t('documents.open')}
                 </a>
@@ -173,7 +179,9 @@ export function VisitPage({ visitId }: { visitId: string }) {
                 <p className="text-sm text-ink-muted">{t('visit.typedOnly')}</p>
               )}
               <p className="text-lg [overflow-wrap:anywhere]">{s.signedName}</p>
-              <p className="text-sm text-ink-muted">{formatDateTime(language, s.signedAt)}</p>
+              <p className="text-sm text-ink-muted tabular-nums">
+                {formatDateTime(language, s.signedAt)}
+              </p>
               <p className="text-xs break-all text-ink-muted">
                 {t('visit.wordingHash')}: <code>{s.contentSha256}</code>
               </p>
@@ -199,7 +207,10 @@ export function VisitPage({ visitId }: { visitId: string }) {
               </h3>
               <p className="text-lg [overflow-wrap:anywhere]">{c.signedName}</p>
               <p className="text-sm">
-                <Link href={`/visits/${c.signedInVisitId}`} className="font-medium text-accent">
+                <Link
+                  href={`/visits/${c.signedInVisitId}`}
+                  className="font-medium text-accent underline underline-offset-4"
+                >
                   {t('visit.coveredBy', { date: formatDateTime(language, c.signedAt) })}
                 </Link>
               </p>

@@ -178,10 +178,12 @@ export function Button({
     : undefined;
   const styles = {
     primary: branded
-      ? 'hover:brightness-110'
-      : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong',
-    secondary: 'border border-field bg-paper text-ink enabled:hover:bg-surface',
-    danger: 'bg-danger text-white enabled:hover:brightness-110',
+      ? 'enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]'
+      : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
+    secondary:
+      'border border-field bg-paper text-ink enabled:hover:bg-surface enabled:active:bg-line',
+    danger:
+      'bg-danger text-white enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
   }[variant];
   // Waiting for a change, or for a step to finish: flat and plainly inactive,
   // not a faded copy of the live button. A site's own colored button keeps
@@ -196,7 +198,8 @@ export function Button({
       disabled={disabled}
       form={form}
       style={brandStyle}
-      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold ${styles} ${disabledLook}`}
+      // Pressed: darker, and a pixel down unless the visitor asked for less motion.
+      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold motion-safe:enabled:active:translate-y-px ${styles} ${disabledLook}`}
     >
       {children}
     </button>
@@ -295,7 +298,7 @@ export function ChoiceGroup({
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-3 text-base has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-3 text-base active:bg-line has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
           >
             <input
               type="radio"

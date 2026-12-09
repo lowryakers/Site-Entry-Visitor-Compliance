@@ -47,7 +47,7 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
-        <section className={`${CARD} gap-1`}>
+        <section className={`${CARD} gap-1 tabular-nums`}>
           {billing.plan && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
               <span>
@@ -95,7 +95,7 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
           <div className="grid items-stretch gap-4 sm:grid-cols-2">
             {(['monthly', 'yearly'] as const).map((plan) => (
               <div key={plan} className={`${CARD} h-full`}>
-                <p className="text-lg font-semibold">
+                <p className="text-lg font-semibold tabular-nums">
                   {t(`billing.${plan}`, { price: PRICES[plan] })}
                 </p>
                 {plan === 'yearly' && (

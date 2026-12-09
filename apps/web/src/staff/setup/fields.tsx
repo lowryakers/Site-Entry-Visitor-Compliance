@@ -104,7 +104,7 @@ export function SmallButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="min-h-(--spacing-touch) min-w-(--spacing-touch) rounded-(--radius-control) border border-line px-3 text-sm font-medium hover:bg-surface disabled:opacity-40"
+      className="min-h-(--spacing-touch) min-w-(--spacing-touch) rounded-(--radius-control) border border-line px-3 text-sm font-medium hover:bg-surface active:bg-line disabled:opacity-40"
     >
       {children}
     </button>

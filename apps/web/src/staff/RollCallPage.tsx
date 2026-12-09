@@ -141,7 +141,7 @@ export function RollCallPage() {
 
   return (
     <>
-      <Link href="/" className="text-sm font-medium text-accent">
+      <Link href="/" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('rollCall.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
@@ -165,7 +165,7 @@ export function RollCallPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p role="status" className="text-3xl font-semibold">
+            <p role="status" className="text-3xl font-semibold tabular-nums">
               {t('rollCall.count', { n: accounted, total: people.length })}
             </p>
             {people.length > accounted && (
@@ -275,7 +275,7 @@ export function RollCallPage() {
             {history
               .filter((h) => h.finishedAt)
               .map((h) => (
-                <li key={h.id} className="px-4 py-3 text-sm">
+                <li key={h.id} className="px-4 py-3 text-sm tabular-nums">
                   {t('rollCall.historyItem', {
                     date: formatDateTime(language, h.startedAt),
                     n: h.accounted,

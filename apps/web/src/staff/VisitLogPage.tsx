@@ -77,7 +77,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                   setQ('');
                   setFromDate('');
                 }}
-                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 font-semibold hover:bg-surface"
+                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 font-semibold hover:bg-surface active:bg-line"
               >
                 {t('log.clear')}
               </button>
@@ -87,7 +87,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
               <p className="text-lg">{t('log.none')}</p>
               <Link
                 href="/qr"
-                className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline-offset-4 hover:underline"
+                className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline underline-offset-4"
               >
                 {t('onSite.openQr')}
               </Link>
@@ -101,10 +101,10 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
             <li key={v.id}>
               <Link
                 href={`/visits/${v.id}`}
-                className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere] hover:bg-surface sm:px-6"
+                className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere] hover:bg-surface active:bg-line sm:px-6"
               >
                 <span className="font-semibold">{v.visitorName}</span>
-                <span className="text-sm text-ink-muted">
+                <span className="text-sm text-ink-muted tabular-nums">
                   {[
                     localize(v.visitorTypeName, language),
                     v.company,
@@ -113,7 +113,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
-                <span className="text-sm text-ink-muted">{visitStatus(t, v)}</span>
+                <span className="text-sm text-ink-muted tabular-nums">{visitStatus(t, v)}</span>
                 {documentFlags(t, v.documents).length > 0 && (
                   <span className="text-sm font-semibold text-danger">
                     {documentFlags(t, v.documents).join(' · ')}
@@ -200,14 +200,14 @@ function ExportPanel() {
           <a
             href={href('pdf')}
             download
-            className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong`}
+            className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]`}
           >
             {t('export.pdf')}
           </a>
           <a
             href={href('csv')}
             download
-            className={`${DOWNLOAD} border border-line hover:bg-surface`}
+            className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line`}
           >
             {t('export.csv')}
           </a>

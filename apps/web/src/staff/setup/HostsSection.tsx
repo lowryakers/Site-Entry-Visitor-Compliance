@@ -67,7 +67,7 @@ export function HostsSection({
                 disabled={busy}
                 onClick={() => void run(() => api.removeHost(h.id))}
                 aria-label={t('hosts.remove', { name: h.name })}
-                className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+                className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
               >
                 {t('question.remove')}
               </button>

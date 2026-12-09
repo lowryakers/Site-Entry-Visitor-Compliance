@@ -119,7 +119,7 @@ export function SetupPage({
                 <li key={vt.id}>
                   <Link
                     href={`/setup/types/${vt.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface"
+                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface active:bg-line"
                   >
                     <span>
                       <span className="font-semibold">{localize(vt.name, language)}</span>
@@ -161,7 +161,7 @@ export function SetupPage({
               </div>
               <button
                 type="submit"
-                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface"
+                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface active:bg-line"
               >
                 {t('setup.addType')}
               </button>
@@ -179,7 +179,7 @@ export function SetupPage({
                 <li key={a.id}>
                   <Link
                     href={`/setup/agreements/${a.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface"
+                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface active:bg-line"
                   >
                     <span>
                       <span className="font-semibold">{localize(a.title, language)}</span>
@@ -197,7 +197,7 @@ export function SetupPage({
             </ul>
             <Link
               href="/setup/agreements/new"
-              className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline-offset-4 hover:underline"
+              className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
             >
               {t('setup.addAgreement')}
             </Link>
@@ -223,7 +223,7 @@ export function SetupPage({
             <p className="text-ink-muted">{t('setup.procedureHint')}</p>
             <Link
               href="/setup/procedure"
-              className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline-offset-4 hover:underline"
+              className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
             >
               {t('setup.procedureOpen')}
             </Link>

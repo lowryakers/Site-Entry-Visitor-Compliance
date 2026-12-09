@@ -86,6 +86,11 @@ html {
   color: var(--color-ink);
 }
 @layer base {
+  /* Body text only: buttons and labels keep the browser's own wrapping. */
+  p,
+  li {
+    text-wrap: pretty;
+  }
   .staff-shell :focus-visible {
     /* Dark ink: at least 3:1 on the white cards and on the warm page. */
     outline: 3px solid var(--color-ink);

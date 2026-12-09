@@ -109,7 +109,7 @@ function TypeForm({
 
   return (
     <>
-      <Link href="/setup" className="text-sm font-medium text-accent">
+      <Link href="/setup" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('setup.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
