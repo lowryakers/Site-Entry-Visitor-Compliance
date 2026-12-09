@@ -9,7 +9,8 @@
     "./rules": "./src/rules.ts",
     "./plans": "./src/plans.ts",
     "./legal": "./src/legal.ts",
-    "./leads": "./src/leads.ts"
+    "./leads": "./src/leads.ts",
+    "./procedure": "./src/procedure.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

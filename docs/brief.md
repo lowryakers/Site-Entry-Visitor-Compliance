@@ -49,7 +49,7 @@ can't justify $39 a month, the product is wrong, not the customer.**
   - get a pass on the phone and sign out from it.
 - **Industry packs:** ready-made questions and agreements per industry, in a
   lean or full version. The food plant pack is a draft for the owner's review;
-  a generic starter pack is used for development and tests.
+  a general 'Other site' pack (id starter) for sites that are not food plants.
 - **Certificates of insurance** (decision 0016):
   - a contractor photographs or uploads it, and it's reused while current;
   - expired or missing certificates are flagged for staff (or stop sign-in, if
@@ -69,6 +69,9 @@ can't justify $39 a month, the product is wrong, not the customer.**
   one is kept as a drill record.
 - **Audit exports** (decision 0015): a PDF audit packet and a spreadsheet for
   any range of up to a year, in one tap each.
+- **Procedure text** (decision 0031): optional ready-made 'Visitor and contractor
+  entry' text for a plant's own SOPs, copied or downloaded as Word, filled from
+  its setup.
 - **Setup:** the site edits its questions and agreements (each change is a new
   version, and old signatures keep the words actually signed), adds its logo
   and prints its QR poster.

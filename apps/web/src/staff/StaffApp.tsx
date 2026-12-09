@@ -11,6 +11,7 @@ import { BillingPage } from './BillingPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
@@ -202,6 +203,9 @@ export default function StaffApp() {
                   organizationName={session.organization.name}
                   myRole={session.user.role}
                 />
+              </Route>
+              <Route path="/setup/procedure">
+                <ProcedurePage />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

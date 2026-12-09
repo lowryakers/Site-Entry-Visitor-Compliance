@@ -146,6 +146,14 @@ export function GettingStarted({
           compact
         />
       </div>
+      {/* Optional, beside the steps and not one of them (decision 0031): the
+          ten-minute setup never opens it. */}
+      <div className="border-t border-accent/20 pt-4">
+        <p className="pb-2 text-sm text-ink-muted">{t('start.procedure')}</p>
+        <Link href="/setup/procedure" className={actionClass(false)}>
+          {t('start.procedureAction')}
+        </Link>
+      </div>
     </section>
   );
 }

@@ -25,6 +25,9 @@ import { SESSION_COOKIE, userOf } from '../http/user-auth.ts';
 import { captureLead, leadContactOf } from '../leads/capture.ts';
 import type { LeadsSettings } from '../leads/settings.ts';
 
+// The general sign-up option, offered after the industry packs (decision 0032).
+const GENERAL_PACK = 'starter';
+
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
 export const authRoutes =
@@ -41,12 +44,19 @@ export const authRoutes =
       '/api/packs',
       { config: { access: 'public' }, schema: { response: { 200: PackChoices } } },
       () =>
-        [...packs.values()].map((p) => ({
-          id: p.id,
-          name: p.name,
-          description: p.description,
-          hasLean: hasLeanSetup(p),
-        })),
+        [...packs.values()]
+          // Industry packs first, the general option last (decision 0032).
+          .sort(
+            (a, b) =>
+              Number(a.id === GENERAL_PACK) - Number(b.id === GENERAL_PACK) ||
+              a.id.localeCompare(b.id),
+          )
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            hasLean: hasLeanSetup(p),
+          })),
     );
 
     app.post(

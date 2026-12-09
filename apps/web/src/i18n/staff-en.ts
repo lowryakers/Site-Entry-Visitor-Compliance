@@ -187,6 +187,19 @@ export const staffEn = {
   'setup.nav.look': 'Site look',
   'setup.nav.hosts': 'Hosts',
   'setup.nav.records': 'Records',
+  'setup.nav.procedure': 'Procedure',
+  'setup.procedureHint':
+    'Optional. Ready-made text on visitor and contractor entry that you can copy into your own SOPs, filled in from your setup.',
+  'setup.procedureOpen': 'Open procedure text',
+  'procedure.title': 'Visitor and contractor entry procedure',
+  'procedure.intro':
+    'Optional. Text to adapt for your own SOPs, filled in from your setup. Highlighted text in [brackets] is for you to fill in. The text is in English only for now.',
+  'procedure.copy': 'Copy text',
+  'procedure.copied': 'Copied',
+  'procedure.copyFailed':
+    'Your browser would not copy. Select the text and copy it, or download the Word file.',
+  'procedure.docx': 'Download Word file (.docx)',
+  'procedure.back': 'Back to Setup',
   'setup.types': 'Visitor types',
   'setup.typesHint':
     'What visitors choose when they scan your QR code. Each has its own questions and agreements.',
@@ -318,6 +331,9 @@ export const staffEn = {
   'start.done': 'done',
   'start.trialAction': 'Start free trial',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
+  'start.procedure':
+    'Optional: ready-made text for your own SOPs on visitor and contractor entry, filled in from your setup.',
+  'start.procedureAction': 'Copy procedure text',
   'start.test':
     'Test it: scan the poster with your phone and sign in as a visitor. You’ll appear on this screen.',
   // Lead follow-up (decision 0023): the optional mobile number at sign-up.

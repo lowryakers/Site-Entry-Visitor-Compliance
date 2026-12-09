@@ -2,10 +2,10 @@
   "id": "starter",
   "version": 1,
   "status": "draft",
-  "name": { "en": "Starter site", "es": "Sitio inicial" },
+  "name": { "en": "Other site (general rules)", "es": "Otro sitio (reglas generales)" },
   "description": {
-    "en": "Guests, contractors and drivers, with site rules and a confidentiality agreement. Used for development and tests; not offered at sign-up.",
-    "es": "Invitados, contratistas y conductores, con reglas del sitio y un acuerdo de confidencialidad. Para desarrollo y pruebas; no se ofrece al registrarse."
+    "en": "Guests, contractors and drivers at any plant, warehouse or other site: general site rules, a confidentiality agreement, a health question for guests, and a certificate of insurance for contractors. You can change any of it after sign-up.",
+    "es": "Invitados, contratistas y conductores en cualquier planta, almacén u otro sitio: reglas generales del sitio, un acuerdo de confidencialidad, una pregunta de salud para invitados y un certificado de seguro para contratistas. Puede cambiar cualquier parte después de registrarse."
   },
   "agreements": [
     {
