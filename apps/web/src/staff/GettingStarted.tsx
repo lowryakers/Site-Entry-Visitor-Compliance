@@ -51,9 +51,12 @@ export function GettingStarted({
   billing,
   organizationName,
   isOwner,
+  billingFailed = false,
   onLoaded,
 }: {
   billing: BillingState | null;
+  /** Billing could not load: count it as in, so the page is not waited on forever. */
+  billingFailed?: boolean;
   organizationName: string;
   /** Only an owner can start the trial (decision 0022). */
   isOwner: boolean;
@@ -77,7 +80,7 @@ export function GettingStarted({
       },
     );
   }, []);
-  const loaded = pointIn && branding !== null && billing !== null;
+  const loaded = pointIn && branding !== null && (billing !== null || billingFailed);
   useEffect(() => {
     if (loaded) onLoaded?.();
   }, [loaded, onLoaded]);

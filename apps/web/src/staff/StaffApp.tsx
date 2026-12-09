@@ -169,6 +169,7 @@ export default function StaffApp() {
               canEdit={canEdit}
               isOwner={isOwner}
               billing={billing}
+              billingFailed={billingFailed}
               organizationName={session.organization.name}
             />
           </Route>
