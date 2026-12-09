@@ -3,6 +3,7 @@
 // line shows on the first screen only, as text, in the visitor's language.
 // Nothing else changes. The entry config is the server's, with branding added
 // in flight, so no site's data is changed by this suite.
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { answerAll, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
@@ -32,6 +33,14 @@ async function brandSite(page: Page, branding: Branding) {
   });
 }
 
+// Entrisa's own accent, read from the design tokens, so a change of the
+// accent there is what these tests expect, not a hex typed in twice.
+const ENTRISA_ACCENT = (() => {
+  const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+  const found = /--color-accent:\s*(#[0-9a-fA-F]{6});/.exec(css)?.[1];
+  if (!found) throw new Error('no --color-accent in app.css');
+  return found;
+})();
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((i) => String(parseInt(hex.slice(i, i + 2), 16))).join(', ')})`;
 const headerBar = (page: Page) => page.locator('header').first();
@@ -110,7 +119,7 @@ test('without a color or welcome line, the screens are exactly as before', async
   expect(await headerBar(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
     'rgba(0, 0, 0, 0)',
   );
-  expect(await style(page, 'button[type=submit]', 'backgroundColor')).toBe(rgb('#0F766E'));
+  expect(await style(page, 'button[type=submit]', 'backgroundColor')).toBe(rgb(ENTRISA_ACCENT));
   await screenIsSound(page);
 });
 
@@ -174,7 +183,7 @@ test('the color stays in the check-in: sign-in and the staff screens keep Entris
 }) => {
   await useLanguage(page, 'en');
   await page.goto('/login');
-  expect(await style(page, 'button[type=submit]', 'backgroundColor')).toBe(rgb('#0F766E'));
+  expect(await style(page, 'button[type=submit]', 'backgroundColor')).toBe(rgb(ENTRISA_ACCENT));
 });
 
 test('the pass after a branded check-in keeps Entrisa’s look and its own status colors', async ({
