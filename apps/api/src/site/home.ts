@@ -23,6 +23,7 @@ section{scroll-margin-top:84px}
 .display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--teal)}
 h2.display{font-size:clamp(38px,4.6vw,64px)}
 .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);line-height:1.55;max-width:34rem;margin:0}
+main p,main li,.lead{text-wrap:pretty}
 .sec{padding:112px 0}
 .sec.tight{padding-top:0}
 .sec-head{max-width:46rem;margin-bottom:56px}
@@ -30,11 +31,17 @@ h2.display{font-size:clamp(38px,4.6vw,64px)}
 .actions{display:flex;flex-wrap:wrap;gap:14px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 17px/1 var(--sans);text-decoration:none;border:2px solid transparent;transition:transform .15s,background .15s}
 .btn:hover{transform:translateY(-1px)}
+.btn:active{transform:none}
 .btn.primary{background:var(--teal);color:#fff;box-shadow:0 10px 24px -10px rgba(3,110,126,.7)}
 .btn.primary:hover{background:var(--teal-700)}
+.btn.primary:active{background:var(--teal-900)}
+.btn.primary:focus-visible{box-shadow:0 0 0 3px #fff}
 .btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,31,42,.25)}
 .btn.ghost:hover{border-color:var(--ink)}
+.btn.ghost:active{background:rgba(11,31,42,.08)}
 .btn.light{background:#fff;color:var(--teal-900)}
+.btn.light:active{background:var(--mint-100)}
+.closer :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
 .btn svg{width:18px;height:18px}
 .dot{width:9px;height:9px;border-radius:50%;background:#1BB37B;box-shadow:0 0 0 4px rgba(27,179,123,.2)}
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}

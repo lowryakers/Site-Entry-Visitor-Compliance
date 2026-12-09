@@ -57,7 +57,9 @@ body{margin:0;font-family:var(--sans);color:var(--text);background:var(--paper);
 a{color:var(--teal-700)}
 img,svg{max-width:100%}
 .wrap{max-width:1240px;margin:0 auto;padding:0 32px}
-:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.foot :focus-visible{outline-color:var(--amber)}
+.cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
 header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 .brand{display:inline-flex;flex:none}
@@ -65,14 +67,18 @@ header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:
 nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 nav.top a:hover{background:rgba(11,31,42,.06)}
+nav.top a:active{background:rgba(11,31,42,.12)}
 .cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
 .cta:hover{background:var(--teal-700)}
+.cta:active{background:var(--teal-900)}
 nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
 nav.top a.cta:hover{background:var(--teal-700)}
-main.doc{max-width:calc(46rem + 64px);margin:0 auto;padding:48px 32px 96px}
+nav.top a.cta:active{background:var(--teal-900)}
+main.doc{max-width:calc(40rem + 64px);margin:0 auto;padding:48px 32px 96px}
 main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
+main.doc p,main.doc li{text-wrap:pretty}
 .draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:.75rem 1rem;color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
@@ -118,6 +124,7 @@ details.menu,header.top a.cta-m{display:none}
   .menu-panel nav{display:grid;gap:10px}
   .menu-panel a.menu-row{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 22px;border-radius:18px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font:500 24px/1 var(--display);letter-spacing:-.015em}
   .menu-panel a.menu-row:hover{background:var(--paper-2)}
+  .menu-panel a.menu-row:active{background:var(--line)}
   .menu-panel a.menu-row::after{content:'';width:9px;height:9px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg)}
   /* <details> stays open after an anchor jump; land the target below the open panel. */
   html:has(details.menu[open]){scroll-padding-top:244px}
