@@ -529,7 +529,9 @@ describe('the record of a covered visit', () => {
     );
     expect(csv.statusCode).toBe(200);
     const signedOn = siteDay(-40);
-    expect(csv.body).toContain(`Covered by signature on ${signedOn}`);
+    expect(csv.body).toContain(
+      `Covered by signature on ${signedOn}, Signed in visit record ${original.visit_id}`,
+    );
     expect(csv.body.split('\r\n')[0]).toMatch(/Agreements covered by an earlier signature$/);
 
     const pdf = await send(
@@ -542,6 +544,7 @@ describe('the record of a covered visit', () => {
     const text = await pdfText(pdf.rawPayload);
     expect(text).toContain('Covered by an earlier signature');
     expect(text).toContain(`Covered by signature on ${signedOn}`);
+    expect(text).toContain(`Signed in visit record ${original.visit_id}`);
     // The wording it was covered by is in the packet, though signed outside the range.
     expect(text.split(original.content_sha256).length - 1).toBe(2);
   });
@@ -613,5 +616,93 @@ describe('retention', () => {
     expect(await count('visits')).toBe(0);
     expect(await count('returning_tokens')).toBe(0);
     expect(await count('people')).toBe(0);
+  });
+});
+
+describe('retention of a chain of reliance', () => {
+  /** Moves everything this person has back by an interval (test set-up only). */
+  async function shift(orgId: string, address: string, interval: string) {
+    await admin.query('SET session_replication_role = replica');
+    const params = [orgId, address, interval];
+    await admin.query(
+      `UPDATE signatures s SET signed_at = s.signed_at - $3::interval
+         FROM visits v JOIN people p ON p.id = v.person_id
+        WHERE s.visit_id = v.id AND v.org_id = $1 AND lower(p.email) = lower($2)`,
+      params,
+    );
+    await admin.query(
+      `UPDATE visits v SET signed_in_at = v.signed_in_at - $3::interval,
+              signed_out_at = COALESCE(v.signed_out_at, v.signed_in_at + interval '1 hour') - $3::interval,
+              signed_out_method = COALESCE(v.signed_out_method, 'self')
+         FROM people p WHERE p.id = v.person_id AND v.org_id = $1 AND lower(p.email) = lower($2)`,
+      params,
+    );
+    await admin.query(
+      `UPDATE returning_tokens t SET created_at = t.created_at - $3::interval
+         FROM people p WHERE p.id = t.person_id AND t.org_id = $1 AND lower(p.email) = lower($2)`,
+      params,
+    );
+    await admin.query('SET session_replication_role = DEFAULT');
+  }
+
+  it('keeps Z and A while B relies on A, which relies on Z; then removes all three in one run', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    expect(
+      (
+        await send(
+          'PUT',
+          '/api/staff/settings',
+          { expiredDocuments: 'warn', retentionYears: 1 },
+          site.cookie,
+        )
+      ).statusCode,
+    ).toBe(200);
+    // Confidentiality covers 24 months; the site rules only 2.
+    expect((await setRule(site, 'confidentiality', 'months', 24)).statusCode).toBe(200);
+    expect((await setRule(site, 'site_rules', 'months', 2)).statusCode).toBe(200);
+    const guest = typeByKey(await configOf(site.entryToken), 'guest');
+    const address = email();
+    const person = { firstName: 'Ana', lastName: 'Ruiz', email: address };
+
+    // Z signs both.
+    const z = signedIn(
+      await send('POST', `/api/entry/${site.entryToken}/visits`, validSignIn(guest, 'en', person)),
+    );
+    const token = z.returningToken ?? '';
+    await shift(orgId, address, '150 days');
+
+    // A, 150 days later: covered for confidentiality by Z, signs the site rules again.
+    const rulesOnly = validSignIn(guest, 'en', person);
+    const rules = guest.agreements.find((a) => a.key === 'site_rules');
+    rulesOnly.signatures = rulesOnly.signatures.filter((s) => s.revisionId === rules?.revisionId);
+    rulesOnly.returningToken = token;
+    const a = signedIn(await send('POST', `/api/entry/${site.entryToken}/visits`, rulesOnly));
+    expect(a.covered).toHaveLength(1);
+    await shift(orgId, address, '30 days');
+
+    // B, 30 days later, as a driver: covered for the site rules by A, signs nothing.
+    const b = signedIn(
+      await driverSignIn(site.entryToken, { email: address }, { token, sign: false }),
+    );
+    expect(b.covered).toHaveLength(1);
+    // Now Z is 520 days old, A 370, B 340: Z and A are past a one-year period, B is not.
+    await shift(orgId, address, '340 days');
+
+    const count = (table: string) =>
+      admin
+        .query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1`, [orgId])
+        .then((r) => r.rows[0]?.n ?? 0);
+    await purge();
+    expect(await count('visits')).toBe(3);
+    expect(await count('signatures')).toBe(3);
+    expect(await count('signature_reuses')).toBe(2);
+    expect(await count('returning_tokens')).toBe(1);
+
+    // B passes the period too: all three go, in one run, leaving nothing.
+    await shift(orgId, address, '30 days');
+    await purge();
+    for (const table of ['signature_reuses', 'signatures', 'visits', 'returning_tokens', 'people'])
+      expect(await count(table), table).toBe(0);
   });
 });

@@ -60,31 +60,39 @@ SELECT app.enable_tenant_rls('signature_reuses');
 SELECT app.make_append_only('signature_reuses');
 
 -- ── Retention (decision 0021) ───────────────────────────────────────────────
--- A signing visit is kept while a retained visit relies on one of its
--- signatures. Reuse lasts at most 24 months from the real signature, so this
--- keeps evidence at most 24 months past a site's period.
+-- A signing visit is kept while a kept visit relies on one of its
+-- signatures, directly or through other kept visits. How long that lasts is
+-- bounded by the person's own continued visits: each link in a chain is a real
+-- signature made within its agreement's period (24 months at most) of the
+-- visit relying on it.
 SET ROLE app_resolver;
 
 CREATE OR REPLACE FUNCTION app.expired_visits() RETURNS TABLE (id uuid)
   LANGUAGE sql STABLE
   SET search_path = pg_catalog, pg_temp
   AS $f$
-    WITH past AS (
+    WITH RECURSIVE past AS (
       SELECT v.id
         FROM public.visits v
         JOIN public.organizations o ON o.id = v.org_id
        WHERE v.signed_in_at < now() - make_interval(years => o.retention_years)
          AND v.signed_out_at IS NOT NULL
+    ),
+    -- Visits a kept visit relies on, directly or through other kept visits:
+    -- a visit inside its period relies on Z's signature through A's, so A
+    -- and Z are both kept until it goes.
+    kept(id) AS (
+      SELECT s.visit_id
+        FROM public.signature_reuses r
+        JOIN public.signatures s ON s.id = r.signature_id
+       WHERE r.visit_id NOT IN (SELECT id FROM past)
+      UNION
+      SELECT s.visit_id
+        FROM kept k
+        JOIN public.signature_reuses r ON r.visit_id = k.id
+        JOIN public.signatures s ON s.id = r.signature_id
     )
-    SELECT p.id
-      FROM past p
-     WHERE NOT EXISTS (
-       SELECT 1
-         FROM public.signatures s
-         JOIN public.signature_reuses r ON r.signature_id = s.id
-        WHERE s.visit_id = p.id
-          AND r.visit_id NOT IN (SELECT id FROM past)
-     )
+    SELECT p.id FROM past p WHERE p.id NOT IN (SELECT id FROM kept)
   $f$;
 
 CREATE OR REPLACE FUNCTION app.purge_expired_records()

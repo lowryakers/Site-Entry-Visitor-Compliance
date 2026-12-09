@@ -105,12 +105,19 @@ signature of a revision covers it for every visitor type that uses it.
 ## 6. Retention (decision 0021)
 
 - **A relied-on visit is kept.** A visit past the site's period is not purged
-  while a kept visit's coverage points at one of its signatures. Coverage rows
-  of purged visits go first.
+  while a kept visit relies on one of its signatures, directly or through other
+  kept visits. For example, B (inside the period) relies on A, and A relies on Z,
+  so A and Z are both kept. `app.expired_visits()` follows the chain with a
+  recursive query. Coverage rows of purged visits go before the signatures they
+  point at, so one run removes a whole chain once its last visit is past the
+  period.
 - **Tokens.** A returning token no visit uses, older than the period, is deleted
   before people are.
-- **Bound.** Evidence a kept visit relies on is held at most 24 months past the
-  period.
+- **Bound.** How long a chain keeps evidence is bounded by the person's own
+  continued visits. Each link is a real signature made within its agreement's
+  period (at most 24 months) of the visit relying on it, so a chain lasts only
+  while the same person keeps coming back on the same phone. Once they stop,
+  everything goes one site period after their last visit.
 
 ## Rejected
 
