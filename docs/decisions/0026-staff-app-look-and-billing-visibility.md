@@ -10,11 +10,12 @@
   leads the header, with the customer's site name beside it, quieter. There are
   no hero blocks, gradients or marketing copy.
 - **The accent is the one global change.** A site with no brand colour of its
-  own now gets Entrisa's teal on the visitor check-in, the pass and the account
-  screens, where it used to get `#0F766E`. A site that set a brand colour sees
-  no difference: its colour, its outline rule and its header bar are untouched.
-  Everything else (ink, page, lines, headings) applies inside the staff app
-  only; the check-in keeps its white page.
+  own now gets Entrisa's teal on the visitor check-in, the pass and the
+  account screens, where it used to get `#0F766E`. A site that set a brand
+  colour keeps its colour, its outline rule and its header bar. Only Entrisa's
+  own accent links and text on those screens change, such as "More details
+  (optional)". Everything else (ink, page, lines, headings) applies inside the
+  staff app only; the check-in keeps its white page.
 - **Fraunces is the public site's roman file**, declared once in the app's CSS
   and not preloaded. A visitor's phone at the gate never renders a staff
   heading, so it never downloads the font.
