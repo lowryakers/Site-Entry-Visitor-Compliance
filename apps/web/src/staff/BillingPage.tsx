@@ -3,7 +3,7 @@
 import type { BillingState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
@@ -13,11 +13,60 @@ import { Badge, PageTitle } from './parts.tsx';
 const CARD =
   'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
 
-export function BillingPage({ billing, canManage }: { billing: BillingState; canManage: boolean }) {
+/** Statuses in which the plan is running (the API's own list). */
+const LIVE = new Set(['trialing', 'active', 'past_due']);
+/** After cancelling in Stripe's portal: read billing again this often, this many times. */
+const RECHECK_MS = 2000;
+const RECHECKS = 5;
+
+export function BillingPage({
+  billing,
+  canManage,
+  onRefresh,
+}: {
+  billing: BillingState;
+  canManage: boolean;
+  /** Reads billing again; the page shows what comes back. */
+  onRefresh: () => Promise<unknown>;
+}) {
   const { t, language } = useStaffI18n();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const justStarted = new URLSearchParams(window.location.search).has('started');
+  const query = new URLSearchParams(window.location.search);
+  const justStarted = query.has('started');
+  // Back from cancelling in Stripe's portal (decision 0037).
+  const justCancelled = query.has('cancelled');
+  const [rechecks, setRechecks] = useState(0);
+
+  // Stripe's webhook can land a moment after the portal sends the owner back,
+  // or while the tab was in the background: read billing again when the tab
+  // comes back, and a few times after a cancellation until it shows.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') void onRefresh();
+    };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [onRefresh]);
+  const waitingForCancel = justCancelled && !billing.cancelAtPeriodEnd && rechecks < RECHECKS;
+  useEffect(() => {
+    if (!waitingForCancel) return;
+    const timer = window.setTimeout(
+      () => {
+        void onRefresh().finally(() => {
+          setRechecks((n) => n + 1);
+        });
+      },
+      rechecks === 0 ? 0 : RECHECK_MS,
+    );
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [waitingForCancel, rechecks, onRefresh]);
   const date = (iso: string) => formatDateTime(language, iso).replace(/,? \d{1,2}:\d{2}.*$/, '');
 
   // A payment step that fails says so in its own words, with where to get help.
@@ -37,6 +86,12 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
 
   const hasSubscription = billing.status !== null;
   const needsPlan = !billing.qrActive;
+  // A scheduled cancellation: the date it takes effect, and no charge (decision 0037).
+  const endsOn = billing.cancelAtPeriodEnd
+    ? (billing.cancelAt ?? billing.trialEnd ?? billing.currentPeriodEnd)
+    : null;
+  const canCancel =
+    canManage && billing.status !== null && LIVE.has(billing.status) && !billing.cancelAtPeriodEnd;
 
   return (
     <>
@@ -44,6 +99,7 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
       {/* Admins read billing (decision 0026); what they cannot do comes first. */}
       {!canManage && <Notice>{t('billing.ownerOnly')}</Notice>}
       {justStarted && needsPlan && <Notice>{t('billing.started')}</Notice>}
+      {justCancelled && <Notice>{t('billing.cancelled')}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
@@ -62,24 +118,27 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
               ? t('billing.status.trialing', { date: date(billing.trialEnd) })
               : t(`billing.status.${billing.status}`)}
           </p>
-          {billing.status === 'trialing' &&
-            billing.trialEnd &&
-            billing.plan &&
-            !billing.cancelAtPeriodEnd && (
-              <p className="text-sm text-ink-muted">
-                {t('billing.firstCharge', {
-                  price: PRICES[billing.plan],
-                  date: date(billing.trialEnd),
-                })}
-              </p>
-            )}
-          {billing.currentPeriodEnd && billing.status !== 'trialing' && (
-            <p className="text-sm text-ink-muted">
-              {t(billing.cancelAtPeriodEnd ? 'billing.ends' : 'billing.renews', {
-                date: date(billing.currentPeriodEnd),
-              })}
-            </p>
-          )}
+          {billing.cancelAtPeriodEnd
+            ? endsOn && (
+                <p className="text-sm text-ink-muted">
+                  {t('billing.endsNoCharge', { date: date(endsOn) })}
+                </p>
+              )
+            : billing.status === 'trialing'
+              ? billing.trialEnd &&
+                billing.plan && (
+                  <p className="text-sm text-ink-muted">
+                    {t('billing.firstCharge', {
+                      price: PRICES[billing.plan],
+                      date: date(billing.trialEnd),
+                    })}
+                  </p>
+                )
+              : billing.currentPeriodEnd && (
+                  <p className="text-sm text-ink-muted">
+                    {t('billing.renews', { date: date(billing.currentPeriodEnd) })}
+                  </p>
+                )}
         </section>
       )}
 
@@ -140,6 +199,18 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
       )}
       {hasSubscription && canManage && (
         <p className="text-sm text-ink-muted">{t('billing.manageHint')}</p>
+      )}
+      {canCancel && (
+        // Under the manage button and its note (which says "the button above"):
+        // straight to cancelling in Stripe's portal, and Stripe brings the owner back here.
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void go(() => api.billingCancel(), 'billing.portalFailed')}
+          className="min-h-(--spacing-touch) self-center px-2 font-medium text-accent underline underline-offset-4 enabled:hover:text-accent-strong disabled:cursor-not-allowed disabled:text-ink-muted"
+        >
+          {t('billing.cancel')}
+        </button>
       )}
     </>
   );

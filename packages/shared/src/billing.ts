@@ -28,7 +28,10 @@ export const BillingState = z.object({
   plan: Plan.nullable(),
   trialEnd: instant.nullable(),
   currentPeriodEnd: instant.nullable(),
+  /** Set to end rather than renew (a cancellation is scheduled, decision 0037). */
   cancelAtPeriodEnd: z.boolean(),
+  /** When a scheduled cancellation takes effect, if Stripe gave a date. */
+  cancelAt: instant.nullable(),
   /** Whether visitors can sign in through this site's QR codes right now. */
   qrActive: z.boolean(),
   /** Whether starting checkout includes the free trial (only a site's first subscription does). */

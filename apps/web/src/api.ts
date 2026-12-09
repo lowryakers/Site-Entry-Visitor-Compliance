@@ -158,6 +158,7 @@ export const api = {
   checkout: (request: CheckoutRequest) =>
     call<RedirectTo>('POST', '/api/billing/checkout', request),
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
+  billingCancel: () => call<RedirectTo>('POST', '/api/billing/portal/cancel', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),

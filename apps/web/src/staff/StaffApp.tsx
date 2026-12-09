@@ -1,7 +1,7 @@
 // The site's own app, loaded only after a staff member opens it, so none of it
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
@@ -45,6 +45,9 @@ export default function StaffApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
+  // Read billing again (the Billing page asks after Stripe's portal, and when
+  // the tab comes back): a failure keeps what is on screen.
+  const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
 
   useEffect(() => {
     api.me().then(
@@ -197,7 +200,7 @@ export default function StaffApp() {
             ) : billing === null ? (
               <p>{t(billingFailed ? 'entry.loadFailed' : 'common.loading')}</p>
             ) : billing.enabled ? (
-              <BillingPage billing={billing} canManage={isOwner} />
+              <BillingPage billing={billing} canManage={isOwner} onRefresh={refreshBilling} />
             ) : (
               <p className="text-ink-muted">{t('billing.off')}</p>
             )}

@@ -3,7 +3,13 @@
 import { BillingState, CheckoutRequest, RedirectTo } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { applyBillingEvent, billingState, portalUrl, startCheckout } from '../billing/billing.ts';
+import {
+  applyBillingEvent,
+  billingState,
+  cancelPortalUrl,
+  portalUrl,
+  startCheckout,
+} from '../billing/billing.ts';
 import { WebhookSignatureError, type BillingProvider } from '../billing/provider.ts';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
@@ -18,6 +24,7 @@ const forStaff = (state: BillingState): BillingState => ({
   trialEnd: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
+  cancelAt: null,
 });
 const notEnabled = () =>
   new HttpError(400, 'invalid_request', 'Billing is not switched on for this installation.');
@@ -59,6 +66,19 @@ export const billingRoutes =
         if (!provider) throw notEnabled();
         const url = await withTenant(db, userOf(request).orgId, (tx) =>
           portalUrl(tx, provider, publicUrl),
+        );
+        return { url };
+      },
+    );
+
+    // Straight to cancelling in Stripe's portal, and back to Billing afterwards.
+    app.post(
+      '/api/billing/portal/cancel',
+      { config: owners, schema: { response: { 200: RedirectTo } } },
+      async (request) => {
+        if (!provider) throw notEnabled();
+        const url = await withTenant(db, userOf(request).orgId, (tx) =>
+          cancelPortalUrl(tx, provider, publicUrl),
         );
         return { url };
       },

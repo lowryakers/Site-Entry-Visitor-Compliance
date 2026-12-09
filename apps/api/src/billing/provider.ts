@@ -12,7 +12,14 @@ export interface SubscriptionSnapshot {
   quantity: number;
   trialEnd: Date | null;
   currentPeriodEnd: Date | null;
+  /**
+   * Whether the subscription is set to end rather than renew: Stripe's
+   * cancel_at_period_end, or a cancel_at date (how a trial cancelled in the
+   * portal comes through, decision 0037).
+   */
   cancelAtPeriodEnd: boolean;
+  /** When Stripe will end the subscription, if a cancellation is scheduled. */
+  cancelAt: Date | null;
 }
 
 export interface BillingEvent {
@@ -33,11 +40,41 @@ export interface CheckoutInput {
   cancelUrl: string;
 }
 
+export interface PortalInput {
+  customerId: string;
+  returnUrl: string;
+  flow?: { type: 'cancel'; subscriptionId: string; returnUrl: string };
+}
+
+/** The portal session Stripe is asked for: kept apart so a test can read it. */
+export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.SessionCreateParams {
+  return {
+    customer: input.customerId,
+    return_url: input.returnUrl,
+    ...(input.flow
+      ? {
+          flow_data: {
+            type: 'subscription_cancel',
+            subscription_cancel: { subscription: input.flow.subscriptionId },
+            after_completion: {
+              type: 'redirect',
+              redirect: { return_url: input.flow.returnUrl },
+            },
+          },
+        }
+      : {}),
+  };
+}
+
 export interface BillingProvider {
   /** Returns the URL of a hosted checkout page. */
   createCheckout(input: CheckoutInput): Promise<string>;
-  /** Returns the URL of the hosted page where a customer manages card, plan and cancellation. */
-  createPortal(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /**
+   * Returns the URL of the hosted page where a customer manages card, plan and
+   * cancellation. With a cancel flow, the page opens straight on cancelling that
+   * subscription and sends the customer to the flow's return URL when done.
+   */
+  createPortal(input: PortalInput): Promise<string>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -93,10 +130,7 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
     },
 
     async createPortal(input) {
-      const session = await stripe.billingPortal.sessions.create({
-        customer: input.customerId,
-        return_url: input.returnUrl,
-      });
+      const session = await stripe.billingPortal.sessions.create(portalSessionParams(input));
       return session.url;
     },
 
@@ -124,7 +158,8 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
           quantity: item?.quantity ?? 1,
           trialEnd: toDate(sub.trial_end),
           currentPeriodEnd: toDate(item?.current_period_end),
-          cancelAtPeriodEnd: sub.cancel_at_period_end,
+          cancelAtPeriodEnd: sub.cancel_at_period_end || sub.cancel_at !== null,
+          cancelAt: toDate(sub.cancel_at),
         },
       };
     },
