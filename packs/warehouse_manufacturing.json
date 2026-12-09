@@ -2,6 +2,7 @@
   "id": "warehouse_manufacturing",
   "version": 1,
   "status": "reviewed",
+  "signUp": "offer",
   "name": {
     "en": "Warehouse, 3PL or manufacturing site",
     "es": "Almacén, operador logístico (3PL) o planta de manufactura"
@@ -19,8 +20,8 @@
         "es": "Reglas de seguridad del sitio"
       },
       "body": {
-        "en": "Forklifts, trucks and machinery operate on this site. To keep myself and others safe, while I am on site I will:\n\n1. Wear the protective equipment required where I am: at least a high-visibility vest and closed-toe shoes in operating areas, and safety glasses, hearing protection or a hard hat where signs or site staff say so.\n2. Stay in marked pedestrian walkways, and cross only at marked crossings.\n3. Give forklifts and other vehicles the right of way, make eye contact with the driver before crossing their path, and never walk under a raised load or between a vehicle and a rack or wall.\n4. Not use my phone while walking in operating areas.\n5. Stay with my host or in the areas I have been cleared to enter, and not operate or touch equipment, controls or product unless asked to.\n6. Not take photos or video without permission from site staff.\n7. Not bring alcohol, drugs or weapons onto the site, or come onto it impaired.\n8. If an alarm sounds or I am told to evacuate, leave by the nearest safe exit, go to the assembly point, and stay until I have been accounted for.\n9. Report any injury, near miss, spill or hazard to site staff straight away.",
-        "es": "En este sitio operan montacargas, camiones y maquinaria. Para cuidar mi seguridad y la de los demás, mientras esté en el sitio:\n\n1. Usaré el equipo de protección requerido donde me encuentre: como mínimo un chaleco de alta visibilidad y calzado cerrado en las áreas de operación, y lentes de seguridad, protección auditiva o casco donde las señales o el personal del sitio lo indiquen.\n2. Caminaré por los pasillos peatonales marcados y cruzaré solo por los cruces señalados.\n3. Daré el paso a los montacargas y otros vehículos, haré contacto visual con el operador antes de cruzar su camino, y nunca caminaré bajo una carga levantada ni entre un vehículo y un rack o una pared.\n4. No usaré el teléfono mientras camine en las áreas de operación.\n5. Permaneceré con mi anfitrión o en las áreas a las que tengo autorización para entrar, y no operaré ni tocaré equipo, controles ni producto a menos que me lo pidan.\n6. No tomaré fotos ni video sin permiso del personal del sitio.\n7. No traeré alcohol, drogas ni armas al sitio, ni entraré bajo sus efectos.\n8. Si suena una alarma o me piden evacuar, saldré por la salida segura más cercana, iré al punto de reunión y me quedaré hasta que me hayan contado.\n9. Reportaré de inmediato al personal del sitio cualquier lesión, casi accidente, derrame o peligro."
+        "en": "Forklifts, trucks and machinery operate on this site. To keep myself and others safe, while I am on site I will:\n\n1. Wear the protective equipment required where I am: at least a high-visibility vest and closed-toe shoes in operating areas, and safety glasses, hearing protection or a hard hat where signs or site staff say so.\n2. Stay in marked pedestrian walkways, and cross only at marked crossings.\n3. Give forklifts and other vehicles the right of way, make eye contact with the driver before crossing their path, and never walk under a raised load or between a vehicle and a rack or wall.\n4. Not use my phone while walking in operating areas.\n5. Stay with my host or in the areas I have been cleared to enter, and not operate or touch equipment, controls or product unless asked to.\n6. Not take photos or video without permission from site staff.\n7. Not bring alcohol, drugs or weapons onto the site, or come onto it impaired.\n8. Not smoke or vape except in the areas set aside for it.\n9. If an alarm sounds or I am told to evacuate, leave by the nearest safe exit, go to the assembly point, and stay until I have been accounted for.\n10. Report any injury, near miss, spill or hazard to site staff straight away.\n11. Tell my host or site staff before I leave, so my visit can be closed and I am not counted as still on site.",
+        "es": "En este sitio operan montacargas, camiones y maquinaria. Para cuidar mi seguridad y la de los demás, mientras esté en el sitio:\n\n1. Usaré el equipo de protección requerido donde me encuentre: como mínimo un chaleco de alta visibilidad y calzado cerrado en las áreas de operación, y lentes de seguridad, protección auditiva o casco donde las señales o el personal del sitio lo indiquen.\n2. Caminaré por los pasillos peatonales marcados y cruzaré solo por los cruces señalados.\n3. Daré el paso a los montacargas y otros vehículos, haré contacto visual con el operador antes de cruzar su camino, y nunca caminaré bajo una carga levantada ni entre un vehículo y un rack o una pared.\n4. No usaré el teléfono mientras camine en las áreas de operación.\n5. Permaneceré con mi anfitrión o en las áreas a las que tengo autorización para entrar, y no operaré ni tocaré equipo, controles ni producto a menos que me lo pidan.\n6. No tomaré fotos ni video sin permiso del personal del sitio.\n7. No traeré alcohol, drogas ni armas al sitio, ni entraré bajo sus efectos.\n8. No fumaré ni vapearé, excepto en las áreas destinadas para ello.\n9. Si suena una alarma o me piden evacuar, saldré por la salida segura más cercana, iré al punto de reunión y me quedaré hasta que me hayan contado.\n10. Reportaré de inmediato al personal del sitio cualquier lesión, casi accidente, derrame o peligro.\n11. Avisaré a mi anfitrión o al personal del sitio antes de irme, para que se cierre mi visita y no me cuenten como si siguiera en el sitio."
       },
       "essential": true
     },
@@ -45,21 +46,22 @@
         "es": "Reglas para conductores: patio y andén"
       },
       "body": {
-        "en": "While I am on site I will:\n\n1. Drive at walking speed in the yard (5 mph / 8 km/h or as posted), and follow the yard's signs and directions.\n2. At the dock, turn off the engine, set the brakes, and chock my wheels or let site staff engage the trailer restraint when asked.\n3. Not move my truck or trailer away from the dock until dock staff tell me it is released.\n4. Stay with my vehicle or in the driver area, and not go onto the warehouse floor, the dock or into the building unless site staff direct me to.\n5. Wear a high-visibility vest whenever I am outside my cab.\n6. Not ride on or operate the site's forklifts or dock equipment.\n7. Report any damage, spill, injury or near miss to site staff straight away.",
-        "es": "Mientras esté en el sitio:\n\n1. Manejaré a paso de peatón en el patio (8 km/h o lo que indiquen las señales), y seguiré las señales y las indicaciones del patio.\n2. En el andén, apagaré el motor, pondré los frenos y calzaré las ruedas, o dejaré que el personal del sitio active el sujetador de remolque cuando me lo pidan.\n3. No retiraré mi camión ni mi remolque del andén hasta que el personal del andén me indique que está liberado.\n4. Permaneceré con mi vehículo o en el área de conductores, y no entraré al piso del almacén, al andén ni al edificio a menos que el personal del sitio me lo indique.\n5. Usaré un chaleco de alta visibilidad siempre que esté fuera de mi cabina.\n6. No subiré a los montacargas ni al equipo del andén, ni los operaré.\n7. Reportaré de inmediato al personal del sitio cualquier daño, derrame, lesión o casi accidente."
+        "en": "While I am on site I will:\n\n1. Drive at walking speed in the yard (5 mph / 8 km/h or as posted), and follow the yard's signs and directions.\n2. At the dock, turn off the engine, set the brakes, and chock my wheels or let site staff engage the trailer restraint when asked.\n3. Not move my truck or trailer away from the dock until dock staff tell me it is released.\n4. Stay with my vehicle or in the driver area, and not go onto the warehouse floor, the dock or into the building unless site staff direct me to.\n5. Wear a high-visibility vest whenever I am outside my cab.\n6. Not ride on or operate the site's forklifts or dock equipment.\n7. Not smoke or vape except in the areas set aside for it.\n8. Report any damage, spill, injury or near miss to site staff straight away.\n9. Tell site staff before I leave, so my visit can be closed.",
+        "es": "Mientras esté en el sitio:\n\n1. Manejaré a paso de peatón en el patio (8 km/h (5 mph) o lo que indiquen las señales), y seguiré las señales y las indicaciones del patio.\n2. En el andén, apagaré el motor, pondré los frenos y calzaré las ruedas, o dejaré que el personal del sitio active el sujetador de remolque cuando me lo pidan.\n3. No retiraré mi camión ni mi remolque del andén hasta que el personal del andén me indique que está liberado.\n4. Permaneceré con mi vehículo o en el área de conductores, y no entraré al piso del almacén, al andén ni al edificio a menos que el personal del sitio me lo indique.\n5. Usaré un chaleco de alta visibilidad siempre que esté fuera de mi cabina.\n6. No subiré a los montacargas ni al equipo del andén, ni los operaré.\n7. No fumaré ni vapearé, excepto en las áreas destinadas para ello.\n8. Reportaré de inmediato al personal del sitio cualquier daño, derrame, lesión o casi accidente.\n9. Avisaré al personal del sitio antes de irme, para que se cierre mi visita."
       },
       "essential": true
     },
     {
       "key": "confidentiality",
       "requireSignature": true,
+      "reuse": "until_changed",
       "title": {
         "en": "Confidentiality",
         "es": "Confidencialidad"
       },
       "body": {
-        "en": "During my visit I may see or hear information that is not public, such as customers, orders, inventory, processes, equipment, prices or plans. I will keep it confidential, not record or share it, and use it only for the purpose of my visit. This continues after my visit ends.",
-        "es": "Durante mi visita puedo ver u oír información que no es pública, como clientes, pedidos, inventario, procesos, equipo, precios o planes. La mantendré confidencial, no la grabaré ni la compartiré, y la usaré solo para el propósito de mi visita. Esto continúa después de terminar mi visita."
+        "en": "I may see or learn things on site that the site keeps confidential, including customers, orders, inventory, processes, equipment, suppliers, prices, plans and documents.\n\nI will not photograph, record or copy any of it, and I will not share it with anyone or use it for any purpose other than my visit, without the site's written permission. This continues after my visit ends.",
+        "es": "Puedo ver o conocer en el sitio información que el sitio mantiene confidencial, como clientes, pedidos, inventario, procesos, equipo, proveedores, precios, planes y documentos.\n\nNo la fotografiaré, grabaré ni copiaré, y no la compartiré con nadie ni la usaré para ningún otro propósito que no sea mi visita, sin el permiso por escrito del sitio. Esto continúa después de terminar mi visita."
       },
       "essential": false
     }
@@ -67,7 +69,10 @@
   "visitorTypes": [
     {
       "key": "visitor",
-      "name": { "en": "Visitor", "es": "Visitante" },
+      "name": {
+        "en": "Visitor",
+        "es": "Visitante"
+      },
       "questions": [
         {
           "key": "operating_areas",
@@ -83,7 +88,10 @@
     },
     {
       "key": "contractor",
-      "name": { "en": "Contractor", "es": "Contratista" },
+      "name": {
+        "en": "Contractor",
+        "es": "Contratista"
+      },
       "questions": [
         {
           "key": "work_area",
@@ -111,7 +119,10 @@
     },
     {
       "key": "driver",
-      "name": { "en": "Driver", "es": "Conductor" },
+      "name": {
+        "en": "Driver",
+        "es": "Conductor"
+      },
       "questions": [
         {
           "key": "purpose",
@@ -121,9 +132,27 @@
             "es": "¿Viene a recoger o a entregar?"
           },
           "options": [
-            { "value": "pickup", "label": { "en": "Picking up", "es": "Recoger" } },
-            { "value": "delivery", "label": { "en": "Delivering", "es": "Entregar" } },
-            { "value": "both", "label": { "en": "Both", "es": "Ambos" } }
+            {
+              "value": "pickup",
+              "label": {
+                "en": "Picking up",
+                "es": "Recoger"
+              }
+            },
+            {
+              "value": "delivery",
+              "label": {
+                "en": "Delivering",
+                "es": "Entregar"
+              }
+            },
+            {
+              "value": "both",
+              "label": {
+                "en": "Both",
+                "es": "Ambos"
+              }
+            }
           ],
           "essential": true
         },
@@ -141,7 +170,10 @@
         {
           "key": "trailer",
           "type": "text",
-          "label": { "en": "Trailer number", "es": "Número de remolque" },
+          "label": {
+            "en": "Trailer number",
+            "es": "Número de remolque"
+          },
           "required": false,
           "maxLength": 40,
           "essential": false
