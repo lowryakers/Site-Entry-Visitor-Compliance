@@ -3,7 +3,7 @@
 // root domain (entrisa.com) and the app's own (app.entrisa.com). Links to
 // sign up or sign in always point at the app's address, PUBLIC_URL.
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
-import { LEGAL_DOCUMENTS } from '@app/shared/legal';
+import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
 
@@ -41,8 +41,11 @@ export const siteRoutes =
       );
     }
 
-    // For search engines: everything may be read, and the sitemap says what there is.
-    const robots = `User-agent: *\nAllow: /\nSitemap: ${appUrl}/sitemap.xml\n`;
+    // For search engines: everything may be read, and the sitemap says what
+    // there is. Both name the public website (entrisa.com), never the app's
+    // address, so search engines index the site people should find (decision 0034).
+    const website = COMPANY.website.replace(/\/+$/, '');
+    const robots = `User-agent: *\nAllow: /\nSitemap: ${website}/sitemap.xml\n`;
     app.get('/robots.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
         .headers({ 'cache-control': 'public, max-age=3600' })
@@ -51,7 +54,7 @@ export const siteRoutes =
     );
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SITEMAP_PATHS.map((path) => `  <url><loc>${appUrl}${path}</loc></url>`).join('\n')}
+${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
     app.get('/sitemap.xml', { config: { access: 'public', file: true } }, async (_request, reply) =>

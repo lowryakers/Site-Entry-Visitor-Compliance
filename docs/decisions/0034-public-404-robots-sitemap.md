@@ -14,11 +14,10 @@ links home. Before this, the web app's shell answered every such address with a
   public routes, listed in the routes invariant.
 - **No new script.** The 404 page loads only `/site/menu-v1.js`, like every
   public page (0020, 0030). The Stripe-reviewed pages are unchanged.
-- **Addresses in the sitemap** use `PUBLIC_URL`, as the brief asked. The public
-  pages are also served at the root domain. If search engines should index
-  `entrisa.com` rather than the app's address, the sitemap and robots should
-  use `COMPANY.website` instead. That is a one-line change, and the owner's
-  call.
+- **Addresses in the sitemap and robots.txt** use the public website's
+  address, `COMPANY.website` (`https://entrisa.com`), not `PUBLIC_URL` (the
+  app's address). Decided: search engines index the public website. The pages
+  are also served at the app's address, but that is not the one listed.
 
 **In the staff app:** an address no staff route knows shows "Page not found"
 with a link to On site, instead of a blank screen. A visit that is not on this
