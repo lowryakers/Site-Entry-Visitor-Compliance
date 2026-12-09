@@ -4,7 +4,8 @@
 // sign up or sign in always point at the app's address, PUBLIC_URL.
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { LEGAL_DOCUMENTS } from '@app/shared/legal';
-import { homePage, legalPage } from '../site/pages.ts';
+import { homePage } from '../site/home.ts';
+import { legalPage } from '../site/pages.ts';
 
 export const siteRoutes =
   (publicUrl: string): FastifyPluginCallbackZod =>

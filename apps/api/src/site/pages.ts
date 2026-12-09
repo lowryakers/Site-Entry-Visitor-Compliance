@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
-import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { Marked } from 'marked';
 
 const LEGAL_DIR = fileURLToPath(new URL('../../../../legal/', import.meta.url));
@@ -45,57 +44,75 @@ const TITLES: Record<LegalDocument, string> = {
   dpa: 'Data Processing Addendum',
 };
 
-const STYLE = `
+// Shared by every public page: colours, type (Fraunces for headings,
+// self-hosted from /brand/fonts; the system sans for text), the sticky header,
+// the dark footer band and the legal documents. The front page adds its own
+// rules (home.ts), so nothing here is written for one section of it.
+const BASE_STYLE = `
+@font-face{font-family:Fraunces;src:url('/brand/fonts/fraunces-display-normal.woff2') format('woff2');font-weight:300 800;font-style:normal;font-display:swap}
+@font-face{font-family:Fraunces;src:url('/brand/fonts/fraunces-display-italic.woff2') format('woff2');font-weight:300 800;font-style:italic;font-display:swap}
+:root{--teal:#036E7E;--teal-700:#02586A;--teal-900:#06323C;--ink:#0B1F2A;--ink-2:#13303D;--mint:#5FCFBC;--mint-100:#DDF5F0;--paper:#F4F1EA;--paper-2:#ECE7DC;--text:#0B1F2A;--muted:#44565F;--line:#DAD5C8;--amber:#F3B63F;--serif:Fraunces,Georgia,'Times New Roman',serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;--shadow:0 1px 2px rgba(11,31,42,.06),0 12px 32px -8px rgba(11,31,42,.22)}
 *{box-sizing:border-box}
-body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a;background:#fff;line-height:1.55;font-size:17px}
-a{color:#0f766e}
-.wrap{max-width:60rem;margin:0 auto;padding:0 1.25rem}
-header.top{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 0}
-.brand{font-weight:700;font-size:1.25rem;color:#0f172a;text-decoration:none}
-.brand{display:inline-block;vertical-align:middle}
+html{scroll-padding-top:84px}
+body{margin:0;font-family:var(--sans);color:var(--text);background:var(--paper);line-height:1.55;font-size:17px;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-700)}
+img,svg{max-width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
+header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
+.brand{display:inline-flex;flex:none}
 .brand img{display:block;height:34px;width:auto}
-@media(min-width:768px){.brand img{height:40px}}
-nav.top a{font-weight:600}
-nav.top a.cta{color:#fff}
-.hero{padding:2.5rem 0 1.5rem}
-h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.2em 0}
-h2{font-size:1.5rem;margin:2rem 0 .5rem}
-h3{font-size:1.15rem;margin:1.25rem 0 .25rem}
-.lead{font-size:1.2rem;color:#334155;max-width:42rem}
-.cta{display:inline-flex;align-items:center;min-height:3rem;padding:0 1.4rem;border-radius:.75rem;background:#0f766e;color:#fff;font-weight:700;text-decoration:none}
-.cta.secondary{background:#fff;color:#0f172a;border:1px solid #cbd5e1}
-.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.25rem 0}
-.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
-.card{border:1px solid #e2e8f0;border-radius:.75rem;padding:1.25rem;background:#f8fafc}
-.price{font-size:2.25rem;font-weight:700}
-.muted{color:#475569}
-.tag{font-size:.95rem;margin-left:.5rem}
-nav.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
-.cta.small{min-height:2.75rem;padding:0 1rem}
-ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));counter-reset:step}
-ol.steps li{counter-increment:step;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.25rem}
-ol.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:999px;background:#0f766e;color:#fff;font-weight:700;margin-bottom:.5rem}
-ol.steps h3{margin-top:0}
-.card.recommended{border:2px solid #0f766e;background:#fff}
-.badge{font-size:.9rem;font-weight:700;color:#0f766e;margin:0}
-details.faq{border-bottom:1px solid #e2e8f0}
-details.faq summary{cursor:pointer;font-weight:600;min-height:3rem;display:flex;align-items:center;gap:.6rem;list-style:none}
-details.faq summary::-webkit-details-marker{display:none}
-details.faq summary::before{content:'+';color:#0f766e;font-weight:700;width:1rem}
-details.faq[open] summary::before{content:'−'}
-details.faq p{margin:0 0 1rem}
-ul.checks{padding-left:1.2rem}
-main.doc{max-width:46rem}
-main.doc h1{font-size:2rem}
-.draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:.5rem;padding:.75rem 1rem}
-table{border-collapse:collapse;width:100%;font-size:.95rem}
-th,td{border:1px solid #e2e8f0;padding:.5rem;text-align:left;vertical-align:top}
-footer.bottom{margin-top:3rem;padding:2rem 0;border-top:1px solid #e2e8f0;color:#475569;font-size:.95rem}
-footer.bottom a{margin-right:1rem}
-@media print{header.top nav,footer.bottom nav{display:none}}
+nav.top{display:flex;align-items:center;gap:6px}
+nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+nav.top a:hover{background:rgba(11,31,42,.06)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
+.cta:hover{background:var(--teal-700)}
+nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
+nav.top a.cta:hover{background:var(--teal-700)}
+main.doc{max-width:calc(46rem + 64px);margin:0 auto;padding:48px 32px 96px}
+main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--serif);letter-spacing:-.015em;margin:0 0 24px}
+main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
+main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
+.draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:.75rem 1rem;color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.foot{background:var(--ink)}
+.footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0}
+.footlogo img{display:block;height:34px;width:auto}
+footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
+footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
+footer.bottom a{color:#fff;text-underline-offset:3px}
+footer.bottom nav{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:flex-end}
+footer.bottom nav a{text-decoration:none;font-weight:600;color:#E6EEF1;min-height:24px}
+footer.bottom nav a:hover{text-decoration:underline}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .wrap{padding:0 20px}
+  header.top .wrap{min-height:64px;column-gap:8px}
+  .brand img{height:28px}
+  nav.top{gap:2px;margin-left:auto}
+  nav.top .hide-sm{display:none}
+  nav.top a{padding:10px 8px;font-size:14.5px}
+  nav.top a.cta{padding:0 14px;margin-left:2px}
+  main.doc{padding:32px 20px 72px}
+  .footlogo{padding:48px 20px 0}
+  footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
+  footer.bottom nav{justify-content:flex-start}
+}
+@media (max-width:380px){nav.top a.cta{display:none}}
+@media print{header.top{position:static}header.top nav,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
-export function layout(title: string, description: string, appUrl: string, body: string): string {
+/** One public page: the shared head, header and footer around a body. The
+ * front page passes its own extra rules as `style`. */
+export function layout(
+  title: string,
+  description: string,
+  appUrl: string,
+  body: string,
+  style = '',
+): string {
   const app = escapeHtml(appUrl);
   return `<!doctype html>
 <html lang="en">
@@ -109,19 +126,22 @@ export function layout(title: string, description: string, appUrl: string, body:
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
-<style>${STYLE}</style>
+<link rel="preload" href="/brand/fonts/fraunces-display-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>${BASE_STYLE}${style}</style>
 </head>
 <body>
-<div class="wrap">
 <header class="top">
-  <p style="margin:0"><a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="172" height="40"></a><span class="tag muted">the way in, done right.</span></p>
-  <nav class="top" aria-label="Main">
-    <a href="/#pricing">Pricing</a>
-    <a href="${app}/login">Sign in</a>
-    <a class="cta small" href="${app}/signup">Start free trial</a>
-  </nav>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34"></a>
+    <nav class="top" aria-label="Main">
+      <a class="hide-sm" href="/#pricing">Pricing</a>
+      <a href="${app}/login">Sign in</a>
+      <a class="cta" href="${app}/signup">Start free trial</a>
+    </nav>
+  </div>
 </header>
 ${body}
+<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -131,120 +151,9 @@ ${body}
     <a href="/#refunds">Refund &amp; Cancellation</a>
     <a href="/dpa">Data Processing Addendum</a>
   </nav>
-</footer>
-</div>
+</footer></div>
 </body>
 </html>`;
-}
-
-// The yearly plan against twelve monthly payments: what it saves, and what it
-// comes to a month. Worked out from the prices, never typed in.
-const YEARLY_SAVING = PRICES.monthly * 12 - PRICES.yearly;
-const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
-
-export function homePage(appUrl: string): string {
-  const app = escapeHtml(appUrl);
-  const signup = `${app}/signup`;
-  const body = `<main>
-<section class="hero">
-  <p class="muted">Visitor &amp; contractor compliance for food plants, warehouses and manufacturers</p>
-  <h1>Visitor and contractor sign-in for plants and warehouses</h1>
-  <p class="lead">Visitors scan a QR code and, on their own phone, answer your screening questions, sign your site rules and hand over their certificate of insurance. You get an audit-ready record in English and Spanish, with nothing to install.</p>
-  <div class="actions">
-    <a class="cta" href="${signup}">Start free trial</a>
-    <a class="cta secondary" href="#pricing">See pricing</a>
-  </div>
-  <p class="muted">${String(TRIAL_DAYS)}-day free trial · card required, not charged until the trial ends · cancel any time</p>
-</section>
-
-<section aria-labelledby="who">
-  <h2 id="who">Who it's for</h2>
-  <div class="grid">
-    <div class="card"><h3>Food, beverage and supplement plants</h3><p>Illness screening that stops entry, food-safety rules signed in the visitor's language, and the records an SQF or FDA (21 CFR 111/117) auditor asks for.</p></div>
-    <div class="card"><h3>Warehouses and 3PL</h3><p>Drivers, carriers and contractors signed in at the dock or the gate, site safety rules acknowledged, and a live list of who is on site.</p></div>
-    <div class="card"><h3>Manufacturing</h3><p>Contractor rules, lockout/tagout and hot-work reminders, and current insurance on file before anyone starts work.</p></div>
-  </div>
-</section>
-
-<section aria-labelledby="what">
-  <h2 id="what">How it works</h2>
-  <ol class="steps">
-    <li><h3>Scan</h3><p>Visitors scan the QR code at your gate or dock, or use a tablet at the door.</p></li>
-    <li><h3>Sign</h3><p>Screening questions, your rules signed in English or Spanish, certificate of insurance.</p></li>
-    <li><h3>Know who's on site</h3><p>Live list, evacuation roll call that works without signal, audit packet in one tap.</p></li>
-  </ol>
-  <h3>In detail</h3>
-  <ul class="checks">
-    <li><strong>QR sign-in on the visitor's own phone,</strong> or a tablet at the door. English and Spanish.</li>
-    <li><strong>Screening questions</strong> that can stop entry, with your own message.</li>
-    <li><strong>Agreements signed</strong> with a drawn or typed signature, and the exact wording kept.</li>
-    <li><strong>Certificates of insurance</strong> collected, reused while current, and flagged when they expire.</li>
-    <li><strong>Host alerts</strong> by email when someone arrives for you.</li>
-    <li><strong>Who is on site now,</strong> and an evacuation roll call that works without signal.</li>
-    <li><strong>Audit packet</strong> (PDF) and spreadsheet of every visit, in one tap.</li>
-  </ul>
-</section>
-
-<section aria-labelledby="pricing">
-  <h2 id="pricing">Pricing</h2>
-  <div class="grid">
-    <div class="card">
-      <p class="price">$${String(PRICES.monthly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per month</span></p>
-      <p>Everything included. Billed monthly.</p>
-    </div>
-    <div class="card recommended">
-      <p class="badge">Save $${String(YEARLY_SAVING)} a year (two months free)</p>
-      <p class="price">$${String(PRICES.yearly)}<span class="muted" style="font-size:1rem;font-weight:400"> per location per year</span></p>
-      <p class="muted">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
-      <p>Everything included. Two months free.</p>
-    </div>
-  </div>
-  <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
-  <div class="actions"><a class="cta" href="${signup}">Start free trial</a></div>
-</section>
-
-<section aria-labelledby="faq">
-  <h2 id="faq">Questions before you start</h2>
-  <details class="faq"><summary>Do I need a card for the trial?</summary><p>Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.</p></details>
-  <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
-  <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</p></details>
-  <details class="faq"><summary>Can I get a refund?</summary><p>Cancel within 14 days after your first paid charge and we refund it in full on request. See <a href="#refunds">Refund &amp; Cancellation</a>.</p></details>
-  <details class="faq"><summary>What happens to my records if I cancel?</summary><p>You can sign in and download them for 30 days after your subscription ends; then they are deleted.</p></details>
-  <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.</p></details>
-</section>
-
-<section aria-labelledby="refunds">
-  <h2 id="refunds">Refund &amp; Cancellation</h2>
-  <ul>
-    <li><strong>Cancel any time</strong> from the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</li>
-    <li><strong>Paid subscriptions</strong> stay active until the end of the period already paid for, then stop renewing.</li>
-    <li><strong>Refunds:</strong> cancel within 14 days after your first paid charge and we refund it in full on request. After that, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
-    <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
-  </ul>
-  <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
-</section>
-
-<section aria-labelledby="data">
-  <h2 id="data">Your data</h2>
-  <ul>
-    <li><strong>Visit records and signed agreements</strong> are kept for the period each site chooses, from 1 to 7 years (2 years unless the site changes it). Every night, records older than that are deleted.</li>
-    <li><strong>When a customer cancels,</strong> the site's staff can sign in and export its records for 30 days after the subscription ends. Then all of the site's data is deleted.</li>
-    <li><strong>ID photos:</strong> ${COMPANY.product} does not collect them.</li>
-    <li>The details are in the <a href="/privacy">Privacy Policy</a> and the <a href="/dpa">Data Processing Addendum</a>.</li>
-  </ul>
-</section>
-
-<section aria-labelledby="contact">
-  <h2 id="contact">Questions?</h2>
-  <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. We reply within two business days.</p>
-</section>
-</main>`;
-  return layout(
-    `${COMPANY.product}: visitor and contractor sign-in for plants and warehouses`,
-    `QR sign-in for visitors, contractors and drivers, with screening, signed site rules and certificates of insurance. $${String(PRICES.monthly)} per location per month, ${String(TRIAL_DAYS)}-day free trial.`,
-    appUrl,
-    body,
-  );
 }
 
 export function legalPage(doc: LegalDocument, appUrl: string): string {
