@@ -11,7 +11,14 @@ import { failureReason } from './SetupPage.tsx';
 const SELECT =
   'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
-export function TeamSection({ myRole }: { myRole: Role }) {
+export function TeamSection({
+  myRole,
+  onLoaded,
+}: {
+  myRole: Role;
+  /** Called once the team has loaded (or failed to), so the page knows its height. */
+  onLoaded?: () => void;
+}) {
   const { t, language } = useStaffI18n();
   const [team, setTeam] = useState<TeamMember[] | null>(null);
   const [name, setName] = useState('');
@@ -22,10 +29,17 @@ export function TeamSection({ myRole }: { myRole: Role }) {
   const roles: Role[] = myRole === 'owner' ? ['owner', 'admin', 'staff'] : ['admin', 'staff'];
 
   useEffect(() => {
-    api.team().then(setTeam, () => {
-      setStatus({ tone: 'warning', text: t('entry.loadFailed') });
-    });
-  }, [t]);
+    api.team().then(
+      (members) => {
+        setTeam(members);
+        onLoaded?.();
+      },
+      () => {
+        setStatus({ tone: 'warning', text: t('entry.loadFailed') });
+        onLoaded?.();
+      },
+    );
+  }, [t, onLoaded]);
 
   const run = async (work: () => Promise<TeamMember[]>, done?: string) => {
     setBusy(true);

@@ -1,12 +1,13 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
 import type { Role, SiteContent } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
+import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { TeamSection } from './TeamSection.tsx';
@@ -38,6 +39,17 @@ export function SetupPage({
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   const { content, setContent, failed } = useSiteContent();
+  // The cards below the content load on their own; the page is its full
+  // height only when all are in.
+  const [lookIn, setLookIn] = useState(false);
+  const [teamIn, setTeamIn] = useState(false);
+  const lookLoaded = useCallback(() => {
+    setLookIn(true);
+  }, []);
+  const teamLoaded = useCallback(() => {
+    setTeamIn(true);
+  }, []);
+  useScrollRestore(content !== null && lookIn && teamIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -94,7 +106,7 @@ export function SetupPage({
             <h2 id="look-title" className="text-xl">
               {t('setup.look')}
             </h2>
-            <BrandingSection organizationName={organizationName} />
+            <BrandingSection organizationName={organizationName} onLoaded={lookLoaded} />
           </Card>
 
           <Card id="types" labelledBy="types-title">
@@ -192,7 +204,7 @@ export function SetupPage({
           </Card>
 
           <div id="team" className={CARD}>
-            <TeamSection myRole={myRole} />
+            <TeamSection myRole={myRole} onLoaded={teamLoaded} />
           </div>
 
           <div id="hosts" className={CARD}>

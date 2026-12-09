@@ -97,9 +97,20 @@ export function LogoControl({
 }
 
 /** Setup's "your site look": the logo, then the site's color and welcome line. */
-export function BrandingSection({ organizationName }: { organizationName: string }) {
+export function BrandingSection({
+  organizationName,
+  onLoaded,
+}: {
+  organizationName: string;
+  /** Called once the look has loaded (or failed to), so the page knows its height. */
+  onLoaded?: () => void;
+}) {
   const { t } = useStaffI18n();
   const [branding, setBranding] = useBranding();
+  const loaded = branding !== null;
+  useEffect(() => {
+    if (loaded) onLoaded?.();
+  }, [loaded, onLoaded]);
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-base font-semibold">{t('branding.title')}</h3>

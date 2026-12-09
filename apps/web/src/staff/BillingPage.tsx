@@ -41,6 +41,8 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
   return (
     <>
       <PageTitle title={t('billing.title')} />
+      {/* Admins read billing (decision 0026); what they cannot do comes first. */}
+      {!canManage && <Notice>{t('billing.ownerOnly')}</Notice>}
       {justStarted && needsPlan && <Notice>{t('billing.started')}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
 
@@ -81,56 +83,51 @@ export function BillingPage({ billing, canManage }: { billing: BillingState; can
         </section>
       )}
 
-      {needsPlan &&
-        (canManage ? (
-          <section className="flex flex-col gap-3">
-            <p>
-              {billing.trialAvailable
-                ? t('billing.trialHint', { days: TRIAL_DAYS })
-                : t('billing.noTrialHint')}
-            </p>
-            <p className="text-ink-muted">{t('billing.included')}</p>
-            {/* Same height, buttons on one line, at every width. */}
-            <div className="grid items-stretch gap-4 sm:grid-cols-2">
-              {(['monthly', 'yearly'] as const).map((plan) => (
-                <div key={plan} className={`${CARD} h-full`}>
-                  <p className="text-lg font-semibold">
-                    {t(`billing.${plan}`, { price: PRICES[plan] })}
+      {needsPlan && canManage && (
+        <section className="flex flex-col gap-3">
+          <p>
+            {billing.trialAvailable
+              ? t('billing.trialHint', { days: TRIAL_DAYS })
+              : t('billing.noTrialHint')}
+          </p>
+          <p className="text-ink-muted">{t('billing.included')}</p>
+          {/* Same height, buttons on one line, at every width. */}
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
+            {(['monthly', 'yearly'] as const).map((plan) => (
+              <div key={plan} className={`${CARD} h-full`}>
+                <p className="text-lg font-semibold">
+                  {t(`billing.${plan}`, { price: PRICES[plan] })}
+                </p>
+                {plan === 'yearly' && (
+                  <p>
+                    <Badge>{t('billing.twoMonthsFree')}</Badge>
                   </p>
-                  {plan === 'yearly' && (
-                    <p>
-                      <Badge>{t('billing.twoMonthsFree')}</Badge>
-                    </p>
-                  )}
-                  <div className="mt-auto pt-2">
-                    <Button
-                      variant={plan === 'monthly' ? 'primary' : 'secondary'}
-                      disabled={busy}
-                      onClick={() =>
-                        void go(() => api.checkout({ plan }), 'billing.checkoutFailed')
-                      }
-                    >
-                      {billing.trialAvailable
-                        ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
-                            price: PRICES[plan],
-                          })
-                        : t(
-                            plan === 'monthly'
-                              ? 'billing.subscribeMonthly'
-                              : 'billing.subscribeYearly',
-                          )}
-                    </Button>
-                  </div>
+                )}
+                <div className="mt-auto pt-2">
+                  <Button
+                    variant={plan === 'monthly' ? 'primary' : 'secondary'}
+                    disabled={busy}
+                    onClick={() => void go(() => api.checkout({ plan }), 'billing.checkoutFailed')}
+                  >
+                    {billing.trialAvailable
+                      ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {
+                          price: PRICES[plan],
+                        })
+                      : t(
+                          plan === 'monthly'
+                            ? 'billing.subscribeMonthly'
+                            : 'billing.subscribeYearly',
+                        )}
+                  </Button>
                 </div>
-              ))}
-            </div>
-            {billing.trialAvailable && (
-              <p className="text-sm text-ink-muted">{t('billing.cardOnStripe')}</p>
-            )}
-          </section>
-        ) : (
-          <Notice>{t('billing.ownerOnly')}</Notice>
-        ))}
+              </div>
+            ))}
+          </div>
+          {billing.trialAvailable && (
+            <p className="text-sm text-ink-muted">{t('billing.cardOnStripe')}</p>
+          )}
+        </section>
+      )}
 
       {hasSubscription && canManage && (
         <Button

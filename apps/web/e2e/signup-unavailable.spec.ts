@@ -62,3 +62,38 @@ test('one industry offered is chosen for them and shown, not asked', async ({ pa
   await expect.poll(() => sentPackId).toBe('starter');
   await screenIsSound(page);
 });
+
+test('the unavailable notice keeps the industry question’s space, so the form does not shift', async ({
+  page,
+}) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/packs', async (route) => {
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/signup');
+  // The gap between the time zone and the name field is the industry block.
+  const gap = () =>
+    page.evaluate(
+      ({ zone, name }) => {
+        const below = (label: string) => {
+          const el = [...document.querySelectorAll('label')].find((l) => l.textContent === label);
+          const field = el && document.getElementById(el.htmlFor);
+          if (!field) throw new Error(`no field ${label}`);
+          return field.getBoundingClientRect();
+        };
+        return Math.round(below(name).top - below(zone).bottom);
+      },
+      { zone: m['signup.timezone'], name: m['signup.name'] },
+    );
+  await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+  const loading = await gap();
+  release();
+  await expect(page.getByText(m['signup.unavailable.before'])).toBeVisible();
+  expect(Math.abs((await gap()) - loading)).toBeLessThanOrEqual(2);
+});

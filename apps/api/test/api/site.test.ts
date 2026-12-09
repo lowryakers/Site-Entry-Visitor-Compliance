@@ -254,3 +254,24 @@ describe('addresses', () => {
     expect(res.json()).toEqual({ status: 'ok', database: 'ok' });
   });
 });
+
+describe('for search engines', () => {
+  it('answers /robots.txt as plain text that allows everything and names the sitemap', async () => {
+    const res = await get('/robots.txt');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.body).toBe('User-agent: *\nAllow: /\nSitemap: https://entrisa.com/sitemap.xml\n');
+  });
+
+  it('lists the front page and every legal document in /sitemap.xml, and every one is a page', async () => {
+    const res = await get('/sitemap.xml');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/xml');
+    const locs = [...res.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? '');
+    expect(locs).toEqual([
+      'https://entrisa.com/',
+      ...LEGAL_DOCUMENTS.map((doc) => `https://entrisa.com/${doc}`),
+    ]);
+    for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
+  });
+});

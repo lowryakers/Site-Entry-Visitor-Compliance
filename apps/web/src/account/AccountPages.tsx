@@ -5,12 +5,13 @@ import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
 import { TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Button, ChoiceGroup, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { Button, ChoiceGroup, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { useScrollRestore } from '../ui/useScrollRestore.ts';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -69,6 +70,47 @@ function CheckEmail({
   );
 }
 
+/** The site's time zone: a list, so it is always one the server knows. */
+function TimeZoneField({
+  label,
+  zones,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  zones: string[];
+  value: string;
+  onChange: (value: string) => void;
+  error: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+      >
+        {zones.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone.replaceAll('_', ' ')}
+          </option>
+        ))}
+      </select>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
 /** How long "Send the link again" waits before it can be pressed again. */
 const RESEND_WAIT_MS = 30_000;
 
@@ -83,22 +125,35 @@ function useSubmitError() {
   return { error, setError, fail };
 }
 
+/** The browser's own time zone, and every zone it knows, for the time zone list. */
+function timeZones(): { current: string; all: string[] } {
+  const current = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const known = Intl.supportedValuesOf('timeZone');
+  // Some browsers report a zone ("UTC") that is not in their own list.
+  return { current, all: known.includes(current) ? known : [current, ...known] };
+}
+
 export function SignUpPage() {
   const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
   // Nothing to offer (none configured, or the list would not load): sign-up
   // says so plainly instead of asking a required question with no answers.
   const [packsFailed, setPacksFailed] = useState(false);
-  const [form, setForm] = useState({
+  const [zones] = useState(timeZones);
+  const blankForm = () => ({
     organizationName: '',
     // Pre-filled: most sites have one location, and it can be renamed later.
     locationName: t('signup.defaultLocation'),
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    packId: '',
-    setup: '',
+    timezone: zones.current,
+    // One industry offered is the answer, also after "Start again".
+    packId: packs?.length === 1 ? (packs[0]?.id ?? '') : '',
+    setup: packs?.length === 1 ? (packs[0]?.hasLean ? 'lean' : 'full') : '',
     name: '',
     email: '',
   });
+  const [form, setForm] = useState(blankForm);
+  // The server's word on the time zone, shown on the field itself.
+  const [timezoneRefused, setTimezoneRefused] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -109,6 +164,9 @@ export function SignUpPage() {
   const [phone, setPhone] = useState('');
   const [smsConsent, setSmsConsent] = useState(false);
   const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
+
+  // A reload puts the person back where they were, once the industries are in.
+  useScrollRestore(packs !== null || packsFailed);
 
   useEffect(() => {
     api.packs().then(
@@ -143,7 +201,8 @@ export function SignUpPage() {
   const errors = {
     organizationName: required(form.organizationName),
     locationName: required(form.locationName),
-    timezone: required(form.timezone),
+    timezone:
+      required(form.timezone) ?? (timezoneRefused ? t('signup.timezoneUnknown') : undefined),
     packId: required(form.packId),
     setup: required(form.setup),
     name: required(form.name),
@@ -179,7 +238,12 @@ export function SignUpPage() {
       });
       setSentTo(form.email.trim());
     } catch (err) {
-      fail(err);
+      // A zone this server does not know is the field's problem, said on the field.
+      if (err instanceof ApiError && err.status === 400 && /time zone/i.test(err.message)) {
+        setTimezoneRefused(true);
+      } else {
+        fail(err);
+      }
     } finally {
       setBusy(false);
     }
@@ -191,7 +255,15 @@ export function SignUpPage() {
         email={sentTo}
         after="signup"
         onStartAgain={() => {
+          // Starting again is a clean form, not the last one sent.
+          setForm(blankForm());
+          setPhone('');
+          setSmsConsent(false);
+          setShowErrors(false);
+          setTimezoneRefused(false);
+          setError(null);
           setSentTo(null);
+          window.scrollTo(0, 0);
         }}
       />
     );
@@ -262,13 +334,33 @@ export function SignUpPage() {
           maxLength={200}
           error={errors.locationName}
         />
-        <TextField
+        <TimeZoneField
           label={t('signup.timezone')}
+          zones={zones.all}
           value={form.timezone}
-          onChange={set('timezone')}
-          maxLength={64}
+          onChange={(timezone) => {
+            setTimezoneRefused(false);
+            setForm({ ...form, timezone });
+          }}
           error={errors.timezone}
         />
+        {(packs === null || unavailable) && (
+          // Holds the industry question's place while it loads, so the form
+          // does not grow under the person (or under a reload's scroll
+          // position). When nothing is offered it stays, empty and unseen, so
+          // the notice does not move the form either.
+          <div
+            aria-busy={unavailable ? undefined : true}
+            aria-hidden={unavailable ? true : undefined}
+            className={`flex flex-col gap-2 ${unavailable ? 'invisible' : ''}`}
+          >
+            <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
+            <div className="flex flex-col gap-2" aria-hidden="true">
+              <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+              <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
+            </div>
+          </div>
+        )}
         {onlyPack && (
           <div className="flex flex-col gap-1">
             <p className="font-medium">{t('signup.industry')}</p>

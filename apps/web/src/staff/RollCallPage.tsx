@@ -215,8 +215,10 @@ export function RollCallPage() {
                             {p.accounted ? '✓' : ''}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-lg font-semibold">{p.visitorName}</span>
-                            <span className="block text-sm text-ink-muted">
+                            <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
+                              {p.visitorName}
+                            </span>
+                            <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
                               {[localize(p.visitorTypeName, language), p.company]
                                 .filter(Boolean)
                                 .join(' · ')}
@@ -310,8 +312,10 @@ function FinishedCall({ call }: { call: RollCall }) {
           <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border-2 border-danger/40">
             {missing.map((p) => (
               <li key={p.visitId} className="px-4 py-3">
-                <span className="block text-lg font-semibold">{p.visitorName}</span>
-                <span className="block text-sm text-ink-muted">
+                <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
+                  {p.visitorName}
+                </span>
+                <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
                   {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
                 </span>
               </li>

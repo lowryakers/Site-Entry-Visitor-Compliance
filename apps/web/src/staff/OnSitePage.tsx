@@ -8,6 +8,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
+import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 import { Badge, PageTitle } from './parts.tsx';
@@ -32,6 +33,15 @@ export function OnSitePage({
   const [confirming, setConfirming] = useState<string | null>(null);
   // Until the first visitor ever signs in, owners see what is left to go live.
   const [hadVisitors, setHadVisitors] = useState<boolean | null>(null);
+  // The getting-started panel loads its own parts; a reload waits for them too.
+  const [startIn, setStartIn] = useState(false);
+  const startLoaded = useCallback(() => {
+    setStartIn(true);
+  }, []);
+  const showsStart = canEdit && hadVisitors === false && (visits?.length ?? 0) === 0;
+  useScrollRestore(
+    visits !== null && (!canEdit || hadVisitors !== null) && (!showsStart || startIn),
+  );
 
   useEffect(() => {
     if (!canEdit) return;
@@ -81,7 +91,12 @@ export function OnSitePage({
   return (
     <>
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
-        <GettingStarted billing={billing} organizationName={organizationName} isOwner={isOwner} />
+        <GettingStarted
+          billing={billing}
+          organizationName={organizationName}
+          isOwner={isOwner}
+          onLoaded={startLoaded}
+        />
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle title={t('onSite.title')}>
@@ -141,7 +156,10 @@ export function OnSitePage({
               key={v.id}
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
             >
-              <Link href={`/visits/${v.id}`} className="min-w-0 hover:underline">
+              <Link
+                href={`/visits/${v.id}`}
+                className="min-w-0 [overflow-wrap:anywhere] hover:underline"
+              >
                 <p className="text-lg font-semibold">{v.visitorName}</p>
                 <p className="text-sm text-ink-muted">
                   {[
@@ -170,7 +188,7 @@ export function OnSitePage({
                     <button
                       type="button"
                       onClick={() => void signOut(v.id)}
-                      className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white"
+                      className="min-h-(--spacing-touch) max-w-full rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
                     >
                       {t('onSite.confirmSignOut', { name: v.visitorName })}
                     </button>
