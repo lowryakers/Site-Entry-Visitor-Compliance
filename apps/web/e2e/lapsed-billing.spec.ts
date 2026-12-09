@@ -6,6 +6,7 @@ import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
+import { TRIAL_DAYS } from '@app/shared/plans';
 
 const lapsed = (status: 'unpaid' | 'canceled') => ({
   enabled: true,
@@ -39,5 +40,29 @@ for (const status of ['unpaid', 'canceled'] as const) {
         await expect(page.getByText(m['billing.lapsed']).first()).toBeVisible();
       await screenIsSound(page);
     }
+
+    // The getting-started panel too: nothing on On site offers a trial.
+    await page.goto('/app');
+    await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
+    for (const text of [
+      m['start.trialAction'],
+      m['start.trial'].replace('{days}', String(TRIAL_DAYS)),
+      m['billing.qrOffAction'],
+      'Start free trial',
+      'Start your free',
+    ])
+      await expect(page.getByText(text, { exact: false }), text).toHaveCount(0);
+    await expect(page.getByText(m['billing.lapsed']).first()).toBeVisible();
   });
 }
+
+test('the QR screen does not repeat the lapsed banner above its own notice', async ({ page }) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'lapsed-qr');
+  await page.route('**/api/billing', (route) => route.fulfill({ json: lapsed('unpaid') }));
+  await page.goto('/app/qr');
+  await expect(page.getByText(m['billing.lapsed'])).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: m['billing.lapsedAction'], exact: true }),
+  ).toHaveCount(1);
+});

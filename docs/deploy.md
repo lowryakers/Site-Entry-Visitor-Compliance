@@ -37,7 +37,6 @@ What happens on each deploy:
    TRUST_PROXY=true
    PUBLIC_URL=https://<your-domain>
    EMAIL_TRANSPORT=log
-   ALLOW_DRAFT_PACKS=true
    ```
 
    - `PUBLIC_URL` is the address people use (the generated Railway domain for
@@ -48,9 +47,10 @@ What happens on each deploy:
      deploy logs instead of sending them. Staging only: replace it with
      Postmark (`EMAIL_TRANSPORT=postmark`, `POSTMARK_SERVER_TOKEN`,
      `EMAIL_FROM`) before any real customer signs up.
-   - `ALLOW_DRAFT_PACKS=true` offers every industry pack at sign-up, drafts
-     included. Dev/staging only; production offerings = reviewed packs +
-     packs with signUp 'offer' (decision 0033). Leave it unset in production.
+   - `ALLOW_DRAFT_PACKS=true` (not in the block above) offers every industry
+     pack at sign-up, drafts included. Dev/staging only: add it on a staging
+     service if you want drafts there. Production offerings = reviewed packs +
+     packs with signUp 'offer' (decision 0033). Never set it in production.
 
    Railway provides `PORT` itself; do not set it.
 
