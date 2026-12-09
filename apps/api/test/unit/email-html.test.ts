@@ -82,6 +82,7 @@ describe('a sign-in email’s HTML', () => {
     expect(table).toContain('font-weight:700');
     expect(table).toContain('padding:12px 24px');
     expect(table).toContain('border-radius:8px');
+    expect(table).toContain('mso-padding-alt:12px 24px');
   });
 
   it('says "Sign in" when the email names no button', () => {
