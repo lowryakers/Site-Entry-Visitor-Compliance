@@ -44,16 +44,6 @@ export async function isKiosk(tx: TenantTx, entry: EntryContext): Promise<boolea
   return point.kind === 'kiosk';
 }
 
-/** The person an email belongs to at this site, without creating one. */
-async function personByEmail(tx: TenantTx, email: string): Promise<string | null> {
-  const person = await tx
-    .selectFrom('people')
-    .select('id')
-    .where(sql<boolean>`lower(email) = lower(${email})`)
-    .executeTakeFirst();
-  return person?.id ?? null;
-}
-
 /**
  * The token this phone presented, if it holds for this email at this entry
  * point: rules a) to c). Null otherwise, for whatever reason.
@@ -66,15 +56,16 @@ export async function vouchingToken(
 ): Promise<{ id: string; personId: string } | null> {
   if (!token || !email) return null;
   if (await isKiosk(tx, entry)) return null;
-  const personId = await personByEmail(tx, email);
-  if (!personId) return null;
+  // The token first, then its own person's email compared with the one given:
+  // a known and an unknown email take the same path, so timing says nothing.
   const row = await tx
-    .selectFrom('returning_tokens')
-    .select(['id', 'person_id'])
-    .where('token_hash', '=', hashToken(token))
-    .where('person_id', '=', personId)
+    .selectFrom('returning_tokens as t')
+    .innerJoin('people as p', 'p.id', 't.person_id')
+    .select(['t.id', 't.person_id', 'p.email'])
+    .where('t.token_hash', '=', hashToken(token))
     .executeTakeFirst();
-  return row ? { id: row.id, personId: row.person_id } : null;
+  if (!row?.email || row.email.toLowerCase() !== email.trim().toLowerCase()) return null;
+  return { id: row.id, personId: row.person_id };
 }
 
 /**
