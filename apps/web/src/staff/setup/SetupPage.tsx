@@ -67,6 +67,7 @@ export function SetupPage({
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
     { id: 'records', label: t('setup.nav.records') },
+    { id: 'procedure', label: t('setup.nav.procedure') },
   ];
 
   return (
@@ -201,6 +202,20 @@ export function SetupPage({
           <div id="records" className={CARD}>
             <RetentionSettings content={content} onSaved={setContent} />
           </div>
+
+          {/* Optional text for the plant's own SOPs (decision 0031); nothing depends on it. */}
+          <Card id="procedure" labelledBy="procedure-title">
+            <h2 id="procedure-title" className="text-xl">
+              {t('setup.nav.procedure')}
+            </h2>
+            <p className="text-ink-muted">{t('setup.procedureHint')}</p>
+            <Link
+              href="/setup/procedure"
+              className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              {t('setup.procedureOpen')}
+            </Link>
+          </Card>
         </div>
       </div>
     </>

@@ -191,6 +191,19 @@ export const staffEs: StaffMessages = {
   'setup.nav.look': 'Aspecto',
   'setup.nav.hosts': 'Anfitriones',
   'setup.nav.records': 'Registros',
+  'setup.nav.procedure': 'Procedimiento',
+  'setup.procedureHint':
+    'Opcional. Texto listo sobre la entrada de visitantes y contratistas que puede copiar a sus propios SOP, completado con su configuración.',
+  'setup.procedureOpen': 'Abrir el texto del procedimiento',
+  'procedure.title': 'Procedimiento de entrada de visitantes y contratistas',
+  'procedure.intro':
+    'Opcional. Texto para adaptar a sus propios SOP, completado con su configuración. El texto resaltado entre [corchetes] lo completa usted. Por ahora el texto está solo en inglés.',
+  'procedure.copy': 'Copiar texto',
+  'procedure.copied': 'Copiado',
+  'procedure.copyFailed':
+    'Su navegador no pudo copiar. Seleccione el texto y cópielo, o descargue el archivo de Word.',
+  'procedure.docx': 'Descargar archivo de Word (.docx)',
+  'procedure.back': 'Volver a Configuración',
   'setup.types': 'Tipos de visitante',
   'setup.typesHint':
     'Lo que eligen los visitantes al escanear su código QR. Cada uno tiene sus propias preguntas y acuerdos.',
@@ -326,6 +339,9 @@ export const staffEs: StaffMessages = {
   'start.done': 'hecho',
   'start.trialAction': 'Empezar prueba gratuita',
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
+  'start.procedure':
+    'Opcional: texto listo para sus propios SOP sobre la entrada de visitantes y contratistas, completado con su configuración.',
+  'start.procedureAction': 'Copiar el texto del procedimiento',
   'start.test':
     'Pruébelo: escanee el cartel con su teléfono y regístrese como visitante. Aparecerá en esta pantalla.',
   // Seguimiento de clientes potenciales (decisión 0023): el celular opcional al registrarse.

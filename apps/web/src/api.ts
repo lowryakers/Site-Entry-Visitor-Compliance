@@ -1,5 +1,6 @@
 // The web app's only door to the API. Shapes come from @app/shared as types;
 // the API validates everything it receives.
+import type { ProcedureData } from '@app/shared/procedure';
 import type {
   LeadsConfig,
   BrandingUpdate,
@@ -126,6 +127,7 @@ export const api = {
   finishRollCall: (id: string) =>
     call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
+  procedure: () => call<ProcedureData>('GET', '/api/staff/procedure'),
   createKioskLink: () => call<EntryPointInfo[]>('POST', '/api/staff/entry-points/kiosk'),
 
   content: () => call<SiteContent>('GET', '/api/staff/content'),
