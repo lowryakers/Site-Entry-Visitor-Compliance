@@ -5,7 +5,7 @@ import { localize, type Language } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import type { DocumentKind, Pack } from '@app/shared';
 import { PNG } from 'pngjs';
-import { CATALOG } from './packs.ts';
+import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
 type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
@@ -184,4 +184,28 @@ export async function giveDocuments(
     if (check) await screenIsSound(page);
     await page.getByRole('button', { name: m['common.continue'] }).click();
   }
+}
+
+/** A driver signs in at the site's QR code, start to pass, in English. */
+export async function driverArrives(page: Page, qrPath: string, first: string) {
+  const m = CATALOG.en;
+  const driver = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find(
+    (t) => t.key === 'driver',
+  );
+  if (!driver) throw new Error('starter pack has no driver');
+  await page.goto(qrPath);
+  const another = page.getByRole('button', { name: m['entry.someoneElse'] });
+  const type = page.getByRole('button', { name: driver.name.en });
+  await expect(another.or(type).first()).toBeVisible();
+  if (await another.isVisible()) await another.click();
+  await type.click();
+  await page.getByLabel(m['details.firstName']).fill(first);
+  await page.getByLabel(m['details.lastName']).fill('Muster');
+  await answerAll(page, driver.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  for (let i = 0; i < driver.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
 }

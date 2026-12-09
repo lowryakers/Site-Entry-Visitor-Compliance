@@ -3,39 +3,18 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
-import { CATALOG, PACKS } from './packs.ts';
+import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
+import { CATALOG } from './packs.ts';
 
 const m = CATALOG.en;
-const driver = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find((t) => t.key === 'driver');
-
-async function arrives(page: Page, qrPath: string, first: string) {
-  if (!driver) throw new Error('starter pack has no driver');
-  await page.goto(qrPath);
-  const another = page.getByRole('button', { name: m['entry.someoneElse'] });
-  const type = page.getByRole('button', { name: driver.name.en });
-  await expect(another.or(type).first()).toBeVisible();
-  if (await another.isVisible()) await another.click();
-  await type.click();
-  await page.getByLabel(m['details.firstName']).fill(first);
-  await page.getByLabel(m['details.lastName']).fill('Muster');
-  await answerAll(page, driver.questions, 'en');
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  for (let i = 0; i < driver.agreements.length; i++) {
-    await page.getByLabel(m['agreement.typedOnly']).check();
-    await page.getByRole('button', { name: m['agreement.sign'] }).click();
-  }
-  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
-}
-
 const person = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(`^${name}\\b`) });
 
 test('staff account for everyone on site, even without signal', async ({ page, context }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `roll-${info.project.name}`);
-  await arrives(page, site.qrPath, 'Ana');
-  await arrives(page, site.qrPath, 'Bo');
+  await driverArrives(page, site.qrPath, 'Ana');
+  await driverArrives(page, site.qrPath, 'Bo');
 
   await page.goto('/app');
   await page.getByRole('link', { name: m['rollCall.start'] }).click();
@@ -76,8 +55,8 @@ test('after finishing, the people not accounted for are listed, ready to print',
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `rollend-${info.project.name}`);
-  await arrives(page, site.qrPath, 'Cy');
-  await arrives(page, site.qrPath, 'Di');
+  await driverArrives(page, site.qrPath, 'Cy');
+  await driverArrives(page, site.qrPath, 'Di');
   await page.goto('/app/roll-call');
   await page.getByRole('button', { name: m['rollCall.begin'] }).click();
   await person(page, 'Cy Muster').click();
