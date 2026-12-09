@@ -76,7 +76,7 @@ describe('brand files', () => {
         '/site.webmanifest',
         '/brand/entrisa-logo-horizontal-light.svg',
         '/brand/entrisa-logo-horizontal-light.png',
-        '/brand/fonts/bricolage-grotesque-display-normal.woff2',
+        '/brand/fonts/bricolage-grotesque-display-v1.woff2',
       ]),
     );
   });
@@ -89,6 +89,28 @@ describe('brand files', () => {
         expect(res.statusCode, `${host}${path}`).toBe(200);
         expect(res.rawPayload.equals(readFileSync(join(PUBLIC, path))), path).toBe(true);
       }
+    }
+  });
+
+  it('versions every font file by name and lets browsers keep it for a year', async () => {
+    // A font is cached as immutable, so a changed font must get a new name
+    // (decision 0028); a font without a version in its name is refused here.
+    const fonts = readdirSync(join(PUBLIC, 'brand/fonts')).filter((n) => n.endsWith('.woff2'));
+    expect(fonts.length).toBeGreaterThan(0);
+    for (const name of fonts) {
+      expect(name, name).toMatch(/-v\d+\.woff2$/);
+      const res = await app.inject({ method: 'GET', url: `/brand/fonts/${name}` });
+      expect(res.statusCode, name).toBe(200);
+      expect(res.headers['cache-control'], name).toBe('public, max-age=31536000, immutable');
+    }
+    // Every font the code refers to is one of them, so no page asks for an old name.
+    for (const path of referenced.filter((p) => p.startsWith('/brand/fonts/')))
+      expect(fonts, path).toContain(path.replace('/brand/fonts/', ''));
+    // Files that can change under the same name are not kept.
+    for (const path of ['/brand/entrisa-logo-horizontal-light.svg', '/brand/fonts/README.md']) {
+      const res = await app.inject({ method: 'GET', url: path });
+      expect(res.statusCode, path).toBe(200);
+      expect(res.headers['cache-control'] ?? '', path).not.toContain('immutable');
     }
   });
 
