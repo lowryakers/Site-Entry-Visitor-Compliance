@@ -136,6 +136,35 @@ describe('the front page story', () => {
   });
 });
 
+describe('the phone menu (no script)', () => {
+  it('is in the header of every public page: a <details> menu with Pricing then Sign in, and the phone CTA', async () => {
+    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+      const html = (await get(url)).body;
+      const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+      expect(header, url).toContain('<details class="menu">');
+      expect(header, url).toContain('<summary class="menu-btn" aria-label="Menu">');
+      expect(header, url).toMatch(
+        /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
+      );
+      expect(header, url).toContain(
+        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+      );
+      expect(header, url).toContain(
+        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+      );
+      expect(html, url).not.toContain('<script');
+    }
+  });
+
+  it('shows the menu at 480px and under, lands anchors below the open panel, and drops the CTA at 360px', async () => {
+    const css = /<style>([\s\S]*?)<\/style>/.exec((await get('/')).body)?.[1] ?? '';
+    const phone = /@media \(max-width:480px\)\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(phone).toContain('details.menu{display:block');
+    expect(phone).toContain('html:has(details.menu[open]){scroll-padding-top:244px}');
+    expect(css).toContain('@media (max-width:360px){header.top a.cta-m{display:none}}');
+  });
+});
+
 describe('every public page', () => {
   const PAGES = ['/', '/terms', '/privacy', '/dpa'];
 
