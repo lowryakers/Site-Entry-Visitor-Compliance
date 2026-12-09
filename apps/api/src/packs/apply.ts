@@ -9,7 +9,13 @@ export async function applyPack(tx: TenantTx, orgId: string, pack: Pack): Promis
   for (const a of pack.agreements) {
     const agreement = await tx
       .insertInto('agreements')
-      .values({ org_id: orgId, key: a.key, require_signature: a.requireSignature })
+      .values({
+        org_id: orgId,
+        key: a.key,
+        require_signature: a.requireSignature,
+        reuse: a.reuse,
+        reuse_months: a.reuseMonths,
+      })
       .returning('id')
       .executeTakeFirstOrThrow();
     await tx

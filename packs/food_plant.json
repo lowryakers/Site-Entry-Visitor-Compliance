@@ -1,6 +1,6 @@
 {
   "id": "food_plant",
-  "version": 3,
+  "version": 4,
   "status": "reviewed",
   "signUp": "offer",
   "name": {
@@ -54,6 +54,7 @@
     {
       "key": "confidentiality",
       "requireSignature": true,
+      "reuse": "until_changed",
       "title": {
         "en": "Confidentiality",
         "es": "Confidencialidad"

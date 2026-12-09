@@ -84,6 +84,25 @@ describe('the pack schema refuses', () => {
   it('two visitor types with the same key', () => {
     expect(broken((p) => (p.visitorTypes = [types(p)[0], types(p)[0]]))).toBe(false);
   });
+  const agreements = (p: Record<string, unknown>) => p.agreements as Record<string, unknown>[];
+  it('a reuse rule on an agreement visitors do not sign', () => {
+    expect(
+      broken((p) =>
+        Object.assign(first(agreements(p)), { requireSignature: false, reuse: 'until_changed' }),
+      ),
+    ).toBe(false);
+  });
+  it('"every N months" without N, or N with another rule', () => {
+    expect(broken((p) => Object.assign(first(agreements(p)), { reuse: 'months' }))).toBe(false);
+    expect(
+      broken((p) =>
+        Object.assign(first(agreements(p)), { reuse: 'until_changed', reuseMonths: 6 }),
+      ),
+    ).toBe(false);
+    expect(
+      broken((p) => Object.assign(first(agreements(p)), { reuse: 'months', reuseMonths: 25 })),
+    ).toBe(false);
+  });
   it('a screening question with no message for the visitor', () => {
     expect(
       broken(
