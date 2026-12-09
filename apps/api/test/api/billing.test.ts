@@ -334,6 +334,63 @@ describe('the webhook', () => {
     ]);
   });
 
+  it.each(['unpaid', 'paused', 'incomplete'])(
+    'never lets another subscription going %s switch off the live one',
+    async (status) => {
+      const site = await signUpAndSignIn(app);
+      const orgId = await orgOf(site);
+      const now = Date.now();
+      const live = `sub_NEW_${orgId.slice(0, 8)}`;
+      await webhook(orgId, 'active', { subscriptionId: live, at: new Date(now) });
+      await webhook(orgId, status, {
+        subscriptionId: `sub_OLD_${orgId.slice(0, 8)}`,
+        at: new Date(now + 60_000),
+      });
+      expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+      const ignored = await withTenant(db, orgId, (tx) =>
+        tx
+          .selectFrom('audit_log')
+          .select(['subject_id', sql<string>`data->>'reason'`.as('reason')])
+          .where('action', '=', 'billing.ended_event_ignored')
+          .execute(),
+      );
+      expect(ignored).toEqual([
+        {
+          subject_id: `sub_OLD_${orgId.slice(0, 8)}`,
+          reason: 'ignored non-live event for other subscription',
+        },
+      ]);
+    },
+  );
+
+  it('lets a new live subscription replace an unpaid one, and the old one ending then changes nothing', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const old = `sub_A_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'unpaid', { subscriptionId: old, at: new Date(now) });
+    expect((await state(site)).qrActive).toBe(false);
+    await webhook(orgId, 'active', {
+      subscriptionId: `sub_NEW_${orgId.slice(0, 8)}`,
+      at: new Date(now + 60_000),
+    });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+    await webhook(orgId, 'canceled', { subscriptionId: old, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
+  it('applies every event for the stored subscription itself, live or not', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    const now = Date.now();
+    const id = `sub_SAME_${orgId.slice(0, 8)}`;
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now) });
+    await webhook(orgId, 'unpaid', { subscriptionId: id, at: new Date(now + 60_000) });
+    expect(await state(site)).toMatchObject({ status: 'unpaid', qrActive: false });
+    await webhook(orgId, 'active', { subscriptionId: id, at: new Date(now + 120_000) });
+    expect(await state(site)).toMatchObject({ status: 'active', qrActive: true });
+  });
+
   it('lets a new subscription replace one that has ended', async () => {
     const site = await signUpAndSignIn(app);
     const orgId = await orgOf(site);

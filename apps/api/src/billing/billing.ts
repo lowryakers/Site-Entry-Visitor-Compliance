@@ -112,18 +112,23 @@ export async function applyBillingEvent(
       .executeTakeFirst();
     if (!recorded) return 'duplicate';
 
-    // An old subscription ending (a replaced trial, a duplicate checkout) must
-    // not end the live one: the ending belongs to a subscription this site no
-    // longer runs on. The event stays recorded in billing_events.
+    // Another subscription's bad news (an old trial ending, a duplicate checkout
+    // going unpaid or paused) must not switch off the one the site runs on. An
+    // event for a different subscription that is not live is ignored when the
+    // stored one is live, or when it is an ending and the stored one has not
+    // ended. A new live subscription still replaces the stored one, and events
+    // for the stored subscription itself apply as always. The event stays
+    // recorded in billing_events.
     const current = await tx
       .selectFrom('subscriptions')
       .select(['stripe_subscription_id', 'status'])
       .executeTakeFirst();
+    const currentStatus = (current?.status ?? null) as SubscriptionStatus | null;
     if (
       current &&
       current.stripe_subscription_id !== snapshot.subscriptionId &&
-      !ENDED.has(current.status) &&
-      ENDED.has(snapshot.status)
+      !isLive(snapshot.status) &&
+      (isLive(currentStatus) || (!ENDED.has(current.status) && ENDED.has(snapshot.status)))
     ) {
       await tx
         .insertInto('audit_log')
@@ -136,7 +141,10 @@ export async function applyBillingEvent(
           data: JSON.stringify({
             event: event.type,
             status: snapshot.status,
-            reason: 'ignored ended event for other subscription',
+            reason: ENDED.has(snapshot.status)
+              ? 'ignored ended event for other subscription'
+              : 'ignored non-live event for other subscription',
+            stored: current.status,
             current: current.stripe_subscription_id,
           }),
         })
