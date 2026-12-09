@@ -31,6 +31,6 @@ test('an owner invites a coworker, who signs in as staff', async ({ page, browse
   await phone.goto(await latestLinkTo(email));
   await expect(phone.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
   await expect(phone.getByRole('link', { name: m['rollCall.start'] })).toBeVisible();
-  await expect(phone.getByRole('link', { name: m['nav.setup'] })).toHaveCount(0);
+  await expect(phone.getByRole('link', { name: m['nav.setup'], exact: true })).toHaveCount(0);
   await theirs.close();
 });

@@ -13,7 +13,7 @@ test('an owner picks a readable color and a welcome line, and visitors see them'
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `brand-${info.project.name}`);
-  await page.getByRole('link', { name: m['nav.setup'] }).click();
+  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
   const hex = page.getByLabel(m['branding.color.hex']);
   await expect(hex).toBeVisible();
   await expect(hex).toHaveValue('');

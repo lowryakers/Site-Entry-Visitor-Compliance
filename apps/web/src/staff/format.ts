@@ -41,6 +41,11 @@ export function documentFlags(t: T, documents: readonly VisitDocument[]): string
   );
 }
 
+/** Documents that are fine, for a quiet badge beside the person. */
+export function documentsOk(t: T, documents: readonly VisitDocument[]): string[] {
+  return documents.flatMap((d) => (d.status === 'current' ? [t('documents.flag.current')] : []));
+}
+
 /** A calendar date (YYYY-MM-DD) in words, without shifting it by the viewer's time zone. */
 export const formatDay = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(

@@ -46,7 +46,8 @@ export const staffEn = {
   'auth.requestNew': 'Get a new link',
   'onSite.title': 'On site now',
   'onSite.count': '{n} on site',
-  'onSite.empty': 'Nobody is signed in right now.',
+  'onSite.empty': 'No one is on site. Visitors show up here after they scan your QR code.',
+  'onSite.openQr': 'Open your QR code',
   'onSite.since': 'Since {time}',
   'onSite.print': 'Print list',
   'onSite.signOut': 'Sign out',
@@ -55,7 +56,9 @@ export const staffEn = {
   'log.title': 'Visit log',
   'log.search': 'Search name, email or company',
   'log.from': 'From date',
-  'log.empty': 'No visits match.',
+  'log.empty': 'No visits match. Try another search or date.',
+  'log.none': 'No visits yet. They appear here after the first sign-in.',
+  'log.clear': 'Clear filters',
   'export.title': 'Records for an auditor',
   'export.intro':
     'Every visit in these dates, with answers, signatures and the exact wording signed.',
@@ -72,6 +75,7 @@ export const staffEn = {
   'documents.open': 'Open',
   'documents.flag.expired': 'Insurance expired',
   'documents.flag.missing': 'No insurance on file',
+  'documents.flag.current': 'Insurance on file',
   'type.documents': 'Documents',
   'type.askInsurance': 'Ask for a certificate of insurance',
   'type.askInsuranceHint':

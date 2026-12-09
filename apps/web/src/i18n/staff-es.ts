@@ -47,7 +47,8 @@ export const staffEs: StaffMessages = {
   'auth.requestNew': 'Obtener un enlace nuevo',
   'onSite.title': 'En el sitio ahora',
   'onSite.count': '{n} en el sitio',
-  'onSite.empty': 'No hay nadie registrado en este momento.',
+  'onSite.empty': 'No hay nadie en el sitio. Los visitantes aparecen aquí después de escanear su código QR.',
+  'onSite.openQr': 'Abrir su código QR',
   'onSite.since': 'Desde las {time}',
   'onSite.print': 'Imprimir lista',
   'onSite.signOut': 'Registrar salida',
@@ -56,7 +57,9 @@ export const staffEs: StaffMessages = {
   'log.title': 'Registro de visitas',
   'log.search': 'Buscar nombre, correo o empresa',
   'log.from': 'Desde la fecha',
-  'log.empty': 'Ninguna visita coincide.',
+  'log.empty': 'Ninguna visita coincide. Pruebe otra búsqueda u otra fecha.',
+  'log.none': 'Todavía no hay visitas. Aparecen aquí después del primer registro.',
+  'log.clear': 'Quitar filtros',
   'export.title': 'Registros para un auditor',
   'export.intro':
     'Todas las visitas en estas fechas, con respuestas, firmas y el texto exacto firmado.',
@@ -74,6 +77,7 @@ export const staffEs: StaffMessages = {
   'documents.open': 'Abrir',
   'documents.flag.expired': 'Seguro vencido',
   'documents.flag.missing': 'Sin seguro registrado',
+  'documents.flag.current': 'Seguro registrado',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',
   'type.askInsuranceHint':
