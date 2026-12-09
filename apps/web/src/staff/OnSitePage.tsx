@@ -16,10 +16,12 @@ const REFRESH_MS = 30_000;
 
 export function OnSitePage({
   canEdit,
+  isOwner,
   billing,
   organizationName,
 }: {
   canEdit: boolean;
+  isOwner: boolean;
   billing: BillingState | null;
   organizationName: string;
 }) {
@@ -79,7 +81,7 @@ export function OnSitePage({
   return (
     <>
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
-        <GettingStarted billing={billing} organizationName={organizationName} />
+        <GettingStarted billing={billing} organizationName={organizationName} isOwner={isOwner} />
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle title={t('onSite.title')}>

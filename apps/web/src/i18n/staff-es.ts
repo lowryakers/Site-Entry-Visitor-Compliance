@@ -169,6 +169,8 @@ export const staffEs: StaffMessages = {
     'Los visitantes escanean este código, o abren el enlace, para registrarse. Imprima el cartel para ponerlo en su entrada.',
   'qr.live': 'Activo: los visitantes ya pueden registrarse',
   'qr.notLive': 'Todavía no está activo: los visitantes no pueden registrarse.',
+  'qr.askOwner': 'Todavía no está activo. Pida al propietario de su sitio que empiece la prueba.',
+  'qr.none': 'Su código QR no se cargó. Recargue la página o escriba a {email}.',
   'qr.imageLabel': 'Código QR de {place}',
   'tablet.title': 'Tableta en la entrada',
   'tablet.body':

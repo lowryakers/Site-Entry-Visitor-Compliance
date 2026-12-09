@@ -143,6 +143,7 @@ export default function StaffApp() {
           <Route path="/">
             <OnSitePage
               canEdit={canEdit}
+              isOwner={isOwner}
               billing={billing}
               organizationName={session.organization.name}
             />
@@ -155,7 +156,7 @@ export default function StaffApp() {
           </Route>
           <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
           <Route path="/qr">
-            <QrPage billing={billing} canEdit={canEdit} />
+            <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />
           </Route>
           <Route path="/billing">
             {/* Always routed, so the page shows "Loading…" rather than nothing while billing loads. */}

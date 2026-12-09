@@ -166,6 +166,8 @@ export const staffEn = {
     'Visitors scan this code, or open the link, to sign in. Print the poster to put it up at your entrance.',
   'qr.live': 'Live: visitors can sign in now',
   'qr.notLive': 'Not live yet: visitors cannot sign in.',
+  'qr.askOwner': 'Not live yet. Ask your site’s owner to start the trial.',
+  'qr.none': 'Your QR code didn’t load. Reload the page, or write to {email}.',
   'qr.imageLabel': 'QR code for {place}',
   'tablet.title': 'Tablet at the door',
   'tablet.body':
