@@ -157,7 +157,7 @@ function ColorSettings({
       {blank && !branding.brandColor && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-ink-muted">{t('branding.color.unset')}</p>
-          <label className="flex min-h-(--spacing-touch) cursor-pointer items-center rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+          <label className="flex min-h-(--spacing-touch) cursor-pointer items-center rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface active:bg-line has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
             {t('branding.color.choose')}
             <input
               type="color"

@@ -129,14 +129,14 @@ export function ProcedurePage() {
         <button
           type="button"
           onClick={copy}
-          className={`${button} bg-accent text-accent-ink hover:bg-accent-strong`}
+          className={`${button} bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]`}
         >
           {copied === 'yes' ? t('procedure.copied') : t('procedure.copy')}
         </button>
         <a
           href="/api/staff/procedure.docx"
           download
-          className={`${button} border border-line bg-paper text-ink hover:bg-surface`}
+          className={`${button} border border-line bg-paper text-ink hover:bg-surface active:bg-line`}
         >
           {t('procedure.docx')}
         </a>

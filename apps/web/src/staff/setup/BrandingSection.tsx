@@ -70,7 +70,7 @@ export function LogoControl({
       <div className="flex flex-wrap items-center gap-2">
         <label
           htmlFor={id}
-          className="flex min-h-(--spacing-touch) cursor-pointer items-center rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+          className="flex min-h-(--spacing-touch) cursor-pointer items-center rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface active:bg-line has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
         >
           {t('branding.choose')}
           <input

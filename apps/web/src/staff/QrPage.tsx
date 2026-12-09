@@ -45,7 +45,7 @@ export function QrPage({
               <p>{t(billing.trialAvailable ? 'qr.notLive' : 'billing.lapsed')}</p>
               <Link
                 href="/billing"
-                className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-accent px-4 font-semibold text-accent-ink hover:bg-accent-strong"
+                className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-accent px-4 font-semibold text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]"
               >
                 {t(billing.trialAvailable ? 'billing.qrOffAction' : 'billing.lapsedAction')}
               </Link>
@@ -93,7 +93,7 @@ export function QrPage({
                         setCopied(p.id);
                       });
                     }}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-strong"
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]"
                   >
                     {copied === p.id ? t('qr.copied') : t('qr.copy')}
                   </button>
@@ -172,7 +172,7 @@ function TabletCard({
                 setCopied(true);
               });
             }}
-            className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+            className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
           >
             {copied ? t('qr.copied') : t('qr.copy')}
           </button>
@@ -189,7 +189,7 @@ function TabletCard({
               setBusy(false);
             });
           }}
-          className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+          className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
         >
           {t('tablet.create')}
         </button>

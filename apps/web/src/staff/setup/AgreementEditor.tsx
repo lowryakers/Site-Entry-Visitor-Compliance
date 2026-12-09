@@ -127,7 +127,7 @@ function AgreementForm({
 
   return (
     <>
-      <Link href="/setup" className="text-sm font-medium text-accent">
+      <Link href="/setup" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('setup.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
@@ -197,7 +197,7 @@ function AgreementForm({
               type="button"
               onClick={() => void setRetired(!existing.retired)}
               disabled={busy}
-              className={`min-h-(--spacing-touch) self-start rounded-(--radius-control) border px-4 text-sm font-semibold hover:bg-surface disabled:opacity-60 ${
+              className={`min-h-(--spacing-touch) self-start rounded-(--radius-control) border px-4 text-sm font-semibold hover:bg-surface active:bg-line disabled:opacity-60 ${
                 existing.retired ? 'border-line text-ink' : 'border-danger/60 text-danger'
               }`}
             >

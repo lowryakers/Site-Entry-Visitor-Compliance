@@ -128,7 +128,7 @@ export function TeamSection({
                       disabled={busy}
                       onClick={() => void run(() => api.removeMember(m.id))}
                       aria-label={t('team.remove', { name: m.name })}
-                      className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+                      className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
                     >
                       {t('question.remove')}
                     </button>

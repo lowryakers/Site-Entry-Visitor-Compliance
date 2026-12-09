@@ -27,7 +27,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className="flex min-h-(--spacing-touch) shrink-0 items-center rounded-full px-2.5 text-sm font-medium whitespace-nowrap text-ink-muted sm:px-4 hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
+      className="flex min-h-(--spacing-touch) shrink-0 items-center rounded-full px-2.5 text-sm font-medium whitespace-nowrap text-ink-muted sm:px-4 hover:bg-paper hover:text-ink active:bg-line aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
     >
       {children}
     </Link>
@@ -146,7 +146,10 @@ export default function StaffApp() {
                       }).format(new Date(billing.deletesOn)),
                     })}
                   </p>
-                  <Link href="/visits" className="font-semibold text-accent">
+                  <Link
+                    href="/visits"
+                    className="font-semibold text-accent underline underline-offset-4"
+                  >
                     {t('billing.downloadRecords')}
                   </Link>
                 </>
@@ -155,7 +158,10 @@ export default function StaffApp() {
                 <p>{t(billing.trialAvailable ? 'billing.qrOff' : 'billing.lapsed')}</p>
               )}
               {isOwner ? (
-                <Link href="/billing" className="font-semibold text-accent">
+                <Link
+                  href="/billing"
+                  className="font-semibold text-accent underline underline-offset-4"
+                >
                   {t(billing.trialAvailable ? 'billing.qrOffAction' : 'billing.lapsedAction')}
                 </Link>
               ) : (
@@ -241,7 +247,7 @@ function StaffNotFound() {
   return (
     <>
       <PageTitle title={t('staff.notFound')} />
-      <Link href="/" className="self-start font-semibold text-accent">
+      <Link href="/" className="self-start font-semibold text-accent underline underline-offset-4">
         {t('staff.notFound.back')}
       </Link>
     </>

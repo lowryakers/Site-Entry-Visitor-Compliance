@@ -105,7 +105,7 @@ export function OnSitePage({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle title={t('onSite.title')}>
           {visits && (
-            <p className="text-lg text-ink-muted" role="status">
+            <p className="text-lg text-ink-muted tabular-nums" role="status">
               {t('onSite.count', { n: visits.length })}
               {updatedAt && (
                 <span className="text-sm">
@@ -135,7 +135,7 @@ export function OnSitePage({
             onClick={() => {
               window.print();
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface active:bg-line"
           >
             {t('onSite.print')}
           </button>
@@ -147,7 +147,7 @@ export function OnSitePage({
           <p className="text-lg">{t('onSite.empty')}</p>
           <Link
             href="/qr"
-            className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline-offset-4 hover:underline print:hidden"
+            className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline underline-offset-4 print:hidden"
           >
             {t('onSite.openQr')}
           </Link>
@@ -162,7 +162,7 @@ export function OnSitePage({
             >
               <Link
                 href={`/visits/${v.id}`}
-                className="min-w-0 [overflow-wrap:anywhere] hover:underline"
+                className="min-w-0 [overflow-wrap:anywhere] underline underline-offset-4"
               >
                 <p className="text-lg font-semibold">{v.visitorName}</p>
                 <p className="text-sm text-ink-muted">
@@ -174,7 +174,7 @@ export function OnSitePage({
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                <p className="text-sm text-ink-muted">
+                <p className="text-sm text-ink-muted tabular-nums">
                   {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
                 </p>
                 {documentFlags(t, v.documents).length > 0 && (
@@ -213,7 +213,7 @@ export function OnSitePage({
                       setConfirming(v.id);
                     }}
                     aria-label={`${t('onSite.signOut')}: ${v.visitorName}`}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface"
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
                   >
                     {t('onSite.signOut')}
                   </button>

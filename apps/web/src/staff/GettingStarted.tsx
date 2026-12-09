@@ -43,8 +43,8 @@ function Step({
 const actionClass = (primary: boolean) =>
   `flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) px-5 font-semibold ${
     primary
-      ? 'bg-accent text-accent-ink hover:bg-accent-strong'
-      : 'border border-line bg-paper text-ink hover:bg-surface'
+      ? 'bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]'
+      : 'border border-line bg-paper text-ink hover:bg-surface active:bg-line'
   }`;
 
 export function GettingStarted({
