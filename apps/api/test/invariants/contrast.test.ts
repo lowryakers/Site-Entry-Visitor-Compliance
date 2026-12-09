@@ -69,6 +69,21 @@ const FOOTER_RING = ringOf(
   /\.foot :focus-visible\{outline-color:var\(--([a-z0-9-]+)\)\}/,
   s,
 );
+/** The ring colour of a rule that sets outline-color, as a hex or a public token. */
+function outlineColourOf(css: string, rule: RegExp): string {
+  const value = rule.exec(css)?.[1];
+  if (!value) throw new Error(`no focus rule ${String(rule)}`);
+  const token = /^var\(--([a-z0-9-]+)\)$/.exec(value)?.[1];
+  if (token) return s(token);
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
+  if (!hex) throw new Error(`focus rule colour ${value} is not a hex or a token`);
+  const h = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
+  return `#${h.toUpperCase()}`;
+}
+const TEAL_AREA_RING = outlineColourOf(
+  HOME,
+  /\.closer :focus-visible[^{]*\{outline-color:([^;}]+)\}/,
+);
 const STAFF_RING = ringOf(
   APP,
   /\.staff-shell :focus-visible \{[^}]*outline: 3px solid var\(--color-([a-z0-9-]+)\)/,
@@ -141,7 +156,7 @@ const PAIRS: Pair[] = [
   {
     kind: 'focus ring',
     what: 'public: white ring inside teal areas',
-    fg: literal(HOME, '.closer :focus-visible') && WHITE,
+    fg: TEAL_AREA_RING,
     bg: s('teal'),
   },
   {
