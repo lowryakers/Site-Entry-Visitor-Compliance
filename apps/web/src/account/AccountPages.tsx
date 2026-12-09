@@ -350,21 +350,13 @@ export function SignUpPage() {
               <p className="pb-2 text-base font-medium">{t('signup.industry')}</p>
               <div className="flex flex-col gap-2" aria-hidden="true">
                 {/* One row per industry offered today: food plant, warehouse, other site.
-                    Each row has a choice row's padding and text size, so it is as tall
-                    as the real one in any font. On a phone the warehouse name wraps
-                    onto a second line (the food plant one too in wider fonts), so one
-                    row holds two lines: the page then moves by at most a line either way. */}
-                <div className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 py-3 text-base">
-                  <span className="invisible">x</span>
-                </div>
-                <div className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 py-3 text-base">
-                  <span className="invisible">
-                    x<br />x
-                  </span>
-                </div>
-                <div className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 py-3 text-base">
-                  <span className="invisible">x</span>
-                </div>
+                    On a phone the two industry names wrap onto a second line (the
+                    warehouse one in every font, the food plant one in wider fonts), so
+                    their rows are as tall as a two-line option; the general one fits on
+                    one line. */}
+                <div className="min-h-[4.625rem] rounded-(--radius-control) border border-line" />
+                <div className="min-h-[4.625rem] rounded-(--radius-control) border border-line" />
+                <div className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line" />
               </div>
             </div>
             {unavailable && (
