@@ -13,7 +13,7 @@ test('an owner picks a readable color and a welcome line, and visitors see them'
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `brand-${info.project.name}`);
-  await page.getByRole('link', { name: m['nav.setup'] }).click();
+  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
   const hex = page.getByLabel(m['branding.color.hex']);
   await expect(hex).toBeVisible();
   await expect(hex).toHaveValue('');
@@ -48,7 +48,9 @@ test('an owner picks a readable color and a welcome line, and visitors see them'
   await screenIsSound(page);
   await expect(saveColor).toBeEnabled();
   await saveColor.click();
-  await expect(page.getByText(m['settings.saved'])).toBeVisible();
+  // Saved, said quietly beside the button, which waits for the next change.
+  await expect(saveColor.locator('xpath=../..').getByRole('status')).toHaveText(m['setup.saved']);
+  await expect(saveColor).toBeDisabled();
   await expect(page.getByRole('button', { name: m['branding.color.reset'] })).toBeVisible();
 
   // The welcome line: plain text only, counted, previewed, saved.

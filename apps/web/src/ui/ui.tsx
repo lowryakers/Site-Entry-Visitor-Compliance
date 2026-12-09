@@ -177,10 +177,18 @@ export function Button({
       }
     : undefined;
   const styles = {
-    primary: branded ? 'hover:brightness-110' : 'bg-accent text-accent-ink hover:brightness-110',
-    secondary: 'border border-line bg-paper text-ink hover:bg-surface',
-    danger: 'bg-danger text-white hover:brightness-110',
+    primary: branded
+      ? 'hover:brightness-110'
+      : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong',
+    secondary: 'border border-field bg-paper text-ink enabled:hover:bg-surface',
+    danger: 'bg-danger text-white enabled:hover:brightness-110',
   }[variant];
+  // Waiting for a change, or for a step to finish: flat and plainly inactive,
+  // not a faded copy of the live button. A site's own colored button keeps
+  // its color, faded, exactly as before.
+  const disabledLook = branded
+    ? 'disabled:opacity-60'
+    : 'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-ink-muted';
   return (
     <button
       type={type}
@@ -188,7 +196,7 @@ export function Button({
       disabled={disabled}
       form={form}
       style={brandStyle}
-      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold disabled:opacity-60 ${styles}`}
+      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold ${styles} ${disabledLook}`}
     >
       {children}
     </button>
@@ -237,7 +245,7 @@ export function TextField({
         maxLength={maxLength}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -287,7 +295,7 @@ export function ChoiceGroup({
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-line px-4 py-3 text-base has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-3 text-base has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
           >
             <input
               type="radio"
@@ -313,9 +321,14 @@ export function Notice({
   tone = 'info',
 }: {
   children: ReactNode;
-  tone?: 'info' | 'warning';
+  /** setup: something still to do (a site not live yet), calm amber, not an error. */
+  tone?: 'info' | 'warning' | 'setup';
 }) {
-  const styles = tone === 'warning' ? 'border-danger/40 bg-danger/5' : 'border-line bg-surface';
+  const styles = {
+    info: 'border-line bg-surface',
+    warning: 'border-danger/40 bg-danger/5',
+    setup: 'border-notice-line bg-notice text-ink',
+  }[tone];
   return (
     <div
       role={tone === 'warning' ? 'alert' : 'status'}

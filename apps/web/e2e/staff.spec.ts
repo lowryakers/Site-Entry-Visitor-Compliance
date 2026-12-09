@@ -59,7 +59,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await screenIsSound(page);
 
   // The site's QR link.
-  await page.getByRole('link', { name: m['nav.qr'] }).click();
+  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
   // The code itself, ready to scan, and whether it works yet.
   await expect(page.getByRole('img', { name: /^QR code for / })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: m['qr.live'] })).toBeVisible();
@@ -88,7 +88,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await screenIsSound(page);
 
   // Staff sign them out.
-  await page.getByRole('link', { name: m['nav.onSite'] }).click();
+  await page.getByRole('link', { name: m['nav.onSite'], exact: true }).click();
   await page.getByRole('button', { name: `${m['onSite.signOut']}: ${fullName}` }).click();
   await page
     .getByRole('button', { name: m['onSite.confirmSignOut'].replace('{name}', fullName) })
@@ -96,7 +96,7 @@ test('a site signs up, sees a visitor arrive, checks what was signed, and signs 
   await expect(page.getByText(m['onSite.empty'])).toBeVisible();
 
   // The log finds them, and says who signed them out.
-  await page.getByRole('link', { name: m['nav.log'] }).click();
+  await page.getByRole('link', { name: m['nav.log'], exact: true }).click();
   await page.getByLabel(m['log.search']).fill('rapid freight');
   await expect(page.getByText(m['status.host'].replace('{name}', 'Sam Lee'))).toBeVisible();
   await screenIsSound(page);

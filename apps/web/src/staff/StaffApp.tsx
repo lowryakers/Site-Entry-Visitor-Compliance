@@ -2,9 +2,10 @@
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
+import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
@@ -19,16 +20,20 @@ import { VisitPage } from './VisitPage.tsx';
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
   const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
+  // The current tab is a filled pill in bold, not just a different colour.
   return (
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+      className="flex min-h-(--spacing-touch) shrink-0 items-center rounded-full px-2.5 text-sm font-medium whitespace-nowrap text-ink-muted sm:px-4 hover:bg-paper hover:text-ink aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-ink"
     >
       {children}
     </Link>
   );
 }
+
+// About 1040px on a desktop; the full width, less a margin, on a phone.
+const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 
 export default function StaffApp() {
   const { t, language } = useStaffI18n();
@@ -67,36 +72,62 @@ export default function StaffApp() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <p className="min-w-0 truncate font-semibold">{session.organization.name}</p>
-        <div className="flex items-center">
-          <LanguageToggle />
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface"
+    <div className="staff-shell flex min-h-dvh flex-col">
+      <header className="border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
+        <div className={`${COLUMN} flex flex-col gap-1 py-2`}>
+          <div className="flex items-center justify-between gap-x-3">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Entrisa's mark first; the customer's own site name beside it, quieter. */}
+              <Link href="/" className="flex min-h-(--spacing-touch) shrink-0 items-center">
+                <EntrisaLogo height={28} />
+              </Link>
+              <span aria-hidden className="hidden h-6 w-px shrink-0 bg-line sm:block" />
+              <p className="hidden min-w-0 truncate text-sm font-medium text-ink-muted sm:block">
+                {session.organization.name}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center">
+              <LanguageToggle />
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink"
+              >
+                {t('nav.signOut')}
+              </button>
+            </div>
+          </div>
+          {/* On a phone the site name gets its own line, so the logo and the
+              language and sign-out buttons share the first. */}
+          <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
+            {session.organization.name}
+          </p>
+          {/* One row on a phone: narrower tabs, and if they still do not fit (in
+              Spanish, say), the row scrolls sideways on its own; the page never does.
+              The padding keeps the focus ring inside the scrolling row. */}
+          <nav
+            aria-label={session.organization.name}
+            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
           >
-            {t('nav.signOut')}
-          </button>
+            <NavLink href="/">{t('nav.onSite')}</NavLink>
+            <NavLink href="/visits">{t('nav.log')}</NavLink>
+            <NavLink href="/qr">{t('nav.qr')}</NavLink>
+            {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
+            {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
+            {canEdit && billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
+          </nav>
         </div>
       </header>
-      <nav
-        aria-label={session.organization.name}
-        className="-mx-3 flex flex-wrap gap-1 py-2 print:hidden"
+      <main
+        className={`${COLUMN} flex flex-1 flex-col gap-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:gap-6 sm:pt-8`}
       >
-        <NavLink href="/">{t('nav.onSite')}</NavLink>
-        <NavLink href="/visits">{t('nav.log')}</NavLink>
-        <NavLink href="/qr">{t('nav.qr')}</NavLink>
-        {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
-        {billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
-      </nav>
-      <main className="flex flex-1 flex-col gap-5 pt-2">
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
         {billing && !billing.qrActive && billing.status !== null && (
+          // A lapsed subscription is a real problem, so a firmer amber than the
+          // new site's setup notice, but not an alarm.
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 print:hidden"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border-2 border-notice-line bg-notice p-4 print:hidden"
           >
             {billing.deletesOn ? (
               <>
@@ -115,10 +146,12 @@ export default function StaffApp() {
             ) : (
               <p>{t('billing.qrOff')}</p>
             )}
-            {isOwner && (
+            {isOwner ? (
               <Link href="/billing" className="font-semibold text-accent">
                 {t('billing.qrOffAction')}
               </Link>
+            ) : (
+              <p>{t('billing.askOwner')}</p>
             )}
           </div>
         )}
@@ -126,6 +159,7 @@ export default function StaffApp() {
           <Route path="/">
             <OnSitePage
               canEdit={canEdit}
+              isOwner={isOwner}
               billing={billing}
               organizationName={session.organization.name}
             />
@@ -138,11 +172,14 @@ export default function StaffApp() {
           </Route>
           <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
           <Route path="/qr">
-            <QrPage billing={billing} canEdit={canEdit} />
+            <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />
           </Route>
           <Route path="/billing">
-            {/* Always routed, so the page shows "Loading…" rather than nothing while billing loads. */}
-            {billing === null ? (
+            {/* Always routed, so the page shows "Loading…" rather than nothing while
+                billing loads. Staff do not see billing (decision 0026): to On site. */}
+            {!canEdit ? (
+              <Redirect to="/" replace />
+            ) : billing === null ? (
               <p>{t(billingFailed ? 'entry.loadFailed' : 'common.loading')}</p>
             ) : billing.enabled ? (
               <BillingPage billing={billing} canManage={isOwner} />

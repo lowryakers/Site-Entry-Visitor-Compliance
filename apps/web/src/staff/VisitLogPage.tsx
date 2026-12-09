@@ -5,7 +5,8 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
-import { documentFlags, formatDateTime, visitStatus } from './format.ts';
+import { documentFlags, documentsOk, formatDateTime, visitStatus } from './format.ts';
+import { Badge, PageTitle } from './parts.tsx';
 
 export function VisitLogPage({ canExport }: { canExport: boolean }) {
   const { t, language } = useStaffI18n();
@@ -13,6 +14,9 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
   const [fromDate, setFromDate] = useState('');
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
+
+  // A search or a date is set: "no match", not "nothing yet".
+  const filtered = q.trim() !== '' || fromDate !== '';
 
   useEffect(() => {
     let current = true;
@@ -39,7 +43,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('log.title')}</h1>
+      <PageTitle title={t('log.title')} />
       {/* At a small site the log is mostly opened for an audit, so this comes first. */}
       {canExport && <ExportPanel />}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -55,39 +59,76 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
             onChange={(e) => {
               setFromDate(e.target.value);
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-3 text-base"
+            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base"
           />
         </div>
       </div>
       {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
-      {visits?.length === 0 && <p className="text-ink-muted">{t('log.empty')}</p>}
-      <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
-        {visits?.map((v) => (
-          <li key={v.id}>
-            <Link
-              href={`/visits/${v.id}`}
-              className="flex flex-col gap-0.5 px-4 py-3 hover:bg-surface"
-            >
-              <span className="font-semibold">{v.visitorName}</span>
-              <span className="text-sm text-ink-muted">
-                {[
-                  localize(v.visitorTypeName, language),
-                  v.company,
-                  formatDateTime(language, v.signedInAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              <span className="text-sm text-ink-muted">{visitStatus(t, v)}</span>
-              {documentFlags(t, v.documents).length > 0 && (
-                <span className="text-sm font-semibold text-danger">
-                  {documentFlags(t, v.documents).join(' · ')}
+      {visits?.length === 0 && (
+        <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
+          {filtered ? (
+            <>
+              <p className="text-lg">{t('log.empty')}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setFromDate('');
+                }}
+                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 font-semibold hover:bg-surface"
+              >
+                {t('log.clear')}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-lg">{t('log.none')}</p>
+              <Link
+                href="/qr"
+                className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                {t('onSite.openQr')}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+      {visits !== null && visits.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs">
+          {visits.map((v) => (
+            <li key={v.id}>
+              <Link
+                href={`/visits/${v.id}`}
+                className="flex flex-col gap-0.5 px-4 py-3 hover:bg-surface sm:px-6"
+              >
+                <span className="font-semibold">{v.visitorName}</span>
+                <span className="text-sm text-ink-muted">
+                  {[
+                    localize(v.visitorTypeName, language),
+                    v.company,
+                    formatDateTime(language, v.signedInAt),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <span className="text-sm text-ink-muted">{visitStatus(t, v)}</span>
+                {documentFlags(t, v.documents).length > 0 && (
+                  <span className="text-sm font-semibold text-danger">
+                    {documentFlags(t, v.documents).join(' · ')}
+                  </span>
+                )}
+                {documentsOk(t, v.documents).length > 0 && (
+                  <span className="flex flex-wrap gap-1 pt-1">
+                    {documentsOk(t, v.documents).map((ok) => (
+                      <Badge key={ok}>{ok}</Badge>
+                    ))}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -96,7 +137,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA').format(d);
 
 const DATE_INPUT =
-  'min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-line bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 const DOWNLOAD =
   'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-4 text-center font-semibold';
 
@@ -116,7 +157,7 @@ function ExportPanel() {
   return (
     <section
       aria-labelledby="export-title"
-      className="flex flex-col gap-3 rounded-(--radius-control) border border-line p-4"
+      className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6"
     >
       <h2 id="export-title" className="text-lg font-semibold">
         {t('export.title')}
@@ -157,7 +198,7 @@ function ExportPanel() {
           <a
             href={href('pdf')}
             download
-            className={`${DOWNLOAD} bg-accent text-accent-ink hover:brightness-110`}
+            className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong`}
           >
             {t('export.pdf')}
           </a>

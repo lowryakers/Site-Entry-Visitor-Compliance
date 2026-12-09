@@ -6,7 +6,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { BrandingSection } from './setup/BrandingSection.tsx';
+import { Notice } from '../ui/ui.tsx';
+import { LogoControl, useBranding } from './setup/BrandingSection.tsx';
 
 function Step({
   n,
@@ -41,18 +42,24 @@ function Step({
 // Only the next step's action is filled; the rest are outlined (one primary at a time).
 const actionClass = (primary: boolean) =>
   `flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) px-5 font-semibold ${
-    primary ? 'bg-accent text-accent-ink' : 'border border-line bg-paper text-ink hover:bg-surface'
+    primary
+      ? 'bg-accent text-accent-ink hover:bg-accent-strong'
+      : 'border border-line bg-paper text-ink hover:bg-surface'
   }`;
 
 export function GettingStarted({
   billing,
   organizationName,
+  isOwner,
 }: {
   billing: BillingState | null;
   organizationName: string;
+  /** Only an owner can start the trial (decision 0022). */
+  isOwner: boolean;
 }) {
   const { t } = useStaffI18n();
   const [point, setPoint] = useState<EntryPointInfo | null>(null);
+  const [branding, setBranding] = useBranding();
 
   useEffect(() => {
     api.entryPoints().then(
@@ -79,11 +86,14 @@ export function GettingStarted({
             render: (primary: boolean) => (
               <>
                 <p>{t('start.trial', { days: TRIAL_DAYS })}</p>
-                {!trialDone && (
-                  <Link href="/billing" className={actionClass(primary)}>
-                    {t('start.trialAction')}
-                  </Link>
-                )}
+                {!trialDone &&
+                  (isOwner ? (
+                    <Link href="/billing" className={actionClass(primary)}>
+                      {t('start.trialAction')}
+                    </Link>
+                  ) : (
+                    <Notice tone="setup">{t('qr.askOwner')}</Notice>
+                  ))}
               </>
             ),
           },
@@ -112,10 +122,10 @@ export function GettingStarted({
   return (
     <section
       aria-labelledby="start-title"
-      className="flex flex-col gap-4 rounded-2xl border border-accent/40 bg-accent/5 p-5 print:hidden"
+      className="flex flex-col gap-4 rounded-(--radius-card) border border-accent/40 bg-paper p-4 shadow-xs sm:p-6 print:hidden"
     >
       <div>
-        <h2 id="start-title" className="text-xl font-semibold">
+        <h2 id="start-title" className="text-2xl">
           {t('start.title')}
         </h2>
         <p className="text-ink-muted">{t('start.intro')}</p>
@@ -129,7 +139,12 @@ export function GettingStarted({
       </ol>
       <div className="border-t border-accent/20 pt-4">
         <p className="pb-2 text-sm text-ink-muted">{t('start.logo')}</p>
-        <BrandingSection organizationName={organizationName} compact />
+        <LogoControl
+          branding={branding}
+          onChange={setBranding}
+          organizationName={organizationName}
+          compact
+        />
       </div>
     </section>
   );

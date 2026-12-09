@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 
 const inputClass =
-  'rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
+  'rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
 
 /** Empty Spanish is "no Spanish", never an empty string. */
 export const cleanText = (v: LocalizedText): LocalizedText =>

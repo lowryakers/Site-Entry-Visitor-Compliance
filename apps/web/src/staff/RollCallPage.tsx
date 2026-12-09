@@ -144,7 +144,7 @@ export function RollCallPage() {
       <Link href="/" className="text-sm font-medium text-accent">
         ← {t('rollCall.back')}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('rollCall.title')}</h1>
+      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
       {offline && <Notice tone="warning">{t('rollCall.offline')}</Notice>}
 
       {!call || call.finishedAt ? (

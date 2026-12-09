@@ -3,11 +3,25 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { COMPANY } from '@app/shared/legal';
 import { Notice } from '../ui/ui.tsx';
+import { Badge, PageTitle } from './parts.tsx';
 import { QrCode } from './QrCode.tsx';
 
+const CARD =
+  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
+
 /** Live unless billing is on and the subscription does not allow sign-in (decision 0011). */
-export function QrPage({ billing, canEdit }: { billing: BillingState | null; canEdit: boolean }) {
+export function QrPage({
+  billing,
+  canEdit,
+  isOwner,
+}: {
+  billing: BillingState | null;
+  canEdit: boolean;
+  /** Only an owner can start the trial (decision 0022); everyone else is told who can. */
+  isOwner: boolean;
+}) {
   const { t } = useStaffI18n();
   const [points, setPoints] = useState<EntryPointInfo[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -20,30 +34,39 @@ export function QrPage({ billing, canEdit }: { billing: BillingState | null; can
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('qr.title')}</h1>
-      <p className="text-ink-muted">{t('qr.body')}</p>
+      <PageTitle title={t('qr.title')}>
+        <p className="text-ink-muted">{t('qr.body')}</p>
+      </PageTitle>
       {billing?.enabled && !billing.qrActive ? (
-        <Notice tone="warning">
-          {t('qr.notLive')}{' '}
-          {canEdit && (
-            <Link href="/billing" className="font-semibold text-accent">
-              {t('billing.qrOffAction')}
-            </Link>
+        // Something still to do, not an error: calm amber, and the one next step.
+        <Notice tone="setup">
+          {isOwner ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p>{t('qr.notLive')}</p>
+              <Link
+                href="/billing"
+                className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) bg-accent px-4 font-semibold text-accent-ink hover:bg-accent-strong"
+              >
+                {t('billing.qrOffAction')}
+              </Link>
+            </div>
+          ) : (
+            <p>{t('qr.askOwner')}</p>
           )}
         </Notice>
       ) : (
-        <p role="status" className="font-semibold text-accent">
-          ● {t('qr.live')}
+        <p role="status">
+          <Badge>● {t('qr.live')}</Badge>
         </p>
+      )}
+      {points?.filter((p) => p.kind === 'qr').length === 0 && (
+        <Notice tone="warning">{t('qr.none', { email: COMPANY.email })}</Notice>
       )}
       {points
         ?.filter((p) => p.kind === 'qr')
         .map((p) => (
-          <section
-            key={p.id}
-            className="flex flex-col gap-3 rounded-(--radius-control) border border-line p-4"
-          >
-            <h2 className="font-semibold">
+          <section key={p.id} className={CARD}>
+            <h2 className="text-xl">
               {p.locationName} · {p.label}
             </h2>
             {p.url ? (
@@ -51,7 +74,7 @@ export function QrPage({ billing, canEdit }: { billing: BillingState | null; can
                 <QrCode
                   text={p.url}
                   label={t('qr.imageLabel', { place: `${p.locationName} · ${p.label}` })}
-                  className="w-48 border border-line"
+                  className="w-48 rounded-(--radius-control) border border-line bg-paper p-2"
                 />
                 <code className="rounded-(--radius-control) bg-surface p-3 text-sm break-all">
                   {p.url}
@@ -65,7 +88,7 @@ export function QrPage({ billing, canEdit }: { billing: BillingState | null; can
                         setCopied(p.id);
                       });
                     }}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-accent px-4 text-sm font-semibold text-accent-ink"
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-strong"
                   >
                     {copied === p.id ? t('qr.copied') : t('qr.copy')}
                   </button>
@@ -117,11 +140,8 @@ function TabletCard({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <section
-      aria-labelledby="tablet-title"
-      className="flex flex-col gap-3 rounded-(--radius-control) border border-line p-4"
-    >
-      <h2 id="tablet-title" className="font-semibold">
+    <section aria-labelledby="tablet-title" className={CARD}>
+      <h2 id="tablet-title" className="text-xl">
         {t('tablet.title')}
       </h2>
       <p className="text-ink-muted">{t('tablet.body')}</p>
@@ -137,7 +157,7 @@ function TabletCard({
             onFocus={(e) => {
               e.target.select();
             }}
-            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-surface px-3 text-sm"
+            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-surface px-3 text-sm"
           />
           <button
             type="button"

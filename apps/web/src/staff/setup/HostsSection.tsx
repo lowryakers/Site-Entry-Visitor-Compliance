@@ -46,10 +46,12 @@ export function HostsSection({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('hosts.title')}</h2>
+      <h2 className="text-xl">{t('hosts.title')}</h2>
       <p className="text-ink-muted">{t('hosts.hint')}</p>
       {content.hosts.length === 0 ? (
-        <p className="text-ink-muted">{t('hosts.empty')}</p>
+        <p className="rounded-(--radius-control) border border-dashed border-line p-4 text-ink-muted">
+          {t('hosts.empty')}
+        </p>
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
           {content.hosts.map((h) => (

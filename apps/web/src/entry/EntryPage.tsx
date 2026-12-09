@@ -551,7 +551,7 @@ function TypeStep({
             onClick={() => {
               onChoose(vt.id);
             }}
-            className="min-h-16 rounded-(--radius-control) border border-line px-5 text-left text-lg font-semibold hover:border-accent hover:bg-accent/5"
+            className="min-h-16 rounded-(--radius-control) border border-field px-5 text-left text-lg font-semibold hover:border-accent hover:bg-accent/5"
           >
             {localize(vt.name, language)}
           </button>
@@ -743,7 +743,7 @@ function AboutStep({
               onChange={(e) => {
                 onPersonChange({ ...person, hostId: e.target.value, hostName: '' });
               }}
-              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-line bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+              className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             >
               <option value="">{t('details.hostNotListed')}</option>
               {hosts.map((h) => (

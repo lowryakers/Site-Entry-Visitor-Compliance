@@ -47,7 +47,9 @@ export const staffEs: StaffMessages = {
   'auth.requestNew': 'Obtener un enlace nuevo',
   'onSite.title': 'En el sitio ahora',
   'onSite.count': '{n} en el sitio',
-  'onSite.empty': 'No hay nadie registrado en este momento.',
+  'onSite.empty':
+    'No hay nadie en el sitio. Los visitantes aparecen aquí después de escanear su código QR.',
+  'onSite.openQr': 'Abrir su código QR',
   'onSite.since': 'Desde las {time}',
   'onSite.print': 'Imprimir lista',
   'onSite.signOut': 'Registrar salida',
@@ -56,7 +58,9 @@ export const staffEs: StaffMessages = {
   'log.title': 'Registro de visitas',
   'log.search': 'Buscar nombre, correo o empresa',
   'log.from': 'Desde la fecha',
-  'log.empty': 'Ninguna visita coincide.',
+  'log.empty': 'Ninguna visita coincide. Pruebe otra búsqueda u otra fecha.',
+  'log.none': 'Todavía no hay visitas. Aparecen aquí después del primer registro.',
+  'log.clear': 'Quitar filtros',
   'export.title': 'Registros para un auditor',
   'export.intro':
     'Todas las visitas en estas fechas, con respuestas, firmas y el texto exacto firmado.',
@@ -74,6 +78,7 @@ export const staffEs: StaffMessages = {
   'documents.open': 'Abrir',
   'documents.flag.expired': 'Seguro vencido',
   'documents.flag.missing': 'Sin seguro registrado',
+  'documents.flag.current': 'Seguro registrado',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',
   'type.askInsuranceHint':
@@ -165,6 +170,8 @@ export const staffEs: StaffMessages = {
     'Los visitantes escanean este código, o abren el enlace, para registrarse. Imprima el cartel para ponerlo en su entrada.',
   'qr.live': 'Activo: los visitantes ya pueden registrarse',
   'qr.notLive': 'Todavía no está activo: los visitantes no pueden registrarse.',
+  'qr.askOwner': 'Todavía no está activo. Pida al propietario de su sitio que empiece la prueba.',
+  'qr.none': 'Su código QR no se cargó. Recargue la página o escriba a {email}.',
   'qr.imageLabel': 'Código QR de {place}',
   'tablet.title': 'Tableta en la entrada',
   'tablet.body':
@@ -179,6 +186,11 @@ export const staffEs: StaffMessages = {
     'Este código QR se creó antes de que se guardaran los enlaces. Sigue funcionando; para reimprimirlo se necesita un código nuevo.',
   'nav.setup': 'Configuración',
   'setup.title': 'Configuración',
+  'setup.look': 'El aspecto de su sitio',
+  'setup.sections': 'Secciones de la configuración',
+  'setup.nav.look': 'Aspecto',
+  'setup.nav.hosts': 'Anfitriones',
+  'setup.nav.records': 'Registros',
   'setup.types': 'Tipos de visitante',
   'setup.typesHint':
     'Lo que eligen los visitantes al escanear su código QR. Cada uno tiene sus propias preguntas y acuerdos.',
@@ -200,6 +212,7 @@ export const staffEs: StaffMessages = {
   'setup.back': 'Volver a configuración',
   'setup.save': 'Guardar cambios',
   'setup.saved': 'Guardado',
+  'setup.noChanges': 'Sin cambios',
   'setup.saveFailed': 'No se guardó: {reason}',
   'setup.english': 'Inglés',
   'setup.spanish': 'Español (opcional)',
@@ -261,13 +274,15 @@ export const staffEs: StaffMessages = {
   'billing.qrOff':
     'Su código QR aún no está activo: los visitantes no pueden registrarse hasta que empiece su prueba.',
   'billing.qrOffAction': 'Empezar la prueba gratuita',
+  'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
   'billing.ownerOnly':
     'Solo el propietario del sitio puede empezar la prueba o cambiar la facturación.',
   'billing.trialHint':
     'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
   'billing.monthly': '${price} por ubicación al mes',
-  'billing.yearly': '${price} por ubicación al año (dos meses gratis)',
+  'billing.yearly': '${price} por ubicación al año',
+  'billing.twoMonthsFree': 'dos meses gratis',
   'billing.startMonthly': 'Empezar prueba gratuita, ${price} al mes',
   'billing.startYearly': 'Empezar prueba gratuita, ${price} al año',
   'billing.cardOnStripe':
@@ -321,6 +336,10 @@ export const staffEs: StaffMessages = {
   'branding.color.title': 'Color de marca',
   'branding.color.hint':
     'Se usa en la barra superior y el botón principal de las pantallas de registro de visitantes, y como acento en su cartel.',
+  'branding.color.unset': 'Sin color. Los visitantes ven el registro sin personalizar.',
+  'branding.color.none': 'Ninguno',
+  'branding.color.notSet': 'Sin color',
+  'branding.color.choose': 'Elegir un color',
   'branding.color.label': 'Color',
   'branding.color.picker': 'Elegir un color',
   'branding.color.hex': 'Código hexadecimal',
