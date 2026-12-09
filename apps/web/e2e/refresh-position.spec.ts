@@ -19,7 +19,8 @@ const TARGET = 500;
  */
 async function reloadKeepsPlace(
   page: Page,
-  slow: string[],
+  /** URLs to slow down: 600 ms each, or as long as given. */
+  slow: (string | [string, number])[],
   loaded: () => Promise<void>,
   anchor: Locator,
 ) {
@@ -50,11 +51,13 @@ async function reloadKeepsPlace(
   const anchorTop = async () => (await anchor.boundingBox())?.y ?? Number.NaN;
   const before = await anchorTop();
 
-  for (const url of slow)
+  for (const entry of slow) {
+    const [url, ms] = typeof entry === 'string' ? [entry, 600] : entry;
     await page.route(url, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise((resolve) => setTimeout(resolve, ms));
       await route.continue();
     });
+  }
   await page.reload();
   await loaded();
   // Settled: the same position on three looks in a row, and the right one.
@@ -68,7 +71,7 @@ async function reloadKeepsPlace(
         last = y;
         return steady >= 2 && Math.abs(y - TARGET) <= 10;
       },
-      { timeout: 5000, intervals: [100] },
+      { timeout: 15_000, intervals: [100] },
     )
     .toBe(true);
   expect(
@@ -135,11 +138,13 @@ test('On site: a reload lands where the person was', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 400 });
   await page.goto('/app');
   // The list, and the getting-started panel's own loads, all slow.
-  const slow = [
-    '**/api/staff/on-site',
-    '**/api/staff/entry-points',
-    '**/api/staff/branding',
-    '**/api/billing',
+  // The panel's parts arrive well after the list, so a page that restored on
+  // the list alone would always be caught, on every engine.
+  const slow: [string, number][] = [
+    ['**/api/staff/on-site', 600],
+    ['**/api/staff/entry-points', 1500],
+    ['**/api/staff/branding', 1500],
+    ['**/api/billing', 1500],
   ];
   const title = page.getByRole('heading', { name: m['onSite.title'] });
   await reloadKeepsPlace(
@@ -160,14 +165,37 @@ test('On site: a reload still lands in place when billing cannot load', async ({
   await page.goto('/app');
   const title = page.getByRole('heading', { name: m['onSite.title'] });
   await page.route('**/api/billing', (route) => route.abort());
+  // Several reloads in a row: a part of the panel laid out just after the
+  // restore showed up only some of the time.
+  for (let i = 0; i < 4; i++)
+    await reloadKeepsPlace(
+      page,
+      ['**/api/staff/on-site'],
+      async () => {
+        await expect(title).toBeVisible();
+        await expect(page.getByRole('status').first()).toBeVisible();
+      },
+      title,
+    );
+});
+
+test('a page whose data arrives after the give-up is still put back where it was', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await useLanguage(page, 'en');
+  await signUpSite(page, 'refresh-late');
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto('/app/setup');
+  const team = page.getByRole('heading', { name: m['team.title'] });
+  // The team card answers only after the 8-second give-up.
   await reloadKeepsPlace(
     page,
-    ['**/api/staff/on-site'],
+    [['**/api/staff/team', 9500]],
     async () => {
-      await expect(title).toBeVisible();
-      await expect(page.getByRole('status').first()).toBeVisible();
+      await expect(team).toBeVisible();
     },
-    title,
+    team,
   );
 });
 

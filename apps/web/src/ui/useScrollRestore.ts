@@ -12,6 +12,9 @@ const keyOf = (path: string) => `scroll:${path}`;
 /** How long a restore may wait for its page's data before it stops holding the page still. */
 const GIVE_UP_MS = 8000;
 
+/** Frames the restored position is held for, while the page finishes its layout. */
+const HOLD_FRAMES = 3;
+
 /** Whether this document was opened by reloading the given path. */
 function reloadedAt(path: string): boolean {
   const [nav] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -77,9 +80,32 @@ export function useScrollRestore(ready: boolean): void {
       anchorBack();
       return;
     }
+    // Put the position back, and hold it for a few frames: a last part of the
+    // page can still lay itself out just after the data is in. Anchoring stays
+    // off meanwhile, and the person scrolling ends the hold at once.
+    let frames = HOLD_FRAMES;
+    let moved = false;
+    const stop = () => {
+      moved = true;
+    };
+    const touch = { passive: true, once: true } as const;
+    window.addEventListener('wheel', stop, touch);
+    window.addEventListener('touchstart', stop, touch);
+    window.addEventListener('keydown', stop, { once: true });
+    const hold = () => {
+      if (!moved && Math.abs(window.scrollY - saved) > 1) window.scrollTo(0, saved);
+      if (moved || --frames <= 0) {
+        window.removeEventListener('wheel', stop);
+        window.removeEventListener('touchstart', stop);
+        window.removeEventListener('keydown', stop);
+        anchorBack();
+        return;
+      }
+      requestAnimationFrame(hold);
+    };
     requestAnimationFrame(() => {
       window.scrollTo(0, saved);
-      anchorBack();
+      requestAnimationFrame(hold);
     });
   }, [ready, path]);
 }
