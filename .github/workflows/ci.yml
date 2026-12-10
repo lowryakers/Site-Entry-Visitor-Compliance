@@ -66,7 +66,9 @@ jobs:
   e2e:
     name: Browser tests (phone, tablet, iPhone)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # About 4 minutes of browser installs and 10-12 of tests (432 across three
+    # devices); 15 was being reached on slow runners, cancelling green runs.
+    timeout-minutes: 25
     # The browser tests run the real API against a database rebuilt from
     # migration 0001 and seeded with one customer per industry pack.
     services:
