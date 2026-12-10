@@ -66,7 +66,7 @@ jobs:
   e2e:
     name: Browser tests (phone, tablet, iPhone)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30 # TEMPORARY DIAGNOSTIC
+    timeout-minutes: 15
     # The browser tests run the real API against a database rebuilt from
     # migration 0001 and seeded with one customer per industry pack.
     services:
@@ -90,8 +90,7 @@ jobs:
       - name: Install browsers
         run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
       - name: End-to-end, accessibility and layout
-        # TEMPORARY DIAGNOSTIC: the sign-up fill race, swept, on WebKit and Chromium.
-        run: pnpm --filter @app/web exec playwright test e2e/zz-race.local.spec.ts --project=phone-iphone --project=phone-android --repeat-each=3
+        run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
