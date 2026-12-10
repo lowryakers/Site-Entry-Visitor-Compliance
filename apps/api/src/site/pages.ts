@@ -79,7 +79,6 @@ main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.01
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 main.doc p,main.doc li{text-wrap:pretty}
-.draft{background:#fef3c7;border:1px solid #f59e0b;border-radius:12px;padding:.75rem 1rem;color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .foot{background:var(--ink)}
@@ -200,10 +199,7 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}</body>
 
 export function legalPage(doc: LegalDocument, appUrl: string): string {
   const html = markdown.parse(legalSource(doc), { async: false });
-  const body = `<main class="doc">${html.replace(
-    /<p><strong>(Version [^<]*pending attorney review\.)<\/strong>/,
-    '<p class="draft"><strong>$1</strong>',
-  )}</main>`;
+  const body = `<main class="doc">${html}</main>`;
   return layout(
     `${TITLES[doc]} · ${COMPANY.product}`,
     `${COMPANY.product} ${TITLES[doc]}.`,

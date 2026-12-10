@@ -29,6 +29,8 @@ export const staffEn = {
   'login.email': 'Work email',
   'login.submit': 'Email me a sign-in link',
   'login.noAccount': 'New here? Set up your site',
+  'signup.charge':
+    'After your {days}-day free trial, your card is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
   'signup.legal.before': 'By starting your trial you agree to the',
   'signup.legal.terms': 'Terms of Service',
   'signup.legal.and': 'and',

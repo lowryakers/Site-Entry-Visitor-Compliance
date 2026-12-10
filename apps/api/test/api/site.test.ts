@@ -208,16 +208,19 @@ describe('every public page', () => {
 });
 
 describe('the legal documents', () => {
-  it.each(LEGAL_DOCUMENTS)('%s has a file for its current version, marked as a draft', (doc) => {
-    expect(legalSource(doc, LEGAL_VERSIONS[doc])).toContain(
-      `Version ${LEGAL_VERSIONS[doc]} draft, pending attorney review`,
-    );
-  });
+  it.each(LEGAL_DOCUMENTS)(
+    '%s has a file for its current version, with no draft marking',
+    (doc) => {
+      const source = legalSource(doc, LEGAL_VERSIONS[doc]);
+      expect(source).toContain(`**Version ${LEGAL_VERSIONS[doc]}.** Effective date:`);
+      expect(source).not.toMatch(/draft|attorney/i);
+    },
+  );
 
   it.each(LEGAL_DOCUMENTS)('/%s is published', async (doc) => {
     const res = await get(`/${doc}`);
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('class="draft"');
+    expect(res.body).not.toMatch(/class="draft"|attorney|draft/i);
     expect(res.body).toContain('Effective date');
   });
 
@@ -228,8 +231,9 @@ describe('the legal documents', () => {
 
   it('names every subprocessor in the privacy policy', async () => {
     const res = await get('/privacy');
-    for (const name of ['Railway', 'Postmark', 'Stripe', 'Cloudflare'])
+    for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare'])
       expect(res.body).toContain(name);
+    expect(res.body).not.toContain('Postmark');
   });
 });
 

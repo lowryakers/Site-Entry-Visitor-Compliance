@@ -2,7 +2,7 @@
 // credential, so there is nothing to forget, reset or leak.
 import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
 import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
-import { TRIAL_DAYS } from '@app/shared/plans';
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -277,6 +277,14 @@ export function SignUpPage() {
           <Button type="submit" form="signup" disabled={busy || unavailable}>
             {t('signup.submit')}
           </Button>
+          {/* Under the button, so the form stays right above it on a wide screen. */}
+          <p className="text-center text-sm text-ink-muted">
+            {t('signup.charge', {
+              days: TRIAL_DAYS,
+              monthly: PRICES.monthly,
+              yearly: PRICES.yearly,
+            })}
+          </p>
           {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
           <p className="text-center text-sm text-ink-muted">
             {t('signup.legal.before')}{' '}

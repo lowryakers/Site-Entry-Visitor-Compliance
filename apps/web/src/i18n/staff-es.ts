@@ -30,6 +30,8 @@ export const staffEs: StaffMessages = {
   'login.email': 'Correo de trabajo',
   'login.submit': 'Enviarme un enlace para entrar',
   'login.noAccount': '¿Es nuevo? Configure su sitio',
+  'signup.charge':
+    'Después de su prueba gratuita de {days} días, se cobrará a su tarjeta ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
   'signup.legal.before': 'Al empezar su prueba acepta los',
   'signup.legal.terms': 'Términos del servicio (en inglés)',
   'signup.legal.and': 'y la',
