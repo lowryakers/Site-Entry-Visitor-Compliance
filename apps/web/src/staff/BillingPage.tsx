@@ -190,7 +190,9 @@ export function BillingPage({
                   <Button
                     variant={plan === 'monthly' ? 'primary' : 'secondary'}
                     disabled={busy}
-                    onClick={() => void go(() => api.checkout({ plan }), 'billing.checkoutFailed')}
+                    onClick={() =>
+                      void go(() => api.checkout({ plan, language }), 'billing.checkoutFailed')
+                    }
                   >
                     {billing.trialAvailable
                       ? t(plan === 'monthly' ? 'billing.startMonthly' : 'billing.startYearly', {

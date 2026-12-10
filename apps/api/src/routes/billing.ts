@@ -62,7 +62,13 @@ export const billingRoutes =
         if (!provider) throw notEnabled();
         const { orgId, userId } = userOf(request);
         const url = await withTenant(db, orgId, (tx) =>
-          startCheckout(tx, provider, { orgId, userId, plan: request.body.plan, publicUrl }),
+          startCheckout(tx, provider, {
+            orgId,
+            userId,
+            plan: request.body.plan,
+            language: request.body.language,
+            publicUrl,
+          }),
         );
         return { url };
       },

@@ -1,6 +1,7 @@
 // Billing contracts. One published price per location; everything included.
 import { z } from 'zod';
 
+import { Language } from './content.ts';
 import { PLANS } from './plans.ts';
 import { NOTE_MAX, RETENTION_REASONS } from './retention.ts';
 
@@ -42,7 +43,8 @@ export const BillingState = z.object({
 });
 export type BillingState = z.infer<typeof BillingState>;
 
-export const CheckoutRequest = z.strictObject({ plan: Plan });
+/** Starting checkout: the plan, and the app's language for Stripe's page (decision 0042). */
+export const CheckoutRequest = z.strictObject({ plan: Plan, language: Language.default('en') });
 export type CheckoutRequest = z.input<typeof CheckoutRequest>;
 
 /** "Cancel plan": the owner's reason, and their words for some reasons (decision 0038). */

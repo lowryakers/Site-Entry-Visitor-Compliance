@@ -1,0 +1,86 @@
+// What Stripe's Checkout is asked for (decision 0042): its language follows the
+// app's, and only a plan that starts with a trial gets the line above the
+// Subscribe button saying the card is charged after it.
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { describe, expect, it } from 'vitest';
+import { CHECKOUT_TEXT_MAX, chargeSentence } from '../../src/billing/checkout-text.ts';
+import { checkoutSessionParams, type CheckoutInput } from '../../src/billing/provider.ts';
+
+const options = {
+  prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
+  trialDays: TRIAL_DAYS,
+};
+const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
+  orgId: '00000000-0000-4000-8000-000000000001',
+  email: 'owner@example.com',
+  plan: 'monthly',
+  quantity: 1,
+  withTrial: true,
+  successUrl: 'https://app.example/app/billing?started=1',
+  cancelUrl: 'https://app.example/app/billing',
+  language: 'en',
+  ...over,
+});
+
+const EXPECTED = {
+  en: {
+    monthly:
+      'After your 14-day free trial, your card is charged $39 per location every month until you cancel. You can cancel any time on the Billing page in Entrisa.',
+    yearly:
+      'After your 14-day free trial, your card is charged $390 per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.',
+  },
+  es: {
+    monthly:
+      'Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $39 por ubicación cada mes hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.',
+    yearly:
+      'Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $390 por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.',
+  },
+} as const;
+
+describe('checkoutSessionParams', () => {
+  for (const language of ['en', 'es'] as const)
+    for (const plan of ['monthly', 'yearly'] as const)
+      it(`with a trial, in ${language}, ${plan}: the charge line above Subscribe, and Stripe's page in ${language}`, () => {
+        const params = checkoutSessionParams(input({ language, plan }), options);
+        const submit = params.custom_text?.submit;
+        expect(submit && typeof submit === 'object' ? submit.message : submit).toBe(
+          EXPECTED[language][plan],
+        );
+        expect(params.locale).toBe(language);
+        expect(params.subscription_data?.trial_period_days).toBe(TRIAL_DAYS);
+      });
+
+  it('without a trial: no custom text, the language still set', () => {
+    const params = checkoutSessionParams(input({ withTrial: false, language: 'es' }), options);
+    expect(params).not.toHaveProperty('custom_text');
+    expect(params.locale).toBe('es');
+    expect(params.subscription_data).not.toHaveProperty('trial_period_days');
+  });
+
+  it('keeps everything else as before', () => {
+    const params = checkoutSessionParams(input({ plan: 'yearly', quantity: 2 }), options);
+    expect(params).toMatchObject({
+      mode: 'subscription',
+      line_items: [{ price: 'price_yearly', quantity: 2 }],
+      payment_method_collection: 'always',
+      customer_email: 'owner@example.com',
+      client_reference_id: '00000000-0000-4000-8000-000000000001',
+      metadata: { orgId: '00000000-0000-4000-8000-000000000001' },
+      success_url: 'https://app.example/app/billing?started=1',
+      cancel_url: 'https://app.example/app/billing',
+    });
+  });
+});
+
+describe('chargeSentence', () => {
+  it('takes the price and the trial length from the published plans, and fits Stripe’s limit', () => {
+    for (const language of ['en', 'es'] as const)
+      for (const plan of ['monthly', 'yearly'] as const) {
+        const sentence = chargeSentence(language, plan, TRIAL_DAYS);
+        expect(sentence).toContain(`$${String(PRICES[plan])}`);
+        expect(sentence).toContain(String(TRIAL_DAYS));
+        expect(sentence.length).toBeLessThanOrEqual(CHECKOUT_TEXT_MAX);
+      }
+    expect(chargeSentence('en', 'monthly', 30)).toContain('30-day');
+  });
+});

@@ -106,6 +106,24 @@ describe('a new site', () => {
     expect(body.error.code).toBe('site_inactive');
   });
 
+  it('passes the app’s language to checkout: Spanish when asked, English when not, and nothing else', async () => {
+    const site = await signUpAndSignIn(app);
+    const start = (payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/billing/checkout',
+        payload,
+        headers: { ...fromOurSite, cookie: site.cookie },
+      });
+    expect((await start({ plan: 'yearly', language: 'es' })).statusCode).toBe(200);
+    expect(billing.checkouts.at(-1)).toMatchObject({ plan: 'yearly', language: 'es' });
+    expect((await start({ plan: 'monthly' })).statusCode).toBe(200);
+    expect(billing.checkouts.at(-1)).toMatchObject({ plan: 'monthly', language: 'en' });
+    const before = billing.checkouts.length;
+    expect((await start({ plan: 'monthly', language: 'fr' })).statusCode).toBe(400);
+    expect(billing.checkouts.length).toBe(before);
+  });
+
   it('starts the trial through checkout: one location, with the trial, for the owner', async () => {
     const site = await signUpAndSignIn(app);
     const res = await app.inject({

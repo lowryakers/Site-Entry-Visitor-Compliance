@@ -1,5 +1,5 @@
 // Subscription state, checkout, and applying Stripe's webhook events.
-import type { BillingState, Plan, SubscriptionStatus } from '@app/shared';
+import type { BillingState, Language, Plan, SubscriptionStatus } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { REASONS_WITH_NOTE, type RetentionReason } from '@app/shared/retention';
 import { sql } from 'kysely';
@@ -51,7 +51,7 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
 export async function startCheckout(
   tx: TenantTx,
   provider: BillingProvider,
-  input: { orgId: string; userId: string; plan: Plan; publicUrl: string },
+  input: { orgId: string; userId: string; plan: Plan; language: Language; publicUrl: string },
 ): Promise<string> {
   const sub = await tx.selectFrom('subscriptions').select('status').executeTakeFirst();
   if (sub && isLive(sub.status as SubscriptionStatus)) {
@@ -70,6 +70,7 @@ export async function startCheckout(
     orgId: input.orgId,
     email: user.email,
     plan: input.plan,
+    language: input.language,
     quantity: Math.max(1, locations.n),
     // One free trial per site: a site that has had a subscription pays from the start.
     withTrial: !sub,

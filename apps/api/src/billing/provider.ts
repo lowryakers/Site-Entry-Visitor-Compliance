@@ -1,7 +1,8 @@
 // The one place that knows about Stripe. Everything else works with these
 // plain shapes, so the domain code and the tests never touch Stripe itself.
-import type { Plan, SubscriptionStatus } from '@app/shared';
+import type { Language, Plan, SubscriptionStatus } from '@app/shared';
 import Stripe from 'stripe';
+import { chargeSentence } from './checkout-text.ts';
 
 export interface SubscriptionSnapshot {
   orgId: string;
@@ -38,6 +39,39 @@ export interface CheckoutInput {
   withTrial: boolean;
   successUrl: string;
   cancelUrl: string;
+  /** The app's language: Stripe's page and the charge line follow it (decision 0042). */
+  language: Language;
+}
+
+/** The Checkout session Stripe is asked for: kept apart so a test can read it. */
+export function checkoutSessionParams(
+  input: CheckoutInput,
+  options: { prices: Record<Plan, string>; trialDays: number },
+): Stripe.Checkout.SessionCreateParams {
+  return {
+    mode: 'subscription',
+    line_items: [{ price: options.prices[input.plan], quantity: input.quantity }],
+    payment_method_collection: 'always',
+    customer_email: input.email,
+    client_reference_id: input.orgId,
+    metadata: { orgId: input.orgId },
+    subscription_data: {
+      metadata: { orgId: input.orgId },
+      ...(input.withTrial ? { trial_period_days: options.trialDays } : {}),
+    },
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    locale: input.language,
+    // Above the Subscribe button, only when a trial comes first: the card is
+    // charged automatically after it, and how to cancel (decision 0042).
+    ...(input.withTrial
+      ? {
+          custom_text: {
+            submit: { message: chargeSentence(input.language, input.plan, options.trialDays) },
+          },
+        }
+      : {}),
+  };
 }
 
 export interface PortalInput {
@@ -132,20 +166,9 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
 
   return {
     async createCheckout(input) {
-      const session = await stripe.checkout.sessions.create({
-        mode: 'subscription',
-        line_items: [{ price: options.prices[input.plan], quantity: input.quantity }],
-        payment_method_collection: 'always',
-        customer_email: input.email,
-        client_reference_id: input.orgId,
-        metadata: { orgId: input.orgId },
-        subscription_data: {
-          metadata: { orgId: input.orgId },
-          ...(input.withTrial ? { trial_period_days: options.trialDays } : {}),
-        },
-        success_url: input.successUrl,
-        cancel_url: input.cancelUrl,
-      });
+      const session = await stripe.checkout.sessions.create(
+        checkoutSessionParams(input, { prices: options.prices, trialDays: options.trialDays }),
+      );
       if (!session.url) throw new Error('Stripe returned no checkout URL');
       return session.url;
     },
