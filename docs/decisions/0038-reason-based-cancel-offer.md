@@ -16,17 +16,17 @@ the owner is not asked twice.
 
 ## The offer
 
-| Reason                                                          | Coupon                                                |
-| --------------------------------------------------------------- | ----------------------------------------------------- |
-| It costs too much                                               | `STRIPE_COUPON_RETENTION_50` (50% off, 3 months)      |
-| We're not using it enough; we only need it for part of the year | `STRIPE_COUPON_RETENTION_FREE_MONTH` (100% off, once) |
-| It's missing something we need; we're switching; something else | none                                                  |
+| Reason                                                          | Coupon                                               |
+| --------------------------------------------------------------- | ---------------------------------------------------- |
+| It costs too much                                               | `STRIPE_COUPON_RETENTION_50` ($19.50 off, 3 months)  |
+| We're not using it enough; we only need it for part of the year | `STRIPE_COUPON_RETENTION_FREE_MONTH` ($39 off, once) |
+| It's missing something we need; we're switching; something else | none                                                 |
 
 A coupon is offered only when all of these hold:
 
 - **Monthly plan**, a trial on the monthly plan included. **Never yearly:** the
-  100%-off-once coupon would make a whole $390 yearly invoice free, and the
-  three-month 50% coupon would run out before a yearly plan's next invoice.
+  $39-off-once coupon would come off a $390 yearly invoice, and the
+  three-month coupon would run out before a yearly plan's next invoice.
 - **Status is trialing or active.** `past_due` is a card problem, not a price
   problem.
 - **No discount on the subscription in Stripe.** A failed read counts as a
@@ -83,7 +83,10 @@ redeemed plan is not cancelled. So the Billing page:
 
 ## Stripe setup
 
-- Two coupons: 50% off, repeating, 3 months; 100% off, once.
+- Two fixed-dollar coupons: $19.50 off, repeating, 3 months
+  (`entrisa_retention_1950_3mo`); $39 off, once (`entrisa_retention_39_once`).
+  Fixed amounts, not percentages, so a customer who redeems and then switches
+  to yearly in the portal loses at most that amount (Lowry, 2026-12-10).
 - Two app settings: `STRIPE_COUPON_RETENTION_50` and
   `STRIPE_COUPON_RETENTION_FREE_MONTH`.
 - Customer portal → Cancellations: turn "Cancellation reasons" off. Leave

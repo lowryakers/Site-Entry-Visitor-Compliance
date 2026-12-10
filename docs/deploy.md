@@ -92,8 +92,8 @@ Billing is off until these are set; QR codes stay live meanwhile.
    coupon id; a missing one means that offer is not made:
 
    ```
-   STRIPE_COUPON_RETENTION_50=<coupon: 50% off, repeating, 3 months>
-   STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: 100% off, once>
+   STRIPE_COUPON_RETENTION_50=<coupon: $19.50 off, repeating, 3 months>
+   STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: $39 off, once>
    ```
 
    With these, in Settings → Billing → Customer portal → Cancellations, turn

@@ -24,7 +24,7 @@ describe('couponFor', () => {
     expect(couponFor({ ...base, reason })).toBe(expected);
   });
 
-  it('never offers a coupon on a yearly plan (a 100%-off-once coupon would zero a $390 invoice)', () => {
+  it('never offers a coupon on a yearly plan (a $39-off-once coupon on a $390 yearly invoice)', () => {
     for (const reason of RETENTION_REASONS)
       for (const status of ['active', 'trialing'] as const)
         expect(couponFor({ ...base, reason, status, plan: 'yearly' })).toBeNull();

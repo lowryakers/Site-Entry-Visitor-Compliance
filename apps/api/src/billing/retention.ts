@@ -4,9 +4,9 @@ import type { Plan, SubscriptionStatus } from '@app/shared';
 import type { RetentionReason } from '@app/shared/retention';
 
 export interface RetentionCoupons {
-  /** 50% off for three months, for "it costs too much". */
+  /** $19.50 off for three months, for "it costs too much". */
   fifty: string | null;
-  /** The next month free, for "not using it enough" and "only part of the year". */
+  /** $39 off the next invoice, for "not using it enough" and "only part of the year". */
   freeMonth: string | null;
 }
 
@@ -28,8 +28,8 @@ export function couponFor(input: {
         : null;
   if (!coupon) return null;
   // Monthly plans only, a trial on the monthly plan included. Never yearly: the
-  // 100%-off-once coupon would make a whole $390 yearly invoice free, and the
-  // three-month 50% coupon would run out before a yearly plan's next invoice.
+  // $39-off-once coupon would come off a $390 yearly invoice, and the
+  // three-month coupon would run out before a yearly plan's next invoice.
   if (input.plan !== 'monthly') return null;
   // past_due is a card problem, not a price problem.
   if (input.status !== 'trialing' && input.status !== 'active') return null;
