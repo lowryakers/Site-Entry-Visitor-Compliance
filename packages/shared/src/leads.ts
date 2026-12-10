@@ -2,9 +2,10 @@
 // No zod here, so the web app can import it as a value.
 
 /**
- * DRAFT, FOR ATTORNEY REVIEW. The SMS consent sentence shown next to the
- * unticked box on the sign-up form. The attorney's wording replaces `text`,
- * with a new `version`: the server refuses a sign-up that consented to a
+ * DRAFT, FOR LOWRY TO APPROVE before texts are switched on
+ * (docs/leads-setup.md). The SMS consent sentence shown next to the unticked
+ * box on the sign-up form. Approved wording replaces `text`, with a new
+ * `version`: the server refuses a sign-up that consented to a
  * version that is no longer current (the same rule as the Terms).
  */
 export const SMS_CONSENT = {

@@ -132,9 +132,9 @@ Si necesita ayuda antes, solo responda.${SIGNATURE}`,
 };
 
 /**
- * DRAFT, FOR ATTORNEY REVIEW. Appended to every lead email: the sender's
- * postal address and a working unsubscribe link. The attorney's wording
- * replaces these lines.
+ * DRAFT, FOR LOWRY TO APPROVE before lead email is switched on
+ * (docs/leads-setup.md). Appended to every lead email: the sender's postal
+ * address and a working unsubscribe link. Approved wording replaces these lines.
  */
 export const UNSUBSCRIBE_FOOTER: Record<Language, string> = {
   en: `--
