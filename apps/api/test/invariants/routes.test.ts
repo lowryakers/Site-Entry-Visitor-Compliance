@@ -22,6 +22,10 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /health',
     'GET /privacy',
     'GET /terms',
+    // Help and the guides (decision 0039).
+    'GET /support',
+    'GET /quickstart',
+    'GET /security',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',

@@ -83,8 +83,10 @@ main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .foot{background:var(--ink)}
-.footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0}
+.footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
+.footsupport a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
+.footsupport a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
 footer.bottom a{color:#fff;text-underline-offset:3px}
@@ -183,7 +185,7 @@ export function layout(
   </div>
 </header>
 ${body}
-<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
+<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"><nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav></div>
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -228,5 +230,12 @@ export function notFoundPage(appUrl: string): string {
   );
 }
 
-/** The pages a search engine should know: the front page and the legal documents. */
-export const SITEMAP_PATHS = ['/', ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`)];
+/** Every public page, and the ones a search engine should know: the front
+ * page, the legal documents, then help and the guides (decision 0039). */
+export const SITEMAP_PATHS = [
+  '/',
+  ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`),
+  '/support',
+  '/quickstart',
+  '/security',
+];
