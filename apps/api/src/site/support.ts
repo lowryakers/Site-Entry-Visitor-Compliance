@@ -4,9 +4,9 @@
 import { COMPANY } from '@app/shared/legal';
 import { escapeHtml, layout } from './pages.ts';
 
-/** A public status page, once there is one. Linking it is an outbound address,
- * which the "loads nothing from another address" test must then allow. */
-export const STATUS_URL: string | null = null;
+/** The public status page (UptimeRobot). The one outbound link on the public
+ * site: the "loads nothing from another address" test allows exactly this. */
+export const STATUS_URL: string | null = 'https://stats.uptimerobot.com/sEsW3ybXRK';
 
 const email = escapeHtml(COMPANY.email);
 const mail = `<a href="mailto:${email}">${email}</a>`;

@@ -185,7 +185,10 @@ describe('every public page', () => {
         ...[...html.matchAll(/url\(['"]?([^'")]+)/g)].map((m) => m[1] ?? ''),
       ];
       expect(refs.length).toBeGreaterThan(0);
-      for (const ref of refs)
+      // The one deliberate exception: a plain link (not a script, font or image)
+      // to the status page, on /support only.
+      const outbound = url === '/support' ? [STATUS_URL] : [];
+      for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
         );
@@ -358,8 +361,15 @@ describe('help and the guides (decision 0039)', () => {
     expect(contact).toContain('<a href="/support">Support</a>');
   });
 
-  it('says the status page is coming soon until there is one, then links it', () => {
-    expect(STATUS_URL).toBeNull();
+  it('says the status page is coming soon until there is one, then links it', async () => {
+    expect(STATUS_URL).toBe('https://stats.uptimerobot.com/sEsW3ybXRK');
+    const live = (await get('/support')).body;
+    for (const label of ['System status', 'Estado del sistema'])
+      expect(live).toContain(
+        `<a href="https://stats.uptimerobot.com/sEsW3ybXRK" rel="noopener">${label}</a>`,
+      );
+    expect(live).not.toContain('coming soon');
+    expect(live).not.toContain('Pronto habrá una página pública de estado.');
     const without = supportPage(APP, null);
     expect(without).not.toContain('System status</a>');
     expect(without).toContain('A public status page is coming soon.');

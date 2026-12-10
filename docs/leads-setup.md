@@ -7,11 +7,13 @@ flags are set.**
 
 > **Do not switch any of this on in production yet.** Follow-up email and a
 > phone number kept for a text are new uses of personal data. The Privacy
-> Policy in force (2026-12-2) does not describe them. Wait for the attorney's
-> new Privacy version (it lands as a new file in `legal/privacy/` plus a
-> one-line change in `packages/shared/src/legal.ts`), then set the flags
-> below. Until then, the most that should run in production is nothing; a dry
-> run belongs in development or staging.
+> Policy in force does not describe them. **Don't set `LEADS_ENABLED` in
+> production until Lowry approves a new Privacy Policy version** that covers
+> lead data, its 12-month retention (`LEADS_RETENTION_DAYS=365`) and
+> unsubscribe. That version lands as a new file in `legal/privacy/` plus a
+> one-line change in `packages/shared/src/legal.ts`; then set the flags below.
+> Until then, the most that should run in production is nothing; a dry run
+> belongs in development or staging.
 
 ## What is sent, and when
 
@@ -75,9 +77,10 @@ In Railway, on the service:
 
 - `LEADS_ENABLED=true`
 - `LEADS_EMAIL_MODE=live`
-- `LEADS_EMAIL_PROVIDER=resend` (production sends through Resend today)
-- `LEADS_FROM_EMAIL="Lowry at Entrisa <hello@entrisa.com>"` (or another
-  address on the verified domain)
+- `LEADS_EMAIL_PROVIDER=resend`: the same Resend account as
+  `EMAIL_TRANSPORT=resend`
+- `LEADS_FROM_EMAIL="Lowry at Entrisa <hello@entrisa.com>"`. This sender is
+  for lead email only; sign-in email keeps the sender "Entrisa"
 - `LEADS_REPLY_TO=` an address Lowry reads (it defaults to `EMAIL_FROM`'s,
   hello@entrisa.com, which forwards to Gmail)
 - `LEADS_SIGNING_SECRET=` 32+ random characters. Changing it later breaks
@@ -166,12 +169,15 @@ A lead's personal data (the lead and its scheduled touches) is deleted
 unsubscribed address or a stopped number, and the events record, which holds
 no address, name or number.
 
-## For the attorney
+## Before switching on (Lowry approves)
 
+`LEADS_ENABLED` stays off in production until Lowry has approved all of these:
+
+- A new Privacy Policy version covering lead data (follow-up email and the
+  optional text), its 12-month retention and unsubscribe.
 - The SMS consent sentence (`SMS_CONSENT` in `packages/shared/src/leads.ts`,
   version `draft-0`).
 - The email footer with the postal address and unsubscribe line
   (`UNSUBSCRIBE_FOOTER` in `apps/api/src/leads/copy.ts`).
 - The lead-data retention period (365 days).
-- A new Privacy Policy section covering follow-up email and the optional text.
 - The Spanish copy also needs a native speaker's review.
