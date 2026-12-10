@@ -2,6 +2,7 @@
 // plain shapes, so the domain code and the tests never touch Stripe itself.
 import type { Language, Plan, SubscriptionStatus } from '@app/shared';
 import Stripe from 'stripe';
+import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
 
 export interface SubscriptionSnapshot {
@@ -77,6 +78,10 @@ export function checkoutSessionParams(
 export interface PortalInput {
   customerId: string;
   returnUrl: string;
+  /** A portal configuration (bpc_…) to use instead of the account's default.
+   * The plain "manage" portal uses one without Stripe's own Cancel. Ignored
+   * with a cancel flow, which always keeps the default, where cancelling is on. */
+  configuration?: string;
   flow?: {
     type: 'cancel';
     subscriptionId: string;
@@ -91,6 +96,7 @@ export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.Se
   return {
     customer: input.customerId,
     return_url: input.returnUrl,
+    ...(input.configuration && !input.flow ? { configuration: input.configuration } : {}),
     ...(input.flow
       ? {
           flow_data: {
@@ -116,6 +122,54 @@ export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.Se
   };
 }
 
+/**
+ * What takes a scheduled cancellation off a subscription ("Keep my plan",
+ * decision 0041): cancel_at_period_end back to false, and cancel_at cleared
+ * (Stripe's empty value) where a cancelled trial set it (decision 0037). Null
+ * when nothing is scheduled, so nothing is written.
+ */
+export function resumeParams(sub: {
+  cancel_at_period_end: boolean;
+  cancel_at: number | null;
+}): Stripe.SubscriptionUpdateParams | null {
+  const params: Stripe.SubscriptionUpdateParams = {
+    ...(sub.cancel_at_period_end ? { cancel_at_period_end: false } : {}),
+    ...(sub.cancel_at !== null ? { cancel_at: '' as const } : {}),
+  };
+  return Object.keys(params).length > 0 ? params : null;
+}
+
+/** "Keep my plan" on a subscription Stripe has already ended. */
+export class PlanEndedError extends Error {
+  override name = 'PlanEndedError';
+}
+
+const ENDED: ReadonlySet<string> = new Set(['canceled', 'incomplete_expired']);
+
+/**
+ * Takes a scheduled cancellation off: reads the subscription, refuses one that
+ * has ended, and writes only when something is scheduled. True when Stripe
+ * changed something.
+ */
+export async function resumeWith(
+  subscriptions: {
+    retrieve(id: string): PromiseLike<{
+      status: string;
+      cancel_at_period_end: boolean;
+      cancel_at: number | null;
+    }>;
+    update(id: string, params: Stripe.SubscriptionUpdateParams): PromiseLike<unknown>;
+  },
+  subscriptionId: string,
+): Promise<boolean> {
+  const sub = await subscriptions.retrieve(subscriptionId);
+  if (ENDED.has(sub.status)) throw new PlanEndedError('This plan has ended.');
+  const params = resumeParams(sub);
+  if (!params) return false;
+  await subscriptions.update(subscriptionId, params);
+  return true;
+}
+
 export interface BillingProvider {
   /** Returns the URL of a hosted checkout page. */
   createCheckout(input: CheckoutInput): Promise<string>;
@@ -130,6 +184,17 @@ export interface BillingProvider {
    * read answers true, so no coupon is offered and cancelling still works.
    */
   subscriptionHasDiscount(subscriptionId: string): Promise<boolean>;
+  /**
+   * Takes a scheduled cancellation off the subscription. True when Stripe
+   * changed something; false when nothing was scheduled. Throws PlanEndedError
+   * when the subscription has already ended.
+   */
+  resumeSubscription(subscriptionId: string): Promise<boolean>;
+  /**
+   * The "manage" portal configuration, without Stripe's own Cancel (decision
+   * 0041), found or created by the app. Null: the account's default.
+   */
+  manageConfigurationId(): Promise<string | null>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -143,6 +208,10 @@ export interface StripeOptions {
   webhookSecret: string;
   prices: Record<Plan, string>;
   trialDays: number;
+  /** STRIPE_PORTAL_CONFIGURATION_MANAGE: an optional override of the manage configuration. */
+  manageConfigurationOverride?: string | null;
+  /** Where a failure to find or create the manage configuration is reported (error level). */
+  logError: (message: string) => void;
 }
 
 const SUBSCRIPTION_EVENTS = new Set([
@@ -157,6 +226,10 @@ const toDate = (seconds: number | null | undefined) => (seconds ? new Date(secon
 
 export function stripeProvider(options: StripeOptions): BillingProvider {
   const stripe = new Stripe(options.secretKey);
+  const manageConfigurationId = manageConfigurationResolver(stripe.billingPortal.configurations, {
+    override: options.manageConfigurationOverride ?? null,
+    logError: options.logError,
+  });
   const planOf = (priceId: string | undefined): Plan | null =>
     priceId === options.prices.monthly
       ? 'monthly'
@@ -186,6 +259,12 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
         return true;
       }
     },
+
+    resumeSubscription(subscriptionId) {
+      return resumeWith(stripe.subscriptions, subscriptionId);
+    },
+
+    manageConfigurationId,
 
     parseWebhook(rawBody, signature) {
       let event: Stripe.Event;

@@ -348,7 +348,11 @@ export const staffEs: StaffMessages = {
   'billing.deletesOn':
     'Su suscripción terminó. Descargue sus registros antes del {date}; después, los datos de este sitio se eliminan definitivamente.',
   'billing.downloadRecords': 'Descargar registros',
-  'billing.manage': 'Administrar tarjeta, plan o cancelación',
+  'billing.manage': 'Administrar tarjeta, facturas y plan',
+  'billing.keep': 'Mantener mi plan',
+  'billing.kept': 'Su plan está activo de nuevo. No perderá el acceso.',
+  'billing.keepFailed': 'No pudimos mantener su plan. Inténtelo de nuevo o escríbanos a {email}.',
+  'billing.active': 'Su plan está activo.',
   'billing.cancel': 'Cancelar el plan',
   'billing.cancelled': 'Su cancelación se registró. Puede tardar unos segundos en aparecer aquí.',
   'billing.checking': 'Consultando su plan con Stripe…',

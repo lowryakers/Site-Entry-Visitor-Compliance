@@ -2,7 +2,7 @@
 // portal is asked for. Signed with Stripe's own test signer, offline.
 import Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
-import { portalSessionParams, stripeProvider } from '../../src/billing/provider.ts';
+import { portalSessionParams, resumeParams, stripeProvider } from '../../src/billing/provider.ts';
 
 const SECRET = 'whsec_test_cancel_at';
 const provider = stripeProvider({
@@ -10,6 +10,7 @@ const provider = stripeProvider({
   webhookSecret: SECRET,
   prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
   trialDays: 14,
+  logError: () => undefined,
 });
 const signer = new Stripe('sk_test_offline');
 
@@ -122,5 +123,49 @@ describe('the portal', () => {
     expect(
       portalSessionParams({ customerId: 'cus_123', returnUrl: 'https://app.example/app/billing' }),
     ).toEqual({ customer: 'cus_123', return_url: 'https://app.example/app/billing' });
+  });
+});
+
+describe('"Keep my plan"', () => {
+  it('turns cancel_at_period_end off when only it is set', () => {
+    expect(resumeParams({ cancel_at_period_end: true, cancel_at: null })).toEqual({
+      cancel_at_period_end: false,
+    });
+  });
+
+  it('clears cancel_at with Stripe’s empty value when only it is set (a cancelled trial)', () => {
+    expect(resumeParams({ cancel_at_period_end: false, cancel_at: 1_797_984_000 })).toEqual({
+      cancel_at: '',
+    });
+  });
+
+  it('does both when both are set', () => {
+    expect(resumeParams({ cancel_at_period_end: true, cancel_at: 1_797_984_000 })).toEqual({
+      cancel_at_period_end: false,
+      cancel_at: '',
+    });
+  });
+
+  it('writes nothing when nothing is scheduled', () => {
+    expect(resumeParams({ cancel_at_period_end: false, cancel_at: null })).toBeNull();
+  });
+});
+
+describe('the manage portal configuration', () => {
+  it('is sent with the plain portal when set, and left out when not', () => {
+    expect(
+      portalSessionParams({
+        customerId: 'cus_123',
+        returnUrl: 'https://app.example/app/billing?returned=portal',
+        configuration: 'bpc_manage',
+      }),
+    ).toEqual({
+      customer: 'cus_123',
+      return_url: 'https://app.example/app/billing?returned=portal',
+      configuration: 'bpc_manage',
+    });
+    expect(
+      portalSessionParams({ customerId: 'cus_123', returnUrl: 'https://app.example/app/billing' }),
+    ).not.toHaveProperty('configuration');
   });
 });

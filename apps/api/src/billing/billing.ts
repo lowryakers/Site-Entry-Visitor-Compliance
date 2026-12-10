@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest } from '../http/http-error.ts';
-import type { BillingEvent, BillingProvider } from './provider.ts';
+import { PlanEndedError, type BillingEvent, type BillingProvider } from './provider.ts';
 import { couponFor, type RetentionCoupons } from './retention.ts';
 
 /**
@@ -86,10 +86,53 @@ export async function portalUrl(
 ): Promise<string> {
   const sub = await tx.selectFrom('subscriptions').select('stripe_customer_id').executeTakeFirst();
   if (!sub) throw badRequest('There is no subscription to manage yet.');
+  // Without Stripe's own Cancel (decision 0041); null when it cannot be had.
+  const configuration = await provider.manageConfigurationId();
   return provider.createPortal({
     customerId: sub.stripe_customer_id,
-    returnUrl: new URL('/app/billing', publicUrl).toString(),
+    // Stripe's "Return to Entrisa" link: Billing then says where the plan stands.
+    returnUrl: new URL('/app/billing?returned=portal', publicUrl).toString(),
+    ...(configuration ? { configuration } : {}),
   });
+}
+
+/**
+ * "Keep my plan": takes a scheduled cancellation off the site's subscription in
+ * Stripe (decision 0041). Only for a live plan that is set to end. The local row
+ * is not written here: Stripe's webhook updates it, and Billing reads it again.
+ */
+export async function resumePlan(
+  tx: TenantTx,
+  provider: BillingProvider,
+  actor: { orgId: string; userId: string },
+): Promise<void> {
+  const sub = await tx
+    .selectFrom('subscriptions')
+    .select(['stripe_subscription_id', 'status', 'cancel_at_period_end'])
+    .executeTakeFirst();
+  if (!sub || !isLive(sub.status as SubscriptionStatus))
+    throw badRequest('There is no plan to keep.');
+  if (!sub.cancel_at_period_end) throw badRequest('This plan is not set to end.');
+  let changed: boolean;
+  try {
+    changed = await provider.resumeSubscription(sub.stripe_subscription_id);
+  } catch (err) {
+    if (err instanceof PlanEndedError) throw badRequest('This plan has ended.');
+    throw err;
+  }
+  // Recorded only when Stripe changed something: a repeat click writes nothing.
+  if (!changed) return;
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: actor.orgId,
+      actor_type: 'user',
+      actor_id: actor.userId,
+      action: 'billing.resumed',
+      subject_type: 'subscription',
+      subject_id: sub.stripe_subscription_id,
+    })
+    .execute();
 }
 
 /** What cancelling needs to know about the request and who sent it. */

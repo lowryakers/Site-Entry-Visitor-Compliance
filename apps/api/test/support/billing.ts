@@ -7,7 +7,7 @@ import type {
   PortalInput,
   SubscriptionSnapshot,
 } from '../../src/billing/provider.ts';
-import { WebhookSignatureError } from '../../src/billing/provider.ts';
+import { PlanEndedError, WebhookSignatureError } from '../../src/billing/provider.ts';
 
 export class FakeBilling implements BillingProvider {
   readonly checkouts: CheckoutInput[] = [];
@@ -21,6 +21,8 @@ export class FakeBilling implements BillingProvider {
   /** How long createPortal takes to answer, as a slow Stripe would. */
   portalDelayMs = 0;
   readonly discountChecks: string[] = [];
+  /** Every subscription "Keep my plan" asked Stripe to resume. */
+  readonly resumes: string[] = [];
 
   createCheckout(input: CheckoutInput): Promise<string> {
     this.checkouts.push(input);
@@ -45,6 +47,23 @@ export class FakeBilling implements BillingProvider {
     this.discountChecks.push(subscriptionId);
     if (this.hasDiscount === 'throw') return Promise.reject(new Error('Stripe is unreachable'));
     return Promise.resolve(this.hasDiscount);
+  }
+
+  /** What resumeSubscription answers: true (Stripe changed something), false, or 'ended'. */
+  resumeResult: boolean | 'ended' = true;
+
+  resumeSubscription(subscriptionId: string): Promise<boolean> {
+    if (this.resumeResult === 'ended')
+      return Promise.reject(new PlanEndedError('This plan has ended.'));
+    this.resumes.push(subscriptionId);
+    return Promise.resolve(this.resumeResult);
+  }
+
+  /** The manage portal configuration (decision 0041); null stands for Stripe's default. */
+  manageConfiguration: string | null = 'bpc_fake_manage';
+
+  manageConfigurationId(): Promise<string | null> {
+    return Promise.resolve(this.manageConfiguration);
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

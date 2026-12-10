@@ -161,6 +161,7 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
+  billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),

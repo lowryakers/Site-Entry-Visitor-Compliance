@@ -341,7 +341,11 @@ export const staffEn = {
   'billing.deletesOn':
     'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
   'billing.downloadRecords': 'Download records',
-  'billing.manage': 'Manage card, plan or cancellation',
+  'billing.manage': 'Manage card, invoices and plan',
+  'billing.keep': 'Keep my plan',
+  'billing.kept': 'Your plan is active again. You won’t lose access.',
+  'billing.keepFailed': 'We couldn’t keep your plan. Please try again, or write to {email}.',
+  'billing.active': 'Your plan is active.',
   'billing.cancel': 'Cancel plan',
   'billing.cancelled': 'Your cancellation went through. It can take a few seconds to show here.',
   'billing.checking': 'Checking your plan with Stripe…',

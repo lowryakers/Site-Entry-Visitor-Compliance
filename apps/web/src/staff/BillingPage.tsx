@@ -1,5 +1,6 @@
 // The site's subscription: start the free trial (card in Stripe's own checkout),
-// see where it stands, and manage card, plan or cancellation in Stripe's portal.
+// see where it stands, manage card, invoices and plan in Stripe's portal, keep a
+// plan set to end, and cancel through the reason step (decisions 0038, 0041).
 import type { BillingState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
@@ -18,9 +19,34 @@ const CARD =
 const LIVE = new Set(['trialing', 'active', 'past_due']);
 /** Statuses in which the plan has ended (the API's own list). */
 const ENDED = new Set(['canceled', 'incomplete_expired']);
-/** After cancelling in Stripe's portal: read billing again this often, this many times. */
+/** After a change in Stripe: read billing again this often, this many times. */
 const RECHECK_MS = 2000;
 const RECHECKS = 5;
+
+/**
+ * Stripe's webhook can land a moment after a change: while `active` and not yet
+ * `done`, read billing again every RECHECK_MS, up to RECHECKS times. `waiting`
+ * while reading; `gaveUp` when the reads ran out first.
+ */
+function useRechecks(active: boolean, done: boolean, onRefresh: () => Promise<unknown>) {
+  const [rechecks, setRechecks] = useState(0);
+  const waiting = active && !done && rechecks < RECHECKS;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(
+      () => {
+        void onRefresh().finally(() => {
+          setRechecks((n) => n + 1);
+        });
+      },
+      rechecks === 0 ? 0 : RECHECK_MS,
+    );
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [waiting, rechecks, onRefresh]);
+  return { waiting, gaveUp: active && !done && rechecks >= RECHECKS };
+}
 
 export function BillingPage({
   billing,
@@ -40,11 +66,15 @@ export function BillingPage({
   // Back from Stripe's cancel page (decision 0037), read once: the address is
   // then cleaned, so a reload does not show the notice again.
   const [justCancelled] = useState(() => query.has('cancelled'));
-  const [rechecks, setRechecks] = useState(0);
+  // Back from the plain "manage" portal by its "Return to Entrisa" link (decision 0041).
+  const [backFromPortal] = useState(() => query.get('returned') === 'portal');
+  // "Keep my plan" was pressed and Stripe took the cancellation off.
+  const [kept, setKept] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('cancelled')) return;
+    if (!url.searchParams.has('cancelled') && !url.searchParams.has('returned')) return;
     url.searchParams.delete('cancelled');
+    url.searchParams.delete('returned');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   }, []);
 
@@ -63,22 +93,12 @@ export function BillingPage({
     };
   }, [onRefresh]);
   const ended = billing.status !== null && ENDED.has(billing.status);
+  const live = billing.status !== null && LIVE.has(billing.status);
   const cancelShows = billing.cancelAtPeriodEnd || ended;
-  const waitingForCancel = justCancelled && !cancelShows && rechecks < RECHECKS;
-  useEffect(() => {
-    if (!waitingForCancel) return;
-    const timer = window.setTimeout(
-      () => {
-        void onRefresh().finally(() => {
-          setRechecks((n) => n + 1);
-        });
-      },
-      rechecks === 0 ? 0 : RECHECK_MS,
-    );
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [waitingForCancel, rechecks, onRefresh]);
+  const { waiting: waitingForCancel } = useRechecks(justCancelled, cancelShows, onRefresh);
+  const keeping = useRechecks(kept, !billing.cancelAtPeriodEnd, onRefresh);
+  // From the portal, whatever changed there: read again a few times, saying what billing shows.
+  useRechecks(backFromPortal, false, onRefresh);
   const date = (iso: string) => formatDateTime(language, iso).replace(/,? \d{1,2}:\d{2}.*$/, '');
 
   // A payment step that fails says so in its own words, with where to get help.
@@ -104,8 +124,22 @@ export function BillingPage({
     billing.cancelAtPeriodEnd && !ended
       ? (billing.cancelAt ?? billing.trialEnd ?? billing.currentPeriodEnd)
       : null;
-  const canCancel =
-    canManage && billing.status !== null && LIVE.has(billing.status) && !billing.cancelAtPeriodEnd;
+  const canCancel = canManage && live && !billing.cancelAtPeriodEnd;
+  // A live plan set to end: keep it here, without Stripe's portal (decision 0041).
+  const canKeep = canManage && live && billing.cancelAtPeriodEnd;
+  const keep = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.billingResume();
+      setKept(true);
+      await onRefresh();
+    } catch {
+      setError(t('billing.keepFailed', { email: COMPANY.email }));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <>
@@ -122,6 +156,20 @@ export function BillingPage({
             : waitingForCancel
               ? t('billing.checking')
               : t('billing.stillActive')}
+        </Notice>
+      )}
+      {kept && (
+        <Notice>
+          {!billing.cancelAtPeriodEnd
+            ? t('billing.kept')
+            : keeping.waiting
+              ? t('billing.checking')
+              : t('billing.stillActive')}
+        </Notice>
+      )}
+      {backFromPortal && !kept && !justCancelled && (endsOn || (live && !cancelShows)) && (
+        <Notice>
+          {endsOn ? t('billing.endsNoCharge', { date: date(endsOn) }) : t('billing.active')}
         </Notice>
       )}
       {error && <Notice tone="warning">{error}</Notice>}
@@ -235,6 +283,13 @@ export function BillingPage({
         >
           {t('billing.cancel')}
         </Link>
+      )}
+      {canKeep && (
+        // Where "Cancel plan" would be: take the cancellation off in Stripe,
+        // without its portal (decision 0041).
+        <Button disabled={busy} onClick={() => void keep()}>
+          {t('billing.keep')}
+        </Button>
       )}
     </>
   );

@@ -102,6 +102,35 @@ Billing is off until these are set; QR codes stay live meanwhile.
    off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
    "Retention coupons" off (Entrisa picks the coupon per session).
 
+   **The "Manage card, invoices and plan" portal has no Cancel** (decision
+   0041), so cancelling always goes through Entrisa's reason step. Nothing to
+   set up: the first time someone opens it, the app finds its own portal
+   configuration (metadata `purpose=manage_no_cancel`) or creates it, using the
+   account's **default configuration as the template**: the same business
+   profile, return address, customer details, card and invoice settings and
+   plans, with cancelling **off**, plan switches as `always_invoice`, and a
+   plan switch ending a trial. The default itself is never edited or deleted;
+   the cancel flow keeps using it, where cancelling is on. If Stripe refuses
+   (for example a key without permission), the error is logged and that
+   portal opens on the default, so card and invoices keep working.
+
+   `STRIPE_PORTAL_CONFIGURATION_MANAGE=bpc_…` is an optional override: set it
+   only to force a particular configuration.
+
+   **What a restricted key needs:**
+   - Billing portal sessions: **Write** (opening the portal).
+   - Customer portal configuration: **Read and Write** (finding and creating
+     the manage configuration).
+   - Subscriptions: **Write**. "Keep my plan" calls `subscriptions.update` to
+     take a scheduled cancellation off. Without it, the button answers with an
+     error and the owner is asked to try again or email us.
+
+   **Coming back from the portal.** Stripe sends a customer back on its own
+   only after a completed flow (`flow_data.after_completion`, set on the cancel
+   flow to `/app/billing?cancelled=1`). From the plain portal, the customer
+   comes back by clicking Stripe's "Return to Entrisa" link, which uses the
+   session's `return_url` (`/app/billing?returned=portal`). That is expected.
+
    The secret key and webhook secret are secrets: paste them only into
    Railway, never into a chat or a file.
 

@@ -8,6 +8,7 @@ import {
   billingState,
   cancelPortalUrl,
   portalUrl,
+  resumePlan,
   startCheckout,
 } from '../billing/billing.ts';
 import { WebhookSignatureError, type BillingProvider } from '../billing/provider.ts';
@@ -35,7 +36,10 @@ export const billingRoutes =
     db: Database,
     provider: BillingProvider | null,
     publicUrl: string,
-    retention: { coupons: RetentionCoupons; emailQueued: () => void } = {
+    options: {
+      coupons: RetentionCoupons;
+      emailQueued: () => void;
+    } = {
       coupons: NO_COUPONS,
       emailQueued: () => undefined,
     },
@@ -86,6 +90,21 @@ export const billingRoutes =
       },
     );
 
+    // "Keep my plan": takes a scheduled cancellation off in Stripe (decision 0041).
+    app.post(
+      '/api/billing/resume',
+      {
+        config: { ...owners, rateLimit: { max: 10, timeWindow: '1 minute' } },
+        schema: { response: { 200: z.object({ resumed: z.literal(true) }) } },
+      },
+      async (request) => {
+        if (!provider) throw notEnabled();
+        const { orgId, userId } = userOf(request);
+        await withTenant(db, orgId, (tx) => resumePlan(tx, provider, { orgId, userId }));
+        return { resumed: true as const };
+      },
+    );
+
     // The owner's reason, then straight to cancelling in Stripe's portal (with
     // the coupon that fits, decision 0038), and back to Billing afterwards.
     app.post(
@@ -104,11 +123,11 @@ export const billingRoutes =
             userId,
             reason: request.body.reason,
             note: request.body.note,
-            coupons: retention.coupons,
+            coupons: options.coupons,
             log: request.log,
           }),
         );
-        if (feedbackQueued) retention.emailQueued();
+        if (feedbackQueued) options.emailQueued();
         return { url };
       },
     );

@@ -64,3 +64,15 @@ it('reads the retention coupons as optional, and refuses an empty one', () => {
     }).BILLING_PROVIDER,
   ).toBe('stripe');
 });
+
+it('reads the manage portal configuration as an optional bpc_ id', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  expect(parseConfig(ServerConfig, base).STRIPE_PORTAL_CONFIGURATION_MANAGE).toBeUndefined();
+  expect(
+    parseConfig(ServerConfig, { ...base, STRIPE_PORTAL_CONFIGURATION_MANAGE: 'bpc_123' })
+      .STRIPE_PORTAL_CONFIGURATION_MANAGE,
+  ).toBe('bpc_123');
+  expect(() =>
+    parseConfig(ServerConfig, { ...base, STRIPE_PORTAL_CONFIGURATION_MANAGE: 'cus_123' }),
+  ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
+});
