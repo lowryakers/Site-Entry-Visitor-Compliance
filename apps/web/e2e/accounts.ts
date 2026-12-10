@@ -24,19 +24,6 @@ async function trace(page: Page) {
       const label = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
       return `${el.tagName.toLowerCase()}${id}${label ? `(${label.textContent ?? ''})` : ''}`;
     };
-    const realFetch = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      log.push(`${at()} fetch start ${url}`);
-      try {
-        const res = await realFetch(input, init);
-        log.push(`${at()} fetch done ${url} ${String(res.status)}`);
-        return res;
-      } catch (err) {
-        log.push(`${at()} fetch failed ${url} ${String(err)}`);
-        throw err;
-      }
-    };
     for (const type of ['input', 'change', 'focusin', 'focusout', 'beforeinput']) {
       document.addEventListener(
         type,
@@ -44,7 +31,8 @@ async function trace(page: Page) {
           const target = e.target as HTMLInputElement | null;
           const value = target && 'value' in target ? JSON.stringify(target.value) : '';
           const related = 'relatedTarget' in e ? ` related=${who((e as FocusEvent).relatedTarget)}` : '';
-          log.push(`${at()} ${type} ${who(e.target)} value=${value} trusted=${String(e.isTrusted)}${related}`);
+          const company = document.querySelector('input');
+          log.push(`${at()} ${type} ${who(e.target)} value=${value} trusted=${String(e.isTrusted)}${related} co=${JSON.stringify(company?.value)}`);
         },
         true,
       );
@@ -74,8 +62,6 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
   const fill = async (key: 'signup.company' | 'signup.location' | 'signup.name' | 'signup.email', value: string) => {
     const field = page.getByLabel(m[key]);
     await field.fill(value);
-    const now = await field.inputValue();
-    readback.push(`${key}: filled ${JSON.stringify(value)}, read back ${JSON.stringify(now)}`);
   };
   await page.goto('/signup');
   await fill('signup.company', `Site ${label}`);
@@ -85,14 +71,10 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
   if (await lean.isVisible()) await lean.check();
   await fill('signup.name', 'Sam Lee');
   await fill('signup.email', email);
-  const before = await page.getByLabel(m['signup.company']).inputValue();
-  readback.push(`company before submit: ${JSON.stringify(before)}`);
   const dump = async (why: string) => {
     const events = await page.evaluate(() => (window as unknown as { __trace?: string[] }).__trace ?? []);
     console.log(`\n=== SIGNUP TRACE (${why}) ${label} ===\n${readback.join('\n')}\n${events.join('\n')}\n=== END ===\n`);
   };
-  if (readback.some((l) => /filled (".*"), read back (?!\1)/.test(l)) || before !== `Site ${label}`)
-    await dump('mismatch');
   await page.getByRole('button', { name: m['signup.submit'] }).click();
   try {
     await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
