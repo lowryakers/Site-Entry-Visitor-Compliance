@@ -153,10 +153,17 @@ test('billing is read again when the tab comes back', async ({ page }) => {
   await page.goto('/app/billing');
   await expect(page.getByRole('link', { name: m['billing.cancel'] })).toBeVisible();
   const before = reads.count;
-  await page.evaluate(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
-    window.dispatchEvent(new Event('focus'));
-  });
-  await expect.poll(() => reads.count).toBeGreaterThan(before);
+  // The page listens from an effect that runs just after it paints, so the
+  // events are sent again on each poll rather than once (a slow browser can
+  // show the link before the listener is there). Only these events re-read.
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      });
+      return reads.count;
+    })
+    .toBeGreaterThan(before);
   await expect(page.getByText(m['billing.endsNoCharge'].split('{date}')[0] ?? '')).toBeVisible();
 });
