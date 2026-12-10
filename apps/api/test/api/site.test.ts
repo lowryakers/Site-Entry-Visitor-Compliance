@@ -1,15 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
-import { legalSource } from '../../src/site/pages.ts';
+import { legalSource, SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
+/** Every public page, as the sitemap lists them: a page added there is checked here too. */
+const PUBLIC_PAGES = SITEMAP_PATHS;
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -49,7 +52,7 @@ describe('the front page', () => {
     expect(html).toContain(`href="${APP}/signup"`);
     // It reads the same with or without JavaScript: the one script is the
     // phone menu's, external, and only closes the menu (decision 0030).
-    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+    for (const url of PUBLIC_PAGES) {
       const page = (await get(url)).body;
       const scripts = [...page.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
       expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
@@ -57,7 +60,7 @@ describe('the front page', () => {
   });
 
   it('heads every public page with the Entrisa logo, linked home, named for screen readers', async () => {
-    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+    for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       expect(html).toMatch(
         /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-light\.svg" alt="Entrisa"[^>]*><\/a>/,
@@ -126,7 +129,7 @@ describe('the front page story', () => {
   });
 
   it('links Pricing from the header, before Sign in, on every public page', async () => {
-    for (const url of ['/', '/terms', '/privacy', '/dpa'])
+    for (const url of PUBLIC_PAGES)
       expect((await get(url)).body, url).toMatch(
         /<nav class="top" aria-label="Main">\s*<a class="pricing" href="\/#pricing">Pricing<\/a>\s*<a href="[^"]*\/login">Sign in<\/a>/,
       );
@@ -143,7 +146,7 @@ describe('the front page story', () => {
 
 describe('the phone menu (no script)', () => {
   it('is in the header of every public page: a <details> menu with Pricing then Sign in, and the phone CTA', async () => {
-    for (const url of ['/', '/terms', '/privacy', '/dpa']) {
+    for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
       expect(header, url).toContain('<details class="menu">');
@@ -172,7 +175,7 @@ describe('the phone menu (no script)', () => {
 });
 
 describe('every public page', () => {
-  const PAGES = ['/', '/terms', '/privacy', '/dpa'];
+  const PAGES = PUBLIC_PAGES;
 
   it('loads nothing from another address: no third-party fonts, scripts or images', async () => {
     for (const url of PAGES) {
@@ -189,7 +192,7 @@ describe('every public page', () => {
     }
   });
 
-  it('shares the header, the font and the footer: the legal pages look like the front page', async () => {
+  it('shares the header, the font and the footer: every other page looks like the front page', async () => {
     const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
     const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
     const home = (await get('/')).body;
@@ -201,7 +204,7 @@ describe('every public page', () => {
       expect(html).toContain(
         '<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>',
       );
-      // The front page's own rules stay off the legal pages.
+      // The front page's own rules stay off the other pages.
       expect(html).not.toContain('.hero{');
     }
   });
@@ -263,7 +266,7 @@ describe('for search engines', () => {
     expect(res.body).toBe('User-agent: *\nAllow: /\nSitemap: https://entrisa.com/sitemap.xml\n');
   });
 
-  it('lists the front page and every legal document in /sitemap.xml, and every one is a page', async () => {
+  it('lists the front page, every legal document, then help and the guides in /sitemap.xml, and every one is a page', async () => {
     const res = await get('/sitemap.xml');
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('application/xml');
@@ -271,7 +274,106 @@ describe('for search engines', () => {
     expect(locs).toEqual([
       'https://entrisa.com/',
       ...LEGAL_DOCUMENTS.map((doc) => `https://entrisa.com/${doc}`),
+      'https://entrisa.com/support',
+      'https://entrisa.com/quickstart',
+      'https://entrisa.com/security',
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
+  });
+});
+
+describe('help and the guides (decision 0039)', () => {
+  const FOOT_LINK =
+    '<nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav>';
+  const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
+
+  it('serves /support in English then Spanish, with the email and no reply-time promise', async () => {
+    const res = await get('/support');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(h1s(res.body)).toEqual(['Support · Soporte']);
+    expect(res.body).toContain('mailto:hello@entrisa.com');
+    expect(res.body).toMatch(/<section lang="es"/);
+    expect(res.body.indexOf('How to get help')).toBeLessThan(
+      res.body.indexOf('Cómo obtener ayuda'),
+    );
+    expect(res.body).toContain('href="/terms#refunds"');
+    // No promise of how fast we reply, in either language (Lowry, 2026-12-10).
+    expect(res.body).not.toMatch(/business day|día hábil|we reply|respondemos/i);
+  });
+
+  it('links the two guides from /support, and serves each as a page with its PDF', async () => {
+    const support = (await get('/support')).body;
+    for (const [path, title, pdf] of [
+      ['/quickstart', 'Quickstart: from sign-up to your first visitor', 'entrisa-quickstart.pdf'],
+      ['/security', 'Security &amp; privacy at a glance', 'entrisa-security.pdf'],
+    ] as const) {
+      expect(support, path).toContain(`href="${path}"`);
+      const res = await get(path);
+      expect(res.statusCode, path).toBe(200);
+      expect(h1s(res.body), path).toEqual([title]);
+      expect(res.body, path).toContain(`href="/guides/${pdf}" download`);
+    }
+  });
+
+  it('points every /guides/ file a page names at a file the site serves', async () => {
+    const publicDir = new URL('../../../web/public/', import.meta.url);
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url)).body;
+      for (const [, file] of html.matchAll(/(?:src|href)="\/guides\/([^"]+)"/g))
+        expect(
+          existsSync(new URL(`guides/${file ?? ''}`, publicDir)),
+          `${url}: ${file ?? ''}`,
+        ).toBe(true);
+    }
+    // The Quickstart's five screenshots each have alt text.
+    const quickstart = (await get('/quickstart')).body;
+    const images = [...quickstart.matchAll(/<img src="\/guides\/[^"]+"[^>]*>/g)].map((m) => m[0]);
+    expect(images).toHaveLength(5);
+    for (const img of images) expect(img).toMatch(/ alt="[^"]{20,}"/);
+  });
+
+  it('names the email sub-processor that sends Entrisa’s email on the security page', async () => {
+    const html = (await get('/security')).body;
+    for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
+  });
+
+  it('puts the Support link in the footer band of every public page, outside the reviewed footer', async () => {
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url)).body;
+      expect(html, url).toContain(FOOT_LINK);
+      const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
+      expect(footer, url).not.toContain('/support');
+    }
+  });
+
+  it('keeps the reviewed footer on /support byte for byte the same as on the front page', async () => {
+    const footer = (html: string) => /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0];
+    expect(footer((await get('/support')).body)).toBe(footer((await get('/')).body));
+  });
+
+  it('links Support from the front page’s Questions section', async () => {
+    const html = (await get('/')).body;
+    const contact = /<h2 id="contact">Questions\?<\/h2>[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    expect(contact).toContain('<a href="/support">Support</a>');
+  });
+
+  it('says the status page is coming soon until there is one, then links it', () => {
+    expect(STATUS_URL).toBeNull();
+    const without = supportPage(APP, null);
+    expect(without).not.toContain('System status</a>');
+    expect(without).toContain('A public status page is coming soon.');
+    expect(without).toContain('Pronto habrá una página pública de estado.');
+    const withLink = supportPage(APP, 'https://status.example');
+    expect(withLink).toContain('<a href="https://status.example" rel="noopener">System status</a>');
+    expect(withLink).not.toContain('coming soon');
+  });
+
+  it('serves the same help page on the website and on the app’s address', async () => {
+    const site = await get('/support', 'entrisa.test');
+    const appHost = await get('/support', 'app.entrisa.test');
+    expect(site.statusCode).toBe(200);
+    expect(appHost.statusCode).toBe(200);
+    expect(appHost.body).toBe(site.body);
   });
 });

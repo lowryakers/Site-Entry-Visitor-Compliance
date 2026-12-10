@@ -1,11 +1,14 @@
-// The public website: the front page and the legal documents (decision 0020).
+// The public website: the front page, the legal documents (decision 0020), and
+// help and the guides (decision 0039).
 // Served by the same service as the app, on every address it answers to: the
 // root domain (entrisa.com) and the app's own (app.entrisa.com). Links to
 // sign up or sign in always point at the app's address, PUBLIC_URL.
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
+import { quickstartPage, securityPage } from '../site/guides.ts';
 import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
+import { supportPage } from '../site/support.ts';
 
 export const siteRoutes =
   (publicUrl: string): FastifyPluginCallbackZod =>
@@ -34,6 +37,21 @@ export const siteRoutes =
       const page = legal[doc];
       if (!page) continue;
       app.get(`/${doc}`, { config: { access: 'public', file: true } }, async (_request, reply) =>
+        reply
+          .headers({ 'cache-control': page['cache-control'] })
+          .type(page['content-type'])
+          .send(page.body),
+      );
+    }
+
+    // Help and the guides (decision 0039), on every address, like the legal pages.
+    for (const [path, body] of [
+      ['/support', supportPage(appUrl)],
+      ['/quickstart', quickstartPage(appUrl)],
+      ['/security', securityPage(appUrl)],
+    ] as const) {
+      const page = html(body);
+      app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
         reply
           .headers({ 'cache-control': page['cache-control'] })
           .type(page['content-type'])
