@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dispatchDueEmails, type Outbox, type QueuedEmail } from '../../src/email/dispatcher.ts';
+import { textToHtml } from '../../src/email/html.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import {
   MemoryTransport,
@@ -83,6 +84,26 @@ describe('templates', () => {
     expect(() =>
       renderEmail('cancel_feedback', { ...data, reason: 'too_expensive' }, 'en'),
     ).toThrow();
+  });
+
+  it('keep the cancel feedback subject on one line, and the note plain and escaped', () => {
+    const data = {
+      organizationName: 'Acme\r\nFoods\n\nBcc: x@y',
+      ownerName: 'Sam Owner',
+      ownerEmail: 'sam@acme.example',
+      plan: null,
+      reason: 'other',
+      text: '<script>alert(1)</script>',
+    };
+    for (const language of ['en', 'es'] as const) {
+      const mail = renderEmail('cancel_feedback', data, language);
+      expect(mail.subject).not.toMatch(/[\r\n]/);
+      expect(mail.subject).toContain('Acme Foods Bcc: x@y');
+      expect(mail.text).toContain('<script>alert(1)</script>');
+      const html = textToHtml(mail.text, 'https://app.example', mail.cta);
+      expect(html).not.toContain('<script>');
+      expect(html).toContain('&lt;script&gt;');
+    }
   });
 
   it('refuse data a template cannot render', () => {

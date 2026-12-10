@@ -350,7 +350,8 @@ export const staffEs: StaffMessages = {
   'billing.cancel': 'Cancelar el plan',
   'billing.cancelled': 'Su cancelación se registró. Puede tardar unos segundos en aparecer aquí.',
   'billing.checking': 'Consultando su plan con Stripe…',
-  'billing.stillActive': 'Su plan sigue activo. No se canceló nada.',
+  'billing.stillActive':
+    'Su plan sigue activo. Si acaba de cancelar, puede tardar un minuto en aparecer aquí.',
   'cancel.title': 'Antes de cancelar',
   'cancel.legend': '¿Cuál es el motivo principal?',
   'cancel.reason.too_expensive': 'Cuesta demasiado',
@@ -360,6 +361,7 @@ export const staffEs: StaffMessages = {
   'cancel.reason.switching': 'Cambiamos a otra herramienta',
   'cancel.reason.other': 'Otro motivo',
   'cancel.noteMissing': 'Cuéntenos qué falta (opcional)',
+  'cancel.noteSwitching': '¿Qué herramienta y qué le hizo cambiar? (opcional)',
   'cancel.noteOther': '¿Algo más que quiera agregar? (opcional)',
   'cancel.noteLeft': 'Quedan {n} caracteres',
   'cancel.continue': 'Continuar',

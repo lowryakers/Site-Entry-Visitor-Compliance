@@ -14,7 +14,7 @@ import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
-import { signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
+import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { FakeBilling } from '../support/billing.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
@@ -103,12 +103,19 @@ async function siteWith(
   return { site, orgId };
 }
 
-const cancel = (on: FastifyInstance, cookie: string, payload: object) =>
+// The route is limited per address (10 a minute); each call here comes from its own.
+const cancel = (
+  on: FastifyInstance,
+  cookie: string,
+  payload: object,
+  remoteAddress: string = nextIp(),
+) =>
   on.inject({
     method: 'POST',
     url: '/api/billing/portal/cancel',
     headers: { cookie, ...fromOurSite },
     payload,
+    remoteAddress,
   });
 
 /** Cancels and answers the coupon Stripe's cancel page was asked to offer. */
@@ -377,5 +384,34 @@ describe('feedback email is queued', () => {
       actor_type: 'user',
       data: { reason: 'other', couponOffered: false },
     });
+  });
+});
+
+describe('at the same time, and too often', () => {
+  it('concurrent cancels get one offer', async () => {
+    const fake = new FakeBilling();
+    fake.portalDelayMs = 100;
+    const slow = await server(BOTH, fake);
+    const { site, orgId } = await siteWith(slow);
+    const answers = await Promise.all(
+      (['too_expensive', 'not_using', 'too_expensive'] as const).map((reason) =>
+        cancel(slow, site.cookie, { reason }),
+      ),
+    );
+    expect(answers.map((a) => a.statusCode)).toEqual([200, 200, 200]);
+    expect(fake.portalInputs.filter((p) => p.flow?.retentionCoupon)).toHaveLength(1);
+    const rows = await events(orgId);
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((r) => r.coupon !== null)).toHaveLength(1);
+  });
+
+  it('the 11th cancel from one address inside a minute gets 429', async () => {
+    const { site } = await siteWith(app);
+    const address = nextIp();
+    const codes: number[] = [];
+    for (let i = 0; i < 11; i++)
+      codes.push((await cancel(app, site.cookie, { reason: 'other' }, address)).statusCode);
+    expect(codes.slice(0, 10).every((c) => c !== 429)).toBe(true);
+    expect(codes[10]).toBe(429);
   });
 });

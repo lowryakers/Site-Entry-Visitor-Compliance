@@ -54,7 +54,12 @@ test('each reason’s Continue sends the right body; the note shows for three re
     const withNote = REASONS_WITH_NOTE.includes(reason);
     await expect(note).toHaveCount(withNote ? 1 : 0);
     if (withNote) {
-      const label = reason === 'other' ? m['cancel.noteOther'] : m['cancel.noteMissing'];
+      const label =
+        reason === 'other'
+          ? m['cancel.noteOther']
+          : reason === 'switching'
+            ? m['cancel.noteSwitching']
+            : m['cancel.noteMissing'];
       await expect(page.getByRole('textbox', { name: label })).toBeVisible();
       await note.fill('  We need badge printing.  ');
       await expect(

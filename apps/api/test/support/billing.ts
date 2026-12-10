@@ -18,6 +18,8 @@ export class FakeBilling implements BillingProvider {
   hasDiscount: boolean | 'throw' = false;
   /** Make a portal request carrying a retention coupon fail, as Stripe does for an unknown coupon. */
   rejectCoupons = false;
+  /** How long createPortal takes to answer, as a slow Stripe would. */
+  portalDelayMs = 0;
   readonly discountChecks: string[] = [];
 
   createCheckout(input: CheckoutInput): Promise<string> {
@@ -30,6 +32,12 @@ export class FakeBilling implements BillingProvider {
     this.portalInputs.push(input);
     if (this.rejectCoupons && input.flow?.retentionCoupon)
       return Promise.reject(new Error(`No such coupon: '${input.flow.retentionCoupon}'`));
+    if (this.portalDelayMs > 0)
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('https://billing.example/portal');
+        }, this.portalDelayMs);
+      });
     return Promise.resolve('https://billing.example/portal');
   }
 

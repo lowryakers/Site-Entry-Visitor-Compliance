@@ -38,6 +38,8 @@ A coupon is offered only when all of these hold:
   redeemed. That is simpler and stricter: an owner who sees the offer, leaves
   and comes back gets no second one. So there is no webhook redemption
   tracking.
+  Attempts from one site at the same moment (two tabs) are taken one at a
+  time, so only the first can be offered a coupon.
 
 **Cancelling always works.** If Stripe refuses the coupon (an unknown or
 retired id), the portal is asked for again without it, a warning is logged
@@ -73,7 +75,9 @@ redeemed plan is not cancelled. So the Billing page:
   not show the notice again;
 - says "Checking your plan with Stripe…" while it re-reads billing;
 - says "Your cancellation went through" only when billing shows the plan
-  ending, and otherwise "Your plan is still active. Nothing was cancelled.";
+  ending, and otherwise "Your plan is still active. If you just cancelled, it can take a minute to
+  show here." (true either way: Stripe's webhook can land after the re-reads,
+  and the next re-read when the tab comes back corrects it);
 - no longer shows "Your plan ends … You won't be charged." once the plan has
   ended; the status line says it is canceled.
 

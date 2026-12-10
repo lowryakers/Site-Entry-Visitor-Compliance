@@ -175,13 +175,15 @@ export const TEMPLATES = {
     data: CancelFeedbackData,
     render: (d: CancelFeedbackData, language: Language): RenderedEmail => {
       const plan = d.plan ? PLAN_NAME[d.plan][language] : '—';
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
       return language === 'es'
         ? {
-            subject: `${d.organizationName} está cancelando: ${CANCEL_REASON[d.reason].es}`,
+            subject: `${site} está cancelando: ${CANCEL_REASON[d.reason].es}`,
             text: `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, está cancelando.\n\nPlan: ${plan}\nMotivo: ${CANCEL_REASON[d.reason].es}\n\n${d.text}\n\nResponda a ${d.ownerEmail}.`,
           }
         : {
-            subject: `${d.organizationName} is cancelling: ${CANCEL_REASON[d.reason].en}`,
+            subject: `${site} is cancelling: ${CANCEL_REASON[d.reason].en}`,
             text: `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, is cancelling.\n\nPlan: ${plan}\nReason: ${CANCEL_REASON[d.reason].en}\n\n${d.text}\n\nReply to ${d.ownerEmail}.`,
           };
     },

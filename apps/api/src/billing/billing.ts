@@ -115,6 +115,12 @@ export async function cancelPortalUrl(
   publicUrl: string,
   ctx: CancelContext,
 ): Promise<{ url: string; feedbackQueued: boolean }> {
+  // One coupon offer per site in any 12 months (decision 0038), even when two
+  // tabs cancel at once: attempts from one site take turns, so each sees the
+  // row the one before it saved. Released when this transaction ends.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'retention:' + ctx.orgId}, 0))`.execute(
+    tx,
+  );
   const sub = await tx
     .selectFrom('subscriptions')
     .select([

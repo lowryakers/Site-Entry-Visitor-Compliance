@@ -84,7 +84,11 @@ export const billingRoutes =
     // the coupon that fits, decision 0038), and back to Billing afterwards.
     app.post(
       '/api/billing/portal/cancel',
-      { config: owners, schema: { body: CancelRequest, response: { 200: RedirectTo } } },
+      {
+        // Each call opens a Stripe portal session, and may email the company inbox.
+        config: { ...owners, rateLimit: { max: 10, timeWindow: '1 minute' } },
+        schema: { body: CancelRequest, response: { 200: RedirectTo } },
+      },
       async (request) => {
         if (!provider) throw notEnabled();
         const { orgId, userId } = userOf(request);

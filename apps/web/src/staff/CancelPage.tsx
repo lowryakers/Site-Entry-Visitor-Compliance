@@ -70,7 +70,13 @@ export function CancelPage() {
         {withNote && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={noteId} className="text-sm font-medium">
-              {t(reason === 'other' ? 'cancel.noteOther' : 'cancel.noteMissing')}
+              {t(
+                reason === 'other'
+                  ? 'cancel.noteOther'
+                  : reason === 'switching'
+                    ? 'cancel.noteSwitching'
+                    : 'cancel.noteMissing',
+              )}
             </label>
             <textarea
               id={noteId}

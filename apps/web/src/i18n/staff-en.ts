@@ -343,7 +343,8 @@ export const staffEn = {
   'billing.cancel': 'Cancel plan',
   'billing.cancelled': 'Your cancellation went through. It can take a few seconds to show here.',
   'billing.checking': 'Checking your plan with Stripe…',
-  'billing.stillActive': 'Your plan is still active. Nothing was cancelled.',
+  'billing.stillActive':
+    'Your plan is still active. If you just cancelled, it can take a minute to show here.',
   'cancel.title': 'Before you cancel',
   'cancel.legend': 'What’s the main reason?',
   'cancel.reason.too_expensive': 'It costs too much',
@@ -353,6 +354,7 @@ export const staffEn = {
   'cancel.reason.switching': 'We’re switching to another tool',
   'cancel.reason.other': 'Something else',
   'cancel.noteMissing': 'Tell us what’s missing (optional)',
+  'cancel.noteSwitching': 'Which tool, and what made you switch? (optional)',
   'cancel.noteOther': 'Anything you’d like to add (optional)',
   'cancel.noteLeft': '{n} characters left',
   'cancel.continue': 'Continue',
