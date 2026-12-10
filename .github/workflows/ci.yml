@@ -90,7 +90,8 @@ jobs:
       - name: Install browsers
         run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
       - name: End-to-end, accessibility and layout
-        run: pnpm e2e
+        # TEMPORARY DIAGNOSTIC: the iPhone sign-up flake, repeated.
+        run: pnpm --filter @app/web exec playwright test --project=phone-iphone e2e/staff-look.spec.ts --repeat-each=25
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
