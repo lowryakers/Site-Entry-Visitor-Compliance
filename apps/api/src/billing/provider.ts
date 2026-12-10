@@ -77,6 +77,10 @@ export function checkoutSessionParams(
 export interface PortalInput {
   customerId: string;
   returnUrl: string;
+  /** A portal configuration (bpc_…) to use instead of the account's default.
+   * The plain "manage" portal uses one without Stripe's own Cancel; the cancel
+   * flow never sets it, so it keeps the default, where cancelling is on. */
+  configuration?: string;
   flow?: {
     type: 'cancel';
     subscriptionId: string;
@@ -91,6 +95,7 @@ export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.Se
   return {
     customer: input.customerId,
     return_url: input.returnUrl,
+    ...(input.configuration ? { configuration: input.configuration } : {}),
     ...(input.flow
       ? {
           flow_data: {
@@ -116,6 +121,23 @@ export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.Se
   };
 }
 
+/**
+ * What takes a scheduled cancellation off a subscription ("Keep my plan",
+ * decision 0041): cancel_at_period_end back to false, and cancel_at cleared
+ * (Stripe's empty value) where a cancelled trial set it (decision 0037). Null
+ * when nothing is scheduled, so nothing is written.
+ */
+export function resumeParams(sub: {
+  cancel_at_period_end: boolean;
+  cancel_at: number | null;
+}): Stripe.SubscriptionUpdateParams | null {
+  const params: Stripe.SubscriptionUpdateParams = {
+    ...(sub.cancel_at_period_end ? { cancel_at_period_end: false } : {}),
+    ...(sub.cancel_at !== null ? { cancel_at: '' as const } : {}),
+  };
+  return Object.keys(params).length > 0 ? params : null;
+}
+
 export interface BillingProvider {
   /** Returns the URL of a hosted checkout page. */
   createCheckout(input: CheckoutInput): Promise<string>;
@@ -130,6 +152,8 @@ export interface BillingProvider {
    * read answers true, so no coupon is offered and cancelling still works.
    */
   subscriptionHasDiscount(subscriptionId: string): Promise<boolean>;
+  /** Takes a scheduled cancellation off the subscription; does nothing if none is scheduled. */
+  resumeSubscription(subscriptionId: string): Promise<void>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -185,6 +209,12 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
       } catch {
         return true;
       }
+    },
+
+    async resumeSubscription(subscriptionId) {
+      const sub = await stripe.subscriptions.retrieve(subscriptionId);
+      const params = resumeParams(sub);
+      if (params) await stripe.subscriptions.update(subscriptionId, params);
     },
 
     parseWebhook(rawBody, signature) {

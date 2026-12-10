@@ -21,6 +21,8 @@ export class FakeBilling implements BillingProvider {
   /** How long createPortal takes to answer, as a slow Stripe would. */
   portalDelayMs = 0;
   readonly discountChecks: string[] = [];
+  /** Every subscription "Keep my plan" asked Stripe to resume. */
+  readonly resumes: string[] = [];
 
   createCheckout(input: CheckoutInput): Promise<string> {
     this.checkouts.push(input);
@@ -45,6 +47,11 @@ export class FakeBilling implements BillingProvider {
     this.discountChecks.push(subscriptionId);
     if (this.hasDiscount === 'throw') return Promise.reject(new Error('Stripe is unreachable'));
     return Promise.resolve(this.hasDiscount);
+  }
+
+  resumeSubscription(subscriptionId: string): Promise<void> {
+    this.resumes.push(subscriptionId);
+    return Promise.resolve();
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

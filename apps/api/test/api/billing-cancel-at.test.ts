@@ -236,6 +236,7 @@ describe('"Cancel plan"', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(billing.portalInputs.at(-1)?.flow).toBeUndefined();
-    expect(billing.portalInputs.at(-1)?.returnUrl).toMatch(/\/app\/billing$/);
+    // Stripe's "Return to Entrisa" link brings the owner back to say where the plan stands.
+    expect(billing.portalInputs.at(-1)?.returnUrl).toMatch(/\/app\/billing\?returned=portal$/);
   });
 });

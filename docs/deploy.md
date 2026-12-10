@@ -102,6 +102,35 @@ Billing is off until these are set; QR codes stay live meanwhile.
    off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
    "Retention coupons" off (Entrisa picks the coupon per session).
 
+   Optional, so the "Manage card, invoices and plan" button opens a portal
+   without Stripe's own Cancel (decision 0041). Cancelling then always goes
+   through Entrisa's reason step:
+
+   1. Settings → Billing → Customer portal → configurations: create a new
+      configuration as a copy of the default, with "Let customers cancel their
+      subscriptions" **off**. Keep payment methods, plan switching and invoice
+      history as they are today.
+   2. Copy its id (`bpc_…`) and set it on the app service:
+
+      ```
+      STRIPE_PORTAL_CONFIGURATION_MANAGE=<bpc_... of the manage configuration>
+      ```
+
+   Missing means the default configuration, as before. The cancel flow never
+   uses it, so it keeps the default, where cancelling is on.
+
+   **"Keep my plan" writes to the subscription.** It calls
+   `subscriptions.update` to take a scheduled cancellation off. A restricted
+   key needs **Subscriptions: Write** for it (until now it needed only Read).
+   Without that, the button answers with an error and the owner is asked to
+   try again or email us.
+
+   **Coming back from the portal.** Stripe sends a customer back on its own
+   only after a completed flow (`flow_data.after_completion`, set on the cancel
+   flow to `/app/billing?cancelled=1`). From the plain portal, the customer
+   comes back by clicking Stripe's "Return to Entrisa" link, which uses the
+   session's `return_url` (`/app/billing?returned=portal`). That is expected.
+
    The secret key and webhook secret are secrets: paste them only into
    Railway, never into a chat or a file.
 

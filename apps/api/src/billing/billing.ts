@@ -83,13 +83,48 @@ export async function portalUrl(
   tx: TenantTx,
   provider: BillingProvider,
   publicUrl: string,
+  /** The "manage" portal configuration, without Stripe's own Cancel (decision 0041). */
+  configuration: string | null = null,
 ): Promise<string> {
   const sub = await tx.selectFrom('subscriptions').select('stripe_customer_id').executeTakeFirst();
   if (!sub) throw badRequest('There is no subscription to manage yet.');
   return provider.createPortal({
     customerId: sub.stripe_customer_id,
-    returnUrl: new URL('/app/billing', publicUrl).toString(),
+    // Stripe's "Return to Entrisa" link: Billing then says where the plan stands.
+    returnUrl: new URL('/app/billing?returned=portal', publicUrl).toString(),
+    ...(configuration ? { configuration } : {}),
   });
+}
+
+/**
+ * "Keep my plan": takes a scheduled cancellation off the site's subscription in
+ * Stripe (decision 0041). Only for a live plan that is set to end. The local row
+ * is not written here: Stripe's webhook updates it, and Billing reads it again.
+ */
+export async function resumePlan(
+  tx: TenantTx,
+  provider: BillingProvider,
+  actor: { orgId: string; userId: string },
+): Promise<void> {
+  const sub = await tx
+    .selectFrom('subscriptions')
+    .select(['stripe_subscription_id', 'status', 'cancel_at_period_end'])
+    .executeTakeFirst();
+  if (!sub || !isLive(sub.status as SubscriptionStatus))
+    throw badRequest('There is no plan to keep.');
+  if (!sub.cancel_at_period_end) throw badRequest('This plan is not set to end.');
+  await provider.resumeSubscription(sub.stripe_subscription_id);
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: actor.orgId,
+      actor_type: 'user',
+      actor_id: actor.userId,
+      action: 'billing.resumed',
+      subject_type: 'subscription',
+      subject_id: sub.stripe_subscription_id,
+    })
+    .execute();
 }
 
 /** What cancelling needs to know about the request and who sent it. */

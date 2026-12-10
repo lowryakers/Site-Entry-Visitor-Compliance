@@ -70,6 +70,9 @@ const app = await buildServer({
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
     freeMonth: config.STRIPE_COUPON_RETENTION_FREE_MONTH ?? null,
   },
+  ...(config.STRIPE_PORTAL_CONFIGURATION_MANAGE
+    ? { portalConfigurationManage: config.STRIPE_PORTAL_CONFIGURATION_MANAGE }
+    : {}),
   leads,
   ...(leadsSms ? { leadsSms } : {}),
   onLeadQueued: () => {

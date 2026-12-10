@@ -70,6 +70,8 @@ export interface ServerDeps {
   billing?: BillingProvider | null;
   /** Coupons Stripe's cancel page may offer (decision 0038). Absent: none. */
   retentionCoupons?: RetentionCoupons;
+  /** The "manage" portal configuration, without Stripe's own Cancel (decision 0041). */
+  portalConfigurationManage?: string;
   /** Lead follow-up (decision 0023). Absent: off. */
   leads?: LeadsSettings;
   /** Called after a sign-up has scheduled a lead's first email, so it goes at once. */
@@ -158,6 +160,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
       coupons: deps.retentionCoupons ?? NO_COUPONS,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
+      manageConfiguration: deps.portalConfigurationManage ?? null,
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
