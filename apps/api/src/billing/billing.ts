@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest } from '../http/http-error.ts';
-import type { BillingEvent, BillingProvider } from './provider.ts';
+import { PlanEndedError, type BillingEvent, type BillingProvider } from './provider.ts';
 import { couponFor, type RetentionCoupons } from './retention.ts';
 
 /**
@@ -83,11 +83,11 @@ export async function portalUrl(
   tx: TenantTx,
   provider: BillingProvider,
   publicUrl: string,
-  /** The "manage" portal configuration, without Stripe's own Cancel (decision 0041). */
-  configuration: string | null = null,
 ): Promise<string> {
   const sub = await tx.selectFrom('subscriptions').select('stripe_customer_id').executeTakeFirst();
   if (!sub) throw badRequest('There is no subscription to manage yet.');
+  // Without Stripe's own Cancel (decision 0041); null when it cannot be had.
+  const configuration = await provider.manageConfigurationId();
   return provider.createPortal({
     customerId: sub.stripe_customer_id,
     // Stripe's "Return to Entrisa" link: Billing then says where the plan stands.
@@ -113,7 +113,15 @@ export async function resumePlan(
   if (!sub || !isLive(sub.status as SubscriptionStatus))
     throw badRequest('There is no plan to keep.');
   if (!sub.cancel_at_period_end) throw badRequest('This plan is not set to end.');
-  await provider.resumeSubscription(sub.stripe_subscription_id);
+  let changed: boolean;
+  try {
+    changed = await provider.resumeSubscription(sub.stripe_subscription_id);
+  } catch (err) {
+    if (err instanceof PlanEndedError) throw badRequest('This plan has ended.');
+    throw err;
+  }
+  // Recorded only when Stripe changed something: a repeat click writes nothing.
+  if (!changed) return;
   await tx
     .insertInto('audit_log')
     .values({

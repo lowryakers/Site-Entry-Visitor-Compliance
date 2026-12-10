@@ -10,6 +10,7 @@ const provider = stripeProvider({
   webhookSecret: SECRET,
   prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
   trialDays: 14,
+  logError: () => undefined,
 });
 const signer = new Stripe('sk_test_offline');
 

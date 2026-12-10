@@ -144,6 +144,7 @@ describe('a trial cancelled in the portal', () => {
       webhookSecret: secret,
       prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
       trialDays: 14,
+      logError: () => undefined,
     });
     const trialEnd = Math.floor((Date.now() + 14 * DAY) / 1000);
     const eventFor = (cancelAt: number | null, created: number) => {

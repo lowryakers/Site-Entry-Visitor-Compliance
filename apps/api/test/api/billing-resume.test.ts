@@ -31,9 +31,9 @@ beforeAll(async () => {
     logLevel: 'silent',
     allowDraftPacks: true,
     billing,
-    portalConfigurationManage: 'bpc_manage_test',
   });
-  // No manage configuration set: the account's default, as before.
+  // No manage configuration to be had (Stripe refused): the account's default.
+  plainBilling.manageConfiguration = null;
   plain = await buildServer({
     db,
     logLevel: 'silent',
@@ -146,6 +146,32 @@ describe('POST /api/billing/resume', () => {
     expect(await audits(running.orgId)).toEqual([]);
   });
 
+  it('refuses with 400 when Stripe says the plan has already ended, and records nothing', async () => {
+    const { site, orgId } = await subscribed(app, { ending: true });
+    billing.resumeResult = 'ended';
+    try {
+      const res = await post(app, '/api/billing/resume', site.cookie);
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ error: { message: 'This plan has ended.' } });
+    } finally {
+      billing.resumeResult = true;
+    }
+    expect(await audits(orgId)).toEqual([]);
+  });
+
+  it('records nothing more when a repeat click finds nothing left to change', async () => {
+    const { site, orgId } = await subscribed(app, { ending: true });
+    expect((await post(app, '/api/billing/resume', site.cookie)).statusCode).toBe(200);
+    // Stripe has already taken it off; the webhook has not arrived yet.
+    billing.resumeResult = false;
+    try {
+      expect((await post(app, '/api/billing/resume', site.cookie)).statusCode).toBe(200);
+    } finally {
+      billing.resumeResult = true;
+    }
+    expect(await audits(orgId)).toHaveLength(1);
+  });
+
   it('is the owner’s alone', async () => {
     const { site } = await subscribed(app, { ending: true });
     const before = billing.resumes.length;
@@ -178,18 +204,18 @@ describe('POST /api/billing/resume', () => {
 });
 
 describe('the plain "manage" portal', () => {
-  it('uses the manage configuration when set, and comes back with ?returned=portal', async () => {
+  it('uses the manage configuration the provider found, and comes back with ?returned=portal', async () => {
     const { site } = await subscribed(app);
     const res = await post(app, '/api/billing/portal', site.cookie);
     expect(res.statusCode).toBe(200);
     RedirectTo.parse(res.json());
     const asked = billing.portalInputs.at(-1);
-    expect(asked?.configuration).toBe('bpc_manage_test');
+    expect(asked?.configuration).toBe('bpc_fake_manage');
     expect(asked?.returnUrl).toMatch(/^https?:\/\/[^/]+\/app\/billing\?returned=portal$/);
     expect(asked?.flow).toBeUndefined();
   });
 
-  it('without the setting, sends no configuration (the account’s default)', async () => {
+  it('when none could be had, sends no configuration (the account’s default) and still opens', async () => {
     const { site } = await subscribed(plain);
     expect((await post(plain, '/api/billing/portal', site.cookie)).statusCode).toBe(200);
     expect(plainBilling.portalInputs.at(-1)).not.toHaveProperty('configuration');

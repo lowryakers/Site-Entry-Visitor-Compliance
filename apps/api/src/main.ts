@@ -19,6 +19,13 @@ import { buildServer } from './server.ts';
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
 
+// Stripe is set up before the server (and its logger) exists; errors it reports
+// go through this, pointed at the server's logger once there is one.
+const billingLog = {
+  error: (message: string): void => {
+    process.stderr.write(`${message}\n`);
+  },
+};
 const billing =
   config.BILLING_PROVIDER === 'stripe' &&
   config.STRIPE_SECRET_KEY &&
@@ -30,6 +37,10 @@ const billing =
         webhookSecret: config.STRIPE_WEBHOOK_SECRET,
         prices: { monthly: config.STRIPE_PRICE_MONTHLY, yearly: config.STRIPE_PRICE_YEARLY },
         trialDays: TRIAL_DAYS,
+        manageConfigurationOverride: config.STRIPE_PORTAL_CONFIGURATION_MANAGE ?? null,
+        logError: (message) => {
+          billingLog.error(message);
+        },
       })
     : null;
 
@@ -70,9 +81,6 @@ const app = await buildServer({
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
     freeMonth: config.STRIPE_COUPON_RETENTION_FREE_MONTH ?? null,
   },
-  ...(config.STRIPE_PORTAL_CONFIGURATION_MANAGE
-    ? { portalConfigurationManage: config.STRIPE_PORTAL_CONFIGURATION_MANAGE }
-    : {}),
   leads,
   ...(leadsSms ? { leadsSms } : {}),
   onLeadQueued: () => {
@@ -82,6 +90,9 @@ const app = await buildServer({
     sendQueuedEmail.now();
   },
 });
+billingLog.error = (message) => {
+  app.log.error(message);
+};
 
 // The config check has already refused to start without each transport's settings.
 const transport =

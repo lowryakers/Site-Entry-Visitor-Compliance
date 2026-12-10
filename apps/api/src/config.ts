@@ -47,7 +47,7 @@ export const ServerConfig = z
     STRIPE_COUPON_RETENTION_50: z.string().min(1).optional(),
     STRIPE_COUPON_RETENTION_FREE_MONTH: z.string().min(1).optional(),
     // The "manage" portal configuration, without Stripe's own Cancel (decision 0041).
-    // Optional: missing means the account's default configuration, as before.
+    // Optional override: missing means the app finds or creates its own.
     STRIPE_PORTAL_CONFIGURATION_MANAGE: z.string().startsWith('bpc_').optional(),
     // ── Lead follow-up (decision 0023). All off by default. ──
     /** Master switch for capturing leads at sign-up, scheduling and sending. */

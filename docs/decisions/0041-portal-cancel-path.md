@@ -5,9 +5,9 @@
 1. At 11:13:06 the owner clicked "Manage card, plan or cancellation" on
    Billing (`POST /api/billing/portal`). That opens Stripe's plain portal
    overview.
-2. In the portal he took a scheduled cancellation off (webhook
+2. In the portal the owner took a scheduled cancellation off (webhook
    `customer.subscription.updated` at 11:13:36).
-3. He then clicked Stripe's own Cancel button (a second webhook at 11:13:45)
+3. The owner then clicked Stripe's own Cancel button (a second webhook at 11:13:45)
    and stayed on Stripe's page.
 
 Entrisa's reason step (decision 0038) was never reached: there was no
@@ -21,16 +21,30 @@ worked as designed. The plain portal was a second, unguarded way to cancel.
   `POST /api/billing/resume` (owner only, 10 a minute). That route sets
   `cancel_at_period_end` back to false and clears `cancel_at` (how a cancelled
   trial looks, decision 0037) with `subscriptions.update`, writing only what
-  is set. It is audited as `billing.resumed`. The local subscription row is
+  is set. It is audited as `billing.resumed`, only when Stripe actually
+  changed something (a repeat click writes nothing). A subscription Stripe
+  has already ended (`canceled`, `incomplete_expired`) is refused with "This
+  plan has ended." and nothing is written. The local subscription row is
   not written: Stripe's webhook updates it, and Billing reads it again, every
   2 seconds up to five times. This is the app's first write to a
   subscription, so a restricted key needs Subscriptions: Write
   (`docs/deploy.md`).
-- **A separate portal configuration for "manage".** With
-  `STRIPE_PORTAL_CONFIGURATION_MANAGE` set, the plain portal uses a copy of
-  the default configuration with cancelling turned off. The cancel flow never
-  sends it, so it keeps the default, where cancelling is on. Missing means the
-  default, as before. Still to check in Stripe: whether Stripe's
+- **A separate portal configuration for "manage", made by the app.** The
+  plain portal uses a configuration without cancelling. The app finds it by
+  its metadata (`purpose=manage_no_cancel`) or, if there is none, creates it
+  once from the account's default configuration, which is the template and is
+  never edited or deleted. It copies the default's business profile, return
+  address and customer settings; keeps card updates, invoice history and plan
+  switching (price only, `always_invoice`, a switch ends a trial); turns
+  cancelling off. The id is remembered after the first success, concurrent
+  requests share one lookup, and a failure is not remembered. If Stripe
+  refuses, the error is logged and the portal opens on the default, so card
+  and invoices still work. `STRIPE_PORTAL_CONFIGURATION_MANAGE` remains only
+  as an optional override. Nobody creates it by hand: Stripe's live
+  Workbench is read-only for the owner. The cancel flow never sends a
+  configuration, so it keeps the default, where cancelling is on. A
+  restricted key needs Billing portal sessions Write, Customer portal
+  configuration Read and Write, and Subscriptions Write. Still to check in Stripe: whether Stripe's
   "Renew"/"Don't cancel" button also disappears when cancelling is off. That
   is one reason "Keep my plan" exists in the app.
 - **The manage button is renamed** "Manage card, invoices and plan" ("Administrar

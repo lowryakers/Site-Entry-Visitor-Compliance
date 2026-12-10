@@ -7,7 +7,7 @@ import type {
   PortalInput,
   SubscriptionSnapshot,
 } from '../../src/billing/provider.ts';
-import { WebhookSignatureError } from '../../src/billing/provider.ts';
+import { PlanEndedError, WebhookSignatureError } from '../../src/billing/provider.ts';
 
 export class FakeBilling implements BillingProvider {
   readonly checkouts: CheckoutInput[] = [];
@@ -49,9 +49,21 @@ export class FakeBilling implements BillingProvider {
     return Promise.resolve(this.hasDiscount);
   }
 
-  resumeSubscription(subscriptionId: string): Promise<void> {
+  /** What resumeSubscription answers: true (Stripe changed something), false, or 'ended'. */
+  resumeResult: boolean | 'ended' = true;
+
+  resumeSubscription(subscriptionId: string): Promise<boolean> {
+    if (this.resumeResult === 'ended')
+      return Promise.reject(new PlanEndedError('This plan has ended.'));
     this.resumes.push(subscriptionId);
-    return Promise.resolve();
+    return Promise.resolve(this.resumeResult);
+  }
+
+  /** The manage portal configuration (decision 0041); null stands for Stripe's default. */
+  manageConfiguration: string | null = 'bpc_fake_manage';
+
+  manageConfigurationId(): Promise<string | null> {
+    return Promise.resolve(this.manageConfiguration);
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

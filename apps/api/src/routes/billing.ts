@@ -39,8 +39,6 @@ export const billingRoutes =
     options: {
       coupons: RetentionCoupons;
       emailQueued: () => void;
-      /** The "manage" portal configuration (decision 0041); null: the account's default. */
-      manageConfiguration?: string | null;
     } = {
       coupons: NO_COUPONS,
       emailQueued: () => undefined,
@@ -86,7 +84,7 @@ export const billingRoutes =
       async (request) => {
         if (!provider) throw notEnabled();
         const url = await withTenant(db, userOf(request).orgId, (tx) =>
-          portalUrl(tx, provider, publicUrl, options.manageConfiguration ?? null),
+          portalUrl(tx, provider, publicUrl),
         );
         return { url };
       },
