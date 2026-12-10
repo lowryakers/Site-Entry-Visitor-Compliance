@@ -1,381 +1,265 @@
-// The reason step before cancelling (decision 0038): the owner's reason is
-// saved, Stripe's cancel page is asked to offer the coupon that fits it (monthly
-// plans only, once in any 12 months, never on top of a discount), and cancelling
-// always works, with or without the offer.
-import { randomUUID } from 'node:crypto';
-import { Writable } from 'node:stream';
-import { RedirectTo } from '@app/shared';
-import { RETENTION_REASONS, type RetentionReason } from '@app/shared/retention';
+// Retention (decision 0021): what is kept, for how long, and the one way
+// evidence is ever deleted.
+import { EntryConfig, SignInResponse, VisitDetail, VisitSummaries } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { RetentionCoupons } from '../../src/billing/retention.ts';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
-import { signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
-import { FakeBilling } from '../support/billing.ts';
-import { runtimeDatabase } from '../support/db.ts';
+import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
+import { adminClient, createOrg, runtimeDatabase, sqlstateOf } from '../support/db.ts';
+import { FACTORIES, TENANT_KEY, type TenantTable } from '../support/factories.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox } from '../support/outbox.ts';
-
-const FIFTY = 'coupon_fifty_test';
-const FREE = 'coupon_free_month_test';
-const BOTH: RetentionCoupons = { fifty: FIFTY, freeMonth: FREE };
+import { typeByKey, validSignIn } from '../support/sign-in.ts';
 
 let db: Database;
-const servers: FastifyInstance[] = [];
-let billing: FakeBilling;
 let app: FastifyInstance;
-const logLines: string[] = [];
-
-async function server(coupons: RetentionCoupons | undefined, fake: FakeBilling | null) {
-  const built = await buildServer({
-    db,
-    logLevel: 'warn',
-    logStream: new Writable({
-      write(chunk: Buffer, _enc, done) {
-        logLines.push(chunk.toString());
-        done();
-      },
-    }),
-    allowDraftPacks: true,
-    billing: fake,
-    ...(coupons ? { retentionCoupons: coupons } : {}),
-  });
-  servers.push(built);
-  return built;
-}
-
+let admin: pg.Client;
 beforeAll(async () => {
   db = runtimeDatabase();
-  billing = new FakeBilling();
-  app = await server(BOTH, billing);
+  admin = await adminClient();
+  app = await buildServer({ db, logLevel: 'silent', allowDraftPacks: true });
 });
 afterAll(async () => {
-  for (const s of servers) await s.close();
+  await app.close();
   await db.destroy();
+  await admin.end();
   await closeOutbox();
 });
 
-const orgOf = async (site: SignedUp) => {
+async function orgOf(site: SignedUp): Promise<string> {
   const token = site.cookie.split('=')[1] ?? '';
-  const r = await sql<{
+  const { rows } = await sql<{
     org_id: string;
   }>`SELECT org_id FROM app.resolve_session(${hashToken(token)})`.execute(db);
-  const orgId = r.rows[0]?.org_id;
+  const orgId = rows[0]?.org_id;
   if (!orgId) throw new Error('no session');
   return orgId;
-};
-
-let seconds = 0;
-/** A site with a subscription in the given state. */
-async function siteWith(
-  on: FastifyInstance,
-  sub: { status?: string; plan?: 'monthly' | 'yearly' } = {},
-): Promise<{ site: SignedUp; orgId: string }> {
-  const site = await signUpAndSignIn(on);
-  const orgId = await orgOf(site);
-  const end = new Date(Date.now() + 14 * 86_400_000).toISOString();
-  const res = await on.inject({
-    method: 'POST',
-    url: '/api/billing/webhook',
-    payload: JSON.stringify({
-      id: `evt_${randomUUID()}`,
-      type: 'customer.subscription.updated',
-      created: new Date(Date.now() + ++seconds * 1000).toISOString(),
-      subscription: {
-        orgId,
-        customerId: `cus_${orgId.slice(0, 8)}`,
-        subscriptionId: `sub_${orgId.slice(0, 8)}`,
-        status: sub.status ?? 'active',
-        plan: sub.plan ?? 'monthly',
-        quantity: 1,
-        trialEnd: sub.status === 'trialing' ? end : null,
-        currentPeriodEnd: end,
-        cancelAtPeriodEnd: false,
-      },
-    }),
-    headers: { 'content-type': 'application/json', 'stripe-signature': 'valid' },
-  });
-  expect(res.statusCode).toBe(200);
-  return { site, orgId };
 }
 
-const cancel = (on: FastifyInstance, cookie: string, payload: object) =>
-  on.inject({
+async function guestSignsIn(site: SignedUp, firstName: string) {
+  const config = EntryConfig.parse(
+    (await app.inject({ method: 'GET', url: `/api/entry/${site.entryToken}` })).json(),
+  );
+  const res = await app.inject({
     method: 'POST',
-    url: '/api/billing/portal/cancel',
-    headers: { cookie, ...fromOurSite },
-    payload,
+    url: `/api/entry/${site.entryToken}/visits`,
+    headers: fromOurSite,
+    remoteAddress: nextIp(),
+    payload: validSignIn(typeByKey(config, 'guest'), 'en', { firstName, lastName: 'Ruiz' }),
   });
-
-/** Cancels and answers the coupon Stripe's cancel page was asked to offer. */
-async function offered(
-  site: SignedUp,
-  reason: RetentionReason,
-  on: FastifyInstance = app,
-  fake: FakeBilling = billing,
-) {
-  const res = await cancel(on, site.cookie, { reason });
-  expect(res.statusCode, res.body).toBe(200);
-  RedirectTo.parse(res.json());
-  return fake.portalInputs.at(-1)?.flow?.retentionCoupon ?? null;
+  if (SignInResponse.parse(res.json()).outcome !== 'signed_in') throw new Error('not signed in');
 }
 
-const events = (orgId: string) =>
-  withTenant(db, orgId, (tx) =>
-    tx
-      .selectFrom('retention_events')
-      .select(['reason', 'note', 'plan', 'trialing', 'coupon'])
-      .orderBy('created_at')
-      .execute(),
+const visitsOf = async (site: SignedUp) =>
+  VisitSummaries.parse(
+    (
+      await app.inject({
+        method: 'GET',
+        url: '/api/staff/visits',
+        headers: { cookie: site.cookie },
+      })
+    ).json(),
   );
 
-const EXPECTED: Record<RetentionReason, string | null> = {
-  too_expensive: FIFTY,
-  not_using: FREE,
-  temporary: FREE,
-  missing_feature: null,
-  switching: null,
-  other: null,
-};
+/** Makes a visit look as if it happened this many years ago (test set-up only). */
+async function age(visitName: string, orgId: string, years: number) {
+  await admin.query('SET session_replication_role = replica');
+  await admin.query(
+    `UPDATE visits v SET signed_in_at = now() - make_interval(years => $3),
+            signed_out_at = now() - make_interval(years => $3) + interval '1 hour',
+            signed_out_method = 'self'
+       FROM people p
+      WHERE p.id = v.person_id AND v.org_id = $1 AND p.first_name = $2`,
+    [orgId, visitName, years],
+  );
+  await admin.query('SET session_replication_role = DEFAULT');
+}
 
-describe('the coupon', () => {
-  it('reason maps to coupon', async () => {
-    for (const reason of RETENTION_REASONS) {
-      const { site, orgId } = await siteWith(app);
-      expect(await offered(site, reason), reason).toBe(EXPECTED[reason]);
-      expect(await events(orgId)).toEqual([
-        { reason, note: null, plan: 'monthly', trialing: false, coupon: EXPECTED[reason] },
-      ]);
-      // Every request still opens Stripe's cancel page and comes back to Billing.
-      expect(billing.portalInputs.at(-1)?.flow).toMatchObject({
-        type: 'cancel',
-        subscriptionId: `sub_${orgId.slice(0, 8)}`,
-        returnUrl: expect.stringMatching(/\/app\/billing\?cancelled=1$/) as string,
-      });
-    }
-  });
+const purge = async () =>
+  (await sql<{ n: number }>`SELECT app.purge_expired_records() AS n`.execute(db)).rows[0]?.n ?? 0;
 
-  it('yearly gets no coupon', async () => {
-    for (const reason of RETENTION_REASONS) {
-      const { site } = await siteWith(app, { plan: 'yearly' });
-      expect(await offered(site, reason), reason).toBeNull();
-      expect(billing.portalInputs.at(-1)?.flow).not.toHaveProperty('retentionCoupon');
-    }
-  });
-
-  it('trialing monthly gets the offer', async () => {
-    const { site, orgId } = await siteWith(app, { status: 'trialing' });
-    expect(await offered(site, 'not_using')).toBe(FREE);
-    expect((await events(orgId))[0]).toMatchObject({ trialing: true, coupon: FREE });
-  });
-
-  it('past_due gets none', async () => {
-    const { site } = await siteWith(app, { status: 'past_due' });
-    expect(await offered(site, 'too_expensive')).toBeNull();
-  });
-
-  it('an existing discount skips the coupon', async () => {
-    try {
-      billing.hasDiscount = true;
-      const { site, orgId } = await siteWith(app);
-      expect(await offered(site, 'too_expensive')).toBeNull();
-      expect(billing.discountChecks.at(-1)).toBe(`sub_${orgId.slice(0, 8)}`);
-      // A failed read counts as a discount: no coupon, and cancelling still works.
-      billing.hasDiscount = 'throw';
-      const other = await siteWith(app);
-      expect(await offered(other.site, 'too_expensive')).toBeNull();
-      expect((await events(other.orgId))[0]?.coupon).toBeNull();
-    } finally {
-      billing.hasDiscount = false;
-    }
-  });
-
-  it('Stripe is not read when no coupon could be offered', async () => {
-    const { site } = await siteWith(app, { plan: 'yearly' });
-    const before = billing.discountChecks.length;
-    await offered(site, 'too_expensive');
-    expect(billing.discountChecks.length).toBe(before);
+describe('screening answers', () => {
+  it('are kept as "passed" with the version of the questions, never the answer', async () => {
+    const site = await signUpAndSignIn(app);
+    await guestSignsIn(site, 'Ana');
+    const [visit] = await visitsOf(site);
+    const detail = VisitDetail.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/staff/visits/${visit?.id ?? ''}`,
+          headers: { cookie: site.cookie },
+        })
+      ).json(),
+    );
+    expect(detail.answers.find((a) => a.key === 'illness')).toMatchObject({
+      answer: null,
+      screening: 'passed',
+    });
+    const stored = await withTenant(db, await orgOf(site), (tx) =>
+      tx.selectFrom('visits').select(['answers', 'questions_sha256']).executeTakeFirstOrThrow(),
+    );
+    expect(JSON.stringify(stored.answers)).not.toMatch(/"answer":\s*"(yes|no)"/);
+    expect(stored.questions_sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
-describe('twelve-month guard', () => {
-  const shownAgo = (orgId: string, months: number, coupon: string | null) =>
-    withTenant(db, orgId, (tx) =>
+describe('the nightly purge', () => {
+  it('deletes visits and their signatures past the site’s period, and keeps the rest', async () => {
+    const twoYears = await signUpAndSignIn(app);
+    const fiveYears = await signUpAndSignIn(app);
+    const fiveOrg = await orgOf(fiveYears);
+    await withTenant(db, fiveOrg, (tx) =>
+      tx.updateTable('organizations').set({ retention_years: 5 }).execute(),
+    );
+    for (const site of [twoYears, fiveYears]) {
+      await guestSignsIn(site, 'Old');
+      await guestSignsIn(site, 'Recent');
+    }
+    await age('Old', await orgOf(twoYears), 3);
+    await age('Old', fiveOrg, 3);
+
+    expect(await purge()).toBeGreaterThanOrEqual(1);
+    expect((await visitsOf(twoYears)).map((v) => v.visitorName)).toEqual(['Recent Ruiz']);
+    expect((await visitsOf(fiveYears)).map((v) => v.visitorName).sort()).toEqual([
+      'Old Ruiz',
+      'Recent Ruiz',
+    ]);
+    // The old visitor's signatures and person record went with the visit.
+    const left = await withTenant(db, await orgOf(twoYears), async (tx) => ({
+      people: await tx.selectFrom('people').select('first_name').execute(),
+      signatures: await tx.selectFrom('signatures').select('id').execute(),
+    }));
+    expect(left.people.map((p) => p.first_name)).toEqual(['Recent']);
+    expect(left.signatures.length).toBeGreaterThan(0);
+    // Running it again changes nothing.
+    await purge();
+    expect((await visitsOf(fiveYears)).length).toBe(2);
+  });
+
+  it('never lets the API delete evidence itself, even with the purge’s flag set', async () => {
+    const site = await signUpAndSignIn(app);
+    await guestSignsIn(site, 'Kept');
+    const orgId = await orgOf(site);
+    const code = await sqlstateOf(() =>
+      withTenant(db, orgId, async (tx) => {
+        await sql`SELECT set_config('app.retention_purge', 'on', true)`.execute(tx);
+        await sql`DELETE FROM signatures`.execute(tx);
+      }),
+    );
+    expect(code).toBe('SEA01');
+  });
+});
+
+describe('a cancelled site', () => {
+  async function ended(daysAgo: number): Promise<string> {
+    const orgId = await createOrg(db);
+    await withTenant(db, orgId, (tx) =>
       tx
-        .insertInto('retention_events')
+        .insertInto('subscriptions')
         .values({
           org_id: orgId,
-          reason: 'too_expensive',
-          plan: 'monthly',
-          trialing: false,
-          coupon,
-          created_at: sql<Date>`now() - make_interval(months => ${months})`,
+          stripe_customer_id: `cus_${orgId.slice(0, 8)}`,
+          stripe_subscription_id: `sub_${orgId.slice(0, 8)}`,
+          status: 'canceled',
+          last_event_at: new Date(),
+          ended_at: new Date(Date.now() - daysAgo * 86_400_000),
         })
         .execute(),
     );
+    return orgId;
+  }
+  const exists = async (orgId: string) =>
+    (await admin.query('SELECT 1 FROM organizations WHERE id = $1', [orgId])).rowCount === 1;
 
-  it('a coupon shown 11 months ago blocks the next one; 13 months ago does not', async () => {
-    const recent = await siteWith(app);
-    await shownAgo(recent.orgId, 11, FIFTY);
-    expect(await offered(recent.site, 'not_using')).toBeNull();
-
-    const old = await siteWith(app);
-    await shownAgo(old.orgId, 13, FIFTY);
-    expect(await offered(old.site, 'not_using')).toBe(FREE);
-  });
-
-  it('a row with no coupon never blocks, and another site’s row never blocks', async () => {
-    const plain = await siteWith(app);
-    await shownAgo(plain.orgId, 1, null);
-    expect(await offered(plain.site, 'too_expensive')).toBe(FIFTY);
-
-    const other = await siteWith(app);
-    await shownAgo(other.orgId, 1, FIFTY);
-    const mine = await siteWith(app);
-    expect(await offered(mine.site, 'too_expensive')).toBe(FIFTY);
-  });
-
-  it('shown, not redeemed, counts: a second attempt gets no offer', async () => {
-    const { site } = await siteWith(app);
-    expect(await offered(site, 'too_expensive')).toBe(FIFTY);
-    expect(await offered(site, 'too_expensive')).toBeNull();
+  it('is deleted 30 days after its subscription ended, and not before', async () => {
+    const past = await ended(31);
+    const within = await ended(29);
+    await sql`SELECT app.delete_ended_organizations(${true})`.execute(db);
+    expect(await exists(past)).toBe(false);
+    expect(await exists(within)).toBe(true);
   });
 });
 
-describe('missing env skips the coupon', () => {
-  it('neither coupon set: no offer for any reason', async () => {
-    const fake = new FakeBilling();
-    const bare = await server(undefined, fake);
-    for (const reason of RETENTION_REASONS) {
-      const { site } = await siteWith(bare);
-      expect(await offered(site, reason, bare, fake), reason).toBeNull();
-    }
-  });
-
-  it('only one set: the other reason gets none', async () => {
-    const fake = new FakeBilling();
-    const half = await server({ fifty: FIFTY, freeMonth: null }, fake);
-    expect(await offered((await siteWith(half)).site, 'too_expensive', half, fake)).toBe(FIFTY);
-    expect(await offered((await siteWith(half)).site, 'not_using', half, fake)).toBeNull();
-    expect(await offered((await siteWith(half)).site, 'temporary', half, fake)).toBeNull();
-  });
-});
-
-describe('falls back without the offer', () => {
-  it('a refused coupon: asks again without it, records none, logs no secret', async () => {
-    const fake = new FakeBilling();
-    fake.rejectCoupons = true;
-    const strict = await server(BOTH, fake);
-    const { site, orgId } = await siteWith(strict);
-    const before = logLines.length;
-    const res = await cancel(strict, site.cookie, { reason: 'too_expensive' });
-    expect(res.statusCode).toBe(200);
-    expect(RedirectTo.parse(res.json()).url).toBe('https://billing.example/portal');
-    const [first, second] = fake.portalInputs.slice(-2);
-    expect(first?.flow?.retentionCoupon).toBe(FIFTY);
-    expect(second?.flow).not.toHaveProperty('retentionCoupon');
-    expect((await events(orgId))[0]?.coupon).toBeNull();
-    const logged = logLines.slice(before).join('');
-    expect(logged).toContain('retention coupon refused; cancelling without it');
-    expect(logged).toContain('too_expensive');
-    expect(logged).not.toContain(`cus_${orgId.slice(0, 8)}`);
-    expect(logged).not.toMatch(/sk_(test|live)_/);
-  });
-});
-
-describe('access and input', () => {
-  it('owner only', async () => {
-    const { site } = await siteWith(app);
-    for (const role of ['admin', 'staff'] as const) {
-      const cookie = await staffMemberOf(db, site, role);
-      expect((await cancel(app, cookie, { reason: 'other' })).statusCode, role).toBe(403);
-    }
-  });
-
-  it('refuses a bad reason, a note over 1000 characters, and a plan already set to end', async () => {
-    const { site, orgId } = await siteWith(app);
-    expect((await cancel(app, site.cookie, { reason: 'bored' })).statusCode).toBe(400);
-    expect((await cancel(app, site.cookie, {})).statusCode).toBe(400);
-    expect(
-      (await cancel(app, site.cookie, { reason: 'other', note: 'x'.repeat(1001) })).statusCode,
-    ).toBe(400);
-    await withTenant(db, orgId, (tx) =>
-      tx.updateTable('subscriptions').set({ cancel_at_period_end: true }).execute(),
+describe('a site that never started its trial', () => {
+  async function signedUpDaysAgo(days: number): Promise<string> {
+    const orgId = await createOrg(db);
+    await admin.query(
+      `UPDATE organizations SET created_at = now() - make_interval(days => $2) WHERE id = $1`,
+      [orgId, days],
     );
-    expect((await cancel(app, site.cookie, { reason: 'other' })).statusCode).toBe(400);
-    expect(await events(orgId)).toEqual([]);
-  });
+    return orgId;
+  }
+  const exists = async (orgId: string) =>
+    (await admin.query('SELECT 1 FROM organizations WHERE id = $1', [orgId])).rowCount === 1;
 
-  it('billing off: answers like the other billing routes', async () => {
-    const off = await server(BOTH, null);
-    const site = await signUpAndSignIn(off);
-    const res = await cancel(off, site.cookie, { reason: 'too_expensive' });
-    expect(res.statusCode).toBe(400);
-    expect(res.body).toContain('Billing is not switched on');
+  it('is deleted 90 days after sign-up when billing is on, and never when it is off', async () => {
+    const stale = await signedUpDaysAgo(91);
+    const fresh = await signedUpDaysAgo(89);
+    // Billing off (development, staging): no site has a subscription, so none is touched.
+    await sql`SELECT app.delete_ended_organizations(${false})`.execute(db);
+    expect(await exists(stale)).toBe(true);
+    await sql`SELECT app.delete_ended_organizations(${true})`.execute(db);
+    expect(await exists(stale)).toBe(false);
+    expect(await exists(fresh)).toBe(true);
   });
 });
 
-describe('feedback email is queued', () => {
-  const mail = (orgId: string) =>
-    withTenant(db, orgId, (tx) =>
+describe('the activity log', () => {
+  it('expires visitor and staff entries with the site’s period, and keeps system entries', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
+    await withTenant(db, orgId, (tx) =>
       tx
-        .selectFrom('outbound_emails')
-        .select(['to_address', 'template', 'data'])
-        .where('template', '=', 'cancel_feedback')
+        .insertInto('audit_log')
+        .values(
+          (['user', 'visitor', 'system'] as const).map((actor_type) => ({
+            org_id: orgId,
+            actor_type,
+            action: `old.${actor_type}`,
+            occurred_at: new Date(Date.now() - 3 * 365 * 86_400_000),
+          })),
+        )
         .execute(),
     );
-
-  it('a note with a missing-feature reason goes to the company inbox, once', async () => {
-    const { site, orgId } = await siteWith(app);
-    const res = await cancel(app, site.cookie, {
-      reason: 'missing_feature',
-      note: '  We need badge printing.  ',
-    });
-    expect(res.statusCode).toBe(200);
-    const queued = await mail(orgId);
-    expect(queued).toHaveLength(1);
-    expect(queued[0]?.to_address).toBe('hello@entrisa.com');
-    const owner = await withTenant(db, orgId, (tx) =>
-      tx.selectFrom('users').select('email').where('role', '=', 'owner').executeTakeFirstOrThrow(),
+    await purge();
+    const left = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('audit_log').select('action').where('action', 'like', 'old.%').execute(),
     );
-    expect(queued[0]?.data).toMatchObject({
-      ownerEmail: owner.email,
-      reason: 'missing_feature',
-      text: 'We need badge printing.',
-      plan: 'monthly',
-    });
-    expect((await events(orgId))[0]?.note).toBe('We need badge printing.');
+    expect(left.map((r) => r.action)).toEqual(['old.system']);
   });
+});
 
-  it('an empty note queues none, and a coupon reason keeps no note and queues none', async () => {
-    const empty = await siteWith(app);
-    await cancel(app, empty.site.cookie, { reason: 'switching', note: '   ' });
-    expect(await mail(empty.orgId)).toEqual([]);
-    expect((await events(empty.orgId))[0]?.note).toBeNull();
-
-    const priced = await siteWith(app);
-    await cancel(app, priced.site.cookie, { reason: 'too_expensive', note: 'too dear' });
-    expect(await mail(priced.orgId)).toEqual([]);
-    expect((await events(priced.orgId))[0]?.note).toBeNull();
-  });
-
-  it('writes the audit row with the reason and whether a coupon was offered, no text', async () => {
-    const { site, orgId } = await siteWith(app);
-    await cancel(app, site.cookie, { reason: 'other', note: 'private words' });
-    const row = await withTenant(db, orgId, (tx) =>
-      tx
-        .selectFrom('audit_log')
-        .select(['actor_type', 'data'])
-        .where('action', '=', 'billing.cancel_started')
-        .executeTakeFirstOrThrow(),
-    );
-    expect(row).toEqual({
-      actor_type: 'user',
-      data: { reason: 'other', couponOffered: false },
-    });
+describe('deleting a site', () => {
+  it('removes its rows from every table, now and in tables added later, and nobody else’s', async () => {
+    const doomed = await createOrg(db);
+    const bystander = await createOrg(db);
+    for (const org of [doomed, bystander]) {
+      for (const table of Object.keys(FACTORIES) as TenantTable[]) {
+        if (table === 'organizations') continue;
+        await withTenant(db, org, (tx) => FACTORIES[table](tx, org));
+      }
+    }
+    await admin.query('SELECT app.delete_organization($1)', [doomed]);
+    const count = async (org: string) => {
+      const counts: Record<string, number> = {};
+      for (const table of Object.keys(TENANT_KEY) as TenantTable[]) {
+        const { rows } = await admin.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM ${table} WHERE ${TENANT_KEY[table]} = $1`,
+          [org],
+        );
+        counts[table] = rows[0]?.n ?? 0;
+      }
+      return counts;
+    };
+    const left = await count(doomed);
+    expect(Object.entries(left).filter(([, n]) => n > 0)).toEqual([]);
+    const kept = await count(bystander);
+    expect(Object.entries(kept).filter(([, n]) => n === 0)).toEqual([]);
   });
 });
