@@ -66,7 +66,11 @@ jobs:
   e2e:
     name: Browser tests (phone, tablet, iPhone)
     runs-on: ubuntu-24.04
-    timeout-minutes: 50 # TEMPORARY DIAGNOSTIC
+    timeout-minutes: 30 # TEMPORARY DIAGNOSTIC
+    strategy: # TEMPORARY DIAGNOSTIC
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5, 6, 7, 8]
     # The browser tests run the real API against a database rebuilt from
     # migration 0001 and seeded with one customer per industry pack.
     services:
@@ -90,11 +94,10 @@ jobs:
       - name: Install browsers
         run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
       - name: End-to-end, accessibility and layout
-        # TEMPORARY DIAGNOSTIC: the iPhone sign-up flake, repeated.
-        run: pnpm --filter @app/web exec playwright test --project=phone-iphone --repeat-each=3
+        run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.run }}
           path: apps/web/playwright-report
           retention-days: 7
