@@ -42,6 +42,10 @@ export const ServerConfig = z
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
     STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
+    // Retention coupons offered on Stripe's cancel page (decision 0038). Optional:
+    // a missing one only means that offer is not made.
+    STRIPE_COUPON_RETENTION_50: z.string().min(1).optional(),
+    STRIPE_COUPON_RETENTION_FREE_MONTH: z.string().min(1).optional(),
     // ── Lead follow-up (decision 0023). All off by default. ──
     /** Master switch for capturing leads at sign-up, scheduling and sending. */
     LEADS_ENABLED: flag,

@@ -66,6 +66,10 @@ const app = await buildServer({
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
   billing,
+  retentionCoupons: {
+    fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
+    freeMonth: config.STRIPE_COUPON_RETENTION_FREE_MONTH ?? null,
+  },
   leads,
   ...(leadsSms ? { leadsSms } : {}),
   onLeadQueued: () => {

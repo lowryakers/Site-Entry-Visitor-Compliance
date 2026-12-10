@@ -54,6 +54,29 @@ const ArrivalData = z.object({
 });
 type ArrivalData = z.infer<typeof ArrivalData>;
 
+const CancelFeedbackData = z.object({
+  organizationName: z.string(),
+  ownerName: z.string(),
+  ownerEmail: z.email(),
+  plan: z.enum(['monthly', 'yearly']).nullable(),
+  reason: z.enum(['missing_feature', 'switching', 'other']),
+  text: z.string().min(1).max(1000),
+});
+type CancelFeedbackData = z.infer<typeof CancelFeedbackData>;
+/** The owner's reason, in the words the cancel page showed them. */
+const CANCEL_REASON = {
+  missing_feature: {
+    en: 'It’s missing something we need',
+    es: 'Le falta algo que necesitamos',
+  },
+  switching: { en: 'We’re switching to another tool', es: 'Cambiamos a otra herramienta' },
+  other: { en: 'Something else', es: 'Otro motivo' },
+} as const;
+const PLAN_NAME = {
+  monthly: { en: 'monthly', es: 'mensual' },
+  yearly: { en: 'yearly', es: 'anual' },
+} as const;
+
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
 
 export const TEMPLATES = {
@@ -147,6 +170,24 @@ export const TEMPLATES = {
             text: `Hi ${d.hostName},\n\n${who(d)} came to see you at ${d.locationName}, but the site's sign-in did not let them in (${d.at}). They may be waiting at the entrance.`,
           },
   },
+  // To the company's own inbox: why an owner is cancelling, so it can be answered (decision 0038).
+  cancel_feedback: {
+    data: CancelFeedbackData,
+    render: (d: CancelFeedbackData, language: Language): RenderedEmail => {
+      const plan = d.plan ? PLAN_NAME[d.plan][language] : '—';
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            subject: `${site} está cancelando: ${CANCEL_REASON[d.reason].es}`,
+            text: `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, está cancelando.\n\nPlan: ${plan}\nMotivo: ${CANCEL_REASON[d.reason].es}\n\n${d.text}\n\nResponda a ${d.ownerEmail}.`,
+          }
+        : {
+            subject: `${site} is cancelling: ${CANCEL_REASON[d.reason].en}`,
+            text: `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, is cancelling.\n\nPlan: ${plan}\nReason: ${CANCEL_REASON[d.reason].en}\n\n${d.text}\n\nReply to ${d.ownerEmail}.`,
+          };
+    },
+  },
 } as const;
 
 export type TemplateName = keyof typeof TEMPLATES;
@@ -162,6 +203,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
+  cancel_feedback: (d, l) =>
+    TEMPLATES.cancel_feedback.render(TEMPLATES.cancel_feedback.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

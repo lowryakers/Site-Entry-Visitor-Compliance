@@ -234,6 +234,17 @@ export interface People {
   phone: string | null;
 }
 
+export interface RetentionEvents {
+  coupon: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  note: string | null;
+  org_id: string;
+  plan: string | null;
+  reason: string;
+  trialing: boolean;
+}
+
 export interface ReturningTokens {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -386,6 +397,7 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;

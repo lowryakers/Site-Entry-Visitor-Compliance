@@ -43,7 +43,13 @@ export interface CheckoutInput {
 export interface PortalInput {
   customerId: string;
   returnUrl: string;
-  flow?: { type: 'cancel'; subscriptionId: string; returnUrl: string };
+  flow?: {
+    type: 'cancel';
+    subscriptionId: string;
+    returnUrl: string;
+    /** A coupon Stripe's cancel page offers before cancelling (decision 0038). */
+    retentionCoupon?: string;
+  };
 }
 
 /** The portal session Stripe is asked for: kept apart so a test can read it. */
@@ -55,7 +61,17 @@ export function portalSessionParams(input: PortalInput): Stripe.BillingPortal.Se
       ? {
           flow_data: {
             type: 'subscription_cancel',
-            subscription_cancel: { subscription: input.flow.subscriptionId },
+            subscription_cancel: {
+              subscription: input.flow.subscriptionId,
+              ...(input.flow.retentionCoupon
+                ? {
+                    retention: {
+                      type: 'coupon_offer' as const,
+                      coupon_offer: { coupon: input.flow.retentionCoupon },
+                    },
+                  }
+                : {}),
+            },
             after_completion: {
               type: 'redirect',
               redirect: { return_url: input.flow.returnUrl },
@@ -75,6 +91,11 @@ export interface BillingProvider {
    * subscription and sends the customer to the flow's return URL when done.
    */
   createPortal(input: PortalInput): Promise<string>;
+  /**
+   * Whether the subscription already carries a discount (read only). A failed
+   * read answers true, so no coupon is offered and cancelling still works.
+   */
+  subscriptionHasDiscount(subscriptionId: string): Promise<boolean>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -132,6 +153,15 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
     async createPortal(input) {
       const session = await stripe.billingPortal.sessions.create(portalSessionParams(input));
       return session.url;
+    },
+
+    async subscriptionHasDiscount(subscriptionId) {
+      try {
+        const sub = await stripe.subscriptions.retrieve(subscriptionId);
+        return sub.discounts.length > 0;
+      } catch {
+        return true;
+      }
     },
 
     parseWebhook(rawBody, signature) {

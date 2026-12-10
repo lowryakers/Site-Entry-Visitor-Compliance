@@ -14,6 +14,13 @@ export class FakeBilling implements BillingProvider {
   readonly portals: string[] = [];
   /** Every portal request as asked, cancel flow included. */
   readonly portalInputs: PortalInput[] = [];
+  /** What subscriptionHasDiscount answers: true, false, or 'throw' (a failed read). */
+  hasDiscount: boolean | 'throw' = false;
+  /** Make a portal request carrying a retention coupon fail, as Stripe does for an unknown coupon. */
+  rejectCoupons = false;
+  /** How long createPortal takes to answer, as a slow Stripe would. */
+  portalDelayMs = 0;
+  readonly discountChecks: string[] = [];
 
   createCheckout(input: CheckoutInput): Promise<string> {
     this.checkouts.push(input);
@@ -23,7 +30,21 @@ export class FakeBilling implements BillingProvider {
   createPortal(input: PortalInput): Promise<string> {
     this.portals.push(input.customerId);
     this.portalInputs.push(input);
+    if (this.rejectCoupons && input.flow?.retentionCoupon)
+      return Promise.reject(new Error(`No such coupon: '${input.flow.retentionCoupon}'`));
+    if (this.portalDelayMs > 0)
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('https://billing.example/portal');
+        }, this.portalDelayMs);
+      });
     return Promise.resolve('https://billing.example/portal');
+  }
+
+  subscriptionHasDiscount(subscriptionId: string): Promise<boolean> {
+    this.discountChecks.push(subscriptionId);
+    if (this.hasDiscount === 'throw') return Promise.reject(new Error('Stripe is unreachable'));
+    return Promise.resolve(this.hasDiscount);
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

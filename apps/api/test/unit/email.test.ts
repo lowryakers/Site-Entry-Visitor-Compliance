@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dispatchDueEmails, type Outbox, type QueuedEmail } from '../../src/email/dispatcher.ts';
+import { textToHtml } from '../../src/email/html.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import {
   MemoryTransport,
@@ -60,6 +61,49 @@ describe('templates', () => {
     const data = { link: 'https://site.example/auth/abc', organizationName: 'Acme', name: 'Sam' };
     expect(renderEmail('login_link', data, 'en').text).toContain('https://site.example/auth/abc');
     expect(renderEmail('login_link', data, 'es').subject).toContain('Acme');
+  });
+
+  it('render the cancel feedback in both languages, with who to reply to', () => {
+    const data = {
+      organizationName: 'Acme Foods',
+      ownerName: 'Sam Owner',
+      ownerEmail: 'sam@acme.example',
+      plan: 'monthly',
+      reason: 'missing_feature',
+      text: 'We need badge printing.',
+    };
+    for (const language of ['en', 'es'] as const) {
+      const mail = renderEmail('cancel_feedback', data, language);
+      expect(mail.subject).toContain('Acme Foods');
+      for (const part of ['Sam Owner', 'sam@acme.example', 'We need badge printing.'])
+        expect(mail.text).toContain(part);
+      expect(mail.cta).toBeUndefined();
+    }
+    expect(renderEmail('cancel_feedback', data, 'en').text).toContain('Plan: monthly');
+    expect(renderEmail('cancel_feedback', data, 'es').text).toContain('Plan: mensual');
+    expect(() =>
+      renderEmail('cancel_feedback', { ...data, reason: 'too_expensive' }, 'en'),
+    ).toThrow();
+  });
+
+  it('keep the cancel feedback subject on one line, and the note plain and escaped', () => {
+    const data = {
+      organizationName: 'Acme\r\nFoods\n\nBcc: x@y',
+      ownerName: 'Sam Owner',
+      ownerEmail: 'sam@acme.example',
+      plan: null,
+      reason: 'other',
+      text: '<script>alert(1)</script>',
+    };
+    for (const language of ['en', 'es'] as const) {
+      const mail = renderEmail('cancel_feedback', data, language);
+      expect(mail.subject).not.toMatch(/[\r\n]/);
+      expect(mail.subject).toContain('Acme Foods Bcc: x@y');
+      expect(mail.text).toContain('<script>alert(1)</script>');
+      const html = textToHtml(mail.text, 'https://app.example', mail.cta);
+      expect(html).not.toContain('<script>');
+      expect(html).toContain('&lt;script&gt;');
+    }
   });
 
   it('refuse data a template cannot render', () => {
