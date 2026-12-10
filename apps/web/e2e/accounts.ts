@@ -24,6 +24,19 @@ async function trace(page: Page) {
       const label = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
       return `${el.tagName.toLowerCase()}${id}${label ? `(${label.textContent ?? ''})` : ''}`;
     };
+    const realFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      log.push(`${at()} fetch start ${url}`);
+      try {
+        const res = await realFetch(input, init);
+        log.push(`${at()} fetch done ${url} ${String(res.status)}`);
+        return res;
+      } catch (err) {
+        log.push(`${at()} fetch failed ${url} ${String(err)}`);
+        throw err;
+      }
+    };
     for (const type of ['input', 'change', 'focusin', 'focusout', 'beforeinput']) {
       document.addEventListener(
         type,
