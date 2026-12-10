@@ -20,7 +20,8 @@ What happens on each deploy:
    accounts show **New**), then **Database → PostgreSQL**. Or press Ctrl/Cmd+K and
    type "Postgres". Keep the service name `Postgres`; the variables below refer
    to it by that name. If your plan has a **Backups** tab on the Postgres
-   service, turn backups on: signatures are evidence.
+   service, turn backups on: signatures are evidence. Prove a backup restores:
+   `docs/restore-test.md`.
 2. **App service → Settings → Source:** branch `main`, and turn on **Wait for
    CI** so only commits that pass every check deploy.
 3. **App service → Variables → Raw Editor**, paste, and replace the two

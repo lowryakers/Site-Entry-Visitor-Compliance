@@ -62,6 +62,7 @@ This is the one most people skip and regret.
   the prefilled signer name. *
 - **A Data Processing Addendum** to offer customers: you hold their visitors'
   names, answers and signatures. Food plants under audit will ask for it.
+- [ ] Restore test run once; date in `docs/restore-test.md`.
 - **Insurance**: tech errors-and-omissions plus cyber liability. Customers who
   collect COIs from their contractors will want one from you.
 - **Sales tax: decide on Stripe Managed Payments.** The new Stripe account
