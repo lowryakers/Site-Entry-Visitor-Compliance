@@ -35,3 +35,19 @@ for (const screen of [
     await screenIsSound(page);
   });
 }
+
+for (const language of ['en', 'es'] as const) {
+  test(`/signup in ${language}: says the card is charged automatically after the trial`, async ({
+    page,
+  }, testInfo) => {
+    await useLanguage(page, language);
+    await page.goto('/signup');
+    const sentence = CATALOG[language]['signup.charge']
+      .replace('{days}', '14')
+      .replace('{monthly}', '39')
+      .replace('{yearly}', '390');
+    await expect(page.getByText(sentence)).toBeVisible();
+    await screenIsSound(page);
+    await page.screenshot({ path: testInfo.outputPath(`signup-charge-${language}.png`) });
+  });
+}

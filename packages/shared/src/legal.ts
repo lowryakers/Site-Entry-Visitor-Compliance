@@ -5,9 +5,9 @@ export const LEGAL_DOCUMENTS = ['terms', 'privacy', 'dpa'] as const;
 export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 
 export const LEGAL_VERSIONS: Record<LegalDocument, string> = {
-  terms: '2026-12',
-  privacy: '2026-12-3',
-  dpa: '2026-12',
+  terms: '2026-12-2',
+  privacy: '2026-12-4',
+  dpa: '2026-12-2',
 };
 
 /** Accepted at sign-up. The DPA is offered to customers who ask for one, not clicked through. */

@@ -45,8 +45,9 @@ What happens on each deploy:
      and no trailing slash.
    - `EMAIL_TRANSPORT=log` writes emails, including sign-in links, to the
      deploy logs instead of sending them. Staging only: replace it with
-     Postmark (`EMAIL_TRANSPORT=postmark`, `POSTMARK_SERVER_TOKEN`,
-     `EMAIL_FROM`) before any real customer signs up.
+     Resend (`EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM`) before
+     any real customer signs up. Postmark (`EMAIL_TRANSPORT=postmark`,
+     `POSTMARK_SERVER_TOKEN`) still works, but the Privacy Policy lists Resend.
    - `ALLOW_DRAFT_PACKS=true` (not in the block above) offers every industry
      pack at sign-up, drafts included. Dev/staging only: add it on a staging
      service if you want drafts there. Production offerings = reviewed packs +
