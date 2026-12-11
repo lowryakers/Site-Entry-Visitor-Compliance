@@ -90,7 +90,11 @@ async function signsInWithout(site: SignedUp, typeKey: 'contractor' | 'guest', f
 }
 
 /** A contractor who gave an expired certificate at sign-in. */
-async function signsInExpired(site: SignedUp, firstName: string) {
+const signsInExpired = (site: SignedUp, firstName: string) =>
+  signsInWithCertificate(site, firstName, day(-5));
+
+/** A contractor who gave a certificate good until `expiresOn` at sign-in. */
+async function signsInWithCertificate(site: SignedUp, firstName: string, expiresOn: string) {
   const config = EntryConfig.parse(
     (await app.inject({ method: 'GET', url: `/api/entry/${site.entryToken}` })).json(),
   );
@@ -105,7 +109,7 @@ async function signsInExpired(site: SignedUp, firstName: string) {
     remoteAddress: nextIp(),
     payload: {
       ...request,
-      documents: [{ kind: 'insurance', expiresOn: day(-5), data: PDF.toString('base64') }],
+      documents: [{ kind: 'insurance', expiresOn, data: PDF.toString('base64') }],
     },
   });
   const log = VisitSummaries.parse(
@@ -237,6 +241,95 @@ describe('what is refused', () => {
   });
 });
 
+describe('only while the document is missing or expired (decision 0045)', () => {
+  /** What was written for this visit: its document links, the late files and their audit rows. */
+  const written = async (site: SignedUp, visitId: string) =>
+    withTenant(db, await orgOf(site), async (tx) => ({
+      links: (
+        await tx
+          .selectFrom('visit_documents')
+          .select('source')
+          .where('visit_id', '=', visitId)
+          .orderBy('source')
+          .execute()
+      ).map((l) => l.source),
+      documents: Number(
+        (
+          await tx
+            .selectFrom('documents')
+            .select((e) => e.fn.countAll().as('n'))
+            .executeTakeFirstOrThrow()
+        ).n,
+      ),
+      audit: Number(
+        (
+          await tx
+            .selectFrom('audit_log')
+            .select((e) => e.fn.countAll().as('n'))
+            .where('action', '=', 'visit.document_added_later')
+            .executeTakeFirstOrThrow()
+        ).n,
+      ),
+    }));
+
+  it('current refused: a current sign-in certificate takes no late file (400, nothing written)', async () => {
+    const site = await signUpAndSignIn(app);
+    const visitId = await signsInWithCertificate(site, 'Cur', day(200));
+    const before = await written(site, visitId);
+    expect(before.links).toEqual(['sign_in']);
+    const res = await add(site.cookie, visitId);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      error: { message: 'That document is already on file and current' },
+    });
+    expect(await written(site, visitId)).toEqual(before);
+    expect(insurance(await detailOf(site, visitId))).toMatchObject({
+      status: 'current',
+      source: 'sign_in',
+      expiresOn: day(200),
+    });
+  });
+
+  it('missing ok: a certificate not given at sign-in can be added', async () => {
+    const site = await signUpAndSignIn(app);
+    const visitId = await signsInWithout(site, 'contractor', 'Mis');
+    const res = await add(site.cookie, visitId);
+    expect(res.statusCode).toBe(200);
+    expect(insurance(VisitDetail.parse(res.json()))).toMatchObject({
+      status: 'current',
+      source: 'staff_later',
+      atSignIn: 'missing',
+    });
+    expect((await written(site, visitId)).links).toEqual(['staff_later']);
+  });
+
+  it('expired ok: a certificate expired at sign-in can be replaced by a late one', async () => {
+    const site = await signUpAndSignIn(app);
+    const visitId = await signsInExpired(site, 'Old');
+    const res = await add(site.cookie, visitId);
+    expect(res.statusCode).toBe(200);
+    expect(insurance(VisitDetail.parse(res.json()))).toMatchObject({
+      status: 'current',
+      source: 'staff_later',
+      atSignIn: 'expired',
+    });
+    expect((await written(site, visitId)).links).toEqual(['sign_in', 'staff_later']);
+  });
+
+  it('after-current-late refused: once a current late file is shown, another is refused', async () => {
+    const site = await signUpAndSignIn(app);
+    const visitId = await signsInWithout(site, 'contractor', 'Twice');
+    expect((await add(site.cookie, visitId)).statusCode).toBe(200);
+    const before = await written(site, visitId);
+    const again = await add(site.cookie, visitId, { file: PNG, type: 'image/png' });
+    expect(again.statusCode).toBe(400);
+    expect(again.json()).toMatchObject({
+      error: { message: 'That document is already on file and current' },
+    });
+    expect(await written(site, visitId)).toEqual(before);
+  });
+});
+
 describe('what a late file records', () => {
   it('shows the new file, who added it and when, and the state at sign-in, everywhere', async () => {
     const site = await signUpAndSignIn(app);
@@ -311,10 +404,10 @@ describe('what a late file records', () => {
     expect(d).toMatchObject({ status: 'current', atSignIn: 'expired', atSignInExpiresOn: day(-5) });
   });
 
-  it('two late files for the same kind both work, and the newest is shown', async () => {
+  it('a current late file can follow an expired one, and the newest is shown', async () => {
     const site = await signUpAndSignIn(app);
     const visitId = await signsInWithout(site, 'contractor');
-    expect((await add(site.cookie, visitId, { expiresOn: day(30) })).statusCode).toBe(200);
+    expect((await add(site.cookie, visitId, { expiresOn: day(-1) })).statusCode).toBe(200);
     const second = await add(site.cookie, visitId, {
       expiresOn: day(400),
       file: PNG,

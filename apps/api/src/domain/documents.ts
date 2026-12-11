@@ -242,6 +242,14 @@ export async function addLateDocument(
   if (!visit) throw notFound('No such visit');
   if (!visit.documents_required.includes(input.kind))
     throw badRequest('That document is not asked for on this visit');
+  // Only while the document is missing or expired (decision 0045), judged by
+  // the same rule the visit page shows: the newest late file, else sign-in.
+  const documents = await visitDocuments(tx, [
+    { id: visit.id, documentsRequired: visit.documents_required },
+  ]);
+  // In the order asked for, so the kind's place in that list finds it.
+  const shown = documents.get(visit.id)?.[visit.documents_required.indexOf(input.kind)];
+  if (shown?.status === 'current') throw badRequest('That document is already on file and current');
   // The same checks as at sign-in: size, then the file's own bytes.
   if (input.file.length === 0 || input.file.length > DOCUMENT_MAX_BYTES)
     throw badRequest('The document must be a file of 8 MB or less');
