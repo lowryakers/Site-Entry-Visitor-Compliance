@@ -29,6 +29,8 @@ const UNAUTHENTICATED_ROUTES = {
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
+    // A plain-text summary of the site for language-model tools (decision 0043).
+    'GET /llms.txt',
     'GET /api/packs',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',

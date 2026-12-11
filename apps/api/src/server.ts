@@ -9,6 +9,7 @@ import {
 import type { Database } from './db/database.ts';
 import { applyRouteAccess, type Authenticators, type RouteAccess } from './http/access.ts';
 import { entryAuthenticator } from './http/entry-auth.ts';
+import { redirectWww } from './http/canonical-host.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { requireSameOrigin } from './http/same-origin.ts';
 import { userAuthenticator } from './http/user-auth.ts';
@@ -123,6 +124,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
+  redirectWww(app);
   requireSameOrigin(app, publicUrl);
   await app.register(cookie);
   // Limits are opt-in per route (config.rateLimit); in-memory, per instance.

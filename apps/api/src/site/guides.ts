@@ -78,10 +78,11 @@ ${figure('quickstart-roll-call.png', 970, 754, 'An evacuation roll call: 2 of 4 
 </main>`;
   return layout(
     `Quickstart · ${COMPANY.product}`,
-    `From sign-up to your first visitor in about ten minutes: setting up ${COMPANY.product}, step by step.`,
+    `From sign-up to your first visitor in about ten minutes: set up ${COMPANY.product} step by step, from visitor types and agreements to the entrance poster.`,
     appUrl,
     body,
     GUIDE_STYLE,
+    { path: '/quickstart' },
   );
 }
 
@@ -161,9 +162,10 @@ ${pdf('entrisa-security.pdf')}
 </main>`;
   return layout(
     `Security & privacy · ${COMPANY.product}`,
-    `What ${COMPANY.product} keeps, who can see it, and how it is protected.`,
+    `What ${COMPANY.product} keeps, who can see it, sign-in without passwords, backups, hosting and encryption, retention, sub-processors, and reporting a security issue.`,
     appUrl,
     body,
     GUIDE_STYLE,
+    { path: '/security' },
   );
 }

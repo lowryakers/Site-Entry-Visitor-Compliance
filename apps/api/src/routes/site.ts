@@ -8,6 +8,7 @@ import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
 import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
+import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
 
 export const siteRoutes =
@@ -70,9 +71,12 @@ export const siteRoutes =
         .type('text/plain; charset=utf-8')
         .send(robots),
     );
+    // The pages change only with a deploy, so the deploy's date is when each
+    // one last changed.
+    const lastmod = new Date().toISOString().slice(0, 10);
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc></url>`).join('\n')}
+${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
 </urlset>
 `;
     app.get('/sitemap.xml', { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -80,6 +84,15 @@ ${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc></url>`).join(
         .headers({ 'cache-control': 'public, max-age=3600' })
         .type('application/xml; charset=utf-8')
         .send(sitemap),
+    );
+
+    // A short summary of the site for language-model tools (llmstxt.org). Not
+    // a ranking lever: search engines ignore it (decision 0043).
+    app.get('/llms.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
+      reply
+        .headers({ 'cache-control': 'public, max-age=3600' })
+        .type('text/plain; charset=utf-8')
+        .send(llmsTxt()),
     );
 
     done();

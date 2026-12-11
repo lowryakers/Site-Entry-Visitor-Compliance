@@ -605,6 +605,83 @@ const pricing = (signup: string) => `<section class="sec" aria-labelledby="prici
   </div>
 </section>`;
 
+/** The visible "Questions, answered" items, and the FAQPage data built from the
+ * same words (decision 0043). Answers are HTML; the data gets their text. */
+const FAQ_ITEMS = [
+  {
+    question: 'Do I need a card for the trial?',
+    answer: `Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.`,
+  },
+  {
+    question: 'When am I charged?',
+    answer:
+      'Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.',
+  },
+  {
+    question: 'How do I cancel?',
+    answer: `From the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.`,
+  },
+  {
+    question: 'Does it work in Spanish?',
+    answer: `Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.`,
+  },
+] as const;
+
+const WEBSITE_URL = COMPANY.website.replace(/\/+$/, '');
+
+/**
+ * What the front page tells search engines (schema.org): the company, the
+ * product with its two prices per location, and the FAQ above. No ratings or
+ * reviews: there are none to show.
+ */
+export const HOME_STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${WEBSITE_URL}/#organization`,
+      name: COMPANY.legalName,
+      brand: { '@type': 'Brand', name: COMPANY.product },
+      url: WEBSITE_URL,
+      logo: `${WEBSITE_URL}/brand/entrisa-logo-horizontal-light.png`,
+      email: COMPANY.email,
+    },
+    {
+      '@type': 'SoftwareApplication',
+      name: COMPANY.product,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      inLanguage: ['en', 'es'],
+      url: WEBSITE_URL,
+      publisher: { '@id': `${WEBSITE_URL}/#organization` },
+      offers: [
+        { period: 'MON', price: PRICES.monthly, name: 'Monthly, per location' },
+        { period: 'ANN', price: PRICES.yearly, name: 'Yearly, per location' },
+      ].map(({ period, price, name }) => ({
+        '@type': 'Offer',
+        name,
+        price: String(price),
+        priceCurrency: 'USD',
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          price: String(price),
+          priceCurrency: 'USD',
+          unitCode: period,
+          referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitText: 'location' },
+        },
+      })),
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: FAQ_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer.replace(/<[^>]+>/g, '') },
+      })),
+    },
+  ],
+};
+
 // The FAQ and data <section> tags stay bare: tests find them by their exact tag.
 const faq = `<div class="sec tight">
   <div class="wrap">
@@ -613,11 +690,7 @@ const faq = `<div class="sec tight">
       <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
     </div>
     <div>
-  <details class="faq"><summary>Do I need a card for the trial?</summary><p>Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.</p></details>
-  <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
-  <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</p></details>
-  <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.</p></details>
-    </div>
+${FAQ_ITEMS.map((item) => `  <details class="faq"><summary>${item.question}</summary><p>${item.answer}</p></details>\n`).join('')}    </div>
 </section>
   </div>
 </div>`;
@@ -677,8 +750,8 @@ ${finePrint}
 ${closer(signup)}
 </main>`;
   return layout(
-    `${COMPANY.product}: Every visitor. Screened, signed, accounted for.`,
-    `Visitor sign-in for plants and warehouses. Print a QR code and you're live. Screening, signed site rules and certificates of insurance. $${String(PRICES.monthly)} per location per month, ${String(TRIAL_DAYS)}-day free trial.`,
+    `Visitor Sign-In App for Plants & Warehouses | ${COMPANY.product}`,
+    `QR visitor sign-in for plants and warehouses: screening, signed site rules, insurance certificates. $${String(PRICES.monthly)}/location a month, ${String(TRIAL_DAYS)}-day free trial.`,
     appUrl,
     body,
     CSS_BASE +
@@ -692,5 +765,6 @@ ${closer(signup)}
       CSS_FAQ +
       CSS_FINE +
       CSS_CLOSER,
+    { path: '/', jsonLd: HOME_STRUCTURED_DATA },
   );
 }
