@@ -38,6 +38,23 @@ export function manageConfigurationParams(
 ): Stripe.BillingPortal.ConfigurationCreateParams {
   const profile = template.business_profile;
   const features = template.features;
+  const update = features.subscription_update;
+  const products = (update.products ?? []).map((p) => ({
+    product: p.product,
+    prices: p.prices,
+    adjustable_quantity: {
+      enabled: p.adjustable_quantity.enabled,
+      ...(p.adjustable_quantity.maximum !== null ? { maximum: p.adjustable_quantity.maximum } : {}),
+      minimum: p.adjustable_quantity.minimum,
+    },
+  }));
+  // The default's own list, or price alone when it has none. Stripe refuses a
+  // configuration whose plans have an adjustable quantity (a price per
+  // location) unless quantity is among the allowed updates, so it is added then.
+  const allowedUpdates: Stripe.BillingPortal.ConfigurationCreateParams.Features.SubscriptionUpdate.DefaultAllowedUpdate[] =
+    update.default_allowed_updates.length > 0 ? [...update.default_allowed_updates] : ['price'];
+  if (products.some((p) => p.adjustable_quantity.enabled) && !allowedUpdates.includes('quantity'))
+    allowedUpdates.push('quantity');
   return {
     business_profile: {
       ...(profile.headline ? { headline: profile.headline } : {}),
@@ -55,22 +72,14 @@ export function manageConfigurationParams(
       invoice_history: { enabled: true },
       payment_method_update: { enabled: true },
       subscription_cancel: { enabled: false },
+      // Plan switching as the default has it: the same plans, proration and
+      // trial behaviour (a switch during a trial ends it only if the default does).
       subscription_update: {
         enabled: true,
-        default_allowed_updates: ['price'],
-        products: (features.subscription_update.products ?? []).map((p) => ({
-          product: p.product,
-          prices: p.prices,
-          adjustable_quantity: {
-            enabled: p.adjustable_quantity.enabled,
-            ...(p.adjustable_quantity.maximum !== null
-              ? { maximum: p.adjustable_quantity.maximum }
-              : {}),
-            minimum: p.adjustable_quantity.minimum,
-          },
-        })),
-        proration_behavior: 'always_invoice',
-        trial_update_behavior: 'end_trial',
+        default_allowed_updates: allowedUpdates,
+        products,
+        proration_behavior: update.proration_behavior,
+        trial_update_behavior: update.trial_update_behavior,
       },
     },
     metadata: { purpose: MANAGE_PURPOSE },

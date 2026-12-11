@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LIST_PARAMS,
   MANAGE_PURPOSE,
+  manageConfigurationParams,
   manageConfigurationResolver,
   type PortalConfigurationsClient,
 } from '../../src/billing/portal-config.ts';
@@ -133,7 +134,7 @@ describe('the manage portal configuration', () => {
         subscription_cancel: { enabled: false },
         subscription_update: {
           enabled: true,
-          default_allowed_updates: ['price'],
+          default_allowed_updates: ['price', 'quantity'],
           products: [
             {
               product: 'prod_entrisa',
@@ -141,11 +142,76 @@ describe('the manage portal configuration', () => {
               adjustable_quantity: { enabled: true, minimum: 1 },
             },
           ],
-          proration_behavior: 'always_invoice',
-          trial_update_behavior: 'end_trial',
+          proration_behavior: 'create_prorations',
+          trial_update_behavior: 'continue_trial',
         },
       },
       metadata: { purpose: MANAGE_PURPOSE },
+    });
+  });
+
+  describe('plan switching follows the default', () => {
+    /** The default with its plan-switch settings replaced. */
+    const templateWith = (update: object, adjustable: boolean) =>
+      ({
+        ...defaultConfiguration,
+        features: {
+          ...defaultConfiguration.features,
+          subscription_update: {
+            ...defaultConfiguration.features.subscription_update,
+            products: [
+              {
+                product: 'prod_entrisa',
+                prices: ['price_monthly'],
+                adjustable_quantity: { enabled: adjustable, maximum: null, minimum: 1 },
+              },
+            ],
+            ...update,
+          },
+        },
+      }) as Stripe.BillingPortal.Configuration;
+    const switching = (template: Stripe.BillingPortal.Configuration) => {
+      const features = manageConfigurationParams(template).features;
+      return { update: features.subscription_update, cancel: features.subscription_cancel };
+    };
+
+    it("keeps the default's ['price', 'quantity'] for a price per location", () => {
+      const { update, cancel } = switching(
+        templateWith({ default_allowed_updates: ['price', 'quantity'] }, true),
+      );
+      expect(update?.default_allowed_updates).toEqual(['price', 'quantity']);
+      expect(cancel).toEqual({ enabled: false });
+    });
+
+    it('with an empty list and an adjustable plan, allows price and quantity', () => {
+      const { update, cancel } = switching(templateWith({ default_allowed_updates: [] }, true));
+      expect(update?.default_allowed_updates).toEqual(['price', 'quantity']);
+      expect(cancel).toEqual({ enabled: false });
+    });
+
+    it('adds quantity when the default leaves it out but a plan is adjustable (Stripe refuses otherwise)', () => {
+      const { update } = switching(templateWith({ default_allowed_updates: ['price'] }, true));
+      expect(update?.default_allowed_updates).toEqual(['price', 'quantity']);
+    });
+
+    it('with an empty list and no adjustable plan, allows price only', () => {
+      const { update } = switching(templateWith({ default_allowed_updates: [] }, false));
+      expect(update?.default_allowed_updates).toEqual(['price']);
+    });
+
+    it("copies the default's proration and trial behaviour", () => {
+      for (const [proration, trial] of [
+        ['create_prorations', 'continue_trial'],
+        ['always_invoice', 'end_trial'],
+        ['none', 'continue_trial'],
+      ] as const) {
+        const { update, cancel } = switching(
+          templateWith({ proration_behavior: proration, trial_update_behavior: trial }, true),
+        );
+        expect(update?.proration_behavior).toBe(proration);
+        expect(update?.trial_update_behavior).toBe(trial);
+        expect(cancel).toEqual({ enabled: false });
+      }
     });
   });
 

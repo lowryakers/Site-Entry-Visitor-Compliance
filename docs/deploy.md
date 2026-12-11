@@ -108,8 +108,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
    configuration (metadata `purpose=manage_no_cancel`) or creates it, using the
    account's **default configuration as the template**: the same business
    profile, return address, customer details, card and invoice settings and
-   plans, with cancelling **off**, plan switches as `always_invoice`, and a
-   plan switch ending a trial. The default itself is never edited or deleted;
+   plan-switch settings (allowed updates, proration, trial behaviour), with
+   cancelling **off**. Quantity is always allowed when a plan's quantity is
+   adjustable (a price per location); Stripe refuses the copy otherwise. The
+   default itself is never edited or deleted;
    the cancel flow keeps using it, where cancelling is on. If Stripe refuses
    (for example a key without permission), the error is logged and that
    portal opens on the default, so card and invoices keep working.
