@@ -268,8 +268,15 @@ function SignInFlow({
         if (chosen) {
           setTypeId(chosen.id);
           setStep({ name: 'about' });
+          // The booking already says delivery or pickup, and may have the trailer.
+          const known: Record<string, string> = {};
+          const kind = chosen.questions.find(
+            (q) => q.type === 'choice' && q.options.some((o) => o.value === p.kind),
+          );
+          if (kind) known[kind.key] = p.kind;
           const trailer = chosen.questions.find((q) => q.key === 'trailer');
-          if (trailer && p.trailer) setAnswers({ [trailer.key]: p.trailer });
+          if (trailer && p.trailer) known[trailer.key] = p.trailer;
+          setAnswers(known);
         }
         const name = p.driverName?.trim() ?? '';
         const cut = name.lastIndexOf(' ');

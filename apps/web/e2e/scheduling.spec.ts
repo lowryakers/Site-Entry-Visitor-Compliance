@@ -175,6 +175,14 @@ for (const language of ['en', 'es'] as const) {
       await expect(page).not.toHaveURL(/booking=/);
       await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Dana');
       await expect(page.getByLabel(m['details.lastName'])).toHaveValue('Ruiz');
+      // The booking said delivery: the driver is not asked again.
+      const purpose = driver?.questions.find((q) => q.key === 'purpose');
+      const delivery =
+        purpose?.type === 'choice'
+          ? purpose.options.find((o) => o.value === 'delivery')?.label[language]
+          : undefined;
+      if (!delivery) throw new Error('the driver has no delivery choice');
+      await expect(page.getByRole('radio', { name: delivery })).toBeChecked();
       await screenIsGood(page);
       await finishCheckIn(page, language);
       await expect(page.getByText(new RegExp(`${booked.code}$`))).toBeVisible();
