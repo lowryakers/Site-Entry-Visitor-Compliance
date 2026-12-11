@@ -275,7 +275,11 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
     blocks.push(
       p.textBlock(t('documents'), { font: 'bold', size: 11 }, 2),
       ...visit.documents.map((d) =>
-        p.textBlock(documentText(t, d), d.status === 'current' ? {} : { font: 'bold' }, 4),
+        p.textBlock(
+          documentText(t, d, visit.timezone),
+          d.status === 'current' ? {} : { font: 'bold' },
+          4,
+        ),
       ),
     );
   }

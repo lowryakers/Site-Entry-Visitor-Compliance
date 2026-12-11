@@ -25,6 +25,10 @@ export function visitStatus(
 export const formatTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(new Date(iso));
 
+/** The day of a moment, in the viewer's own time zone, like the times beside it. */
+export const formatDate = (language: string, iso: string) =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+
 export const formatDateTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),

@@ -330,9 +330,12 @@ export interface Users {
 }
 
 export interface VisitDocuments {
+  added_at: Timestamp | null;
+  added_by: string | null;
   current: boolean;
   document_id: string;
   org_id: string;
+  source: Generated<string>;
   visit_id: string;
 }
 

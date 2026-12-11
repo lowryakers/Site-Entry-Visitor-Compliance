@@ -1,15 +1,16 @@
 // One visit in full: who, when, what they were asked, and every agreement they
 // signed, in the language they signed it, with the fingerprint of the exact words.
-import type { VisitDetail } from '@app/shared';
+import type { VisitDetail, VisitDocument } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Notice } from '../ui/ui.tsx';
-import { formatDateTime, formatDay, visitStatus } from './format.ts';
+import { prepareDocument } from '../ui/document-file.ts';
+import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
+import { formatDate, formatDateTime, formatDay, visitStatus } from './format.ts';
 
-export function VisitPage({ visitId }: { visitId: string }) {
+export function VisitPage({ visitId, canEdit = false }: { visitId: string; canEdit?: boolean }) {
   const { t, language } = useStaffI18n();
   const [visit, setVisit] = useState<VisitDetail | null>(null);
   // 'missing': no such visit on this site (a wrong or old link). 'failed': no answer.
@@ -86,37 +87,13 @@ export function VisitPage({ visitId }: { visitId: string }) {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">{t('documents.title')}</h2>
           {visit.documents.map((d) => (
-            <div
+            <DocumentRow
               key={d.kind}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-(--radius-control) border border-line px-4 py-3"
-            >
-              <div>
-                <p className="font-medium">{t(`documents.kind.${d.kind}`)}</p>
-                <p
-                  className={
-                    d.status === 'current'
-                      ? 'text-sm text-ink-muted'
-                      : 'text-sm font-semibold text-danger'
-                  }
-                >
-                  {d.status === 'missing' || !d.expiresOn
-                    ? t('documents.missing')
-                    : t(d.status === 'current' ? 'documents.current' : 'documents.expiredOn', {
-                        date: formatDay(language, d.expiresOn),
-                      })}
-                </p>
-              </div>
-              {d.documentId && (
-                <a
-                  href={`/api/staff/documents/${d.documentId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface active:bg-line"
-                >
-                  {t('documents.open')}
-                </a>
-              )}
-            </div>
+              visitId={visit.id}
+              document={d}
+              canAdd={canEdit}
+              onAdded={setVisit}
+            />
           ))}
         </section>
       )}
@@ -222,5 +199,196 @@ export function VisitPage({ visitId }: { visitId: string }) {
         </section>
       )}
     </>
+  );
+}
+
+/**
+ * One document the visit was asked for. A file staff added later shows who
+ * added it and when, and how it stood at sign-in, which never changes
+ * (decision 0045). Owners and admins can add a file while one is missing or
+ * expired.
+ */
+function DocumentRow({
+  visitId,
+  document: d,
+  canAdd,
+  onAdded,
+}: {
+  visitId: string;
+  document: VisitDocument;
+  canAdd: boolean;
+  onAdded: (visit: VisitDetail) => void;
+}) {
+  const { t, language } = useStaffI18n();
+  const [adding, setAdding] = useState(false);
+  const late = d.source === 'staff_later' && d.addedAt && d.expiresOn;
+  const statusLine = late
+    ? t(d.status === 'current' ? 'documents.addedLater' : 'documents.addedLaterExpired', {
+        name: d.addedByName ?? '',
+        date: formatDate(language, d.addedAt ?? ''),
+        expires: formatDay(language, d.expiresOn ?? ''),
+      })
+    : d.status === 'missing' || !d.expiresOn
+      ? t('documents.missing')
+      : t(d.status === 'current' ? 'documents.current' : 'documents.expiredOn', {
+          date: formatDay(language, d.expiresOn),
+        });
+  const signInLine = late
+    ? d.atSignIn === 'expired' && d.atSignInExpiresOn
+      ? t('documents.expiredAtSignIn', { date: formatDay(language, d.atSignInExpiresOn) })
+      : t('documents.notGivenAtSignIn')
+    : null;
+  return (
+    <div className="flex flex-col gap-3 rounded-(--radius-control) border border-line px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-medium">{t(`documents.kind.${d.kind}`)}</p>
+          <p
+            className={
+              d.status === 'current'
+                ? 'text-sm text-ink-muted'
+                : 'text-sm font-semibold text-danger'
+            }
+          >
+            {statusLine}
+          </p>
+          {signInLine && <p className="text-sm text-ink-muted">{signInLine}</p>}
+        </div>
+        {d.documentId && (
+          <a
+            href={`/api/staff/documents/${d.documentId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface active:bg-line"
+          >
+            {t('documents.open')}
+          </a>
+        )}
+      </div>
+      {canAdd && d.status !== 'current' && !adding && (
+        <div className="self-start">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            {t('documents.add')}
+          </Button>
+        </div>
+      )}
+      {adding && (
+        <AddDocumentPanel
+          visitId={visitId}
+          kind={d.kind}
+          onCancel={() => {
+            setAdding(false);
+          }}
+          onSaved={(visit) => {
+            setAdding(false);
+            onAdded(visit);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Inline, not a modal: the file (camera or files on a phone), its expiry, Save. */
+function AddDocumentPanel({
+  visitId,
+  kind,
+  onCancel,
+  onSaved,
+}: {
+  visitId: string;
+  kind: VisitDocument['kind'];
+  onCancel: () => void;
+  onSaved: (visit: VisitDetail) => void;
+}) {
+  const { t } = useStaffI18n();
+  const fileId = useId();
+  const titleId = useId();
+  const [file, setFile] = useState<Blob | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [expiresOn, setExpiresOn] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const choose = async (picked: File | undefined) => {
+    setFileError(null);
+    setFile(null);
+    if (!picked) return;
+    const prepared = await prepareDocument(picked);
+    if ('error' in prepared)
+      setFileError(
+        t(prepared.error === 'tooLarge' ? 'documents.addTooLarge' : 'documents.addUnreadable'),
+      );
+    else setFile(prepared.blob);
+  };
+
+  const save = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    setFailed(false);
+    if (!file || !expiresOn) return;
+    setSaving(true);
+    try {
+      onSaved(await api.addLateDocument(visitId, kind, expiresOn, file));
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fileMessage = fileError ?? (showErrors && !file ? t('documents.addNoFile') : null);
+  return (
+    <form
+      aria-labelledby={titleId}
+      onSubmit={(e) => {
+        void save(e);
+      }}
+      noValidate
+      className="flex flex-col gap-4 border-t border-line pt-3"
+    >
+      <h3 id={titleId} className="font-semibold">
+        {t('documents.addTitle')}
+      </h3>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <label htmlFor={fileId} className="text-sm font-medium">
+          {t('documents.addFile')}
+        </label>
+        <input
+          id={fileId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          onChange={(e) => {
+            void choose(e.target.files?.[0]);
+          }}
+          aria-invalid={fileMessage ? true : undefined}
+          aria-describedby={fileMessage ? `${fileId}-error` : undefined}
+          className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+        />
+        <FieldError id={`${fileId}-error`} message={fileMessage ?? undefined} />
+      </div>
+      <TextField
+        label={t('documents.addExpires')}
+        type="date"
+        value={expiresOn}
+        onChange={setExpiresOn}
+        error={showErrors && !expiresOn ? t('documents.addNoDate') : undefined}
+      />
+      {failed && <Notice tone="warning">{t('documents.addFailed')}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={saving}>
+          {t('documents.addSave')}
+        </Button>
+        <Button variant="secondary" onClick={onCancel}>
+          {t('documents.addCancel')}
+        </Button>
+      </div>
+    </form>
   );
 }

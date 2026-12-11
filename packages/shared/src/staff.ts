@@ -14,10 +14,20 @@ export type SignedOutMethod = z.infer<typeof SignedOutMethod>;
  */
 export const VisitDocument = z.object({
   kind: DocumentKind,
+  /** How the visit stands now: a file staff added later counts (decision 0045). */
   status: z.enum(['current', 'expired', 'missing']),
   expiresOn: z.iso.date().nullable(),
   /** The file, for staff to open; null when none was given. */
   documentId: z.uuid().nullable(),
+  /** Where the file shown came from: the visitor at sign-in, or staff afterwards. */
+  source: z.enum(['sign_in', 'staff_later']),
+  /** Who added it later, and when; null for a file given at sign-in or none. */
+  addedByName: z.string().nullable(),
+  addedAt: instant.nullable(),
+  /** How it stood at sign-in, which a later file never changes. */
+  atSignIn: z.enum(['current', 'expired', 'missing']),
+  /** The expiry of the file given at sign-in, if one was. */
+  atSignInExpiresOn: z.iso.date().nullable(),
 });
 export type VisitDocument = z.infer<typeof VisitDocument>;
 

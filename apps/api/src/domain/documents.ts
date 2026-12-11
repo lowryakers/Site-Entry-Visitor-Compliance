@@ -161,7 +161,12 @@ export async function documentOnFile(tx: TenantTx, token: string): Promise<Entry
   return { kind: row.kind as DocumentKind, expiresOn: row.expires_on };
 }
 
-/** How each visit stood on the documents it was asked for. One query for any number of visits. */
+/**
+ * How each visit stood on the documents it was asked for. One query for any
+ * number of visits. For each kind, the newest file staff added later wins over
+ * the one given at sign-in (decision 0045), and how it stood at sign-in is
+ * reported alongside, so the original state is always shown.
+ */
 export async function visitDocuments(
   tx: TenantTx,
   visits: { id: string; documentsRequired: readonly string[] }[],
@@ -171,10 +176,14 @@ export async function visitDocuments(
     ? await tx
         .selectFrom('visit_documents as vd')
         .innerJoin('documents as d', 'd.id', 'vd.document_id')
+        .leftJoin('users as u', 'u.id', 'vd.added_by')
         .where('vd.visit_id', 'in', ids)
         .select([
           'vd.visit_id',
           'vd.current',
+          'vd.source',
+          'vd.added_at',
+          'u.name as added_by_name',
           'd.id',
           'd.kind',
           sql<string>`to_char(d.expires_on, 'YYYY-MM-DD')`.as('expires_on'),
@@ -186,24 +195,128 @@ export async function visitDocuments(
     result.set(
       v.id,
       v.documentsRequired.map((kind) => {
-        const r = rows.find((x) => x.visit_id === v.id && x.kind === kind);
-        return r
-          ? {
-              kind: kind as DocumentKind,
-              status: r.current ? ('current' as const) : ('expired' as const),
-              expiresOn: r.expires_on,
-              documentId: r.id,
-            }
-          : {
-              kind: kind as DocumentKind,
-              status: 'missing' as const,
-              expiresOn: null,
-              documentId: null,
-            };
+        const ofKind = rows.filter((x) => x.visit_id === v.id && x.kind === kind);
+        const atSignIn = ofKind.find((x) => x.source === 'sign_in');
+        const later = ofKind
+          .filter((x) => x.source === 'staff_later' && x.added_at)
+          .sort((a, b) => (b.added_at?.getTime() ?? 0) - (a.added_at?.getTime() ?? 0))[0];
+        const shown = later ?? atSignIn;
+        const signInState = atSignIn
+          ? atSignIn.current
+            ? ('current' as const)
+            : ('expired' as const)
+          : ('missing' as const);
+        return {
+          kind: kind as DocumentKind,
+          status: shown ? (shown.current ? ('current' as const) : ('expired' as const)) : 'missing',
+          expiresOn: shown?.expires_on ?? null,
+          documentId: shown?.id ?? null,
+          source: later ? ('staff_later' as const) : ('sign_in' as const),
+          addedByName: later?.added_by_name ?? null,
+          addedAt: later?.added_at ? later.added_at.toISOString() : null,
+          atSignIn: signInState,
+          atSignInExpiresOn: atSignIn?.expires_on ?? null,
+        };
       }),
     );
   }
   return result;
+}
+
+/**
+ * A file staff add to a visit after sign-in (decision 0045): the visitor sent
+ * the certificate later. Written as new rows, never an edit: the sign-in link
+ * stays as it was. The file is never offered to the visitor's phone (its token
+ * is made and thrown away). Owners and admins only; the route checks the role.
+ */
+export async function addLateDocument(
+  tx: TenantTx,
+  actor: { orgId: string; userId: string },
+  input: { visitId: string; kind: DocumentKind; expiresOn: string; file: Buffer },
+): Promise<void> {
+  const visit = await tx
+    .selectFrom('visits')
+    .select(['id', 'person_id', 'location_id', 'documents_required'])
+    .where('id', '=', input.visitId)
+    .executeTakeFirst();
+  if (!visit) throw notFound('No such visit');
+  if (!visit.documents_required.includes(input.kind))
+    throw badRequest('That document is not asked for on this visit');
+  // Only while the document is missing or expired (decision 0045), judged by
+  // the same rule the visit page shows: the newest late file, else sign-in.
+  const documents = await visitDocuments(tx, [
+    { id: visit.id, documentsRequired: visit.documents_required },
+  ]);
+  // In the order asked for, so the kind's place in that list finds it.
+  const shown = documents.get(visit.id)?.[visit.documents_required.indexOf(input.kind)];
+  if (shown?.status === 'current') throw badRequest('That document is already on file and current');
+  // The same checks as at sign-in: size, then the file's own bytes.
+  if (input.file.length === 0 || input.file.length > DOCUMENT_MAX_BYTES)
+    throw badRequest('The document must be a file of 8 MB or less');
+  const contentType = detectDocumentType(input.file);
+  if (!contentType) throw badRequest('The document must be a photo or a PDF');
+
+  const signIn = await tx
+    .selectFrom('visit_documents as vd')
+    .innerJoin('documents as d', 'd.id', 'vd.document_id')
+    .select('vd.current')
+    .where('vd.visit_id', '=', visit.id)
+    .where('vd.source', '=', 'sign_in')
+    .where('d.kind', '=', input.kind)
+    .executeTakeFirst();
+  const atSignIn = signIn ? (signIn.current ? 'current' : 'expired') : 'missing';
+  const today = await siteToday(tx, visit.location_id);
+  const sha256 = createHash('sha256').update(input.file).digest('hex');
+
+  const document = await tx
+    .insertInto('documents')
+    .values({
+      org_id: actor.orgId,
+      person_id: visit.person_id,
+      kind: input.kind,
+      expires_on: input.expiresOn,
+      content_type: contentType,
+      data: input.file,
+      sha256,
+      // A token is required, but this one is never given out or kept: the
+      // visitor's phone can never offer this file.
+      token_hash: hashToken(newToken()),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await tx
+    .insertInto('visit_documents')
+    .values({
+      org_id: actor.orgId,
+      visit_id: visit.id,
+      document_id: document.id,
+      current: input.expiresOn >= today,
+      source: 'staff_later',
+      added_by: actor.userId,
+      added_at: sql<Date>`now()`,
+    })
+    .execute();
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: actor.orgId,
+      actor_type: 'user',
+      actor_id: actor.userId,
+      action: 'visit.document_added_later',
+      subject_type: 'visit',
+      subject_id: visit.id,
+      // Ids and a hash only: no visitor name.
+      data: JSON.stringify({
+        visitId: visit.id,
+        kind: input.kind,
+        documentId: document.id,
+        expiresOn: input.expiresOn,
+        sha256,
+        atSignIn,
+        note: 'added by staff after sign-in',
+      }),
+    })
+    .execute();
 }
 
 export async function documentFile(tx: TenantTx, documentId: string) {

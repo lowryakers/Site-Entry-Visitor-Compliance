@@ -71,6 +71,10 @@ const en = {
   'document.current': 'current, expires {date}',
   'document.expired': 'expired {date}',
   'document.missing': 'not given',
+  'document.addedLater': 'added later by {name} on {date}, {state}',
+  'document.goodUntil': 'good until {date}',
+  'document.notGivenAtSignIn': '(not given at sign-in)',
+  'document.expiredAtSignIn': '(expired at sign-in, {date})',
 };
 
 export type ExportLabel = keyof typeof en;
@@ -142,6 +146,10 @@ const es: Record<ExportLabel, string> = {
   'document.current': 'vigente, vence el {date}',
   'document.expired': 'vencido el {date}',
   'document.missing': 'no se entregó',
+  'document.addedLater': 'agregado después por {name} el {date}, {state}',
+  'document.goodUntil': 'vigente hasta el {date}',
+  'document.notGivenAtSignIn': '(no se entregó al registrarse)',
+  'document.expiredAtSignIn': '(vencido al registrarse, {date})',
 };
 
 const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };
@@ -234,16 +242,48 @@ export function answerText(
   return a.answer ?? t('noAnswer');
 }
 
-/** One document's standing on a visit, in words: "Certificate of insurance: expired 2026-11-30". */
+/**
+ * One document's standing on a visit, in words: "Certificate of insurance:
+ * expired 2026-11-30". A file staff added later says both facts (decision
+ * 0045): "Certificate of insurance: added later by Pat Admin on 2026-12-12,
+ * good until 2027-06-30 (not given at sign-in)".
+ */
 export function documentText(
   t: Translate,
-  d: { kind: 'insurance'; status: 'current' | 'expired' | 'missing'; expiresOn: string | null },
+  d: {
+    kind: 'insurance';
+    status: 'current' | 'expired' | 'missing';
+    expiresOn: string | null;
+    source?: 'sign_in' | 'staff_later';
+    addedByName?: string | null;
+    addedAt?: string | null;
+    atSignIn?: 'current' | 'expired' | 'missing';
+    atSignInExpiresOn?: string | null;
+  },
+  timezone = 'UTC',
 ): string {
+  const label = t(`document.${d.kind}`);
+  if (d.source === 'staff_later' && d.addedAt && d.expiresOn) {
+    const state =
+      d.status === 'current'
+        ? t('document.goodUntil', { date: d.expiresOn })
+        : t('document.expired', { date: d.expiresOn });
+    const before =
+      d.atSignIn === 'expired' && d.atSignInExpiresOn
+        ? t('document.expiredAtSignIn', { date: d.atSignInExpiresOn })
+        : t('document.notGivenAtSignIn');
+    const added = t('document.addedLater', {
+      name: d.addedByName ?? '?',
+      date: siteDay(timezone, new Date(d.addedAt)),
+      state,
+    });
+    return `${label}: ${added} ${before}`;
+  }
   const state =
     d.status === 'missing' || !d.expiresOn
       ? t('document.missing')
       : t(d.status === 'current' ? 'document.current' : 'document.expired', { date: d.expiresOn });
-  return `${t(`document.${d.kind}`)}: ${state}`;
+  return `${label}: ${state}`;
 }
 
 /** A day in a site's own time zone, as YYYY-MM-DD, like a document's expiry. */
