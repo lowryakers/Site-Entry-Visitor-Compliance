@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, giveDocuments, openMoreDetails, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, kioskUrl, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -15,10 +15,8 @@ async function signIn(page: Page, first: string, extras = true) {
   await page.getByRole('button', { name: guest.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill(first);
   await page.getByLabel(m['details.lastName']).fill('Kiosk');
-  if (extras) {
-    await openMoreDetails(page);
-    await page.getByLabel(m['details.company']).fill(`${first} Electric`);
-  }
+  await fillContact(page, 'en');
+  if (extras) await page.getByLabel(m['details.company']).fill(`${first} Electric`);
   await answerAll(page, guest.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, guest.documents, 'en');
@@ -45,10 +43,9 @@ test('the tablet confirms, then resets on Done with nothing of the last visitor'
   await expect(page.getByText('Ana')).toHaveCount(0);
   await page.getByRole('button', { name: guest?.name.en ?? '' }).click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('');
-  // Nothing remembered, so the optional details stay folded, and empty.
-  await expect(page.getByLabel(m['details.company'])).toBeHidden();
-  await openMoreDetails(page);
-  await expect(page.getByLabel(m['details.company'])).toHaveValue('');
+  // Nothing remembered on a shared tablet: every field is empty.
+  for (const field of ['details.phone', 'details.email', 'details.company'] as const)
+    await expect(page.getByLabel(m[field])).toHaveValue('');
   await expect(page.getByText(/Ana/)).toHaveCount(0);
 
   // Opening the tablet link again never shows the last visitor's pass.

@@ -9,6 +9,7 @@ import {
   LocalizedText,
   Questions,
 } from './content.ts';
+import { looksLikePhone } from './rules.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -132,20 +133,30 @@ const optionalText = (max: number) =>
 export const SignInRequest = z.strictObject({
   visitorTypeId: z.uuid(),
   language: Language,
-  person: z.strictObject({
-    firstName: name,
-    lastName: name,
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(254)
-      .transform((v) => (v === '' ? undefined : v))
-      .pipe(z.email().optional())
-      .optional(),
-    phone: optionalText(40),
-    company: optionalText(160),
-  }),
+  person: z
+    .strictObject({
+      firstName: name,
+      lastName: name,
+      email: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(254)
+        .transform((v) => (v === '' ? undefined : v))
+        .pipe(z.email().optional())
+        .optional(),
+      // Kept as typed (trimmed); it has to be a phone number (decision 0044).
+      phone: optionalText(40).refine((v) => v === undefined || looksLikePhone(v), {
+        message: 'phone number is not valid',
+      }),
+      company: optionalText(160),
+    })
+    // A way to reach them: an email or a phone, on every entry point, kiosk
+    // included (decision 0044). Each one given is checked above.
+    .refine((p) => p.email !== undefined || p.phone !== undefined, {
+      message: 'email or phone is required',
+      path: ['email'],
+    }),
   /** Who they are here to see, from the site's list. They are told by email. */
   hostId: z.uuid().optional(),
   /** Typed instead, at a site with no list. Not alerted. */

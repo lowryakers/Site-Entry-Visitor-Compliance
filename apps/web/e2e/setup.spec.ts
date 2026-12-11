@@ -2,7 +2,7 @@
 // visitor sees exactly that. Every setup screen passes axe and fits a phone.
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -53,6 +53,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Ray');
   await page.getByLabel(m['details.lastName']).fill('Ortiz');
+  await fillContact(page, 'en');
   await expect(page.getByLabel('Seal number')).toBeVisible();
   await answerAll(page, driver.questions, 'en');
   await page.getByLabel('Seal number').fill('SL-4421');
