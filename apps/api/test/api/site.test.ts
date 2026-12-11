@@ -244,6 +244,14 @@ describe('the legal documents', () => {
     expect(res.body).toContain('<h2 id="refunds">4. Refunds and cancellation</h2>');
   });
 
+  it('says what a visitor gives: an email or phone is required since decision 0044', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain(
+      'name, company (optional), and an email address or phone number (at least one);',
+    );
+    expect(html).not.toContain('optionally email and phone number');
+  });
+
   it('names every subprocessor in the privacy policy', async () => {
     const res = await get('/privacy');
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare'])

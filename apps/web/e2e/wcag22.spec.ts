@@ -4,7 +4,7 @@
 // Every other spec runs the same check on its own screens.
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible } from './support.ts';
 
@@ -34,6 +34,7 @@ for (const language of ['en', 'es'] as const) {
     await page.getByRole('button', { name: driver.name[language] }).click();
     await page.getByLabel(l['details.firstName']).fill('Ana');
     await page.getByLabel(l['details.lastName']).fill('Ruiz');
+    await fillContact(page, language);
     await screenIsSound(page);
     await answerAll(page, driver.questions, language);
     await page.getByRole('button', { name: l['common.continue'] }).click();

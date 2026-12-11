@@ -5,7 +5,7 @@ import type { Language } from '@app/shared/locale';
 import type { Browser, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, openMoreDetails, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -58,9 +58,7 @@ async function driverVisit(
     await first.fill(person.first);
     await page.getByLabel(l['details.lastName']).fill('Muster');
   }
-  const email = page.getByLabel(l['details.email']);
-  if (!(await email.isVisible())) await openMoreDetails(page, language);
-  await email.fill(person.email);
+  await fillContact(page, language, { email: person.email });
   await answerAll(page, driver.questions, language);
   await page.getByRole('button', { name: l['common.continue'] }).click();
   if (sign) {
@@ -178,8 +176,7 @@ async function driverVisitAtKiosk(
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill(person.first);
   await page.getByLabel(m['details.lastName']).fill('Muster');
-  await openMoreDetails(page);
-  await page.getByLabel(m['details.email']).fill(person.email);
+  await fillContact(page, 'en', { email: person.email });
   await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await expect(page.getByRole('heading', { name: rules.title.en })).toBeVisible();
@@ -224,9 +221,7 @@ for (const language of ['en', 'es'] as const) {
         await first.fill('Gus');
         await visitor.getByLabel(l['details.lastName']).fill('Muster');
       }
-      const email = visitor.getByLabel(l['details.email']);
-      if (!(await email.isVisible())) await openMoreDetails(visitor, language);
-      await email.fill(address);
+      await fillContact(visitor, language, { email: address });
       await answerAll(visitor, guest.questions, language);
       await visitor.getByRole('button', { name: l['common.continue'] }).click();
     }

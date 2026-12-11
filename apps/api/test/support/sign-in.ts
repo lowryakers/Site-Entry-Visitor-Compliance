@@ -28,6 +28,17 @@ export function answersFor(type: EntryVisitorType): Record<string, string> {
   return answers;
 }
 
+/** A visitor's phone number for tests that are not about contact details. */
+export const TEST_PHONE = '435 851 0275';
+
+/**
+ * Every sign-in needs an email or a phone (decision 0044). A test that gives
+ * neither is not about contact details, so it gets the test phone; a test
+ * about a missing contact removes it from the request itself.
+ */
+export const withContact = (person: SignInRequest['person']): SignInRequest['person'] =>
+  person.email?.trim() || person.phone?.trim() ? person : { ...person, phone: TEST_PHONE };
+
 export function validSignIn(
   type: EntryVisitorType,
   language: Language,
@@ -36,7 +47,7 @@ export function validSignIn(
   return {
     visitorTypeId: type.id,
     language,
-    person,
+    person: withContact(person),
     answers: answersFor(type),
     signatures: type.agreements.map((a) => ({
       revisionId: a.revisionId,

@@ -216,6 +216,12 @@ export function TextField({
   type = 'text',
   autoComplete,
   maxLength,
+  inputMode,
+  autoCapitalize,
+  spellCheck,
+  enterKeyHint,
+  invalid,
+  describedBy,
 }: {
   label: string;
   value: string;
@@ -226,11 +232,20 @@ export function TextField({
   type?: 'text' | 'email' | 'tel' | 'date';
   autoComplete?: string;
   maxLength?: number;
+  inputMode?: 'text' | 'email' | 'tel' | 'numeric';
+  autoCapitalize?: 'none' | 'sentences' | 'words';
+  spellCheck?: boolean;
+  enterKeyHint?: 'next' | 'done' | 'go';
+  /** Marked invalid with no message of its own: a group's error says why. */
+  invalid?: boolean;
+  /** Another element that describes this field, such as a group's error. */
+  describedBy?: string | undefined;
 }) {
   const { t } = useI18n();
   const id = useId();
   const described =
-    [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+    [hint && `${id}-hint`, error && `${id}-error`, describedBy].filter(Boolean).join(' ') ||
+    undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
@@ -246,7 +261,11 @@ export function TextField({
         }}
         autoComplete={autoComplete}
         maxLength={maxLength}
-        aria-invalid={error ? true : undefined}
+        inputMode={inputMode}
+        autoCapitalize={autoCapitalize}
+        spellCheck={spellCheck}
+        enterKeyHint={enterKeyHint}
+        aria-invalid={error || invalid ? true : undefined}
         aria-describedby={described}
         className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
       />

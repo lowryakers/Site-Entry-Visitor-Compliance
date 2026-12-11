@@ -10,8 +10,8 @@ import type {
   LocalizedText,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { shownQuestions } from '@app/shared/rules';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -72,7 +72,6 @@ const EMPTY_PERSON: Person = {
   hostId: '',
 };
 const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: false };
-const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 export function EntryPage({ entryToken }: { entryToken: string }) {
   const { t } = useI18n();
@@ -659,10 +658,18 @@ function AboutStep({
 }) {
   const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
-  // Optional details fold away, unless something is already in them.
-  const [moreOpen, setMoreOpen] = useState(
-    () => !!(person.company.trim() || person.email.trim() || person.phone.trim()),
-  );
+  // Each failed Continue moves focus to the first field to fix.
+  const [attempts, setAttempts] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const contactErrorId = useId();
+  useEffect(() => {
+    if (attempts === 0) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // A question's group is marked as a whole: its first option takes focus.
+    const target =
+      first instanceof HTMLFieldSetElement ? first.querySelector<HTMLElement>('input') : first;
+    target?.focus();
+  }, [attempts]);
   const setPerson = (field: keyof Person) => (value: string) => {
     onPersonChange({ ...person, [field]: value });
   };
@@ -670,13 +677,16 @@ function AboutStep({
     onAnswersChange({ ...answers, [key]: value });
   };
   const asked = shownQuestions(type.questions, answers);
+  // At least one way to reach them, and each one typed must look right
+  // (decision 0044): the same rules the API applies.
+  const email = person.email.trim();
+  const phone = person.phone.trim();
   const errors = {
     firstName: person.firstName.trim() ? undefined : t('common.required'),
     lastName: person.lastName.trim() ? undefined : t('common.required'),
-    email:
-      !person.email.trim() || looksLikeEmail(person.email.trim())
-        ? undefined
-        : t('details.emailInvalid'),
+    contact: email || phone ? undefined : t('details.contactRequired'),
+    email: !email || looksLikeEmail(email) ? undefined : t('details.emailInvalid'),
+    phone: !phone || looksLikePhone(phone) ? undefined : t('details.phoneInvalid'),
   };
   const unanswered = (key: string, required: boolean) => required && !answers[key]?.trim();
   const shown = (e: string | undefined) => (showErrors ? e : undefined);
@@ -686,12 +696,13 @@ function AboutStep({
     if (
       errors.firstName ||
       errors.lastName ||
+      errors.contact ||
       errors.email ||
+      errors.phone ||
       asked.some((q) => unanswered(q.key, q.required))
     ) {
       setShowErrors(true);
-      // A mistake in a folded field must be seen.
-      if (errors.email) setMoreOpen(true);
+      setAttempts((n) => n + 1);
       return;
     }
     onNext();
@@ -724,13 +735,14 @@ function AboutStep({
           {t('details.notYou', { name: rememberedName })}
         </Button>
       )}
-      <form id="about" onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form id="about" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
           label={t('details.firstName')}
           value={person.firstName}
           onChange={setPerson('firstName')}
           autoComplete="given-name"
           maxLength={80}
+          enterKeyHint="next"
           error={shown(errors.firstName)}
         />
         <TextField
@@ -739,8 +751,48 @@ function AboutStep({
           onChange={setPerson('lastName')}
           autoComplete="family-name"
           maxLength={80}
+          enterKeyHint="next"
           error={shown(errors.lastName)}
         />
+        {/* One way to reach them is required, either one (decision 0044). */}
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-1 text-base font-medium">{t('details.contactLegend')}</legend>
+          <p className="text-sm text-ink-muted">{t('details.contactHint')}</p>
+          {shown(errors.contact) && (
+            <p id={contactErrorId} role="alert" className="text-sm font-medium text-danger">
+              {errors.contact}
+            </p>
+          )}
+          <TextField
+            label={t('details.phone')}
+            type="tel"
+            value={person.phone}
+            onChange={setPerson('phone')}
+            autoComplete="tel"
+            inputMode="tel"
+            maxLength={40}
+            enterKeyHint="next"
+            error={shown(errors.phone)}
+            invalid={!!shown(errors.contact)}
+            describedBy={shown(errors.contact) ? contactErrorId : undefined}
+          />
+          <TextField
+            label={t('details.email')}
+            type="email"
+            value={person.email}
+            onChange={setPerson('email')}
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={254}
+            enterKeyHint="next"
+            hint={t('details.emailHint')}
+            error={shown(errors.email)}
+            invalid={!!shown(errors.contact)}
+            describedBy={shown(errors.contact) ? contactErrorId : undefined}
+          />
+        </fieldset>
         {asked.length > 0 && <h2 className="pt-2 text-lg font-semibold">{t('questions.title')}</h2>}
         {asked.map((q) => {
           const label = localize(q.label, language);
@@ -756,6 +808,7 @@ function AboutStep({
                   onChange={setAnswer(q.key)}
                   maxLength={q.maxLength}
                   optional={!q.required}
+                  enterKeyHint="next"
                   error={error}
                 />
               );
@@ -790,7 +843,7 @@ function AboutStep({
               );
           }
         })}
-        {/* Required first: name, then the site's questions. Optional details last. */}
+        {/* Required first: name, a way to reach them, the site's questions. Optional last. */}
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
@@ -819,53 +872,18 @@ function AboutStep({
             value={person.hostName}
             onChange={setPerson('hostName')}
             maxLength={120}
+            enterKeyHint="next"
             optional
           />
         )}
-        <details
-          open={moreOpen}
-          onToggle={(e) => {
-            setMoreOpen(e.currentTarget.open);
-          }}
-          className="group"
-        >
-          <summary className="flex min-h-(--spacing-touch) cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2 font-medium text-accent">
-            <span aria-hidden className="transition-transform group-open:rotate-90">
-              ›
-            </span>
-            {t('details.more')}
-          </summary>
-          <div className="flex flex-col gap-4 pt-2">
-            <TextField
-              label={t('details.company')}
-              value={person.company}
-              onChange={setPerson('company')}
-              autoComplete="organization"
-              maxLength={160}
-              optional
-            />
-            <TextField
-              label={t('details.email')}
-              type="email"
-              value={person.email}
-              onChange={setPerson('email')}
-              autoComplete="email"
-              maxLength={254}
-              optional
-              hint={t('details.emailHint')}
-              error={shown(errors.email)}
-            />
-            <TextField
-              label={t('details.phone')}
-              type="tel"
-              value={person.phone}
-              onChange={setPerson('phone')}
-              autoComplete="tel"
-              maxLength={40}
-              optional
-            />
-          </div>
-        </details>
+        <TextField
+          label={t('details.company')}
+          value={person.company}
+          onChange={setPerson('company')}
+          autoComplete="organization"
+          maxLength={160}
+          optional
+        />
       </form>
     </Screen>
   );

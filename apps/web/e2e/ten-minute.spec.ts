@@ -9,15 +9,17 @@ import { expect, test } from './test.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { shownQuestions } from '@app/shared/rules';
 import { signUpSite } from './accounts.ts';
-import { answer, openMoreDetails } from './flows.ts';
+import { answer, fillContact } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 // Set to exactly what the flow takes today (December 2026, lean food plant
 // pack). It was 12 / 6 and 10 / 5 before sign-up was pre-filled, the
 // getting-started panel was added, and details and questions became one screen.
+// The visitor's 9th action is their email or phone, required since decision
+// 0044 (it was 8); screens stay at 4.
 const BUDGET = {
   owner: { actions: 8, screens: 4 },
-  visitor: { actions: 8, screens: 4 },
+  visitor: { actions: 9, screens: 4 },
 };
 
 const m = CATALOG.en;
@@ -119,6 +121,7 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   await visitor.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
   await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
   await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
+  await visitor.act(() => fillContact(page, 'en'));
   for (const q of visitorType.questions.filter((x) => x.essential)) {
     await visitor.act(() =>
       page
@@ -213,11 +216,8 @@ test('a returning visitor on their own phone does less than on the first visit',
     if (first) {
       await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
       await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
-      await visitor.act(() => openMoreDetails(page));
       await visitor.act(() =>
-        page
-          .getByLabel(m['details.email'])
-          .fill(`ana-${info.project.name}-${Date.now()}@example.com`),
+        fillContact(page, 'en', { email: `ana-${info.project.name}-${Date.now()}@example.com` }),
       );
     }
     const given: Record<string, string> = {};

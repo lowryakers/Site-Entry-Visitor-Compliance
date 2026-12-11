@@ -93,7 +93,7 @@ export function securityPage(appUrl: string): string {
 ${pdf('entrisa-security.pdf')}
 <h2 id="data">What data ${product} keeps and why</h2>
 <ul>
-<li><strong>Visitors:</strong> what your site asks for (name, company, optionally email and phone), who they came to see, and arrival and departure times.</li>
+<li><strong>Visitors:</strong> what your site asks for (name, an email or phone, and optionally company), who they came to see, and arrival and departure times.</li>
 <li><strong>Screening:</strong> kept only as “passed”, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
 <li><strong>Agreements:</strong> the exact wording and language signed, the typed name and any drawn signature.</li>
 <li><strong>Documents</strong> visitors upload, such as a certificate of insurance. No ID photos.</li>
