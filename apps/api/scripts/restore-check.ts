@@ -15,7 +15,7 @@ const arg = (name: string): string | undefined => {
 const raw = process.env.RESTORE_CHECK_URL;
 if (!raw) {
   console.error(
-    'RESTORE_CHECK_URL is not set. Give the database superuser URL (Railway: DATABASE_PUBLIC_URL).',
+    'RESTORE_CHECK_URL is not set. Give the database superuser URL (Railway: the Postgres service’s DATABASE_URL, used from a service inside the project).',
   );
   process.exit(2);
 }

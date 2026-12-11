@@ -13,10 +13,14 @@ export interface RestoreCheckLine {
 export interface RestoreCheckResult {
   lines: RestoreCheckLine[];
   ok: boolean;
+  /** Row count per table, keyed as printed (a public table by its name, others schema-first). Empty when refused. */
+  counts: Record<string, number>;
+  /** The newest-activity values, keyed by label ("latest visit"), as printed. */
+  latest: Record<string, string>;
 }
 
 export const BYPASS_MESSAGE =
-  'this login cannot bypass row-level security; use the database’s superuser (DATABASE_PUBLIC_URL), otherwise counts read 0';
+  'this login cannot bypass row-level security; use the database’s superuser URL (Railway: the Postgres service’s DATABASE_URL, used from a service inside the project), otherwise counts read 0';
 
 /** The schemas whose tables are counted. */
 const COUNTED_SCHEMAS = ['public', 'growth'];
@@ -36,6 +40,8 @@ export async function runRestoreCheck(
   opts: { migrationsDir: string },
 ): Promise<RestoreCheckResult> {
   const lines: RestoreCheckLine[] = [];
+  const counts: Record<string, number> = {};
+  const latestByLabel: Record<string, string> = {};
   const add = (status: RestoreCheckStatus, text: string) => lines.push({ status, text });
   const id = (name: string) => client.escapeIdentifier(name);
 
@@ -48,7 +54,7 @@ export async function runRestoreCheck(
     );
     if (role.rows[0]?.bypass !== true) {
       add('FAIL', BYPASS_MESSAGE);
-      return { lines, ok: false };
+      return { lines, ok: false, counts, latest: latestByLabel };
     }
 
     // b. Which database this is.
@@ -75,6 +81,7 @@ export async function runRestoreCheck(
         `SELECT count(*)::text AS n FROM ${id(schema)}.${id(table)}`,
       );
       const name = schema === 'public' ? table : `${schema}.${table}`;
+      counts[name] = Number(count.rows[0]?.n ?? '0');
       add('INFO', `${name}: ${count.rows[0]?.n ?? '0'} rows`);
     }
 
@@ -82,13 +89,15 @@ export async function runRestoreCheck(
     const present = new Set(tables.rows.filter((t) => t.schema === 'public').map((t) => t.table));
     for (const { label, table, column } of LATEST) {
       if (!present.has(table)) {
+        latestByLabel[label] = `none (no ${table} table)`;
         add('INFO', `${label}: none (no ${table} table)`);
         continue;
       }
       const latest = await client.query<{ at: Date | null }>(
         `SELECT max(${id(column)}) AS at FROM public.${id(table)}`,
       );
-      add('INFO', `${label}: ${iso(latest.rows[0]?.at ?? null)}`);
+      latestByLabel[label] = iso(latest.rows[0]?.at ?? null);
+      add('INFO', `${label}: ${latestByLabel[label]}`);
     }
 
     // e. The same migrations as the code it will run with.
@@ -147,7 +156,12 @@ export async function runRestoreCheck(
     else add('FAIL', `append-only trigger missing on: ${notGuarded.join(', ')}`);
     add('INFO', `append-only tables: ${[...guarded].sort().join(', ')}`);
 
-    return { lines, ok: lines.every((l) => l.status !== 'FAIL') };
+    return {
+      lines,
+      ok: lines.every((l) => l.status !== 'FAIL'),
+      counts,
+      latest: latestByLabel,
+    };
   } finally {
     await client.query('ROLLBACK');
   }

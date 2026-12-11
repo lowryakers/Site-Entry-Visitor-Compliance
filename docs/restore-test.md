@@ -1,28 +1,56 @@
 # Restore test: Railway Postgres backup (about 30 minutes, about a page)
 
-**Goal:** prove a backup of production actually restores and contains recent data, without ever touching production. Run it once before launch, then quarterly and after any big migration.
+**Goal:** prove a backup of production restores and holds recent data, without touching production. Run it once before launch, then quarterly and after any big migration.
 
-**Rule:** never use the plain **Restore** button on the production Postgres. That swaps production's data volume. The test uses **Restore into new service**, which copies the backup to a separate service and leaves production untouched.
+**How:** a temporary job service inside Railway reads production (a read-only baseline) and the restored copy over Railway's private network, prints PASS/FAIL and a count comparison to its logs, and exits. Nothing is opened to the internet, and nobody copies a connection URL.
 
-**How backups work today:** Railway volume backups on the `Postgres` service (Backups tab; daily kept 6 days, weekly 27 days, monthly 89 days when all three schedules are on). A backup that has never been restored is unproven; this test is how we prove it.
+**Rule:** never use the plain **Restore** button on the production Postgres. It swaps production's data volume. Only **Restore into new service**.
 
-## Steps
+## Steps (project `spectacular-courage`, environment `production`)
 
-1. **Check backups exist.** Railway → project → `Postgres` service → **Backups**. Confirm daily/weekly/monthly schedules are on and note the newest backup's date/time. If none, click **Backup now**, wait for it, continue.
-2. **Baseline production (read-only).** Postgres service → **Variables** → copy `DATABASE_PUBLIC_URL` (if missing: Settings → Networking → enable TCP proxy). In a terminal in the repo, replace the database name at the end of the URL with `site_entry`, then run:
-   `RESTORE_CHECK_URL='<that URL>' pnpm --filter @app/api restore:check -- --label production`
-   Save the output. It only reads, and prints counts and timestamps, no names or emails.
-3. **Restore into a new service.** Backups tab → the **⋮** menu on the backup row → **Restore into new service** → confirm. Rename the new service `pg-restore-test`.
-   Before you click **Deploy** on the staged changes (Details banner on the canvas): it must show **one new service with a new volume only**. If it shows any change to `Postgres` or the app service, **discard it and stop.**
-   (If the ⋮ menu has no such option, stop and use the fallback below.)
-4. **Verify.** In `pg-restore-test` copy its `DATABASE_PUBLIC_URL` (enable TCP proxy if needed), set the database name to `site_entry`, run:
-   `RESTORE_CHECK_URL='<restored URL>' pnpm --filter @app/api restore:check -- --label restored`
-5. **Read the result.** Every check line says PASS. Row counts are at or below the production baseline from step 2 and close to it; "latest visit" is on or just before the backup's timestamp, never weeks older; migrations match the repo. Write down: backup date/time, minutes the restore took, and the date of this test (in your notes or at the bottom of `docs/restore-test.md`).
-6. **Clean up the same day.** `pg-restore-test` holds real visitor data. Turn off its TCP proxy, then Settings → **Delete service**, and delete its volume (check the volume is attached to `pg-restore-test`, never to `Postgres`; deleting a volume deletes its backups). Confirm production: `https://app.entrisa.com/api/health` says `{"status":"ok","database":"ok"}` and the Postgres Backups tab is unchanged.
+1. **Fresh backup.** `Postgres` → **Backups** → **Backup now**, and wait for it. Baseline and restored copy are then minutes apart. Note the backup's time.
+2. **Restore into a new service.** On that backup's row, **⋮** → **Restore into new service**. The staged changes (banner on the canvas) must show **one new service with a new volume**, nothing else. If they show any change to `Postgres` or the app, **discard and stop**. Deploy, then rename the new service `pg-restore-test`. Note how many minutes the restore took.
+3. **Create the job service.** **New** → **GitHub repo** → this repo, branch `main`. Rename it `restore-job`. **No domain, no TCP proxy.** In its **Settings**:
+   - **Config-as-code → Railway Config File:** `/railway.restore-job.json`, if Railway offers the field.
+   - Then check each setting, and set any that differ by hand (Railway may not apply a config file to a new service):
+     - Build command `node --version`
+     - **Pre-deploy command empty.** If it shows `pnpm --filter @app/api release`, the app's `railway.json` is being applied: clear it.
+     - Start command `pnpm --filter @app/api restore:job`
+     - **Healthcheck path empty**
+     - Restart policy **Never**
+4. **Variables, as references only** (`restore-job` → **Variables**). Never paste a value.
+   - `BASELINE_DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `RESTORED_DATABASE_URL` = `${{pg-restore-test.DATABASE_URL}}`
 
-**Fallback (no "Restore into new service"):** add a temporary second Postgres from the template, `pg_dump --format=custom --no-owner "$PROD_PUBLIC_URL" > prod.dump`, `pg_restore --no-owner --dbname "$TEMP_URL" prod.dump`, then run step 4's check against the temporary database and delete it. That proves your data dumps and restores, but not Railway's own backups, so say so in your notes.
+   These are each Postgres service's own superuser URL on the private network. The job switches the database name to `site_entry` itself.
 
-**Never:** paste connection URLs into chat or commit them; run the check against production for anything but the read-only baseline; leave the test service running overnight.
+5. **Deploy and read the logs** of `restore-job`. It checks `production`, then `restored`, then prints a **COMPARISON** block and, last, `RESTORE JOB: PASS` or `RESTORE JOB: FAIL`. It never prints a URL, password or row.
+6. **Clean up the same day.**
+   1. Delete `restore-job`. Until then it redeploys on every push to `main`.
+   2. Delete `pg-restore-test`, then its volume. Check that the volume is attached to `pg-restore-test`, never to `Postgres`: deleting a volume deletes its backups.
+   3. Confirm `https://app.entrisa.com/api/health` says `{"status":"ok","database":"ok"}`.
+   4. Confirm the `Postgres` Backups list is unchanged.
+
+## Reading the result
+
+- **PASS** needs both checks' lines to say PASS: migrations match the repo, row-level security is forced, and the append-only triggers are in place.
+- **Counts:** the restored copy should be at or just below the baseline. A few rows added since the backup are normal.
+  - A **WARN** for a copy with _more_ rows than production, or a table on one side only, is for you to explain (a retention purge, or a migration after the backup). It is not a failure.
+- **Latest visit:** should be on or just before the backup's time, never weeks older.
+- **`FAIL … cannot bypass row-level security`:** a variable points at an app login (`se_api`, `se_owner`), not the Postgres service's own URL.
+
+Write the date, backup used, minutes to restore and result in the Test log below.
+
+**Alternative (laptop):** `RESTORE_CHECK_URL='<superuser URL>' pnpm --filter @app/api restore:check -- --label <name>` checks one database. It needs a route to Postgres, and production's Postgres has no public proxy, so use it only for local or temporary databases.
+
+**Fallback (no "Restore into new service"):** add a temporary second Postgres from the template, `pg_dump --format=custom --no-owner` production into it with `pg_restore --no-owner`, from a service inside the project. Then point `RESTORED_DATABASE_URL` at it and delete it afterwards. That proves your data dumps and restores, but not Railway's own backups, so say so in the log.
+
+**Never:**
+
+- Open a public (TCP) proxy on production Postgres.
+- Paste connection URLs into chat, files or commits.
+- Run anything but the read-only baseline against production.
+- Leave either temporary service running overnight.
 
 ## Test log
 

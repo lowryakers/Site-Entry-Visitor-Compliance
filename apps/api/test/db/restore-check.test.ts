@@ -17,6 +17,7 @@ import {
   runRestoreCheck,
   type RestoreCheckResult,
 } from '../../src/db/restore-check.ts';
+import { compareRestore } from '../../src/db/restore-job.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, sqlstateOf } from '../support/db.ts';
 import { TEST_DB } from '../support/env.ts';
@@ -32,6 +33,7 @@ const superUrl = withDatabase(TEST_DB.adminUrl, SCRATCH);
 const ownerUrl = withDatabase(TEST_DB.ownerUrl, SCRATCH);
 const runtimeUrl = withDatabase(TEST_DB.runtimeUrl, SCRATCH);
 const SCRIPT = fileURLToPath(new URL('../../scripts/restore-check.ts', import.meta.url));
+const JOB = fileURLToPath(new URL('../../scripts/restore-job.ts', import.meta.url));
 
 async function connect(url: string): Promise<pg.Client> {
   const client = new pg.Client({ connectionString: url });
@@ -150,6 +152,9 @@ describe('restore check', () => {
     const result = await check();
     expect(result.ok).toBe(true);
     expect(texts(result)).toContain('INFO visits: 3 rows');
+    // The same numbers, as data for the restore job's comparison.
+    expect(result.counts).toMatchObject({ visits: 3, signatures: 1, organizations: 1 });
+    expect(result.latest['latest visit']).toBe(rows[0]?.at.toISOString());
     expect(texts(result)).toContain('INFO signatures: 1 rows');
     expect(texts(result)).toContain('INFO organizations: 1 rows');
     expect(texts(result)).toContain(`INFO latest visit: ${String(rows[0]?.at.toISOString())}`);
@@ -324,4 +329,115 @@ describe('restore check command', () => {
       }
     }
   }, 60_000);
+});
+
+describe('restore job command', () => {
+  // Production and the restored copy, both pointed at the scratch database by
+  // name (RESTORE_JOB_DATABASE), as Railway's references would be.
+  const job = async (env: Record<string, string>) => {
+    try {
+      const { stdout, stderr } = await promisify(execFile)(process.execPath, [JOB], {
+        env: { PATH: process.env.PATH, RESTORE_JOB_DATABASE: SCRATCH, ...env },
+      });
+      return { code: 0, out: stdout + stderr };
+    } catch (err) {
+      const e = err as { code: number; stdout: string; stderr: string };
+      return { code: e.code, out: e.stdout + e.stderr };
+    }
+  };
+  /** The service-level URL, pointing at another database, as Railway's does. */
+  const servicePointed = (url: string) => withDatabase(url, 'postgres');
+  const secrets = [superUrl, runtimeUrl].flatMap((url) => [
+    url,
+    servicePointed(url),
+    // user:password, not the bare password: locally it is the word "postgres".
+    `${new URL(url).username}:${new URL(url).password}`,
+  ]);
+
+  it('exits 2 naming the missing variable, never a value', async () => {
+    const none = await job({});
+    expect(none.code).toBe(2);
+    expect(none.out).toContain('BASELINE_DATABASE_URL is not set.');
+    expect(none.out).toContain('RESTORED_DATABASE_URL is not set.');
+    expect(none.out).not.toContain('RESTORE JOB:');
+
+    const bad = await job({
+      BASELINE_DATABASE_URL: servicePointed(superUrl),
+      RESTORED_DATABASE_URL: 'mysql://user:hunter2@host/db',
+    });
+    expect(bad.code).toBe(2);
+    expect(bad.out).toContain('RESTORED_DATABASE_URL is not a postgres:// URL.');
+    for (const secret of [...secrets, 'hunter2']) expect(bad.out).not.toContain(secret);
+  });
+
+  it('passes when both are superuser URLs: both checks, a comparison, RESTORE JOB: PASS', async () => {
+    const res = await job({
+      BASELINE_DATABASE_URL: servicePointed(superUrl),
+      RESTORED_DATABASE_URL: servicePointed(superUrl),
+    });
+    expect(res.code).toBe(0);
+    const host = new URL(superUrl).hostname;
+    expect(res.out).toContain(`Restore check: production · host ${host} · database ${SCRATCH}`);
+    expect(res.out).toContain(`Restore check: restored · host ${host} · database ${SCRATCH}`);
+    expect(res.out.match(/^RESULT: OK$/gm)).toHaveLength(2);
+    expect(res.out).toContain('COMPARISON (row counts: production baseline vs restored copy)');
+    expect(res.out).toMatch(/^INFO {2}visits: baseline \d+, restored \d+ \(same\)$/m);
+    expect(res.out).toMatch(/^INFO {2}latest visit: baseline \S+, restored \S+$/m);
+    expect(res.out).not.toMatch(/^WARN/m);
+    expect(res.out.trimEnd().split('\n').at(-1)).toBe('RESTORE JOB: PASS');
+    for (const secret of secrets) expect(res.out).not.toContain(secret);
+  });
+
+  it('fails when one side is an RLS-bound login, and still checks the other', async () => {
+    const res = await job({
+      BASELINE_DATABASE_URL: servicePointed(runtimeUrl),
+      RESTORED_DATABASE_URL: servicePointed(superUrl),
+    });
+    expect(res.code).toBe(1);
+    expect(res.out).toContain(`FAIL  ${BYPASS_MESSAGE}`);
+    // The restored side was still checked in full.
+    expect(res.out).toContain('Restore check: restored');
+    expect(res.out.match(/^RESULT: OK$/gm)).toHaveLength(1);
+    expect(res.out).toMatch(/^INFO {2}visits: \d+ rows$/m);
+    expect(res.out).toContain('INFO  no comparison: the production check did not count its tables');
+    expect(res.out.trimEnd().split('\n').at(-1)).toBe('RESTORE JOB: FAIL');
+    for (const secret of secrets) expect(res.out).not.toContain(secret);
+  });
+
+  it('compares counts for a person: more rows in the copy or a missing table is a WARN, never a FAIL', () => {
+    const result = (counts: Record<string, number>, latestVisit: string): RestoreCheckResult => ({
+      lines: [],
+      ok: true,
+      counts,
+      latest: { 'latest visit': latestVisit },
+    });
+    const lines = compareRestore(
+      result(
+        { visits: 120, signatures: 40, audit_log: 9, old_table: 1 },
+        '2026-12-11T15:00:00.000Z',
+      ),
+      result(
+        { visits: 118, signatures: 41, audit_log: 9, new_table: 0 },
+        '2026-12-11T14:58:00.000Z',
+      ),
+    );
+    expect(lines).toEqual([
+      { status: 'INFO', text: 'audit_log: baseline 9, restored 9 (same)' },
+      { status: 'WARN', text: 'new_table: only in the restored copy' },
+      { status: 'WARN', text: 'old_table: only in production' },
+      {
+        status: 'WARN',
+        text: 'signatures: baseline 40, restored 41 (+1): the copy has more rows than production',
+      },
+      { status: 'INFO', text: 'visits: baseline 120, restored 118 (-2)' },
+      {
+        status: 'INFO',
+        text: 'latest visit: baseline 2026-12-11T15:00:00.000Z, restored 2026-12-11T14:58:00.000Z',
+      },
+    ]);
+    expect(lines.some((l) => (l.status as string) === 'FAIL')).toBe(false);
+    expect(compareRestore(null, result({ visits: 1 }, 'none'))).toEqual([
+      { status: 'INFO', text: 'no comparison: the production check did not count its tables' },
+    ]);
+  });
 });
