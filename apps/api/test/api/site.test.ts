@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
+import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource, SITEMAP_PATHS } from '../../src/site/pages.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { runtimeDatabase } from '../support/db.ts';
@@ -19,6 +20,12 @@ const jsonLdBlocks = (html: string) =>
   );
 /** Every public page, as the sitemap lists them: a page added there is checked here too. */
 const PUBLIC_PAGES = SITEMAP_PATHS;
+/** The scripts a public page runs: the phone menu's everywhere, and the front
+ * page's industry cards there only (decisions 0030, 0046). All external. */
+const SCRIPTS_OF = (url: string) => [
+  '<script src="/site/menu-v1.js" defer></script>',
+  ...(url === '/' ? ['<script src="/site/industries-v1.js" defer></script>'] : []),
+];
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -56,12 +63,13 @@ describe('the front page', () => {
     expect(html).toContain('href="/privacy"');
     // Starting a trial happens on the app's own address.
     expect(html).toContain(`href="${APP}/signup"`);
-    // It reads the same with or without JavaScript: the one script is the
-    // phone menu's, external, and only closes the menu (decision 0030).
+    // It reads the same with or without JavaScript: the scripts are external,
+    // the phone menu's everywhere and the industry cards' on the front page
+    // only (decisions 0030, 0046).
     for (const url of PUBLIC_PAGES) {
       const page = (await get(url)).body;
       const scripts = [...page.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
-      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+      expect(scripts, url).toEqual(SCRIPTS_OF(url));
     }
   });
 
@@ -167,7 +175,7 @@ describe('the phone menu (no script)', () => {
         `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
-      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+      expect(scripts, url).toEqual(SCRIPTS_OF(url));
     }
   });
 
@@ -548,5 +556,86 @@ describe('search results and share cards (decision 0043)', () => {
     expect(res.body).toContain(`${String(TRIAL_DAYS)}-day free trial`);
     for (const path of PUBLIC_PAGES) expect(res.body).toContain(`(https://entrisa.com${path})`);
     expect(res.body).not.toMatch(/sqf|nsf|compliant|attorney/i);
+  });
+});
+
+describe('the industry cards (decision 0046)', () => {
+  const cards = async () => {
+    const html = (await get('/')).body;
+    const section =
+      /<div class="bento inds" data-industries>[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    return [
+      ...section.matchAll(
+        /<article class="tile ind([^"]*)" data-ind="(\w+)">([\s\S]*?)<\/article>/g,
+      ),
+    ].map((m) => ({ open: (m[1] ?? '').includes('is-active'), key: m[2] ?? '', body: m[3] ?? '' }));
+  };
+
+  it('are three, in order, with food open and the others closed, as the page reads without JavaScript', async () => {
+    const all = await cards();
+    expect(all.map((c) => [c.key, c.open])).toEqual([
+      ['food', true],
+      ['logistics', false],
+      ['manufacturing', false],
+    ]);
+    for (const c of all) {
+      expect(c.body, c.key).toContain(`<h3 class="ind-h" id="ind-${c.key}-h">`);
+      expect(c.body, c.key).toContain(`<p class="ind-desc">`);
+      expect(c.body, c.key).toMatch(
+        new RegExp(`<div class="ind-panel" id="ind-${c.key}-panel"${c.open ? '>' : ' hidden>'}`),
+      );
+      // The sample is one labelled picture of the product, never a form: no controls.
+      expect(c.body, c.key).toMatch(
+        /<div class="stop" role="img" aria-label="Illustration, with sample data: [^"]+">/,
+      );
+      expect(c.body, c.key).not.toMatch(/<(button|input|select|textarea|a)\b|on\w+=/);
+    }
+  });
+
+  it('show each new line in English, and every line has its Spanish waiting', async () => {
+    const html = (await get('/')).body;
+    for (const [key, text] of Object.entries(INDUSTRY_TEXT)) {
+      expect(text.en.trim(), key).not.toBe('');
+      expect(text.es.trim(), key).not.toBe('');
+      expect(text.es, key).not.toBe(text.en);
+      expect(html, key).toContain(text.en);
+    }
+  });
+
+  it('use the words the product uses: the driver questions, the On site list, the expired-certificate message', async () => {
+    const { readFileSync } = await import('node:fs');
+    const root = new URL('../../../../', import.meta.url);
+    const pack = JSON.parse(
+      readFileSync(new URL('packs/warehouse_manufacturing.json', root), 'utf8'),
+    ) as {
+      visitorTypes: {
+        key: string;
+        name: { en: string; es: string };
+        questions: {
+          label: { en: string; es: string };
+          options?: { label: { en: string; es: string } }[];
+        }[];
+      }[];
+    };
+    const driver = pack.visitorTypes.find((t) => t.key === 'driver');
+    const [purpose, load] = driver?.questions ?? [];
+    expect(INDUSTRY_TEXT.driver).toEqual(driver?.name);
+    expect(INDUSTRY_TEXT.driverPurpose).toEqual(purpose?.label);
+    expect([INDUSTRY_TEXT.pickingUp, INDUSTRY_TEXT.delivering, INDUSTRY_TEXT.both]).toEqual(
+      purpose?.options?.map((o) => o.label),
+    );
+    expect(INDUSTRY_TEXT.loadNumber).toEqual(load?.label);
+    const web = (name: string) => readFileSync(new URL(`apps/web/src/i18n/${name}`, root), 'utf8');
+    const said = (file: string, text: string) => {
+      expect(web(file).replace(/\s+/g, ' ')).toContain(text);
+    };
+    said('en.ts', INDUSTRY_TEXT.expiredBlock.en);
+    said('es.ts', INDUSTRY_TEXT.expiredBlock.es);
+    said('en.ts', `'${INDUSTRY_TEXT.expirationDate.en}'`);
+    said('es.ts', `'${INDUSTRY_TEXT.expirationDate.es}'`);
+    said('en.ts', `'${INDUSTRY_TEXT.certificate.en}'`);
+    said('es.ts', `'${INDUSTRY_TEXT.certificate.es}'`);
+    said('staff-en.ts', `'${INDUSTRY_TEXT.onSiteNow.en}'`);
+    said('staff-es.ts', `'${INDUSTRY_TEXT.onSiteNow.es}'`);
   });
 });
