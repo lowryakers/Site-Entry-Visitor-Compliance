@@ -12,6 +12,7 @@ import { entryAuthenticator } from './http/entry-auth.ts';
 import { redirectWww } from './http/canonical-host.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { requireSameOrigin } from './http/same-origin.ts';
+import { securityHeaders } from './http/security-headers.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -124,12 +125,24 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
+  securityHeaders(app, publicUrl);
   redirectWww(app);
   requireSameOrigin(app, publicUrl);
   await app.register(cookie);
   // Limits are opt-in per route (config.rateLimit); in-memory, per instance.
   // Running more than one instance needs a shared store (see docs/architecture.md).
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, {
+    global: false,
+    // Behind Railway, X-Real-IP is the caller's address: Railway's edge sets
+    // it and overwrites any copy the caller sends (Railway docs, Networking >
+    // Public Networking, specs and limits: the headers the edge adds). Unlike
+    // X-Forwarded-For, which the caller can start themselves, so it never keys
+    // a limit. Without a trusted proxy, or without the header, the socket's.
+    keyGenerator: (request) => {
+      const real = deps.trustProxy ? request.headers['x-real-ip'] : undefined;
+      return typeof real === 'string' && real.trim() ? real.trim() : request.ip;
+    },
+  });
 
   await app.register(healthRoutes(deps.db));
   await app.register(entryRoutes(deps.db, deps.onEmailQueued));
