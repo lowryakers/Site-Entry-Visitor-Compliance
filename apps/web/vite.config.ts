@@ -1,6 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+// The API's own security headers, CSP included, so the built app runs under
+// exactly the production policy in the browser tests (vite preview serves it).
+import { pageSecurityHeaders } from '../api/src/http/security-headers.ts';
 
 // The API's address in development and in browser tests (which run their own).
 // The public website (front page, legal pages, help and guides, /health, the
@@ -16,5 +19,5 @@ const api = {
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { proxy: api },
-  preview: { proxy: api },
+  preview: { proxy: api, headers: pageSecurityHeaders(false) },
 });
