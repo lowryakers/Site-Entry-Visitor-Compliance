@@ -807,9 +807,10 @@ function AboutStep({
         <p className="self-start rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium">
           {t('entry.booking', {
             code: booking.code,
-            time: new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(
-              new Date(booking.startsAt),
-            ),
+            time: new Intl.DateTimeFormat(language, {
+              timeStyle: 'short',
+              timeZone: booking.timezone,
+            }).format(new Date(booking.startsAt)),
             kind: t(`entry.bookingKind.${booking.kind}`),
           })}
         </p>
@@ -975,7 +976,8 @@ function AboutStep({
             optional
             value={bookingCode}
             onChange={onBookingCode}
-            autoCapitalize="none"
+            autoCapitalize="characters"
+            inputMode="text"
             spellCheck={false}
             maxLength={20}
           />

@@ -105,4 +105,5 @@ export const es: Messages = {
   'entry.bookingKind.pickup': 'Recogida',
   'entry.bookingKind.visit': 'Visita',
   'pass.booked': 'Reservado {time} · {code}',
+  'pass.bookedAt': 'Reservado {time}',
 };

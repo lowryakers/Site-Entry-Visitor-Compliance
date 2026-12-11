@@ -167,7 +167,12 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                     <p className="text-sm text-ink-muted">{t('schedule.pending')}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    {b.kind !== 'visit' && (
+                    {b.kind !== 'visit' &&
+                      (b.status === 'canceled' || b.status === 'no_show') &&
+                      b.door !== null && (
+                        <p className="text-sm">{t('schedule.doorIs', { door: b.door })}</p>
+                      )}
+                    {b.kind !== 'visit' && b.status !== 'canceled' && b.status !== 'no_show' && (
                       <>
                         <label htmlFor={doorId} className="text-sm font-medium">
                           {t('schedule.door')}

@@ -49,6 +49,11 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     new Intl.DateTimeFormat(language, { timeStyle: withSeconds ? 'medium' : 'short' }).format(
       new Date(iso),
     );
+  // The booking's time as the site keeps it, whatever zone the phone is in.
+  const siteTime = (b: { startsAt: string; timezone: string }) =>
+    new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: b.timezone }).format(
+      new Date(b.startsAt),
+    );
   const date = (iso: string) =>
     new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
 
@@ -102,7 +107,9 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       {!signedOut && <AlreadySignedNotes notes={notes} />}
       {booked && (
         <p className="text-ink-muted">
-          {t('pass.booked', { time: time(booked.startsAt), code: booked.code })}
+          {booked.code
+            ? t('pass.booked', { time: siteTime(booked), code: booked.code })
+            : t('pass.bookedAt', { time: siteTime(booked) })}
         </p>
       )}
       <section

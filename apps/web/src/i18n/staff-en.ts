@@ -453,6 +453,7 @@ export const staffEn = {
   'schedule.door': 'Door',
   'schedule.doorFor': 'Door for {company}',
   'schedule.noDoor': '—',
+  'schedule.doorIs': 'Door {door}',
   'schedule.pending': 'Driver details pending',
   'schedule.driver': 'Driver {name}',
   'schedule.trailer': 'Trailer {trailer}',

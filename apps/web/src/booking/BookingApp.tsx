@@ -80,12 +80,46 @@ function useFocusHeading(key: unknown) {
   }, [key]);
 }
 
-/** Tokens leave the address bar once read; the page keeps them for this visit. */
+/**
+ * Tokens leave the address bar once read. The page keeps them in memory and in
+ * this tab's sessionStorage, so a reload (or a phone reloading the tab after the
+ * camera opened for a photo) still works; a 404 forgets them.
+ */
+type HeldKind = 'manage' | 'details';
 const held: { manage?: string; details?: string } = {};
-function useHeldToken(kind: 'manage' | 'details', fromUrl: string | undefined): string | undefined {
+const heldKey = (kind: HeldKind) => `booking-token:${kind}`;
+function stored(kind: HeldKind): string | undefined {
+  try {
+    return sessionStorage.getItem(heldKey(kind)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function forgetHeldToken(kind: HeldKind) {
+  if (kind === 'manage') delete held.manage;
+  else delete held.details;
+  try {
+    sessionStorage.removeItem(heldKey(kind));
+  } catch {
+    // Storage off: memory alone was holding it.
+  }
+}
+/** A link that no longer works: forget it when the API says so (404), and show that. */
+function linkGone(kind: HeldKind, err: unknown, show: () => void) {
+  if (err instanceof ApiError && err.status === 404) forgetHeldToken(kind);
+  show();
+}
+function useHeldToken(kind: HeldKind, fromUrl: string | undefined): string | undefined {
   const [token] = useState(() => {
-    if (fromUrl) held[kind] = fromUrl;
-    return held[kind];
+    if (fromUrl) {
+      held[kind] = fromUrl;
+      try {
+        sessionStorage.setItem(heldKey(kind), fromUrl);
+      } catch {
+        // Private mode with storage off: memory still holds it for this visit.
+      }
+    }
+    return held[kind] ?? stored(kind);
   });
   useEffect(() => {
     if (fromUrl) window.history.replaceState(window.history.state, '', `/bookings/${kind}`);
@@ -180,7 +214,7 @@ function TimePicker({
           <h2 id={`day-${day.date}`} className="text-lg font-semibold">
             {dayLabel(t, language, slots.timezone, day.date)}
           </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
             {day.slots.map((s) => (
               <button
                 key={s.startsAt}
@@ -189,7 +223,7 @@ function TimePicker({
                 onClick={() => {
                   onPick(s.startsAt);
                 }}
-                className="min-h-11 min-w-24 rounded-(--radius-control) border border-field bg-paper px-3 text-base font-medium tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-bold aria-pressed:underline"
+                className="min-h-11 w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base font-medium tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-bold aria-pressed:underline"
               >
                 {timeIn(language, slots.timezone, s.startsAt)}
               </button>
@@ -560,8 +594,10 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
 
   useEffect(() => {
     if (!token) return;
-    schedulingApi.manageBooking(token).then(setView, () => {
-      setView('gone');
+    schedulingApi.manageBooking(token).then(setView, (err: unknown) => {
+      linkGone('manage', err, () => {
+        setView('gone');
+      });
     });
   }, [token]);
 
@@ -580,7 +616,10 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
       if (err instanceof ApiError && err.code === 'slot_taken') {
         setNotice(t('booking.time.taken'));
         setSlots(await schedulingApi.manageSlots(token));
-      } else if (err instanceof ApiError && err.status === 404) setView('gone');
+      } else if (err instanceof ApiError && err.status === 404)
+        linkGone('manage', err, () => {
+          setView('gone');
+        });
       else setNotice(t('booking.failed'));
     } finally {
       setBusy(false);
@@ -689,7 +728,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
 // ── The carrier's details page ──────────────────────────────────────────────
 
 export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) {
-  const { t } = useBookingI18n();
+  const { t, language } = useBookingI18n();
   const token = useHeldToken('details', fromUrl);
   const fileId = useId();
   const [view, setView] = useState<DetailsView | 'gone' | null>(null);
@@ -710,8 +749,10 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
           trailer: v.trailer ?? '',
         });
       },
-      () => {
-        setView('gone');
+      (err: unknown) => {
+        linkGone('details', err, () => {
+          setView('gone');
+        });
       },
     );
   }, [token]);
@@ -749,7 +790,10 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
       );
       setNotice(t('booking.details.saved'));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setView('gone');
+      if (err instanceof ApiError && err.status === 404)
+        linkGone('details', err, () => {
+          setView('gone');
+        });
       else setNotice(t('booking.failed'));
     } finally {
       setBusy(false);
@@ -770,7 +814,10 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
       setView(await schedulingApi.uploadBillOfLading(token, prepared.blob));
       setNotice(t('booking.details.saved'));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setView('gone');
+      if (err instanceof ApiError && err.status === 404)
+        linkGone('details', err, () => {
+          setView('gone');
+        });
       else setFileError(t('booking.failed'));
     }
   };
@@ -848,11 +895,21 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
           aria-describedby={`${fileId}-error`}
           className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
         />
-        <p className="text-sm text-ink-muted">
-          {full
-            ? t('booking.details.bolFull')
-            : t('booking.details.bolCount', { n: view.files.length })}
-        </p>
+        {view.files.length > 0 && (
+          <ul className="flex flex-col gap-1 text-sm" aria-label={t('booking.details.bolAdded')}>
+            {view.files.map((f) => {
+              const at = timeIn(language, view.timezone, f.uploadedAt);
+              return (
+                <li key={f.id}>
+                  {f.contentType === 'application/pdf'
+                    ? t('booking.details.addedPdf', { time: at })
+                    : t('booking.details.addedPhoto', { time: at })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {full && <p className="text-sm text-ink-muted">{t('booking.details.bolFull')}</p>}
         <FieldError id={`${fileId}-error`} message={fileError ?? undefined} />
       </div>
       <div aria-live="polite">{notice && <Notice>{notice}</Notice>}</div>

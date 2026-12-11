@@ -107,6 +107,7 @@ export const en = {
   'entry.bookingKind.pickup': 'Pickup',
   'entry.bookingKind.visit': 'Visit',
   'pass.booked': 'Booked {time} · {code}',
+  'pass.bookedAt': 'Booked {time}',
 } as const;
 
 export type MessageKey = keyof typeof en;

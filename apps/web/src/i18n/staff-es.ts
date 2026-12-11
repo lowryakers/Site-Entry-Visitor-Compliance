@@ -461,6 +461,7 @@ export const staffEs: StaffMessages = {
   'schedule.door': 'Andén',
   'schedule.doorFor': 'Andén para {company}',
   'schedule.noDoor': '—',
+  'schedule.doorIs': 'Puerta {door}',
   'schedule.pending': 'Faltan los datos del conductor',
   'schedule.driver': 'Conductor {name}',
   'schedule.trailer': 'Remolque {trailer}',

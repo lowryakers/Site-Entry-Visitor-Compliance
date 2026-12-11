@@ -166,7 +166,9 @@ for (const language of ['en', 'es'] as const) {
       await page.getByRole('button', { name: b['booking.details.save'] }).click();
       await expect(page.getByText(b['booking.details.saved'], { exact: true })).toBeVisible();
       await page.getByLabel(b['booking.details.bol']).setInputFiles(certificatePhoto());
-      await expect(page.getByText(b['booking.details.bolCount'].replace('{n}', '1'))).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: b['booking.details.bolAdded'] }).getByRole('listitem'),
+      ).toHaveText([new RegExp(`^${b['booking.details.addedPhoto'].split('{')[0] ?? ''}`)]);
       await screenIsGood(page);
 
       // At the gate, the link from the booking fills in the driver.
@@ -258,6 +260,27 @@ test('reschedule and cancel from the email', async ({ page }, info) => {
   await page.goto(booked.managePath);
   await expect(page.getByText(b['booking.gone'])).toBeVisible();
   await screenIsGood(page);
+});
+
+test('the details and manage pages survive a reload', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'a phone reloads the tab after the camera');
+  await useLanguage(page, 'en');
+  await signUpSite(page, `reload-${info.workerIndex}`);
+  const bookingPath = await turnOnBooking(page);
+  const booked = await book(page, bookingPath, 'en', `Reload Co ${info.workerIndex}`);
+  const b = BOOKING.en;
+
+  await page.goto(booked.detailsPath);
+  await expect(page).toHaveURL(/\/bookings\/details$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: b['booking.details.pageTitle'] })).toBeVisible();
+  await expect(page.getByLabel(b['booking.details.driverName'])).toBeVisible();
+  await expect(page.getByText(b['booking.gone'])).toHaveCount(0);
+
+  await page.goto(booked.managePath);
+  await expect(page).toHaveURL(/\/bookings\/manage$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: b['booking.manage.title'] })).toBeVisible();
 });
 
 test('a details-pending note shows and nothing is blocked', async ({ page }, info) => {
