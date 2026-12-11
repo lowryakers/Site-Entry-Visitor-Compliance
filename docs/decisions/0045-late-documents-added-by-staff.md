@@ -41,5 +41,10 @@ record that the site had the file was an inbox.
   PDF, 8 MB at most, with photos shrunk in the browser by the same helper the
   visitor flow uses.
 
+## Rollback
+
+Forward only, like every migration here. To undo it, a later migration would
+drop the three columns; no code before this one reads them.
+
 **Not done:** adding a file to a kind the visit was never asked for, and
 attaching a file sent before the visit.

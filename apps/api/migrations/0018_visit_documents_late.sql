@@ -1,3 +1,4 @@
+-- Forward only, like every migration here. To undo it, a later migration would drop the three columns; no code before this one reads them.
 -- A document staff add to a visit after sign-in (decision 0045): a visitor
 -- sends the certificate of insurance later, and an owner or admin attaches it.
 -- It is a new link, never an edit: the row written at sign-in stays exactly as
