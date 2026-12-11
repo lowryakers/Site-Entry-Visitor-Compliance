@@ -135,3 +135,48 @@ test('staff see a missing certificate, but cannot add one', async ({ page, brows
   await screenIsSound(phone);
   await theirs.close();
 });
+
+// The day a file was added is the viewer's day, like every time on the page: a
+// file added at 6 pm in Denver on Dec 11 is 01:00 UTC on Dec 12, and says Dec 11.
+test.describe('in Denver', () => {
+  test.use({ timezoneId: 'America/Denver' });
+  const ADDED_AT = '2026-12-12T01:00:00.000Z';
+  const expected = { en: 'Dec 11, 2026', es: '11 dic 2026' } as const;
+
+  for (const language of ['en', 'es'] as const) {
+    test(`${language}: the added-later date is the day in the viewer's time zone`, async ({
+      page,
+    }, info) => {
+      const m = CATALOG[language];
+      await useLanguage(page, 'en');
+      const site = await signUpSite(page, `late-tz-${language}-${info.project.name}`);
+      const last = `Tz${language}${info.workerIndex}`;
+      await arrivesWithoutCertificate(page, site.qrPath, last);
+
+      await useLanguage(page, language);
+      await openVisit(page, last, language);
+      await page.getByRole('button', { name: m['documents.add'] }).click();
+      const panel = page.getByRole('form', { name: m['documents.addTitle'] });
+      await panel.getByLabel(m['documents.addFile']).setInputFiles(certificatePhoto());
+      await panel.getByLabel(m['documents.addExpires']).fill(dayFromToday(365));
+      await panel.getByRole('button', { name: m['documents.addSave'] }).click();
+      await expect(panel).toHaveCount(0);
+
+      // The server stamps the real time; pin it to 18:00 Denver on Dec 11.
+      await page.route(/\/api\/staff\/visits\/[0-9a-f-]{36}$/, async (route) => {
+        const response = await route.fetch();
+        const visit = (await response.json()) as {
+          documents: { source: string; addedAt: string | null }[];
+        };
+        for (const d of visit.documents) if (d.source === 'staff_later') d.addedAt = ADDED_AT;
+        await route.fulfill({ response, json: visit });
+      });
+      await page.reload();
+      const prefix = m['documents.addedLater'].split('{name}')[0] ?? '';
+      await expect(
+        page.getByText(`${prefix}Sam Lee, ${expected[language]}.`, { exact: false }),
+      ).toBeVisible();
+      await screenIsSound(page);
+    });
+  }
+});

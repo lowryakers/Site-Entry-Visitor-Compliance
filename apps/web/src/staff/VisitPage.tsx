@@ -8,7 +8,7 @@ import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
 import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
-import { formatDateTime, formatDay, visitStatus } from './format.ts';
+import { formatDate, formatDateTime, formatDay, visitStatus } from './format.ts';
 
 export function VisitPage({ visitId, canEdit = false }: { visitId: string; canEdit?: boolean }) {
   const { t, language } = useStaffI18n();
@@ -225,7 +225,7 @@ function DocumentRow({
   const statusLine = late
     ? t(d.status === 'current' ? 'documents.addedLater' : 'documents.addedLaterExpired', {
         name: d.addedByName ?? '',
-        date: formatDay(language, d.addedAt?.slice(0, 10) ?? ''),
+        date: formatDate(language, d.addedAt ?? ''),
         expires: formatDay(language, d.expiresOn ?? ''),
       })
     : d.status === 'missing' || !d.expiresOn
