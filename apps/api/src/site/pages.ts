@@ -14,6 +14,29 @@ export const escapeHtml = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   );
 
+/** The public website's own address (decision 0034): canonical links and share
+ * cards name it, never the app's address. */
+export const WEBSITE = COMPANY.website.replace(/\/+$/, '');
+/** The 1200×630 share card (Open Graph and Twitter). */
+export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa.png`;
+
+/**
+ * Structured data for search engines, as one JSON-LD block in the head. It is
+ * data, not a script that runs: "<" is escaped so the text can never close
+ * the tag early.
+ */
+const jsonLdBlock = (data: unknown) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n`;
+
+/** What a public page tells search engines and share previews. */
+export interface PageMeta {
+  /** The page's path on the website ("/", "/terms"): its canonical address. A
+   * page without one (the 404) gets no canonical link. */
+  path?: string;
+  /** Structured data (schema.org), one block in the head. */
+  jsonLd?: unknown;
+}
+
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -42,6 +65,13 @@ const TITLES: Record<LegalDocument, string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   dpa: 'Data Processing Addendum',
+};
+
+/** What each document covers, for search results and share cards. */
+const DESCRIPTIONS: Record<LegalDocument, string> = {
+  terms: `${COMPANY.product}'s Terms of Service: your account, price, free trial and billing, refunds and cancellation, your data, and acceptable use.`,
+  privacy: `How ${COMPANY.product} handles site owners' and visitors' information: what it holds, how it is used and kept, subprocessors, security and your choices.`,
+  dpa: `${COMPANY.product}'s Data Processing Addendum: roles and scope, the processor's and the customer's commitments for visitor data, and its term.`,
 };
 
 // Shared by every public page: colours, type (Bricolage Grotesque for headings,
@@ -144,9 +174,28 @@ export function layout(
   style = '',
   /** The phone menu's closing script (decision 0030). Off for a page that must
    * run nothing at all when opened, such as the unsubscribe page. */
-  { menuScript = true }: { menuScript?: boolean } = {},
+  { menuScript = true, path, jsonLd }: { menuScript?: boolean } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
+  const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
+  // Share previews: title, description, address and card image (decision 0043).
+  const share = [
+    ['og:type', 'website'],
+    ['og:site_name', COMPANY.product],
+    ['og:title', title],
+    ['og:description', description],
+    ...(canonical ? [['og:url', `${WEBSITE}${path ?? ''}`]] : []),
+    ['og:image', SHARE_IMAGE],
+    ['og:image:width', '1200'],
+    ['og:image:height', '630'],
+    ['og:image:alt', `${COMPANY.product}: visitor sign-in for plants and warehouses`],
+    ['og:locale', 'en_US'],
+  ]
+    .map(
+      ([property, content]) =>
+        `<meta property="${property ?? ''}" content="${escapeHtml(content ?? '')}">`,
+    )
+    .join('\n');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -159,6 +208,9 @@ export function layout(
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
+${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
+<meta name="twitter:card" content="summary_large_image">
+${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${style}</style>
 </head>
@@ -202,12 +254,9 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}</body>
 export function legalPage(doc: LegalDocument, appUrl: string): string {
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
-  return layout(
-    `${TITLES[doc]} · ${COMPANY.product}`,
-    `${COMPANY.product} ${TITLES[doc]}.`,
-    appUrl,
-    body,
-  );
+  return layout(`${TITLES[doc]} · ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
+    path: `/${doc}`,
+  });
 }
 
 /** An address the public site does not have: a real 404, in the site's own

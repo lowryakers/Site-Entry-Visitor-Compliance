@@ -11,6 +11,12 @@ import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
+/** A script that runs: any <script> but a JSON-LD data block (decision 0043). */
+const EXECUTABLE_SCRIPT = /<script\b(?![^>]*type="application\/ld\+json")[^>]*>[\s\S]*?<\/script>/g;
+const jsonLdBlocks = (html: string) =>
+  [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
+    (m) => m[1] ?? '',
+  );
 /** Every public page, as the sitemap lists them: a page added there is checked here too. */
 const PUBLIC_PAGES = SITEMAP_PATHS;
 let db: Database;
@@ -54,7 +60,7 @@ describe('the front page', () => {
     // phone menu's, external, and only closes the menu (decision 0030).
     for (const url of PUBLIC_PAGES) {
       const page = (await get(url)).body;
-      const scripts = [...page.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      const scripts = [...page.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
     }
   });
@@ -160,7 +166,7 @@ describe('the phone menu (no script)', () => {
       expect(header, url).toContain(
         `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
       );
-      const scripts = [...html.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+      const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
     }
   });
@@ -185,9 +191,12 @@ describe('every public page', () => {
         ...[...html.matchAll(/url\(['"]?([^'")]+)/g)].map((m) => m[1] ?? ''),
       ];
       expect(refs.length).toBeGreaterThan(0);
-      // The one deliberate exception: a plain link (not a script, font or image)
-      // to the status page, on /support only.
-      const outbound = url === '/support' ? [STATUS_URL] : [];
+      // The deliberate exceptions, links that load nothing: the status page,
+      // on /support only, and each page's canonical address (decision 0043),
+      // which must be exactly the website's own address for that page.
+      const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
+      expect(canonical, url).toBe(`https://entrisa.com${url}`);
+      const outbound = [...(url === '/support' ? [STATUS_URL] : []), canonical];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -389,5 +398,147 @@ describe('help and the guides (decision 0039)', () => {
     expect(site.statusCode).toBe(200);
     expect(appHost.statusCode).toBe(200);
     expect(appHost.body).toBe(site.body);
+  });
+});
+
+describe('search results and share cards (decision 0043)', () => {
+  const head = (html: string) => /<head>([\s\S]*?)<\/head>/.exec(html)?.[1] ?? '';
+  const meta = (html: string, key: string) =>
+    new RegExp(`<meta (?:property|name)="${key.replace(/[.:]/g, '\\$&')}" content="([^"]*)">`).exec(
+      head(html),
+    )?.[1];
+  const decode = (s: string) =>
+    s
+      .replace(/&amp;/g, '&')
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"');
+
+  it('gives every public page one canonical address on the website, a title and a description of its own', async () => {
+    const titles = new Set<string>();
+    const descriptions = new Set<string>();
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url, 'app.entrisa.test')).body;
+      const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)];
+      expect(
+        canonicals.map((m) => m[1]),
+        url,
+      ).toEqual([`https://entrisa.com${url}`]);
+      const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '');
+      const description = decode(meta(html, 'description') ?? '');
+      expect(title.length, `${url} title: ${title}`).toBeLessThanOrEqual(60);
+      expect(description.length, `${url} description`).toBeGreaterThanOrEqual(70);
+      expect(description.length, `${url} description`).toBeLessThanOrEqual(160);
+      titles.add(title);
+      descriptions.add(description);
+    }
+    expect(titles.size).toBe(PUBLIC_PAGES.length);
+    expect(descriptions.size).toBe(PUBLIC_PAGES.length);
+  });
+
+  it('gives every public page Open Graph and Twitter card tags', async () => {
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url)).body;
+      const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '');
+      expect(decode(meta(html, 'og:title') ?? ''), url).toBe(title);
+      expect(meta(html, 'og:description'), url).toBe(meta(html, 'description'));
+      expect(meta(html, 'og:url'), url).toBe(`https://entrisa.com${url}`);
+      expect(meta(html, 'og:type'), url).toBe('website');
+      expect(meta(html, 'og:site_name'), url).toBe('Entrisa');
+      expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa.png');
+      expect(meta(html, 'og:locale'), url).toBe('en_US');
+      expect(meta(html, 'twitter:card'), url).toBe('summary_large_image');
+    }
+  });
+
+  it('has the share image, 1200×630, where the cards say', () => {
+    const png = readFileSync(new URL('../../../web/public/brand/og-entrisa.png', import.meta.url));
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+
+  it('describes the company, the product, its prices and the FAQ to search engines, from the page itself', async () => {
+    const html = (await get('/')).body;
+    const blocks = jsonLdBlocks(html);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).not.toContain('<');
+    const data = JSON.parse(blocks[0] ?? '') as {
+      '@context': string;
+      '@graph': Record<string, unknown>[];
+    };
+    expect(data['@context']).toBe('https://schema.org');
+    const byType: Record<string, unknown> = Object.fromEntries(
+      data['@graph'].map((node): [string, unknown] => [String(node['@type']), node]),
+    );
+    expect(byType.Organization).toMatchObject({
+      name: 'Clinker Software LLC',
+      brand: { name: 'Entrisa' },
+      url: 'https://entrisa.com',
+      email: 'hello@entrisa.com',
+    });
+    expect(byType.SoftwareApplication).toMatchObject({
+      name: 'Entrisa',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web',
+      inLanguage: ['en', 'es'],
+    });
+    const offers = (
+      byType.SoftwareApplication as { offers: { price: string; priceCurrency: string }[] }
+    ).offers;
+    expect(offers.map((o) => [o.price, o.priceCurrency])).toEqual([
+      [String(PRICES.monthly), 'USD'],
+      [String(PRICES.yearly), 'USD'],
+    ]);
+    // The FAQ data asks exactly the questions the page shows, in order.
+    const shown = [
+      ...html.matchAll(
+        /<details class="faq"><summary>([^<]*)<\/summary><p>([\s\S]*?)<\/p><\/details>/g,
+      ),
+    ];
+    const faq = (
+      byType.FAQPage as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }
+    ).mainEntity;
+    expect(faq.map((q) => q.name)).toEqual(shown.map((m) => m[1]));
+    expect(faq.map((q) => q.acceptedAnswer.text)).toEqual(
+      shown.map((m) => (m[2] ?? '').replace(/<[^>]+>/g, '')),
+    );
+    // Nothing the site cannot back up.
+    expect(blocks[0]).not.toMatch(/aggregateRating|"review/i);
+    expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
+  });
+
+  it('keeps structured data to the front page, and every block is valid JSON', async () => {
+    for (const url of PUBLIC_PAGES) {
+      const blocks = jsonLdBlocks((await get(url)).body);
+      expect(blocks.length, url).toBe(url === '/' ? 1 : 0);
+      for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
+    }
+  });
+
+  it('moves www to the website permanently, path and query kept', async () => {
+    for (const url of ['/', '/terms', '/support?x=1', '/app/billing']) {
+      const res = await get(url, 'www.entrisa.com');
+      expect(res.statusCode, url).toBe(301);
+      expect(res.headers.location, url).toBe(`https://entrisa.com${url}`);
+    }
+    expect((await get('/', 'entrisa.com')).statusCode).toBe(200);
+  });
+
+  it('lists every page with its last-modified date in the sitemap', async () => {
+    const body = (await get('/sitemap.xml')).body;
+    const urls = [...body.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)];
+    expect(urls.map((m) => m[1])).toEqual(PUBLIC_PAGES.map((p) => `https://entrisa.com${p}`));
+    for (const m of urls) expect(m[2]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('serves /llms.txt as plain text: what it is, the real prices, and the public pages', async () => {
+    const res = await get('/llms.txt');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(res.body).toMatch(/^# Entrisa\n/);
+    expect(res.body).toContain(`$${String(PRICES.monthly)} per location per month`);
+    expect(res.body).toContain(`$${String(PRICES.yearly)} per location per year`);
+    expect(res.body).toContain(`${String(TRIAL_DAYS)}-day free trial`);
+    for (const path of PUBLIC_PAGES) expect(res.body).toContain(`(https://entrisa.com${path})`);
+    expect(res.body).not.toMatch(/sqf|nsf|compliant|attorney/i);
   });
 });

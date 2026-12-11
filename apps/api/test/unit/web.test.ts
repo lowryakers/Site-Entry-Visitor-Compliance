@@ -16,6 +16,9 @@ beforeAll(async () => {
   mkdirSync(join(root, 'assets'));
   writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
   writeFileSync(join(root, 'assets', 'index-abc123.js'), 'console.log(1)');
+  mkdirSync(join(root, 'guides'));
+  writeFileSync(join(root, 'guides', 'quickstart-poster.png'), 'png');
+  writeFileSync(join(root, 'guides', 'entrisa-quickstart.pdf'), 'pdf');
   db = runtimeDatabase();
   app = await buildServer({ db, logLevel: 'silent', webRoot: root });
 });
@@ -89,4 +92,26 @@ it('still answers every one of the app’s own pages with the shell', async () =
     expect(res.statusCode, url).toBe(200);
     expect(res.body, url).toContain('<title>app</title>');
   }
+});
+
+it('keeps sign-in, sign-up and the visitor pages out of search results (decision 0043)', async () => {
+  for (const url of ['/app', '/app/billing', '/signup', '/login', '/auth/abc', '/e/some_token']) {
+    const res = await app.inject({ method: 'GET', url, headers: APP_HOST });
+    expect(res.statusCode, url).toBe(200);
+    expect(res.headers['x-robots-tag'], url).toBe('noindex');
+  }
+  // The public site's pages are for search engines.
+  for (const url of ['/', '/terms', '/support']) {
+    const res = await app.inject({ method: 'GET', url, headers: APP_HOST });
+    expect(res.headers['x-robots-tag'], url).toBeUndefined();
+  }
+});
+
+it('caches the guides’ screenshots for a day, not a year: they are replaced in place', async () => {
+  const res = await app.inject({ method: 'GET', url: '/guides/quickstart-poster.png' });
+  expect(res.statusCode).toBe(200);
+  expect(res.headers['cache-control']).toBe('public, max-age=86400');
+  // Other files keep no cache.
+  const pdf = await app.inject({ method: 'GET', url: '/guides/entrisa-quickstart.pdf' });
+  expect(pdf.headers['cache-control']).toBe('public, max-age=0');
 });

@@ -48,8 +48,11 @@ export async function webRoutes(
         path.startsWith('assets/') ||
         /^brand\/fonts\/[^/]+\.woff2$/.test(path) ||
         /^site\/[^/]+-v\d+\.js$/.test(path);
+      // The guides' screenshots are replaced in place when the product
+      // changes, so they keep their names: a day's cache, never a year's.
+      const guideImage = /^guides\/[^/]+\.png$/.test(path);
       return reply.sendFile(path, {
-        maxAge: immutable ? 31_536_000_000 : 0,
+        maxAge: immutable ? 31_536_000_000 : guideImage ? 86_400_000 : 0,
         immutable,
       });
     }
@@ -64,8 +67,11 @@ export async function webRoutes(
     }
     if (!isFile('index.html')) throw notFound('The web app has not been built');
     // The app shell is never cached, so a deploy reaches every phone at once.
+    // Sign-in, sign-up and the visitor pages stay out of search results; they
+    // are not blocked in robots.txt, so crawlers can read this (decision 0043).
     return reply
       .header('cache-control', 'no-cache')
+      .header('x-robots-tag', 'noindex')
       .sendFile('index.html', { cacheControl: false });
   });
 }
