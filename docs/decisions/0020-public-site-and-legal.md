@@ -17,15 +17,15 @@
   the support email, and refund and cancellation terms, both on the front page
   and in the Terms.
 - **Legal documents are versioned files**: `legal/<terms|privacy|dpa>/<version>.md`,
-  with the versions in force in `packages/shared/src/legal.ts`. An attorney's
-  edits arrive as a new version file plus a one-line change there; old versions
+  with the versions in force in `packages/shared/src/legal.ts`. Any change
+  (the owner's, or a legal review's if one is ever done) arrives as a new version file plus a one-line change there; old versions
   stay, so what someone accepted can always be shown.
 - **Acceptance is recorded at sign-up**: the Terms and Privacy versions the form
   showed, the user and the time, in an append-only table. The form sends the
   versions it linked to; the server refuses a mismatch (the same rule as signed
   agreements' wording). The wording sits next to the "Start" button: starting is
-  agreeing, with no extra checkbox (decision 0012). If the attorney requires a
-  checkbox, it is one field.
+  agreeing, with no extra checkbox (decision 0012). If a checkbox is ever
+  wanted, it is one field.
 - `/health` answers like `/api/health` (200 with the database checked, else 503)
   at a short address for an uptime monitor.
 
@@ -33,8 +33,8 @@
 prices to drift); rendering the public pages in the React app (invisible
 without JavaScript, and they would load the app's code).
 
-**Later:** a Spanish front page; marking the documents final once the attorney
-has reviewed them (a new version, without "draft").
+**Later:** a Spanish front page; marking the documents final, an owner decision
+(a new version, without "draft").
 
 **See also:** 0030 adds one small external script to the public pages, which
 only closes the phone menu; without JavaScript they read and work as decided

@@ -48,7 +48,7 @@ held); purging open visits (someone may still be on site).
   entries (billing changes, automatic sign-outs) are kept.
 - Privacy Policy 2026-12-3 says both.
 
-**Still open:** the attorney should confirm the defaults (2 years; 30 days
+**Still open (owner decision):** confirming the defaults (2 years; 30 days
 after cancelling; 90 days for a site that never started) and the wording about
 backups expiring on a rolling schedule; Railway's backup retention decides how
 long deleted data lingers there.

@@ -45,16 +45,16 @@
   and a phone number kept for a text are new uses of personal data that the
   Privacy Policy in force (2026-12-2) does not describe. Turning on
   `LEADS_EMAIL_MODE=live`, `LEADS_PHONE_CAPTURE` or `LEADS_SMS_ENABLED` waits
-  for the attorney's new Privacy version. `docs/leads-setup.md` says so first.
+  for a new Privacy version the owner approves. `docs/leads-setup.md` says so first.
 - **Retention.** A lead's personal data (the lead and its scheduled touches)
   is deleted 365 days after sign-up (`LEADS_RETENTION_DAYS`). What stays is a
   hash of an unsubscribed address or a stopped phone number, so they are
   never contacted again, and the events record, which holds no address,
-  name or phone number. For the attorney to confirm.
+  name or phone number. The owner confirms it.
 
-**Drafts for the attorney:** the SMS consent sentence, the unsubscribe
+**Drafts for the owner to approve:** the SMS consent sentence, the unsubscribe
 footer with the postal address, the retention period, and the Privacy
-Policy's new section. Each draft is one constant, so the reviewed wording
+Policy's new section. Each draft is one constant, so the approved wording
 drops in with a one-line change.
 
 **Rejected:** putting leads in `public` with a dummy tenant (it would break

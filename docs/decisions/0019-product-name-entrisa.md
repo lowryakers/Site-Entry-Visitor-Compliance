@@ -22,7 +22,8 @@ rules, step through", "Entrisa: la entrada, en regla".
 **Open risk:** "Entrica" has a Capterra listing under visitor management
 software, one letter off in the same category. It looked dormant (no site,
 reviews or pricing found), but likelihood of confusion is a question for a
-USPTO search in classes 9 and 42, and the attorney if Entrica is registered.
+USPTO search in classes 9 and 42, and for a legal review, if one is ever done,
+if Entrica is registered.
 
 **What was renamed:** everything a person sees (the app, the browser title, the
 docs). Not renamed, on purpose: the database and role names (`site_entry`,
