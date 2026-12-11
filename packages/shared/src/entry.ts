@@ -147,14 +147,14 @@ export const SignInRequest = z.strictObject({
         .optional(),
       // Kept as typed (trimmed); it has to be a phone number (decision 0044).
       phone: optionalText(40).refine((v) => v === undefined || looksLikePhone(v), {
-        message: 'phone number is not valid',
+        error: 'phone number is not valid',
       }),
       company: optionalText(160),
     })
     // A way to reach them: an email or a phone, on every entry point, kiosk
     // included (decision 0044). Each one given is checked above.
     .refine((p) => p.email !== undefined || p.phone !== undefined, {
-      message: 'email or phone is required',
+      error: 'email or phone is required',
       path: ['email'],
     }),
   /** Who they are here to see, from the site's list. They are told by email. */
