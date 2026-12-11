@@ -201,7 +201,9 @@ describe('sending', () => {
           org_id: orgId,
           user_id: user.id,
           token_hash: randomUUID().replace(/-/g, '').padEnd(64, '0'),
-          expires_at: new Date(),
+          // Well clear of created_at (now(), microseconds): a millisecond Date
+          // can truncate below it and trip CHECK (expires_at > created_at).
+          expires_at: new Date(Date.now() + 3_600_000),
           used_at: new Date(),
         })
         .execute();
