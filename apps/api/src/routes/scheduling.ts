@@ -1,0 +1,392 @@
+// Appointment scheduling (decision 0047): the public booking page, a booking's
+// two links, the visitor flow's pre-fill, and the site's schedule.
+//
+// Every route is registered whatever the SCHEDULING_ENABLED flag says, so the
+// route invariants list each one; with the flag off, each answers 404 exactly
+// like an unknown token. A site that has not switched booking on answers 404
+// too (the resolver functions only see enabled sites).
+import {
+  BookingPage,
+  BookingPrefill,
+  BookingToken,
+  BookRequest,
+  BookResult,
+  DetailsUpdate,
+  DetailsView,
+  DoorUpdate,
+  DOCUMENT_MAX_BYTES,
+  ManageView,
+  RescheduleRequest,
+  ScheduleAction,
+  ScheduleDay,
+  ScheduleQuery,
+  ScheduleSettings,
+  ScheduleSettingsUpdate,
+  SlotDays,
+  SlotsQuery,
+} from '@app/shared';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { Database } from '../db/database.ts';
+import { withTenant } from '../db/tenant.ts';
+import { getLogo } from '../domain/logo.ts';
+import {
+  act,
+  addBillOfLading,
+  book,
+  bookingFile,
+  bookingPage,
+  cancelBooking,
+  detailsView,
+  getSettings,
+  manageView,
+  newPageLink,
+  prefill,
+  putSettings,
+  reschedule,
+  resolveBooking,
+  resolvePage,
+  scheduleDay,
+  setDoor,
+  slots,
+  slotsForBooking,
+  updateDetails,
+} from '../domain/scheduling.ts';
+import { entryOf } from '../http/entry-auth.ts';
+import { notFound } from '../http/http-error.ts';
+import { userOf } from '../http/user-auth.ts';
+
+const PageParams = z.object({ pageToken: z.string() });
+const TokenParams = z.object({ token: z.string() });
+const PrefillParams = z.object({ entryToken: z.string(), bookingToken: z.string() });
+const BookingParams = z.object({ bookingId: z.uuid() });
+const ActionParams = BookingParams.extend({ action: ScheduleAction });
+const FileParams = z.object({ fileId: z.uuid() });
+/** A bill of lading arrives as the raw body; its bytes decide what it is. */
+const UPLOAD_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/octet-stream',
+];
+const EXTENSION: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+const editors = { roles: ['owner', 'admin'] as const };
+
+export interface SchedulingOptions {
+  db: Database;
+  publicUrl: string;
+  /** SCHEDULING_ENABLED: off, every route here is a 404. */
+  enabled: boolean;
+  billingEnabled: boolean;
+  documentsMaxPerDay: number | null;
+  emailQueued: () => void;
+}
+
+export const schedulingRoutes =
+  (o: SchedulingOptions): FastifyPluginCallbackZod =>
+  (app, _options, done) => {
+    const { db, publicUrl } = o;
+    /** Off is invisible: the same 404 as a token that does not exist. */
+    const on = () => {
+      if (!o.enabled) throw notFound();
+    };
+    const page = async (token: string) => {
+      on();
+      return resolvePage(db, token, o.billingEnabled);
+    };
+    const link = async (token: string, scope: 'manage' | 'details') => {
+      on();
+      if (!BookingToken.safeParse(token).success) throw notFound();
+      const found = await resolveBooking(db, token, o.billingEnabled);
+      // A details link opens nothing of the booker's; a manage link is not a details link.
+      if (found.scope !== scope) throw notFound();
+      return found;
+    };
+    const asUser = <T>(
+      request: Parameters<typeof userOf>[0],
+      work: Parameters<typeof withTenant<T>>[2],
+    ) => {
+      on();
+      return withTenant(db, userOf(request).orgId, work);
+    };
+    const actor = (request: Parameters<typeof userOf>[0]) => {
+      const { orgId, userId } = userOf(request);
+      return { orgId, userId };
+    };
+
+    app.addContentTypeParser(
+      UPLOAD_TYPES,
+      { parseAs: 'buffer', bodyLimit: DOCUMENT_MAX_BYTES + 1 },
+      (_req, body, next) => {
+        next(null, body);
+      },
+    );
+
+    // ── The public booking page ───────────────────────────────────────────
+    app.get(
+      '/api/book/:pageToken',
+      {
+        config: { access: 'public', ...limit(120) },
+        schema: { params: PageParams, response: { 200: BookingPage } },
+      },
+      async (request) => {
+        const site = await page(request.params.pageToken);
+        return withTenant(db, site.orgId, (tx) =>
+          bookingPage(tx, site.locationId, request.params.pageToken),
+        );
+      },
+    );
+
+    app.get(
+      '/api/book/:pageToken/logo',
+      { config: { access: 'public', file: true, ...limit(120) }, schema: { params: PageParams } },
+      async (request, reply) => {
+        const site = await page(request.params.pageToken);
+        const logo = await withTenant(db, site.orgId, getLogo);
+        if (!logo) throw notFound('No logo');
+        return reply
+          .type(logo.content_type)
+          .header('cache-control', 'public, max-age=604800')
+          .send(logo.data);
+      },
+    );
+
+    app.get(
+      '/api/book/:pageToken/slots',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: PageParams, querystring: SlotsQuery, response: { 200: SlotDays } },
+      },
+      async (request) => {
+        const site = await page(request.params.pageToken);
+        return withTenant(db, site.orgId, (tx) => slots(tx, site.locationId, request.query.kind));
+      },
+    );
+
+    app.post(
+      '/api/book/:pageToken/bookings',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { params: PageParams, body: BookRequest, response: { 200: BookResult } },
+      },
+      async (request) => {
+        const site = await page(request.params.pageToken);
+        const result = await withTenant(db, site.orgId, (tx) =>
+          book(tx, site, request.body, publicUrl),
+        );
+        o.emailQueued();
+        return result;
+      },
+    );
+
+    // ── The booker's link: change the time, cancel ────────────────────────
+    app.get(
+      '/api/bookings/manage/:token',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: ManageView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'manage');
+        return withTenant(db, found.orgId, (tx) => manageView(tx, found.bookingId));
+      },
+    );
+
+    app.get(
+      '/api/bookings/manage/:token/slots',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: SlotDays } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'manage');
+        return withTenant(db, found.orgId, (tx) => slotsForBooking(tx, found.bookingId));
+      },
+    );
+
+    app.post(
+      '/api/bookings/manage/:token/reschedule',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { params: TokenParams, body: RescheduleRequest, response: { 200: ManageView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'manage');
+        const view = await withTenant(db, found.orgId, (tx) =>
+          reschedule(tx, found.bookingId, request.body.startsAt, request.params.token, publicUrl),
+        );
+        o.emailQueued();
+        return view;
+      },
+    );
+
+    app.post(
+      '/api/bookings/manage/:token/cancel',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { params: TokenParams, response: { 200: ManageView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'manage');
+        const view = await withTenant(db, found.orgId, async (tx) => {
+          await cancelBooking(tx, found.bookingId, { type: 'booker' });
+          return manageView(tx, found.bookingId);
+        });
+        o.emailQueued();
+        return view;
+      },
+    );
+
+    // ── The forwardable link: driver and bill of lading ───────────────────
+    app.get(
+      '/api/bookings/details/:token',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: DetailsView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'details');
+        return withTenant(db, found.orgId, (tx) =>
+          detailsView(tx, found.bookingId, request.params.token, publicUrl),
+        );
+      },
+    );
+
+    app.put(
+      '/api/bookings/details/:token',
+      {
+        config: { access: 'public', ...limit(20) },
+        schema: { params: TokenParams, body: DetailsUpdate, response: { 200: DetailsView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'details');
+        return withTenant(db, found.orgId, async (tx) => {
+          await updateDetails(tx, found.bookingId, request.body);
+          return detailsView(tx, found.bookingId, request.params.token, publicUrl);
+        });
+      },
+    );
+
+    app.post(
+      '/api/bookings/details/:token/bol',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { params: TokenParams, response: { 200: DetailsView } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'details');
+        const file = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+        return withTenant(db, found.orgId, async (tx) => {
+          await addBillOfLading(tx, found.bookingId, file, o.documentsMaxPerDay);
+          return detailsView(tx, found.bookingId, request.params.token, publicUrl);
+        });
+      },
+    );
+
+    // ── The visitor flow's pre-fill from a details link ───────────────────
+    app.get(
+      '/api/entry/:entryToken/bookings/:bookingToken',
+      {
+        config: { access: 'entry', ...limit(60) },
+        schema: { params: PrefillParams, response: { 200: BookingPrefill } },
+      },
+      async (request) => {
+        on();
+        if (!BookingToken.safeParse(request.params.bookingToken).success) throw notFound();
+        return prefill(db, entryOf(request), request.params.bookingToken);
+      },
+    );
+
+    // ── The site's schedule: any role, since the dock runs it ─────────────
+    app.get(
+      '/api/staff/schedule',
+      {
+        config: { access: 'user' },
+        schema: { querystring: ScheduleQuery, response: { 200: ScheduleDay } },
+      },
+      async (request) => asUser(request, (tx) => scheduleDay(tx, request.query.date)),
+    );
+
+    app.get(
+      '/api/staff/schedule/settings',
+      { config: { access: 'user', ...editors }, schema: { response: { 200: ScheduleSettings } } },
+      async (request) => asUser(request, (tx) => getSettings(tx, actor(request).orgId, publicUrl)),
+    );
+
+    app.put(
+      '/api/staff/schedule/settings',
+      {
+        config: { access: 'user', ...editors },
+        schema: { body: ScheduleSettingsUpdate, response: { 200: ScheduleSettings } },
+      },
+      async (request) =>
+        asUser(request, (tx) => putSettings(tx, actor(request), request.body, publicUrl)),
+    );
+
+    app.post(
+      '/api/staff/schedule/settings/new-link',
+      { config: { access: 'user', ...editors }, schema: { response: { 200: ScheduleSettings } } },
+      async (request) => asUser(request, (tx) => newPageLink(tx, actor(request), publicUrl)),
+    );
+
+    app.post(
+      '/api/staff/schedule/:bookingId/:action',
+      {
+        config: { access: 'user' },
+        schema: { params: ActionParams, response: { 200: z.object({ ok: z.literal(true) }) } },
+      },
+      async (request) => {
+        await asUser(request, (tx) =>
+          act(tx, actor(request), request.params.bookingId, request.params.action),
+        );
+        o.emailQueued();
+        return { ok: true as const };
+      },
+    );
+
+    app.put(
+      '/api/staff/schedule/:bookingId/door',
+      {
+        config: { access: 'user' },
+        schema: {
+          params: BookingParams,
+          body: DoorUpdate,
+          response: { 200: z.object({ ok: z.literal(true) }) },
+        },
+      },
+      async (request) => {
+        await asUser(request, (tx) =>
+          setDoor(tx, actor(request), request.params.bookingId, request.body.door),
+        );
+        return { ok: true as const };
+      },
+    );
+
+    // A carrier's uploaded file, opened by staff: as the documents route, never scripted.
+    app.get(
+      '/api/staff/booking-files/:fileId',
+      { config: { access: 'user', file: true }, schema: { params: FileParams } },
+      async (request, reply) => {
+        const file = await asUser(request, (tx) => bookingFile(tx, request.params.fileId));
+        return reply
+          .type(file.content_type)
+          .header(
+            'content-disposition',
+            `inline; filename="bill-of-lading.${EXTENSION[file.content_type] ?? 'bin'}"`,
+          )
+          .header('content-security-policy', "sandbox; default-src 'none'; img-src 'self'")
+          .header('x-content-type-options', 'nosniff')
+          .header('cache-control', 'private, no-store')
+          .send(file.data);
+      },
+    );
+
+    done();
+  };

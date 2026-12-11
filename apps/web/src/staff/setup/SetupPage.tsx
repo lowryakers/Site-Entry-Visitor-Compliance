@@ -12,6 +12,7 @@ import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
+import { SchedulingSection } from './SchedulingSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -33,9 +34,11 @@ export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message 
 export function SetupPage({
   organizationName,
   myRole,
+  scheduling = false,
 }: {
   organizationName: string;
   myRole: Role;
+  scheduling?: boolean;
 }) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
@@ -199,6 +202,11 @@ export function SetupPage({
             <HostsSection content={content} onSaved={setContent} />
           </div>
 
+          {scheduling && (
+            <div id="scheduling" className={CARD}>
+              <SchedulingSection />
+            </div>
+          )}
           <div id="records" className={CARD}>
             <RetentionSettings content={content} onSaved={setContent} />
           </div>

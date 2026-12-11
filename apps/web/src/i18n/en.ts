@@ -98,6 +98,16 @@ export const en = {
   'pass.keep': 'Keep this page, or scan the QR code again, to sign out when you leave.',
   'pass.invalid': 'This pass isn’t valid.',
   'notFound.title': 'Page not found',
+  // Names in sign-up, invites and bookings (#53, decision 0047).
+  'names.noLinks': "Names can't contain web addresses.",
+  // A booking a visitor checks in for (decision 0047).
+  'entry.booking': 'Booking {code} · {time} {kind}',
+  'entry.bookingCode': 'Booking code (if you have one)',
+  'entry.bookingKind.delivery': 'Delivery',
+  'entry.bookingKind.pickup': 'Pickup',
+  'entry.bookingKind.visit': 'Visit',
+  'pass.booked': 'Booked {time} · {code}',
+  'pass.bookedAt': 'Booked {time}',
 } as const;
 
 export type MessageKey = keyof typeof en;

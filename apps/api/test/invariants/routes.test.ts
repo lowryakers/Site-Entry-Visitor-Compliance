@@ -45,6 +45,22 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/auth/login',
     'POST /api/billing/webhook',
     'POST /api/signup',
+    // Appointment scheduling (decision 0047): 404 unless SCHEDULING_ENABLED and the site has it on.
+    // The site's booking page, its logo, its open times, and making a booking.
+    'GET /api/book/:pageToken',
+    'GET /api/book/:pageToken/logo',
+    'GET /api/book/:pageToken/slots',
+    'POST /api/book/:pageToken/bookings',
+    // The booker's link: see the booking, move it, cancel it.
+    'GET /api/bookings/manage/:token',
+    // Open times to move it to: its own kind, its own slot not counted.
+    'GET /api/bookings/manage/:token/slots',
+    'POST /api/bookings/manage/:token/reschedule',
+    'POST /api/bookings/manage/:token/cancel',
+    // The forwardable link: driver details and the bill of lading; no booker power.
+    'GET /api/bookings/details/:token',
+    'PUT /api/bookings/details/:token',
+    'POST /api/bookings/details/:token/bol',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -53,6 +69,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     'POST /api/entry/:entryToken/visits',
+    // A details link's booking, to pre-fill the check-in at this site today (decision 0047).
+    'GET /api/entry/:entryToken/bookings/:bookingToken',
     // A returning phone asking what it need not sign again (decision 0035).
     'POST /api/entry/:entryToken/returning',
   ],

@@ -6,7 +6,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { COMPANY } from '@app/shared/legal';
 import { Notice } from '../ui/ui.tsx';
 import { Badge, PageTitle } from './parts.tsx';
-import { QrCode } from './QrCode.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
 
 const CARD =
   'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';

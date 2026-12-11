@@ -79,6 +79,77 @@ const PLAN_NAME = {
 
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
 
+// ── Bookings (decision 0047) ────────────────────────────────────────────────
+const BookingEmailData = z.object({
+  change: z.enum(['confirmed', 'updated', 'approved', 'requested', 'canceled']),
+  kind: z.enum(['delivery', 'pickup', 'visit']),
+  /** The slot in the site's time zone, with the zone's short name. */
+  when: z.string(),
+  organizationName: z.string(),
+  locationName: z.string(),
+  address: z.string().nullable(),
+  instructions: z.string().nullable(),
+  code: z.string(),
+  reference: z.string().nullable(),
+  /** Only in the first email: the tokens are stored as hashes, never kept to send again. */
+  detailsLink: z.url().nullable(),
+  manageLink: z.url().nullable(),
+  canceledBy: z.enum(['booker', 'staff']).nullable(),
+});
+type BookingEmailData = z.infer<typeof BookingEmailData>;
+const BookingStaffData = z.object({
+  name: z.string(),
+  kind: z.enum(['delivery', 'pickup', 'visit']),
+  when: z.string(),
+  company: z.string(),
+  locationName: z.string(),
+  link: z.url(),
+});
+const KIND_LABEL = {
+  delivery: { en: 'Delivery', es: 'Entrega' },
+  pickup: { en: 'Pickup', es: 'Recogida' },
+  visit: { en: 'Visit', es: 'Visita' },
+} as const;
+const site = (d: BookingEmailData) => `${d.organizationName}, ${d.locationName}`;
+
+/** The confirmation's body: what, when, where, the code, then the links. */
+function bookingBody(d: BookingEmailData, language: Language, opening: string): string {
+  const es = language === 'es';
+  const lines = [opening, `${es ? 'Código de confirmación' : 'Confirmation code'}:\n\n${d.code}`];
+  const facts = [
+    d.reference ? `${es ? 'Referencia' : 'Reference'}: ${d.reference}` : null,
+    d.address ? `${es ? 'Dirección' : 'Address'}: ${d.address}` : null,
+    d.instructions ? `${es ? 'Indicaciones' : 'Instructions'}: ${d.instructions}` : null,
+  ].filter((x) => x !== null);
+  if (facts.length) lines.push(facts.join('\n'));
+  if (d.detailsLink)
+    lines.push(
+      es
+        ? `Agregar conductor y conocimiento de embarque: ${d.detailsLink}\n(puede reenviar este enlace a su transportista o agente)`
+        : `Add driver and BOL: ${d.detailsLink}\n(you can forward this to your carrier or broker)`,
+    );
+  if (d.manageLink)
+    lines.push(
+      es ? `Cambiar o cancelar: ${d.manageLink}` : `Reschedule or cancel: ${d.manageLink}`,
+    );
+  if (d.detailsLink)
+    lines.push(
+      es ? `Código QR para registrarse: ${d.detailsLink}` : `Check-in QR: ${d.detailsLink}`,
+    );
+  if (!d.detailsLink && !d.manageLink)
+    lines.push(
+      es
+        ? 'Los enlaces de su primer correo siguen funcionando.'
+        : 'The links in your first email still work.',
+    );
+  lines.push(
+    es
+      ? 'No necesita hacer nada más. Si no agrega los datos del conductor, el conductor se registra en el andén como siempre y da el nombre de la empresa o el código.'
+      : 'Nothing else is needed. If no driver details are added, the driver checks in at the dock as usual and gives the company name or the code.',
+  );
+  return lines.join('\n\n');
+}
+
 export const TEMPLATES = {
   login_link: {
     data: LinkData,
@@ -170,6 +241,94 @@ export const TEMPLATES = {
             text: `Hi ${d.hostName},\n\n${who(d)} came to see you at ${d.locationName}, but the site's sign-in did not let them in (${d.at}). They may be waiting at the entrance.`,
           },
   },
+  booking_confirmed: {
+    data: BookingEmailData,
+    render: (d: BookingEmailData, language: Language): RenderedEmail => {
+      const kind = KIND_LABEL[d.kind][language];
+      if (language === 'es') {
+        const head = { confirmed: 'Reservado', updated: 'Actualizado', approved: 'Confirmado' }[
+          d.change as 'confirmed' | 'updated' | 'approved'
+        ];
+        return {
+          subject: `${head}: ${kind} en ${d.locationName}, ${d.when} (${d.code})`,
+          text: bookingBody(
+            d,
+            'es',
+            d.change === 'updated'
+              ? `Su ${kind.toLowerCase()} en ${site(d)} cambió a ${d.when}.`
+              : `Su ${kind.toLowerCase()} en ${site(d)} está reservada para ${d.when}.`,
+          ),
+        };
+      }
+      const head = { confirmed: 'Booked', updated: 'Updated', approved: 'Confirmed' }[
+        d.change as 'confirmed' | 'updated' | 'approved'
+      ];
+      return {
+        subject: `${head}: ${kind} at ${d.locationName}, ${d.when} (${d.code})`,
+        text: bookingBody(
+          d,
+          'en',
+          d.change === 'updated'
+            ? `Your ${kind.toLowerCase()} at ${site(d)} moved to ${d.when}.`
+            : `Your ${kind.toLowerCase()} at ${site(d)} is booked for ${d.when}.`,
+        ),
+      };
+    },
+  },
+  booking_requested: {
+    data: BookingEmailData,
+    render: (d: BookingEmailData, language: Language): RenderedEmail => {
+      const kind = KIND_LABEL[d.kind][language];
+      return language === 'es'
+        ? {
+            subject: `Solicitud enviada: ${kind} en ${d.locationName}, ${d.when} (${d.code})`,
+            text: bookingBody(
+              d,
+              'es',
+              `Su solicitud de ${kind.toLowerCase()} en ${site(d)} para ${d.when} fue enviada. El sitio la confirmará por correo.`,
+            ),
+          }
+        : {
+            subject: `Request sent: ${kind} at ${d.locationName}, ${d.when} (${d.code})`,
+            text: bookingBody(
+              d,
+              'en',
+              `Your ${kind.toLowerCase()} request at ${site(d)} for ${d.when} was sent. The site will confirm it by email.`,
+            ),
+          };
+    },
+  },
+  booking_canceled: {
+    data: BookingEmailData,
+    render: (d: BookingEmailData, language: Language): RenderedEmail => {
+      const kind = KIND_LABEL[d.kind][language];
+      const bySite = d.canceledBy === 'staff';
+      return language === 'es'
+        ? {
+            subject: `Cancelado: ${kind} en ${d.locationName}, ${d.when} (${d.code})`,
+            text: `Su ${kind.toLowerCase()} en ${site(d)} para ${d.when} fue cancelada${bySite ? ' por el sitio' : ''}.\n\nCódigo: ${d.code}\n\nSi aún necesita venir, reserve otra hora en la página de reservas del sitio.`,
+          }
+        : {
+            subject: `Canceled: ${kind} at ${d.locationName}, ${d.when} (${d.code})`,
+            text: `Your ${kind.toLowerCase()} at ${site(d)} for ${d.when} was canceled${bySite ? ' by the site' : ''}.\n\nCode: ${d.code}\n\nIf you still need to come, book another time on the site's booking page.`,
+          };
+    },
+  },
+  booking_request_staff: {
+    data: BookingStaffData,
+    render: (d: z.infer<typeof BookingStaffData>, language: Language): RenderedEmail => {
+      const kind = KIND_LABEL[d.kind][language];
+      return language === 'es'
+        ? {
+            subject: `Nueva solicitud de reserva: ${kind}, ${d.company}, ${d.when}`,
+            text: `Hola ${d.name}:\n\n${d.company} pidió una ${kind.toLowerCase()} en ${d.locationName} para ${d.when}. Apruébela o recházela en el horario:\n\n${d.link}`,
+          }
+        : {
+            subject: `New booking request: ${kind}, ${d.company}, ${d.when}`,
+            text: `Hi ${d.name},\n\n${d.company} asked to book a ${kind.toLowerCase()} at ${d.locationName} for ${d.when}. Approve or decline it on the schedule:\n\n${d.link}`,
+          };
+    },
+  },
   // To the company's own inbox: why an owner is cancelling, so it can be answered (decision 0038).
   cancel_feedback: {
     data: CancelFeedbackData,
@@ -205,6 +364,14 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>
     TEMPLATES.cancel_feedback.render(TEMPLATES.cancel_feedback.data.parse(d), l),
+  booking_confirmed: (d, l) =>
+    TEMPLATES.booking_confirmed.render(TEMPLATES.booking_confirmed.data.parse(d), l),
+  booking_requested: (d, l) =>
+    TEMPLATES.booking_requested.render(TEMPLATES.booking_requested.data.parse(d), l),
+  booking_canceled: (d, l) =>
+    TEMPLATES.booking_canceled.render(TEMPLATES.booking_canceled.data.parse(d), l),
+  booking_request_staff: (d, l) =>
+    TEMPLATES.booking_request_staff.render(TEMPLATES.booking_request_staff.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

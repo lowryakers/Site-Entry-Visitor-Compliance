@@ -13,6 +13,7 @@ import type { TemplateName } from '../email/templates.ts';
 import { createCustomer, isTimeZone } from './setup.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { badRequest } from '../http/http-error.ts';
+import { orgTakesBookings } from './scheduling.ts';
 
 export const LOGIN_LINK_MINUTES = 15;
 export const SESSION_DAYS = 30;
@@ -23,6 +24,8 @@ export interface AccountsContext {
   publicUrl: string;
   /** Called after a transaction that queued email has committed. */
   emailQueued: () => void;
+  /** The server offers scheduling (decision 0047): the session says so. */
+  schedulingEnabled?: boolean;
 }
 
 /** How long an invitation's link works: long enough to be opened the next working day. */
@@ -232,6 +235,7 @@ const linkInvalid = () =>
 export async function useLoginLink(
   db: Database,
   token: string,
+  schedulingAvailable = false,
 ): Promise<{ sessionToken: string; info: SessionInfo }> {
   const { rows } = await sql<{ org_id: string; user_id: string }>`
     SELECT * FROM app.resolve_login_token(${hashToken(token)})`.execute(db);
@@ -269,11 +273,15 @@ export async function useLoginLink(
         subject_id: session.id,
       })
       .execute();
-    return { sessionToken, info: await sessionInfo(tx, used.user_id) };
+    return { sessionToken, info: await sessionInfo(tx, used.user_id, schedulingAvailable) };
   });
 }
 
-export async function sessionInfo(tx: TenantTx, userId: string): Promise<SessionInfo> {
+export async function sessionInfo(
+  tx: TenantTx,
+  userId: string,
+  schedulingAvailable = false,
+): Promise<SessionInfo> {
   const row = await tx
     .selectFrom('users as u')
     .innerJoin('organizations as o', 'o.id', 'u.org_id')
@@ -283,6 +291,10 @@ export async function sessionInfo(tx: TenantTx, userId: string): Promise<Session
   return {
     user: { name: row.name, email: row.email, role: row.role as SessionInfo['user']['role'] },
     organization: { name: row.org_name },
+    scheduling: {
+      available: schedulingAvailable,
+      enabled: schedulingAvailable && (await orgTakesBookings(tx)),
+    },
   };
 }
 

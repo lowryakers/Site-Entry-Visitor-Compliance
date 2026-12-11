@@ -129,7 +129,11 @@ export const authRoutes =
         schema: { body: ConsumeLinkRequest, response: { 200: SessionInfo } },
       },
       async (request, reply) => {
-        const { sessionToken, info } = await useLoginLink(ctx.db, request.body.token);
+        const { sessionToken, info } = await useLoginLink(
+          ctx.db,
+          request.body.token,
+          ctx.schedulingEnabled === true,
+        );
         reply.setCookie(SESSION_COOKIE, sessionToken, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
         return info;
       },
@@ -140,7 +144,9 @@ export const authRoutes =
       { config: { access: 'user' }, schema: { response: { 200: SessionInfo } } },
       async (request) => {
         const user = userOf(request);
-        return withTenant(ctx.db, user.orgId, (tx) => sessionInfo(tx, user.userId));
+        return withTenant(ctx.db, user.orgId, (tx) =>
+          sessionInfo(tx, user.userId, ctx.schedulingEnabled === true),
+        );
       },
     );
 

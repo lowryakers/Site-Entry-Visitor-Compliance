@@ -8,7 +8,7 @@ import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
-import { coveredNotes, passStore } from './pass-store.ts';
+import { bookedNote, coveredNotes, passStore } from './pass-store.ts';
 
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -29,6 +29,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [pass, setPass] = useState<VisitPass | null>(null);
   // Agreements this visit was covered for, said here when nothing was left to sign.
   const [notes] = useState(() => coveredNotes.get(passToken));
+  // The booking this visit came from, if any (decision 0047).
+  const [booked] = useState(() => bookedNote.get(passToken));
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -46,6 +48,11 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const time = (iso: string | Date, withSeconds = false) =>
     new Intl.DateTimeFormat(language, { timeStyle: withSeconds ? 'medium' : 'short' }).format(
       new Date(iso),
+    );
+  // The booking's time as the site keeps it, whatever zone the phone is in.
+  const siteTime = (b: { startsAt: string; timezone: string }) =>
+    new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: b.timezone }).format(
+      new Date(b.startsAt),
     );
   const date = (iso: string) =>
     new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
@@ -98,6 +105,13 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       }
     >
       {!signedOut && <AlreadySignedNotes notes={notes} />}
+      {booked && (
+        <p className="text-ink-muted">
+          {booked.code
+            ? t('pass.booked', { time: siteTime(booked), code: booked.code })
+            : t('pass.bookedAt', { time: siteTime(booked) })}
+        </p>
+      )}
       <section
         aria-label={t('pass.title')}
         className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}

@@ -233,7 +233,7 @@ export function TextField({
   autoComplete?: string;
   maxLength?: number;
   inputMode?: 'text' | 'email' | 'tel' | 'numeric';
-  autoCapitalize?: 'none' | 'sentences' | 'words';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   spellCheck?: boolean;
   enterKeyHint?: 'next' | 'done' | 'go';
   /** Marked invalid with no message of its own: a group's error says why. */
