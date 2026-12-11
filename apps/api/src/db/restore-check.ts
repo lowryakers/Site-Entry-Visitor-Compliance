@@ -13,7 +13,7 @@ export interface RestoreCheckLine {
 export interface RestoreCheckResult {
   lines: RestoreCheckLine[];
   ok: boolean;
-  /** Row count per table, keyed as printed ("visits", "growth.leads"). Empty when refused. */
+  /** Row count per table, keyed as printed (a public table by its name, others schema-first). Empty when refused. */
   counts: Record<string, number>;
   /** The newest-activity values, keyed by label ("latest visit"), as printed. */
   latest: Record<string, string>;
