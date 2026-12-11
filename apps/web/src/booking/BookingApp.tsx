@@ -12,7 +12,8 @@ import type {
 } from '@app/shared';
 import { hasWebAddress, looksLikeEmail, looksLikePhone } from '@app/shared/rules';
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { schedulingApi } from '../scheduling-api.ts';
 import { useBookingI18n, type BookingTranslate } from '../i18n/booking.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
 import { QrCode } from '../ui/QrCode.tsx';
@@ -264,7 +265,7 @@ export function BookPage({ pageToken }: { pageToken: string }) {
   useFocusHeading(step);
 
   useEffect(() => {
-    api.bookingPage(pageToken).then(
+    schedulingApi.bookingPage(pageToken).then(
       (p) => {
         setPage(p);
         const [only] = p.kinds;
@@ -282,7 +283,7 @@ export function BookPage({ pageToken }: { pageToken: string }) {
   // Times reload on entering the step, or choosing another kind.
   useEffect(() => {
     if (step !== 'time' || !kind) return;
-    api.bookingSlots(pageToken, kind).then(setSlots, () => {
+    schedulingApi.bookingSlots(pageToken, kind).then(setSlots, () => {
       setNotice(t('booking.failed'));
     });
   }, [step, kind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -338,7 +339,7 @@ export function BookPage({ pageToken }: { pageToken: string }) {
     if (bad || !kind || !startsAt) return;
     setBusy(true);
     try {
-      const done = await api.book(pageToken, {
+      const done = await schedulingApi.book(pageToken, {
         kind,
         startsAt,
         name: form.name.trim(),
@@ -559,7 +560,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
 
   useEffect(() => {
     if (!token) return;
-    api.manageBooking(token).then(setView, () => {
+    schedulingApi.manageBooking(token).then(setView, () => {
       setView('gone');
     });
   }, [token]);
@@ -578,7 +579,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'slot_taken') {
         setNotice(t('booking.time.taken'));
-        setSlots(await api.manageSlots(token));
+        setSlots(await schedulingApi.manageSlots(token));
       } else if (err instanceof ApiError && err.status === 404) setView('gone');
       else setNotice(t('booking.failed'));
     } finally {
@@ -606,7 +607,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
             onClick={() => {
               setMode('change');
               setSlots(null);
-              void api.manageSlots(token).then(setSlots);
+              void schedulingApi.manageSlots(token).then(setSlots);
             }}
           >
             {t('booking.manage.change')}
@@ -632,7 +633,10 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
             <Button
               disabled={busy}
               onClick={() => {
-                void run(() => api.rescheduleBooking(token, startsAt), t('booking.manage.changed'));
+                void run(
+                  () => schedulingApi.rescheduleBooking(token, startsAt),
+                  t('booking.manage.changed'),
+                );
               }}
             >
               {t('booking.manage.confirmChange', {
@@ -663,7 +667,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
             variant="danger"
             disabled={busy}
             onClick={() => {
-              void run(() => api.cancelBooking(token), t('booking.manage.canceled'));
+              void run(() => schedulingApi.cancelBooking(token), t('booking.manage.canceled'));
             }}
           >
             {t('booking.manage.cancelYes')}
@@ -697,7 +701,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
 
   useEffect(() => {
     if (!token) return;
-    api.bookingDetails(token).then(
+    schedulingApi.bookingDetails(token).then(
       (v) => {
         setView(v);
         setForm({
@@ -737,7 +741,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
     setBusy(true);
     try {
       setView(
-        await api.saveBookingDetails(token, {
+        await schedulingApi.saveBookingDetails(token, {
           driverName: form.driverName,
           driverPhone: form.driverPhone,
           trailer: form.trailer,
@@ -763,7 +767,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
       return;
     }
     try {
-      setView(await api.uploadBillOfLading(token, prepared.blob));
+      setView(await schedulingApi.uploadBillOfLading(token, prepared.blob));
       setNotice(t('booking.details.saved'));
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setView('gone');

@@ -3,7 +3,7 @@
 import type { ScheduleAction, ScheduleDay, StaffBooking } from '@app/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { schedulingApi } from '../scheduling-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { Badge, Card, PageTitle } from './parts.tsx';
@@ -36,7 +36,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api.schedule(date).then(
+    schedulingApi.schedule(date).then(
       (d) => {
         setDay(d);
         setFailed(false);
@@ -57,7 +57,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
   const act = async (id: string, action: ScheduleAction) => {
     setConfirming(null);
     try {
-      await api.scheduleAction(id, action);
+      await schedulingApi.scheduleAction(id, action);
       load();
     } catch {
       setFailed(true);
@@ -65,7 +65,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
   };
   const door = async (id: string, value: string) => {
     try {
-      await api.setBookingDoor(id, value ? Number(value) : null);
+      await schedulingApi.setBookingDoor(id, value ? Number(value) : null);
       load();
     } catch {
       setFailed(true);

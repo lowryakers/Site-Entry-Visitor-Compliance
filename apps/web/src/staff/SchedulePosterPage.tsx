@@ -3,6 +3,7 @@
 import type { Branding, ScheduleSettings } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import { schedulingApi } from '../scheduling-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button } from '../ui/ui.tsx';
@@ -12,7 +13,7 @@ export function SchedulePosterPage({ organizationName }: { organizationName: str
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   const [branding, setBranding] = useState<Branding | null>(null);
   useEffect(() => {
-    void api.scheduleSettings().then(setSettings);
+    void schedulingApi.scheduleSettings().then(setSettings);
     api.branding().then(setBranding, () => {
       setBranding({ logoUrl: null, brandColor: null, welcome: null });
     });

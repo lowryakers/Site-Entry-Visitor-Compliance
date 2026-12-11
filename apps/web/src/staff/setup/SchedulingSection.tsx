@@ -3,7 +3,7 @@
 import type { ScheduleSettings, ScheduleSettingsUpdate, WeekHours } from '@app/shared';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { Link } from 'wouter';
-import { api } from '../../api.ts';
+import { schedulingApi } from '../../scheduling-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 
@@ -38,7 +38,7 @@ export function SchedulingSection() {
     });
   };
   useEffect(() => {
-    api.scheduleSettings().then(take, () => {
+    schedulingApi.scheduleSettings().then(take, () => {
       setFailed(true);
     });
   }, []);
@@ -60,7 +60,7 @@ export function SchedulingSection() {
     setMessage(null);
     setFailed(false);
     try {
-      take(await api.saveScheduleSettings(form));
+      take(await schedulingApi.saveScheduleSettings(form));
       setMessage(t('setup.saved'));
     } catch {
       setFailed(true);
@@ -289,7 +289,7 @@ export function SchedulingSection() {
                 type="button"
                 onClick={() => {
                   setConfirmLink(false);
-                  void api.newBookingLink().then(take);
+                  void schedulingApi.newBookingLink().then(take);
                 }}
                 className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 font-semibold text-white"
               >
