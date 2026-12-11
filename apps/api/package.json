@@ -15,7 +15,8 @@
     "db:types": "node --env-file-if-exists=../../.env scripts/db-types.ts",
     "leads:preview": "node --env-file-if-exists=../../.env scripts/leads-preview.ts",
     "leads:report": "node --env-file-if-exists=../../.env scripts/leads-report.ts",
-    "restore:check": "node --env-file-if-exists=../../.env scripts/restore-check.ts"
+    "restore:check": "node --env-file-if-exists=../../.env scripts/restore-check.ts",
+    "restore:job": "node --env-file-if-exists=../../.env scripts/restore-job.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
