@@ -1,7 +1,30 @@
-import type { FastifyError, FastifyInstance } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import Stripe from 'stripe';
 import type { ErrorResponse } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import { HttpError } from './http-error.ts';
+
+/**
+ * Whether an error came from Stripe's SDK. Its own status (402, 403, …) and
+ * message are for the server's log, never the browser: a 401/403 reads as
+ * signed out, and the text can carry a masked key.
+ */
+export function isStripeError(error: unknown): error is Stripe.errors.StripeError {
+  if (error instanceof Stripe.errors.StripeError) return true;
+  const type = (error as { type?: unknown } | null)?.type;
+  return typeof type === 'string' && type.startsWith('Stripe');
+}
+
+/** What the browser is told when Stripe refuses or fails, in its language. */
+export const BILLING_UNAVAILABLE = {
+  en: `We couldn't update your plan right now. Please try again, or write to ${COMPANY.email}.`,
+  es: `No pudimos actualizar su plan en este momento. Inténtelo de nuevo o escriba a ${COMPANY.email}.`,
+} as const;
+
+/** Spanish when the browser's first language is Spanish, otherwise English. */
+const languageOf = (request: FastifyRequest): 'en' | 'es' =>
+  /^\s*es\b/i.test(request.headers['accept-language'] ?? '') ? 'es' : 'en';
 
 /** Every failure leaves the API in the one shape defined in @app/shared. */
 export function registerErrorHandling(app: FastifyInstance): void {
@@ -13,6 +36,26 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (error instanceof HttpError) {
       const body: ErrorResponse = { error: { code: error.code, message: error.message } };
       return reply.code(error.statusCode).send(body);
+    }
+    // Before any status-based branch: a Stripe error carries Stripe's own
+    // status, which must not reach the browser, and nor must its text.
+    if (isStripeError(error)) {
+      request.log.error(
+        {
+          stripe: {
+            type: error.type,
+            code: error.code,
+            requestId: error.requestId,
+            statusCode: error.statusCode,
+            message: error.message,
+          },
+        },
+        'Stripe request failed',
+      );
+      const body: ErrorResponse = {
+        error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE[languageOf(request)] },
+      };
+      return reply.code(502).send(body);
     }
     if (error.statusCode === 429) {
       const body: ErrorResponse = {
@@ -26,7 +69,15 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
     // Fastify's own refusals of a malformed request (too large, wrong content
     // type, unparseable body) are the caller's mistake, not a server failure.
-    if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
+    // Only Fastify's own (FST_ codes): any other error with a 4xx status falls
+    // through to the generic answer, so its message never reaches the browser.
+    if (
+      error.statusCode &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500 &&
+      typeof error.code === 'string' &&
+      error.code.startsWith('FST_')
+    ) {
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
       return reply.code(error.statusCode).send(body);
     }

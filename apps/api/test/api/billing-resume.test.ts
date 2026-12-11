@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { RedirectTo } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
+import Stripe from 'stripe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
@@ -170,6 +171,30 @@ describe('POST /api/billing/resume', () => {
       billing.resumeResult = true;
     }
     expect(await audits(orgId)).toHaveLength(1);
+  });
+
+  it('when Stripe refuses (a key without permission), answers 502 with no Stripe text, and records nothing', async () => {
+    const { site, orgId } = await subscribed(app, { ending: true });
+    const original = billing.resumeSubscription.bind(billing);
+    billing.resumeSubscription = () =>
+      Promise.reject(
+        new Stripe.errors.StripePermissionError({
+          message:
+            "Permission denied. The provided key 'rk_live_*****cQ7Z' does not have the required permissions.",
+          statusCode: 403,
+        }),
+      );
+    try {
+      const res = await post(app, '/api/billing/resume', site.cookie);
+      // Not 403: the app would read that as signed out.
+      expect(res.statusCode).toBe(502);
+      expect(res.json()).toMatchObject({ error: { code: 'billing_unavailable' } });
+      for (const leak of ['rk_', 'Permission denied', 'Stripe'])
+        expect(res.body).not.toContain(leak);
+    } finally {
+      billing.resumeSubscription = original;
+    }
+    expect(await audits(orgId)).toEqual([]);
   });
 
   it('is the owner’s alone', async () => {

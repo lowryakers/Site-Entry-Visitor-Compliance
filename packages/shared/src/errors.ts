@@ -14,6 +14,8 @@ export const ErrorCode = z.enum([
   // The site's subscription does not allow sign-in right now.
   'site_inactive',
   'rate_limited',
+  // The payment provider refused or failed; the details stay in the server's log.
+  'billing_unavailable',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
