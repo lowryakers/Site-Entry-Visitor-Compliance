@@ -21,6 +21,9 @@ const REVIEWED = [
   'app.growth_lead_signals(p_orgs uuid[])',
   'app.purge_expired_records()',
   'app.queue_document_reminders(p_days integer)',
+  // A booking page and a booking link, opened before the org is known (decision 0047).
+  'app.resolve_booking_page(p_token_hash text)',
+  'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',

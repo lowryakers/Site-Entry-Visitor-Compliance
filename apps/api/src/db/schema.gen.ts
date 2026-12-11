@@ -65,6 +65,61 @@ export interface BillingEvents {
   type: string;
 }
 
+export interface BookingFiles {
+  booking_id: string;
+  content_type: string;
+  data: Buffer;
+  id: Generated<string>;
+  org_id: string;
+  sha256: string;
+  uploaded_at: Generated<Timestamp>;
+}
+
+export interface Bookings {
+  arrived_at: Timestamp | null;
+  booker_company: string;
+  booker_email: string;
+  booker_name: string;
+  canceled_at: Timestamp | null;
+  canceled_by: string | null;
+  confirmation_code: string;
+  created_at: Generated<Timestamp>;
+  details_token_hash: string;
+  details_updated_at: Timestamp | null;
+  door: number | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  ends_at: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  language: string;
+  location_id: string;
+  manage_token_hash: string;
+  org_id: string;
+  reference: string | null;
+  starts_at: Timestamp;
+  status: string;
+  trailer: string | null;
+  visit_id: string | null;
+}
+
+export interface BookingSettings {
+  address: string | null;
+  doors: Generated<number>;
+  enabled: Generated<boolean>;
+  hours: Generated<Json>;
+  id: Generated<string>;
+  instructions: Json | null;
+  location_id: string;
+  min_notice_minutes: Generated<number>;
+  minutes: Generated<Json>;
+  org_id: string;
+  page_token: string;
+  page_token_hash: string;
+  require_approval: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface DocumentNotices {
   document_id: string;
   notice: string;
@@ -384,6 +439,9 @@ export interface DB {
   agreements: Agreements;
   audit_log: AuditLog;
   billing_events: BillingEvents;
+  booking_files: BookingFiles;
+  booking_settings: BookingSettings;
+  bookings: Bookings;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
