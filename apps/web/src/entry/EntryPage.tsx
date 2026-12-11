@@ -756,8 +756,8 @@ function AboutStep({
         />
         {/* One way to reach them is required, either one (decision 0044). */}
         <fieldset className="flex min-w-0 flex-col gap-4">
-          <legend className="text-base font-medium">{t('details.contactLegend')}</legend>
-          <p className="-mt-2 text-sm text-ink-muted">{t('details.contactHint')}</p>
+          <legend className="mb-1 text-base font-medium">{t('details.contactLegend')}</legend>
+          <p className="text-sm text-ink-muted">{t('details.contactHint')}</p>
           {shown(errors.contact) && (
             <p id={contactErrorId} role="alert" className="text-sm font-medium text-danger">
               {errors.contact}
