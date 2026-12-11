@@ -8,7 +8,7 @@ import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
-import { coveredNotes, passStore } from './pass-store.ts';
+import { bookedNote, coveredNotes, passStore } from './pass-store.ts';
 
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -29,6 +29,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [pass, setPass] = useState<VisitPass | null>(null);
   // Agreements this visit was covered for, said here when nothing was left to sign.
   const [notes] = useState(() => coveredNotes.get(passToken));
+  // The booking this visit came from, if any (decision 0047).
+  const [booked] = useState(() => bookedNote.get(passToken));
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -98,6 +100,11 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       }
     >
       {!signedOut && <AlreadySignedNotes notes={notes} />}
+      {booked && (
+        <p className="text-ink-muted">
+          {t('pass.booked', { time: time(booked.startsAt), code: booked.code })}
+        </p>
+      )}
       <section
         aria-label={t('pass.title')}
         className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}

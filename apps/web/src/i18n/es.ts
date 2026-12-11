@@ -98,4 +98,11 @@ export const es: Messages = {
     'Guarde esta página, o escanee el código QR de nuevo, para registrar su salida al irse.',
   'pass.invalid': 'Este pase no es válido.',
   'notFound.title': 'Página no encontrada',
+  'names.noLinks': 'Los nombres no pueden contener direcciones web.',
+  'entry.booking': 'Reserva {code} · {time} {kind}',
+  'entry.bookingCode': 'Código de reserva (si tiene uno)',
+  'entry.bookingKind.delivery': 'Entrega',
+  'entry.bookingKind.pickup': 'Recogida',
+  'entry.bookingKind.visit': 'Visita',
+  'pass.booked': 'Reservado {time} · {code}',
 };

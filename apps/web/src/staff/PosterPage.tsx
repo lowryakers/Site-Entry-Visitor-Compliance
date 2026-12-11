@@ -7,7 +7,7 @@ import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
-import { QrCode } from './QrCode.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
 
 export function PosterPage({
   entryPointId,

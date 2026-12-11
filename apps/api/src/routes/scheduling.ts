@@ -49,6 +49,7 @@ import {
   scheduleDay,
   setDoor,
   slots,
+  slotsForBooking,
   updateDetails,
 } from '../domain/scheduling.ts';
 import { entryOf } from '../http/entry-auth.ts';
@@ -195,6 +196,18 @@ export const schedulingRoutes =
       async (request) => {
         const found = await link(request.params.token, 'manage');
         return withTenant(db, found.orgId, (tx) => manageView(tx, found.bookingId));
+      },
+    );
+
+    app.get(
+      '/api/bookings/manage/:token/slots',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: SlotDays } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'manage');
+        return withTenant(db, found.orgId, (tx) => slotsForBooking(tx, found.bookingId));
       },
     );
 

@@ -104,6 +104,22 @@ export interface CoveredNote {
   signedOn: string;
 }
 const coveredKey = (passToken: string) => `covered:${passToken}`;
+const bookedKey = (passToken: string) => `booked:${passToken}`;
+
+/** The booking a visit was attached to (decision 0047), shown on its pass. */
+export const bookedNote = {
+  get: (passToken: string): { code: string; startsAt: string } | null => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(bookedKey(passToken)) ?? 'null') as unknown;
+      return v && typeof v === 'object' ? (v as { code: string; startsAt: string }) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (passToken: string, booking: { code: string; startsAt: string } | null) => {
+    if (booking) sessionStorage.setItem(bookedKey(passToken), JSON.stringify(booking));
+  },
+};
 export const coveredNotes = {
   get: (passToken: string): CoveredNote[] => {
     try {

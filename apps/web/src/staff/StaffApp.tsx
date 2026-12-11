@@ -17,6 +17,8 @@ import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
 import { RollCallPage } from './RollCallPage.tsx';
+import { SchedulePage } from './SchedulePage.tsx';
+import { SchedulePosterPage } from './SchedulePosterPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
 import { PageTitle } from './parts.tsx';
@@ -118,6 +120,7 @@ export default function StaffApp() {
             className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
           >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
+            {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
@@ -183,6 +186,16 @@ export default function StaffApp() {
               organizationName={session.organization.name}
             />
           </Route>
+          {session.scheduling.available && (
+            <>
+              <Route path="/schedule">
+                <SchedulePage canEdit={canEdit} />
+              </Route>
+              <Route path="/schedule/poster">
+                <SchedulePosterPage organizationName={session.organization.name} />
+              </Route>
+            </>
+          )}
           <Route path="/roll-call">
             <RollCallPage />
           </Route>
@@ -237,6 +250,7 @@ export default function StaffApp() {
                 <SetupPage
                   organizationName={session.organization.name}
                   myRole={session.user.role}
+                  scheduling={session.scheduling.available}
                 />
               </Route>
               <Route path="/setup/procedure">

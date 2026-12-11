@@ -53,6 +53,8 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/book/:pageToken/bookings',
     // The booker's link: see the booking, move it, cancel it.
     'GET /api/bookings/manage/:token',
+    // Open times to move it to: its own kind, its own slot not counted.
+    'GET /api/bookings/manage/:token/slots',
     'POST /api/bookings/manage/:token/reschedule',
     'POST /api/bookings/manage/:token/cancel',
     // The forwardable link: driver details and the bill of lading; no booker power.

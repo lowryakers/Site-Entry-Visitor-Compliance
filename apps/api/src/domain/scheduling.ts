@@ -347,6 +347,29 @@ export async function slots(
   };
 }
 
+/** Open times for moving a booking: its own kind, and its own slot not counted as taken. */
+export async function slotsForBooking(
+  tx: TenantTx,
+  bookingId: string,
+  now = new Date(),
+): Promise<SlotDays> {
+  const booking = await tx
+    .selectFrom('bookings')
+    .select(['location_id', 'kind'])
+    .where('id', '=', bookingId)
+    .executeTakeFirst();
+  if (!booking) throw notFound();
+  const row = await settingsRow(tx, booking.location_id);
+  if (!row) throw notFound();
+  const kind = booking.kind as BookingKind;
+  const rules = await rulesFor(tx, row, kind);
+  const horizon = new Date(now.getTime() + 16 * 86_400_000);
+  return {
+    timezone: rules.timezone,
+    days: slotDays(kind, rules, await held(tx, booking.location_id, now, horizon, bookingId), now),
+  };
+}
+
 function confirmationCode(): string {
   let code = '';
   for (let i = 0; i < 6; i++)

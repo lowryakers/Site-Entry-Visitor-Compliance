@@ -2,6 +2,7 @@
 // give their details, answer the site's questions, read and sign each
 // agreement, and get a pass. One step per screen, in their language.
 import type {
+  BookingPrefill,
   CoveredAgreement,
   EntryAgreement,
   EntryConfig,
@@ -27,6 +28,7 @@ import {
 import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
 import {
+  bookedNote,
   coveredNotes,
   passStore,
   rememberedDocument,
@@ -81,6 +83,12 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   const [attempt, setAttempt] = useState(0);
   // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
   const [round, setRound] = useState(0);
+  // A booking's check-in link (decision 0047): read once, then taken out of the address.
+  const [bookingToken] = useState(() => new URLSearchParams(window.location.search).get('booking'));
+  useEffect(() => {
+    if (bookingToken)
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [bookingToken]);
 
   useEffect(() => {
     let current = true;
@@ -158,6 +166,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
         key={round}
         config={config}
         entryToken={entryToken}
+        bookingToken={round === 0 ? bookingToken : null}
         onConfigChanged={setConfig}
         onReset={() => {
           setRound((n) => n + 1);
@@ -213,11 +222,14 @@ function AlreadySignedIn({
 function SignInFlow({
   config,
   entryToken,
+  bookingToken,
   onConfigChanged,
   onReset,
 }: {
   config: EntryConfig;
   entryToken: string;
+  /** A booking's details token from its check-in link, to pre-fill from (decision 0047). */
+  bookingToken: string | null;
   onConfigChanged: (config: EntryConfig) => void;
   /** Kiosk: back to the welcome step with everything cleared. */
   onReset: () => void;
@@ -242,6 +254,41 @@ function SignInFlow({
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
   const returningToken = config.site.kiosk ? null : rememberedReturning.get(entryToken);
+  // A booking (decision 0047): pre-filled from its link, or a code the visitor types.
+  const [prefill, setPrefill] = useState<BookingPrefill | null>(null);
+  const [bookingCode, setBookingCode] = useState('');
+  useEffect(() => {
+    if (!bookingToken || !config.site.bookings) return;
+    api.bookingPrefill(entryToken, bookingToken).then(
+      (p) => {
+        setPrefill(p);
+        // A delivery or pickup is a driver's, where the site has that type.
+        const driver = config.visitorTypes.find((v) => v.key === 'driver');
+        const chosen = p.kind !== 'visit' && driver ? driver : undefined;
+        if (chosen) {
+          setTypeId(chosen.id);
+          setStep({ name: 'about' });
+          const trailer = chosen.questions.find((q) => q.key === 'trailer');
+          if (trailer && p.trailer) setAnswers({ [trailer.key]: p.trailer });
+        }
+        const name = p.driverName?.trim() ?? '';
+        const cut = name.lastIndexOf(' ');
+        setPerson((current) => ({
+          ...current,
+          ...(name
+            ? cut > 0
+              ? { firstName: name.slice(0, cut), lastName: name.slice(cut + 1) }
+              : { firstName: name }
+            : {}),
+          ...(p.driverPhone ? { phone: p.driverPhone } : {}),
+          company: p.company,
+        }));
+      },
+      () => {
+        // A link that no longer works, or not for today: check in as usual.
+      },
+    );
+  }, [bookingToken, config, entryToken]);
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const coveredIds = new Set(covered.map((c) => c.revisionId));
@@ -333,6 +380,12 @@ function SignInFlow({
         }),
         // Only the token: what it covers, the site works out itself.
         ...(returningToken ? { returningToken } : {}),
+        // The booking: the link's token, else a typed code; the site may also match the company.
+        ...(prefill && bookingToken
+          ? { booking: { token: bookingToken } }
+          : bookingCode.trim()
+            ? { booking: { code: bookingCode } }
+            : {}),
       });
       if (result.outcome === 'blocked') {
         setStep({ name: 'blocked', message: result.message });
@@ -353,6 +406,7 @@ function SignInFlow({
       if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       // The pass says what was already signed, as the site recorded it.
       coveredNotes.set(result.passToken, coveredNotesFor(vt, result.covered, language));
+      bookedNote.set(result.passToken, result.booking);
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
@@ -452,6 +506,9 @@ function SignInFlow({
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
         hosts={config.site.hosts}
+        booking={prefill}
+        bookingCode={config.site.bookings && !prefill ? bookingCode : null}
+        onBookingCode={setBookingCode}
         onForget={() => {
           rememberedPerson.clear();
           rememberedDocument.clearAll();
@@ -640,7 +697,15 @@ function AboutStep({
   submitting,
   notice,
   hosts,
+  booking,
+  bookingCode,
+  onBookingCode,
 }: {
+  /** The booking this check-in is for, from its link (decision 0047). */
+  booking: BookingPrefill | null;
+  /** The optional "Booking code" field's value; null when the site takes no bookings. */
+  bookingCode: string | null;
+  onBookingCode: (code: string) => void;
   eyebrow: string;
   logo: SiteLogo;
   welcome: string | undefined;
@@ -731,6 +796,17 @@ function AboutStep({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
+      {booking && (
+        <p className="self-start rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium">
+          {t('entry.booking', {
+            code: booking.code,
+            time: new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(
+              new Date(booking.startsAt),
+            ),
+            kind: t(`entry.bookingKind.${booking.kind}`),
+          })}
+        </p>
+      )}
       {rememberedName && (
         // Plain to see on a shared phone: the next person starts over in one tap.
         <Button variant="secondary" onClick={onForget}>
@@ -886,6 +962,17 @@ function AboutStep({
           maxLength={160}
           optional
         />
+        {bookingCode !== null && (
+          <TextField
+            label={t('entry.bookingCode')}
+            optional
+            value={bookingCode}
+            onChange={onBookingCode}
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={20}
+          />
+        )}
       </form>
     </Screen>
   );
