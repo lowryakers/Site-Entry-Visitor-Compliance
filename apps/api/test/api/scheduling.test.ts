@@ -21,7 +21,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
-import { slotDays, zonedInstant } from '../../src/domain/slots.ts';
+import { hasCapacity, siteDate, slotDays, zonedInstant } from '../../src/domain/slots.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import { textToHtml } from '../../src/email/html.ts';
@@ -156,8 +156,8 @@ const moveToNow = async (site: SignedUp, code: string, hoursFromNow = 0) =>
     tx
       .updateTable('bookings')
       .set({
-        starts_at: sql`now() + make_interval(hours => ${hoursFromNow})`,
-        ends_at: sql`now() + make_interval(hours => ${hoursFromNow + 1})`,
+        starts_at: sql`now() + make_interval(secs => ${hoursFromNow * 3600})`,
+        ends_at: sql`now() + make_interval(secs => ${(hoursFromNow + 1) * 3600})`,
       })
       .where('confirmation_code', '=', code)
       .execute(),
@@ -336,6 +336,53 @@ describe('slots and capacity', () => {
     }
   });
 
+  it('a start beyond the 14-day horizon is refused (book and reschedule)', async () => {
+    const { page } = await setUp();
+    const today = siteDate('America/Denver', new Date()).date;
+    const at = (days: number) => {
+      const d = new Date(`${today}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + days);
+      const iso = zonedInstant('America/Denver', d.toISOString().slice(0, 10), '08:00');
+      if (!iso) throw new Error('no such time');
+      return iso.toISOString();
+    };
+    for (const days of [14, 15, 200]) {
+      const res = await bookAt(page, booking(at(days)));
+      expect(res.statusCode, `+${String(days)} days`).toBe(409);
+      expect(res.json()).toMatchObject({ error: { code: 'slot_taken' } });
+    }
+    // The last day offered still books.
+    const last = await booked(page, booking(at(13)));
+    const moved = await req(app, 'POST', `/api/bookings/manage/${last.manageToken}/reschedule`, {
+      startsAt: at(200),
+    });
+    expect(moved.statusCode).toBe(409);
+    expect(moved.json()).toMatchObject({ error: { code: 'slot_taken' } });
+  });
+
+  it('capacity counts trucks present at once, so staggered bookings leave room', () => {
+    const h = (from: string, to: string) => ({
+      kind: 'delivery' as const,
+      startsAt: new Date(`2027-01-04T${from}:00Z`),
+      endsAt: new Date(`2027-01-04T${to}:00Z`),
+    });
+    const window = (from: string, to: string) =>
+      [new Date(`2027-01-04T${from}:00Z`), new Date(`2027-01-04T${to}:00Z`)] as const;
+    // doors=2, 8:00-9:00 and 9:00-10:00 never overlap each other: 8:30-9:30 fits.
+    const staggered = [h('08:00', '09:00'), h('09:00', '10:00')];
+    expect(hasCapacity('delivery', ...window('08:30', '09:30'), staggered, 2)).toBe(true);
+    // A third truck from 8:30 makes two present at 8:30: full.
+    const three = [...staggered, h('08:30', '09:00')];
+    expect(hasCapacity('delivery', ...window('08:30', '09:30'), three, 2)).toBe(false);
+    // ...and from 9:15, two present at 9:15 (9:00-10:00 and the new one) with one more.
+    const later = [...staggered, h('09:15', '09:45')];
+    expect(hasCapacity('delivery', ...window('08:30', '09:30'), later, 2)).toBe(false);
+    // One door: any overlap is full; visits never count.
+    expect(hasCapacity('delivery', ...window('08:30', '09:30'), staggered, 1)).toBe(false);
+    const visits = staggered.map((v) => ({ ...v, kind: 'visit' as const }));
+    expect(hasCapacity('delivery', ...window('08:30', '09:30'), visits, 1)).toBe(true);
+  });
+
   it('visits do not use a door', async () => {
     const { page } = await setUp({ doors: 1 });
     const [start] = await slotList(page);
@@ -492,7 +539,11 @@ describe('check-in', () => {
     const signIn = await checkIn(site, { booking: { token: result.detailsToken } });
     const body = SignInResponse.parse(signIn.json());
     if (body.outcome !== 'signed_in') throw new Error('not signed in');
-    expect(body.booking).toEqual({ code: result.code, startsAt: expect.any(String) as string });
+    expect(body.booking).toEqual({
+      code: result.code,
+      startsAt: expect.any(String) as string,
+      timezone: 'America/Denver',
+    });
     const row = await rowOf(site, result.code);
     expect(row.status).toBe('arrived');
     expect(row.visit_id).not.toBeNull();
@@ -508,7 +559,12 @@ describe('check-in', () => {
     const byCompany = SignInResponse.parse(
       (await checkIn(site, { company: ' ridge logistics ' })).json(),
     );
-    expect(byCompany.outcome === 'signed_in' && byCompany.booking?.code).toBe(a.code);
+    // A name alone attaches it but never gives the code back.
+    expect(byCompany.outcome === 'signed_in' && byCompany.booking).toEqual({
+      code: null,
+      startsAt: expect.any(String) as string,
+      timezone: 'America/Denver',
+    });
     expect((await rowOf(site, a.code)).status).toBe('arrived');
 
     // Attached by the typed code, whatever company is typed.
@@ -551,6 +607,49 @@ describe('check-in', () => {
         expect((await rowOf(site, c.code)).status).toBe('booked');
       }
     }
+  });
+});
+
+describe('company match', () => {
+  it('company match: no code returned, outside the window or ambiguous attaches nothing', async () => {
+    const { site, page } = await setUp();
+    const [start] = await slotList(page);
+    const named = async (company: string) => {
+      const res = SignInResponse.parse((await checkIn(site, { company })).json());
+      if (res.outcome !== 'signed_in') throw new Error(res.outcome);
+      return res.booking;
+    };
+
+    // Outside 2 hours before to 3 hours after now: nothing attached.
+    const late = await booked(page, booking(start ?? '', { kind: 'visit', company: 'Late Co' }));
+    await moveToNow(site, late.code, 3.5);
+    const early = await booked(page, booking(start ?? '', { kind: 'visit', company: 'Early Co' }));
+    await moveToNow(site, early.code, -2.5);
+    expect(await named('Late Co')).toBeNull();
+    expect(await named('Early Co')).toBeNull();
+    expect((await rowOf(site, late.code)).status).toBe('booked');
+    expect((await rowOf(site, early.code)).status).toBe('booked');
+
+    // Two open bookings for one company in the window: ambiguous, nothing attached.
+    const one = await booked(page, booking(start ?? '', { kind: 'visit', company: 'Twin Co' }));
+    const two = await booked(page, booking(start ?? '', { kind: 'visit', company: 'Twin Co' }));
+    await moveToNow(site, one.code, -1);
+    await moveToNow(site, two.code, 2);
+    expect(await named('Twin Co')).toBeNull();
+    expect((await rowOf(site, one.code)).status).toBe('booked');
+    expect((await rowOf(site, two.code)).status).toBe('booked');
+
+    // Exactly one, inside the window (edge of the 3 hours after): attached, no code.
+    const solo = await booked(page, booking(start ?? '', { kind: 'visit', company: 'Solo Co' }));
+    await moveToNow(site, solo.code, 2.9);
+    const got = await named('solo  co');
+    expect(got).toEqual({
+      code: null,
+      startsAt: expect.any(String) as string,
+      timezone: 'America/Denver',
+    });
+    expect(JSON.stringify(got)).not.toContain(solo.code);
+    expect((await rowOf(site, solo.code)).status).toBe('arrived');
   });
 });
 
@@ -742,6 +841,46 @@ describe('tokens', () => {
 // ── 8. Rate limits ──────────────────────────────────────────────────────────
 
 describe('rate limits', () => {
+  it('per-email limit holds under 8 parallel bookings', async () => {
+    const { page } = await setUp({ doors: 10 });
+    const starts = (await slotList(page)).slice(0, 8);
+    const email = `parallel-${String(Date.now())}@example.com`;
+    const codes = (await Promise.all(starts.map((s) => bookAt(page, booking(s, { email }))))).map(
+      (r) => r.statusCode,
+    );
+    expect(codes.filter((c) => c === 200)).toHaveLength(3);
+    expect(codes.filter((c) => c === 429)).toHaveLength(5);
+  });
+
+  it('5 parallel bill-of-lading uploads to one booking store exactly 3', async () => {
+    const { site, page } = await setUp();
+    const [start] = await slotList(page);
+    const made = await booked(page, booking(start ?? ''));
+    const codes = (
+      await Promise.all(
+        Array.from({ length: 5 }, () =>
+          app.inject({
+            method: 'POST',
+            url: `/api/bookings/details/${made.detailsToken}/bol`,
+            headers: { ...fromOurSite, 'content-type': 'application/pdf' },
+            remoteAddress: nextIp(),
+            payload: PDF,
+          }),
+        ),
+      )
+    ).map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 200)).toHaveLength(3);
+    const row = await rowOf(site, made.code);
+    const stored = await withTenant(db, row.org_id, (tx) =>
+      tx
+        .selectFrom('booking_files')
+        .select((e) => e.fn.countAll<string>().as('n'))
+        .where('booking_id', '=', row.id)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(Number(stored.n)).toBe(3);
+  });
+
   it('rate limits: per IP, per email, and the daily upload cap counts bills of lading', async () => {
     const { page } = await setUp({ doors: 50 });
     const [start] = await slotList(page);

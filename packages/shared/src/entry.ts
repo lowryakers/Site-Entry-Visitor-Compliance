@@ -216,7 +216,15 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
     /** For the phone to keep and show next time. Never given to a kiosk. */
     returningToken: z.string().optional(),
     /** The booking this visit was attached to, if any (decision 0047). */
-    booking: z.object({ code: z.string(), startsAt: z.iso.datetime({ offset: true }) }).nullable(),
+    // The code only when the visitor gave the link or the code: a company name
+    // alone never reveals it. The time is shown in the site's zone.
+    booking: z
+      .object({
+        code: z.string().nullable(),
+        startsAt: z.iso.datetime({ offset: true }),
+        timezone: z.string(),
+      })
+      .nullable(),
   }),
   // A screening answer stopped the sign-in. Not an error: the visitor did
   // nothing wrong, and the site has a message for them.

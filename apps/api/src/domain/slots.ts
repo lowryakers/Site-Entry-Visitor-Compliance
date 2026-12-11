@@ -105,7 +105,13 @@ const clock = (minutes: number) =>
 /** Bookings of this kind that need a door: deliveries and pickups share them. */
 export const usesDoor = (kind: BookingKind) => kind !== 'visit';
 
-/** Whether a door is free for all of [start, end): fewer overlapping door bookings than doors. */
+/**
+ * Whether a door is free for all of [start, end): at no instant in it are as
+ * many door bookings present as there are doors. The count only rises when a
+ * booking starts, so it is enough to count at the window's start and at each
+ * held start inside the window; staggered bookings that never overlap each
+ * other leave room for one more.
+ */
 export function hasCapacity(
   kind: BookingKind,
   start: Date,
@@ -114,10 +120,12 @@ export function hasCapacity(
   doors: number,
 ): boolean {
   if (!usesDoor(kind)) return true;
-  const overlapping = held.filter(
-    (h) => usesDoor(h.kind) && h.startsAt < end && h.endsAt > start,
-  ).length;
-  return overlapping < doors;
+  const overlapping = held.filter((h) => usesDoor(h.kind) && h.startsAt < end && h.endsAt > start);
+  const instants = [start, ...overlapping.map((h) => h.startsAt).filter((t) => t > start)];
+  const most = Math.max(
+    ...instants.map((t) => overlapping.filter((h) => h.startsAt <= t && h.endsAt > t).length),
+  );
+  return most < doors;
 }
 
 /** Whether a start time fits the site's rules: hours, close, notice and a door. */
@@ -130,6 +138,8 @@ export function isOffered(
 ): boolean {
   if (start.getTime() < now.getTime() + rules.minNoticeMinutes * 60_000) return false;
   const { date, weekday } = siteDate(rules.timezone, start);
+  // Within the days offered: not on or after today + HORIZON_DAYS, site time.
+  if (date >= addDays(siteDate(rules.timezone, now).date, HORIZON_DAYS)) return false;
   const hours = rules.hours[weekday];
   if (!hours) return false;
   const open = zonedInstant(rules.timezone, date, hours.open);

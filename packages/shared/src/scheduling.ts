@@ -216,6 +216,8 @@ export const BookingPrefill = z.object({
   code: z.string(),
   kind: BookingKind,
   startsAt: instant,
+  /** The site's time zone, for showing the time at the gate. */
+  timezone: z.string(),
   company: z.string(),
   driverName: z.string().nullable(),
   driverPhone: z.string().nullable(),

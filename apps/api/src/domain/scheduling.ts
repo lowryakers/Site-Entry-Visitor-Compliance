@@ -48,6 +48,9 @@ export const BOL_MAX_FILES = 3;
 /** Bookings one email may make at one site: an hour, and a day. */
 export const BOOKINGS_PER_HOUR = 3;
 export const BOOKINGS_PER_DAY = 10;
+/** A company name alone attaches a booking starting this long before or after now. */
+export const COMPANY_WINDOW_BEFORE_MS = 2 * 3_600_000;
+export const COMPANY_WINDOW_AFTER_MS = 3 * 3_600_000;
 const OPEN = ['requested', 'booked'] as const;
 const HOLDING = ['requested', 'booked', 'arrived'] as const;
 
@@ -427,6 +430,8 @@ export async function book(
   publicUrl: string,
   now = new Date(),
 ) {
+  // Under the site's lock, so parallel requests are counted one after another.
+  const row = await lockSettings(tx, ids.locationId);
   // Per email at this site: an hour, and a day (as sign-in links, #53).
   const counts = await tx
     .selectFrom('bookings')
@@ -439,7 +444,6 @@ export async function book(
     .executeTakeFirstOrThrow();
   if (counts.hour >= BOOKINGS_PER_HOUR || counts.day >= BOOKINGS_PER_DAY) throw tooMany();
 
-  const row = await lockSettings(tx, ids.locationId);
   const rules = await rulesFor(tx, row, input.kind);
   const start = new Date(input.startsAt);
   const end = new Date(start.getTime() + rules.minutes * 60_000);
@@ -681,6 +685,8 @@ export async function addBillOfLading(
   const contentType = detectDocumentType(file);
   if (!contentType) throw badRequest('The bill of lading must be a photo or a PDF');
   const row = await bookingRow(tx, bookingId);
+  // One upload at a time per booking, so parallel uploads cannot pass the cap together.
+  await tx.selectFrom('bookings').select('id').where('id', '=', bookingId).forUpdate().execute();
   const count = await tx
     .selectFrom('booking_files')
     .select((e) => e.fn.countAll<string>().as('n'))
@@ -729,6 +735,7 @@ export async function prefill(
     if (siteDate(row.timezone, new Date(row.starts_at)).date !== today) throw notFound();
     return {
       code: row.confirmation_code,
+      timezone: row.timezone,
       kind: row.kind as BookingKind,
       startsAt: new Date(row.starts_at).toISOString(),
       company: row.booker_company,
@@ -743,8 +750,11 @@ const normalizeCompany = (v: string) => v.trim().toLowerCase().replace(/\s+/g, '
 
 /**
  * The booking a new visit came from, if any: today's open booking at this site,
- * by the details link's token, else the typed code, else the company (the one
- * nearest now). Never fails the sign-in: no match is simply no booking.
+ * by the details link's token, else the typed code. Failing those, a company
+ * name attaches only the company's one open booking from 2 hours before now to
+ * 3 hours after; none or several attach nothing, and the code is never given
+ * back on a name alone, so the gate cannot be used to look up who is booked.
+ * Never fails the sign-in: no match is simply no booking.
  */
 export async function attachBooking(
   tx: TenantTx,
@@ -753,39 +763,38 @@ export async function attachBooking(
   booking: z.output<typeof SignInBooking> | undefined,
   company: string | undefined,
   now = new Date(),
-): Promise<{ code: string; startsAt: string } | null> {
+): Promise<{ code: string | null; startsAt: string; timezone: string } | null> {
   if (!(await siteTakesBookings(tx, entry.locationId))) return null;
   const tz = await timezoneOf(tx, entry.locationId);
   const today = siteDate(tz, now).date;
-  const candidates = (
-    await tx
-      .selectFrom('bookings')
-      .select(['id', 'starts_at', 'confirmation_code', 'details_token_hash', 'booker_company'])
-      .where('location_id', '=', entry.locationId)
-      .where('status', 'in', OPEN)
-      .where('visit_id', 'is', null)
-      .where('starts_at', '>', new Date(now.getTime() - 36 * 3_600_000))
-      .where('starts_at', '<', new Date(now.getTime() + 36 * 3_600_000))
-      .execute()
-  ).filter((b) => siteDate(tz, new Date(b.starts_at)).date === today);
-  const nearest = (list: typeof candidates) =>
-    [...list].sort(
-      (a, b) =>
-        Math.abs(new Date(a.starts_at).getTime() - now.getTime()) -
-        Math.abs(new Date(b.starts_at).getTime() - now.getTime()),
-    )[0];
+  const open = await tx
+    .selectFrom('bookings')
+    .select(['id', 'starts_at', 'confirmation_code', 'details_token_hash', 'booker_company'])
+    .where('location_id', '=', entry.locationId)
+    .where('status', 'in', OPEN)
+    .where('visit_id', 'is', null)
+    .where('starts_at', '>', new Date(now.getTime() - 36 * 3_600_000))
+    .where('starts_at', '<', new Date(now.getTime() + 36 * 3_600_000))
+    .execute();
+  const candidates = open.filter((b) => siteDate(tz, new Date(b.starts_at)).date === today);
   const token = booking?.token;
   const code = booking?.code;
-  const match =
+  const named =
     (token ? candidates.find((b) => b.details_token_hash === hashToken(token)) : undefined) ??
-    (code ? candidates.find((b) => b.confirmation_code === code) : undefined) ??
-    (company
-      ? nearest(
-          candidates.filter(
-            (b) => normalizeCompany(b.booker_company) === normalizeCompany(company),
-          ),
-        )
-      : undefined);
+    (code ? candidates.find((b) => b.confirmation_code === code) : undefined);
+  const byCompany = (): (typeof open)[number] | undefined => {
+    if (!company) return undefined;
+    const from = now.getTime() - COMPANY_WINDOW_BEFORE_MS;
+    const to = now.getTime() + COMPANY_WINDOW_AFTER_MS;
+    const same = open.filter((b) => {
+      const at = new Date(b.starts_at).getTime();
+      return (
+        at >= from && at <= to && normalizeCompany(b.booker_company) === normalizeCompany(company)
+      );
+    });
+    return same.length === 1 ? same[0] : undefined;
+  };
+  const match = named ?? byCompany();
   if (!match) return null;
   await tx
     .updateTable('bookings')
@@ -795,7 +804,11 @@ export async function attachBooking(
   await audit(tx, entry.orgId, 'visitor', null, 'booking.arrived', 'booking', match.id, {
     visitId,
   });
-  return { code: match.confirmation_code, startsAt: new Date(match.starts_at).toISOString() };
+  return {
+    code: named ? match.confirmation_code : null,
+    startsAt: new Date(match.starts_at).toISOString(),
+    timezone: tz,
+  };
 }
 
 // ── The site's schedule ─────────────────────────────────────────────────────
