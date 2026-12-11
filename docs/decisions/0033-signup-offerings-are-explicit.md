@@ -17,8 +17,8 @@ option last (0032).
 
 - **`signUp` defaults to `"hide"`.** A new pack is offered only when someone
   marks it reviewed or offered. Forgetting is safe.
-- **Food plant marked reviewed:** the owner judged it ready for launch. A full
-  legal (attorney) review of its agreements may follow later. It has **not**
+- **Food plant marked reviewed:** the owner judged it ready for launch. A legal
+  review of its agreements, if one is ever done, is optional. It has **not**
   been done as part of this change, and "reviewed" here does not claim it.
   Its name, description, version and agreements are unchanged.
 - **Nothing offered:** the server logs `no packs offered at sign-up` at error

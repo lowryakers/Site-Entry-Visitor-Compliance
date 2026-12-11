@@ -114,8 +114,8 @@ except text messages and badges. 14-day trial with a card on file, no free tier
   assigned to it and a written release from Powder Ops, and the new Stripe
   account (test mode connected and verified; live mode at launch).
 - **Legal and real-world checks:**
-  - attorney review of the agreement templates, including the Spanish and the
-    pre-filled signer name;
+  - a legal review of the agreement templates (optional; none has happened),
+    including the Spanish and the pre-filled signer name;
   - a policy on how long to keep evidence;
   - the owner's review of the food plant pack against SQF and 21 CFR 111;
   - one signature on a real iPhone;

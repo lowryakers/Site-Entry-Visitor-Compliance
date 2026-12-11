@@ -2,8 +2,8 @@
 
 What the owner does by hand before the first paying customer, in order. The
 code side of billing is done (decision 0011, `docs/deploy.md`); this is the
-paperwork and accounts around it. Not legal or tax advice: the CPA and the
-attorney confirm the starred items.
+paperwork and accounts around it. Not legal or tax advice: the CPA confirms the
+starred items; a legal review is optional and has not happened.
 
 ## 0. Decide the product name first
 
@@ -21,12 +21,12 @@ Before buying the domain: search the name at the USPTO trademark search
 - **Type: a single-member LLC**, taxed as a disregarded entity for now. Cheap,
   simple, and it keeps the product's liability (visitor personal data, signed
   agreements) away from you, Powder Ops and Clinker. Convert to a Delaware
-  C-corp only if you ever raise outside money. *
+  C-corp only if you ever raise outside money. \*
 - **State: where you live and work.** A Delaware or Wyoming LLC still has to
   register in your home state, so you pay twice for nothing.
 - **Owner: you, or Clinker LLC as the single member.** Clinker as a holding
   company is fine if Clinker itself carries no operating risk; if Clinker runs
-  anything, own the new LLC directly so one can't drag down the other. *
+  anything, own the new LLC directly so one can't drag down the other. \*
 - **Not owned by or through Powder Ops.** Powder Ops is the first customer,
   not an owner.
 - File: articles of organization, a registered agent (yourself or a service
@@ -44,10 +44,10 @@ This is the one most people skip and regret.
 - **Check Powder Ops has no claim on ReadyDoc.** If you built it on Powder Ops
   time or equipment, or you have an employment, contractor or owner agreement
   with an IP clause, Powder Ops may own part of it. Get that answered in
-  writing (a short release or confirmation signed by Powder Ops). *
+  writing (a short release or confirmation signed by Powder Ops). \*
 - **Assign the code to the LLC**: a one-page IP assignment from you to the LLC
   covering this repository and the ReadyDoc code it was derived from (or an
-  exclusive license if you want to keep ReadyDoc personally). *
+  exclusive license if you want to keep ReadyDoc personally). \*
 - Move the GitHub repository to an organization the LLC owns, and the Railway
   project to a team billed to the LLC.
 
@@ -57,9 +57,9 @@ This is the one most people skip and regret.
   a `*.up.railway.app` address with no policies is a common reason accounts get
   held.
 - **Pages on the site**: Terms of Service, Privacy Policy, refund/cancellation
-  policy, contact details (email and a mailing address). The attorney reviewing
-  the agreement templates reviews these too, including the Spanish wording and
-  the prefilled signer name. *
+  policy, contact details (email and a mailing address). The owner decides the
+  wording, including the Spanish and the prefilled signer name; a legal review
+  is optional and has not happened. \*
 - **A Data Processing Addendum** to offer customers: you hold their visitors'
   names, answers and signatures. Food plants under audit will ask for it.
 - [ ] Restore test run once; date in `docs/restore-test.md`.
@@ -71,7 +71,7 @@ This is the one most people skip and regret.
   The alternative is Stripe Tax (Stripe calculates; you register and file
   where you owe). For a one-person company selling to many states, Managed
   Payments removes most of the tax work; check the current fee and its
-  eligibility rules for SaaS with your CPA before going live. *
+  eligibility rules for SaaS with your CPA before going live. \*
 
 ## 4. Stripe
 
@@ -126,13 +126,13 @@ Same Stripe login is fine.
 
 ## Who does what
 
-| Item                                    | You | CPA             | Attorney         | Me                     |
-| --------------------------------------- | --- | --------------- | ---------------- | ---------------------- |
-| Name (trademark search)                 | ✓   |                 | ✓ if close calls | shortlist + web checks |
-| LLC, EIN, DBA, bank                     | ✓   | owner/structure |                  |                        |
-| Powder Ops release, IP assignment       | ✓   |                 | ✓                |                        |
-| ToS, privacy, DPA, agreement templates  |     |                 | ✓                | drafts on request      |
-| Sales tax                               |     | ✓               |                  | Stripe Tax wiring      |
-| Stripe account, activation              | ✓   |                 |                  |                        |
-| Stripe product, prices, webhook, portal |     |                 |                  | ✓                      |
-| Railway variables                       | ✓   |                 |                  | values to paste        |
+| Item                                    | You | CPA             | Me                     |
+| --------------------------------------- | --- | --------------- | ---------------------- |
+| Name (trademark search)                 | ✓   |                 | shortlist + web checks |
+| LLC, EIN, DBA, bank                     | ✓   | owner/structure |                        |
+| Powder Ops release, IP assignment       | ✓   |                 |                        |
+| ToS, privacy, DPA, agreement templates  | ✓   |                 | drafts on request      |
+| Sales tax                               |     | ✓               | Stripe Tax wiring      |
+| Stripe account, activation              | ✓   |                 |                        |
+| Stripe product, prices, webhook, portal |     |                 | ✓                      |
+| Railway variables                       | ✓   |                 | values to paste        |
