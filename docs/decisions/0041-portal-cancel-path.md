@@ -35,7 +35,9 @@ worked as designed. The plain portal was a second, unguarded way to cancel.
   once from the account's default configuration, which is the template and is
   never edited or deleted. It copies the default's business profile, return
   address and customer settings; keeps card updates, invoice history and plan
-  switching (price only, `always_invoice`, a switch ends a trial); turns
+  switching as the default has it (its allowed updates, proration and trial
+  behaviour; quantity always allowed when a plan's quantity is adjustable,
+  which Stripe requires); turns
   cancelling off. The id is remembered after the first success, concurrent
   requests share one lookup, and a failure is not remembered. If Stripe
   refuses, the error is logged and the portal opens on the default, so card
