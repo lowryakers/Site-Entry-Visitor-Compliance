@@ -2,6 +2,7 @@
 // invite by email; only an owner can make or change an owner; nobody changes
 // or removes themselves.
 import type { Role, TeamMember } from '@app/shared';
+import { hasWebAddress } from '@app/shared/rules';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
@@ -58,7 +59,7 @@ export function TeamSection({
 
   const invite = async (e: SyntheticEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) return;
+    if (!name.trim() || !email.trim() || hasWebAddress(name)) return;
     const ok = await run(
       () =>
         api.invite({
@@ -140,7 +141,13 @@ export function TeamSection({
         </ul>
       )}
       <form onSubmit={(e) => void invite(e)} className="flex flex-col gap-3">
-        <TextField label={t('team.name')} value={name} onChange={setName} maxLength={120} />
+        <TextField
+          label={t('team.name')}
+          value={name}
+          onChange={setName}
+          maxLength={120}
+          error={hasWebAddress(name) ? t('names.noLinks') : undefined}
+        />
         <TextField
           label={t('team.email')}
           type="email"

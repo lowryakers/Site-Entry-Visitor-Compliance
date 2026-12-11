@@ -78,6 +78,10 @@ export interface ServerDeps {
   onLeadQueued?: () => void;
   /** The SMS provider, for inbound texts. Absent: the dry-run one, which accepts none. */
   leadsSms?: SmsProvider;
+  /** New customers an hour, all together (SIGNUP_MAX_PER_HOUR). Absent: no cap. */
+  signupMaxPerHour?: number;
+  /** Documents a customer's visitors may upload a day (DOCUMENTS_MAX_PER_DAY). Absent: no cap. */
+  documentsMaxPerDay?: number;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -145,12 +149,13 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes(deps.db));
-  await app.register(entryRoutes(deps.db, deps.onEmailQueued));
+  await app.register(entryRoutes(deps.db, deps.onEmailQueued, deps.documentsMaxPerDay ?? null));
   await app.register(
     authRoutes(
       { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
+      deps.signupMaxPerHour ?? null,
     ),
   );
   await app.register(

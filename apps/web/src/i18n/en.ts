@@ -81,6 +81,8 @@ export const en = {
   'agreement.changed': 'An agreement was just updated. Please read it again.',
   'signIn.submitting': 'Signing you in…',
   'signIn.failed': 'Sign-in didn’t go through. Please try again.',
+  'signIn.tooManyUploads':
+    "This site can't take any more uploaded documents today. Show your certificate to the person you're visiting, or try again tomorrow.",
   'signIn.rateLimited': 'Too many attempts. Wait a minute and try again.',
   'blocked.title': 'Please don’t enter yet',
   'pass.title': 'Visitor pass',

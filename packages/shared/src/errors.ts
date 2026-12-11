@@ -14,6 +14,8 @@ export const ErrorCode = z.enum([
   // The site's subscription does not allow sign-in right now.
   'site_inactive',
   'rate_limited',
+  // A site's visitors uploaded the day's most documents (the Dec 11 audit).
+  'too_many_uploads',
   // The payment provider refused or failed; the details stay in the server's log.
   'billing_unavailable',
   'internal',

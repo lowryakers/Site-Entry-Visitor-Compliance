@@ -351,10 +351,42 @@ async function findOrCreatePerson(
   return created.id;
 }
 
+/** What the public sign-in path refuses past (the Dec 11 audit). Null: no cap. */
+export interface SignInLimits {
+  documentsMaxPerDay: number | null;
+}
+
+/**
+ * The day's uploads at this customer, by the site's own calendar day: every
+ * document, whoever added it (a late one staff attached counts too, decision
+ * 0045). Only this public path is capped; staff adding a file never are.
+ */
+async function enforceUploadCap(
+  tx: TenantTx,
+  entry: EntryContext,
+  newUploads: number,
+  max: number,
+): Promise<void> {
+  if (newUploads === 0) return;
+  const { rows } = await sql<{ n: number }>`
+    SELECT count(*)::int AS n FROM documents
+    WHERE (uploaded_at AT TIME ZONE (SELECT timezone FROM locations WHERE id = ${entry.locationId}))::date
+      = (now() AT TIME ZONE (SELECT timezone FROM locations WHERE id = ${entry.locationId}))::date`.execute(
+    tx,
+  );
+  if ((rows[0]?.n ?? 0) + newUploads > max)
+    throw new HttpError(
+      429,
+      'too_many_uploads',
+      'This site has taken all the documents it can today. Sign in without it, or come back tomorrow.',
+    );
+}
+
 export async function signIn(
   tx: TenantTx,
   entry: EntryContext,
   request: SignInData,
+  limits: SignInLimits = { documentsMaxPerDay: null },
 ): Promise<SignInResponse> {
   const type = await tx
     .selectFrom('visitor_types')
@@ -483,6 +515,14 @@ export async function signIn(
     request.documents,
     await siteToday(tx, entry.locationId),
   );
+  // Before anything is stored. A document offered again by its token is not a new upload.
+  if (limits.documentsMaxPerDay !== null)
+    await enforceUploadCap(
+      tx,
+      entry,
+      documents.given.filter((g) => 'upload' in g).length,
+      limits.documentsMaxPerDay,
+    );
   if (documents.lacking.length && (await expiredDocumentsPolicy(tx)) === 'block') {
     await tx
       .insertInto('audit_log')

@@ -19,6 +19,10 @@ export const ServerConfig = z
     // and something must reach the app over a private IPv6 network.
     HOST: z.string().default('0.0.0.0'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    /** New customers an hour, all together, before sign-up answers 429 (the Dec 11 audit). */
+    SIGNUP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
+    /** Documents one customer's visitors may upload in a day at sign-in (the Dec 11 audit). */
+    DOCUMENTS_MAX_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(300),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

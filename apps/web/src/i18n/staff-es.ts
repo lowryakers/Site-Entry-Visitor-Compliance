@@ -14,6 +14,7 @@ export const staffEs: StaffMessages = {
   'signup.locationHint': 'Por ejemplo: Planta principal, o el nombre de la calle.',
   'signup.timezone': 'Zona horaria',
   'signup.timezoneUnknown': 'Elija su zona horaria de la lista.',
+  'names.noLinks': 'Los nombres no pueden contener direcciones web.',
   'signup.unavailable.before': 'El registro no está disponible por el momento. Escriba a',
   'signup.industry': '¿Qué tipo de sitio es?',
   'signup.setup': '¿Cuánto quiere que configuremos?',

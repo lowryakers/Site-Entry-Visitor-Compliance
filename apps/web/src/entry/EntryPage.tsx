@@ -371,7 +371,9 @@ function SignInFlow({
           t(
             e instanceof ApiError && e.code === 'rate_limited'
               ? 'signIn.rateLimited'
-              : 'signIn.failed',
+              : e instanceof ApiError && e.code === 'too_many_uploads'
+                ? 'signIn.tooManyUploads'
+                : 'signIn.failed',
           ),
         );
       }

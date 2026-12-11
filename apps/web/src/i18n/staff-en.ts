@@ -14,6 +14,7 @@ export const staffEn = {
   'signup.locationHint': 'For example: Main plant, or the street name.',
   'signup.timezone': 'Time zone',
   'signup.timezoneUnknown': 'Choose your time zone from the list.',
+  'names.noLinks': "Names can't contain web addresses.",
   'signup.unavailable.before': 'Sign-up is temporarily unavailable. Email',
   'signup.industry': 'What kind of site is it?',
   'signup.setup': 'How much should we set up for you?',

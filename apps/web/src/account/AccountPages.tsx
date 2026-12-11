@@ -3,6 +3,7 @@
 import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
 import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { hasWebAddress } from '@app/shared/rules';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -196,16 +197,19 @@ export function SignUpPage() {
     setForm({ ...form, [key]: value });
   };
   const required = (v: string) => (showErrors && !v.trim() ? t('common.required') : undefined);
+  // Names go into emails: never with a web address in them (the server says the same).
+  const named = (v: string) =>
+    required(v) ?? (showErrors && hasWebAddress(v) ? t('names.noLinks') : undefined);
   // Lean is offered only for an industry pack that defines its essentials.
   const offersLean = packs?.find((p) => p.id === form.packId)?.hasLean === true;
   const errors = {
-    organizationName: required(form.organizationName),
-    locationName: required(form.locationName),
+    organizationName: named(form.organizationName),
+    locationName: named(form.locationName),
     timezone:
       required(form.timezone) ?? (timezoneRefused ? t('signup.timezoneUnknown') : undefined),
     packId: required(form.packId),
     setup: required(form.setup),
-    name: required(form.name),
+    name: named(form.name),
     email: showErrors && !looksLikeEmail(form.email) ? t('details.emailInvalid') : undefined,
   };
 
@@ -220,6 +224,7 @@ export function SignUpPage() {
       (form.setup || !offersLean) &&
       form.name.trim();
     if (!complete || !looksLikeEmail(form.email)) return;
+    if ([form.organizationName, form.locationName, form.name].some(hasWebAddress)) return;
     const texting = phoneCapture && smsConsent && phone.trim() !== '';
     if (texting && !textable) return;
     setBusy(true);
