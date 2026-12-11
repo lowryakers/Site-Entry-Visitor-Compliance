@@ -6,6 +6,7 @@
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { escapeHtml, layout } from './pages.ts';
+import { CSS_WHO, industriesSection } from './industries.ts';
 
 // The yearly plan against twelve monthly payments: what it saves, and what it
 // comes to a month. Worked out from the prices, never typed in.
@@ -228,31 +229,6 @@ const CSS_PLAN = `
   .how-grid .viz{height:auto;min-height:220px;padding:24px 0}
   .mini-live{width:88%}
 }
-`;
-
-const CSS_WHO = `
-.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
-.tile{border-radius:var(--r-lg);padding:36px;position:relative;overflow:hidden}
-.tile h3{font:500 clamp(26px,2.3vw,32px)/1.12 var(--display);letter-spacing:-.015em;margin:22px 0 12px}
-.tile p{margin:0}
-.ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center}
-.ico svg{width:28px;height:28px}
-.t-food{grid-column:span 7;grid-row:span 2;background:var(--teal);color:#fff;display:flex;flex-direction:column}
-.t-food .ico{background:rgba(255,255,255,.16);color:#fff}
-.t-food p{font-size:18px;max-width:30rem}
-.t-other{grid-column:span 5;background:#fff;box-shadow:0 0 0 1px var(--line)}
-.t-other .ico{background:var(--mint-100);color:var(--teal-700)}
-.t-other p{color:var(--muted)}
-.stop{margin-top:auto;padding-top:34px}
-.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
-.stop-ui .q{font-weight:700;margin:4px 0 12px;font-size:16px}
-.stop-ui .yn{max-width:230px}
-.stop-ui .yn span.warn{background:#B42318;border-color:#B42318;color:#fff}
-.stop-msg{margin-top:14px;display:flex;gap:12px;background:#FDECEA;border-radius:14px;padding:13px 14px;color:#7A1A12;font-size:14.5px;line-height:1.4}
-.stop-msg svg{width:22px;height:22px;flex:none;color:#B42318}
-.stop-msg b{display:block}
-@media (max-width:1100px){.t-food,.t-other{grid-column:span 12}}
-@media (max-width:720px){.tile{padding:26px}}
 `;
 
 const CSS_SUCCESS = `
@@ -510,31 +486,7 @@ const who = `<section class="sec tight" aria-labelledby="who">
     <div class="sec-head">
       <h2 id="who" class="display">Built for plants and <em>warehouses.</em></h2>
     </div>
-    <div class="bento">
-      <article class="tile t-food">
-        <div class="ico">${icon('factory')}</div>
-        <h3>Food, beverage and supplement plants</h3>
-        <p>Illness screening that stops entry, and the records SQF and FDA auditors ask for.</p>
-        <div class="stop" aria-hidden="true">
-          <div class="stop-ui">
-            <div class="k">Health check</div>
-            <div class="q">Any vomiting, diarrhea or fever in the last 48 hours?</div>
-            <div class="yn"><span class="warn">Yes</span><span>No</span></div>
-            <div class="stop-msg">${icon('stop')}<div><b>Entry stopped</b>Please don't enter the plant today.</div></div>
-          </div>
-        </div>
-      </article>
-      <article class="tile t-other">
-        <div class="ico">${icon('truck')}</div>
-        <h3>Warehouses and 3PL</h3>
-        <p>Drivers and contractors signed in at the dock, and a live list of who's on site.</p>
-      </article>
-      <article class="tile t-other">
-        <div class="ico">${icon('gear')}</div>
-        <h3>Manufacturing</h3>
-        <p>Contractor rules and current insurance on file before work starts.</p>
-      </article>
-    </div>
+    ${industriesSection(icon)}
   </div>
 </section>`;
 
@@ -765,6 +717,7 @@ ${closer(signup)}
       CSS_FAQ +
       CSS_FINE +
       CSS_CLOSER,
-    { path: '/', jsonLd: HOME_STRUCTURED_DATA },
+    // The industry cards' script (decision 0046): the front page only.
+    { path: '/', jsonLd: HOME_STRUCTURED_DATA, scripts: ['/site/industries-v1.js'] },
   );
 }

@@ -174,7 +174,16 @@ export function layout(
   style = '',
   /** The phone menu's closing script (decision 0030). Off for a page that must
    * run nothing at all when opened, such as the unsubscribe page. */
-  { menuScript = true, path, jsonLd }: { menuScript?: boolean } & PageMeta = {},
+  {
+    menuScript = true,
+    scripts = [],
+    path,
+    jsonLd,
+  }: {
+    menuScript?: boolean;
+    /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
+    scripts?: readonly string[];
+  } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
   const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
@@ -247,7 +256,7 @@ ${body}
     <a href="/dpa">Data Processing Addendum</a>
   </nav>
 </footer></div>
-${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}</body>
+${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
 </html>`;
 }
 
