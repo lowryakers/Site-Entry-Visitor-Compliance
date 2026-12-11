@@ -1,0 +1,918 @@
+// The booking pages (decision 0047): a site's public booking page, the
+// booker's manage page and the carrier's details page. A separate download, so
+// a visitor checking in at a QR code never fetches it.
+import type {
+  BookingKind,
+  BookingPage as BookingPageData,
+  BookResult,
+  DetailsView,
+  LocalizedText,
+  ManageView,
+  SlotDays,
+} from '@app/shared';
+import { hasWebAddress, looksLikeEmail, looksLikePhone } from '@app/shared/rules';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { ApiError } from '../api.ts';
+import { schedulingApi } from '../scheduling-api.ts';
+import { useBookingI18n, type BookingTranslate } from '../i18n/booking.tsx';
+import { prepareDocument } from '../ui/document-file.ts';
+import { QrCode } from '../ui/QrCode.tsx';
+import {
+  Button,
+  FieldError,
+  Notice,
+  Screen,
+  SiteBrandProvider,
+  siteBrandOf,
+  TextField,
+} from '../ui/ui.tsx';
+
+// ── Times, always in the site's zone ────────────────────────────────────────
+
+const timeIn = (language: string, tz: string, iso: string) =>
+  new Intl.DateTimeFormat(language, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(
+    new Date(iso),
+  );
+const whenIn = (language: string, tz: string, iso: string) =>
+  new Intl.DateTimeFormat(language, {
+    timeZone: tz,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+const dateIn = (tz: string, at: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at);
+const zoneName = (language: string, tz: string) =>
+  new Intl.DateTimeFormat(language, { timeZone: tz, timeZoneName: 'longGeneric' })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'timeZoneName')?.value ?? tz;
+
+function dayLabel(t: BookingTranslate, language: string, tz: string, date: string) {
+  const today = dateIn(tz, new Date());
+  const tomorrow = dateIn(tz, new Date(Date.now() + 86_400_000));
+  if (date === today) return t('booking.time.today');
+  if (date === tomorrow) return t('booking.time.tomorrow');
+  return new Intl.DateTimeFormat(language, {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
+const local = (text: LocalizedText | null, language: string) =>
+  text ? ((language === 'es' ? text.es : undefined) ?? text.en) : null;
+
+/** Each new step's heading takes focus, so a screen reader hears where it is. */
+function useFocusHeading(key: unknown) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const h = document.querySelector<HTMLElement>('main h1');
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus();
+  }, [key]);
+}
+
+/**
+ * Tokens leave the address bar once read. The page keeps them in memory and in
+ * this tab's sessionStorage, so a reload (or a phone reloading the tab after the
+ * camera opened for a photo) still works; a 404 forgets them.
+ */
+type HeldKind = 'manage' | 'details';
+const held: { manage?: string; details?: string } = {};
+const heldKey = (kind: HeldKind) => `booking-token:${kind}`;
+function stored(kind: HeldKind): string | undefined {
+  try {
+    return sessionStorage.getItem(heldKey(kind)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function forgetHeldToken(kind: HeldKind) {
+  if (kind === 'manage') delete held.manage;
+  else delete held.details;
+  try {
+    sessionStorage.removeItem(heldKey(kind));
+  } catch {
+    // Storage off: memory alone was holding it.
+  }
+}
+/** A link that no longer works: forget it when the API says so (404), and show that. */
+function linkGone(kind: HeldKind, err: unknown, show: () => void) {
+  if (err instanceof ApiError && err.status === 404) forgetHeldToken(kind);
+  show();
+}
+function useHeldToken(kind: HeldKind, fromUrl: string | undefined): string | undefined {
+  const [token] = useState(() => {
+    if (fromUrl) {
+      held[kind] = fromUrl;
+      try {
+        sessionStorage.setItem(heldKey(kind), fromUrl);
+      } catch {
+        // Private mode with storage off: memory still holds it for this visit.
+      }
+    }
+    return held[kind] ?? stored(kind);
+  });
+  useEffect(() => {
+    if (fromUrl) window.history.replaceState(window.history.state, '', `/bookings/${kind}`);
+  }, [fromUrl, kind]);
+  return token;
+}
+
+const linkButton = (variant: 'primary' | 'secondary') =>
+  `flex min-h-(--spacing-touch) w-full items-center justify-center rounded-(--radius-control) px-5 text-center text-base font-semibold ${
+    variant === 'primary'
+      ? 'bg-accent text-accent-ink hover:bg-accent-strong'
+      : 'border border-field bg-paper text-ink hover:bg-surface'
+  }`;
+
+// ── Pieces ──────────────────────────────────────────────────────────────────
+
+function KindIcon({ kind }: { kind: BookingKind }) {
+  const paths: Record<BookingKind, string> = {
+    delivery:
+      'M3 7h11v9H3zM14 10h4l3 3v3h-7zM6.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+    pickup: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+    visit: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  };
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-7 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    >
+      <path d={paths[kind]} />
+    </svg>
+  );
+}
+
+/** A big choice: a real button, pressed when chosen; the mark is not color alone. */
+function ChoiceButton({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className="flex min-h-(--spacing-touch) min-w-11 items-center gap-3 rounded-(--radius-control) border border-field bg-paper px-4 py-3 text-left text-base font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-semibold"
+    >
+      {children}
+      {pressed && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="ml-auto size-5 text-accent"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+        >
+          <path d="M5 12l5 5L20 7" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+function TimePicker({
+  slots,
+  chosen,
+  onPick,
+}: {
+  slots: SlotDays;
+  chosen: string | undefined;
+  onPick: (startsAt: string) => void;
+}) {
+  const { t, language } = useBookingI18n();
+  const [shown, setShown] = useState(3);
+  if (slots.days.length === 0) return <Notice>{t('booking.time.none')}</Notice>;
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-ink-muted">
+        {t('booking.time.zone', { zone: zoneName(language, slots.timezone) })}
+      </p>
+      {slots.days.slice(0, shown).map((day) => (
+        <section key={day.date} aria-labelledby={`day-${day.date}`} className="flex flex-col gap-2">
+          <h2 id={`day-${day.date}`} className="text-lg font-semibold">
+            {dayLabel(t, language, slots.timezone, day.date)}
+          </h2>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            {day.slots.map((s) => (
+              <button
+                key={s.startsAt}
+                type="button"
+                aria-pressed={chosen === s.startsAt}
+                onClick={() => {
+                  onPick(s.startsAt);
+                }}
+                className="min-h-11 w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base font-medium tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-bold aria-pressed:underline"
+              >
+                {timeIn(language, slots.timezone, s.startsAt)}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {shown < slots.days.length && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setShown(shown + 4);
+          }}
+        >
+          {t('booking.time.more')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** What a booking is, where and when: on every page after booking. */
+function Summary({ view }: { view: ManageView | DetailsView | BookResult }) {
+  const { t, language } = useBookingI18n();
+  const rows: [string, string | null][] = [
+    [t('booking.summary.when'), whenIn(language, view.timezone, view.startsAt)],
+    [t('booking.summary.where'), `${view.organizationName}, ${view.locationName}`],
+    [t('booking.summary.address'), view.address],
+    [t('booking.summary.instructions'), local(view.instructions, language)],
+    [t('booking.summary.company'), view.company],
+    [t('booking.summary.reference'), view.reference],
+    [t('booking.summary.code'), view.code],
+  ];
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-(--radius-control) border border-line p-4">
+      {rows
+        .filter((r): r is [string, string] => r[1] !== null)
+        .map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-sm text-ink-muted">{label}</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function Gone() {
+  const { t } = useBookingI18n();
+  return (
+    <Screen title={t('booking.manage.title')}>
+      <Notice>{t('booking.gone')}</Notice>
+    </Screen>
+  );
+}
+
+// ── The booking page ────────────────────────────────────────────────────────
+
+type Step = 'kind' | 'time' | 'details' | 'done';
+
+export function BookPage({ pageToken }: { pageToken: string }) {
+  const { t, language } = useBookingI18n();
+  const [page, setPage] = useState<BookingPageData | 'gone' | null>(null);
+  const [step, setStep] = useState<Step>('kind');
+  const [kind, setKind] = useState<BookingKind | undefined>();
+  const [slots, setSlots] = useState<SlotDays | null>(null);
+  const [startsAt, setStartsAt] = useState<string | undefined>();
+  const [form, setForm] = useState({ name: '', company: '', email: '', reference: '' });
+  const [showErrors, setShowErrors] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<BookResult | null>(null);
+  useFocusHeading(step);
+
+  useEffect(() => {
+    schedulingApi.bookingPage(pageToken).then(
+      (p) => {
+        setPage(p);
+        const [only] = p.kinds;
+        if (p.kinds.length === 1 && only) {
+          setKind(only);
+          setStep('time');
+        }
+      },
+      () => {
+        setPage('gone');
+      },
+    );
+  }, [pageToken]);
+
+  // Times reload on entering the step, or choosing another kind.
+  useEffect(() => {
+    if (step !== 'time' || !kind) return;
+    schedulingApi.bookingSlots(pageToken, kind).then(setSlots, () => {
+      setNotice(t('booking.failed'));
+    });
+  }, [step, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (page === 'gone') return <Gone />;
+  if (!page) return <Screen title={t('common.loading')} />;
+  const brand = siteBrandOf(page.brandColor);
+  const steps = page.kinds.length > 1 ? 3 : 2;
+  const n = { kind: 1, time: steps - 1, details: steps, done: steps }[step];
+  const progress = step === 'done' ? undefined : t('step.of', { n, total: steps });
+  const eyebrow = `${page.organizationName} · ${page.locationName}`;
+  const logo = page.logoUrl ? { src: page.logoUrl, alt: page.organizationName } : undefined;
+  const chosen =
+    kind && startsAt
+      ? t('booking.chosen', {
+          kind: t(`booking.kind.${kind}`),
+          when: whenIn(language, page.timezone, startsAt),
+        })
+      : undefined;
+
+  const set = (key: keyof typeof form) => (value: string) => {
+    setForm({ ...form, [key]: value });
+  };
+  const named = (v: string) =>
+    showErrors
+      ? !v.trim()
+        ? t('common.required')
+        : hasWebAddress(v)
+          ? t('names.noLinks')
+          : undefined
+      : undefined;
+  const errors = {
+    name: named(form.name),
+    company: named(form.company),
+    email: showErrors && !looksLikeEmail(form.email.trim()) ? t('details.emailInvalid') : undefined,
+    reference:
+      showErrors && form.reference.trim() && hasWebAddress(form.reference)
+        ? t('names.noLinks')
+        : undefined,
+  };
+
+  const submit = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    setNotice(null);
+    const bad =
+      !form.name.trim() ||
+      !form.company.trim() ||
+      hasWebAddress(form.name) ||
+      hasWebAddress(form.company) ||
+      hasWebAddress(form.reference) ||
+      !looksLikeEmail(form.email.trim());
+    if (bad || !kind || !startsAt) return;
+    setBusy(true);
+    try {
+      const done = await schedulingApi.book(pageToken, {
+        kind,
+        startsAt,
+        name: form.name.trim(),
+        company: form.company.trim(),
+        email: form.email.trim(),
+        ...(form.reference.trim() ? { reference: form.reference.trim() } : {}),
+        language,
+      });
+      setResult(done);
+      setStep('done');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'slot_taken') {
+        setStartsAt(undefined);
+        setSlots(null);
+        setStep('time');
+        setNotice(t('booking.time.taken'));
+      } else if (err instanceof ApiError && err.code === 'rate_limited') {
+        setNotice(t('booking.tooMany'));
+      } else {
+        setNotice(t('booking.failed'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const back = (to: Step) => (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        setNotice(null);
+        setStep(to);
+      }}
+    >
+      {t('common.back')}
+    </Button>
+  );
+
+  return (
+    <SiteBrandProvider brand={brand}>
+      {step === 'kind' && (
+        <Screen eyebrow={eyebrow} logo={logo} progress={progress} title={t('booking.kind.title')}>
+          <div className="flex flex-col gap-3">
+            {page.kinds.map((k) => (
+              <ChoiceButton
+                key={k}
+                pressed={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  setStartsAt(undefined);
+                  setSlots(null);
+                  setStep('time');
+                }}
+              >
+                <KindIcon kind={k} />
+                {t(`booking.kind.${k}`)}
+              </ChoiceButton>
+            ))}
+          </div>
+          {local(page.instructions, language) && (
+            <p className="text-ink-muted">{local(page.instructions, language)}</p>
+          )}
+        </Screen>
+      )}
+      {step === 'time' && (
+        <Screen
+          eyebrow={eyebrow}
+          logo={logo}
+          progress={progress}
+          title={t('booking.time.title')}
+          footer={page.kinds.length > 1 ? back('kind') : undefined}
+        >
+          {kind && <p className="font-medium">{t(`booking.kind.${kind}`)}</p>}
+          {notice && <Notice tone="warning">{notice}</Notice>}
+          {slots ? (
+            <TimePicker
+              slots={slots}
+              chosen={startsAt}
+              onPick={(s) => {
+                setStartsAt(s);
+                setNotice(null);
+                setStep('details');
+              }}
+            />
+          ) : (
+            <p>{t('common.loading')}</p>
+          )}
+        </Screen>
+      )}
+      {step === 'details' && (
+        <Screen
+          eyebrow={eyebrow}
+          logo={logo}
+          progress={progress}
+          title={t('booking.details.title')}
+          footer={
+            <>
+              <Button type="submit" form="book" disabled={busy}>
+                {page.requireApproval ? t('booking.request') : t('booking.book')}
+              </Button>
+              {back('time')}
+            </>
+          }
+        >
+          {chosen && <p className="font-medium">{chosen}</p>}
+          <form
+            id="book"
+            noValidate
+            onSubmit={(e) => {
+              void submit(e);
+            }}
+            className="flex flex-col gap-4"
+          >
+            <TextField
+              label={t('booking.details.name')}
+              value={form.name}
+              onChange={set('name')}
+              autoComplete="name"
+              maxLength={120}
+              error={errors.name}
+            />
+            <TextField
+              label={t('booking.details.company')}
+              value={form.company}
+              onChange={set('company')}
+              autoComplete="organization"
+              maxLength={160}
+              error={errors.company}
+            />
+            <TextField
+              label={t('booking.details.email')}
+              type="email"
+              value={form.email}
+              onChange={set('email')}
+              autoComplete="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              error={errors.email}
+            />
+            <TextField
+              label={t('booking.details.reference')}
+              optional
+              value={form.reference}
+              onChange={set('reference')}
+              maxLength={80}
+              error={errors.reference}
+            />
+          </form>
+          <div aria-live="polite">{notice && <Notice tone="warning">{notice}</Notice>}</div>
+        </Screen>
+      )}
+      {step === 'done' && result && (
+        <Screen
+          eyebrow={eyebrow}
+          logo={logo}
+          title={
+            result.status === 'requested' ? t('booking.done.requested') : t('booking.done.booked')
+          }
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-12 text-accent"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M7 12.5l3.5 3.5L17 9" />
+          </svg>
+          <p className="text-lg font-medium">
+            {t(`booking.kind.${result.kind}`)} ·{' '}
+            {whenIn(language, result.timezone, result.startsAt)}
+          </p>
+          {result.status === 'requested' && <p>{t('booking.done.requestedNote')}</p>}
+          <div>
+            <p className="text-sm text-ink-muted">{t('booking.done.code')}</p>
+            <p className="font-mono text-4xl font-bold tracking-[0.3em]">{result.code}</p>
+          </div>
+          <p>{t('booking.done.emailed', { email: result.email })}</p>
+          <a className={linkButton('primary')} href={`/bookings/details/${result.detailsToken}`}>
+            {t('booking.done.addDetails')}
+          </a>
+          <p className="-mt-3 text-sm text-ink-muted">{t('booking.done.optional')}</p>
+          <a className={linkButton('secondary')} href={`/bookings/manage/${result.manageToken}`}>
+            {t('booking.done.manage')}
+          </a>
+          {result.checkInUrl && (
+            <figure className="flex flex-col items-center gap-2">
+              <QrCode
+                text={result.checkInUrl}
+                label={t('booking.qr', { code: result.code })}
+                className="w-full max-w-56"
+              />
+              <figcaption className="text-sm text-ink-muted">{t('booking.done.showQr')}</figcaption>
+            </figure>
+          )}
+        </Screen>
+      )}
+    </SiteBrandProvider>
+  );
+}
+
+// ── The booker's manage page ────────────────────────────────────────────────
+
+export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
+  const { t, language } = useBookingI18n();
+  const token = useHeldToken('manage', fromUrl);
+  const [view, setView] = useState<ManageView | 'gone' | null>(null);
+  const [mode, setMode] = useState<'view' | 'change' | 'confirmCancel'>('view');
+  const [slots, setSlots] = useState<SlotDays | null>(null);
+  const [startsAt, setStartsAt] = useState<string | undefined>();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useFocusHeading(mode);
+
+  useEffect(() => {
+    if (!token) return;
+    schedulingApi.manageBooking(token).then(setView, (err: unknown) => {
+      linkGone('manage', err, () => {
+        setView('gone');
+      });
+    });
+  }, [token]);
+
+  if (view === 'gone' || !token) return <Gone />;
+  if (!view) return <Screen title={t('common.loading')} />;
+
+  const run = async (work: () => Promise<ManageView>, done: string) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setView(await work());
+      setMode('view');
+      setStartsAt(undefined);
+      setNotice(done);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'slot_taken') {
+        setNotice(t('booking.time.taken'));
+        setSlots(await schedulingApi.manageSlots(token));
+      } else if (err instanceof ApiError && err.status === 404)
+        linkGone('manage', err, () => {
+          setView('gone');
+        });
+      else setNotice(t('booking.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = view.status === 'booked' || view.status === 'requested';
+
+  return (
+    <Screen
+      eyebrow={`${view.organizationName} · ${view.locationName}`}
+      title={mode === 'change' ? t('booking.manage.change') : t('booking.manage.title')}
+    >
+      <p className="font-medium">
+        {t(`booking.kind.${view.kind}`)} ·{' '}
+        {t(
+          `booking.status.${view.status === 'requested' ? 'requested' : view.status === 'canceled' ? 'canceled' : 'booked'}`,
+        )}
+      </p>
+      <div aria-live="polite">{notice && <Notice>{notice}</Notice>}</div>
+      <Summary view={view} />
+      {open && mode === 'view' && (
+        <div className="flex flex-col gap-3">
+          <Button
+            onClick={() => {
+              setMode('change');
+              setSlots(null);
+              void schedulingApi.manageSlots(token).then(setSlots);
+            }}
+          >
+            {t('booking.manage.change')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMode('confirmCancel');
+            }}
+          >
+            {t('booking.manage.cancel')}
+          </Button>
+        </div>
+      )}
+      {open && mode === 'change' && (
+        <>
+          {slots ? (
+            <TimePicker slots={slots} chosen={startsAt} onPick={setStartsAt} />
+          ) : (
+            <p>{t('common.loading')}</p>
+          )}
+          {startsAt && (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                void run(
+                  () => schedulingApi.rescheduleBooking(token, startsAt),
+                  t('booking.manage.changed'),
+                );
+              }}
+            >
+              {t('booking.manage.confirmChange', {
+                when: whenIn(language, view.timezone, startsAt),
+              })}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMode('view');
+            }}
+          >
+            {t('common.back')}
+          </Button>
+        </>
+      )}
+      {open && mode === 'confirmCancel' && (
+        <div
+          role="alertdialog"
+          aria-labelledby="cancel-q"
+          className="flex flex-col gap-3 rounded-(--radius-control) border border-danger/40 p-4"
+        >
+          <p id="cancel-q" className="font-medium">
+            {t('booking.manage.cancelConfirm')}
+          </p>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() => {
+              void run(() => schedulingApi.cancelBooking(token), t('booking.manage.canceled'));
+            }}
+          >
+            {t('booking.manage.cancelYes')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMode('view');
+            }}
+          >
+            {t('booking.manage.keep')}
+          </Button>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+// ── The carrier's details page ──────────────────────────────────────────────
+
+export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) {
+  const { t, language } = useBookingI18n();
+  const token = useHeldToken('details', fromUrl);
+  const fileId = useId();
+  const [view, setView] = useState<DetailsView | 'gone' | null>(null);
+  const [form, setForm] = useState({ driverName: '', driverPhone: '', trailer: '' });
+  const [showErrors, setShowErrors] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    schedulingApi.bookingDetails(token).then(
+      (v) => {
+        setView(v);
+        setForm({
+          driverName: v.driverName ?? '',
+          driverPhone: v.driverPhone ?? '',
+          trailer: v.trailer ?? '',
+        });
+      },
+      (err: unknown) => {
+        linkGone('details', err, () => {
+          setView('gone');
+        });
+      },
+    );
+  }, [token]);
+
+  if (view === 'gone' || !token) return <Gone />;
+  if (!view) return <Screen title={t('common.loading')} />;
+
+  const set = (key: keyof typeof form) => (value: string) => {
+    setForm({ ...form, [key]: value });
+    setNotice(null);
+  };
+  const errors = {
+    driverName: showErrors && hasWebAddress(form.driverName) ? t('names.noLinks') : undefined,
+    driverPhone:
+      showErrors && form.driverPhone.trim() && !looksLikePhone(form.driverPhone)
+        ? t('details.phoneInvalid')
+        : undefined,
+    trailer: showErrors && hasWebAddress(form.trailer) ? t('names.noLinks') : undefined,
+  };
+
+  const save = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    if (errors.driverName || errors.trailer) return;
+    if (hasWebAddress(form.driverName) || hasWebAddress(form.trailer)) return;
+    if (form.driverPhone.trim() && !looksLikePhone(form.driverPhone)) return;
+    setBusy(true);
+    try {
+      setView(
+        await schedulingApi.saveBookingDetails(token, {
+          driverName: form.driverName,
+          driverPhone: form.driverPhone,
+          trailer: form.trailer,
+        }),
+      );
+      setNotice(t('booking.details.saved'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404)
+        linkGone('details', err, () => {
+          setView('gone');
+        });
+      else setNotice(t('booking.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upload = async (picked: File | undefined) => {
+    setFileError(null);
+    if (!picked) return;
+    const prepared = await prepareDocument(picked);
+    if ('error' in prepared) {
+      setFileError(
+        t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+      );
+      return;
+    }
+    try {
+      setView(await schedulingApi.uploadBillOfLading(token, prepared.blob));
+      setNotice(t('booking.details.saved'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404)
+        linkGone('details', err, () => {
+          setView('gone');
+        });
+      else setFileError(t('booking.failed'));
+    }
+  };
+  const full = view.files.length >= 3;
+
+  return (
+    <Screen
+      eyebrow={`${view.organizationName} · ${view.locationName}`}
+      title={t('booking.details.pageTitle')}
+      footer={
+        <Button type="submit" form="details" disabled={busy}>
+          {t('booking.details.save')}
+        </Button>
+      }
+    >
+      <Summary view={view} />
+      {view.checkInUrl && (
+        <figure className="flex flex-col items-center gap-2">
+          <QrCode
+            text={view.checkInUrl}
+            label={t('booking.qr', { code: view.code })}
+            className="w-full max-w-56"
+          />
+          <figcaption className="text-sm text-ink-muted">{t('booking.done.showQr')}</figcaption>
+        </figure>
+      )}
+      <p>{t('booking.details.reassure')}</p>
+      <form
+        id="details"
+        noValidate
+        onSubmit={(e) => {
+          void save(e);
+        }}
+        className="flex flex-col gap-4"
+      >
+        <TextField
+          label={t('booking.details.driverName')}
+          value={form.driverName}
+          onChange={set('driverName')}
+          autoComplete="name"
+          maxLength={120}
+          error={errors.driverName}
+        />
+        <TextField
+          label={t('booking.details.driverPhone')}
+          type="tel"
+          inputMode="tel"
+          value={form.driverPhone}
+          onChange={set('driverPhone')}
+          autoComplete="tel"
+          maxLength={40}
+          error={errors.driverPhone}
+        />
+        <TextField
+          label={t('booking.details.trailer')}
+          value={form.trailer}
+          onChange={set('trailer')}
+          maxLength={40}
+          error={errors.trailer}
+        />
+      </form>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={fileId} className="text-sm font-medium">
+          {t('booking.details.bol')}
+        </label>
+        <input
+          id={fileId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          disabled={full}
+          onChange={(e) => {
+            void upload(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+          aria-describedby={`${fileId}-error`}
+          className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+        />
+        {view.files.length > 0 && (
+          <ul className="flex flex-col gap-1 text-sm" aria-label={t('booking.details.bolAdded')}>
+            {view.files.map((f) => {
+              const at = timeIn(language, view.timezone, f.uploadedAt);
+              return (
+                <li key={f.id}>
+                  {f.contentType === 'application/pdf'
+                    ? t('booking.details.addedPdf', { time: at })
+                    : t('booking.details.addedPhoto', { time: at })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {full && <p className="text-sm text-ink-muted">{t('booking.details.bolFull')}</p>}
+        <FieldError id={`${fileId}-error`} message={fileError ?? undefined} />
+      </div>
+      <div aria-live="polite">{notice && <Notice>{notice}</Notice>}</div>
+    </Screen>
+  );
+}

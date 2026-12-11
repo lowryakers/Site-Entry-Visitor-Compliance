@@ -31,11 +31,13 @@ import type { EntryContext } from '../http/entry-auth.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import {
   checkDocuments,
+  enforceUploadCap,
   expiredDocumentsPolicy,
   recordDocuments,
   siteToday,
   type DocumentCheck,
 } from './documents.ts';
+import { attachBooking, siteTakesBookings } from './scheduling.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
 import { logoPath, logoVersion } from './logo.ts';
@@ -130,6 +132,7 @@ export async function loadEntryConfig(
   tx: TenantTx,
   entry: EntryContext,
   entryToken: string,
+  schedulingEnabled = false,
 ): Promise<EntryConfig> {
   const site = await tx
     .selectFrom('locations as l')
@@ -177,6 +180,7 @@ export async function loadEntryConfig(
       kiosk: site.kind === 'kiosk',
       expiredDocuments: await expiredDocumentsPolicy(tx),
       hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),
+      bookings: schedulingEnabled && (await siteTakesBookings(tx, entry.locationId)),
     },
     visitorTypes,
   };
@@ -354,32 +358,8 @@ async function findOrCreatePerson(
 /** What the public sign-in path refuses past (the Dec 11 audit). Null: no cap. */
 export interface SignInLimits {
   documentsMaxPerDay: number | null;
-}
-
-/**
- * The day's uploads at this customer, by the site's own calendar day: every
- * document, whoever added it (a late one staff attached counts too, decision
- * 0045). Only this public path is capped; staff adding a file never are.
- */
-async function enforceUploadCap(
-  tx: TenantTx,
-  entry: EntryContext,
-  newUploads: number,
-  max: number,
-): Promise<void> {
-  if (newUploads === 0) return;
-  const { rows } = await sql<{ n: number }>`
-    SELECT count(*)::int AS n FROM documents
-    WHERE (uploaded_at AT TIME ZONE (SELECT timezone FROM locations WHERE id = ${entry.locationId}))::date
-      = (now() AT TIME ZONE (SELECT timezone FROM locations WHERE id = ${entry.locationId}))::date`.execute(
-    tx,
-  );
-  if ((rows[0]?.n ?? 0) + newUploads > max)
-    throw new HttpError(
-      429,
-      'too_many_uploads',
-      'This site has taken all the documents it can today. Sign in without it, or come back tomorrow.',
-    );
+  /** The server offers scheduling (SCHEDULING_ENABLED): a visit may attach to a booking. */
+  schedulingEnabled?: boolean;
 }
 
 export async function signIn(
@@ -387,6 +367,7 @@ export async function signIn(
   entry: EntryContext,
   request: SignInData,
   limits: SignInLimits = { documentsMaxPerDay: null },
+  now = new Date(),
 ): Promise<SignInResponse> {
   const type = await tx
     .selectFrom('visitor_types')
@@ -519,7 +500,7 @@ export async function signIn(
   if (limits.documentsMaxPerDay !== null)
     await enforceUploadCap(
       tx,
-      entry,
+      entry.locationId,
       documents.given.filter((g) => 'upload' in g).length,
       limits.documentsMaxPerDay,
     );
@@ -640,6 +621,12 @@ export async function signIn(
     documents,
   );
 
+  // A booking becomes this visit (decision 0047): after every rule above has
+  // run unchanged, in the same transaction. No match never fails a sign-in.
+  const booking = limits.schedulingEnabled
+    ? await attachBooking(tx, entry, visit.id, request.booking, request.person.company, now)
+    : null;
+
   return {
     outcome: 'signed_in',
     passToken,
@@ -647,6 +634,7 @@ export async function signIn(
     documents: issued,
     covered: coveredList(covers),
     ...(returning?.issued ? { returningToken: returning.issued } : {}),
+    booking,
   };
 }
 

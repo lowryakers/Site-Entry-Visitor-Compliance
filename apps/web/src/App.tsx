@@ -46,6 +46,17 @@ const AuthPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.AuthPage })),
 );
 
+// The booking pages (decision 0047): their own download, like the staff screens.
+const BookPage = lazy(() =>
+  import('./booking/BookingApp.tsx').then((m) => ({ default: m.BookPage })),
+);
+const ManagePage = lazy(() =>
+  import('./booking/BookingApp.tsx').then((m) => ({ default: m.ManagePage })),
+);
+const DetailsPage = lazy(() =>
+  import('./booking/BookingApp.tsx').then((m) => ({ default: m.DetailsPage })),
+);
+
 /** Shown at once while a screen's code downloads, so a slow connection never looks like a blank page. */
 function Loading() {
   const { t } = useI18n();
@@ -87,6 +98,28 @@ export function App() {
         <Suspense fallback={<Loading />}>
           <StaffApp />
         </Suspense>
+      </Route>
+      <Route path="/book/:pageToken">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <BookPage pageToken={params.pageToken} />
+          </Suspense>
+        )}
+      </Route>
+      {/* The token leaves the address bar once read; the page keeps it. */}
+      <Route path="/bookings/manage/:token?">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <ManagePage token={params.token} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/bookings/details/:token?">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <DetailsPage token={params.token} />
+          </Suspense>
+        )}
       </Route>
       <Route path="/e/:entryToken">
         {(params) => <EntryPage key={params.entryToken} entryToken={params.entryToken} />}

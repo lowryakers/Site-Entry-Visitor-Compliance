@@ -26,6 +26,7 @@ import { siteRoutes } from './routes/site.ts';
 import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
+import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
@@ -82,6 +83,8 @@ export interface ServerDeps {
   signupMaxPerHour?: number;
   /** Documents a customer's visitors may upload a day (DOCUMENTS_MAX_PER_DAY). Absent: no cap. */
   documentsMaxPerDay?: number;
+  /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
+  schedulingEnabled?: boolean;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -149,10 +152,21 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes(deps.db));
-  await app.register(entryRoutes(deps.db, deps.onEmailQueued, deps.documentsMaxPerDay ?? null));
+  const schedulingEnabled = deps.schedulingEnabled === true;
+  await app.register(
+    entryRoutes(deps.db, deps.onEmailQueued, {
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      schedulingEnabled,
+    }),
+  );
   await app.register(
     authRoutes(
-      { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },
+      {
+        db: deps.db,
+        publicUrl,
+        emailQueued: deps.onEmailQueued ?? (() => undefined),
+        schedulingEnabled,
+      },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
       deps.signupMaxPerHour ?? null,
@@ -181,8 +195,18 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    schedulingRoutes({
+      db: deps.db,
+      publicUrl,
+      enabled: schedulingEnabled,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
   await app.register(siteRoutes(publicUrl));
-  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl);
+  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, { schedulingEnabled });
 
   await app.ready();
   // A server that offers nothing at sign-up cannot take a customer: say so loudly.

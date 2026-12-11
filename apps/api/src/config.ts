@@ -56,6 +56,8 @@ export const ServerConfig = z
     // ── Lead follow-up (decision 0023). All off by default. ──
     /** Master switch for capturing leads at sign-up, scheduling and sending. */
     LEADS_ENABLED: flag,
+    /** Appointment scheduling (decision 0047). Off: every booking route and screen is a 404. */
+    SCHEDULING_ENABLED: flag,
     /** Show the optional mobile number and consent box at sign-up. */
     LEADS_PHONE_CAPTURE: flag,
     /** A lead's personal data is deleted this many days after sign-up. */

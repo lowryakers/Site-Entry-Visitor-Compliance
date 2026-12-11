@@ -4,7 +4,7 @@
 // table without adding its factory here is a type error, and the isolation
 // suite then proves the new table cannot leak between customers. Nobody has to
 // remember to write that test.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
@@ -52,6 +52,9 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   returning_tokens: 'org_id',
   signature_reuses: 'org_id',
   retention_events: 'org_id',
+  booking_settings: 'org_id',
+  bookings: 'org_id',
+  booking_files: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -137,6 +140,30 @@ async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+async function makeBooking(tx: TenantTx, orgId: string): Promise<string> {
+  const starts = new Date(Date.now() + 86_400_000);
+  const row = await tx
+    .insertInto('bookings')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      kind: 'delivery',
+      starts_at: starts,
+      ends_at: new Date(starts.getTime() + 3_600_000),
+      status: 'booked',
+      booker_name: 'Sam Lee',
+      booker_company: 'Acme Freight',
+      booker_email: 'sam@example.com',
+      language: 'en',
+      confirmation_code: 'K7M2QX',
+      manage_token_hash: hex64(),
+      details_token_hash: hex64(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeDocument(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('documents')
@@ -190,6 +217,30 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  booking_settings: async (tx, orgId) => {
+    const token = randomBytes(24).toString('base64url');
+    return tx
+      .insertInto('booking_settings')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        page_token: token,
+        page_token_hash: createHash('sha256').update(token).digest('hex'),
+      })
+      .execute();
+  },
+  bookings: makeBooking,
+  booking_files: async (tx, orgId) =>
+    tx
+      .insertInto('booking_files')
+      .values({
+        org_id: orgId,
+        booking_id: await makeBooking(tx, orgId),
+        content_type: 'application/pdf',
+        data: Buffer.from('%PDF-1.4'),
+        sha256: hex64(),
+      })
+      .execute(),
   // The org row already exists for the scoped org; a second one is inserted only
   // in the cross-tenant case, where it must be refused.
   organizations: (tx, orgId) =>

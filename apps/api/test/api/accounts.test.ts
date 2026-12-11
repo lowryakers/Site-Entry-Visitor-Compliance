@@ -270,6 +270,8 @@ describe('sign-up', () => {
     expect(me).toEqual({
       user: { name: 'Sam Lee', email, role: 'owner' },
       organization: { name: 'Acme Foods' },
+      // Off by default (decision 0047): the server does not offer scheduling.
+      scheduling: { available: false, enabled: false },
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });

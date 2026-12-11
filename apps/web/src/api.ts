@@ -40,6 +40,7 @@ import type {
   VisitSummary,
   ReturningRequest,
   ReturningResponse,
+  BookingPrefill,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -60,11 +61,11 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 /** A JSON body, or a file sent as the raw body with its own type. */
 type Body = { json: unknown } | { file: Blob } | undefined;
 
-async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
   return send<T>(method, path, body === undefined ? undefined : { json: body });
 }
 
-async function send<T>(method: Method, path: string, body: Body): Promise<T> {
+export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -98,7 +99,13 @@ const query = (q: VisitLogQuery) => {
   return text ? `?${text}` : '';
 };
 
+const enc = encodeURIComponent;
+
 export const api = {
+  // ── Appointment scheduling (decision 0047) ──
+  bookingPrefill: (entryToken: string, bookingToken: string) =>
+    call<BookingPrefill>('GET', `${entry(entryToken)}/bookings/${enc(bookingToken)}`),
+
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),

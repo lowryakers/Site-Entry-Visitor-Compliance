@@ -17,12 +17,18 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', impo
 // root domain, the host's default address), they move to the app's address, so
 // sign-in cookies and same-origin checks always see one origin.
 const APP_PATHS = /^\/(app|signup|login|auth|e)(\/|$)/;
+// The booking pages (decision 0047), the app's own only while scheduling is on:
+// off, they are the public site's 404 like any address it does not have.
+const BOOKING_PATHS = /^\/(book|bookings)(\/|$)/;
 
 export async function webRoutes(
   app: FastifyInstance,
   root: string,
   publicUrl: string,
+  { schedulingEnabled = false }: { schedulingEnabled?: boolean } = {},
 ): Promise<void> {
+  const appPath = (path: string) =>
+    APP_PATHS.test(path) || (schedulingEnabled && BOOKING_PATHS.test(path));
   const appOrigin = new URL(publicUrl);
   const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''));
   await app.register(fastifyStatic, { root, serve: false });
@@ -36,7 +42,7 @@ export async function webRoutes(
   app.get('/*', { config: { access: 'public', file: true } }, async (request, reply) => {
     const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).replace(/^\/+/, '');
     if (path === 'api' || path.startsWith('api/')) throw notFound();
-    if (request.host !== appOrigin.host && APP_PATHS.test(`/${path}`)) {
+    if (request.host !== appOrigin.host && appPath(`/${path}`)) {
       return reply.redirect(new URL(request.url, appOrigin).toString(), 308);
     }
 
@@ -58,7 +64,7 @@ export async function webRoutes(
     }
     // Not one of the app's own pages: the public site has no such page. A real
     // 404, in the site's layout, so search engines and people both know it.
-    if (!APP_PATHS.test(`/${path}`)) {
+    if (!appPath(`/${path}`)) {
       return reply
         .code(404)
         .header('cache-control', 'no-cache')

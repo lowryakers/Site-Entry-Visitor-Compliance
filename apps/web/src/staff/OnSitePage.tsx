@@ -185,6 +185,11 @@ export function OnSitePage({
                 {documentsOk(t, v.documents).map((ok) => (
                   <Badge key={ok}>{ok}</Badge>
                 ))}
+                {v.bookingStartsAt && (
+                  <Badge>
+                    {t('onSite.booked', { time: formatTime(language, v.bookingStartsAt) })}
+                  </Badge>
+                )}
               </Link>
               <div className="flex gap-2 print:hidden">
                 {confirming === v.id ? (
