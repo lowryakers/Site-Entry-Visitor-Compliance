@@ -55,6 +55,13 @@ describe('the template', () => {
     expect(TEMPLATE).not.toMatch(/\b(complian(t|ce with)|certified|guarantee)/i);
   });
 
+  it('says what a visitor gives: a name, an email or phone, optionally a company (decision 0044)', () => {
+    expect(TEMPLATE).toContain(
+      '2. They give their name, an email or phone (at least one), optionally their company, and the person they are here to see.',
+    );
+    expect(TEMPLATE).not.toContain('if they choose');
+  });
+
   it('opens with the adapt-and-review note', () => {
     expect(TEMPLATE).toContain(
       '> Template to adapt to your site. Review against your own program and audit standard.',

@@ -67,7 +67,7 @@ It applies to everyone who comes to {{locationName}} and is not an employee: {{v
 ### 4.2 Signing in on Entrisa
 
 1. The visitor scans the QR code with their phone camera (no app to install) or opens the link, and chooses who they are: {{visitorTypes}}.
-2. They give their name and, if they choose, their email, phone and company, and the person they are here to see.
+2. They give their name, an email or phone (at least one), optionally their company, and the person they are here to see.
 3. They answer this site's questions, which are set by this site and can be changed in Entrisa. A question set to stop entry (for example recent illness) shows the site's own message and the visitor is not signed in. The refusal is recorded without the answer.
 4. {{documentLine}}
 5. They sign each agreement listed below, by drawing or typing their name.

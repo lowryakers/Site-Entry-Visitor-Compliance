@@ -29,7 +29,7 @@ can't justify $39 a month, the product is wrong, not the customer.**
 ## The promise
 
 - **Ten minutes to set up, measured.** Sign-up to printed poster takes 8
-  actions, and the first visitor signs in with 8 more. A test enforces those
+  actions, and the first visitor signs in with 9 more. A test enforces those
   numbers, so nothing can quietly add a step (decision 0012).
 - **Nothing to maintain.** Defaults, reminders and records that close
   themselves. A site with three visitors a week never has to log in just to

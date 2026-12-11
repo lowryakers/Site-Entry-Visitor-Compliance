@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -31,6 +31,7 @@ test('an owner downloads the audit packet and the spreadsheet from the log', asy
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Ana');
   await page.getByLabel(m['details.lastName']).fill(last);
+  await fillContact(page, 'en');
   await answerAll(page, type.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   for (let i = 0; i < type.agreements.length; i++) {

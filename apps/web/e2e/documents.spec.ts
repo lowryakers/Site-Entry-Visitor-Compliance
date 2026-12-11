@@ -3,7 +3,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, dayFromToday, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
+import {
+  answerAll,
+  dayFromToday,
+  fillContact,
+  giveDocuments,
+  screenIsSound,
+  useLanguage,
+} from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -19,6 +26,7 @@ async function upToDocuments(page: Page, qrPath: string, last: string, returning
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill(last);
+  await fillContact(page, 'en');
   await answerAll(page, contractor.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
 }

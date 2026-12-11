@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { answerAll, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -98,6 +98,7 @@ test('the color carries through every check-in screen; the welcome line only the
 
   await page.getByLabel(m['details.firstName']).fill('Ana');
   await page.getByLabel(m['details.lastName']).fill('Ruiz');
+  await fillContact(page, 'en');
   await answerAll(page, guest.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, guest.documents, 'en');
@@ -196,6 +197,7 @@ test('the pass after a branded check-in keeps Entrisa’s look and its own statu
   await page.getByRole('button', { name: guest.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Ana');
   await page.getByLabel(m['details.lastName']).fill('Pass');
+  await fillContact(page, 'en');
   await answerAll(page, guest.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, guest.documents, 'en');
