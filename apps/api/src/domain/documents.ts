@@ -12,7 +12,7 @@ import {
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
-import { badRequest, notFound } from '../http/http-error.ts';
+import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import { detectImageType } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 
@@ -327,4 +327,37 @@ export async function documentFile(tx: TenantTx, documentId: string) {
     .executeTakeFirst();
   if (!row) throw notFound('No such document');
   return row;
+}
+
+/**
+ * The day's uploads at this customer, by the site's own calendar day: every
+ * document, whoever added it (a late one staff attached counts too, decision
+ * 0045), and every bill of lading a booking received (decision 0047). Only the
+ * public paths are capped: a visitor's sign-in and a booking's details link.
+ * Staff adding a file never are.
+ */
+export async function enforceUploadCap(
+  tx: TenantTx,
+  locationId: string,
+  newUploads: number,
+  max: number,
+): Promise<void> {
+  if (newUploads === 0) return;
+  const { rows } = await sql<{ n: number }>`
+    WITH day AS (
+      SELECT (now() AT TIME ZONE l.timezone)::date AS today, l.timezone
+      FROM locations l WHERE l.id = ${locationId}
+    )
+    SELECT (
+      (SELECT count(*) FROM documents d, day
+        WHERE (d.uploaded_at AT TIME ZONE day.timezone)::date = day.today)
+      + (SELECT count(*) FROM booking_files f, day
+        WHERE (f.uploaded_at AT TIME ZONE day.timezone)::date = day.today)
+    )::int AS n`.execute(tx);
+  if ((rows[0]?.n ?? 0) + newUploads > max)
+    throw new HttpError(
+      429,
+      'too_many_uploads',
+      'This site has taken all the documents it can today. Sign in without it, or come back tomorrow.',
+    );
 }

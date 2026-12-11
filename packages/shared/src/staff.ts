@@ -44,6 +44,8 @@ export const VisitSummary = z.object({
   /** The staff member who signed the visitor out, when one did. */
   signedOutBy: z.string().nullable(),
   documents: z.array(VisitDocument),
+  /** The booked time, when the visit came from a booking (decision 0047). */
+  bookingStartsAt: instant.nullable(),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);

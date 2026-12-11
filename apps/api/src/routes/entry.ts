@@ -35,7 +35,7 @@ export const entryRoutes =
   (
     db: Database,
     emailQueued: () => void = () => undefined,
-    documentsMaxPerDay: number | null = null,
+    options: { documentsMaxPerDay?: number | null; schedulingEnabled?: boolean } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     app.get(
@@ -47,7 +47,7 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          loadEntryConfig(tx, entry, request.params.entryToken),
+          loadEntryConfig(tx, entry, request.params.entryToken, options.schedulingEnabled === true),
         );
       },
     );
@@ -62,7 +62,10 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         const result = await withTenant(db, entry.orgId, (tx) =>
-          signIn(tx, entry, request.body, { documentsMaxPerDay }),
+          signIn(tx, entry, request.body, {
+            documentsMaxPerDay: options.documentsMaxPerDay ?? null,
+            schedulingEnabled: options.schedulingEnabled === true,
+          }),
         );
         // A host may be waiting on this; send now rather than at the next tick.
         if (request.body.hostId) emailQueued();

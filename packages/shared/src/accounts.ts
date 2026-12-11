@@ -69,6 +69,8 @@ export type Role = z.infer<typeof Role>;
 export const SessionInfo = z.object({
   user: z.object({ name: z.string(), email: z.string(), role: Role }),
   organization: z.object({ name: z.string() }),
+  /** Booking (decision 0047): offered by this server, and switched on at a site of the org. */
+  scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 

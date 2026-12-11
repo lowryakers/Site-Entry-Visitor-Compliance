@@ -10,6 +10,7 @@ import {
   Questions,
 } from './content.ts';
 import { looksLikePhone } from './rules.ts';
+import { SignInBooking } from './scheduling.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -86,6 +87,8 @@ export const EntryConfig = z.object({
     expiredDocuments: ExpiredDocuments,
     /** The people a visitor can say they are here to see. Names only; never their email. */
     hosts: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    /** The site takes bookings (decision 0047): a visitor may give a booking code. */
+    bookings: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -177,6 +180,8 @@ export const SignInRequest = z.strictObject({
   documents: z.array(SignInDocument).max(DOCUMENT_KINDS_MAX).default([]),
   /** The token this phone was given at an earlier sign-in, if it has one. */
   returningToken: ReturningToken.optional(),
+  /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
+  booking: SignInBooking.optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -210,6 +215,8 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
     covered: z.array(CoveredAgreement),
     /** For the phone to keep and show next time. Never given to a kiosk. */
     returningToken: z.string().optional(),
+    /** The booking this visit was attached to, if any (decision 0047). */
+    booking: z.object({ code: z.string(), startsAt: z.iso.datetime({ offset: true }) }).nullable(),
   }),
   // A screening answer stopped the sign-in. Not an error: the visitor did
   // nothing wrong, and the site has a message for them.
