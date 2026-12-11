@@ -21,6 +21,11 @@ async function arrivesWithoutCertificate(page: Page, qrPath: string, last: strin
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(en['details.firstName']).fill('Rosa');
   await page.getByLabel(en['details.lastName']).fill(last);
+  // A way to reach them: required once decision 0044 lands, harmless before it,
+  // where the phone sits in the folded "More details".
+  const fold = page.locator('details:not([open]) > summary');
+  if (await fold.count()) await fold.first().click();
+  await page.getByLabel(en['details.phone']).fill('435 851 0275');
   await answerAll(page, contractor.questions, 'en');
   await page.getByRole('button', { name: en['common.continue'] }).click();
   await page.getByRole('button', { name: en['document.skip'] }).click();
