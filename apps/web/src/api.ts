@@ -122,6 +122,13 @@ export const api = {
   onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
   visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
+  /** A file the visitor sent after signing in, attached by an owner or admin (decision 0045). */
+  addLateDocument: (visitId: string, kind: string, expiresOn: string, file: Blob) =>
+    send<VisitDetail>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
+      { file },
+    ),
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),

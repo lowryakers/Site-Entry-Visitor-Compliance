@@ -1,6 +1,8 @@
 // The site's own screens. Every route is 'user': a signed-in staff member, and
 // every query runs as that member's org.
 import {
+  DOCUMENT_MAX_BYTES,
+  DocumentKind,
   EntryPointInfos,
   RollCall,
   RollCallMark,
@@ -13,7 +15,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
-import { documentFile } from '../domain/documents.ts';
+import { addLateDocument, documentFile } from '../domain/documents.ts';
 import {
   currentRollCall,
   finishRollCall,
@@ -30,10 +32,21 @@ import {
   visitDetail,
   visitLog,
 } from '../domain/staff.ts';
+import { badRequest } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const VisitParams = z.object({ visitId: z.uuid() });
 const DocumentParams = z.object({ documentId: z.uuid() });
+const LateDocumentParams = z.object({ visitId: z.uuid(), kind: DocumentKind });
+const LateDocumentQuery = z.strictObject({ expiresOn: z.iso.date() });
+/** What a late file may arrive as; the bytes themselves decide what it is. */
+const DOCUMENT_UPLOAD_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/octet-stream',
+];
 const RollCallParams = z.object({ rollCallId: z.uuid() });
 const EXTENSION = {
   'application/pdf': 'pdf',
@@ -49,6 +62,16 @@ export const staffRoutes =
       request: Parameters<typeof userOf>[0],
       work: Parameters<typeof withTenant<T>>[2],
     ) => withTenant(db, userOf(request).orgId, work);
+
+    // A late document arrives as the raw request body, up to one byte over the
+    // limit so an oversized file gets the same message as at sign-in.
+    app.addContentTypeParser(
+      DOCUMENT_UPLOAD_TYPES,
+      { parseAs: 'buffer', bodyLimit: DOCUMENT_MAX_BYTES + 1 },
+      (_req, body, next) => {
+        next(null, body);
+      },
+    );
 
     app.get(
       '/api/staff/on-site',
@@ -102,6 +125,39 @@ export const staffRoutes =
       '/api/staff/entry-points',
       { config: { access: 'user' }, schema: { response: { 200: EntryPointInfos } } },
       async (request) => asUser(request, (tx) => entryPoints(tx, publicUrl)),
+    );
+
+    // A file the visitor sent after signing in, attached by an owner or admin
+    // (decision 0045). New rows only: what happened at sign-in stays as it was.
+    app.post(
+      '/api/staff/visits/:visitId/documents/:kind',
+      {
+        config: { access: 'user', roles: ['owner', 'admin'] },
+        schema: {
+          params: LateDocumentParams,
+          querystring: LateDocumentQuery,
+          response: { 200: VisitDetail },
+        },
+      },
+      async (request) => {
+        const { orgId, userId } = userOf(request);
+        if (!Buffer.isBuffer(request.body))
+          throw badRequest('Send the document as a photo or a PDF');
+        const file = request.body;
+        return asUser(request, async (tx) => {
+          await addLateDocument(
+            tx,
+            { orgId, userId },
+            {
+              visitId: request.params.visitId,
+              kind: request.params.kind,
+              expiresOn: request.query.expiresOn,
+              file,
+            },
+          );
+          return visitDetail(tx, request.params.visitId);
+        });
+      },
     );
 
     // A visitor's uploaded file, opened by staff. Served as an attachment-safe
