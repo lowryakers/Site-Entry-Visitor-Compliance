@@ -62,6 +62,9 @@ export const en = {
   'document.useOnFile': 'Continue with the one on file',
   'document.replace': 'Add a new certificate instead',
   'document.skip': 'I don’t have it with me',
+  'document.capReached':
+    'This site can’t take any more files today. Continue without it: staff will see that you have one, and may ask to see it.',
+  'document.continueWithout': 'Continue without it',
   'kiosk.done.title': 'You’re signed in, {name}',
   'kiosk.done.hostTold': '{host} has been told you’re here.',
   'kiosk.done.button': 'Done',

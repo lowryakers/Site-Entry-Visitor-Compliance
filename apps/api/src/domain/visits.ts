@@ -32,6 +32,7 @@ import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import {
   checkDocuments,
   enforceUploadCap,
+  uploadsToday,
   expiredDocumentsPolicy,
   recordDocuments,
   siteToday,
@@ -504,7 +505,18 @@ export async function signIn(
       documents.given.filter((g) => 'upload' in g).length,
       limits.documentsMaxPerDay,
     );
-  if (documents.lacking.length && (await expiredDocumentsPolicy(tx)) === 'block') {
+  // A document the site would not take today (its daily limit) and the visitor
+  // went on without: honoured only if the limit really is reached now, never
+  // blocks entry, and is flagged for staff (decision 0048).
+  const claimed = new Set(request.uploadsRefused ?? []);
+  const refused =
+    claimed.size > 0 &&
+    limits.documentsMaxPerDay !== null &&
+    (await uploadsToday(tx, entry.locationId)) >= limits.documentsMaxPerDay
+      ? documents.lacking.filter((k) => claimed.has(k))
+      : [];
+  const stopping = documents.lacking.filter((k) => !refused.includes(k));
+  if (stopping.length && (await expiredDocumentsPolicy(tx)) === 'block') {
     await tx
       .insertInto('audit_log')
       .values({
@@ -516,7 +528,7 @@ export async function signIn(
         data: JSON.stringify({
           name: visitorName,
           email: request.person.email ?? null,
-          documents: documents.lacking,
+          documents: stopping,
           entryPointId: entry.entryPointId,
         }),
       })
@@ -556,6 +568,7 @@ export async function signIn(
       pass_token_hash: hashToken(passToken),
       documents_required: documentsRequired,
       returning_token_id: returning?.id ?? null,
+      uploads_refused: refused,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -609,6 +622,8 @@ export async function signIn(
           signatureId: c.signatureId,
           signedAt: c.signedAt.toISOString(),
         })),
+        // Kinds the site would not store today (decision 0048).
+        ...(refused.length ? { uploadsRefused: refused } : {}),
       }),
     })
     .execute();

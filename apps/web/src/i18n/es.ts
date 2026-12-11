@@ -61,6 +61,9 @@ export const es: Messages = {
   'document.useOnFile': 'Continuar con el registrado',
   'document.replace': 'Agregar un certificado nuevo',
   'document.skip': 'No lo tengo conmigo',
+  'document.capReached':
+    'Este sitio no puede recibir más archivos hoy. Continúe sin él: el personal verá que usted tiene uno y quizás le pida verlo.',
+  'document.continueWithout': 'Continuar sin él',
   'kiosk.done.title': 'Ya está registrado, {name}',
   'kiosk.done.hostTold': '{host} ya sabe que usted está aquí.',
   'kiosk.done.button': 'Listo',

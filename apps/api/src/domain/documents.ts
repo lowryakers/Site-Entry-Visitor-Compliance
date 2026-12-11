@@ -169,7 +169,12 @@ export async function documentOnFile(tx: TenantTx, token: string): Promise<Entry
  */
 export async function visitDocuments(
   tx: TenantTx,
-  visits: { id: string; documentsRequired: readonly string[] }[],
+  visits: {
+    id: string;
+    documentsRequired: readonly string[];
+    /** Kinds the site would not store at sign-in (decision 0048). */
+    uploadsRefused?: readonly string[];
+  }[],
 ): Promise<Map<string, VisitDocument[]>> {
   const ids = visits.filter((v) => v.documentsRequired.length).map((v) => v.id);
   const rows = ids.length
@@ -216,6 +221,7 @@ export async function visitDocuments(
           addedAt: later?.added_at ? later.added_at.toISOString() : null,
           atSignIn: signInState,
           atSignInExpiresOn: atSignIn?.expires_on ?? null,
+          notStored: (v.uploadsRefused ?? []).includes(kind),
         };
       }),
     );
@@ -336,13 +342,8 @@ export async function documentFile(tx: TenantTx, documentId: string) {
  * public paths are capped: a visitor's sign-in and a booking's details link.
  * Staff adding a file never are.
  */
-export async function enforceUploadCap(
-  tx: TenantTx,
-  locationId: string,
-  newUploads: number,
-  max: number,
-): Promise<void> {
-  if (newUploads === 0) return;
+/** Files the site has taken today, in its own time zone: documents and bills of lading. */
+export async function uploadsToday(tx: TenantTx, locationId: string): Promise<number> {
   const { rows } = await sql<{ n: number }>`
     WITH day AS (
       SELECT (now() AT TIME ZONE l.timezone)::date AS today, l.timezone
@@ -354,7 +355,17 @@ export async function enforceUploadCap(
       + (SELECT count(*) FROM booking_files f, day
         WHERE (f.uploaded_at AT TIME ZONE day.timezone)::date = day.today)
     )::int AS n`.execute(tx);
-  if ((rows[0]?.n ?? 0) + newUploads > max)
+  return rows[0]?.n ?? 0;
+}
+
+export async function enforceUploadCap(
+  tx: TenantTx,
+  locationId: string,
+  newUploads: number,
+  max: number,
+): Promise<void> {
+  if (newUploads === 0) return;
+  if ((await uploadsToday(tx, locationId)) + newUploads > max)
     throw new HttpError(
       429,
       'too_many_uploads',

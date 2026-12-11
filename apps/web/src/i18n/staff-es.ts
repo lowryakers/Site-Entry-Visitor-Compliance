@@ -89,6 +89,9 @@ export const staffEs: StaffMessages = {
   'documents.addedLater': 'Agregado después por {name}, {date}. Vigente hasta {expires}.',
   'documents.addedLaterExpired': 'Agregado después por {name}, {date}. Vencido el {expires}.',
   'documents.notGivenAtSignIn': 'No se entregó al registrarse.',
+  'documents.notStored':
+    'No se guardó: se alcanzó el límite diario de archivos del sitio. Revíselo en persona o agréguelo aquí.',
+  'documents.notStoredAtSignIn': 'No se guardó al registrarse (límite diario de archivos).',
   'documents.expiredAtSignIn': 'Vencido al registrarse ({date}).',
   'documents.addFailed': 'No se guardó. Revise el archivo e inténtelo de nuevo.',
   'documents.addNoFile': 'Agregue una foto o un PDF del certificado.',
@@ -98,6 +101,7 @@ export const staffEs: StaffMessages = {
   'documents.addNoDate': 'Escriba la fecha de vencimiento.',
   'documents.flag.expired': 'Seguro vencido',
   'documents.flag.missing': 'Sin seguro registrado',
+  'documents.flag.notStored': 'Seguro no guardado: revíselo',
   'documents.flag.current': 'Seguro registrado',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',

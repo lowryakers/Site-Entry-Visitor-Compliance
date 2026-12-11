@@ -229,14 +229,14 @@ function DocumentRow({
         expires: formatDay(language, d.expiresOn ?? ''),
       })
     : d.status === 'missing' || !d.expiresOn
-      ? t('documents.missing')
+      ? t(d.notStored ? 'documents.notStored' : 'documents.missing')
       : t(d.status === 'current' ? 'documents.current' : 'documents.expiredOn', {
           date: formatDay(language, d.expiresOn),
         });
   const signInLine = late
     ? d.atSignIn === 'expired' && d.atSignInExpiresOn
       ? t('documents.expiredAtSignIn', { date: formatDay(language, d.atSignInExpiresOn) })
-      : t('documents.notGivenAtSignIn')
+      : t(d.notStored ? 'documents.notStoredAtSignIn' : 'documents.notGivenAtSignIn')
     : null;
   return (
     <div className="flex flex-col gap-3 rounded-(--radius-control) border border-line px-4 py-3">

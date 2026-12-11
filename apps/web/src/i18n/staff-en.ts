@@ -86,6 +86,9 @@ export const staffEn = {
   'documents.addedLater': 'Added later by {name}, {date}. Good until {expires}.',
   'documents.addedLaterExpired': 'Added later by {name}, {date}. Expired {expires}.',
   'documents.notGivenAtSignIn': 'Not given at sign-in.',
+  'documents.notStored':
+    "Not stored: the site's daily upload limit was reached. Check it in person, or add it here.",
+  'documents.notStoredAtSignIn': 'Not stored at sign-in (daily upload limit).',
   'documents.expiredAtSignIn': 'Expired at sign-in ({date}).',
   'documents.addFailed': "That didn't save. Check the file and try again.",
   'documents.addNoFile': 'Add a photo or PDF of the certificate.',
@@ -95,6 +98,7 @@ export const staffEn = {
   'documents.addNoDate': 'Enter the expiration date.',
   'documents.flag.expired': 'Insurance expired',
   'documents.flag.missing': 'No insurance on file',
+  'documents.flag.notStored': 'Insurance not stored: check it',
   'documents.flag.current': 'Insurance on file',
   'type.documents': 'Documents',
   'type.askInsurance': 'Ask for a certificate of insurance',
