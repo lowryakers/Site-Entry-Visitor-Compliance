@@ -47,13 +47,18 @@ export function SetupPage({
   // height only when all are in.
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
+  const [schedulingIn, setSchedulingIn] = useState(false);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
   const teamLoaded = useCallback(() => {
     setTeamIn(true);
   }, []);
-  useScrollRestore(content !== null && lookIn && teamIn);
+  const schedulingLoaded = useCallback(() => {
+    setSchedulingIn(true);
+  }, []);
+  const allIn = lookIn && teamIn && (!scheduling || schedulingIn);
+  useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +87,8 @@ export function SetupPage({
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
+    // Only where appointment scheduling is available (decision 0047).
+    ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
@@ -91,7 +98,7 @@ export function SetupPage({
       <PageTitle title={t('setup.title')} />
       {error && <Notice tone="warning">{error}</Notice>}
       <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <SectionMenu sections={sections} label={t('setup.sections')} ready={lookIn && teamIn} />
+        <SectionMenu sections={sections} label={t('setup.sections')} ready={allIn} />
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
           <Card id="look" labelledBy="look-title">
             <h2 id="look-title" className="text-xl">
@@ -204,7 +211,7 @@ export function SetupPage({
 
           {scheduling && (
             <div id="scheduling" className={CARD}>
-              <SchedulingSection />
+              <SchedulingSection onLoaded={schedulingLoaded} />
             </div>
           )}
           <div id="records" className={CARD}>
