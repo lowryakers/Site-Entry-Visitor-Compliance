@@ -1,7 +1,9 @@
 # 0048 At the daily upload limit, the visitor goes on without the file
 
 **Status: Accepted** (owner, December 11, 2026: "Continue without it" and have
-the visit flagged for staff).
+the visit flagged for staff), except the point that a refused file never blocks
+entry where the site blocks missing documents: that one is proposed, for the
+owner to confirm.
 
 **Problem:** #53 capped the files a site takes in a day (`DOCUMENTS_MAX_PER_DAY`).
 A contractor who reached the end of check-in with a new certificate on a day
