@@ -104,16 +104,30 @@ describe('a sign-in email’s HTML', () => {
 });
 
 describe('other addresses', () => {
-  it('stay ordinary teal links: unsubscribe, legal, marketing, another site’s /auth/', () => {
+  it('of ours stay ordinary teal links: unsubscribe, legal, marketing', () => {
     for (const url of [
       'https://app.entrisa.test/api/leads/unsubscribe/abc',
       'https://entrisa.com/privacy',
       'https://entrisa.com/',
-      'https://elsewhere.test/auth/abc',
+      'https://entrisa.com/support',
     ]) {
       const html = textToHtml(`Hi\n\n${url}`, PUBLIC_URL);
       expect(html, url).not.toContain('<table');
       expect(html, url).toContain(`<a href="${url}" style="color:#036E7E;word-break:break-all">`);
+    }
+  });
+
+  it('of anyone else stay plain escaped text, never a link or a button (the Dec 11 audit)', () => {
+    for (const url of [
+      'https://evil.example',
+      'https://elsewhere.test/auth/abc',
+      'http://entrisa.com.evil.example/x',
+      'https://app.entrisa.test.evil.example/auth/abc',
+    ]) {
+      const html = textToHtml(`Visit ${url} today\n\n${url}`, PUBLIC_URL);
+      expect(html, url).not.toContain('<a ');
+      expect(html, url).not.toContain('<table');
+      expect(html, url).toContain(url);
     }
   });
 

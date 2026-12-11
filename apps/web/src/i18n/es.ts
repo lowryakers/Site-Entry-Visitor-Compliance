@@ -80,6 +80,8 @@ export const es: Messages = {
   'agreement.changed': 'Un acuerdo se acaba de actualizar. Por favor léalo de nuevo.',
   'signIn.submitting': 'Registrando su entrada…',
   'signIn.failed': 'No se pudo completar el registro. Por favor intente de nuevo.',
+  'signIn.tooManyUploads':
+    'Este sitio no puede recibir más documentos hoy. Muestre su certificado a la persona que viene a ver o inténtelo de nuevo mañana.',
   'signIn.rateLimited': 'Demasiados intentos. Espere un minuto e intente de nuevo.',
   'blocked.title': 'Por favor no entre todavía',
   'pass.title': 'Pase de visitante',

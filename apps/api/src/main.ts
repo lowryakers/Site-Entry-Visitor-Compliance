@@ -76,6 +76,8 @@ const app = await buildServer({
   trustProxy: config.TRUST_PROXY,
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
+  signupMaxPerHour: config.SIGNUP_MAX_PER_HOUR,
+  documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
   billing,
   retentionCoupons: {
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,

@@ -57,3 +57,14 @@ export function hasContact(email: string | undefined, phone: string | undefined)
   if (!e && !p) return false;
   return (!e || looksLikeEmail(e)) && (!p || looksLikePhone(p));
 }
+
+/**
+ * A web address in a name: "://", "www.", or a domain followed by a slash
+ * ("evil.example/x"). Names go into emails, where a link would be a lure
+ * (the Dec 11 audit), so names never carry one.
+ */
+export const hasWebAddress = (value: string): boolean =>
+  /:\/\/|www\.|[a-z0-9-]+\.[a-z]{2,}\//i.test(value);
+
+/** The English error for a name with a web address; the forms say it in each language. */
+export const NO_LINKS_MESSAGE = "Names can't contain web addresses.";

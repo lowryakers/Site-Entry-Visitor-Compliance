@@ -1,8 +1,18 @@
 // Contracts for sign-up, emailed sign-in links and sessions.
 import { z } from 'zod';
 import { Key, Language, LocalizedText, Setup } from './content.ts';
+import { hasWebAddress, NO_LINKS_MESSAGE } from './rules.ts';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+
+/** A name that may end up in an email: never with a web address in it. */
+const noLinks = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((v) => !hasWebAddress(v), { error: NO_LINKS_MESSAGE });
 
 /** An industry pack a new customer can choose. */
 export const PackChoice = z.object({
@@ -16,12 +26,12 @@ export type PackChoice = z.infer<typeof PackChoice>;
 export const PackChoices = z.array(PackChoice);
 
 export const SignUpRequest = z.strictObject({
-  organizationName: z.string().trim().min(1).max(200),
-  locationName: z.string().trim().min(1).max(200),
+  organizationName: noLinks(200),
+  locationName: noLinks(200),
   timezone: z.string().trim().min(1).max(64),
   packId: Key,
   setup: Setup,
-  name: z.string().trim().min(1).max(120),
+  name: noLinks(120),
   email,
   language: Language,
   /**
@@ -81,7 +91,7 @@ export type TeamMember = z.infer<typeof TeamMember>;
 export const Team = z.array(TeamMember);
 
 export const TeamInvite = z.strictObject({
-  name: z.string().trim().min(1).max(120),
+  name: noLinks(120),
   email,
   role: Role,
   /** The language of the invitation email. */

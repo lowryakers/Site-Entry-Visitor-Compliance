@@ -43,6 +43,8 @@ export default defineConfig({
         // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.
         TRUST_PROXY: 'true',
         ALLOW_DRAFT_PACKS: 'true',
+        // The suites sign up hundreds of sites an hour; the cap itself is tested in the API suite.
+        SIGNUP_MAX_PER_HOUR: '1000',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,
