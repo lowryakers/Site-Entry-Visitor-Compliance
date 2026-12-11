@@ -196,39 +196,56 @@ const schedule = async (site: SignedUp, date?: string) =>
 
 describe('flags', () => {
   it('flag off: every booking route and staff schedule route returns 404', async () => {
-    const off = await buildServer({ db, logLevel: 'silent', allowDraftPacks: true });
-    const site = await signUpAndSignIn(off);
-    const t = 'A'.repeat(32);
+    // Real tokens and ids from a site with booking on, on the same database, so
+    // the global switch is the only thing that can answer 404.
+    const { site, page } = await setUp();
+    const [first] = await slotList(page);
+    if (!first) throw new Error('no slot');
+    const made = await booked(page, booking(first));
+    const upload = (server: FastifyInstance) =>
+      server.inject({
+        method: 'POST',
+        url: `/api/bookings/details/${made.detailsToken}/bol`,
+        headers: { ...fromOurSite, 'content-type': 'application/pdf' },
+        payload: PDF,
+      });
+    expect((await upload(app)).statusCode).toBe(200);
+    const row = await rowOf(site, made.code);
+    const file = await withTenant(db, row.org_id, (tx) =>
+      tx
+        .selectFrom('booking_files')
+        .select('id')
+        .where('booking_id', '=', row.id)
+        .executeTakeFirstOrThrow(),
+    );
+    const m = made.manageToken;
+    const d = made.detailsToken;
     const calls: [method: 'GET' | 'POST' | 'PUT', url: string, body?: object][] = [
-      ['GET', `/api/book/${t}`],
-      ['GET', `/api/book/${t}/logo`],
-      ['GET', `/api/book/${t}/slots?kind=delivery`],
-      ['POST', `/api/book/${t}/bookings`, booking(new Date().toISOString())],
-      ['GET', `/api/bookings/manage/${t}`],
-      ['POST', `/api/bookings/manage/${t}/reschedule`, { startsAt: new Date().toISOString() }],
-      ['POST', `/api/bookings/manage/${t}/cancel`],
-      ['GET', `/api/bookings/details/${t}`],
-      ['PUT', `/api/bookings/details/${t}`, {}],
-      ['GET', `/api/entry/${site.entryToken}/bookings/${t}`],
+      ['GET', `/api/book/${page}`],
+      ['GET', `/api/book/${page}/logo`],
+      ['GET', `/api/book/${page}/slots?kind=delivery`],
+      ['POST', `/api/book/${page}/bookings`, booking(first)],
+      ['GET', `/api/bookings/manage/${m}`],
+      ['GET', `/api/bookings/manage/${m}/slots`],
+      ['POST', `/api/bookings/manage/${m}/reschedule`, { startsAt: first }],
+      ['POST', `/api/bookings/manage/${m}/cancel`],
+      ['GET', `/api/bookings/details/${d}`],
+      ['PUT', `/api/bookings/details/${d}`, {}],
+      ['GET', `/api/entry/${site.entryToken}/bookings/${d}`],
       ['GET', '/api/staff/schedule'],
       ['GET', '/api/staff/schedule/settings'],
       ['PUT', '/api/staff/schedule/settings', OPEN_ALWAYS],
       ['POST', '/api/staff/schedule/settings/new-link'],
-      ['POST', `/api/staff/schedule/${crypto.randomUUID()}/arrived`],
-      ['PUT', `/api/staff/schedule/${crypto.randomUUID()}/door`, { door: 1 }],
-      ['GET', `/api/staff/booking-files/${crypto.randomUUID()}`],
+      ['POST', `/api/staff/schedule/${row.id}/arrived`],
+      ['PUT', `/api/staff/schedule/${row.id}/door`, { door: 1 }],
+      ['GET', `/api/staff/booking-files/${file.id}`],
     ];
+    const off = await buildServer({ db, logLevel: 'silent', allowDraftPacks: true });
     for (const [method, url, body] of calls) {
       const res = await req(off, method, url, body, { cookie: site.cookie });
       expect(res.statusCode, `${method} ${url}`).toBe(404);
     }
-    const bol = await off.inject({
-      method: 'POST',
-      url: `/api/bookings/details/${t}/bol`,
-      headers: { ...fromOurSite, 'content-type': 'application/pdf' },
-      payload: PDF,
-    });
-    expect(bol.statusCode).toBe(404);
+    expect((await upload(off)).statusCode).toBe(404);
     // And the visitor flow and session say nothing of bookings.
     const config = EntryConfig.parse(
       (await req(off, 'GET', `/api/entry/${site.entryToken}`)).json(),
@@ -239,6 +256,15 @@ describe('flags', () => {
     }>();
     expect(me.scheduling).toEqual({ available: false, enabled: false });
     await off.close();
+
+    // The control: with the switch on, the same reads are answered (the logo
+    // only where a site has one, and the arrived action, which ends the links,
+    // is left out).
+    for (const [method, url, body] of calls) {
+      if (method !== 'GET' || url.endsWith('/logo')) continue;
+      const res = await req(app, method, url, body, { cookie: site.cookie });
+      expect(res.statusCode, `on: ${method} ${url}`).toBe(200);
+    }
   });
 
   it('flag off: /book and /bookings are the public 404 page; on, the app shell', async () => {
