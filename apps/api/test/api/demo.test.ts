@@ -453,6 +453,31 @@ describe('the demo site', () => {
     expect(await rowsOf('SELECT 1 FROM people WHERE id = $1', [today.visit.person_id])).toBe(1);
   });
 
+  it('two demo visitors never sign each other out', async () => {
+    // Everyone at the demo starts as the same made-up visitor (the same name,
+    // phone and email), and two prospects can try it at once: the second
+    // check-in must not close the first one's visit as "replaced".
+    const before = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM visits WHERE org_id = $1 AND signed_out_method = 'replaced'`,
+      [demoOrg],
+    );
+    const first = SignInResponse.parse((await checkIn('visitor')).json());
+    const second = SignInResponse.parse((await checkIn('visitor')).json());
+    if (first.outcome !== 'signed_in' || second.outcome !== 'signed_in')
+      throw new Error('not signed in');
+    const open = await admin.query<{ signed_out_at: Date | null }>(
+      `SELECT v.signed_out_at FROM visits v
+       WHERE v.org_id = $1 ORDER BY v.signed_in_at DESC LIMIT 2`,
+      [demoOrg],
+    );
+    expect(open.rows.map((r) => r.signed_out_at)).toEqual([null, null]);
+    const after = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM visits WHERE org_id = $1 AND signed_out_method = 'replaced'`,
+      [demoOrg],
+    );
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+  });
+
   it('demo ignores a returning token', async () => {
     // Make the drivers' agreement reusable at the demo, as a site could.
     await admin.query(

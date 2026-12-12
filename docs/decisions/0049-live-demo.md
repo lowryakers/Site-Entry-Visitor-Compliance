@@ -34,7 +34,10 @@ like. Letting them do one, on their own phone, in half a minute, shows it.
   made-up details. Everything here is erased every night."), announced once; a
   made-up visitor filled in (Sam Rivera, (555) 010-0123) and nothing remembered
   from or kept on the phone (the server ignores a returning token there, so no
-  signature is ever reused); the insurance step is a word about what happens
+  signature is ever reused). Every demo check-in is a new person, with no
+  email kept: everyone starts as the same made-up visitor, and matching them
+  would sign one prospect's visit out (as "replaced") when the next one signs
+  in. The insurance step is a word about what happens
   there, with no upload, and the server refuses document data for the demo;
   "Try again" after a screening stop; the pass ends with "That's what your
   visitors see." and the free trial. Demo pages are `noindex`.

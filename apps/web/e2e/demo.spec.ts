@@ -168,3 +168,29 @@ test('the busy message, when the demo is at its cap', async ({ page }) => {
   }
   await expect(page.getByText(m['demo.busy'])).toBeVisible();
 });
+
+test('two people trying the demo at once each keep their pass', async ({ page, browser }) => {
+  // Everyone at the demo starts as the same made-up visitor (Sam Rivera, the
+  // same phone). The second person's check-in must not sign the first out.
+  if (!visitor) throw new Error('food pack has no visitor');
+  const m = CATALOG.en;
+  const checkIn = async (p: Page) => {
+    await useLanguage(p, 'en');
+    await startDemo(p);
+    await p.getByRole('button', { name: localize(visitor.name, 'en') }).click();
+    await answerAll(p, visitor.questions, 'en');
+    await p.getByRole('button', { name: m['common.continue'] }).click();
+    await signAll(p, visitor.agreements.length, m);
+    await expect(p.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  };
+  await checkIn(page);
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const second = await other.newPage();
+  await second.setExtraHTTPHeaders({ 'x-forwarded-for': '10.250.250.250' });
+  await checkIn(second);
+  // The first person's pass, looked at again: still signed in.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toHaveCount(0);
+  await other.close();
+});
