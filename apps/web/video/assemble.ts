@@ -12,7 +12,15 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { cues, fileOf, scenesOf, type Cut, type Shape, type Viewport } from './scenes.ts';
+import {
+  cues,
+  fileOf,
+  MP4_VERSION,
+  scenesOf,
+  type Cut,
+  type Shape,
+  type Viewport,
+} from './scenes.ts';
 import { durationOf, loudnessOf, mux, soundtrack } from './audio.ts';
 
 const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
@@ -270,7 +278,7 @@ async function build(page: Page, cut: Cut, shape: Shape) {
   });
 
   // 2. The cards, one per English line, drawn for the viewport of its scene.
-  const lines = cues(cut, 'en');
+  const lines = cues(cut, 'en', 'caption');
   const sceneAt = (t: number) => {
     let at = 0;
     for (const scene of scenes) {
@@ -332,8 +340,14 @@ const silentOf = (cut: Cut, shape: Shape) => `${OUT}${cut}/${shape}/video.mp4`;
 
 async function main() {
   // --audio-only: keep the pictures (.out/<cut>/<shape>/video.mp4) and only
-  // make and add the sound.
-  const audioOnly = process.argv.includes('--audio-only');
+  // make and add the sound. --audio-from-mp4: the same, taking the pictures
+  // from the committed files of the previous video version in public/media.
+  const fromMp4 = process.argv.includes('--audio-from-mp4');
+  const audioOnly = fromMp4 || process.argv.includes('--audio-only');
+  const picturesOf = (cut: Cut, shape: Shape) =>
+    fromMp4
+      ? `${MEDIA}${fileOf(cut, 'mp4', shape).replace(/-v\d+\.mp4$/, `-v${String(MP4_VERSION - 1)}.mp4`)}`
+      : silentOf(cut, shape);
   mkdirSync(MEDIA, { recursive: true });
   const built: Record<string, unknown> = {};
   if (!audioOnly) {
@@ -357,11 +371,11 @@ async function main() {
   }
   // The sound: one soundtrack per cut, the same for both shapes.
   for (const cut of ['full', 'core'] as const) {
-    const total = durationOf(silentOf(cut, 'wide'));
+    const total = durationOf(picturesOf(cut, 'wide'));
     const sound = soundtrack(cut, total, OUT);
     for (const shape of ['wide', 'tall'] as const) {
       const file = `${MEDIA}${fileOf(cut, 'mp4', shape)}`;
-      mux(silentOf(cut, shape), sound.file, file);
+      mux(picturesOf(cut, shape), sound.file, file);
       built[file] = { seconds: total, ...loudnessOf(file), lines: sound.lines };
     }
   }
