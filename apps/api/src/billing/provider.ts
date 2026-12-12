@@ -63,6 +63,12 @@ export function checkoutSessionParams(
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     locale: input.language,
+    // Sales tax by Stripe Tax, from the billing address Checkout always asks
+    // for. Not Managed Payments, which does not allow automatic_tax. No
+    // customer_update: the session sends customer_email, not a customer.
+    automatic_tax: { enabled: true },
+    billing_address_collection: 'required',
+    managed_payments: { enabled: false },
     // Above the Subscribe button, only when a trial comes first: the card is
     // charged automatically after it, and how to cancel (decision 0042).
     ...(input.withTrial

@@ -14,9 +14,9 @@ const EVERY: Record<Language, Record<Plan, string>> = {
 
 const SENTENCE: Record<Language, (price: string, every: string, days: string) => string> = {
   en: (price, every, days) =>
-    `After your ${days}-day free trial, your card is charged $${price} per location every ${every} until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    `After your ${days}-day free trial, your card is charged $${price} per location every ${every}, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   es: (price, every, days) =>
-    `Después de su prueba gratuita de ${days} días, se cobrará a su tarjeta $${price} por ubicación cada ${every} hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    `Después de su prueba gratuita de ${days} días, se cobrará a su tarjeta $${price} por ubicación cada ${every}, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
 };
 
 export function chargeSentence(language: Language, plan: Plan, trialDays: number): string {
