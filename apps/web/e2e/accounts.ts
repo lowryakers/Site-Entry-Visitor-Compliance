@@ -39,13 +39,30 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
   page.on('console', onConsole);
   try {
     await page.goto('/signup');
-    await page.getByLabel(m['signup.company']).fill(`Site ${label}`);
+    events.push(`${at()} loaded`);
+    const company = page.getByLabel(m['signup.company']);
+    const note = async (step: string) => {
+      const v = await company.inputValue().catch(() => '?');
+      const same = await company
+        .evaluate((e) => (e as HTMLElement).dataset.repro === '1')
+        .catch(() => false);
+      events.push(`${at()} ${step}: company=${JSON.stringify(v)} sameInput=${String(same)}`);
+    };
+    await company.fill(`Site ${label}`);
+    await company.evaluate((e) => {
+      (e as HTMLElement).dataset.repro = '1';
+    });
+    await note('company filled');
     await page.getByLabel(m['signup.location']).fill('Plant 1');
+    await note('location filled');
     await page.getByRole('radio', { name: pack.name.en }).check();
+    await note('pack chosen');
     const lean = page.getByRole('radio', { name: m['signup.setup.full'] });
     if (await lean.isVisible()) await lean.check();
+    await note('setup chosen');
     await page.getByLabel(m['signup.name']).fill('Sam Lee');
     await page.getByLabel(m['signup.email']).fill(email);
+    await note('email filled');
     events.push(`${at()} submitting`);
     await page.getByRole('button', { name: m['signup.submit'] }).click();
     events.push(`${at()} clicked`);
