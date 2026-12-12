@@ -2,6 +2,7 @@
 // in the registry, so the site tests (site.test.ts) check them like every other
 // public page; this file checks what is special to them.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { encode } from 'uqr';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,11 +18,14 @@ import { BANNED } from '../support/banned-phrases.ts';
 
 const APP = 'https://app.entrisa.test';
 const WEBSITE = 'https://entrisa.com';
+const WEB_PUBLIC = fileURLToPath(new URL('../../../web/public/', import.meta.url));
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
   db = runtimeDatabase();
-  app = await buildServer({ db, logLevel: 'silent', publicUrl: APP });
+  // The web app's public files as the build copies them, so the tools' files
+  // are served without a build first (CI tests before it builds).
+  app = await buildServer({ db, logLevel: 'silent', publicUrl: APP, webRoot: WEB_PUBLIC });
 });
 afterAll(async () => {
   await app.close();
