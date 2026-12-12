@@ -25,12 +25,15 @@ export async function webRoutes(
   app: FastifyInstance,
   root: string,
   publicUrl: string,
-  { schedulingEnabled = false }: { schedulingEnabled?: boolean } = {},
+  {
+    schedulingEnabled = false,
+    demoEnabled = false,
+  }: { schedulingEnabled?: boolean; demoEnabled?: boolean } = {},
 ): Promise<void> {
   const appPath = (path: string) =>
     APP_PATHS.test(path) || (schedulingEnabled && BOOKING_PATHS.test(path));
   const appOrigin = new URL(publicUrl);
-  const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''));
+  const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''), demoEnabled);
   await app.register(fastifyStatic, { root, serve: false });
 
   const isFile = (relative: string) => {
