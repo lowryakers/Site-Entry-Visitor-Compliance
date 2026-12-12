@@ -302,6 +302,7 @@ async function findOrCreatePerson(
   tx: TenantTx,
   orgId: string,
   p: SignInData['person'],
+  demo: boolean,
 ): Promise<string> {
   const details = {
     first_name: p.firstName,
@@ -309,6 +310,18 @@ async function findOrCreatePerson(
     phone: p.phone ?? null,
     company: p.company ?? null,
   };
+  // The demo (decision 0049): every check-in is someone new. Everyone there
+  // starts as the same made-up visitor, so matching them would sign one
+  // prospect's visit out the moment the next one signs in. No email is kept:
+  // the demo never sends one.
+  if (demo) {
+    const created = await tx
+      .insertInto('people')
+      .values({ org_id: orgId, ...details })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return created.id;
+  }
   if (p.email) {
     // Matched on email: the one thing a visitor types that is actually theirs.
     const r = await sql<{ id: string }>`
@@ -546,7 +559,7 @@ export async function signIn(
     return { outcome: 'blocked', message: DOCUMENT_BLOCKED };
   }
 
-  const personId = await findOrCreatePerson(tx, entry.orgId, request.person);
+  const personId = await findOrCreatePerson(tx, entry.orgId, request.person, entry.demo);
 
   // Signing in again without signing out closes the earlier visit, and says so.
   await tx
