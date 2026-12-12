@@ -71,6 +71,15 @@ export const es: Messages = {
   'kiosk.done.button': 'Listo',
   'entry.inactive': 'Este registro todavía no está activado. Pregunte en el sitio.',
   'blocked.back': 'Volver y cambiar mi respuesta',
+  'demo.banner': 'Demostración: use datos inventados. Todo se borra cada noche.',
+  'demo.documentStep':
+    'En un registro real, el contratista toma aquí una foto de su certificado de seguro. En la demostración se omite.',
+  'demo.tryAgain': 'Intentar de nuevo',
+  'demo.busy':
+    'La demostración está ocupada en este momento. Vuelva a intentarlo mañana o comience una prueba gratuita.',
+  'demo.passTitle': 'Eso es lo que ven sus visitantes.',
+  'demo.startTrial': 'Comience su prueba gratuita',
+  'demo.backHome': 'Volver a entrisa.com',
   'agreement.typeName': 'Escriba su nombre completo para firmar',
   'agreement.nameRequired': 'Escriba su nombre completo.',
   'agreement.draw': 'Firme aquí',

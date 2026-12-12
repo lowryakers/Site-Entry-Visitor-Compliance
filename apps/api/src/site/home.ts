@@ -7,6 +7,7 @@ import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { escapeHtml, layout } from './pages.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
+import { CSS_TRY, tryBand } from './try.ts';
 
 // The yearly plan against twelve monthly payments: what it saves, and what it
 // comes to a month. Worked out from the prices, never typed in.
@@ -686,11 +687,13 @@ const closer = (signup: string) => `<section class="closer" aria-labelledby="clo
   </div>
 </section>`;
 
-export function homePage(appUrl: string): string {
+export function homePage(appUrl: string, options: { demo?: boolean } = {}): string {
   const signup = `${escapeHtml(appUrl)}/signup`;
+  // The demo band, under the hero (decision 0049), only while the demo is on.
   const body = `${ICONS}
 <main>
 ${hero(signup)}
+${options.demo ? tryBand() : ''}
 ${problem}
 ${facts}
 ${plan(signup)}
@@ -716,7 +719,8 @@ ${closer(signup)}
       CSS_PRICING +
       CSS_FAQ +
       CSS_FINE +
-      CSS_CLOSER,
+      CSS_CLOSER +
+      (options.demo ? CSS_TRY : ''),
     // The industry cards' script (decision 0046): the front page only.
     { path: '/', jsonLd: HOME_STRUCTURED_DATA, scripts: ['/site/industries-v1.js'] },
   );

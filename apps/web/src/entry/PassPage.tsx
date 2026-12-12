@@ -8,7 +8,8 @@ import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
-import { bookedNote, coveredNotes, passStore } from './pass-store.ts';
+import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
+import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
 
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -31,6 +32,9 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [notes] = useState(() => coveredNotes.get(passToken));
   // The booking this visit came from, if any (decision 0047).
   const [booked] = useState(() => bookedNote.get(passToken));
+  // A pass from the live demo (decision 0049).
+  const [demo] = useState(() => demoPass.get(passToken));
+  useNoIndex(demo);
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -75,91 +79,95 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
 
   const signedOut = pass.signedOutAt !== null;
   return (
-    <Screen
-      eyebrow={siteLabel(pass)}
-      title={signedOut ? t('pass.signedOut') : t('pass.title')}
-      footer={
-        signedOut ? undefined : confirming ? (
-          <>
-            <Button variant="danger" onClick={() => void signOut()} disabled={signingOut}>
-              {t(signingOut ? 'pass.signingOut' : 'pass.confirmSignOut')}
-            </Button>
+    <>
+      {demo && <DemoBanner />}
+      <Screen
+        eyebrow={siteLabel(pass)}
+        title={signedOut ? t('pass.signedOut') : t('pass.title')}
+        footer={
+          signedOut ? undefined : confirming ? (
+            <>
+              <Button variant="danger" onClick={() => void signOut()} disabled={signingOut}>
+                {t(signingOut ? 'pass.signingOut' : 'pass.confirmSignOut')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setConfirming(false);
+                }}
+              >
+                {t('pass.cancel')}
+              </Button>
+            </>
+          ) : (
             <Button
-              variant="secondary"
               onClick={() => {
-                setConfirming(false);
+                setConfirming(true);
               }}
             >
-              {t('pass.cancel')}
+              {t('pass.signOut')}
             </Button>
-          </>
-        ) : (
-          <Button
-            onClick={() => {
-              setConfirming(true);
-            }}
-          >
-            {t('pass.signOut')}
-          </Button>
-        )
-      }
-    >
-      {!signedOut && <AlreadySignedNotes notes={notes} />}
-      {booked && (
-        <p className="text-ink-muted">
-          {booked.code
-            ? t('pass.booked', { time: siteTime(booked), code: booked.code })
-            : t('pass.bookedAt', { time: siteTime(booked) })}
-        </p>
-      )}
-      <section
-        aria-label={t('pass.title')}
-        className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
+          )
+        }
       >
-        <div
-          className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
+        {!signedOut && <AlreadySignedNotes notes={notes} />}
+        {booked && (
+          <p className="text-ink-muted">
+            {booked.code
+              ? t('pass.booked', { time: siteTime(booked), code: booked.code })
+              : t('pass.bookedAt', { time: siteTime(booked) })}
+          </p>
+        )}
+        <section
+          aria-label={t('pass.title')}
+          className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
         >
-          <span className="text-sm font-semibold tracking-wide uppercase">
-            {localize(pass.visitorTypeName, language)}
-          </span>
-          {!signedOut && (
-            <span className="text-sm tabular-nums" aria-live="off">
-              {t('pass.now')} {time(now, true)}
+          <div
+            className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
+          >
+            <span className="text-sm font-semibold tracking-wide uppercase">
+              {localize(pass.visitorTypeName, language)}
             </span>
-          )}
-        </div>
-        <dl className="flex flex-col gap-4 px-5 py-5">
-          <div>
-            <dt className="sr-only">{t('details.firstName')}</dt>
-            <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
-            {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
+            {!signedOut && (
+              <span className="text-sm tabular-nums" aria-live="off">
+                {t('pass.now')} {time(now, true)}
+              </span>
+            )}
           </div>
-          {pass.hostName && (
+          <dl className="flex flex-col gap-4 px-5 py-5">
             <div>
-              <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
-              <dd className="text-lg">{pass.hostName}</dd>
+              <dt className="sr-only">{t('details.firstName')}</dt>
+              <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
+              {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
             </div>
-          )}
-          <div>
-            <dt className="text-sm text-ink-muted">{t('pass.signedIn')}</dt>
-            <dd className="text-lg tabular-nums">
-              {date(pass.signedInAt)}, {time(pass.signedInAt)}
-            </dd>
-          </div>
-          {pass.signedOutAt && (
+            {pass.hostName && (
+              <div>
+                <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
+                <dd className="text-lg">{pass.hostName}</dd>
+              </div>
+            )}
             <div>
-              <dt className="text-sm text-ink-muted">{t('pass.signedOut')}</dt>
-              <dd className="text-lg tabular-nums">{time(pass.signedOutAt)}</dd>
+              <dt className="text-sm text-ink-muted">{t('pass.signedIn')}</dt>
+              <dd className="text-lg tabular-nums">
+                {date(pass.signedInAt)}, {time(pass.signedInAt)}
+              </dd>
             </div>
-          )}
-        </dl>
-      </section>
-      {signedOut ? (
-        <p className="text-lg">{t('pass.signedOutBody')}</p>
-      ) : (
-        <p className="text-ink-muted">{t('pass.keep')}</p>
-      )}
-      {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
-    </Screen>
+            {pass.signedOutAt && (
+              <div>
+                <dt className="text-sm text-ink-muted">{t('pass.signedOut')}</dt>
+                <dd className="text-lg tabular-nums">{time(pass.signedOutAt)}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+        {signedOut ? (
+          <p className="text-lg">{t('pass.signedOutBody')}</p>
+        ) : (
+          <p className="text-ink-muted">{t('pass.keep')}</p>
+        )}
+        {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
+        {demo && <DemoPassEnd />}
+      </Screen>
+    </>
   );
 }

@@ -79,6 +79,7 @@ const app = await buildServer({
   signupMaxPerHour: config.SIGNUP_MAX_PER_HOUR,
   documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
   schedulingEnabled: config.SCHEDULING_ENABLED,
+  demoEnabled: config.DEMO_ENABLED,
   billing,
   retentionCoupons: {
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,

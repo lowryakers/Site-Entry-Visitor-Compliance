@@ -1,0 +1,74 @@
+// "Try a check-in yourself" (decision 0049): a band under the hero, shown only
+// while the demo is on. One link, no script: phones get a full-width button;
+// a desktop with a mouse also gets a QR code to scan, and the same link reads
+// "or try it on this screen". The front page is English (decision 0046); the
+// Spanish of each line is kept here, guarded by the site tests.
+import { COMPANY } from '@app/shared/legal';
+import { encode } from 'uqr';
+
+export const TRY_TEXT = {
+  heading: { en: 'Try a check-in yourself', es: 'Pruebe un registro usted mismo' },
+  line: {
+    en: 'It’s the real thing, at a sample food plant. Takes about 30 seconds.',
+    es: 'Es el sistema real, en una planta de alimentos de ejemplo. Toma unos 30 segundos.',
+  },
+  button: { en: 'Try a check-in now', es: 'Probar un registro ahora' },
+  onThisScreen: { en: 'or try it on this screen', es: 'o pruébelo en esta pantalla' },
+  caption: { en: 'Scan with your phone’s camera', es: 'Escanee con la cámara de su teléfono' },
+  qrLabel: {
+    en: 'QR code that opens the sample check-in',
+    es: 'Código QR que abre el registro de ejemplo',
+  },
+} as const;
+
+const en = (key: keyof typeof TRY_TEXT) => TRY_TEXT[key].en;
+
+/** Where the QR points: the website's own /try, so the code never has to change. */
+export const TRY_URL = `${COMPANY.website}/try`;
+
+/** The QR as one SVG path from the encoder's grid (as apps/web/src/ui/QrCode.tsx). */
+export function qrSvg(text: string, label: string): string {
+  const { data, size } = encode(text, { ecc: 'M', border: 2 });
+  const cells: string[] = [];
+  data.forEach((row, y) => {
+    row.forEach((dark, x) => {
+      if (dark) cells.push(`M${String(x)} ${String(y)}h1v1h-1z`);
+    });
+  });
+  return `<svg role="img" aria-label="${label}" viewBox="0 0 ${String(size)} ${String(size)}" shape-rendering="crispEdges" width="168" height="168"><path d="${cells.join('')}" fill="#000"/></svg>`;
+}
+
+export const tryBand = () => `<section class="try" aria-labelledby="try-h">
+  <div class="wrap try-in">
+    <div class="try-copy">
+      <h2 id="try-h">${en('heading')}</h2>
+      <p>${en('line')}</p>
+      <a class="btn primary try-now" href="/try"><span class="try-btn">${en('button')}</span><span class="try-alt">${en('onThisScreen')}</span></a>
+    </div>
+    <figure class="try-qr">
+      ${qrSvg(TRY_URL, en('qrLabel'))}
+      <figcaption>${en('caption')}</figcaption>
+    </figure>
+  </div>
+</section>`;
+
+export const CSS_TRY = `
+.try{padding:28px 0;background:var(--mint-100);border-block:1px solid rgba(11,31,42,.08)}
+.try-in{display:flex;align-items:center;justify-content:space-between;gap:32px}
+.try-copy{flex:1;min-width:0}
+.try h2{margin:0 0 6px;font:600 24px/1.2 var(--sans);color:var(--ink)}
+.try p{margin:0 0 16px;color:var(--ink)}
+.try-now{width:100%}
+.try-alt{display:none}
+.try-qr{display:none;margin:0;text-align:center}
+.try-qr svg{display:block;background:#fff;padding:8px;border-radius:12px}
+.try-qr figcaption{margin-top:8px;font-size:14px;color:var(--ink)}
+@media (hover:hover) and (pointer:fine) and (min-width:900px){
+  .try-qr{display:block}
+  .try .btn.try-now{width:auto;min-height:auto;padding:0;background:none;box-shadow:none;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px;font-weight:600}
+  .try .btn.try-now:hover{transform:none;background:none}
+  .try .btn.try-now:active{background:none}
+  .try-btn{display:none}
+  .try-alt{display:inline}
+}
+`;

@@ -243,6 +243,7 @@ export interface Organizations {
   created_at: Generated<Timestamp>;
   expired_documents: Generated<string>;
   id: string;
+  is_demo: Generated<boolean>;
   name: string;
   retention_years: Generated<number>;
 }

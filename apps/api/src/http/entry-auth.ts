@@ -15,6 +15,8 @@ export interface EntryContext {
   orgId: string;
   locationId: string;
   entryPointId: string;
+  /** The made-up demo site (decision 0049). */
+  demo: boolean;
 }
 
 declare module 'fastify' {
@@ -28,8 +30,14 @@ const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 /**
  * @param billingEnabled where billing is on, a site's QR codes work only while
  * its subscription is live (trialing, active, or past due while Stripe retries).
+ * @param demoEnabled the demo site (decision 0049) answers only while the demo
+ * is on, and then without a subscription: it never has one.
  */
-export function entryAuthenticator(db: Database, billingEnabled: boolean): Authenticator {
+export function entryAuthenticator(
+  db: Database,
+  billingEnabled: boolean,
+  demoEnabled = false,
+): Authenticator {
   return async (request) => {
     const token = (request.params as { entryToken?: unknown }).entryToken;
     if (typeof token !== 'string' || !TOKEN.test(token)) throw notFound();
@@ -37,7 +45,12 @@ export function entryAuthenticator(db: Database, billingEnabled: boolean): Authe
       SELECT * FROM app.resolve_entry_point(${hashToken(token)})`.execute(db);
     const row = rows[0];
     if (!row) throw notFound();
-    if (billingEnabled) {
+    const org = await withTenant(db, row.org_id, (tx) =>
+      tx.selectFrom('organizations').select('is_demo').executeTakeFirst(),
+    );
+    const demo = org?.is_demo === true;
+    if (demo && !demoEnabled) throw notFound();
+    if (billingEnabled && !demo) {
       const sub = await withTenant(db, row.org_id, (tx) =>
         tx.selectFrom('subscriptions').select('status').executeTakeFirst(),
       );
@@ -49,6 +62,7 @@ export function entryAuthenticator(db: Database, billingEnabled: boolean): Authe
       orgId: row.org_id,
       locationId: row.location_id,
       entryPointId: row.entry_point_id,
+      demo,
     };
   };
 }

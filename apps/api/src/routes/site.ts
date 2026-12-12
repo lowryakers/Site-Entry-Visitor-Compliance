@@ -10,9 +10,10 @@ import { quickstartPage, securityPage } from '../site/guides.ts';
 import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
+import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
 export const siteRoutes =
-  (publicUrl: string): FastifyPluginCallbackZod =>
+  (publicUrl: string, options: { demoEnabled?: boolean } = {}): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
     // Pages change only with a deploy; a short cache keeps them quick without
@@ -22,7 +23,24 @@ export const siteRoutes =
       'cache-control': 'public, max-age=300',
       body,
     });
-    const home = html(homePage(appUrl));
+    const demo = options.demoEnabled === true;
+    const home = html(homePage(appUrl, { demo }));
+
+    // The live demo (decision 0049): /try sends to the demo site's check-in on
+    // the app's address. While the demo is off it is the ordinary 404 page.
+    app.get(
+      '/try',
+      { config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
+      async (_request, reply) => {
+        if (!demo) {
+          reply.callNotFound();
+          return reply;
+        }
+        return reply
+          .header('cache-control', 'no-store')
+          .redirect(`${appUrl}/e/${DEMO_ENTRY_TOKEN}`, 302);
+      },
+    );
     const legal = Object.fromEntries(
       LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl))]),
     );
