@@ -1,8 +1,9 @@
 # DIAGNOSTIC ONLY (branch claude/iphone-signup-repro, never merged): why does
 # sign-up sometimes never reach "Check your email" on iPhone (WebKit) only?
-# Runs the sign-up spec and an instrumented copy of the sign-up steps 30 times
-# each on the iPhone project, then prints every failure's page snapshot and the
-# API's sign-up lines into this job's log.
+# Round 1 (30x the sign-up steps alone on iPhone): 0 failures. Round 2: the
+# full suite three times at once, signUpSite instrumented (accounts.ts), and on
+# any failure the page's events plus the API's slow or failed sign-ups and its
+# warnings and errors, printed into this job's log.
 name: iPhone sign-up repro
 
 on:
@@ -14,6 +15,10 @@ permissions:
 
 jobs:
   repro:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
@@ -26,7 +31,6 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
-      CI: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -36,26 +40,31 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
-      - name: Sign-up spec x30 on iPhone
+      - name: Full browser suite (run ${{ matrix.run }})
         continue-on-error: true
-        working-directory: apps/web
-        run: pnpm exec playwright test e2e/signup-form.spec.ts --project=phone-iphone --repeat-each=30 --reporter=list --trace=retain-on-failure
-      - name: API sign-up lines (run 1)
+        run: pnpm e2e 2>&1 | tee e2e.log
+      - name: Failures and REPRO lines
+        if: always()
+        run: |
+          grep -E '✘|^\s+[0-9]+ (passed|failed|flaky)' e2e.log || true
+          grep 'REPRO ' e2e.log | cut -c1-4000 || true
+      - name: API sign-ups that were slow or not 200, and API warnings and errors
         if: always()
         working-directory: apps/web
         run: |
-          grep -E '"url":"/api/signup"|"statusCode":(4|5)[0-9][0-9]' .e2e/api.log | cut -c1-400 | tail -200 || true
-      - name: Instrumented sign-up x30 on iPhone
-        continue-on-error: true
-        working-directory: apps/web
-        run: pnpm exec playwright test e2e/zz-signup-repro.spec.ts --project=phone-iphone --repeat-each=30 --reporter=list --trace=retain-on-failure
-      - name: API sign-up lines (run 2)
-        if: always()
-        working-directory: apps/web
-        run: |
-          grep -E '"url":"/api/signup"|"statusCode":(4|5)[0-9][0-9]' .e2e/api.log | cut -c1-400 | tail -200 || true
-      - name: Failure snapshots
-        if: always()
-        working-directory: apps/web
-        run: |
-          find test-results -name error-context.md -print -exec cat {} \; || true
+          node -e '
+            const lines = require("fs").readFileSync(".e2e/api.log", "utf8").split("\n");
+            const signup = new Map(); let total = 0;
+            for (const l of lines) {
+              let j; try { j = JSON.parse(l); } catch { continue; }
+              const r = j.req || {};
+              if (j.msg === "incoming request" && r.method === "POST" && r.url === "/api/signup") { signup.set(j.reqId + "@" + j.pid, j); total++; }
+              if (j.msg === "request completed" && signup.has(j.reqId + "@" + j.pid)) {
+                const s = (j.res || {}).statusCode;
+                if (s !== 200 || j.responseTime > 1000)
+                  console.log("SIGNUP", new Date(j.time).toISOString(), s, Math.round(j.responseTime) + "ms", signup.get(j.reqId + "@" + j.pid).req.remoteAddress);
+              }
+              if (j.level >= 40) console.log("LOG", j.level, new Date(j.time).toISOString(), (j.msg || "").slice(0, 200), JSON.stringify(j.err || j.error || "").slice(0, 300));
+            }
+            console.log("signups in all:", total);
+          ' | tail -120
