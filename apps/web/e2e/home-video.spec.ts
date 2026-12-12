@@ -87,6 +87,21 @@ test('a video that cannot load: the link to open it, within 2 s', async ({ page 
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 
+test('a video that failed before the script ran: the link all the same', async ({ page }) => {
+  // The video answers 404 at once and the watcher arrives late, as on a fast
+  // failure (WebKit can finish the 404 before a deferred script runs).
+  await page.route('**/media/*.mp4', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.route('**/site/video-v5.js', async (route) => {
+    await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.networkState)).toBe(3);
+  const link = status(page).getByRole('link', { name: 'Open the video (MP4)' });
+  await expect(link).toBeVisible({ timeout: 5_000 });
+  expect(await player(page).getAttribute('data-start-error')).toMatch(/^(media-error|no-source)/);
+});
+
 /** Holds every mp4 request until released. */
 function hold(page: Page) {
   const held: Route[] = [];
@@ -105,7 +120,9 @@ function hold(page: Page) {
 
 test('a press that does not start it: the link at 8 s, gone once it plays', async ({ page }) => {
   const requests = hold(page);
-  await page.goto('/');
+  // WebKit counts the held video toward the page's load event: wait for the
+  // document only.
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await video(page).scrollIntoViewIfNeeded();
   const pressed = Date.now();
   await play(page);

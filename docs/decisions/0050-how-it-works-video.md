@@ -111,7 +111,7 @@ real thing, on a phone and on a desk, shows it.
   (`.how-status`, `role="status"`) with "The video did not start here.", a link
   to open the file itself, and a short code saying why (also on the player as
   `data-start-error`), so a visitor can report it. It empties the region if
-  the video starts late, and never reacts to an abort. While empty the region
+  the video starts late, and never reacts to an abort. It also checks once at start, since a fast 404 can fail before a deferred script runs (seen in WebKit): an error shows at once, and "no source" if it still holds 1.5 s later (a player reports it for an instant while choosing). While empty the region
   stays in the accessibility tree, only out of sight.
 
   The player is never taller than the screen below the site's header. The

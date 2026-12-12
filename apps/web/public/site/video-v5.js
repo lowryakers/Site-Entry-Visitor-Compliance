@@ -63,4 +63,17 @@
     },
     true,
   );
+  // It may have failed before this script ran (a fast 404). An error shows at
+  // once. "No source" is checked again after a moment, since the player also
+  // reports it for an instant while it is still choosing a source.
+  if (video.error) show('media-error-' + String(video.error.code));
+  else
+    window.setTimeout(() => {
+      if (
+        !player.dataset.startError &&
+        video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE &&
+        video.readyState === 0
+      )
+        show('no-source');
+    }, 1500);
 })();
