@@ -47,13 +47,15 @@ export async function webRoutes(
     }
 
     if (path && isFile(path)) {
-      // Built assets carry a content hash in their name; font files and the
-      // public site's scripts a version (decisions 0028, 0030). None ever
-      // changes under the same name, so browsers may keep them for a year.
+      // Built assets carry a content hash in their name; font files, the
+      // public site's scripts and the video's files a version (decisions 0028,
+      // 0030, 0050). None ever changes under the same name, so browsers may
+      // keep them for a year.
       const immutable =
         path.startsWith('assets/') ||
         /^brand\/fonts\/[^/]+\.woff2$/.test(path) ||
-        /^site\/[^/]+-v\d+\.js$/.test(path);
+        /^site\/[^/]+-v\d+\.js$/.test(path) ||
+        /^media\/[^/]+-v\d+\.(mp4|vtt|jpg|webp)$/.test(path);
       // The guides' screenshots are replaced in place when the product
       // changes, so they keep their names: a day's cache, never a year's.
       const guideImage = /^guides\/[^/]+\.png$/.test(path);

@@ -13,7 +13,10 @@ import { supportPage } from '../site/support.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
 export const siteRoutes =
-  (publicUrl: string, options: { demoEnabled?: boolean } = {}): FastifyPluginCallbackZod =>
+  (
+    publicUrl: string,
+    options: { demoEnabled?: boolean; schedulingEnabled?: boolean } = {},
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
     // Pages change only with a deploy; a short cache keeps them quick without
@@ -24,7 +27,8 @@ export const siteRoutes =
       body,
     });
     const demo = options.demoEnabled === true;
-    const home = html(homePage(appUrl, { demo }));
+    // The video's cut follows the scheduling switch (decision 0050).
+    const home = html(homePage(appUrl, { demo, scheduling: options.schedulingEnabled === true }));
 
     // The live demo (decision 0049): /try sends to the demo site's check-in on
     // the app's address. While the demo is off it is the ordinary 404 page.

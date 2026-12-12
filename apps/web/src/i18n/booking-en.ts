@@ -67,6 +67,9 @@ export const bookingEn = {
   'booking.details.bolFull': 'This booking has its 3 files.',
   'booking.details.save': 'Save',
   'booking.details.saved': 'Saved',
+  'booking.notice':
+    'We’ll use these details to schedule your appointment with {site} and to check you in when you arrive. {site} controls this information. Entrisa privacy policy:',
+  'booking.noticeLink': 'entrisa.com/privacy',
 } as const;
 
 export type BookingMessageKey = keyof typeof bookingEn;

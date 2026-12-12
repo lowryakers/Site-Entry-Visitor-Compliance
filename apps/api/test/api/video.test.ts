@@ -1,0 +1,113 @@
+// "See how it works" (decision 0050): the video on the front page, served from
+// our own origin with no change to the Content Security Policy.
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/db/database.ts';
+import { CONTENT_SECURITY_POLICY } from '../../src/http/security-headers.ts';
+import { buildServer, DEFAULT_PUBLIC_URL } from '../../src/server.ts';
+import { HOW_IT_WORKS } from '../../src/site/how-it-works.gen.ts';
+import { VIDEO_TEXT } from '../../src/site/video.ts';
+import { runtimeDatabase } from '../support/db.ts';
+import { SCENES, transcript, captions, fileOf } from '../../../web/video/scenes.ts';
+import { transcriptModule } from '../../../web/video/generate.ts';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+let db: Database;
+let root: string;
+const host = { host: new URL(DEFAULT_PUBLIC_URL).host };
+const MP4 = Buffer.alloc(10_000, 7);
+beforeAll(() => {
+  db = runtimeDatabase();
+  root = mkdtempSync(join(tmpdir(), 'web-'));
+  writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
+  mkdirSync(join(root, 'media'));
+  writeFileSync(join(root, 'media', HOW_IT_WORKS.core.mp4), MP4);
+  writeFileSync(join(root, 'media', HOW_IT_WORKS.core.en), captions('core', 'en'));
+});
+afterAll(async () => {
+  await db.destroy();
+});
+
+async function server(schedulingEnabled = false): Promise<FastifyInstance> {
+  return buildServer({ db, logLevel: 'silent', webRoot: root, schedulingEnabled });
+}
+
+describe('the how-it-works video', () => {
+  it('CSP unchanged', () => {
+    // Media and caption tracks fall back to default-src 'self'; the poster is img-src 'self'.
+    expect(CONTENT_SECURITY_POLICY).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    );
+  });
+
+  it('video element has a captions track', async () => {
+    for (const scheduling of [false, true]) {
+      const app = await server(scheduling);
+      const html = (await app.inject({ method: 'GET', url: '/' })).body;
+      await app.close();
+      const video = /<video[^>]*>[\s\S]*?<\/video>/.exec(html)?.[0] ?? '';
+      const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
+      for (const attr of ['controls', 'playsinline', 'muted', 'preload="none"'])
+        expect(tag, attr).toContain(attr);
+      expect(tag).toContain(`poster="/media/${HOW_IT_WORKS.poster}"`);
+      expect(tag).not.toContain('autoplay');
+      const cut = scheduling ? HOW_IT_WORKS.full : HOW_IT_WORKS.core;
+      expect(video).toContain(`<source src="/media/${cut.mp4}" type="video/mp4">`);
+      expect(video).toContain(
+        `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}" default>`,
+      );
+      expect(video).toContain(
+        `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
+      );
+      expect(video).toContain(`<a href="/media/${cut.mp4}">`);
+      // The transcript, and no booking while scheduling is off for customers.
+      for (const line of scheduling ? transcript('full') : transcript('core'))
+        expect(html).toContain(line);
+      const booking = SCENES.find((s) => s.id === 'booking')?.captions.en[0] ?? '';
+      if (scheduling) expect(html).toContain(booking);
+      else expect(html).not.toContain(booking);
+      expect(html).not.toContain(HOW_IT_WORKS[scheduling ? 'core' : 'full'].mp4 + '"');
+    }
+  });
+
+  it('has a Spanish line for every English one', () => {
+    for (const [key, text] of Object.entries(VIDEO_TEXT)) {
+      expect(text.en, key).not.toBe('');
+      expect(text.es, key).not.toBe('');
+    }
+    for (const scene of SCENES)
+      expect(scene.captions.es.length, scene.id).toBe(scene.captions.en.length);
+  });
+
+  it('the transcript module is what scenes.ts generates', () => {
+    const file = fileURLToPath(new URL('../../src/site/how-it-works.gen.ts', import.meta.url));
+    expect(readFileSync(file, 'utf8')).toBe(transcriptModule());
+    expect(HOW_IT_WORKS.full.mp4).toBe(fileOf('full', 'mp4'));
+  });
+
+  it('serves the versioned media for a year, captions as text/vtt, and byte ranges', async () => {
+    const app = await server();
+    const vtt = await app.inject({
+      method: 'GET',
+      url: `/media/${HOW_IT_WORKS.core.en}`,
+      headers: host,
+    });
+    expect(vtt.statusCode).toBe(200);
+    expect(vtt.headers['content-type']).toMatch(/^text\/vtt/);
+    expect(vtt.headers['cache-control']).toContain('immutable');
+    const part = await app.inject({
+      method: 'GET',
+      url: `/media/${HOW_IT_WORKS.core.mp4}`,
+      headers: { ...host, range: 'bytes=0-1023' },
+    });
+    expect(part.statusCode).toBe(206);
+    expect(part.headers['content-range']).toBe(`bytes 0-1023/${String(MP4.length)}`);
+    expect(part.rawPayload.length).toBe(1024);
+    expect(part.headers['content-type']).toBe('video/mp4');
+    await app.close();
+  });
+});

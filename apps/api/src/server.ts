@@ -210,7 +210,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
     }),
   );
-  await app.register(siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
+  await app.register(
+    siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
+  );
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, { schedulingEnabled });
 
   await app.ready();
