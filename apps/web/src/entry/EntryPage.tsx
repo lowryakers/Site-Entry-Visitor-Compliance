@@ -10,10 +10,13 @@ import type {
   EntryVisitorType,
   Language,
   LocalizedText,
+  PreviewSignInRequest,
+  PreviewSignInResponse,
+  VisitPass,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -65,7 +68,26 @@ type Step =
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText }
   /** Kiosk only: the confirmation before the tablet resets for the next person. */
-  | { name: 'done'; firstName: string; hostName: string | null };
+  | { name: 'done'; firstName: string; hostName: string | null }
+  /** A staff preview's end: the pass the visitor would get (decision 0057). */
+  | { name: 'previewPass'; pass: VisitPass };
+
+/**
+ * A staff preview of this sign-in (decision 0057): the same screens, loaded and
+ * submitted through the staff API instead of the QR link. Nothing is read from
+ * or kept on this phone, and the site saves nothing. Its own words come from
+ * the staff screens, which only owners and admins download.
+ */
+export interface EntryPreview {
+  load: () => Promise<EntryConfig>;
+  signIn: (request: PreviewSignInRequest) => Promise<PreviewSignInResponse>;
+  /** Above every screen. */
+  banner: ReactNode;
+  /** Said in place of each document upload: a preview takes no files. */
+  documentNote: string;
+  /** The last screen: the pass the visitor would get, marked a preview. */
+  pass: (pass: VisitPass, again: () => void) => ReactNode;
+}
 
 const EMPTY_PERSON: Person = {
   firstName: '',
@@ -78,18 +100,40 @@ const EMPTY_PERSON: Person = {
 };
 const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: false };
 
-export function EntryPage({ entryToken }: { entryToken: string }) {
+export function EntryPage({
+  entryToken,
+  preview,
+}: {
+  entryToken: string;
+  preview?: EntryPreview | undefined;
+}) {
+  if (!preview) return <EntryScreens entryToken={entryToken} />;
+  return (
+    <>
+      {preview.banner}
+      <EntryScreens entryToken={entryToken} preview={preview} />
+    </>
+  );
+}
+
+function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: EntryPreview }) {
   const { t } = useI18n();
+  const load = preview?.load;
   const [config, setConfig] = useState<EntryConfig | null>(null);
   // The demo's pages are never indexed (decision 0049).
   useNoIndex(config?.site.demo === true);
   const [loadError, setLoadError] = useState<'not_found' | 'inactive' | 'failed' | null>(null);
-  const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
+  // A preview starts afresh: it never finds a pass of this phone's own.
+  const [existingPass, setExistingPass] = useState(() =>
+    preview ? null : passStore.get(entryToken),
+  );
   const [attempt, setAttempt] = useState(0);
   // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
   const [round, setRound] = useState(0);
   // A booking's check-in link (decision 0047): read once, then taken out of the address.
-  const [bookingToken] = useState(() => new URLSearchParams(window.location.search).get('booking'));
+  const [bookingToken] = useState(() =>
+    preview ? null : new URLSearchParams(window.location.search).get('booking'),
+  );
   useEffect(() => {
     if (bookingToken)
       window.history.replaceState(window.history.state, '', window.location.pathname);
@@ -97,7 +141,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
 
   useEffect(() => {
     let current = true;
-    api.entryConfig(entryToken).then(
+    (load ? load() : api.entryConfig(entryToken)).then(
       (c) => {
         if (current) setConfig(c);
       },
@@ -117,7 +161,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
     return () => {
       current = false;
     };
-  }, [entryToken, attempt]);
+  }, [entryToken, attempt, load]);
 
   const retry = () => {
     setLoadError(null);
@@ -174,6 +218,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
         config={config}
         entryToken={entryToken}
         bookingToken={round === 0 ? bookingToken : null}
+        preview={preview}
         onConfigChanged={setConfig}
         onReset={() => {
           setRound((n) => n + 1);
@@ -230,6 +275,7 @@ function SignInFlow({
   config,
   entryToken,
   bookingToken,
+  preview,
   onConfigChanged,
   onReset,
 }: {
@@ -237,6 +283,7 @@ function SignInFlow({
   entryToken: string;
   /** A booking's details token from its check-in link, to pre-fill from (decision 0047). */
   bookingToken: string | null;
+  preview: EntryPreview | undefined;
   onConfigChanged: (config: EntryConfig) => void;
   /** Kiosk: back to the welcome step with everything cleared. */
   onReset: () => void;
@@ -250,8 +297,9 @@ function SignInFlow({
   // Never on a shared kiosk tablet.
   // The demo (decision 0049) never uses or keeps a real visitor's details: it
   // starts with made-up ones instead.
+  // A preview (decision 0057) shows the empty form a new visitor sees.
   const [remembered, setRemembered] = useState(() =>
-    config.site.kiosk || config.site.demo ? null : rememberedPerson.get(),
+    config.site.kiosk || config.site.demo || preview ? null : rememberedPerson.get(),
   );
   const [person, setPerson] = useState<Person>(() =>
     config.site.demo
@@ -270,7 +318,7 @@ function SignInFlow({
   // Agreements this phone already signed and need not show again (decision
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
-  const returningToken = config.site.kiosk ? null : rememberedReturning.get(entryToken);
+  const returningToken = config.site.kiosk || preview ? null : rememberedReturning.get(entryToken);
   // A booking (decision 0047): pre-filled from its link, or a code the visitor types.
   const [prefill, setPrefill] = useState<BookingPrefill | null>(null);
   const [bookingCode, setBookingCode] = useState('');
@@ -313,6 +361,12 @@ function SignInFlow({
       },
     );
   }, [bookingToken, config, entryToken]);
+
+  // A preview's banner makes each screen a little taller than the phone: start
+  // every step at the top, so the banner and the site's name are both in view.
+  useEffect(() => {
+    if (preview) window.scrollTo(0, 0);
+  }, [step, preview]);
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const coveredIds = new Set(covered.map((c) => c.revisionId));
@@ -372,7 +426,7 @@ function SignInFlow({
     setSubmitting(true);
     setNotice(null);
     try {
-      const result = await api.signIn(entryToken, {
+      const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
         language,
         person: {
@@ -399,6 +453,22 @@ function SignInFlow({
               ...(s.typedOnly ? {} : { drawing: s.drawing }),
             };
           }),
+      };
+      if (preview) {
+        // The site's checks, and nothing saved: no files, no phone to remember.
+        const shown = await preview.signIn(request);
+        if (shown.outcome === 'blocked') setStep({ name: 'blocked', message: shown.message });
+        else if (config.site.kiosk)
+          setStep({
+            name: 'done',
+            firstName: person.firstName.trim(),
+            hostName: person.hostId ? shown.pass.hostName : null,
+          });
+        else setStep({ name: 'previewPass', pass: shown.pass });
+        return;
+      }
+      const result = await api.signIn(entryToken, {
+        ...request,
         documents: vt.documents.flatMap((kind) => {
           const d = given[kind];
           return d ? [d] : [];
@@ -443,7 +513,7 @@ function SignInFlow({
       if (e instanceof ApiError && e.code === 'agreement_changed') {
         // Show the current wording, ask again what is covered, and ask for
         // the signatures still needed.
-        const fresh = await api.entryConfig(entryToken);
+        const fresh = await (preview ? preview.load() : api.entryConfig(entryToken));
         onConfigChanged(fresh);
         const freshType = fresh.visitorTypes.find((v) => v.id === vt.id) ?? vt;
         setCovered(await lookUpCovered(freshType));
@@ -479,6 +549,8 @@ function SignInFlow({
       setSubmitting(false);
     }
   }
+
+  if (step.name === 'previewPass') return preview ? preview.pass(step.pass, onReset) : null;
 
   if (step.name === 'done') {
     return <KioskDone eyebrow={eyebrow} logo={logo} step={step} onDone={onReset} />;
@@ -594,12 +666,12 @@ function SignInFlow({
         progress={progress(typeSteps + 2 + step.index)}
         kind={kind}
         entryToken={entryToken}
-        remember={!config.site.kiosk}
+        remember={!config.site.kiosk && !preview}
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}
         canContinue={capCanContinue}
-        demo={config.site.demo}
+        noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
         }}

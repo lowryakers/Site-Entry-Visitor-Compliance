@@ -239,3 +239,23 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
 ]);
 export type SignInResponse = z.infer<typeof SignInResponse>;
+
+/**
+ * A staff preview of signing in (decision 0057): the visitor's request without
+ * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
+ */
+export const PreviewSignInRequest = SignInRequest.omit({
+  documents: true,
+  uploadsRefused: true,
+  returningToken: true,
+  booking: true,
+});
+export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
+export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;
+
+/** The pass the visitor would get, or the site's stop message. Nothing was saved. */
+export const PreviewSignInResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('preview'), pass: VisitPass }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
