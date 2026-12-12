@@ -36,6 +36,7 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_method',
       'v.signed_out_by',
       'v.documents_required',
+      'v.uploads_refused',
     ]);
 
 type SummaryRow = Awaited<ReturnType<ReturnType<typeof summaries>['executeTakeFirstOrThrow']>>;
@@ -59,7 +60,11 @@ const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSu
 async function toSummaries(tx: TenantTx, rows: SummaryRow[]): Promise<VisitSummary[]> {
   const documents = await visitDocuments(
     tx,
-    rows.map((r) => ({ id: r.id, documentsRequired: r.documents_required })),
+    rows.map((r) => ({
+      id: r.id,
+      documentsRequired: r.documents_required,
+      uploadsRefused: r.uploads_refused,
+    })),
   );
   return rows.map((r) => toSummary(r, documents.get(r.id) ?? []));
 }

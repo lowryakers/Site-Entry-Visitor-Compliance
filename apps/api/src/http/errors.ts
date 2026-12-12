@@ -34,7 +34,9 @@ export function registerErrorHandling(app: FastifyInstance): void {
       return reply.code(400).send(body);
     }
     if (error instanceof HttpError) {
-      const body: ErrorResponse = { error: { code: error.code, message: error.message } };
+      const body: ErrorResponse = {
+        error: { code: error.code, message: error.message, ...error.extra },
+      };
       return reply.code(error.statusCode).send(body);
     }
     // Before any status-based branch: a Stripe error carries Stripe's own

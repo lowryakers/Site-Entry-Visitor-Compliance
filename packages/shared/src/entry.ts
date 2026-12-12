@@ -178,6 +178,12 @@ export const SignInRequest = z.strictObject({
     )
     .max(10),
   documents: z.array(SignInDocument).max(DOCUMENT_KINDS_MAX).default([]),
+  /**
+   * Documents the visitor had but the site would not take today (its daily
+   * upload limit), sent again without them (decision 0048). Honoured only when
+   * the site really is at its limit.
+   */
+  uploadsRefused: z.array(DocumentKind).max(DOCUMENT_KINDS_MAX).optional(),
   /** The token this phone was given at an earlier sign-in, if it has one. */
   returningToken: ReturningToken.optional(),
   /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
