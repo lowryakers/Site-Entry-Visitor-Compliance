@@ -52,3 +52,32 @@ held); purging open visits (someone may still be on site).
 after cancelling; 90 days for a site that never started) and the wording about
 backups expiring on a rolling schedule; Railway's backup retention decides how
 long deleted data lingers there.
+
+## Addendum, December 12, 2026: the purge never fails on a reuse row
+
+The rule of what is kept does not change. A visit past its site's period is
+kept while a kept visit relies on one of its signatures, directly or through
+other kept visits (set out with agreement reuse, decision 0035, §6, and
+implemented by `app.expired_visits()` since migration 0015). What was wrong is
+how the nightly purge applied it.
+
+- **The failure.** `app.purge_expired_records()` worked out the expired visits
+  again in each of its statements. It removes the expired visits' reuse rows
+  first and their signatures a few statements later. A visit that became past
+  between the two (it was signed out, or the site shortened its period, while
+  the purge ran) was not expired for the first statement, so its reuse row
+  stayed, and was expired for the later one, so the signature that row points
+  at was deleted. The purge then failed on
+  `signature_reuses_org_id_signature_id_fkey`, and with it the whole run. In
+  the test suite this happened when one file's purge met another file's visits
+  being aged in the shared test database.
+- **The fix (migration 0021).** The purge locks `signature_reuses` against new
+  rows (a sign-in covered by an earlier signature waits for the purge to
+  commit, then goes ahead), works out the expired visits once, and every delete
+  uses that one set. A visit that becomes past during a run waits for the next
+  night. The function is otherwise 0019's body, bookings included.
+- **Never silent.** The nightly job runs the purge and the deletion of ended
+  sites as separate steps; either failing is logged at error level with the
+  function's name and the error, and the other still runs.
+- **Tests that run the purge have a database of their own,** so no other file's
+  rows can be in play; an invariant holds every such file to it.
