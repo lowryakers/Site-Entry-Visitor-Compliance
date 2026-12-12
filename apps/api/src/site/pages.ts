@@ -99,9 +99,8 @@ nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 nav.top a:hover{background:rgba(11,31,42,.06)}
 /* The demo's way in (decision 0049), only while the demo is on. On phones it
-   sits beside Start free trial; the logo becomes the mark (480px and under) to make room, and
-   from 481 to 600px the Pricing link (also on the page and in the footer)
-   gives way, so the header never wraps. */
+   sits beside Start free trial. Up to 600px the logo becomes the Entrisa mark
+   to make room, so every link stays and the header never wraps. */
 header.top a.demo-m,header.top .brand .mark{display:none}
 header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
 header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
@@ -172,11 +171,10 @@ details.menu,header.top a.cta-m{display:none}
   html:has(details.menu[open]){scroll-padding-top:244px}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
-@media (max-width:480px){
-  header.top.has-demo .brand .full{display:none}
+@media (max-width:600px){
+  header.top.has-demo .brand img:not(.mark){display:none}
   header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
 }
-@media (min-width:481px) and (max-width:600px){header.top.has-demo nav.top a.pricing{display:none}}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
@@ -245,7 +243,7 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img class="full" src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
+    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
     <nav class="top" aria-label="Main">
       <a class="pricing" href="/#pricing">Pricing</a>
       ${
