@@ -10,6 +10,7 @@ import { Card, PageTitle } from '../parts.tsx';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
+import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
 import { SchedulingSection } from './SchedulingSection.tsx';
 
@@ -46,13 +47,18 @@ export function SetupPage({
   // height only when all are in.
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
+  const [schedulingIn, setSchedulingIn] = useState(false);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
   const teamLoaded = useCallback(() => {
     setTeamIn(true);
   }, []);
-  useScrollRestore(content !== null && lookIn && teamIn);
+  const schedulingLoaded = useCallback(() => {
+    setSchedulingIn(true);
+  }, []);
+  const allIn = lookIn && teamIn && (!scheduling || schedulingIn);
+  useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -74,13 +80,15 @@ export function SetupPage({
   if (!content) return <p>{t('common.loading')}</p>;
 
   // In the order a new site works through them. One card each; on a desktop
-  // a list of them stays beside the page (plain links, no script).
+  // a list of them stays beside the page, marking the one being read.
   const sections = [
     { id: 'look', label: t('setup.nav.look') },
     { id: 'types', label: t('setup.types') },
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
+    // Only where appointment scheduling is available (decision 0047).
+    ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
@@ -90,20 +98,7 @@ export function SetupPage({
       <PageTitle title={t('setup.title')} />
       {error && <Notice tone="warning">{error}</Notice>}
       <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <nav aria-label={t('setup.sections')} className="hidden lg:sticky lg:top-6 lg:block">
-          <ul className="flex flex-col gap-1">
-            {sections.map((section) => (
-              <li key={section.id}>
-                <a
-                  href={`#${section.id}`}
-                  className="flex min-h-11 items-center rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink"
-                >
-                  {section.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SectionMenu sections={sections} label={t('setup.sections')} ready={allIn} />
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
           <Card id="look" labelledBy="look-title">
             <h2 id="look-title" className="text-xl">
@@ -216,7 +211,7 @@ export function SetupPage({
 
           {scheduling && (
             <div id="scheduling" className={CARD}>
-              <SchedulingSection />
+              <SchedulingSection onLoaded={schedulingLoaded} />
             </div>
           )}
           <div id="records" className={CARD}>
@@ -236,6 +231,8 @@ export function SetupPage({
               {t('setup.procedureOpen')}
             </Link>
           </Card>
+          {/* The page's end: the section menu marks the last section once this is in view. */}
+          <div aria-hidden="true" />
         </div>
       </div>
     </>

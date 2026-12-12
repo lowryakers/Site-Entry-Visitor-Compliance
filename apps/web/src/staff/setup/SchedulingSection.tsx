@@ -14,7 +14,8 @@ const KINDS = ['delivery', 'pickup', 'visit'] as const;
 const field =
   'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
-export function SchedulingSection() {
+/** onLoaded: called once the settings have arrived (or failed), so the page knows its height. */
+export function SchedulingSection({ onLoaded }: { onLoaded?: () => void } = {}) {
   const { t, language } = useStaffI18n();
   const id = useId();
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
@@ -38,10 +39,13 @@ export function SchedulingSection() {
     });
   };
   useEffect(() => {
-    schedulingApi.scheduleSettings().then(take, () => {
-      setFailed(true);
-    });
-  }, []);
+    schedulingApi
+      .scheduleSettings()
+      .then(take, () => {
+        setFailed(true);
+      })
+      .finally(() => onLoaded?.());
+  }, [onLoaded]);
 
   if (!settings || !form) return <p>{failed ? t('scheduling.failed') : t('common.loading')}</p>;
   const weekday = (i: number) =>
