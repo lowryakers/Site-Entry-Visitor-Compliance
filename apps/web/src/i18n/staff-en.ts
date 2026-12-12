@@ -44,6 +44,13 @@ export const staffEn = {
   'checkEmail.sentAgain': 'Sent again.',
   'checkEmail.resendFailed': 'Could not send. Check your connection and try again.',
   'checkEmail.startAgain': 'Wrong email? Start again',
+  'checkEmail.from': 'From',
+  'checkEmail.subject': 'Subject',
+  'checkEmail.subject.signup': 'Welcome: confirm your email for {company}',
+  'checkEmail.subject.login': 'Your sign-in link for {company}',
+  'checkEmail.openGmail': 'Open Gmail',
+  'checkEmail.openOutlook': 'Open Outlook',
+  'checkEmail.newTab': '(opens in a new tab)',
   'auth.signingIn': 'Signing you in…',
   'auth.invalid.title': 'This link has expired or was already used',
   'auth.invalid.body': 'Sign-in links work once, for 15 minutes.',
@@ -395,6 +402,9 @@ export const staffEn = {
   'start.stepOf': 'Step {n} of {total}',
   'start.done': 'done',
   'start.trialAction': 'Start free trial',
+  'start.trialThen':
+    'Then ${price} per location per month. You’ll enter your card on Stripe’s page; nothing is charged until the trial ends.',
+  'start.trialYearly': 'Prefer yearly (${price}, two months free)?',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.procedure':
     'Optional: ready-made text for your own SOPs on visitor and contractor entry, filled in from your setup.',

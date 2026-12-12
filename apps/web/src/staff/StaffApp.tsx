@@ -8,6 +8,11 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
+import {
+  BACK_FROM_CHECKOUT,
+  backFromCheckoutStartedOnStart,
+  forgetCheckoutFrom,
+} from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
@@ -51,6 +56,14 @@ export default function StaffApp() {
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
+
+  // Back from a Checkout started on "Your site is ready": back there, where the
+  // next step (the poster) is, not on Billing (decision 0056).
+  useEffect(() => {
+    if (!backFromCheckoutStartedOnStart()) return;
+    forgetCheckoutFrom();
+    navigate('/', { replace: true, state: BACK_FROM_CHECKOUT });
+  }, [navigate]);
 
   useEffect(() => {
     api.me().then(
@@ -183,6 +196,7 @@ export default function StaffApp() {
               isOwner={isOwner}
               billing={billing}
               billingFailed={billingFailed}
+              onRefreshBilling={refreshBilling}
               organizationName={session.organization.name}
             />
           </Route>

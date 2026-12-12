@@ -45,6 +45,13 @@ export const staffEs: StaffMessages = {
   'checkEmail.sentAgain': 'Enviado otra vez.',
   'checkEmail.resendFailed': 'No se pudo enviar. Revise su conexión e intente de nuevo.',
   'checkEmail.startAgain': '¿Correo equivocado? Empezar de nuevo',
+  'checkEmail.from': 'De',
+  'checkEmail.subject': 'Asunto',
+  'checkEmail.subject.signup': 'Bienvenido: confirme su correo para {company}',
+  'checkEmail.subject.login': 'Su enlace para entrar a {company}',
+  'checkEmail.openGmail': 'Abrir Gmail',
+  'checkEmail.openOutlook': 'Abrir Outlook',
+  'checkEmail.newTab': '(se abre en una pestaña nueva)',
   'auth.signingIn': 'Entrando…',
   'auth.invalid.title': 'Este enlace venció o ya se usó',
   'auth.invalid.body': 'Los enlaces para entrar funcionan una sola vez, durante 15 minutos.',
@@ -403,6 +410,9 @@ export const staffEs: StaffMessages = {
   'start.stepOf': 'Paso {n} de {total}',
   'start.done': 'hecho',
   'start.trialAction': 'Empezar prueba gratuita',
+  'start.trialThen':
+    'Después, ${price} por ubicación al mes. Ingresará su tarjeta en la página de Stripe; no se cobra nada hasta que termine la prueba.',
+  'start.trialYearly': '¿Prefiere el plan anual (${price}, dos meses gratis)?',
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
   'start.procedure':
     'Opcional: texto listo para sus propios SOP sobre la entrada de visitantes y contratistas, completado con su configuración.',

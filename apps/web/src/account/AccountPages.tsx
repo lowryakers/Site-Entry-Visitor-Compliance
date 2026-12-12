@@ -16,23 +16,49 @@ import { useScrollRestore } from '../ui/useScrollRestore.ts';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
+/** Where a free webmail address reads its mail; none for a work domain (decision 0056). */
+const WEBMAIL: Record<string, 'gmail' | 'outlook'> = {
+  'gmail.com': 'gmail',
+  'googlemail.com': 'gmail',
+  'outlook.com': 'outlook',
+  'hotmail.com': 'outlook',
+  'live.com': 'outlook',
+};
+
+function webmailFor(email: string): { kind: 'gmail' | 'outlook'; href: string } | null {
+  const kind = WEBMAIL[email.trim().split('@').pop()?.toLowerCase() ?? ''];
+  if (kind === 'gmail')
+    return {
+      kind,
+      href: `https://mail.google.com/mail/u/0/#search/from%3A${encodeURIComponent(COMPANY.email)}`,
+    };
+  if (kind === 'outlook') return { kind, href: 'https://outlook.live.com/mail/0/' };
+  return null;
+}
+
 /**
  * After sign-up the account certainly exists, so say so. After a sign-in
  * request it stays vague on purpose: the screen must not reveal which emails
- * have accounts.
+ * have accounts. Either way it says who the email is from and its subject, so
+ * it can be searched for, and opens Gmail or Outlook for their own addresses.
  */
 function CheckEmail({
   email,
   after,
+  company,
   onStartAgain,
 }: {
   email: string;
   after: 'signup' | 'login';
+  /** The site's name, after sign-up: it is in the subject. */
+  company?: string;
   onStartAgain: () => void;
 }) {
   const { t, language } = useStaffI18n();
   const [status, setStatus] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  // Sending again sends a sign-in link, whose subject differs from the welcome's.
+  const [resent, setResent] = useState(false);
 
   // Sending again asks for a sign-in link to the same address: after sign-up
   // too, since re-sending the sign-up itself would create a second site.
@@ -41,6 +67,7 @@ function CheckEmail({
     try {
       await api.requestLogin({ email, language });
       setStatus(t('checkEmail.sentAgain'));
+      setResent(true);
     } catch {
       setStatus(t('checkEmail.resendFailed'));
     }
@@ -49,11 +76,36 @@ function CheckEmail({
     }, RESEND_WAIT_MS);
   };
 
+  // The same words as the email's subject (the browser suite compares them).
+  const subject = t(
+    after === 'signup' && !resent ? 'checkEmail.subject.signup' : 'checkEmail.subject.login',
+    { company: company ?? '…' },
+  );
+  const webmail = webmailFor(email);
+
   return (
     <Screen title={t('checkEmail.title')}>
-      <p className="text-lg">
+      {/* A long work address wraps rather than pushing the page sideways. */}
+      <p className="text-lg break-words">
         {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
       </p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-(--radius-card) border border-line bg-paper p-4">
+        <dt className="text-ink-muted">{t('checkEmail.from')}</dt>
+        <dd className="font-medium break-words">{COMPANY.email}</dd>
+        <dt className="text-ink-muted">{t('checkEmail.subject')}</dt>
+        <dd className="font-medium break-words">{subject}</dd>
+      </dl>
+      {webmail && (
+        <a
+          href={webmail.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) bg-accent px-5 font-semibold text-accent-ink hover:bg-accent-strong"
+        >
+          {t(webmail.kind === 'gmail' ? 'checkEmail.openGmail' : 'checkEmail.openOutlook')}
+          <span className="sr-only"> {t('checkEmail.newTab')}</span>
+        </a>
+      )}
       <Button variant="secondary" disabled={waiting} onClick={() => void resend()}>
         {t('checkEmail.resend')}
       </Button>
@@ -259,6 +311,7 @@ export function SignUpPage() {
       <CheckEmail
         email={sentTo}
         after="signup"
+        company={form.organizationName.trim()}
         onStartAgain={() => {
           // Starting again is a clean form, not the last one sent.
           setForm(blankForm());

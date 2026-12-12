@@ -9,6 +9,7 @@ export const API_LOG = fileURLToPath(new URL('../.e2e/api.log', import.meta.url)
 
 interface LoggedEmail {
   to: string;
+  subject: string;
   text: string;
 }
 
@@ -52,3 +53,6 @@ export const emailCount = (address: string) => emailsTo(address).length;
 
 /** The text of every email sent to this address so far, oldest first. */
 export const textsTo = (address: string): string[] => emailsTo(address).map((e) => e.text);
+
+/** The subject of every email sent to this address so far, oldest first. */
+export const subjectsTo = (address: string): string[] => emailsTo(address).map((e) => e.subject);
