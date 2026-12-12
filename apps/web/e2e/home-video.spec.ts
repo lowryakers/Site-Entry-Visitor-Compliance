@@ -105,7 +105,9 @@ function hold(page: Page) {
 
 test('a press that does not start it: the link at 8 s, gone once it plays', async ({ page }) => {
   const requests = hold(page);
-  await page.goto('/');
+  // WebKit counts the held video toward the page's load event: wait for the
+  // document only.
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await video(page).scrollIntoViewIfNeeded();
   const pressed = Date.now();
   await play(page);

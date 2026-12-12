@@ -1,0 +1,46 @@
+# DIAGNOSTIC ONLY (branch claude/video-v5-webkit-diag, never merged): what
+# WebKit's player does when the how-it-works video answers 404.
+name: video v5 WebKit diag
+
+on:
+  push:
+    branches: ['claude/video-v5-webkit-diag']
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: Timeline (WebKit and Chromium)
+        continue-on-error: true
+        working-directory: apps/web
+        run: pnpm exec playwright test e2e/zz-webkit-diag.spec.ts --project=phone-iphone --project=phone-android --reporter=list 2>&1 | grep -E 'DIAG|passed|failed'
+        env:
+          CI: 'true'
+      - name: The video tests on iPhone
+        continue-on-error: true
+        working-directory: apps/web
+        run: pnpm exec playwright test e2e/home-video.spec.ts --project=phone-iphone --reporter=list 2>&1 | tail -40
+        env:
+          CI: 'true'
