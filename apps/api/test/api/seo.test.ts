@@ -25,6 +25,8 @@ const WEB_PUBLIC = fileURLToPath(new URL('../../../web/public/', import.meta.url
 const NOT_INDEXED: Record<string, string> = {
   'GET /try': 'the live demo’s redirect (decision 0049); the 404 page while the demo is off',
   'GET /leads/unsubscribe/:token': 'one person’s unsubscribe link',
+  'GET /dock-scheduling':
+    'a switched page (SCHEDULING_PAGES, decision 0051); the 404 page while scheduling is off',
 };
 
 /** Never on a public page, PDF or file (Lowry's rule 1). The approved phrasing
@@ -388,11 +390,16 @@ describe('the footer', () => {
         html.indexOf('<div class="foot">'),
       );
     }
-    // Today: Quickstart, Security, Support.
+    // Today: Quickstart, Security, Support; then the solution pages (decision 0051).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
       '/support',
+      '/food-plant-visitor-sign-in',
+      '/visitor-management-for-manufacturing',
+      '/contractor-sign-in',
+      '/warehouse-driver-check-in',
+      '/digital-visitor-log',
     ]);
   });
 
@@ -442,6 +449,7 @@ describe('the footer', () => {
     expect(footerNav(true, rows)).toMatch(/<nav aria-label="Product">.*?<li><a href="\/try">/);
     const row = guidesRow(rows);
     expect([...row.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      ...PUBLIC_PAGES.filter((p) => p.group === 'solutions').map((p) => p.path),
       '/tools/badge-maker',
       '/food-plants',
     ]);

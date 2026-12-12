@@ -359,8 +359,12 @@ export function layout(
     path,
     jsonLd = [],
     demo = false,
+    signupFrom,
   }: {
     menuScript?: boolean;
+    /** The page's slug, so the header's Start free trial says where it came
+     * from (signup?from=…). The sign-up page reads and keeps nothing from it. */
+    signupFrom?: string;
     /** The live demo is on (DEMO_ENABLED): its links in the header and footer. */
     demo?: boolean;
     /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
@@ -368,6 +372,7 @@ export function layout(
   } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
+  const signup = `${app}/signup${signupFrom ? `?from=${encodeURIComponent(signupFrom)}` : ''}`;
   const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
   // Share previews: title, description, address and card image (decision 0043).
   const share = [
@@ -417,14 +422,14 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd))}
       `
           : ''
       }<a href="${app}/login">Sign in</a>
-      <a class="cta cta-d" href="${app}/signup">Start free trial</a>
+      <a class="cta cta-d" href="${signup}">Start free trial</a>
     </nav>
     ${
       demo
         ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
     `
         : ''
-    }<a class="cta cta-m" href="${app}/signup">Start free trial</a>
+    }<a class="cta cta-m" href="${signup}">Start free trial</a>
     <details class="menu">
       <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">

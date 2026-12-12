@@ -72,11 +72,63 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'what is kept, who can see it, how it is protected',
   },
+  // The solution pages (decision 0051): one per problem a buyer searches for.
+  {
+    path: '/food-plant-visitor-sign-in',
+    title: 'Food plant visitor sign-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'illness screening that stops entry, signed food safety rules, audit records',
+  },
+  {
+    path: '/visitor-management-for-manufacturing',
+    title: 'Visitor management for manufacturing',
+    group: 'solutions',
+    footer: true,
+    summary: 'safety rules signed on the phone, who is on site, roll call',
+  },
+  {
+    path: '/contractor-sign-in',
+    title: 'Contractor sign-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'contractor rules and certificates of insurance before work starts',
+  },
+  {
+    path: '/warehouse-driver-check-in',
+    title: 'Warehouse driver check-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'truck drivers and visitors checked in at the dock on their own phone',
+  },
+  {
+    path: '/digital-visitor-log',
+    title: 'Digital visitor log',
+    group: 'solutions',
+    footer: true,
+    summary: 'replacing the paper visitor book',
+  },
 ];
+
+/** Pages that exist only while a server switch is on: in the sitemap only
+ * then, and the ordinary 404 otherwise. */
+export const SCHEDULING_PAGES: readonly PublicPage[] = [
+  {
+    path: '/dock-scheduling',
+    title: 'Dock appointment booking',
+    group: 'solutions',
+    footer: true,
+    summary: 'one booking link for carriers, with a check-in code (decision 0047)',
+  },
+];
+
+/** The registry with the server's switches applied. */
+export const publicPagesFor = (flags: { scheduling: boolean }): readonly PublicPage[] =>
+  flags.scheduling ? [...PUBLIC_PAGES, ...SCHEDULING_PAGES] : PUBLIC_PAGES;
 
 /** Every page a search engine should know, in the registry's order. */
 export const SITEMAP_PATHS: readonly string[] = PUBLIC_PAGES.map((page) => page.path);
 
 /** The registry's row for a path, if it has one. */
 export const publicPage = (path: string): PublicPage | undefined =>
-  PUBLIC_PAGES.find((page) => page.path === path);
+  [...PUBLIC_PAGES, ...SCHEDULING_PAGES].find((page) => page.path === path);
