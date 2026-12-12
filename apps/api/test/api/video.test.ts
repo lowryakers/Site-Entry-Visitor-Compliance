@@ -1,6 +1,6 @@
 // "See how it works" (decision 0050): the video on the front page, served from
 // our own origin with no change to the Content Security Policy.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -60,56 +60,60 @@ describe('the how-it-works video', () => {
       expect(html).toContain(
         `<img src="/media/${HOW_IT_WORKS.poster}" alt="" width="1920" height="1080">`,
       );
-      // No file named until the shape is known: one player, no source, both
-      // addresses in data attributes, for /site/video-v4.js to pick from.
-      const [player, noscript] = [
-        html.slice(0, html.indexOf('<noscript>')),
-        html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>')),
-      ];
-      const videos = player.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
+      // One visible, plain player: the native control starts it, no script.
+      expect(html).not.toContain('<noscript>');
+      const videos = html.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
       expect(videos).toHaveLength(1);
       const video = videos[0] ?? '';
       const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
-      for (const attr of ['controls', 'playsinline', 'preload="none"', 'hidden'])
+      for (const attr of [
+        'controls',
+        'playsinline',
+        'preload="metadata"',
+        'aria-labelledby="how-h"',
+      ])
         expect(tag, attr).toContain(attr);
-      // With sound: the press that starts it allows it (the script falls back
-      // to muted only if a browser still refuses).
-      expect(tag).not.toContain('muted');
-      expect(tag).toContain(`data-tall="/media/${cut.mp4Tall}"`);
-      expect(tag).toContain(`data-wide="/media/${cut.mp4}"`);
-      // Its labels in both languages, for the script to pick by the page's.
-      for (const key of ['play', 'failed', 'open'] as const) {
-        expect(tag).toContain(`data-${key}-en="${VIDEO_TEXT[key].en}"`);
-        expect(tag).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
-      }
-      expect(video).not.toContain('<source');
+      for (const attr of ['hidden', 'data-wide', 'data-tall', 'muted', 'autoplay'])
+        expect(tag, attr).not.toContain(attr);
       // A clear inline poster only: the real one is the <picture>, fetched once.
       expect(tag).toContain('poster="data:image/gif;base64,');
-      expect(tag).not.toContain('autoplay');
-      // Outside <noscript>, no mp4 is a source or a link anywhere on the page
-      // except the transcript's download link.
-      const outside = html.replace(noscript, '');
-      expect(outside.match(/src="[^"]*\.mp4"/g) ?? []).toEqual([]);
-      expect(outside.match(/href="[^"]*\.mp4"/g) ?? []).toEqual([`href="/media/${cut.mp4}"`]);
-      // Without JavaScript: one player with the wide file, and the download link.
-      expect(noscript).toContain(`<source src="/media/${cut.mp4}" type="video/mp4">`);
-      expect(noscript).not.toContain('muted');
-      expect(noscript).not.toContain(cut.mp4Tall);
-      expect(noscript).toContain(`<a href="/media/${cut.mp4}">`);
+      // Exactly two sources: the wide one first, for screens from 641px; the
+      // tall one second with no query, so a browser that ignores the query
+      // takes the wide one and Safari or a phone under 641px the tall one.
+      const sources = video.match(/<source[^>]*>/g) ?? [];
+      expect(sources).toEqual([
+        `<source src="/media/${cut.mp4}" type="video/mp4" media="(min-width:641px)">`,
+        `<source src="/media/${cut.mp4Tall}" type="video/mp4">`,
+      ]);
+      // The fallback inside the player, and the transcript's download link.
+      expect(video).toContain(`<a href="/media/${cut.mp4}">${VIDEO_TEXT.download.en}</a>`);
       // Both tracks, neither on by default: the English is in the picture.
-      for (const part of [video, noscript]) {
-        expect(part).toContain(
-          `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}">`,
-        );
-        expect(part).toContain(
-          `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
-        );
-        expect(part).not.toContain(' default');
+      expect(video).toContain(
+        `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}">`,
+      );
+      expect(video).toContain(
+        `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
+      );
+      expect(video).not.toContain(' default');
+      // The live region the watcher fills, with its lines in both languages.
+      const status = /<div class="how-status" role="status"[^>]*>/.exec(html)?.[0] ?? '';
+      expect(status).not.toBe('');
+      for (const key of ['failed', 'open', 'code'] as const) {
+        expect(status).toContain(`data-${key}-en="${VIDEO_TEXT[key].en}"`);
+        expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
+      // The watcher, deferred and from our own origin.
+      expect(html).toContain('<script src="/site/video-v5.js" defer></script>');
+      // Every /media file the page names is a file in the web app.
+      for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
+        expect(
+          existsSync(fileURLToPath(new URL(`../../../web/public/media/${name}`, import.meta.url))),
+          name,
+        ).toBe(true);
       // The transcript, and no booking while scheduling is off for customers.
       for (const line of scheduling ? transcript('full') : transcript('core'))
         expect(html).toContain(line);
-      const booking = SCENES.find((s) => s.id === 'booking')?.captions.en[0] ?? '';
+      const booking = SCENES.find((s) => s.id === 'booking')?.voice.en[0] ?? '';
       if (scheduling) expect(html).toContain(booking);
       else expect(html).not.toContain(booking);
       const other = HOW_IT_WORKS[scheduling ? 'core' : 'full'];
@@ -123,8 +127,28 @@ describe('the how-it-works video', () => {
       expect(text.en, key).not.toBe('');
       expect(text.es, key).not.toBe('');
     }
-    for (const scene of SCENES)
+    for (const scene of SCENES) {
       expect(scene.captions.es.length, scene.id).toBe(scene.captions.en.length);
+      expect(scene.voice.es.length, scene.id).toBe(scene.voice.en.length);
+      for (const line of scene.voice.es) expect(line, scene.id).not.toBe('');
+    }
+  });
+
+  it('the caption tracks and the transcript are the spoken lines', () => {
+    for (const cut of ['full', 'core'] as const) {
+      const spoken = SCENES.filter((s) => s.cuts.includes(cut));
+      expect(transcript(cut)).toEqual(spoken.flatMap((s) => [...s.voice.en]));
+      for (const language of ['en', 'es'] as const) {
+        const file = HOW_IT_WORKS[cut][language];
+        const vtt = readFileSync(
+          fileURLToPath(new URL(`../../../web/public/media/${file}`, import.meta.url)),
+          'utf8',
+        );
+        expect(vtt, file).toBe(captions(cut, language));
+        const lines = vtt.split('\n').filter((l, i, all) => (all[i - 1] ?? '').includes('-->'));
+        expect(lines, file).toEqual(spoken.flatMap((s) => [...s.voice[language]]));
+      }
+    }
   });
 
   it('the transcript module is what scenes.ts generates', () => {
