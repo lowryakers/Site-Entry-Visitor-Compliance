@@ -75,21 +75,34 @@ export function startJobs(
   // Retention (decision 0021): records past each site's period, and sites whose
   // 30-day export window after cancelling has closed. Once a day is the
   // promise; both are idempotent, so a restart running them again is harmless.
+  // Each step on its own: one failing never skips the other, and the error log
+  // names the function that failed (decision 0021, addendum).
   const applyRetention = async () => {
+    let visitsPurged: number | null = null;
+    let sitesDeleted: number | null = null;
     try {
       const purged = await sql<{
         n: number;
       }>`SELECT app.purge_expired_records() AS n`.execute(db);
+      visitsPurged = purged.rows[0]?.n ?? 0;
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.purge_expired_records' },
+        'retention: app.purge_expired_records() failed',
+      );
+    }
+    try {
       const deleted = await sql<{
         n: number;
       }>`SELECT app.delete_ended_organizations(${options.billingEnabled}) AS n`.execute(db);
-      log.info(
-        { visitsPurged: purged.rows[0]?.n ?? 0, sitesDeleted: deleted.rows[0]?.n ?? 0 },
-        'retention applied',
-      );
+      sitesDeleted = deleted.rows[0]?.n ?? 0;
     } catch (err) {
-      log.error({ err }, 'applying retention failed');
+      log.error(
+        { err, fn: 'app.delete_ended_organizations' },
+        'retention: app.delete_ended_organizations() failed',
+      );
     }
+    log.info({ visitsPurged, sitesDeleted }, 'retention applied');
   };
   const timers = [
     setInterval(() => void sendEmail(), 15_000),
