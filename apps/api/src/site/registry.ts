@@ -29,7 +29,8 @@ export interface PublicPage {
   summary?: string;
 }
 
-const LEGAL_TITLES: Record<LegalDocument, string> = {
+/** The legal documents' names, as links and in their pages' titles. */
+export const LEGAL_TITLES: Record<LegalDocument, string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   dpa: 'Data Processing Addendum',

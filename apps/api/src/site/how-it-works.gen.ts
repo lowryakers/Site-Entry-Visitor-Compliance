@@ -4,37 +4,41 @@ export const HOW_IT_WORKS = {
   "poster": "how-it-works-poster-v3.jpg",
   "posterTall": "how-it-works-poster-tall-v3.jpg",
   "full": {
-    "mp4": "how-it-works-v4.mp4",
-    "mp4Tall": "how-it-works-tall-v4.mp4",
-    "en": "how-it-works-captions-en-v3.vtt",
-    "es": "how-it-works-captions-es-v3.vtt",
+    "mp4": "how-it-works-v5.mp4",
+    "mp4Tall": "how-it-works-tall-v5.mp4",
+    "en": "how-it-works-captions-en-v5.vtt",
+    "es": "how-it-works-captions-es-v5.vtt",
     "seconds": 75,
     "transcript": [
-      "Set up takes minutes: your logo and brand color.",
-      "Visitor types come ready from your industry’s pack.",
-      "Visitors scan the QR code on their own phone.",
-      "A health question can stop entry.",
-      "Otherwise: sign, and the pass is on their phone.",
-      "Staff see who is on site right now, on any screen.",
-      "For an audit: every visit and signature, in one PDF.",
-      "Carriers book a delivery in three taps.",
-      "The dock sees the day’s schedule."
+      "Getting set up takes a few minutes. Add your logo and pick your brand color.",
+      "Your visitor types are already there, ready to go for your industry.",
+      "Visitors just scan a QR code with their own phone.",
+      "A health question can tell them not to come in yet.",
+      "Otherwise, they sign, and their pass shows up right on their phone.",
+      "Your team can see who’s on site right now, from any screen.",
+      "No paper sign-in sheet to track down.",
+      "When an auditor asks, every visit and signature is in one PDF.",
+      "Just download it and hand it over.",
+      "Carriers can book a delivery from their phone in a few taps.",
+      "And your dock sees the whole day’s schedule."
     ]
   },
   "core": {
-    "mp4": "how-it-works-core-v4.mp4",
-    "mp4Tall": "how-it-works-core-tall-v4.mp4",
-    "en": "how-it-works-core-captions-en-v3.vtt",
-    "es": "how-it-works-core-captions-es-v3.vtt",
+    "mp4": "how-it-works-core-v5.mp4",
+    "mp4Tall": "how-it-works-core-tall-v5.mp4",
+    "en": "how-it-works-core-captions-en-v5.vtt",
+    "es": "how-it-works-core-captions-es-v5.vtt",
     "seconds": 60,
     "transcript": [
-      "Set up takes minutes: your logo and brand color.",
-      "Visitor types come ready from your industry’s pack.",
-      "Visitors scan the QR code on their own phone.",
-      "A health question can stop entry.",
-      "Otherwise: sign, and the pass is on their phone.",
-      "Staff see who is on site right now, on any screen.",
-      "For an audit: every visit and signature, in one PDF."
+      "Getting set up takes a few minutes. Add your logo and pick your brand color.",
+      "Your visitor types are already there, ready to go for your industry.",
+      "Visitors just scan a QR code with their own phone.",
+      "A health question can tell them not to come in yet.",
+      "Otherwise, they sign, and their pass shows up right on their phone.",
+      "Your team can see who’s on site right now, from any screen.",
+      "No paper sign-in sheet to track down.",
+      "When an auditor asks, every visit and signature is in one PDF.",
+      "Just download it and hand it over."
     ]
   }
 } as const;

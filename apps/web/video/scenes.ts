@@ -25,16 +25,20 @@ export interface Scene {
   seconds: number;
   /** In both cuts, or only the full one (booking: scheduling is off for customers). */
   cuts: readonly Cut[];
-  /** One caption per line, shown in turn across the scene. */
+  /** The cards burned into the pictures, one per line, shown in turn across the scene. */
   captions: { en: readonly string[]; es: readonly string[] };
+  /** What the voiceover says, one line after another across the scene. The
+   * caption tracks (.vtt) and the page's transcript follow these, not the cards. */
+  voice: { en: readonly string[]; es: readonly string[] };
   steps: (s: SceneContext) => Promise<void>;
 }
 
 /** The current recording; bump it on every re-record (file names carry -vN). */
 export const VERSION = 3;
-/** The video files' own version: from 4 they carry sound (voiceover and music).
- * Posters and captions keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 4;
+/** The video files' own version: from 4 they carry sound (voiceover and music);
+ * 5 is the Kokoro voiceover. The caption tracks follow the voice, so they carry
+ * it too. Posters keep VERSION; each name changes only with its file. */
+export const MP4_VERSION = 5;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -77,6 +81,16 @@ export const SCENES: readonly Scene[] = [
         'Los tipos de visitante vienen listos del paquete de su industria.',
       ],
     },
+    voice: {
+      en: [
+        'Getting set up takes a few minutes. Add your logo and pick your brand color.',
+        'Your visitor types are already there, ready to go for your industry.',
+      ],
+      es: [
+        'Configurar todo toma unos minutos. Agregue su logotipo y elija el color de su marca.',
+        'Sus tipos de visitante ya están listos para su industria.',
+      ],
+    },
     steps: async ({ page }) => {
       await page.goto('/app/setup');
       await page.locator('#look h2').waitFor();
@@ -108,6 +122,18 @@ export const SCENES: readonly Scene[] = [
         'Los visitantes escanean el código QR con su propio teléfono.',
         'Una pregunta de salud puede detener la entrada.',
         'Si no: firman, y el pase queda en su teléfono.',
+      ],
+    },
+    voice: {
+      en: [
+        'Visitors just scan a QR code with their own phone.',
+        'A health question can tell them not to come in yet.',
+        'Otherwise, they sign, and their pass shows up right on their phone.',
+      ],
+      es: [
+        'Los visitantes solo escanean un código QR con su propio teléfono.',
+        'Una pregunta de salud puede indicarles que todavía no entren.',
+        'Si no, firman y su pase aparece en su teléfono.',
       ],
     },
     steps: async ({ page, qrPath }) => {
@@ -143,6 +169,16 @@ export const SCENES: readonly Scene[] = [
       en: ['Staff see who is on site right now, on any screen.'],
       es: ['El personal ve quién está en el sitio ahora, en cualquier pantalla.'],
     },
+    voice: {
+      en: [
+        'Your team can see who’s on site right now, from any screen.',
+        'No paper sign-in sheet to track down.',
+      ],
+      es: [
+        'Su equipo puede ver quién está en el sitio ahora mismo, desde cualquier pantalla.',
+        'Sin hojas de registro en papel que buscar.',
+      ],
+    },
     steps: async ({ page }) => {
       await page.goto('/app');
       await page.getByRole('heading', { name: 'On site' }).waitFor();
@@ -157,6 +193,16 @@ export const SCENES: readonly Scene[] = [
     captions: {
       en: ['For an audit: every visit and signature, in one PDF.'],
       es: ['Para una auditoría: cada visita y firma, en un solo PDF.'],
+    },
+    voice: {
+      en: [
+        'When an auditor asks, every visit and signature is in one PDF.',
+        'Just download it and hand it over.',
+      ],
+      es: [
+        'Cuando un auditor lo pida, cada visita y firma está en un solo PDF.',
+        'Solo descárguelo y entréguelo.',
+      ],
     },
     steps: async ({ page }) => {
       await page.goto('/app/visits');
@@ -176,6 +222,10 @@ export const SCENES: readonly Scene[] = [
     captions: {
       en: ['Carriers book a delivery in three taps.'],
       es: ['Los transportistas reservan una entrega en tres toques.'],
+    },
+    voice: {
+      en: ['Carriers can book a delivery from their phone in a few taps.'],
+      es: ['Los transportistas pueden reservar una entrega desde su teléfono en unos toques.'],
     },
     steps: async ({ page, bookingPath }) => {
       await page.goto(bookingPath);
@@ -201,6 +251,10 @@ export const SCENES: readonly Scene[] = [
       en: ['The dock sees the day’s schedule.'],
       es: ['El andén ve el programa del día.'],
     },
+    voice: {
+      en: ['And your dock sees the whole day’s schedule.'],
+      es: ['Y su andén ve el programa de todo el día.'],
+    },
     steps: async ({ page }) => {
       await page.goto('/app/schedule');
       await page.getByRole('heading', { name: 'Schedule', level: 1 }).waitFor();
@@ -217,7 +271,8 @@ export const fileOf = (cut: Cut, kind: 'mp4' | 'poster' | 'en' | 'es', shape: Sh
   if (kind === 'mp4') return `${base}${tall}-v${String(MP4_VERSION)}.mp4`;
   if (kind === 'poster') return `how-it-works-poster${tall}-v${String(VERSION)}.jpg`;
   // One set of caption tracks per cut: both shapes share its timing.
-  return `${base}-captions-${kind}-v${String(VERSION)}.vtt`;
+  // The tracks follow the voice, so they change with the video files.
+  return `${base}-captions-${kind}-v${String(MP4_VERSION)}.vtt`;
 };
 
 const stamp = (seconds: number) => {
@@ -236,12 +291,13 @@ export interface Cue {
 }
 
 /** A cut's lines and their times: each scene's lines share its time equally.
- * The caption tracks and the text burned into the video both come from here. */
-export function cues(cut: Cut, language: 'en' | 'es'): Cue[] {
+ * 'caption': the cards burned into the pictures (assemble.ts). 'voice': what
+ * the voiceover says (audio.ts), and so the caption tracks and the transcript. */
+export function cues(cut: Cut, language: 'en' | 'es', kind: 'voice' | 'caption'): Cue[] {
   const out: Cue[] = [];
   let at = 0;
   for (const scene of scenesOf(cut)) {
-    const lines = scene.captions[language];
+    const lines = kind === 'voice' ? scene.voice[language] : scene.captions[language];
     const each = scene.seconds / lines.length;
     lines.forEach((text, i) => {
       out.push({ start: at + i * each, end: at + (i + 1) * each, text });
@@ -254,12 +310,12 @@ export function cues(cut: Cut, language: 'en' | 'es'): Cue[] {
 /** WebVTT for a cut. */
 export function captions(cut: Cut, language: 'en' | 'es'): string {
   const lines: string[] = ['WEBVTT', ''];
-  for (const cue of cues(cut, language))
+  for (const cue of cues(cut, language, 'voice'))
     lines.push(`${stamp(cue.start)} --> ${stamp(cue.end)}`, cue.text, '');
   return lines.join('\n');
 }
 
-/** The transcript: every caption, in order (English, the front page's language). */
-export const transcript = (cut: Cut): string[] => scenesOf(cut).flatMap((s) => [...s.captions.en]);
+/** The transcript: every spoken line, in order (English, the front page's language). */
+export const transcript = (cut: Cut): string[] => scenesOf(cut).flatMap((s) => [...s.voice.en]);
 
 export const lengthOf = (cut: Cut) => scenesOf(cut).reduce((n, s) => n + s.seconds, 0);

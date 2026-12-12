@@ -287,13 +287,27 @@ describe('every comparison page', () => {
         ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
       ].map((m) => m[1] ?? '');
       expect(blocks).toHaveLength(1);
-      const data = JSON.parse(blocks[0] ?? '') as {
-        '@type': string;
-        mainEntity: { name: string; acceptedAnswer: { text: string } }[];
-      };
-      expect(data['@type']).toBe('FAQPage');
+      const graph = (
+        JSON.parse(blocks[0] ?? '') as {
+          '@graph': {
+            '@type': string;
+            mainEntity?: { name: string; acceptedAnswer: { text: string } }[];
+          }[];
+        }
+      )['@graph'];
+      expect(graph.map((n) => n['@type'])).toEqual([
+        'Organization',
+        'WebPage',
+        'BreadcrumbList',
+        'FAQPage',
+      ]);
+      const data = { mainEntity: graph.find((n) => n['@type'] === 'FAQPage')?.mainEntity ?? [] };
       const faq = /<h2 id="faq">[\s\S]*?(?=<div class="ctas">)/.exec(html)?.[0] ?? '';
-      const shown = [...faq.matchAll(/<h3>([\s\S]*?)<\/h3>\n<p>([\s\S]*?)<\/p>/g)];
+      const shown = [
+        ...faq.matchAll(
+          /<details class="faq"><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g,
+        ),
+      ];
       expect(shown).toHaveLength(3);
       const plain = (s: string) => text(s).trim();
       expect(data.mainEntity.map((q) => q.name)).toEqual(shown.map((m) => plain(m[1] ?? '')));

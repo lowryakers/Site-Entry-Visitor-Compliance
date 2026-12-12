@@ -244,6 +244,9 @@ const COMPARE_STYLE = `
 .cmp .src{color:var(--muted);font-size:.95rem}
 .cmp .src a,.cmp .tm a{display:inline-block;min-height:24px}
 .cmp h3{margin-top:1.5rem}
+.cmp details.faq{border-bottom:1px solid var(--line);padding:.25rem 0}
+.cmp details.faq summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;padding:.5rem 0}
+.cmp details.faq p{margin:0 0 1rem}
 .cmp .ctas{margin:2.5rem 0 1rem}
 .cmp .fine{color:var(--muted);font-size:.95rem;margin:.75rem 0 0}
 .cmp .tm{color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:1rem;margin-top:3rem}
@@ -327,7 +330,7 @@ ${c.betterFit.map((line) => `<li>${escapeHtml(line.en)}</li>`).join('\n')}
 </ol>
 <p><a href="/quickstart">${t('quickstartLink')}</a></p>
 <h2 id="faq">${t('faqHeading')}</h2>
-${questions.map((x) => `<h3>${x.q}</h3>\n<p>${x.a}</p>`).join('\n')}
+${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}</p></details>`).join('\n')}
 <div class="ctas">
 <a class="cta" href="${signup}">${t('cta')}</a>
 <p class="fine">${t('ctaFine', { days: String(TRIAL_DAYS), monthly: dollars(PRICES.monthly) })}</p>
@@ -346,16 +349,19 @@ ${questions.map((x) => `<h3>${x.q}</h3>\n<p>${x.a}</p>`).join('\n')}
     path,
     demo,
     signupFrom: c.slug,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      url: `${COMPANY.website.replace(/\/+$/, '')}${path}`,
-      mainEntity: questions.map((x) => ({
-        '@type': 'Question',
-        name: plain(x.q),
-        acceptedAnswer: { '@type': 'Answer', text: plain(x.a) },
-      })),
-    },
+    // The page's own node; layout() adds the Organization, the WebPage and
+    // the breadcrumb around it (decision 0054).
+    jsonLd: [
+      {
+        '@type': 'FAQPage',
+        url: `${COMPANY.website.replace(/\/+$/, '')}${path}`,
+        mainEntity: questions.map((x) => ({
+          '@type': 'Question',
+          name: plain(x.q),
+          acceptedAnswer: { '@type': 'Answer', text: plain(x.a) },
+        })),
+      },
+    ],
   });
 }
 

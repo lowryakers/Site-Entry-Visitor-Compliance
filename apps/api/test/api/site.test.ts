@@ -31,7 +31,7 @@ const SCRIPTS_OF = (url: string) => [
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
-        '<script src="/site/video-v4.js" defer></script>',
+        '<script src="/site/video-v5.js" defer></script>',
       ]
     : []),
 ];
@@ -352,8 +352,11 @@ describe('for search engines', () => {
 });
 
 describe('help and the guides (decision 0039)', () => {
-  const FOOT_LINK =
-    '<nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav>';
+  const FOOT_LINKS = [
+    '<a href="/quickstart">Quickstart</a>',
+    '<a href="/security">Security &amp; privacy</a>',
+    '<a href="/support">Support</a>',
+  ];
   const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
 
   it('serves /support in English then Spanish, with the email and no reply-time promise', async () => {
@@ -407,10 +410,11 @@ describe('help and the guides (decision 0039)', () => {
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
   });
 
-  it('puts the Support link in the footer band of every public page, outside the reviewed footer', async () => {
+  it('puts Support and the guides in the footer band of every public page, outside the reviewed footer', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
-      expect(html, url).toContain(FOOT_LINK);
+      const product = /<nav aria-label="Product">[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+      for (const link of FOOT_LINKS) expect(product, url).toContain(link);
       const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
       expect(footer, url).not.toContain('/support');
     }
@@ -559,11 +563,10 @@ describe('search results and share cards (decision 0043)', () => {
     expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
   });
 
-  it('keeps structured data to the front page and the comparison pages, and every block is valid JSON', async () => {
-    const withData = ['/', ...COMPETITORS.map((c) => `/${c.slug}`)];
+  it('gives every public page one block of structured data, and every block is valid JSON', async () => {
     for (const url of PUBLIC_PAGES) {
       const blocks = jsonLdBlocks((await get(url)).body);
-      expect(blocks.length, url).toBe(withData.includes(url) ? 1 : 0);
+      expect(blocks.length, url).toBe(1);
       for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
     }
   });

@@ -8,8 +8,8 @@ import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { comparePages } from '../site/compare.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
-import { legalPage } from '../site/pages.ts';
-import { SITEMAP_PATHS } from '../site/registry.ts';
+import { escapeHtml, legalPage } from '../site/pages.ts';
+import { PUBLIC_PAGES } from '../site/registry.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
@@ -112,19 +112,38 @@ export const siteRoutes =
         .type('text/plain; charset=utf-8')
         .send(robots),
     );
+    // Every registry page that answers (decision 0054): a row whose page is not
+    // served, or not served here, is left out rather than listed as a dead link.
     // The pages change only with a deploy, so the deploy's date is when each
-    // one last changed.
-    const lastmod = new Date().toISOString().slice(0, 10);
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+    // one last changed, unless its row says otherwise. Worked out once, on the
+    // first request, when every route is registered.
+    const deployed = new Date().toISOString().slice(0, 10);
+    let sitemap: Promise<string> | undefined;
+    const buildSitemap = async () => {
+      const urls: string[] = [];
+      for (const page of PUBLIC_PAGES) {
+        const res = await app.inject({ method: 'GET', url: page.path });
+        if (res.statusCode !== 200) continue;
+        urls.push(
+          `  <url><loc>${escapeHtml(`${website}${page.path}`)}</loc><lastmod>${page.lastmod ?? deployed}</lastmod></url>`,
+        );
+      }
+      return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+${urls.join('\n')}
 </urlset>
 `;
+    };
     app.get('/sitemap.xml', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
         .headers({ 'cache-control': 'public, max-age=3600' })
         .type('application/xml; charset=utf-8')
-        .send(sitemap),
+        .send(
+          await (sitemap ??= buildSitemap().catch((error: unknown) => {
+            sitemap = undefined;
+            throw error;
+          })),
+        ),
     );
 
     // A short summary of the site for language-model tools (llmstxt.org). Not
