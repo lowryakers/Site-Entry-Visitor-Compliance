@@ -52,6 +52,8 @@ describe('the how-it-works video', () => {
       const cut = scheduling ? HOW_IT_WORKS.full : HOW_IT_WORKS.core;
       // One poster, picked by shape: a <picture> behind the player, so only the
       // shown shape's is fetched (a hidden <video>'s own poster would be too).
+      // It only stands in for the video, so screen readers skip it.
+      expect(html).toContain('<picture class="how-poster" aria-hidden="true">');
       expect(html).toContain(
         `<source media="(max-width:640px)" srcset="/media/${HOW_IT_WORKS.posterTall}" width="1080" height="1350">`,
       );

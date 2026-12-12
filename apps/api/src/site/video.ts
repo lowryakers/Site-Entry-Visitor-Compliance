@@ -45,7 +45,7 @@ export function videoSection(scheduling: boolean): string {
       <p>${en('line')}</p>
     </div>
     <div class="how-player">
-      <picture class="how-poster">
+      <picture class="how-poster" aria-hidden="true">
         <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
         <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
       </picture>
