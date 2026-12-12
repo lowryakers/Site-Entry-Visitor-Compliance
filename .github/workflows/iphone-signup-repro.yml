@@ -1,0 +1,61 @@
+# DIAGNOSTIC ONLY (branch claude/iphone-signup-repro, never merged): why does
+# sign-up sometimes never reach "Check your email" on iPhone (WebKit) only?
+# Runs the sign-up spec and an instrumented copy of the sign-up steps 30 times
+# each on the iPhone project, then prints every failure's page snapshot and the
+# API's sign-up lines into this job's log.
+name: iPhone sign-up repro
+
+on:
+  push:
+    branches: ['claude/iphone-signup-repro']
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: Sign-up spec x30 on iPhone
+        continue-on-error: true
+        working-directory: apps/web
+        run: pnpm exec playwright test e2e/signup-form.spec.ts --project=phone-iphone --repeat-each=30 --reporter=list --trace=retain-on-failure
+      - name: API sign-up lines (run 1)
+        if: always()
+        working-directory: apps/web
+        run: |
+          grep -E '"url":"/api/signup"|"statusCode":(4|5)[0-9][0-9]' .e2e/api.log | cut -c1-400 | tail -200 || true
+      - name: Instrumented sign-up x30 on iPhone
+        continue-on-error: true
+        working-directory: apps/web
+        run: pnpm exec playwright test e2e/zz-signup-repro.spec.ts --project=phone-iphone --repeat-each=30 --reporter=list --trace=retain-on-failure
+      - name: API sign-up lines (run 2)
+        if: always()
+        working-directory: apps/web
+        run: |
+          grep -E '"url":"/api/signup"|"statusCode":(4|5)[0-9][0-9]' .e2e/api.log | cut -c1-400 | tail -200 || true
+      - name: Failure snapshots
+        if: always()
+        working-directory: apps/web
+        run: |
+          find test-results -name error-context.md -print -exec cat {} \; || true
