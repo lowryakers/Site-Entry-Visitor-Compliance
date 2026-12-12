@@ -1,0 +1,112 @@
+// Records each scene of "See how it works" (decision 0050) into
+// video/.out/<scene>.webm, then writes every caption track and the front
+// page's transcript from scenes.ts. assemble.sh turns the clips into the cuts.
+// Sample data only: a made-up site, signed up here, on the local test servers.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { type Browser, test } from '@playwright/test';
+import { signUpSite } from '../e2e/accounts.ts';
+import { generate } from './generate.ts';
+import { SCENES } from './scenes.ts';
+
+const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
+
+const SIZE = {
+  phone: { width: 390, height: 844 },
+  staff: { width: 1280, height: 800 },
+} as const;
+
+/**
+ * A made-up company's logo, "Sample Foods", in the site's own plain style: a
+ * flat rounded square (the corners of Entrisa's mark) in the green the set-up
+ * scene picks as the brand color, a simple white leaf, and the name in the
+ * site's heading face (Bricolage Grotesque) and ink, stacked to suit the
+ * 40-pixel logo slot. Drawn in the browser from the app's own font file.
+ */
+async function sampleLogo(
+  browser: Browser,
+  baseURL: string,
+): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+  const page = await browser.newPage({ baseURL, deviceScaleFactor: 2 });
+  // On the app's own origin, so the font file is same-origin.
+  await page.goto('/');
+  await page.setContent(`<!doctype html><style>
+    @font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800;
+      src: url('${baseURL}/brand/fonts/bricolage-grotesque-display-v1.woff2') format('woff2'); }
+    html, body { margin: 0; background: #fff; }
+    .logo { display: inline-flex; align-items: center; gap: 22px; padding: 26px 34px 26px 26px;
+      background: #fff; }
+    .name { font: 700 60px/0.92 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -0.02em; color: #0b1f2a; }
+  </style>
+  <div class="logo">
+    <svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" rx="12" fill="#1f6f43"/>
+      <path d="M27 73 C27 44 45 27 74 26 C74 55 57 73 27 73 Z" fill="#fff"/>
+      <path d="M31 69 L55 45" stroke="#1f6f43" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <div class="name">Sample<br>Foods</div>
+  </div>`);
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() => document.fonts.check("700 60px 'Bricolage Grotesque'"));
+  if (!loaded) throw new Error('the logo font did not load');
+  const buffer = await page.locator('.logo').screenshot();
+  await page.close();
+  return { name: 'sample-foods-logo.png', mimeType: 'image/png', buffer };
+}
+
+test('record every scene', async ({ browser, baseURL }) => {
+  mkdirSync(OUT, { recursive: true });
+  // Set-up, not recorded: a sample food site, its owner signed in, booking on.
+  const setupContext = await browser.newContext({ baseURL: baseURL ?? '' });
+  const setup = await setupContext.newPage();
+  const site = await signUpSite(setup, 'video', 'food_plant', 'Sample Foods');
+  const origin = new URL(setup.url()).origin;
+  await setup.goto('/app/setup');
+  // The file input is visually hidden behind its label, as for a visitor.
+  await setup.getByLabel('Choose a logo').setInputFiles(await sampleLogo(browser, origin));
+  await setup.getByRole('img', { name: /logo/i }).first().waitFor();
+  const settings = await setup.request.get('/api/staff/schedule/settings');
+  const current = (await settings.json()) as Record<string, unknown>;
+  const { bookingUrl, ...rest } = current;
+  await setup.request.put('/api/staff/schedule/settings', {
+    headers: { origin },
+    data: {
+      ...rest,
+      enabled: true,
+      minNoticeMinutes: 0,
+      hours: Array.from({ length: 7 }, () => ({ open: '00:00', close: '23:30' })),
+    },
+  });
+  const bookingPath = new URL(String(bookingUrl)).pathname;
+  const state = await setupContext.storageState();
+  await setupContext.close();
+
+  const timings: Record<string, number> = {};
+  for (const scene of SCENES) {
+    const context = await browser.newContext({
+      baseURL: origin,
+      viewport: SIZE[scene.viewport],
+      deviceScaleFactor: 1,
+      isMobile: scene.viewport === 'phone',
+      hasTouch: scene.viewport === 'phone',
+      ...(scene.viewport === 'staff' ? { storageState: state } : {}),
+      recordVideo: { dir: OUT, size: SIZE[scene.viewport] },
+    });
+    const page = await context.newPage();
+    const started = Date.now();
+    await page.goto('about:blank');
+    // The clip starts once the scene's first page has drawn.
+    page.once('load', () => {
+      timings[scene.id] = (Date.now() - started) / 1000;
+    });
+    await scene.steps({ page, qrPath: site.qrPath, bookingPath });
+    await context.close();
+    await page.video()?.saveAs(`${OUT}${scene.id}.webm`);
+    await page.video()?.delete();
+  }
+  writeFileSync(`${OUT}timings.json`, JSON.stringify(timings, null, 2));
+
+  // Captions and transcript, generated from scenes.ts.
+  generate();
+});

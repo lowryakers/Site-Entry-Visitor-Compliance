@@ -354,3 +354,79 @@ test('the Schedule nav item shows only once booking is on', async ({ page }, inf
   await page.goto('/app');
   await expect(page.getByRole('link', { name: en['nav.schedule'], exact: true })).toBeVisible();
 });
+
+test('booking notice and privacy link on both pages', async ({ page }, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `notice-${String(info.workerIndex)}`);
+  const bookingPath = await turnOnBooking(page);
+  for (const language of ['en', 'es'] as const) {
+    const b = BOOKING[language];
+    await useLanguage(page, language);
+    // Step 3: under the Book button.
+    await page.goto(bookingPath);
+    await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
+    await page
+      .getByRole('region', { name: b['booking.time.today'] })
+      .getByRole('button')
+      .first()
+      .click();
+    await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeVisible();
+    const notice = page.getByText(b['booking.notice'].split('{site}')[0] ?? '');
+    await expect(notice).toBeVisible();
+    const link = page.getByRole('link', { name: b['booking.noticeLink'] });
+    await expect(link).toHaveAttribute('href', 'https://entrisa.com/privacy');
+    await screenIsGood(page);
+    if (language === 'en') {
+      // The details page: under the Save button.
+      await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
+      await page
+        .getByLabel(b['booking.details.company'])
+        .fill(`Notice Co ${String(info.workerIndex)}`);
+      await page
+        .getByLabel(b['booking.details.email'])
+        .fill(`notice-${String(Date.now())}@example.com`);
+      await page.getByRole('button', { name: b['booking.book'] }).click();
+      const details =
+        (await page
+          .getByRole('link', { name: b['booking.done.addDetails'] })
+          .getAttribute('href')) ?? '';
+      for (const lang of ['en', 'es'] as const) {
+        const d = BOOKING[lang];
+        await useLanguage(page, lang);
+        await page.goto(details);
+        await expect(
+          page.getByRole('heading', { name: d['booking.details.pageTitle'] }),
+        ).toBeVisible();
+        await expect(page.getByText(d['booking.notice'].split('{site}')[0] ?? '')).toBeVisible();
+        await expect(page.getByRole('link', { name: d['booking.noticeLink'] })).toHaveAttribute(
+          'href',
+          'https://entrisa.com/privacy',
+        );
+        await screenIsGood(page);
+      }
+    }
+  }
+});
+
+test('the site name in the booking notice is text, never markup', async ({ page }, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `escape-${String(info.workerIndex)}`);
+  const bookingPath = await turnOnBooking(page);
+  const name = '<b>&amp;"x"';
+  await page.route('**/api/book/*', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({ response: res, json: { ...body, organizationName: name } });
+  });
+  const b = BOOKING.en;
+  await page.goto(bookingPath);
+  await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
+  await page
+    .getByRole('region', { name: b['booking.time.today'] })
+    .getByRole('button')
+    .first()
+    .click();
+  const notice = page.locator('p', { hasText: b['booking.notice'].split('{site}')[0] ?? '' });
+  await expect(notice).toContainText(`appointment with ${name} and to check you in`);
+  await expect(notice.locator('b')).toHaveCount(0);
+});

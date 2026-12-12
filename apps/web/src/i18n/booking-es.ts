@@ -68,4 +68,7 @@ export const bookingEs: Record<BookingMessageKey, string> = {
   'booking.details.bolFull': 'Esta reserva ya tiene sus 3 archivos.',
   'booking.details.save': 'Guardar',
   'booking.details.saved': 'Guardado',
+  'booking.notice':
+    'Usaremos estos datos para programar su cita con {site} y para registrarle cuando llegue. {site} controla esta información. Política de privacidad de Entrisa:',
+  'booking.noticeLink': 'entrisa.com/privacy',
 };

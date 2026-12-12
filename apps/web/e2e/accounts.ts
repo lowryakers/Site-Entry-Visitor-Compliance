@@ -11,12 +11,17 @@ export interface Site {
   qrPath: string;
 }
 
-export async function signUpSite(page: Page, label: string, packId = 'starter'): Promise<Site> {
+export async function signUpSite(
+  page: Page,
+  label: string,
+  packId = 'starter',
+  company = `Site ${label}`,
+): Promise<Site> {
   const pack = PACKS.find((p) => p.id === packId);
   if (!pack) throw new Error(`no pack ${packId}`);
   const email = `owner-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
   await page.goto('/signup');
-  await page.getByLabel(m['signup.company']).fill(`Site ${label}`);
+  await page.getByLabel(m['signup.company']).fill(company);
   await page.getByLabel(m['signup.location']).fill('Plant 1');
   await page.getByRole('radio', { name: pack.name.en }).check();
   const lean = page.getByRole('radio', { name: m['signup.setup.full'] });

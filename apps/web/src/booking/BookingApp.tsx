@@ -245,6 +245,25 @@ function TimePicker({
   );
 }
 
+/**
+ * Who holds the booker's details and where Entrisa's policy is, under the
+ * button that sends them. The site's name is text, never markup.
+ */
+function PrivacyNotice({ site }: { site: string }) {
+  const { t } = useBookingI18n();
+  return (
+    <p className="text-sm text-ink-muted">
+      {t('booking.notice', { site })}{' '}
+      <a
+        href="https://entrisa.com/privacy"
+        className="font-medium text-ink underline underline-offset-2"
+      >
+        {t('booking.noticeLink')}
+      </a>
+    </p>
+  );
+}
+
 /** What a booking is, where and when: on every page after booking. */
 function Summary({ view }: { view: ManageView | DetailsView | BookResult }) {
   const { t, language } = useBookingI18n();
@@ -474,6 +493,7 @@ export function BookPage({ pageToken }: { pageToken: string }) {
               <Button type="submit" form="book" disabled={busy}>
                 {page.requireApproval ? t('booking.request') : t('booking.book')}
               </Button>
+              <PrivacyNotice site={page.organizationName} />
               {back('time')}
             </>
           }
@@ -828,9 +848,12 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
       eyebrow={`${view.organizationName} · ${view.locationName}`}
       title={t('booking.details.pageTitle')}
       footer={
-        <Button type="submit" form="details" disabled={busy}>
-          {t('booking.details.save')}
-        </Button>
+        <>
+          <Button type="submit" form="details" disabled={busy}>
+            {t('booking.details.save')}
+          </Button>
+          <PrivacyNotice site={view.organizationName} />
+        </>
       }
     >
       <Summary view={view} />
