@@ -1,8 +1,14 @@
-// "See how it works" (decision 0050): a muted, captioned video right after
-// "Three steps. No binder.", which it shows in motion. A native <video> that
-// never plays by itself (so reduced motion is respected), English and Spanish
-// caption tracks, the full transcript, and a link to the file. No script. The
-// cut follows SCHEDULING_ENABLED: booking is never shown while it is off for
+// "See how it works" (decision 0050): a muted video right after "Three steps.
+// No binder.", which it shows in motion. Its English lines are in the picture,
+// so it reads with the sound off on any screen. Two shapes: tall (4:5) for
+// phones, wide (16:9) for wider screens. Each is a native <video> with
+// preload="none" and no poster of its own, and CSS shows one. The poster is a
+// <picture> behind them that picks its shape by the same query, so a page
+// loads one poster (a hidden <video>'s poster would still be fetched) and,
+// only on play, one file.
+// English and Spanish caption tracks (English not on by default: it is already
+// on screen), the full transcript, and a link to the file. No script. The cut
+// follows SCHEDULING_ENABLED: booking is never shown while it is off for
 // customers. The front page is English (decision 0046); each line's Spanish is
 // kept here, guarded by the site tests.
 import { HOW_IT_WORKS } from './how-it-works.gen.ts';
@@ -24,6 +30,11 @@ export const VIDEO_TEXT = {
 
 const en = (key: keyof typeof VIDEO_TEXT) => VIDEO_TEXT[key].en;
 
+/** A clear one-pixel poster: nothing to fetch, and the player shows the
+ * <picture> behind it until it plays (with no poster at all, browsers paint a
+ * <video> dark). Inline images are allowed (img-src data:). */
+const CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 export function videoSection(scheduling: boolean): string {
   const cut = scheduling ? HOW_IT_WORKS.full : HOW_IT_WORKS.core;
   const media = (file: string) => `/media/${file}`;
@@ -33,12 +44,32 @@ export function videoSection(scheduling: boolean): string {
       <h2 id="how-h" class="display">${en('heading')}</h2>
       <p>${en('line')}</p>
     </div>
-    <video class="how-video" controls playsinline muted preload="none" poster="${media(HOW_IT_WORKS.poster)}" width="1280" height="720">
-      <source src="${media(cut.mp4)}" type="video/mp4">
-      <track kind="captions" srclang="en" label="English" src="${media(cut.en)}" default>
-      <track kind="captions" srclang="es" label="Español" src="${media(cut.es)}">
-      <p>${en('fallback')} <a href="${media(cut.mp4)}">${en('download')}</a></p>
-    </video>
+    <div class="how-player">
+      <picture class="how-poster" aria-hidden="true">
+        <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
+        <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
+      </picture>
+${(
+  [
+    ['wide', cut.mp4, 1920, 1080],
+    ['tall', cut.mp4Tall, 1080, 1350],
+  ] as const
+)
+  .map(
+    ([
+      shape,
+      file,
+      w,
+      h,
+    ]) => `      <video class="how-video how-${shape}" controls playsinline muted preload="none" poster="${CLEAR}" width="${String(w)}" height="${String(h)}">
+        <source src="${media(file)}" type="video/mp4">
+        <track kind="captions" srclang="en" label="English" src="${media(cut.en)}">
+        <track kind="captions" srclang="es" label="Español" src="${media(cut.es)}">
+        <p>${en('fallback')} <a href="${media(file)}">${en('download')}</a></p>
+      </video>`,
+  )
+  .join('\n')}
+    </div>
     <details class="how-transcript">
       <summary>${en('transcript')}</summary>
       <ol>
@@ -50,7 +81,15 @@ ${cut.transcript.map((line) => `        <li>${escapeHtml(line)}</li>`).join('\n'
 }
 
 export const CSS_VIDEO = `
-.how-video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;background:#0b1f2a}
+.how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3}
+.how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
+.how-tall{display:none}
+@media (max-width:640px){
+  .how-player{aspect-ratio:4/5;max-width:540px;margin:0 auto}
+  .how-wide{display:none}
+  .how-tall{display:block}
+}
 .how-transcript{margin-top:16px}
 .how-transcript summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px}
 .how-transcript ol{margin:8px 0 0;padding-left:1.4em;color:var(--ink)}

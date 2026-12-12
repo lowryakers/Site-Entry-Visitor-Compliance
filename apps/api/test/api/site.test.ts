@@ -21,16 +21,10 @@ const jsonLdBlocks = (html: string) =>
 /** Every public page, as the sitemap lists them: a page added there is checked here too. */
 const PUBLIC_PAGES = SITEMAP_PATHS;
 /** The scripts a public page runs: the phone menu's everywhere, and the front
- * page's industry cards and video captions there only (decisions 0030, 0046,
- * 0050). All external. */
+ * page's industry cards there only (decisions 0030, 0046). All external. */
 const SCRIPTS_OF = (url: string) => [
   '<script src="/site/menu-v1.js" defer></script>',
-  ...(url === '/'
-    ? [
-        '<script src="/site/industries-v1.js" defer></script>',
-        '<script src="/site/video-v1.js" defer></script>',
-      ]
-    : []),
+  ...(url === '/' ? ['<script src="/site/industries-v1.js" defer></script>'] : []),
 ];
 let db: Database;
 let app: FastifyInstance;

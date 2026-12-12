@@ -32,27 +32,44 @@ real thing, on a phone and on a desk, shows it.
   wordmark drawn in the site's own plain style (a flat rounded square, a white
   leaf, the name in the heading face) and a sample brand color; no real
   company's name or mark. The carrier is "Sample Freight Co.".
-- **Encoding.** ffmpeg (the system's; no npm wrapper) composes 1280×720 at 30
-  fps: phone scenes centred on the brand ink background, staff scenes scaled.
-  Then H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a JPEG
-  poster from the check-in scene. Sizes are in the PR.
-- **On the page.** Right after "Three steps. No binder.": a native `<video
-controls playsinline muted preload="none">` with a poster and no autoplay.
-  Nothing plays or downloads until someone presses play, so reduced motion is
-  respected by default. It has English (default) and Spanish caption tracks,
-  the full transcript in a `<details>`, and a link to the file. One small
-  same-origin script, `/site/video-v1.js` (under 1 KB), turns the English
-  captions on at the first play unless a track is already showing: Safari
-  (WebKit) ignores `default` unless the visitor turned captions on in their
-  own settings, and a muted video without captions says nothing. Without the
-  script the video still plays.
+- **Framed, with the words on screen (version 3).** Each scene sits in a device
+  frame on a soft brand background: phone scenes in a plain phone (an even
+  bezel and rounded corners, no notch or maker's marks), staff scenes in a
+  browser window showing `app.entrisa.com`. Scenes crossfade (0.5 s) at the
+  same times as before. Each English line from `scenes.ts` is burned in as a
+  card in the brand's ink and font, white on ink (about 16:1), at least 4% of
+  the frame's height, at its caption time, so the video reads with the sound
+  off on any screen. In the wide shape the card is a lower third, above where
+  a desktop player's controls appear; in the tall shape it sits at the top,
+  because a phone player's controls cover the bottom quarter whenever it is
+  paused or tapped. The frames and cards are drawn in Chromium
+  with the site's own font; ffmpeg stacks them (`apps/web/video/assemble.ts`).
+- **Two shapes per cut.** Wide 1920×1080 for desktops, and tall 1080×1350
+  (4:5) for phones, where the phone frame fills most of the height and staff
+  screens show scaled in their window with the text below. Same scenes, same
+  timing. H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a
+  JPEG poster per shape from the check-in scene. Sizes are in the PR.
+- **On the page.** Right after "Three steps. No binder.": two native `<video
+controls playsinline muted preload="none">` elements, wide and tall; a CSS
+  media query (640px) shows one. The poster is one `<picture>` behind both
+  (its `<source media>` picks the tall or wide JPEG), because a hidden
+  `<video>` still fetches its own poster. Each video carries a clear one-pixel
+  inline poster, so it shows the picture behind it instead of the dark box
+  browsers paint for a video with no poster. Nothing plays or downloads until
+  someone presses play (so reduced motion is respected), and only the shown
+  video can be played, so a page loads one poster and, on play, one file (a
+  browser test checks both sizes). English and Spanish caption tracks stay for screen readers and for
+  Spanish, with neither on by default: the English is already in the picture
+  and would show twice. The full transcript is in a `<details>`, with a link to
+  the file. No script (version 2's captions script is gone with the reason for
+  it).
 - **No CSP change.** `default-src 'self'` already covers media and caption
-  tracks (`media-src` falls back to it) and `img-src 'self'` covers the poster.
+  tracks (`media-src` falls back to it) and `img-src 'self' data:` covers both posters.
   A test holds the policy to today's string.
 - **Served from our origin.** `media/*-vN.(mp4|vtt|jpg|webp)` is cached for a
   year, like the other versioned files. Range requests answer 206, which
   Safari needs, and captions are `text/vtt`.
 - **Re-recording.** `pnpm video:record`, bump the version, check the sizes
-  (`apps/web/video/README.md`). Version 2 (`-v2` files) is current.
+  (`apps/web/video/README.md`). Version 3 (`-v3` files) is current.
 
 **Rollback:** remove the section and the files; nothing else reads them.

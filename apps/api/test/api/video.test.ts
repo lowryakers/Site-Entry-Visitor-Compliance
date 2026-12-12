@@ -49,28 +49,53 @@ describe('the how-it-works video', () => {
       const app = await server(scheduling);
       const html = (await app.inject({ method: 'GET', url: '/' })).body;
       await app.close();
-      const video = /<video[^>]*>[\s\S]*?<\/video>/.exec(html)?.[0] ?? '';
-      const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
-      for (const attr of ['controls', 'playsinline', 'muted', 'preload="none"'])
-        expect(tag, attr).toContain(attr);
-      expect(tag).toContain(`poster="/media/${HOW_IT_WORKS.poster}"`);
-      expect(tag).not.toContain('autoplay');
       const cut = scheduling ? HOW_IT_WORKS.full : HOW_IT_WORKS.core;
-      expect(video).toContain(`<source src="/media/${cut.mp4}" type="video/mp4">`);
-      expect(video).toContain(
-        `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}" default>`,
+      // One poster, picked by shape: a <picture> behind the player, so only the
+      // shown shape's is fetched (a hidden <video>'s own poster would be too).
+      // It only stands in for the video, so screen readers skip it.
+      expect(html).toContain('<picture class="how-poster" aria-hidden="true">');
+      expect(html).toContain(
+        `<source media="(max-width:640px)" srcset="/media/${HOW_IT_WORKS.posterTall}" width="1080" height="1350">`,
       );
-      expect(video).toContain(
-        `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
+      expect(html).toContain(
+        `<img src="/media/${HOW_IT_WORKS.poster}" alt="" width="1920" height="1080">`,
       );
-      expect(video).toContain(`<a href="/media/${cut.mp4}">`);
+      // Two shapes, wide and tall, each with its own file; CSS shows one.
+      const videos = html.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
+      expect(videos).toHaveLength(2);
+      const shapes = [
+        ['how-wide', cut.mp4],
+        ['how-tall', cut.mp4Tall],
+      ] as const;
+      shapes.forEach(([shape, file], i) => {
+        const video = videos[i] ?? '';
+        const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
+        expect(tag, shape).toContain(shape);
+        for (const attr of ['controls', 'playsinline', 'muted', 'preload="none"'])
+          expect(tag, `${shape} ${attr}`).toContain(attr);
+        // A clear inline poster only: the real one is the <picture>, fetched once.
+        expect(tag).toContain('poster="data:image/gif;base64,');
+        expect(tag).not.toContain('autoplay');
+        expect(video).toContain(`<source src="/media/${file}" type="video/mp4">`);
+        // Both tracks, neither on by default: the English is in the picture.
+        expect(video).toContain(
+          `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}">`,
+        );
+        expect(video).toContain(
+          `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
+        );
+        expect(video).not.toContain(' default');
+        expect(video).toContain(`<a href="/media/${file}">`);
+      });
       // The transcript, and no booking while scheduling is off for customers.
       for (const line of scheduling ? transcript('full') : transcript('core'))
         expect(html).toContain(line);
       const booking = SCENES.find((s) => s.id === 'booking')?.captions.en[0] ?? '';
       if (scheduling) expect(html).toContain(booking);
       else expect(html).not.toContain(booking);
-      expect(html).not.toContain(HOW_IT_WORKS[scheduling ? 'core' : 'full'].mp4 + '"');
+      const other = HOW_IT_WORKS[scheduling ? 'core' : 'full'];
+      expect(html).not.toContain(other.mp4 + '"');
+      expect(html).not.toContain(other.mp4Tall + '"');
     }
   });
 
@@ -86,7 +111,8 @@ describe('the how-it-works video', () => {
   it('the transcript module is what scenes.ts generates', () => {
     const file = fileURLToPath(new URL('../../src/site/how-it-works.gen.ts', import.meta.url));
     expect(readFileSync(file, 'utf8')).toBe(transcriptModule());
-    expect(HOW_IT_WORKS.full.mp4).toBe(fileOf('full', 'mp4'));
+    expect(HOW_IT_WORKS.full.mp4).toBe(fileOf('full', 'mp4', 'wide'));
+    expect(HOW_IT_WORKS.full.mp4Tall).toBe(fileOf('full', 'mp4', 'tall'));
   });
 
   it('serves the versioned media for a year, captions as text/vtt, and byte ranges', async () => {
