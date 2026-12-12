@@ -109,6 +109,28 @@ async function setUp(
   return { site, page: parsed.bookingUrl.split('/').at(-1) ?? '', settings: parsed };
 }
 
+/**
+ * A fixed-offset time zone where it is about midday now, so a site there has a
+ * slot later today whatever hour the suite runs (in Denver, after about 10:30 PM
+ * the first open slot is already tomorrow).
+ */
+function middayZone(now = new Date()): string {
+  const east = 12 - now.getUTCHours(); // hours east of UTC, -11 to 12
+  // Etc/GMT names count the other way: Etc/GMT-5 is five hours east.
+  return east === 0 ? 'Etc/UTC' : `Etc/GMT${east > 0 ? '-' : '+'}${String(Math.abs(east))}`;
+}
+
+/** Moves a signed-up site to where it is midday, and says which zone that is. */
+async function moveToMidday(site: SignedUp): Promise<string> {
+  const zone = middayZone();
+  const res = await admin.query(
+    'UPDATE locations SET timezone = $1 WHERE org_id = (SELECT org_id FROM users WHERE email = $2)',
+    [zone, site.email],
+  );
+  if (res.rowCount !== 1) throw new Error('site not moved');
+  return zone;
+}
+
 const slotList = async (
   page: string,
   kind: 'delivery' | 'pickup' | 'visit' = 'delivery',
@@ -204,8 +226,12 @@ describe('flags', () => {
     // Real tokens and ids from a site with booking on, on the same database, so
     // the global switch is the only thing that can answer 404.
     const { site, page } = await setUp();
+    // The check-in pre-fill answers only for a booking today in the site's
+    // zone, so the control below needs a slot that is today.
+    const zone = await moveToMidday(site);
     const [first] = await slotList(page);
     if (!first) throw new Error('no slot');
+    expect(siteDate(zone, new Date(first)).date).toBe(siteDate(zone, new Date()).date);
     const made = await booked(page, booking(first));
     const upload = (server: FastifyInstance) =>
       server.inject({
