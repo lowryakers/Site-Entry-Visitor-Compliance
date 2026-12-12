@@ -33,7 +33,7 @@ const figure = (file: string, width: number, height: number, alt: string, captio
 const pdf = (file: string) =>
   `<p><a class="pdf" href="/guides/${file}" download>Download this guide as a PDF</a></p>`;
 
-export function quickstartPage(appUrl: string): string {
+export function quickstartPage(appUrl: string, demo = false): string {
   const body = `<main class="doc guide">
 <h1>Quickstart: from sign-up to your first visitor</h1>
 <p class="lead">About ten minutes for a new site owner. Names in bold are the buttons and menus you will see in ${product}.</p>
@@ -82,11 +82,11 @@ ${figure('quickstart-roll-call.png', 970, 754, 'An evacuation roll call: 2 of 4 
     appUrl,
     body,
     GUIDE_STYLE,
-    { path: '/quickstart' },
+    { path: '/quickstart', demo },
   );
 }
 
-export function securityPage(appUrl: string): string {
+export function securityPage(appUrl: string, demo = false): string {
   const body = `<main class="doc guide">
 <h1>Security &amp; privacy at a glance</h1>
 <p class="lead">For plant IT and QA managers: what ${product} keeps, who can see it, and how it is protected.</p>
@@ -166,6 +166,6 @@ ${pdf('entrisa-security.pdf')}
     appUrl,
     body,
     GUIDE_STYLE,
-    { path: '/security' },
+    { path: '/security', demo },
   );
 }

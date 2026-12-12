@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { DEMO_ENTRY_TOKEN } from '../../src/domain/demo.ts';
+import { SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { TRY_TEXT } from '../../src/site/try.ts';
 import { dispatchDueEmails, sqlOutbox } from '../../src/email/dispatcher.ts';
 import { MemoryTransport } from '../../src/email/transport.ts';
 import { buildServer } from '../../src/server.ts';
@@ -261,6 +263,56 @@ describe('the demo site', () => {
     const go = await demo.inject({ method: 'GET', url: '/try' });
     expect(go.statusCode).toBe(302);
     expect(go.headers.location).toMatch(new RegExp(`/e/${DEMO_ENTRY_TOKEN}$`));
+  });
+
+  it('the demo is easy to find while it is on, and nowhere while it is off', async () => {
+    /** The links to /try inside one part of a page. */
+    const linksIn = (html: string, part: RegExp) =>
+      (html.match(part)?.[0] ?? '').match(/href="\/try"/g)?.length ?? 0;
+    const HEADER = /<header class="top[^"]*">[\s\S]*?<\/header>/;
+    const HERO = /<section class="hero"[\s\S]*?<\/section>/;
+    const HOW_CTA = /<div class="actions how-cta">[\s\S]*?<\/div>/;
+    const FOOTER = /<div class="foot">[\s\S]*?<\/footer><\/div>/;
+    const pages = [...SITEMAP_PATHS, '/no-such-page'];
+
+    const off = await buildServer({ db, logLevel: 'silent' });
+    try {
+      for (const path of pages) {
+        const page = await off.inject({ method: 'GET', url: path });
+        expect(page.body, path).not.toContain('href="/try"');
+        expect(page.body, path).not.toContain('Try the demo');
+      }
+    } finally {
+      await off.close();
+    }
+
+    for (const path of pages) {
+      const page = await demo.inject({ method: 'GET', url: path });
+      // The header (the wide nav's link and the phone's) and the footer, on every page.
+      expect(linksIn(page.body, HEADER), `${path} header`).toBe(2);
+      expect(linksIn(page.body, FOOTER), `${path} footer`).toBe(1);
+    }
+    const home = (await demo.inject({ method: 'GET', url: '/' })).body;
+    expect(linksIn(home, HERO), 'hero').toBe(1);
+    expect(linksIn(home, HOW_CTA), 'how-cta').toBe(1);
+    expect(home).toContain('<a class="btn ghost" href="/try">Try a check-in</a>');
+    expect(home).toContain(
+      '<a class="demo" href="/try"><span class="demo-long">Try the demo</span><span class="demo-short">Demo</span></a>',
+    );
+    expect(home).toContain('<a href="/try">Live demo</a>');
+    // The primary button is still the trial, first in the hero.
+    const hero = home.match(HERO)?.[0] ?? '';
+    expect(hero.indexOf('class="btn primary"')).toBeLessThan(hero.indexOf('href="/try"'));
+  });
+
+  it('every demo line on the site has its Spanish waiting', async () => {
+    const home = (await demo.inject({ method: 'GET', url: '/' })).body;
+    for (const [key, text] of Object.entries(TRY_TEXT)) {
+      expect(text.en.trim(), key).not.toBe('');
+      expect(text.es.trim(), key).not.toBe('');
+      expect(text.es, key).not.toBe(text.en);
+      expect(home, key).toContain(text.en);
+    }
   });
 
   it('demo org is excluded from billing, deletion, reminders, leads and counts', async () => {

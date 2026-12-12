@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, LEGAL_DOCUMENTS, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { Marked } from 'marked';
+import { tryEn } from './try.ts';
 
 const LEGAL_DIR = fileURLToPath(new URL('../../../../legal/', import.meta.url));
 
@@ -164,6 +165,34 @@ details.menu,header.top a.cta-m{display:none}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
+/** The header's demo rules (decision 0049), sent only while the demo is on, so
+ * with it off every page is exactly as before. */
+const DEMO_HEADER_STYLE = `
+/* The demo's way in (decision 0049), only while the demo is on. On phones it
+   sits beside Start free trial. Up to 760px it reads "Demo", and up to
+   600px the logo becomes the Entrisa mark, so every link stays and the header never wraps,
+   with room to spare in wider fonts. */
+header.top a.demo-m,header.top .brand .mark{display:none}
+header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
+header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
+@media (max-width:480px){
+  header.top a.demo-m{display:inline-flex;margin-left:auto}
+  header.top a.demo-m + a.cta-m{margin-left:4px}
+}
+header.top .demo-short{display:none}
+@media (max-width:600px){
+  header.top.has-demo .brand img:not(.mark){display:none}
+  header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
+}
+/* Short where the header is tight, with room to spare in wider fonts too
+   (measured in DejaVu Sans, a common fallback). */
+@media (max-width:760px){
+  header.top .demo-long{display:none}
+  header.top .demo-short{display:inline}
+}
+.footsupport{display:flex;flex-wrap:wrap;gap:0 24px}
+`;
+
 /** One public page: the shared head, header and footer around a body. The
  * front page passes its own extra rules as `style`. */
 export function layout(
@@ -179,8 +208,11 @@ export function layout(
     scripts = [],
     path,
     jsonLd,
+    demo = false,
   }: {
     menuScript?: boolean;
+    /** The live demo is on (DEMO_ENABLED): its links in the header and footer. */
+    demo?: boolean;
     /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
     scripts?: readonly string[];
   } & PageMeta = {},
@@ -221,18 +253,28 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
 <meta name="twitter:card" content="summary_large_image">
 ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
-<header class="top">
+<header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34"></a>
+    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
     <nav class="top" aria-label="Main">
       <a class="pricing" href="/#pricing">Pricing</a>
-      <a href="${app}/login">Sign in</a>
+      ${
+        demo
+          ? `<a class="demo" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
+      `
+          : ''
+      }<a href="${app}/login">Sign in</a>
       <a class="cta cta-d" href="${app}/signup">Start free trial</a>
     </nav>
-    <a class="cta cta-m" href="${app}/signup">Start free trial</a>
+    ${
+      demo
+        ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
+    `
+        : ''
+    }<a class="cta cta-m" href="${app}/signup">Start free trial</a>
     <details class="menu">
       <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
@@ -245,7 +287,7 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
   </div>
 </header>
 ${body}
-<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"><nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav></div>
+<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"><nav class="footsupport" aria-label="Help">${demo ? `<a href="/try">${tryEn('footerLink')}</a>` : ''}<a href="/support">Support</a></nav></div>
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -260,17 +302,18 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 </html>`;
 }
 
-export function legalPage(doc: LegalDocument, appUrl: string): string {
+export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
   return layout(`${TITLES[doc]} · ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
     path: `/${doc}`,
+    demo,
   });
 }
 
 /** An address the public site does not have: a real 404, in the site's own
  * layout, with the way home. English first, then Spanish. */
-export function notFoundPage(appUrl: string): string {
+export function notFoundPage(appUrl: string, demo = false): string {
   return layout(
     `Page not found · ${COMPANY.product}`,
     'There is no page at this address.',
@@ -281,6 +324,8 @@ export function notFoundPage(appUrl: string): string {
 <p><a href="/">Go to the ${COMPANY.product} home page</a></p>
 <p lang="es">No hay ninguna página en esta dirección. <a href="/">Ir a la página principal de ${COMPANY.product}</a></p>
 </main>`,
+    '',
+    { demo },
   );
 }
 

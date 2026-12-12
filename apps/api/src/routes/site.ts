@@ -46,7 +46,7 @@ export const siteRoutes =
       },
     );
     const legal = Object.fromEntries(
-      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl))]),
+      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo))]),
     );
 
     app.get('/', { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -69,9 +69,9 @@ export const siteRoutes =
 
     // Help and the guides (decision 0039), on every address, like the legal pages.
     for (const [path, body] of [
-      ['/support', supportPage(appUrl)],
-      ['/quickstart', quickstartPage(appUrl)],
-      ['/security', securityPage(appUrl)],
+      ['/support', supportPage(appUrl, undefined, demo)],
+      ['/quickstart', quickstartPage(appUrl, demo)],
+      ['/security', securityPage(appUrl, demo)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
