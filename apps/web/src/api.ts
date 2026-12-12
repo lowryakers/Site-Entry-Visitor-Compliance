@@ -48,11 +48,14 @@ export class ApiError extends Error {
   readonly status: number;
   /** 'network' when the request never got an answer. */
   readonly code: ErrorCode | 'network';
+  /** too_many_uploads: whether the visitor may go on without the file (decision 0048). */
+  readonly canContinue: boolean | undefined;
 
-  constructor(status: number, code: ErrorCode | 'network', message: string) {
+  constructor(status: number, code: ErrorCode | 'network', message: string, canContinue?: boolean) {
     super(message);
     this.status = status;
     this.code = code;
+    this.canContinue = canContinue;
   }
 }
 
@@ -82,7 +85,12 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (json as Partial<ErrorResponse> | null)?.error;
-    throw new ApiError(res.status, error?.code ?? 'internal', error?.message ?? res.statusText);
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'internal',
+      error?.message ?? res.statusText,
+      error?.canContinue,
+    );
   }
   return json as T;
 }

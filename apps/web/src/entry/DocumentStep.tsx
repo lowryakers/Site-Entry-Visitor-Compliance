@@ -32,6 +32,7 @@ export function DocumentStep({
   policy,
   initial,
   capReached = false,
+  canContinue = true,
   onBack,
   onNext,
 }: {
@@ -49,6 +50,8 @@ export function DocumentStep({
    * visitor goes on without it, and staff are told (decision 0048).
    */
   capReached?: boolean;
+  /** False where the site blocks missing documents: the visitor sees staff instead. */
+  canContinue?: boolean;
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -139,20 +142,26 @@ export function DocumentStep({
         title={t(`document.${kind}.title`)}
         footer={
           <>
-            <Button
-              onClick={() => {
-                onNext(null);
-              }}
-            >
-              {t('document.continueWithout')}
-            </Button>
+            {canContinue && (
+              <Button
+                onClick={() => {
+                  onNext(null);
+                }}
+              >
+                {t('document.continueWithout')}
+              </Button>
+            )}
             <Button variant="secondary" onClick={onBack}>
               {t('common.back')}
             </Button>
           </>
         }
       >
-        <Notice tone="warning">{t('document.capReached')}</Notice>
+        <Notice tone="warning">
+          <p className="text-lg">
+            {t(canContinue ? 'document.capReached' : 'document.capSeeStaff')}
+          </p>
+        </Notice>
       </Screen>
     );
 

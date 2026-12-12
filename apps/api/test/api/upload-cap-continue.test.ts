@@ -1,6 +1,7 @@
-// A site at its daily upload limit (#53): the visitor goes on without the file,
-// the visit is flagged for staff, and a missing-document block never stops them
-// for it (decision 0048). The claim is checked against the real count.
+// A site at its daily upload limit (#53, decision 0048): where the site does not
+// block missing documents, the visitor goes on without the file and the visit is
+// flagged for staff; where it does, the refused file blocks as any missing one.
+// The claim is checked against the real count.
 import { EntryConfig, SignInResponse, VisitSummaries, type SignInRequest } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
@@ -134,19 +135,52 @@ describe('upload cap: continue without it', () => {
     expect(audit.data).toMatchObject({ uploadsRefused: ['insurance'] });
   });
 
-  it('a refused upload never blocks, even where the site blocks missing documents', async () => {
+  it('at a blocking site, a refused upload still blocks', async () => {
     const site = await signUpAndSignIn(capped);
     expect((await block(site)).statusCode).toBe(200);
     await fill(site);
-    const goesOn = SignInResponse.parse(
+    const res = SignInResponse.parse(
       (await contractor(site, 'Tres', { documents: [], uploadsRefused: ['insurance'] })).json(),
     );
-    expect(goesOn.outcome).toBe('signed_in');
-    // Without the claim, a missing document still blocks as the site chose.
-    const without = SignInResponse.parse(
-      (await contractor(site, 'Cuatro', { documents: [] })).json(),
+    expect(res.outcome).toBe('blocked');
+    // No visit was made, so nothing is flagged.
+    const made = await withTenant(db, await orgOf(site), (tx) =>
+      tx
+        .selectFrom('visits as v')
+        .innerJoin('people as p', 'p.id', 'v.person_id')
+        .select(['v.uploads_refused'])
+        .where('p.first_name', '=', 'Tres')
+        .execute(),
     );
-    expect(without.outcome).toBe('blocked');
+    expect(made).toEqual([]);
+    const blocked = await withTenant(db, await orgOf(site), (tx) =>
+      tx
+        .selectFrom('audit_log')
+        .select('data')
+        .where('action', '=', 'visit.blocked')
+        .orderBy('occurred_at', 'desc')
+        .executeTakeFirstOrThrow(),
+    );
+    expect(blocked.data).toMatchObject({ documents: ['insurance'] });
+  });
+
+  it('the 429 says whether the visitor can go on: true where the site does not block, false where it does', async () => {
+    const open = await signUpAndSignIn(capped);
+    for (const name of ['Uno', 'Dos']) await contractor(open, name, { documents: upload });
+    const warned = await contractor(open, 'Tres', { documents: upload });
+    expect(warned.statusCode).toBe(429);
+    expect(warned.json()).toMatchObject({
+      error: { code: 'too_many_uploads', canContinue: true },
+    });
+
+    const strict = await signUpAndSignIn(capped);
+    expect((await block(strict)).statusCode).toBe(200);
+    for (const name of ['Uno', 'Dos']) await contractor(strict, name, { documents: upload });
+    const stopped = await contractor(strict, 'Tres', { documents: upload });
+    expect(stopped.statusCode).toBe(429);
+    expect(stopped.json()).toMatchObject({
+      error: { code: 'too_many_uploads', canContinue: false },
+    });
   });
 
   it('the claim is ignored while the site is under its limit', async () => {

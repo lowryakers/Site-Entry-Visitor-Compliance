@@ -497,26 +497,31 @@ export async function signIn(
     request.documents,
     await siteToday(tx, entry.locationId),
   );
+  const policy = await expiredDocumentsPolicy(tx);
   // Before anything is stored. A document offered again by its token is not a new upload.
+  // At a site that blocks missing documents the visitor cannot go on without it.
   if (limits.documentsMaxPerDay !== null)
     await enforceUploadCap(
       tx,
       entry.locationId,
       documents.given.filter((g) => 'upload' in g).length,
       limits.documentsMaxPerDay,
+      policy !== 'block',
     );
   // A document the site would not take today (its daily limit) and the visitor
-  // went on without: honoured only if the limit really is reached now, never
-  // blocks entry, and is flagged for staff (decision 0048).
+  // went on without (decision 0048): honoured only where the site does not block
+  // missing documents, and only if the limit really is reached now. It is then
+  // flagged for staff. At a blocking site it blocks, as any missing document.
   const claimed = new Set(request.uploadsRefused ?? []);
   const refused =
+    policy !== 'block' &&
     claimed.size > 0 &&
     limits.documentsMaxPerDay !== null &&
     (await uploadsToday(tx, entry.locationId)) >= limits.documentsMaxPerDay
       ? documents.lacking.filter((k) => claimed.has(k))
       : [];
   const stopping = documents.lacking.filter((k) => !refused.includes(k));
-  if (stopping.length && (await expiredDocumentsPolicy(tx)) === 'block') {
+  if (stopping.length && policy === 'block') {
     await tx
       .insertInto('audit_log')
       .values({

@@ -33,6 +33,7 @@ for (const language of ['en', 'es'] as const) {
             error: {
               code: 'too_many_uploads',
               message: 'This site has taken all the documents it can today.',
+              canContinue: true,
             },
           }),
         });
@@ -65,5 +66,58 @@ for (const language of ['en', 'es'] as const) {
     expect(bodies[1]?.documents).toEqual([]);
     expect(bodies[1]?.uploadsRefused).toEqual(['insurance']);
     expect(bodies[1]?.signatures).toEqual(bodies[0]?.signatures);
+  });
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: at a site that blocks missing documents, the visitor is sent to staff`, async ({
+    page,
+  }, info) => {
+    if (!contractor) throw new Error('starter pack has no contractor');
+    const m = CATALOG[language];
+    await useLanguage(page, 'en');
+    const site = await signUpSite(page, `capblock-${language}-${String(info.workerIndex)}`);
+    const settings = await page.request.put('/api/staff/settings', {
+      headers: { origin: new URL(page.url()).origin },
+      data: { expiredDocuments: 'block', retentionYears: 2 },
+    });
+    expect(settings.status()).toBe(200);
+    await useLanguage(page, language);
+
+    // Answered as the API answers a blocking site at its limit.
+    let calls = 0;
+    await page.route('**/api/entry/*/visits', async (route) => {
+      calls += 1;
+      await route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'too_many_uploads',
+            message: 'This site has taken all the documents it can today.',
+            canContinue: false,
+          },
+        }),
+      });
+    });
+
+    await page.goto(site.qrPath);
+    await page.getByRole('button', { name: contractor.name[language] }).click();
+    await page.getByLabel(m['details.firstName']).fill('Rosa');
+    await page.getByLabel(m['details.lastName']).fill(`Block${language}`);
+    await fillContact(page, language);
+    await answerAll(page, contractor.questions, language);
+    await page.getByRole('button', { name: m['common.continue'] }).click();
+    await giveDocuments(page, ['insurance'], language);
+    for (let i = 0; i < contractor.agreements.length; i++) {
+      await page.getByLabel(m['agreement.typedOnly']).check();
+      await page.getByRole('button', { name: m['agreement.sign'] }).click();
+    }
+
+    await expect(page.getByText(m['document.capSeeStaff'])).toBeVisible();
+    await expect(page.getByRole('button', { name: m['document.continueWithout'] })).toHaveCount(0);
+    await expect(page.getByText(m['document.capReached'])).toHaveCount(0);
+    await screenIsSound(page);
+    expect(calls).toBe(1);
   });
 }

@@ -1,9 +1,8 @@
 # 0048 At the daily upload limit, the visitor goes on without the file
 
 **Status: Accepted** (owner, December 11, 2026: "Continue without it" and have
-the visit flagged for staff), except the point that a refused file never blocks
-entry where the site blocks missing documents: that one is proposed, for the
-owner to confirm.
+the visit flagged for staff; at sites that block missing documents, the
+visitor is sent to staff).
 
 **Problem:** #53 capped the files a site takes in a day (`DOCUMENTS_MAX_PER_DAY`).
 A contractor who reached the end of check-in with a new certificate on a day
@@ -12,19 +11,24 @@ the last step, and nothing they could do there got them in.
 
 **Decided:**
 
-- **Back to the document, with a way on.** The sign-in answers 429
-  `too_many_uploads` as before. The phone takes the visitor back to the first
-  document step with a new file, says why, and offers one button: "Continue
-  without it". The next refused file, if any, gets the same choice; then the
-  visitor is signed in at once, with the signatures already given.
+- **Back to the document, with a way on**, where the site does not block missing
+  documents. The sign-in answers 429 `too_many_uploads` as before, with
+  `canContinue: true`. The phone takes the visitor back to the first document
+  step with a new file, says why, and offers one button: "Continue without it".
+  The next refused file, if any, gets the same choice; then the visitor is
+  signed in at once, with the signatures already given.
 - **The retry says what was refused** (`uploadsRefused` in the sign-in). The
-  server honours it only when the site really is at its limit at that moment
-  (the same count as the cap). Otherwise it is ignored and the visit is as
-  any visit without the document. So claiming the limit cannot be used to
+  server honours it only where the site does not block missing documents, and
+  only when the site really is at its limit at that moment (the same count as
+  the cap). Otherwise it is ignored. So claiming the limit cannot be used to
   skip a document.
-- **A refused file never blocks entry**, even where the site blocks missing
-  documents: the visitor had one and the site could not take it. Any other
-  missing or expired document still blocks as the site chose.
+- **At a site that blocks missing documents, a refused file still blocks.**
+  Owner decided 2026-12-11: at sites that block missing documents, a refused
+  file still blocks; the visitor is sent to staff. The 429 carries
+  `canContinue: false` and the phone says "This site can't take any more files
+  today. Please see staff to finish checking in.", with no way on. A claim sent
+  anyway is ignored: the sign-in is blocked and audited exactly as any missing
+  document there.
 - **Flagged for staff.** The visit keeps the refused kinds
   (`visits.uploads_refused`, migration 0020, set once at sign-in) and the
   sign-in audit entry lists them. On site shows "Insurance not stored: check

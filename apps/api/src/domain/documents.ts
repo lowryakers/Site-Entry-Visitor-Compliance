@@ -363,6 +363,8 @@ export async function enforceUploadCap(
   locationId: string,
   newUploads: number,
   max: number,
+  /** Whether the visitor may go on without the file (decision 0048); omitted elsewhere. */
+  canContinue?: boolean,
 ): Promise<void> {
   if (newUploads === 0) return;
   if ((await uploadsToday(tx, locationId)) + newUploads > max)
@@ -370,5 +372,6 @@ export async function enforceUploadCap(
       429,
       'too_many_uploads',
       'This site has taken all the documents it can today. Sign in without it, or come back tomorrow.',
+      canContinue === undefined ? {} : { canContinue },
     );
 }

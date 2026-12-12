@@ -251,6 +251,8 @@ function SignInFlow({
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
   // Kinds the site would not take today (its daily upload limit, decision 0048).
   const [capKinds, setCapKinds] = useState<DocumentKind[]>([]);
+  // False where the site blocks missing documents: the visitor sees staff.
+  const [capCanContinue, setCapCanContinue] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Agreements this phone already signed and need not show again (decision
@@ -442,6 +444,7 @@ function SignInFlow({
         const first = vt.documents.findIndex((k) => kinds.includes(k));
         if (first >= 0) {
           setCapKinds(kinds);
+          setCapCanContinue(e.canContinue !== false);
           setStep({ name: 'document', index: first });
         } else setNotice(t('signIn.tooManyUploads'));
       } else {
@@ -572,6 +575,7 @@ function SignInFlow({
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}
+        canContinue={capCanContinue}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
         }}

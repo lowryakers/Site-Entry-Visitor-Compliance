@@ -65,6 +65,8 @@ export const en = {
   'document.capReached':
     'This site can’t take any more files today. Continue without it: staff will see that you have one, and may ask to see it.',
   'document.continueWithout': 'Continue without it',
+  'document.capSeeStaff':
+    'This site can’t take any more files today. Please see staff to finish checking in.',
   'kiosk.done.title': 'You’re signed in, {name}',
   'kiosk.done.hostTold': '{host} has been told you’re here.',
   'kiosk.done.button': 'Done',

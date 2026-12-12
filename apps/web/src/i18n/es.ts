@@ -64,6 +64,8 @@ export const es: Messages = {
   'document.capReached':
     'Este sitio no puede recibir más archivos hoy. Continúe sin él: el personal verá que usted tiene uno y quizás le pida verlo.',
   'document.continueWithout': 'Continuar sin él',
+  'document.capSeeStaff':
+    'Este sitio no puede recibir más archivos hoy. Hable con el personal para terminar de registrarse.',
   'kiosk.done.title': 'Ya está registrado, {name}',
   'kiosk.done.hostTold': '{host} ya sabe que usted está aquí.',
   'kiosk.done.button': 'Listo',

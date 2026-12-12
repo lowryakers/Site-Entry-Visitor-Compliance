@@ -28,6 +28,11 @@ export const ErrorResponse = z.object({
   error: z.object({
     code: ErrorCode,
     message: z.string(),
+    /**
+     * too_many_uploads only (decision 0048): whether the visitor may go on
+     * without the file. False where the site blocks missing documents.
+     */
+    canContinue: z.boolean().optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;
