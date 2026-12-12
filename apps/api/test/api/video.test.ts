@@ -74,6 +74,7 @@ describe('the how-it-works video', () => {
         expect(tag, attr).toContain(attr);
       expect(tag).toContain(`data-tall="/media/${cut.mp4Tall}"`);
       expect(tag).toContain(`data-wide="/media/${cut.mp4}"`);
+      expect(tag).toContain('data-play="Play the video"');
       expect(video).not.toContain('<source');
       // A clear inline poster only: the real one is the <picture>, fetched once.
       expect(tag).toContain('poster="data:image/gif;base64,');

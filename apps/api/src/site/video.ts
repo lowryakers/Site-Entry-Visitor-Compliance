@@ -2,11 +2,12 @@
 // No binder.", which it shows in motion. Its English lines are in the picture,
 // so it reads with the sound off on any screen. Two shapes: tall (4:5) for
 // phones held upright, wide (16:9) for wider screens.
-// The page names no video file until the shape is known: the player has the
-// two files' addresses in data attributes and no source, and
-// /site/video-v3.js (deferred, same origin) gives it the one source that fits
-// the screen. A browser can only fetch what it is given, so no browser (WebKit
-// does not keep to preload="none") fetches the other shape. Without
+// The page names no video file until someone presses play: the player has the
+// two files' addresses in data attributes and no source. /site/video-v3.js
+// (deferred, same origin) puts a play button over the poster, and on a press
+// gives the player the one source that fits the screen and starts it. A
+// browser can only fetch what it is given, so none fetches a video before
+// play (WebKit does not keep to preload="none") or the other shape at all. Without
 // JavaScript, a <noscript> player has the wide file, and the transcript links
 // to it. The poster is a <picture> behind the player that picks its shape by
 // the same query, so a page loads one poster.
@@ -30,6 +31,7 @@ export const VIDEO_TEXT = {
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
+  play: { en: 'Play the video', es: 'Reproducir el video' },
 } as const;
 
 const en = (key: keyof typeof VIDEO_TEXT) => VIDEO_TEXT[key].en;
@@ -59,7 +61,7 @@ export function videoSection(scheduling: boolean): string {
         <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
         <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
       </picture>
-      <video class="how-video" controls playsinline muted preload="none" poster="${CLEAR}" hidden data-tall="${media(cut.mp4Tall)}" data-wide="${media(cut.mp4)}">
+      <video class="how-video" controls playsinline muted preload="none" poster="${CLEAR}" hidden data-tall="${media(cut.mp4Tall)}" data-wide="${media(cut.mp4)}" data-play="${en('play')}">
 ${tracks}
       </video>
       <noscript>
@@ -89,6 +91,11 @@ export const CSS_VIDEO = `
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
 .how-video[hidden]{display:none}
+/* The play button /site/video-v3.js puts over the poster until the video is chosen. */
+.how-play{position:absolute;inset:0;margin:auto;width:88px;height:88px;border:0;border-radius:50%;background:rgba(11,31,42,.88);cursor:pointer;box-shadow:0 10px 30px -10px rgba(11,31,42,.6)}
+.how-play::before{content:"";position:absolute;left:36px;top:28px;border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #fff}
+.how-play:hover{background:#0B1F2A}
+.how-play:focus-visible{outline:3px solid #0F766E;outline-offset:4px}
 @media (max-width:640px){
   .how-player{aspect-ratio:4/5;max-width:min(540px, calc((100svh - 96px) * 4 / 5));margin:0 auto}
 }

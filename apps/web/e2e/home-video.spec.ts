@@ -3,6 +3,7 @@
 // plays under the production Content Security Policy, with its English lines
 // in the picture rather than switched on as captions (they would show twice).
 import type { Browser, Page } from '@playwright/test';
+import { expectAccessible } from './support.ts';
 import { expect, test } from './test.ts';
 
 test('home page video under the CSP', async ({ page }) => {
@@ -15,10 +16,13 @@ test('home page video under the CSP', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'See how it works' })).toBeVisible();
   const video = page.locator('video.how-video');
   await expect(video).toHaveCount(1);
-  await video.scrollIntoViewIfNeeded();
+  const play = page.getByRole('button', { name: 'Play the video' });
+  await play.scrollIntoViewIfNeeded();
+  await expectAccessible(page);
 
   // Press play, as a visitor does, and let it run.
-  await video.evaluate((v: HTMLVideoElement) => v.play());
+  await play.click();
+  await expect(play).toHaveCount(0);
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 })
     .toBeGreaterThan(0.5);
@@ -73,15 +77,16 @@ async function oneShape(
   await page.goto('/');
   const video = page.locator('video.how-video');
   await expect(video).toHaveCount(1);
-  await video.scrollIntoViewIfNeeded();
+  const player = page.locator('.how-player');
+  await player.scrollIntoViewIfNeeded();
   // The whole player fits on the screen under the site's header, held either way.
-  const fits = await video.boundingBox();
+  const fits = await player.boundingBox();
   const header = (await page.locator('header.top').boundingBox())?.height ?? 0;
   expect(fits?.height ?? Infinity, `${size} player height`).toBeLessThanOrEqual(height - header);
   await page.waitForTimeout(500);
   // Before play: this shape's poster only, and no video at all, in every
   // browser (WebKit does not keep to preload="none", so the page names no file
-  // until /site/video-v3.js picks one).
+  // until the play button is pressed).
   const before = [...seen];
   const posters = before.filter((f) => f.endsWith('.jpg'));
   expect(posters, `${size} posters`).toHaveLength(1);
@@ -93,18 +98,13 @@ async function oneShape(
     `${size} before play (${browserName})`,
   ).toEqual([]);
 
-  // Play as a visitor does. On a touch screen, a tap on the player: in the
-  // middle, where a phone's own player puts its big play button, and if that
-  // only shows the controls (as Chromium's does here), on the play control at
-  // the bottom left of the control bar. With a mouse, play() as a click does.
-  if (touch) {
-    const box = await video.boundingBox();
-    if (!box) throw new Error('no player');
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForTimeout(1000);
-    if (await video.evaluate((v: HTMLVideoElement) => v.paused))
-      await page.touchscreen.tap(box.x + 24, box.y + box.height - 46);
-  } else await video.evaluate((v: HTMLVideoElement) => v.play());
+  // Play as a visitor does: a tap on the play button in the middle of the
+  // player on a touch screen, a click with a mouse. It is big enough to hit.
+  const play = page.getByRole('button', { name: 'Play the video' });
+  const target = await play.boundingBox();
+  expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  if (touch) await play.tap();
+  else await play.click();
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
     .toBeGreaterThan(0.5);
