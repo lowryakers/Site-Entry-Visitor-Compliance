@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test';
 
 export type Cut = 'full' | 'core';
 export type Viewport = 'phone' | 'staff';
+/** wide: 1920x1080 for desktops. tall: 1080x1350 (4:5) for phones. */
+export type Shape = 'wide' | 'tall';
 
 export interface SceneContext {
   /** Signed in as the sample site's owner (staff scenes). */
@@ -29,7 +31,7 @@ export interface Scene {
 }
 
 /** The current recording; bump it on every re-record (file names carry -vN). */
-export const VERSION = 2;
+export const VERSION = 3;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -206,10 +208,16 @@ export const SCENES: readonly Scene[] = [
 
 export const scenesOf = (cut: Cut) => SCENES.filter((s) => s.cuts.includes(cut));
 
-export const fileOf = (cut: Cut, kind: 'mp4' | 'poster' | 'en' | 'es') => {
+export const fileOf = (
+  cut: Cut,
+  kind: 'mp4' | 'poster' | 'en' | 'es',
+  shape: Shape = 'wide',
+) => {
   const base = cut === 'full' ? 'how-it-works' : 'how-it-works-core';
-  if (kind === 'mp4') return `${base}-v${String(VERSION)}.mp4`;
-  if (kind === 'poster') return `how-it-works-poster-v${String(VERSION)}.jpg`;
+  const tall = shape === 'tall' ? '-tall' : '';
+  if (kind === 'mp4') return `${base}${tall}-v${String(VERSION)}.mp4`;
+  if (kind === 'poster') return `how-it-works-poster${tall}-v${String(VERSION)}.jpg`;
+  // One set of caption tracks per cut: both shapes share its timing.
   return `${base}-captions-${kind}-v${String(VERSION)}.vtt`;
 };
 
@@ -222,19 +230,34 @@ const stamp = (seconds: number) => {
   return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(ms % 1000, 3)}`;
 };
 
-/** WebVTT for a cut: each scene's lines share its time equally. */
-export function captions(cut: Cut, language: 'en' | 'es'): string {
-  const cues: string[] = ['WEBVTT', ''];
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** A cut's lines and their times: each scene's lines share its time equally.
+ * The caption tracks and the text burned into the video both come from here. */
+export function cues(cut: Cut, language: 'en' | 'es'): Cue[] {
+  const out: Cue[] = [];
   let at = 0;
   for (const scene of scenesOf(cut)) {
     const lines = scene.captions[language];
     const each = scene.seconds / lines.length;
-    lines.forEach((line, i) => {
-      cues.push(`${stamp(at + i * each)} --> ${stamp(at + (i + 1) * each)}`, line, '');
+    lines.forEach((text, i) => {
+      out.push({ start: at + i * each, end: at + (i + 1) * each, text });
     });
     at += scene.seconds;
   }
-  return cues.join('\n');
+  return out;
+}
+
+/** WebVTT for a cut. */
+export function captions(cut: Cut, language: 'en' | 'es'): string {
+  const lines: string[] = ['WEBVTT', ''];
+  for (const cue of cues(cut, language))
+    lines.push(`${stamp(cue.start)} --> ${stamp(cue.end)}`, cue.text, '');
+  return lines.join('\n');
 }
 
 /** The transcript: every caption, in order (English, the front page's language). */

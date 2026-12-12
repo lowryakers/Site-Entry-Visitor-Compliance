@@ -11,7 +11,8 @@ const TRANSCRIPT = fileURLToPath(
 );
 
 const cutOf = (cut: Cut) => ({
-  mp4: fileOf(cut, 'mp4'),
+  mp4: fileOf(cut, 'mp4', 'wide'),
+  mp4Tall: fileOf(cut, 'mp4', 'tall'),
   en: fileOf(cut, 'en'),
   es: fileOf(cut, 'es'),
   seconds: lengthOf(cut),
@@ -24,7 +25,8 @@ export const transcriptModule = () =>
 export const HOW_IT_WORKS = ${JSON.stringify(
     {
       version: VERSION,
-      poster: fileOf('full', 'poster'),
+      poster: fileOf('full', 'poster', 'wide'),
+      posterTall: fileOf('full', 'poster', 'tall'),
       full: cutOf('full'),
       core: cutOf('core'),
     },

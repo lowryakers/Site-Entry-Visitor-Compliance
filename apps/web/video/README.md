@@ -1,12 +1,14 @@
 # "See how it works" (decision 0050)
 
-A muted, captioned walk-through on the front page, recorded from the real app
-with sample data. Two cuts, both recorded from the same `scenes.ts`:
+A muted walk-through on the front page, recorded from the real app with sample
+data, framed (a plain phone, a browser window) and with its English lines on
+screen. Two cuts, both recorded from the same `scenes.ts`, each in two shapes,
+wide 1920×1080 for desktops and tall 1080×1350 for phones:
 
-- `how-it-works-v2.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
+- `how-it-works-v3.mp4`, `how-it-works-tall-v3.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
   health stop, On site, the auditor export, and booking a delivery, recorded
   as two clips: the phone booking, then the staff Schedule).
-- `how-it-works-core-v2.mp4`: the first four, recorded separately with
+- `how-it-works-core-v3.mp4`, `how-it-works-core-tall-v3.mp4`: the first four, recorded separately with
   scheduling off, so the staff screens show no Schedule tab and Setup no
   Scheduling section. The front page shows this one while scheduling is off
   for customers (`SCHEDULING_ENABLED`), so it never advertises booking.
@@ -30,7 +32,9 @@ Files land in `apps/web/public/media/` and are served from our own origin.
 - `generate.ts`: writes the four caption tracks and the front page's
   transcript (`apps/api/src/site/how-it-works.gen.ts`) from `scenes.ts`.
   `record.ts` runs it; run it alone when only a caption changed.
-- `assemble.sh`: builds both cuts and the poster with the system's ffmpeg.
+- `assemble.sh` → `assemble.ts`: draws the background, the frames and a caption
+  card per English line in Chromium (the site's own font), then builds both cuts
+  in both shapes with the system's ffmpeg, and a poster per shape.
 
 ## Re-recording when screens change
 

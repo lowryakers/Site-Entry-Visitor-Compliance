@@ -727,12 +727,11 @@ ${closer(signup)}
       CSS_CLOSER +
       (options.demo ? CSS_TRY : '') +
       CSS_VIDEO,
-    // The industry cards' script (decision 0046) and the video's captions
-    // (decision 0050): the front page only.
+    // The industry cards' script (decision 0046): the front page only.
     {
       path: '/',
       jsonLd: HOME_STRUCTURED_DATA,
-      scripts: ['/site/industries-v1.js', '/site/video-v1.js'],
+      scripts: ['/site/industries-v1.js'],
     },
   );
 }
