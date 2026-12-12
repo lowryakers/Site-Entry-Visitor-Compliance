@@ -22,6 +22,12 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'off',
+    // At a chosen hour (scripts/e2e-at.sh) this runner, the API and the database
+    // run on a moved clock; the browsers do not (it slows them to a crawl), and
+    // each test's page moves its own clock instead (e2e/test.ts).
+    ...(process.env.FAKETIME
+      ? { launchOptions: { env: { ...process.env, LD_PRELOAD: '', FAKETIME: '' } } }
+      : {}),
   },
   projects: [
     { name: 'phone-android', use: { ...devices['Pixel 7'] } },
