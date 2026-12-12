@@ -129,7 +129,7 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        return withTenant(db, entry.orgId, (tx) => getPass(tx, request.params.passToken));
+        return withTenant(db, entry.orgId, (tx) => getPass(tx, entry, request.params.passToken));
       },
     );
 

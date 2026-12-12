@@ -91,6 +91,11 @@ export const EntryConfig = z.object({
     bookings: z.boolean(),
     /** The made-up demo site (decision 0049): a banner, made-up details, no uploads. */
     demo: z.boolean(),
+    /**
+     * Show "Visitor sign-in by Entrisa" at the bottom of the screens (decision
+     * 0055): the site has not turned it off, and this is not a shared kiosk.
+     */
+    entrisaLink: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -205,6 +210,8 @@ export const VisitPass = z.object({
   hostName: z.string().nullable(),
   signedInAt: z.iso.datetime({ offset: true }),
   signedOutAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Show "Visitor sign-in by Entrisa" under the pass (decision 0055); as on EntryConfig. */
+  entrisaLink: z.boolean(),
 });
 export type VisitPass = z.infer<typeof VisitPass>;
 
