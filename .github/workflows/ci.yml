@@ -66,9 +66,14 @@ jobs:
   e2e:
     name: Browser tests (phone, tablet, iPhone)
     runs-on: ubuntu-24.04
-    # About 4 minutes of browser installs and 10-12 of tests (432 across three
-    # devices); 15 was being reached on slow runners, cancelling green runs.
+    # 10-12 minutes of tests (432 across three devices); 15 was being reached
+    # on slow runners, cancelling green runs.
     timeout-minutes: 25
+    # Playwright's own image has the browsers and their system packages
+    # preinstalled, so the job never waits on an apt mirror (one took 18 min
+    # and cancelled PR #35). The tag must match @playwright/test in
+    # apps/web/package.json; the "Browsers match Playwright" step checks it.
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
     # The browser tests run the real API against a database rebuilt from
     # migration 0001 and seeded with one customer per industry pack.
     services:
@@ -76,10 +81,11 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      # localhost on purpose: the seed's database reset refuses any other host
+      # (apps/api/src/db/reset.ts). The test step forwards it to the service.
       E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
@@ -89,10 +95,36 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install browsers
-        run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      # Downloads nothing: fails fast if the image's browsers are not the
+      # builds this Playwright version expects (the image tag is out of date).
+      - name: Browsers match Playwright
+        working-directory: apps/web
+        run: |
+          pnpm exec playwright --version
+          missing=0
+          for dir in $(pnpm exec playwright install --dry-run chromium webkit | sed -n 's/^ *Install location: *//p'); do
+            if [ -d "$dir" ]; then echo "ok      $dir"; else echo "missing $dir"; missing=1; fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "::error::The Playwright image does not have this Playwright version's browsers. Set the e2e job's container tag to v$(node -p "require('@playwright/test/package.json').version")-noble."
+            exit 1
+          fi
+      # In a container job the postgres service is at host "postgres", not
+      # localhost, so a few lines of Node forward localhost:5432 to it (no apt).
       - name: End-to-end, accessibility and layout
-        run: pnpm e2e
+        run: |
+          node -e "const net = require('net');
+            net.createServer((c) => {
+              const s = net.connect(5432, 'postgres');
+              c.pipe(s).pipe(c);
+              c.on('error', () => s.destroy());
+              s.on('error', () => c.destroy());
+            }).listen(5432, () => console.log('localhost:5432 -> postgres:5432'));" &
+          for i in $(seq 40); do
+            node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
+            sleep 0.25
+          done
+          pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
