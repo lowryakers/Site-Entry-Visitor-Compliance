@@ -1115,8 +1115,10 @@ describe('staff', () => {
     expect(newPage).not.toBe(page);
     expect((await req(app, 'GET', `/api/book/${page}`)).statusCode).toBe(404);
     expect((await req(app, 'GET', `/api/book/${newPage}`)).statusCode).toBe(200);
-    // The schedule lists the day's bookings with what staff need.
-    const day = await schedule(site);
+    // The schedule lists the day's bookings with what staff need: the day this
+    // one is on, in the site's zone (late in the evening the next open times
+    // are already tomorrow's).
+    const day = await schedule(site, siteDate('America/Denver', new Date(starts[3] ?? '')).date);
     expect(day.doors).toBe(2);
     const listed = day.bookings.find((x) => x.id === four.id);
     expect(listed).toMatchObject({

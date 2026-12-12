@@ -48,23 +48,25 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1920,
     height: 1080,
     screen: {
-      phone: { x: Math.round((1920 - 351) / 2), y: 64, w: 351, h: 760 },
-      staff: { x: 320, y: 96, w: 1280, h: 800 },
+      phone: { x: Math.round((1920 - 323) / 2), y: 60, w: 323, h: 700 },
+      staff: { x: 384, y: 92, w: 1152, h: 720 },
     },
-    card: { font: 48, maxWidth: 1560, anchor: { phone: { bottom: 60 }, staff: { bottom: 60 } } },
+    // Above where a player's own controls appear (paused, on tap, at the start).
+    card: { font: 48, maxWidth: 1560, anchor: { phone: { bottom: 130 }, staff: { bottom: 130 } } },
   },
   tall: {
     width: 1080,
     height: 1350,
     screen: {
-      phone: { x: Math.round((1080 - 434) / 2), y: 68, w: 434, h: 940 },
-      staff: { x: 48, y: 236, w: 984, h: 615 },
+      phone: { x: Math.round((1080 - 407) / 2), y: 60, w: 407, h: 880 },
+      staff: { x: 48, y: 200, w: 984, h: 615 },
     },
     card: {
       font: 56,
       maxWidth: 960,
-      // Every card at the same place, so the words never jump between scenes.
-      anchor: { phone: { bottom: 68 }, staff: { bottom: 68 } },
+      // Every card at the same place, so the words never jump between scenes,
+      // and above where a player's own controls appear.
+      anchor: { phone: { bottom: 160 }, staff: { bottom: 160 } },
     },
   },
 };

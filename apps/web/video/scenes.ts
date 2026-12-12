@@ -208,11 +208,7 @@ export const SCENES: readonly Scene[] = [
 
 export const scenesOf = (cut: Cut) => SCENES.filter((s) => s.cuts.includes(cut));
 
-export const fileOf = (
-  cut: Cut,
-  kind: 'mp4' | 'poster' | 'en' | 'es',
-  shape: Shape = 'wide',
-) => {
+export const fileOf = (cut: Cut, kind: 'mp4' | 'poster' | 'en' | 'es', shape: Shape = 'wide') => {
   const base = cut === 'full' ? 'how-it-works' : 'how-it-works-core';
   const tall = shape === 'tall' ? '-tall' : '';
   if (kind === 'mp4') return `${base}${tall}-v${String(VERSION)}.mp4`;
