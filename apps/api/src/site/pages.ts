@@ -3,7 +3,7 @@
 // to a person, a search engine and a payment processor's reviewer.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COMPANY, LEGAL_DOCUMENTS, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { Marked } from 'marked';
 import { tryEn } from './try.ts';
 
@@ -328,13 +328,3 @@ export function notFoundPage(appUrl: string, demo = false): string {
     { demo },
   );
 }
-
-/** Every public page, and the ones a search engine should know: the front
- * page, the legal documents, then help and the guides (decision 0039). */
-export const SITEMAP_PATHS = [
-  '/',
-  ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`),
-  '/support',
-  '/quickstart',
-  '/security',
-];
