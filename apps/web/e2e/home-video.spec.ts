@@ -161,11 +161,13 @@ test('without JavaScript the wide video still plays', async ({ browser, page }, 
     /^\/media\/how-it-works(-core)?-v\d+\.mp4$/,
   );
   await video.scrollIntoViewIfNeeded();
-  // A click on its play control, as a visitor does (page scripts are off; the
-  // test's own reads still work).
+  // A click on the player's own play button, bottom left above the seek bar,
+  // as a visitor does with a mouse (page scripts are off; the test's own reads
+  // still work).
   const box = await video.boundingBox();
   if (!box) throw new Error('no player');
-  await off.mouse.click(box.x + 24, box.y + box.height - 24);
+  await off.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await off.mouse.click(box.x + 24, box.y + box.height - 47);
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
     .toBeGreaterThan(0.5);
