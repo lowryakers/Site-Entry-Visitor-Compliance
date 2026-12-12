@@ -28,6 +28,7 @@ import { textToHtml } from '../../src/email/html.ts';
 import { buildServer, DEFAULT_PUBLIC_URL } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox, emailsTo } from '../support/outbox.ts';
 import { typeByKey, validSignIn } from '../support/sign-in.ts';
@@ -43,6 +44,10 @@ const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1
 let db: Database;
 let app: FastifyInstance;
 let admin: pg.Client;
+
+// The nightly purge works across every organization: this file has its own database.
+isolatedDatabase('scheduling');
+
 beforeAll(async () => {
   db = runtimeDatabase();
   app = await buildServer({

@@ -11,6 +11,7 @@ import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
 import { adminClient, createOrg, runtimeDatabase, sqlstateOf } from '../support/db.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 import { FACTORIES, TENANT_KEY, type TenantTable } from '../support/factories.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox } from '../support/outbox.ts';
@@ -19,6 +20,10 @@ import { typeByKey, validSignIn } from '../support/sign-in.ts';
 let db: Database;
 let app: FastifyInstance;
 let admin: pg.Client;
+
+// The nightly purge works across every organization: this file has its own database.
+isolatedDatabase('retention');
+
 beforeAll(async () => {
   db = runtimeDatabase();
   admin = await adminClient();

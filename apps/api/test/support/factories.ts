@@ -97,7 +97,7 @@ async function makeAgreement(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeRevision(tx: TenantTx, orgId: string): Promise<string> {
+export async function makeRevision(tx: TenantTx, orgId: string): Promise<string> {
   const agreement_id = await makeAgreement(tx, orgId);
   const row = await tx
     .insertInto('agreement_revisions')
@@ -122,7 +122,7 @@ async function makePerson(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
+export async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
   const entry = await makeEntryPoint(tx, orgId);
   const row = await tx
     .insertInto('visits')
@@ -164,7 +164,7 @@ async function makeBooking(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeDocument(tx: TenantTx, orgId: string): Promise<string> {
+export async function makeDocument(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('documents')
     .values({
