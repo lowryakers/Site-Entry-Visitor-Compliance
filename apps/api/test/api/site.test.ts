@@ -9,6 +9,8 @@ import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
+import { COMPETITORS } from '../../src/site/competitors.ts';
+import { SQF_SOURCE } from '../../src/site/compare.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -175,11 +177,13 @@ describe('the phone menu (no script)', () => {
       expect(header, url).toMatch(
         /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
       );
+      // A comparison page tags its sign-up links with its slug (decision 0052).
+      const from = COMPETITORS.some((c) => `/${c.slug}` === url) ? `?from=${url.slice(1)}` : '';
       expect(header, url).toContain(
-        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-m" href="${APP}/signup${from}">Start free trial</a>`,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-d" href="${APP}/signup${from}">Start free trial</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(SCRIPTS_OF(url));
@@ -211,7 +215,13 @@ describe('every public page', () => {
       // which must be exactly the website's own address for that page.
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
       expect(canonical, url).toBe(`https://entrisa.com${url}`);
-      const outbound = [...(url === '/support' ? [STATUS_URL] : []), canonical];
+      // The comparison pages link each price's source and the SQF standard's
+      // owner (decision 0052).
+      const compared = COMPETITORS.find((c) => `/${c.slug}` === url);
+      const sources = compared
+        ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
+        : [];
+      const outbound = [...(url === '/support' ? [STATUS_URL] : []), ...sources, canonical];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -221,7 +231,11 @@ describe('every public page', () => {
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
     const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
-    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    // A page may tag its sign-up links with ?from={its slug} (decision 0052).
+    const header = (html: string) =>
+      /<header class="top">[\s\S]*?<\/header>/
+        .exec(html)?.[0]
+        .replace(/\/signup\?from=[\w-]+"/g, '/signup"');
     const home = (await get('/')).body;
     expect(footer(home)).toBeDefined();
     for (const url of PAGES.slice(1)) {
@@ -331,6 +345,7 @@ describe('for search engines', () => {
       'https://entrisa.com/support',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
@@ -544,10 +559,11 @@ describe('search results and share cards (decision 0043)', () => {
     expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
   });
 
-  it('keeps structured data to the front page, and every block is valid JSON', async () => {
+  it('keeps structured data to the front page and the comparison pages, and every block is valid JSON', async () => {
+    const withData = ['/', ...COMPETITORS.map((c) => `/${c.slug}`)];
     for (const url of PUBLIC_PAGES) {
       const blocks = jsonLdBlocks((await get(url)).body);
-      expect(blocks.length, url).toBe(url === '/' ? 1 : 0);
+      expect(blocks.length, url).toBe(withData.includes(url) ? 1 : 0);
       for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
     }
   });

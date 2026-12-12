@@ -28,6 +28,11 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    // The comparison pages (decision 0052), rate-limited.
+    'GET /envoy-alternative',
+    'GET /swipedon-alternative',
+    'GET /greetly-alternative',
+    'GET /ilobby-alternative',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
