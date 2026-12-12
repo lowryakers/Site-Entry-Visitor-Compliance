@@ -19,9 +19,15 @@ export const TRY_TEXT = {
     en: 'QR code that opens the sample check-in',
     es: 'Código QR que abre el registro de ejemplo',
   },
+  // The other ways in (decision 0049): the header, the hero and "how it works"
+  // buttons, and the footer, all to /try, all only while the demo is on.
+  headerLink: { en: 'Try the demo', es: 'Pruebe la demostración' },
+  button2: { en: 'Try a check-in', es: 'Probar un registro' },
+  footerLink: { en: 'Live demo', es: 'Demostración en vivo' },
 } as const;
 
-const en = (key: keyof typeof TRY_TEXT) => TRY_TEXT[key].en;
+export const tryEn = (key: keyof typeof TRY_TEXT) => TRY_TEXT[key].en;
+const en = tryEn;
 
 /** Where the QR points: the website's own /try, so the code never has to change. */
 export const TRY_URL = `${COMPANY.website}/try`;

@@ -21,7 +21,11 @@ function status(statusUrl: string | null, language: 'en' | 'es'): string {
     : '<p>Pronto habrá una página pública de estado.</p>';
 }
 
-export function supportPage(appUrl: string, statusUrl: string | null = STATUS_URL): string {
+export function supportPage(
+  appUrl: string,
+  statusUrl: string | null = STATUS_URL,
+  demo = false,
+): string {
   const body = `<main class="doc">
 <h1>Support · Soporte</h1>
 <section aria-labelledby="help-en">
@@ -71,6 +75,6 @@ ${status(statusUrl, 'es')}
     appUrl,
     body,
     '',
-    { path: '/support' },
+    { path: '/support', demo },
   );
 }

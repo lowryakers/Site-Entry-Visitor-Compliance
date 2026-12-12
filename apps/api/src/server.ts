@@ -213,7 +213,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
-  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, { schedulingEnabled });
+  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
+    schedulingEnabled,
+    demoEnabled: deps.demoEnabled === true,
+  });
 
   await app.ready();
   // A server that offers nothing at sign-up cannot take a customer: say so loudly.

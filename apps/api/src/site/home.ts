@@ -7,7 +7,7 @@ import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { escapeHtml, layout } from './pages.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
-import { CSS_TRY, tryBand } from './try.ts';
+import { CSS_TRY, tryBand, tryEn } from './try.ts';
 import { CSS_VIDEO, videoSection } from './video.ts';
 
 // The yearly plan against twelve monthly payments: what it saves, and what it
@@ -346,19 +346,23 @@ const icon = (name: string) => `<svg aria-hidden="true"><use href="#i-${name}"/>
 const tick = icon('check');
 const trialButton = (signup: string, kind = 'primary') =>
   `<a class="btn ${kind}" href="${signup}">Start free trial ${icon('arrow')}</a>`;
+/** Beside the trial button while the demo is on (decision 0049): secondary. */
+const demoButton = (demo: boolean) =>
+  demo ? `<a class="btn ghost" href="/try">${tryEn('button2')}</a>` : '';
 
 // The sample QR code (decorative) on the Scan step: a real 25-module code for
 // https://entrisa.com, so anyone who scans it from the page lands somewhere useful.
 const QR_PATH =
   'M0 0h7v1h-7zM8 0h2v1h-2zM11 0h2v1h-2zM14 0h1v1h-1zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM11 1h1v1h-1zM13 1h2v1h-2zM16 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h6v1h-6zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h5v1h-5zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h2v1h-2zM14 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM14 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM12 7h1v1h-1zM14 7h3v1h-3zM0 8h1v1h-1zM2 8h1v1h-1zM6 8h2v1h-2zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM2 9h4v1h-4zM9 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM18 9h2v1h-2zM21 9h1v1h-1zM23 9h2v1h-2zM0 10h3v1h-3zM6 10h1v1h-1zM9 10h3v1h-3zM15 10h1v1h-1zM20 10h3v1h-3zM24 10h1v1h-1zM1 11h5v1h-5zM7 11h2v1h-2zM10 11h2v1h-2zM13 11h1v1h-1zM18 11h2v1h-2zM21 11h1v1h-1zM0 12h3v1h-3zM4 12h6v1h-6zM12 12h2v1h-2zM15 12h2v1h-2zM18 12h2v1h-2zM24 12h1v1h-1zM1 13h1v1h-1zM4 13h1v1h-1zM7 13h3v1h-3zM12 13h1v1h-1zM15 13h5v1h-5zM23 13h2v1h-2zM0 14h3v1h-3zM5 14h2v1h-2zM9 14h2v1h-2zM12 14h4v1h-4zM18 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h2v1h-2zM8 15h5v1h-5zM14 15h2v1h-2zM19 15h3v1h-3zM0 16h4v1h-4zM6 16h1v1h-1zM13 16h8v1h-8zM23 16h1v1h-1zM8 17h1v1h-1zM13 17h4v1h-4zM20 17h1v1h-1zM24 17h1v1h-1zM0 18h7v1h-7zM8 18h2v1h-2zM11 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM9 19h1v1h-1zM13 19h1v1h-1zM15 19h2v1h-2zM20 19h1v1h-1zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h3v1h-3zM15 20h6v1h-6zM23 20h2v1h-2zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM9 21h2v1h-2zM12 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM22 21h2v1h-2zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h4v1h-4zM19 22h3v1h-3zM23 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM11 23h2v1h-2zM14 23h1v1h-1zM16 23h1v1h-1zM19 23h2v1h-2zM0 24h7v1h-7zM8 24h1v1h-1zM13 24h2v1h-2zM16 24h2v1h-2zM21 24h1v1h-1zM24 24h1v1h-1z';
 
-const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h">
+const hero = (signup: string, demo: boolean) => `<section class="hero" aria-labelledby="hero-h">
   <div class="wrap">
     <div class="hero-copy">
       <h1 id="hero-h" class="display"><span class="beat">Every visitor.</span> <span class="beat"><span class="b2">Screened, signed,</span> <span class="b3"><em>accounted for.</em></span></span></h1>
       <p class="lead">Visitor sign-in for plants and warehouses. Print a QR code and you're live.</p>
       <div class="actions">
         ${trialButton(signup)}
+        ${demoButton(demo)}
         <a class="btn ghost" href="#audit">See the audit packet</a>
       </div>
       <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a> · Cancel anytime</p>
@@ -446,7 +450,7 @@ const facts = `<section class="facts" aria-labelledby="guide-h">
   </div>
 </section>`;
 
-const plan = (signup: string) => `<section class="sec" aria-labelledby="what">
+const plan = (signup: string, demo: boolean) => `<section class="sec" aria-labelledby="what">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="what" class="display">Three steps. <em>No binder.</em></h2>
@@ -479,7 +483,7 @@ const plan = (signup: string) => `<section class="sec" aria-labelledby="what">
         <p>Live list, roll call, audit packet.</p>
       </article>
     </div>
-    <div class="actions how-cta">${trialButton(signup)}</div>
+    <div class="actions how-cta">${trialButton(signup)}${demoButton(demo)}</div>
   </div>
 </section>`;
 
@@ -696,11 +700,11 @@ export function homePage(
   // The demo band, under the hero (decision 0049), only while the demo is on.
   const body = `${ICONS}
 <main>
-${hero(signup)}
+${hero(signup, options.demo === true)}
 ${options.demo ? tryBand() : ''}
 ${problem}
 ${facts}
-${plan(signup)}
+${plan(signup, options.demo === true)}
 ${videoSection(options.scheduling === true)}
 ${who}
 ${success}
@@ -733,6 +737,7 @@ ${closer(signup)}
       path: '/',
       jsonLd: HOME_STRUCTURED_DATA,
       scripts: ['/site/industries-v1.js', '/site/video-v1.js'],
+      demo: options.demo === true,
     },
   );
 }
