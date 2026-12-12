@@ -57,24 +57,29 @@ real thing, on a phone and on a desk, shows it.
   height and staff screens show scaled in their window under the text. Same scenes, same
   timing. H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a
   JPEG poster per shape from the check-in scene. Sizes are in the PR.
-- **On the page.** Right after "Three steps. No binder.": two native `<video
-controls playsinline muted preload="none">` elements, wide and tall; a CSS
-  media query (640px) shows one: tall up to 640px wide, so a phone held
-  sideways (wider than that) gets the wide shape, which is laid out for it.
-  The player is never taller than the screen below the site's header, so held
-  sideways it shows whole, controls included. The poster is one `<picture>` behind both
-  (its `<source media>` picks the tall or wide JPEG), because a hidden
-  `<video>` still fetches its own poster. Each video carries a clear one-pixel
-  inline poster, so it shows the picture behind it instead of the dark box
-  browsers paint for a video with no poster. Nothing plays or downloads until
-  someone presses play (so reduced motion is respected), and only the shown
-  video can be played, so a page loads one poster and, on play, one file (a
-  browser test checks 390×844, 844×390 and 1280×800, in Chromium and in the
-  iPhone's WebKit, starting play with a tap on a touch screen). English and Spanish caption tracks stay for screen readers and for
-  Spanish, with neither on by default: the English is already in the picture
-  and would show twice. The full transcript is in a `<details>`, with a link to
-  the file. No script (version 2's captions script is gone with the reason for
-  it).
+- **On the page.** Right after "Three steps. No binder.": one native `<video
+controls playsinline muted preload="none" hidden>` that names no file. It
+  carries the two shapes' addresses in `data-tall` and `data-wide`, and
+  `/site/video-v3.js` (deferred, same origin) picks one with
+  `matchMedia('(max-width:640px)')`, adds that single `<source>` and shows the
+  player. A browser can only fetch what the page names, so none can fetch the
+  other shape. Two players, one hidden by CSS, were tried first: WebKit does
+  not keep to `preload="none"` and fetched both files before play. Without
+  JavaScript, a `<noscript>` player has the wide file, and the transcript links
+  to it. A phone held sideways is wider than 640px and gets the wide shape,
+  which is laid out for it. The player is never taller than the screen below
+  the site's header, so held sideways it shows whole, controls included. The
+  poster is one `<picture>` behind the player (its `<source media>` picks the
+  tall or wide JPEG), and the video carries a clear one-pixel inline poster, so
+  it shows the picture instead of the dark box browsers paint for a video with
+  no poster. Nothing plays until someone presses play (so reduced motion is
+  respected). A browser test checks 390×844, 844×390 and 1280×800 in Chromium
+  and in the iPhone's WebKit, starting play with a tap on a touch screen: one
+  poster and no video before play, then one file of the right shape. Another
+  plays the wide file with JavaScript off. English and Spanish caption tracks
+  stay for screen readers and for Spanish, with neither on by default: the
+  English is already in the picture and would show twice. The full transcript
+  is in a `<details>`.
 - **No CSP change.** `default-src 'self'` already covers media and caption
   tracks (`media-src` falls back to it) and `img-src 'self' data:` covers both posters.
   A test holds the policy to today's string.

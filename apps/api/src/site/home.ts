@@ -735,7 +735,7 @@ ${closer(signup)}
     {
       path: '/',
       jsonLd: HOME_STRUCTURED_DATA,
-      scripts: ['/site/industries-v1.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v3.js'],
       demo: options.demo === true,
     },
   );

@@ -13,7 +13,7 @@ test('home page video under the CSP', async ({ page }) => {
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'See how it works' })).toBeVisible();
-  const video = page.locator('video.how-video:visible');
+  const video = page.locator('video.how-video');
   await expect(video).toHaveCount(1);
   await video.scrollIntoViewIfNeeded();
 
@@ -53,7 +53,13 @@ interface Screen {
   shape: 'tall' | 'wide';
 }
 
-async function oneShape(browser: Browser, base: string, project: string, screen: Screen) {
+async function oneShape(
+  browser: Browser,
+  browserName: string,
+  base: string,
+  project: string,
+  screen: Screen,
+) {
   const { width, height, touch, shape } = screen;
   const size = `${String(width)}x${String(height)}`;
   const ctx = await browser.newContext({
@@ -65,16 +71,17 @@ async function oneShape(browser: Browser, base: string, project: string, screen:
   const page = await ctx.newPage();
   const seen = mediaRequests(page);
   await page.goto('/');
-  const video = page.locator('video.how-video:visible');
+  const video = page.locator('video.how-video');
   await expect(video).toHaveCount(1);
-  await expect(video).toHaveClass(shape === 'tall' ? /how-tall/ : /how-wide/);
   await video.scrollIntoViewIfNeeded();
   // The whole player fits on the screen under the site's header, held either way.
   const fits = await video.boundingBox();
   const header = (await page.locator('header.top').boundingBox())?.height ?? 0;
   expect(fits?.height ?? Infinity, `${size} player height`).toBeLessThanOrEqual(height - header);
   await page.waitForTimeout(500);
-  // Before play: this shape's poster only, and no video at all.
+  // Before play: this shape's poster only, and no video at all, in every
+  // browser (WebKit does not keep to preload="none", so the page names no file
+  // until /site/video-v3.js picks one).
   const before = [...seen];
   const posters = before.filter((f) => f.endsWith('.jpg'));
   expect(posters, `${size} posters`).toHaveLength(1);
@@ -83,7 +90,7 @@ async function oneShape(browser: Browser, base: string, project: string, screen:
   );
   expect(
     before.filter((f) => f.endsWith('.mp4')),
-    `${size} before play`,
+    `${size} before play (${browserName})`,
   ).toEqual([]);
 
   // Play as a visitor does. On a touch screen, a tap on the player: in the
@@ -101,7 +108,8 @@ async function oneShape(browser: Browser, base: string, project: string, screen:
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
     .toBeGreaterThan(0.5);
-  // On play: one file, of this shape (asked for in parts, it is still one file).
+  // On play, and for the whole visit: one file, of this shape (asked for in
+  // parts, it is still one file).
   const files = [...new Set(seen.filter((f) => f.endsWith('.mp4')))];
   expect(files, `${size} video files`).toHaveLength(1);
   expect(files[0]).toMatch(
@@ -116,6 +124,7 @@ async function oneShape(browser: Browser, base: string, project: string, screen:
 
 test('one video file per screen: the tall one on a phone, the wide one on a desktop', async ({
   browser,
+  browserName,
   page,
 }, info) => {
   // Chromium (Android) and WebKit (iPhone, in CI): each runs every screen.
@@ -129,5 +138,37 @@ test('one video file per screen: the tall one on a phone, the wide one on a desk
     { width: 844, height: 390, touch: true, shape: 'wide' },
     { width: 1280, height: 800, touch: false, shape: 'wide' },
   ];
-  for (const screen of screens) await oneShape(browser, base, info.project.name, screen);
+  for (const screen of screens)
+    await oneShape(browser, browserName, base, info.project.name, screen);
+});
+
+test('without JavaScript the wide video still plays', async ({ browser, page }, info) => {
+  test.skip(!info.project.name.startsWith('phone-android'), 'one run is enough');
+  await page.goto('/');
+  const ctx = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    javaScriptEnabled: false,
+    baseURL: new URL(page.url()).origin,
+  });
+  const off = await ctx.newPage();
+  const seen = mediaRequests(off);
+  await off.goto('/');
+  // The script's player stays hidden; the <noscript> one shows, with the wide file.
+  const video = off.locator('video.how-video:visible');
+  await expect(video).toHaveCount(1);
+  await expect(video.locator('source')).toHaveAttribute(
+    'src',
+    /^\/media\/how-it-works(-core)?-v\d+\.mp4$/,
+  );
+  await video.scrollIntoViewIfNeeded();
+  // A click on its play control, as a visitor does (page scripts are off; the
+  // test's own reads still work).
+  const box = await video.boundingBox();
+  if (!box) throw new Error('no player');
+  await off.mouse.click(box.x + 24, box.y + box.height - 24);
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
+    .toBeGreaterThan(0.5);
+  expect([...new Set(seen.filter((f) => f.endsWith('.mp4')))]).toHaveLength(1);
+  await ctx.close();
 });

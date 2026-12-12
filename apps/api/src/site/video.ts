@@ -1,16 +1,20 @@
 // "See how it works" (decision 0050): a muted video right after "Three steps.
 // No binder.", which it shows in motion. Its English lines are in the picture,
 // so it reads with the sound off on any screen. Two shapes: tall (4:5) for
-// phones, wide (16:9) for wider screens. Each is a native <video> with
-// preload="none" and no poster of its own, and CSS shows one. The poster is a
-// <picture> behind them that picks its shape by the same query, so a page
-// loads one poster (a hidden <video>'s poster would still be fetched) and,
-// only on play, one file.
+// phones held upright, wide (16:9) for wider screens.
+// The page names no video file until the shape is known: the player has the
+// two files' addresses in data attributes and no source, and
+// /site/video-v3.js (deferred, same origin) gives it the one source that fits
+// the screen. A browser can only fetch what it is given, so no browser (WebKit
+// does not keep to preload="none") fetches the other shape. Without
+// JavaScript, a <noscript> player has the wide file, and the transcript links
+// to it. The poster is a <picture> behind the player that picks its shape by
+// the same query, so a page loads one poster.
 // English and Spanish caption tracks (English not on by default: it is already
-// on screen), the full transcript, and a link to the file. No script. The cut
-// follows SCHEDULING_ENABLED: booking is never shown while it is off for
-// customers. The front page is English (decision 0046); each line's Spanish is
-// kept here, guarded by the site tests.
+// on screen) and the full transcript. The cut follows SCHEDULING_ENABLED:
+// booking is never shown while it is off for customers. The front page is
+// English (decision 0046); each line's Spanish is kept here, guarded by the
+// site tests.
 import { HOW_IT_WORKS } from './how-it-works.gen.ts';
 import { escapeHtml } from './pages.ts';
 
@@ -38,6 +42,12 @@ const CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 export function videoSection(scheduling: boolean): string {
   const cut = scheduling ? HOW_IT_WORKS.full : HOW_IT_WORKS.core;
   const media = (file: string) => `/media/${file}`;
+  const tracks = [
+    `<track kind="captions" srclang="en" label="English" src="${media(cut.en)}">`,
+    `<track kind="captions" srclang="es" label="Español" src="${media(cut.es)}">`,
+  ]
+    .map((t) => `        ${t}`)
+    .join('\n');
   return `<section class="sec how" aria-labelledby="how-h">
   <div class="wrap">
     <div class="sec-head">
@@ -49,32 +59,23 @@ export function videoSection(scheduling: boolean): string {
         <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
         <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
       </picture>
-${(
-  [
-    ['wide', cut.mp4, 1920, 1080],
-    ['tall', cut.mp4Tall, 1080, 1350],
-  ] as const
-)
-  .map(
-    ([
-      shape,
-      file,
-      w,
-      h,
-    ]) => `      <video class="how-video how-${shape}" controls playsinline muted preload="none" poster="${CLEAR}" width="${String(w)}" height="${String(h)}">
-        <source src="${media(file)}" type="video/mp4">
-        <track kind="captions" srclang="en" label="English" src="${media(cut.en)}">
-        <track kind="captions" srclang="es" label="Español" src="${media(cut.es)}">
-        <p>${en('fallback')} <a href="${media(file)}">${en('download')}</a></p>
-      </video>`,
-  )
-  .join('\n')}
+      <video class="how-video" controls playsinline muted preload="none" poster="${CLEAR}" hidden data-tall="${media(cut.mp4Tall)}" data-wide="${media(cut.mp4)}">
+${tracks}
+      </video>
+      <noscript>
+        <video class="how-video" controls playsinline muted preload="none" poster="${CLEAR}">
+          <source src="${media(cut.mp4)}" type="video/mp4">
+${tracks}
+          <p>${en('fallback')} <a href="${media(cut.mp4)}">${en('download')}</a></p>
+        </video>
+      </noscript>
     </div>
     <details class="how-transcript">
       <summary>${en('transcript')}</summary>
       <ol>
 ${cut.transcript.map((line) => `        <li>${escapeHtml(line)}</li>`).join('\n')}
       </ol>
+      <p><a href="${media(cut.mp4)}">${en('download')}</a></p>
     </details>
   </div>
 </section>`;
@@ -87,11 +88,9 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-.how-tall{display:none}
+.how-video[hidden]{display:none}
 @media (max-width:640px){
   .how-player{aspect-ratio:4/5;max-width:min(540px, calc((100svh - 96px) * 4 / 5));margin:0 auto}
-  .how-wide{display:none}
-  .how-tall{display:block}
 }
 .how-transcript{margin-top:16px}
 .how-transcript summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px}

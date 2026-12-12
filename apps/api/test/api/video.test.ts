@@ -60,33 +60,43 @@ describe('the how-it-works video', () => {
       expect(html).toContain(
         `<img src="/media/${HOW_IT_WORKS.poster}" alt="" width="1920" height="1080">`,
       );
-      // Two shapes, wide and tall, each with its own file; CSS shows one.
-      const videos = html.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
-      expect(videos).toHaveLength(2);
-      const shapes = [
-        ['how-wide', cut.mp4],
-        ['how-tall', cut.mp4Tall],
-      ] as const;
-      shapes.forEach(([shape, file], i) => {
-        const video = videos[i] ?? '';
-        const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
-        expect(tag, shape).toContain(shape);
-        for (const attr of ['controls', 'playsinline', 'muted', 'preload="none"'])
-          expect(tag, `${shape} ${attr}`).toContain(attr);
-        // A clear inline poster only: the real one is the <picture>, fetched once.
-        expect(tag).toContain('poster="data:image/gif;base64,');
-        expect(tag).not.toContain('autoplay');
-        expect(video).toContain(`<source src="/media/${file}" type="video/mp4">`);
-        // Both tracks, neither on by default: the English is in the picture.
-        expect(video).toContain(
+      // No file named until the shape is known: one player, no source, both
+      // addresses in data attributes, for /site/video-v3.js to pick from.
+      const [player, noscript] = [
+        html.slice(0, html.indexOf('<noscript>')),
+        html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>')),
+      ];
+      const videos = player.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
+      expect(videos).toHaveLength(1);
+      const video = videos[0] ?? '';
+      const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
+      for (const attr of ['controls', 'playsinline', 'muted', 'preload="none"', 'hidden'])
+        expect(tag, attr).toContain(attr);
+      expect(tag).toContain(`data-tall="/media/${cut.mp4Tall}"`);
+      expect(tag).toContain(`data-wide="/media/${cut.mp4}"`);
+      expect(video).not.toContain('<source');
+      // A clear inline poster only: the real one is the <picture>, fetched once.
+      expect(tag).toContain('poster="data:image/gif;base64,');
+      expect(tag).not.toContain('autoplay');
+      // Outside <noscript>, no mp4 is a source or a link anywhere on the page
+      // except the transcript's download link.
+      const outside = html.replace(noscript, '');
+      expect(outside.match(/src="[^"]*\.mp4"/g) ?? []).toEqual([]);
+      expect(outside.match(/href="[^"]*\.mp4"/g) ?? []).toEqual([`href="/media/${cut.mp4}"`]);
+      // Without JavaScript: one player with the wide file, and the download link.
+      expect(noscript).toContain(`<source src="/media/${cut.mp4}" type="video/mp4">`);
+      expect(noscript).not.toContain(cut.mp4Tall);
+      expect(noscript).toContain(`<a href="/media/${cut.mp4}">`);
+      // Both tracks, neither on by default: the English is in the picture.
+      for (const part of [video, noscript]) {
+        expect(part).toContain(
           `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}">`,
         );
-        expect(video).toContain(
+        expect(part).toContain(
           `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
         );
-        expect(video).not.toContain(' default');
-        expect(video).toContain(`<a href="/media/${file}">`);
-      });
+        expect(part).not.toContain(' default');
+      }
       // The transcript, and no booking while scheduling is off for customers.
       for (const line of scheduling ? transcript('full') : transcript('core'))
         expect(html).toContain(line);
