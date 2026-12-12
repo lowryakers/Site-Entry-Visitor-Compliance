@@ -6,12 +6,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLANS, PRICES } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
+import { strFromU8, unzipSync } from 'fflate';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { footerNav, guidesRow, SITE_TEXT } from '../../src/site/pages.ts';
 import { PUBLIC_PAGES, type PublicPage, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { BANNED } from '../support/banned-phrases.ts';
 import { runtimeDatabase } from '../support/db.ts';
 
 const APP = 'https://app.entrisa.test';
@@ -26,11 +28,6 @@ const NOT_INDEXED: Record<string, string> = {
   'GET /try': 'the live demo’s redirect (decision 0049); the 404 page while the demo is off',
   'GET /leads/unsubscribe/:token': 'one person’s unsubscribe link',
 };
-
-/** Never on a public page, PDF or file (Lowry's rule 1). The approved phrasing
- * is "helps you keep the visitor records SQF auditors ask for". */
-const BANNED =
-  /SQF compliant|\bcertified\b|compliant with|guarantees compliance|audit-proof|approved by|\battorney|\blawyer|legal review|\bCPA\b|reviewed by counsel/i;
 
 let db: Database;
 let app: FastifyInstance;
@@ -169,6 +166,15 @@ describe('every public page, for search results', () => {
       (f) => f.startsWith('tools/') && /\.(html?|txt|md|json|csv|svg)$/.test(f),
     ))
       expect(readFileSync(join(WEB_PUBLIC, file), 'utf8'), file).not.toMatch(BANNED);
+    // And every Word file under /tools, by the words in its document (decision 0053).
+    for (const file of served.filter((f) => f.startsWith('tools/') && f.endsWith('.docx'))) {
+      const xml = strFromU8(
+        unzipSync(readFileSync(join(WEB_PUBLIC, file)))['word/document.xml'] ?? new Uint8Array(),
+      );
+      const words = [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+      expect(words.length, file).toBeGreaterThan(200);
+      expect(words, file).not.toMatch(BANNED);
+    }
   });
 });
 
@@ -388,11 +394,15 @@ describe('the footer', () => {
         html.indexOf('<div class="foot">'),
       );
     }
-    // Today: Quickstart, Security, Support.
+    // Today: Quickstart, Security, Support, then the free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
       '/support',
+      '/visitor-sign-in-sheet',
+      '/visitor-policy-template',
+      '/visitor-health-questionnaire',
+      '/qr-sign-in-poster',
     ]);
   });
 
@@ -441,10 +451,12 @@ describe('the footer', () => {
     expect(nav).not.toContain('/vs-paper');
     expect(footerNav(true, rows)).toMatch(/<nav aria-label="Product">.*?<li><a href="\/try">/);
     const row = guidesRow(rows);
-    expect([...row.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      '/tools/badge-maker',
-      '/food-plants',
-    ]);
+    // The registry's own tools and solutions rows come first, in its order.
+    expect([...row.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(
+      rows.filter((p) => p.group === 'tools' || p.group === 'solutions').map((p) => p.path),
+    );
+    expect(row).toContain('href="/tools/badge-maker"');
+    expect(row).toContain('href="/food-plants"');
     expect(row.match(/<h2[ >]/g)).toHaveLength(1);
     expect(
       guidesRow(PUBLIC_PAGES.filter((p) => p.group !== 'tools' && p.group !== 'solutions')),

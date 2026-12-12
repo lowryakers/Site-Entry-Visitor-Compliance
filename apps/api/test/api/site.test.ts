@@ -9,6 +9,7 @@ import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
+import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -211,7 +212,13 @@ describe('every public page', () => {
       // which must be exactly the website's own address for that page.
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
       expect(canonical, url).toBe(`https://entrisa.com${url}`);
-      const outbound = [...(url === '/support' ? [STATUS_URL] : []), canonical];
+      // The free tools link the source of a standard or a law they name (decision 0053).
+      const sources: Record<string, string> = {
+        '/support': STATUS_URL ?? '',
+        [TOOL_PATHS.policy]: SQFI,
+        [TOOL_PATHS.health]: CFR_117_10,
+      };
+      const outbound = [...(sources[url] ? [sources[url]] : []), canonical];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -331,6 +338,7 @@ describe('for search engines', () => {
       'https://entrisa.com/support',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });

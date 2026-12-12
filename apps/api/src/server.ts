@@ -23,6 +23,7 @@ import { brandingRoutes } from './routes/branding.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
+import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
@@ -44,6 +45,7 @@ export interface RouteRecord {
   rateLimited: boolean;
   roles: readonly string[] | null;
   signedWebhook: boolean;
+  websiteForm: boolean;
 }
 
 declare module 'fastify' {
@@ -135,6 +137,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         rateLimited: route.config?.rateLimit !== undefined,
         roles: route.config?.roles ?? null,
         signedWebhook: route.config?.signedWebhook === true,
+        websiteForm: route.config?.websiteForm === true,
       });
     }
   });
@@ -213,6 +216,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
+  await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
     schedulingEnabled,
     demoEnabled: deps.demoEnabled === true,

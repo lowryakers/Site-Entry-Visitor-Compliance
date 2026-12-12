@@ -34,6 +34,12 @@ declare module 'fastify' {
      * exempt from the same-origin rule. Reviewed in routes.test.ts.
      */
     signedWebhook?: true;
+    /**
+     * A form on the public website (entrisa.com) that posts to itself: the
+     * website's own origin is accepted as well as the app's (decision 0053).
+     * Still refused from any other origin, or with none. Reviewed in routes.test.ts.
+     */
+    websiteForm?: true;
   }
 }
 
