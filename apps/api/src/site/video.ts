@@ -82,11 +82,14 @@ ${cut.transcript.map((line) => `        <li>${escapeHtml(line)}</li>`).join('\n'
 
 export const CSS_VIDEO = `
 .how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3}
+/* Never taller than the screen below the site's header (72px), so a phone held
+   sideways shows it whole, controls included. */
+.how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
 .how-tall{display:none}
 @media (max-width:640px){
-  .how-player{aspect-ratio:4/5;max-width:540px;margin:0 auto}
+  .how-player{aspect-ratio:4/5;max-width:min(540px, calc((100svh - 96px) * 4 / 5));margin:0 auto}
   .how-wide{display:none}
   .how-tall{display:block}
 }

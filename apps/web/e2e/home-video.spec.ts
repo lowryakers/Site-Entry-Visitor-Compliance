@@ -44,12 +44,22 @@ function mediaRequests(page: Page): string[] {
   return seen;
 }
 
-async function oneShape(browser: Browser, base: string, width: number, height: number) {
-  const phone = width < 640;
+/** A screen to try, and the shape of file it should get. */
+interface Screen {
+  width: number;
+  height: number;
+  /** A phone or tablet: touch, and a mobile browser's own player. */
+  touch: boolean;
+  shape: 'tall' | 'wide';
+}
+
+async function oneShape(browser: Browser, base: string, project: string, screen: Screen) {
+  const { width, height, touch, shape } = screen;
+  const size = `${String(width)}x${String(height)}`;
   const ctx = await browser.newContext({
     viewport: { width, height },
-    isMobile: phone,
-    hasTouch: phone,
+    isMobile: touch,
+    hasTouch: touch,
     baseURL: base,
   });
   const page = await ctx.newPage();
@@ -57,25 +67,50 @@ async function oneShape(browser: Browser, base: string, width: number, height: n
   await page.goto('/');
   const video = page.locator('video.how-video:visible');
   await expect(video).toHaveCount(1);
+  await expect(video).toHaveClass(shape === 'tall' ? /how-tall/ : /how-wide/);
   await video.scrollIntoViewIfNeeded();
+  // The whole player fits on the screen under the site's header, held either way.
+  const fits = await video.boundingBox();
+  const header = (await page.locator('header.top').boundingBox())?.height ?? 0;
+  expect(fits?.height ?? Infinity, `${size} player height`).toBeLessThanOrEqual(height - header);
   await page.waitForTimeout(500);
   // Before play: this shape's poster only, and no video at all.
-  const posters = seen.filter((f) => f.endsWith('.jpg'));
-  expect(posters, `${String(width)}px posters`).toHaveLength(1);
-  expect(posters[0]).toMatch(phone ? /-tall-v\d+\.jpg$/ : /^how-it-works-poster-v\d+\.jpg$/);
+  const before = [...seen];
+  const posters = before.filter((f) => f.endsWith('.jpg'));
+  expect(posters, `${size} posters`).toHaveLength(1);
+  expect(posters[0]).toMatch(
+    shape === 'tall' ? /-tall-v\d+\.jpg$/ : /^how-it-works-poster-v\d+\.jpg$/,
+  );
   expect(
-    seen.filter((f) => f.endsWith('.mp4')),
-    `${String(width)}px before play`,
+    before.filter((f) => f.endsWith('.mp4')),
+    `${size} before play`,
   ).toEqual([]);
 
-  await video.evaluate((v: HTMLVideoElement) => v.play());
+  // Play as a visitor does. On a touch screen, a tap on the player: in the
+  // middle, where a phone's own player puts its big play button, and if that
+  // only shows the controls (as Chromium's does here), on the play control at
+  // the bottom left of the control bar. With a mouse, play() as a click does.
+  if (touch) {
+    const box = await video.boundingBox();
+    if (!box) throw new Error('no player');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1000);
+    if (await video.evaluate((v: HTMLVideoElement) => v.paused))
+      await page.touchscreen.tap(box.x + 24, box.y + box.height - 46);
+  } else await video.evaluate((v: HTMLVideoElement) => v.play());
   await expect
-    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 })
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
     .toBeGreaterThan(0.5);
   // On play: one file, of this shape (asked for in parts, it is still one file).
   const files = [...new Set(seen.filter((f) => f.endsWith('.mp4')))];
-  expect(files, `${String(width)}px video files`).toHaveLength(1);
-  expect(files[0]).toMatch(phone ? /-tall-v\d+\.mp4$/ : /^how-it-works(-core)?-v\d+\.mp4$/);
+  expect(files, `${size} video files`).toHaveLength(1);
+  expect(files[0]).toMatch(
+    shape === 'tall' ? /-tall-v\d+\.mp4$/ : /^how-it-works(-core)?-v\d+\.mp4$/,
+  );
+  // Printed for the PR: what each screen asked for, before and after play.
+  console.log(
+    `MEDIA ${project} ${size}: before play [${[...new Set(before)].join(', ')}]; after play [${[...new Set(seen)].join(', ')}]`,
+  );
   await ctx.close();
 }
 
@@ -83,9 +118,16 @@ test('one video file per screen: the tall one on a phone, the wide one on a desk
   browser,
   page,
 }, info) => {
-  test.skip(!info.project.name.startsWith('phone-android'), 'one run covers both sizes');
+  // Chromium (Android) and WebKit (iPhone, in CI): each runs every screen.
+  test.skip(!/^phone-/.test(info.project.name), 'the phone projects cover every size');
   await page.goto('/');
   const base = new URL(page.url()).origin;
-  await oneShape(browser, base, 390, 844);
-  await oneShape(browser, base, 1280, 800);
+  const screens: Screen[] = [
+    { width: 390, height: 844, touch: true, shape: 'tall' },
+    // A phone held sideways is wider than 640px: it gets the wide cut, whose
+    // phone scenes fill the height and whose words are large enough for it.
+    { width: 844, height: 390, touch: true, shape: 'wide' },
+    { width: 1280, height: 800, touch: false, shape: 'wide' },
+  ];
+  for (const screen of screens) await oneShape(browser, base, info.project.name, screen);
 });

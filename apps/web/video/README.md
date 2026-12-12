@@ -46,10 +46,16 @@ About 5 minutes in all: 2 to record, 2 to encode, 1 to check.
 2. `pnpm video:record`. Linux, with the PostgreSQL server binaries, ffmpeg
    and libfaketime installed (`apt-get install ffmpeg faketime`). It records
    both cuts, regenerates the captions and transcript, and assembles.
-3. Check the sizes. Each cut should be under 8 MB
+3. After a new recording, `assemble.ts` stops until each clip's blank start
+   and any loading screen are measured again (its `CLEAN` table holds each
+   clip's length, where its first painted screen is, and any "Loading..."
+   stretch over 0.2 s). Print each frame's time and detail with
+   `ffmpeg -v error -i .out/full/setup.webm -vf "entropy,metadata=print:file=-" -f null -`,
+   look at the frames around any low value, and update `CLEAN`.
+4. Check the sizes. Each cut should be under 8 MB
    (`ffprobe -v error -show_entries format=duration,size -of default=nw=1 file.mp4`).
    Watch both cuts once, with captions on.
-4. Delete the previous version's files from `public/media/`.
-5. Commit the new files and `how-it-works.gen.ts`. The front page reads its
+5. Delete the previous version's files from `public/media/`.
+6. Commit the new files and `how-it-works.gen.ts`. The front page reads its
    file names from it, so the home page references follow on their own. The
    site test fails if the transcript no longer matches `scenes.ts`.

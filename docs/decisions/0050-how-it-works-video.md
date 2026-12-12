@@ -39,26 +39,38 @@ real thing, on a phone and on a desk, shows it.
   same times as before. Each English line from `scenes.ts` is burned in as a
   card in the brand's ink and font, white on ink (about 16:1), at least 4% of
   the frame's height, at its caption time, so the video reads with the sound
-  off on any screen. In the wide shape the card is a lower third, above where
-  a desktop player's controls appear; in the tall shape it sits at the top,
-  because a phone player's controls cover the bottom quarter whenever it is
-  paused or tapped. The frames and cards are drawn in Chromium
+  off on any screen. In the wide shape a phone scene's phone fills the height
+  and its card (76px) sits beside it, so both read on a phone held sideways
+  (about 844px wide); a staff scene's card (62px) is a lower third, above
+  where a desktop player's controls appear. In the tall shape the card sits
+  at the top, because a phone player's controls cover the bottom quarter
+  whenever it is paused or tapped, and the staff window is as wide as the
+  frame, centred under it. Every scene opens on its screen: the blank and
+  "Loading..." frames each recording starts with, and any later loading
+  screen over 0.2 s, are left out (`CLEAN` in `assemble.ts`, measured frame by
+  frame, and checked against each recording's length so a new recording
+  can't use stale cuts). The opening card is there from the first frame. The
+  frames and cards are drawn in Chromium
   with the site's own font; ffmpeg stacks them (`apps/web/video/assemble.ts`).
 - **Two shapes per cut.** Wide 1920×1080 for desktops, and tall 1080×1350
-  (4:5) for phones, where the phone frame fills most of the height and staff
-  screens show scaled in their window with the text below. Same scenes, same
+  (4:5) for phones held upright, where the phone frame fills most of the
+  height and staff screens show scaled in their window under the text. Same scenes, same
   timing. H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a
   JPEG poster per shape from the check-in scene. Sizes are in the PR.
 - **On the page.** Right after "Three steps. No binder.": two native `<video
 controls playsinline muted preload="none">` elements, wide and tall; a CSS
-  media query (640px) shows one. The poster is one `<picture>` behind both
+  media query (640px) shows one: tall up to 640px wide, so a phone held
+  sideways (wider than that) gets the wide shape, which is laid out for it.
+  The player is never taller than the screen below the site's header, so held
+  sideways it shows whole, controls included. The poster is one `<picture>` behind both
   (its `<source media>` picks the tall or wide JPEG), because a hidden
   `<video>` still fetches its own poster. Each video carries a clear one-pixel
   inline poster, so it shows the picture behind it instead of the dark box
   browsers paint for a video with no poster. Nothing plays or downloads until
   someone presses play (so reduced motion is respected), and only the shown
   video can be played, so a page loads one poster and, on play, one file (a
-  browser test checks both sizes). English and Spanish caption tracks stay for screen readers and for
+  browser test checks 390×844, 844×390 and 1280×800, in Chromium and in the
+  iPhone's WebKit, starting play with a tap on a touch screen). English and Spanish caption tracks stay for screen readers and for
   Spanish, with neither on by default: the English is already in the picture
   and would show twice. The full transcript is in a `<details>`, with a link to
   the file. No script (version 2's captions script is gone with the reason for

@@ -3,8 +3,9 @@
 // for phones. Each scene sits in a device frame on a soft brand background:
 // phone scenes in a plain phone (no maker's shapes or marks), staff scenes in a
 // browser window showing app.entrisa.com. Scenes crossfade; each English line
-// from scenes.ts is burned in as a lower-third card at its caption time, so the
-// video reads with the sound off and on any screen. The frames and cards are
+// from scenes.ts is burned in as a card at its caption time, so the video
+// reads with the sound off and on any screen. Blank and "Loading..." frames are
+// left out of the recordings (CLEAN), so every scene opens on its screen. The frames and cards are
 // drawn here in Chromium with the site's own font and colors; ffmpeg stacks
 // them. H.264 High, yuv420p, CRF 28, +faststart, no audio track.
 import { spawnSync } from 'node:child_process';
@@ -34,12 +35,15 @@ interface Layout {
   height: number;
   /** Where the recording shows, per viewport. */
   screen: Record<Viewport, Box>;
-  /** The caption card: its font size, widest line, and its edge per viewport. */
-  card: {
-    font: number;
-    maxWidth: number;
-    anchor: Record<Viewport, { top?: number; bottom?: number }>;
-  };
+  /** The caption card per viewport: font size, widest line, and where it sits. */
+  card: Record<Viewport, Card>;
+}
+interface Card {
+  font: number;
+  maxWidth: number;
+  /** Below the top or above the bottom; or, with `left`, beside the screen,
+   * centred top to bottom between `left` and the frame's right margin. */
+  at: { top: number } | { bottom: number } | { left: number };
 }
 
 // Phone recordings are 390x844, staff 1280x800. Safe margins of at least 5%.
@@ -48,31 +52,89 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1920,
     height: 1080,
     screen: {
-      phone: { x: Math.round((1920 - 323) / 2), y: 60, w: 323, h: 700 },
+      // The phone fills the height, so its screen reads on a phone held
+      // sideways (844px wide): the card goes beside it, clear of the controls.
+      phone: { x: 330, y: 64, w: 440, h: 952 },
       staff: { x: 384, y: 92, w: 1152, h: 720 },
     },
-    // Above where a player's own controls appear (paused, on tap, at the start).
-    card: { font: 48, maxWidth: 1560, anchor: { phone: { bottom: 130 }, staff: { bottom: 130 } } },
+    card: {
+      phone: { font: 76, maxWidth: 860, at: { left: 900 } },
+      // Above where a desktop player's own controls appear.
+      staff: { font: 62, maxWidth: 1560, at: { bottom: 120 } },
+    },
   },
   tall: {
     width: 1080,
     height: 1350,
     screen: {
       phone: { x: Math.round((1080 - 397) / 2), y: 262, w: 397, h: 860 },
-      staff: { x: 48, y: 330, w: 984, h: 615 },
+      // As wide as the frame allows, centred in the space under the card.
+      staff: { x: 24, y: 491, w: 1032, h: 645 },
     },
+    // At the top: on a phone the player's own controls cover the bottom
+    // quarter whenever it is paused or tapped. Every card at the same place,
+    // so the words never jump between scenes.
     card: {
-      font: 56,
-      maxWidth: 960,
-      // At the top: on a phone the player's own controls cover the bottom
-      // quarter whenever it is paused or tapped. Every card at the same place,
-      // so the words never jump between scenes.
-      anchor: { phone: { top: 40 }, staff: { top: 40 } },
+      phone: { font: 56, maxWidth: 960, at: { top: 40 } },
+      staff: { font: 56, maxWidth: 960, at: { top: 40 } },
     },
   },
 };
 
 const BEZEL: Record<Shape, number> = { wide: 16, tall: 18 };
+
+/**
+ * What each recording leaves out: the blank or "Loading..." frames before its
+ * first painted screen (`start`), and any later loading screen (`skip`, from and
+ * up to, in the recording's own seconds). Measured frame by frame from the
+ * recordings of 2026-12-11 (README: "After a new recording"). `seconds` is each
+ * recording's length then: a new recording stops the build until it is measured.
+ */
+type Clean = { seconds: number; start: number; skip?: [number, number][] };
+const CLEAN: Record<Cut, Record<string, Clean>> = {
+  full: {
+    setup: { seconds: 13.0, start: 0.48 },
+    'check-in': { seconds: 14.28, start: 0.08, skip: [[10.32, 10.36]] },
+    'on-site': { seconds: 10.36, start: 0.4 },
+    export: { seconds: 13.84, start: 0.4 },
+    booking: { seconds: 5.4, start: 0.32, skip: [[1.04, 1.28]] },
+    schedule: { seconds: 5.8, start: 0.36 },
+  },
+  core: {
+    setup: { seconds: 13.0, start: 0.44 },
+    'check-in': { seconds: 14.12, start: 0.08, skip: [[10.16, 10.2]] },
+    'on-site': { seconds: 10.88, start: 0.4 },
+    export: { seconds: 13.84, start: 0.4 },
+  },
+};
+
+function cleanOf(cut: Cut, id: string, file: string): Clean {
+  const clean = CLEAN[cut][id];
+  if (!clean) throw new Error(`No CLEAN entry for ${cut}/${id}: measure it (README).`);
+  const probe = spawnSync(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file],
+    { encoding: 'utf8' },
+  );
+  const seconds = Number(probe.stdout.trim());
+  if (Math.abs(seconds - clean.seconds) > 0.02)
+    throw new Error(
+      `${cut}/${id} is ${String(seconds)} s, not the ${String(clean.seconds)} s measured: a new recording. Measure its blank frames again (README).`,
+    );
+  return clean;
+}
+
+/** The filter that drops a recording's blank start and loading screens. */
+function cleanFilter(clean: Clean): string {
+  const drop = (clean.skip ?? [])
+    .map(([from, to]) => `between(t,${from.toFixed(3)},${(to - 0.001).toFixed(3)})`)
+    .join('+');
+  return (
+    `trim=start=${clean.start.toFixed(3)},` +
+    (drop ? `select='not(${drop})',` : '') +
+    'setpts=N/FRAME_RATE/TB'
+  );
+}
 const CHROME: Record<Shape, number> = { wide: 56, tall: 52 };
 
 const fontFace = () =>
@@ -149,16 +211,22 @@ async function stage(page: Page, shape: Shape, dir: string) {
 
 async function card(page: Page, shape: Shape, viewport: Viewport, text: string, file: string) {
   const l = LAYOUT[shape];
-  const a = l.card.anchor[viewport];
-  const edge = a.bottom !== undefined ? `bottom:${String(a.bottom)}px` : `top:${String(a.top)}px`;
+  const c = l.card[viewport];
+  const margin = Math.round(l.width * 0.05);
+  const edge =
+    'left' in c.at
+      ? `left:${String(c.at.left)}px;right:${String(margin)}px;top:0;bottom:0;align-items:center`
+      : 'top' in c.at
+        ? `left:0;right:0;top:${String(c.at.top)}px;padding:0 ${String(margin)}px`
+        : `left:0;right:0;bottom:${String(c.at.bottom)}px;padding:0 ${String(margin)}px`;
   const html = page0(
     l,
     `<div class="row"><p class="card">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p></div>`,
-    `.row{position:absolute;left:0;right:0;${edge};display:flex;justify-content:center;padding:0 ${String(Math.round(l.width * 0.05))}px}
-     .card{margin:0;max-width:${String(l.card.maxWidth)}px;background:${INK};color:#fff;border-radius:${String(Math.round(l.card.font * 0.42))}px;
-       padding:${String(Math.round(l.card.font * 0.42))}px ${String(Math.round(l.card.font * 0.7))}px;text-align:center;
-       font:600 ${String(l.card.font)}px/1.22 'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;letter-spacing:-.005em;
-       box-shadow:0 18px 40px -18px rgba(11,31,42,.55);border-left:${String(Math.round(l.card.font * 0.16))}px solid #5FCFBC;text-wrap:balance}`,
+    `.row{position:absolute;${edge};display:flex;justify-content:center}
+     .card{margin:0;max-width:${String(c.maxWidth)}px;background:${INK};color:#fff;border-radius:${String(Math.round(c.font * 0.42))}px;
+       padding:${String(Math.round(c.font * 0.42))}px ${String(Math.round(c.font * 0.7))}px;text-align:center;
+       font:600 ${String(c.font)}px/1.22 'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;letter-spacing:-.005em;
+       box-shadow:0 18px 40px -18px rgba(11,31,42,.55);border-left:${String(Math.round(c.font * 0.16))}px solid #5FCFBC;text-wrap:balance}`,
   );
   await page.setViewportSize({ width: l.width, height: l.height });
   await shot(page, html, file);
@@ -176,10 +244,6 @@ async function build(page: Page, cut: Cut, shape: Shape) {
   const dir = `${OUT}${cut}/${shape}/`;
   mkdirSync(dir, { recursive: true });
   const stageDir = `${OUT}stage-${shape}/`;
-  const timings = JSON.parse(readFileSync(`${OUT}${cut}/timings.json`, 'utf8')) as Record<
-    string,
-    number
-  >;
   const scenes = scenesOf(cut);
 
   // 1. Each scene: background, the recording, its frame. Every scene but the
@@ -189,12 +253,14 @@ async function build(page: Page, cut: Cut, shape: Shape) {
     const box = l.screen[scene.viewport];
     const length = scene.seconds + (i < scenes.length - 1 ? FADE : 0);
     const part = `${dir}${scene.id}.mp4`;
+    const clip = `${OUT}${cut}/${scene.id}.webm`;
+    const clean = cleanOf(cut, scene.id, clip);
     ffmpeg([
       ...['-loop', '1', '-i', `${stageDir}bg.png`],
-      ...['-ss', String(timings[scene.id] ?? 0), '-i', `${OUT}${cut}/${scene.id}.webm`],
+      ...['-i', clip],
       ...['-loop', '1', '-i', `${stageDir}frame-${scene.viewport}.png`],
       '-filter_complex',
-      `[1:v]scale=${String(box.w)}:${String(box.h)}:flags=lanczos,fps=30,tpad=stop_mode=clone:stop_duration=${String(length)},setsar=1[rec];` +
+      `[1:v]${cleanFilter(clean)},scale=${String(box.w)}:${String(box.h)}:flags=lanczos,fps=30,tpad=stop_mode=clone:stop_duration=${String(length)},setsar=1[rec];` +
         `[0:v][rec]overlay=${String(box.x)}:${String(box.y)}[a];[a][2:v]overlay=0:0,fps=30,format=yuv420p[v]`,
       ...['-map', '[v]', '-t', String(length), '-an'],
       ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', part],
@@ -236,10 +302,11 @@ async function build(page: Page, cut: Cut, shape: Shape) {
   });
   lines.forEach((cue, i) => {
     const input = parts.length + i;
-    const start = cue.start + 0.05;
+    const start = cue.start === 0 ? 0 : cue.start + 0.05;
     const end = cue.end - 0.05;
     graph.push(
-      `[${String(input)}:v]format=rgba,fade=t=in:st=${start.toFixed(3)}:d=${String(CARD_FADE)}:alpha=1,fade=t=out:st=${(end - CARD_FADE).toFixed(3)}:d=${String(CARD_FADE)}:alpha=1[c${String(i)}]`,
+      // The opening card is there from the first frame; the others fade in.
+      `[${String(input)}:v]format=rgba,${start > 0 ? `fade=t=in:st=${start.toFixed(3)}:d=${String(CARD_FADE)}:alpha=1,` : ''}fade=t=out:st=${(end - CARD_FADE).toFixed(3)}:d=${String(CARD_FADE)}:alpha=1[c${String(i)}]`,
       `${last}[c${String(i)}]overlay=0:0:enable='between(t,${start.toFixed(3)},${end.toFixed(3)})'[o${String(i)}]`,
     );
     last = `[o${String(i)}]`;
