@@ -58,15 +58,16 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1080,
     height: 1350,
     screen: {
-      phone: { x: Math.round((1080 - 407) / 2), y: 60, w: 407, h: 880 },
-      staff: { x: 48, y: 200, w: 984, h: 615 },
+      phone: { x: Math.round((1080 - 397) / 2), y: 262, w: 397, h: 860 },
+      staff: { x: 48, y: 330, w: 984, h: 615 },
     },
     card: {
       font: 56,
       maxWidth: 960,
-      // Every card at the same place, so the words never jump between scenes,
-      // and above where a player's own controls appear.
-      anchor: { phone: { bottom: 160 }, staff: { bottom: 160 } },
+      // At the top: on a phone the player's own controls cover the bottom
+      // quarter whenever it is paused or tapped. Every card at the same place,
+      // so the words never jump between scenes.
+      anchor: { phone: { top: 40 }, staff: { top: 40 } },
     },
   },
 };
