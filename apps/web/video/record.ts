@@ -1,15 +1,22 @@
-// Records each scene of "See how it works" (decision 0050) into
-// video/.out/<scene>.webm, then writes every caption track and the front
-// page's transcript from scenes.ts. assemble.sh turns the clips into the cuts.
-// Sample data only: a made-up site, signed up here, on the local test servers.
+// Records the scenes of one cut of "See how it works" (decision 0050), VIDEO_CUT
+// full or core, into video/.out/<cut>/<scene>.webm, then writes every caption
+// track and the front page's transcript from scenes.ts. record.sh runs it once
+// per cut; assemble.sh turns the clips into the cuts. Sample data only: a
+// made-up site, signed up here, on the local test servers.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, test } from '@playwright/test';
 import { signUpSite } from '../e2e/accounts.ts';
 import { generate } from './generate.ts';
-import { SCENES } from './scenes.ts';
+import { scenesOf } from './scenes.ts';
 
-const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
+const CUT = process.env.VIDEO_CUT === 'core' ? 'core' : 'full';
+const OUT = fileURLToPath(new URL(`./.out/${CUT}/`, import.meta.url));
+// The recording's clock (record.sh): the browser runs at the same faked time as
+// the database and the API, in the site's zone (America/Denver, the project's
+// timezoneId).
+const OFFSET_MS = Number(process.env.VIDEO_FAKETIME_OFFSET ?? 0) * 1000;
+const fakeNow = () => new Date(Date.now() + OFFSET_MS);
 
 const SIZE = {
   phone: { width: 390, height: 844 },
@@ -57,8 +64,12 @@ async function sampleLogo(
 
 test('record every scene', async ({ browser, baseURL }) => {
   mkdirSync(OUT, { recursive: true });
-  // Set-up, not recorded: a sample food site, its owner signed in, booking on.
+  const scenes = scenesOf(CUT);
+  const booking = scenes.some((s) => s.id === 'booking');
+  // Set-up, not recorded: a sample food site, its owner signed in, and, for the
+  // full cut, booking on.
   const setupContext = await browser.newContext({ baseURL: baseURL ?? '' });
+  await setupContext.clock.install({ time: fakeNow() });
   const setup = await setupContext.newPage();
   const site = await signUpSite(setup, 'video', 'food_plant', 'Sample Foods');
   const origin = new URL(setup.url()).origin;
@@ -66,24 +77,27 @@ test('record every scene', async ({ browser, baseURL }) => {
   // The file input is visually hidden behind its label, as for a visitor.
   await setup.getByLabel('Choose a logo').setInputFiles(await sampleLogo(browser, origin));
   await setup.getByRole('img', { name: /logo/i }).first().waitFor();
-  const settings = await setup.request.get('/api/staff/schedule/settings');
-  const current = (await settings.json()) as Record<string, unknown>;
-  const { bookingUrl, ...rest } = current;
-  await setup.request.put('/api/staff/schedule/settings', {
-    headers: { origin },
-    data: {
-      ...rest,
-      enabled: true,
-      minNoticeMinutes: 0,
-      hours: Array.from({ length: 7 }, () => ({ open: '00:00', close: '23:30' })),
-    },
-  });
-  const bookingPath = new URL(String(bookingUrl)).pathname;
+  let bookingPath = '';
+  if (booking) {
+    const settings = await setup.request.get('/api/staff/schedule/settings');
+    const current = (await settings.json()) as Record<string, unknown>;
+    const { bookingUrl, ...rest } = current;
+    await setup.request.put('/api/staff/schedule/settings', {
+      headers: { origin },
+      data: {
+        ...rest,
+        enabled: true,
+        minNoticeMinutes: 0,
+        hours: Array.from({ length: 7 }, () => ({ open: '06:00', close: '18:00' })),
+      },
+    });
+    bookingPath = new URL(String(bookingUrl)).pathname;
+  }
   const state = await setupContext.storageState();
   await setupContext.close();
 
   const timings: Record<string, number> = {};
-  for (const scene of SCENES) {
+  for (const scene of scenes) {
     const context = await browser.newContext({
       baseURL: origin,
       viewport: SIZE[scene.viewport],
@@ -93,6 +107,7 @@ test('record every scene', async ({ browser, baseURL }) => {
       ...(scene.viewport === 'staff' ? { storageState: state } : {}),
       recordVideo: { dir: OUT, size: SIZE[scene.viewport] },
     });
+    await context.clock.install({ time: fakeNow() });
     const page = await context.newPage();
     const started = Date.now();
     await page.goto('about:blank');

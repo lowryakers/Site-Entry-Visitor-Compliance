@@ -18,7 +18,7 @@
     "db:types": "pnpm --filter @app/api db:types",
     "build": "pnpm -r build",
     "e2e": "pnpm --filter @app/web e2e",
-    "video:record": "pnpm --filter @app/web exec playwright test -c video/playwright.config.ts && bash apps/web/video/assemble.sh",
+    "video:record": "bash apps/web/video/record.sh",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm --filter @app/web check:bundle && pnpm e2e"
   },
   "devDependencies": {

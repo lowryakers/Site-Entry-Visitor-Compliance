@@ -29,7 +29,7 @@ export interface Scene {
 }
 
 /** The current recording; bump it on every re-record (file names carry -vN). */
-export const VERSION = 1;
+export const VERSION = 2;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -179,7 +179,7 @@ export const SCENES: readonly Scene[] = [
       await pause(page, 1000);
       await page.getByRole('region', { name: 'Today' }).getByRole('button').first().click();
       await page.getByLabel('Name').fill('Kim Ortega');
-      await page.getByLabel('Company').fill('Wasatch Freight');
+      await page.getByLabel('Company').fill('Sample Freight Co.');
       await page.getByLabel('Email').fill('kim@example.com');
       await pause(page, 600);
       await page.getByRole('button', { name: 'Book' }).click();
