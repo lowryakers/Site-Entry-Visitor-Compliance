@@ -38,31 +38,65 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
   page.on('requestfailed', onFail);
   page.on('console', onConsole);
   try {
+    // Everything inside the page, with no extra round trips between steps: every
+    // input event, every value written to an input (React's writes included),
+    // and any input added to or taken off the page.
+    await page.addInitScript(() => {
+      const log: string[] = [];
+      (window as unknown as { __repro: string[] }).__repro = log;
+      const now = () => String(Math.round(performance.now()));
+      const name = (el: HTMLInputElement) =>
+        el.labels?.[0]?.textContent.trim().slice(0, 20) ?? el.type;
+      const proto = HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc?.set && desc.get) {
+        const { get, set } = desc;
+        Object.defineProperty(proto, 'value', {
+          configurable: true,
+          enumerable: desc.enumerable ?? false,
+          get(this: HTMLInputElement) {
+            return get.call(this) as string;
+          },
+          set(this: HTMLInputElement, v: string) {
+            const before = get.call(this) as string;
+            if (before !== v && this.type !== 'radio' && this.type !== 'checkbox') {
+              const stack = (new Error().stack ?? '').split('\n').slice(2, 6).join(' | ');
+              log.push(
+                `${now()} set ${name(this)}: ${JSON.stringify(before)} -> ${JSON.stringify(v)} @ ${stack.slice(0, 400)}`,
+              );
+            }
+            set.call(this, v);
+          },
+        });
+      }
+      document.addEventListener(
+        'input',
+        (e) => {
+          const el = e.target as HTMLInputElement;
+          log.push(`${now()} input ${name(el)}=${JSON.stringify(el.value)}`);
+        },
+        true,
+      );
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.removedNodes)
+            if (n instanceof Element && (n.matches('input') || n.querySelector('input')))
+              log.push(`${now()} removed ${n.tagName} with inputs`);
+          for (const n of r.addedNodes)
+            if (n instanceof Element && (n.matches('input') || n.querySelector('input')))
+              log.push(`${now()} added ${n.tagName} with inputs`);
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto('/signup');
     events.push(`${at()} loaded`);
-    const company = page.getByLabel(m['signup.company']);
-    const note = async (step: string) => {
-      const v = await company.inputValue().catch(() => '?');
-      const same = await company
-        .evaluate((e) => (e as HTMLElement).dataset.repro === '1')
-        .catch(() => false);
-      events.push(`${at()} ${step}: company=${JSON.stringify(v)} sameInput=${String(same)}`);
-    };
-    await company.fill(`Site ${label}`);
-    await company.evaluate((e) => {
-      (e as HTMLElement).dataset.repro = '1';
-    });
-    await note('company filled');
+    await page.getByLabel(m['signup.company']).fill(`Site ${label}`);
     await page.getByLabel(m['signup.location']).fill('Plant 1');
-    await note('location filled');
     await page.getByRole('radio', { name: pack.name.en }).check();
-    await note('pack chosen');
     const lean = page.getByRole('radio', { name: m['signup.setup.full'] });
     if (await lean.isVisible()) await lean.check();
-    await note('setup chosen');
     await page.getByLabel(m['signup.name']).fill('Sam Lee');
     await page.getByLabel(m['signup.email']).fill(email);
-    await note('email filled');
     events.push(`${at()} submitting`);
     await page.getByRole('button', { name: m['signup.submit'] }).click();
     events.push(`${at()} clicked`);
@@ -74,8 +108,15 @@ export async function signUpSite(page: Page, label: string, packId = 'starter'):
         .innerText()
         .catch(() => '?')
     ).replace(/\s+/g, ' ');
+    const inPage = await page
+      .evaluate(() => (window as unknown as { __repro?: string[] }).__repro ?? [])
+      .catch(() => ['(no log)']);
+    const company = await page
+      .getByLabel(m['signup.company'])
+      .inputValue()
+      .catch(() => '?');
     console.log(
-      `REPRO ${JSON.stringify({ label, email, url: page.url(), events, text: text.slice(0, 1200) })}`,
+      `REPRO ${JSON.stringify({ label, email, url: page.url(), company, events, inPage, text: text.slice(0, 600) })}`,
     );
     throw error;
   } finally {

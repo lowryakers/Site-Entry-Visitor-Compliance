@@ -40,6 +40,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @app/web exec playwright install --with-deps chromium webkit
+      - name: Late packs and config, 30x on iPhone
+        continue-on-error: true
+        working-directory: apps/web
+        run: pnpm exec playwright test e2e/zz-late-config.spec.ts --project=phone-iphone --repeat-each=30 --reporter=list 2>&1 | tail -6
+        env:
+          CI: 'true'
       - name: Full browser suite (run ${{ matrix.run }})
         continue-on-error: true
         run: pnpm e2e 2>&1 | tee e2e.log
