@@ -2,6 +2,7 @@
 // give their details, answer the site's questions, read and sign each
 // agreement, and get a pass. One step per screen, in their language.
 import type {
+  DocumentKind,
   BookingPrefill,
   CoveredAgreement,
   EntryAgreement,
@@ -248,6 +249,10 @@ function SignInFlow({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
+  // Kinds the site would not take today (its daily upload limit, decision 0048).
+  const [capKinds, setCapKinds] = useState<DocumentKind[]>([]);
+  // False where the site blocks missing documents: the visitor sees staff.
+  const [capCanContinue, setCapCanContinue] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Agreements this phone already signed and need not show again (decision
@@ -350,6 +355,7 @@ function SignInFlow({
     vt: EntryVisitorType,
     signed: Record<string, Signature>,
     given: Record<string, GivenDocument> = documents,
+    refused: DocumentKind[] = [],
   ) {
     setSubmitting(true);
     setNotice(null);
@@ -385,6 +391,8 @@ function SignInFlow({
           const d = given[kind];
           return d ? [d] : [];
         }),
+        // Ones the site would not store today, which the visitor went on without.
+        ...(refused.length ? { uploadsRefused: refused } : {}),
         // Only the token: what it covers, the site works out itself.
         ...(returningToken ? { returningToken } : {}),
         // The booking: the link's token, else a typed code; the site may also match the company.
@@ -427,6 +435,18 @@ function SignInFlow({
         setSignatures({});
         setStep({ name: 'agreement', index: 0 });
         setNotice(t('agreement.changed'));
+      } else if (e instanceof ApiError && e.code === 'too_many_uploads') {
+        // The site is at its daily limit: back to the first new file, to go on without it.
+        const kinds = vt.documents.filter((k) => {
+          const d = given[k];
+          return d !== null && d !== undefined && 'data' in d;
+        });
+        const first = vt.documents.findIndex((k) => kinds.includes(k));
+        if (first >= 0) {
+          setCapKinds(kinds);
+          setCapCanContinue(e.canContinue !== false);
+          setStep({ name: 'document', index: first });
+        } else setNotice(t('signIn.tooManyUploads'));
       } else {
         setNotice(
           t(
@@ -554,12 +574,24 @@ function SignInFlow({
         remember={!config.site.kiosk}
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
+        capReached={capKinds.includes(kind)}
+        canContinue={capCanContinue}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
         }}
         onNext={(given) => {
           const next = { ...documents, [kind]: given };
           setDocuments(next);
+          if (capKinds.includes(kind)) {
+            // Going on without a file the site would not take: the next such
+            // file, else straight back to signing in, signatures kept.
+            const after = type.documents.findIndex(
+              (k, i) => i > step.index && capKinds.includes(k),
+            );
+            if (after >= 0) setStep({ name: 'document', index: after });
+            else void submit(type, signatures, next, capKinds);
+            return;
+          }
           if (step.index + 1 < type.documents.length)
             setStep({ name: 'document', index: step.index + 1 });
           else void toAgreements(type, next);

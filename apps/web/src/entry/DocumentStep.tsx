@@ -31,6 +31,8 @@ export function DocumentStep({
   remember,
   policy,
   initial,
+  capReached = false,
+  canContinue = true,
   onBack,
   onNext,
 }: {
@@ -43,6 +45,13 @@ export function DocumentStep({
   remember: boolean;
   policy: ExpiredDocuments;
   initial: GivenDocument;
+  /**
+   * The site would not take this file today (its daily upload limit): the
+   * visitor goes on without it, and staff are told (decision 0048).
+   */
+  capReached?: boolean;
+  /** False where the site blocks missing documents: the visitor sees staff instead. */
+  canContinue?: boolean;
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -123,6 +132,38 @@ export function DocumentStep({
     }
     onNext({ kind, expiresOn, data: file.data });
   };
+
+  if (capReached)
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        title={t(`document.${kind}.title`)}
+        footer={
+          <>
+            {canContinue && (
+              <Button
+                onClick={() => {
+                  onNext(null);
+                }}
+              >
+                {t('document.continueWithout')}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="warning">
+          <p className="text-lg">
+            {t(canContinue ? 'document.capReached' : 'document.capSeeStaff')}
+          </p>
+        </Notice>
+      </Screen>
+    );
 
   return (
     <Screen

@@ -28,6 +28,11 @@ export const VisitDocument = z.object({
   atSignIn: z.enum(['current', 'expired', 'missing']),
   /** The expiry of the file given at sign-in, if one was. */
   atSignInExpiresOn: z.iso.date().nullable(),
+  /**
+   * The visitor had one but the site would not store it that day (its daily
+   * upload limit): staff check it in person or add it later (decision 0048).
+   */
+  notStored: z.boolean(),
 });
 export type VisitDocument = z.infer<typeof VisitDocument>;
 
