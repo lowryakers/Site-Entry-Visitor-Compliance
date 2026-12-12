@@ -296,7 +296,9 @@ describe('the demo site', () => {
     expect(linksIn(home, HERO), 'hero').toBe(1);
     expect(linksIn(home, HOW_CTA), 'how-cta').toBe(1);
     expect(home).toContain('<a class="btn ghost" href="/try">Try a check-in</a>');
-    expect(home).toContain('<a class="demo" href="/try">Try the demo</a>');
+    expect(home).toContain(
+      '<a class="demo" href="/try"><span class="demo-long">Try the demo</span><span class="demo-short">Demo</span></a>',
+    );
     expect(home).toContain('<a href="/try">Live demo</a>');
     // The primary button is still the trial, first in the hero.
     const hero = home.match(HERO)?.[0] ?? '';

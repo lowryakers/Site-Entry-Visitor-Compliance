@@ -98,12 +98,6 @@ header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:
 nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 nav.top a:hover{background:rgba(11,31,42,.06)}
-/* The demo's way in (decision 0049), only while the demo is on. On phones it
-   sits beside Start free trial. Up to 600px the logo becomes the Entrisa mark
-   to make room, so every link stays and the header never wraps. */
-header.top a.demo-m,header.top .brand .mark{display:none}
-header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
-header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
 nav.top a:active{background:rgba(11,31,42,.12)}
 .cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
 .cta:hover{background:var(--teal-700)}
@@ -121,7 +115,6 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
-.footsupport{display:flex;flex-wrap:wrap;gap:0 24px}
 .footsupport a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
 .footsupport a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
@@ -151,8 +144,6 @@ details.menu,header.top a.cta-m{display:none}
   header.top nav.top{display:none}
   header.top .wrap{flex-wrap:nowrap}
   header.top a.cta-m{display:inline-flex;margin-left:auto;white-space:nowrap;flex:none;padding:0 14px;font-size:14.5px}
-  header.top a.demo-m{display:inline-flex;margin-left:auto}
-  header.top a.demo-m + a.cta-m{margin-left:4px}
   details.menu{display:block;margin-left:6px}
   .menu-btn{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .menu-btn::-webkit-details-marker{display:none}
@@ -171,11 +162,35 @@ details.menu,header.top a.cta-m{display:none}
   html:has(details.menu[open]){scroll-padding-top:244px}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+`;
+
+/** The header's demo rules (decision 0049), sent only while the demo is on, so
+ * with it off every page is exactly as before. */
+const DEMO_HEADER_STYLE = `
+/* The demo's way in (decision 0049), only while the demo is on. On phones it
+   sits beside Start free trial. Up to 760px it reads "Demo", and up to
+   600px the logo becomes the Entrisa mark, so every link stays and the header never wraps,
+   with room to spare in wider fonts. */
+header.top a.demo-m,header.top .brand .mark{display:none}
+header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
+header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
+@media (max-width:480px){
+  header.top a.demo-m{display:inline-flex;margin-left:auto}
+  header.top a.demo-m + a.cta-m{margin-left:4px}
+}
+header.top .demo-short{display:none}
 @media (max-width:600px){
   header.top.has-demo .brand img:not(.mark){display:none}
   header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
 }
-@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+/* Short where the header is tight, with room to spare in wider fonts too
+   (measured in DejaVu Sans, a common fallback). */
+@media (max-width:760px){
+  header.top .demo-long{display:none}
+  header.top .demo-short{display:inline}
+}
+.footsupport{display:flex;flex-wrap:wrap;gap:0 24px}
 `;
 
 /** One public page: the shared head, header and footer around a body. The
@@ -238,7 +253,7 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
 <meta name="twitter:card" content="summary_large_image">
 ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
@@ -248,7 +263,7 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
       <a class="pricing" href="/#pricing">Pricing</a>
       ${
         demo
-          ? `<a class="demo" href="/try">${tryEn('headerLink')}</a>
+          ? `<a class="demo" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
       `
           : ''
       }<a href="${app}/login">Sign in</a>
@@ -256,7 +271,7 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
     </nav>
     ${
       demo
-        ? `<a class="demo-m" href="/try">${tryEn('headerLink')}</a>
+        ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
     `
         : ''
     }<a class="cta cta-m" href="${app}/signup">Start free trial</a>

@@ -22,6 +22,8 @@ export const TRY_TEXT = {
   // The other ways in (decision 0049): the header, the hero and "how it works"
   // buttons, and the footer, all to /try, all only while the demo is on.
   headerLink: { en: 'Try the demo', es: 'Pruebe la demostración' },
+  // The same link where the header is tight (600px and under).
+  headerLinkShort: { en: 'Demo', es: 'Demostración' },
   button2: { en: 'Try a check-in', es: 'Probar un registro' },
   footerLink: { en: 'Live demo', es: 'Demostración en vivo' },
 } as const;
