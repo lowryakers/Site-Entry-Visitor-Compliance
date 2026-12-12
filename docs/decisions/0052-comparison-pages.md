@@ -23,8 +23,8 @@ in the page registry (0054) with group `compare`, linked from the footer.
   verified in US dollars, is `null`. The page then says "See their pricing
   page" and shows no figure for it. SwipedOn/Sign In App is null today: its
   page showed pounds to our checker, and we don't convert currencies. Greetly
-  Pro is null too: only the monthly price was given, and the page doesn't work
-  out figures nobody checked.
+  Pro's yearly figure is 12 times its published monthly price (Lowry's call,
+  12/12/2026); a test checks every yearly figure against its monthly price.
 - **Every price is dated and linked.** The table's caption and each source line
   say "as published on {date}", with a link to the vendor's pricing page
   (`rel="nofollow"`).

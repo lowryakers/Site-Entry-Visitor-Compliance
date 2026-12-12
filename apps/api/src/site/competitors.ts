@@ -242,7 +242,7 @@ export const COMPETITORS: readonly Competitor[] = [
           // es: needs a native read
           es: '$159 al mes, con facturación anual',
         },
-        perYearForOneSite: null,
+        perYearForOneSite: 1908,
       },
     ],
     freePlan: {
