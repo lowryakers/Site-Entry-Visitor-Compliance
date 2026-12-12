@@ -260,6 +260,21 @@ describe('the legal documents', () => {
     expect(html).not.toContain('optionally email and phone number');
   });
 
+  it('says what appointment scheduling holds, and the demo (Privacy Policy 2026-12-6)', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain('Version 2026-12-6.');
+    expect(html).toContain(
+      'appointment scheduling: the name, company and email address of the person who books',
+    );
+    expect(html).toContain(
+      'scheduling deliveries, pickups and visits, and matching an appointment to the visitor when they arrive,',
+    );
+    expect(html).toContain('is deleted 90 days after its scheduled time');
+    expect(html).toContain('reminders, appointment confirmations)');
+    expect(html).toContain('Our live demo.');
+    expect(html).toContain('Demo check-ins');
+  });
+
   it('names every subprocessor in the privacy policy', async () => {
     const res = await get('/privacy');
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare'])
