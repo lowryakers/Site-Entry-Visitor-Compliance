@@ -26,6 +26,8 @@ import { siteRoutes } from './routes/site.ts';
 import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
+import { clientAddress } from './http/client-address.ts';
+import { ensureDemoSite } from './domain/demo.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -85,6 +87,8 @@ export interface ServerDeps {
   documentsMaxPerDay?: number;
   /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
   schedulingEnabled?: boolean;
+  /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
+  demoEnabled?: boolean;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -92,10 +96,13 @@ export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
-    entry: entryAuthenticator(deps.db, Boolean(deps.billing)),
+    entry: entryAuthenticator(deps.db, Boolean(deps.billing), deps.demoEnabled === true),
     user: userAuthenticator(deps.db),
   };
-  const offeredPacks = offeredAtSignUp(loadPacks(deps.packsDir), deps.allowDraftPacks === true);
+  const allPacks = loadPacks(deps.packsDir);
+  const offeredPacks = offeredAtSignUp(allPacks, deps.allowDraftPacks === true);
+  // The demo site exists before the first request reaches it (decision 0049).
+  if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     logger: {
@@ -145,10 +152,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     // Public Networking, specs and limits: the headers the edge adds). Unlike
     // X-Forwarded-For, which the caller can start themselves, so it never keys
     // a limit. Without a trusted proxy, or without the header, the socket's.
-    keyGenerator: (request) => {
-      const real = deps.trustProxy ? request.headers['x-real-ip'] : undefined;
-      return typeof real === 'string' && real.trim() ? real.trim() : request.ip;
-    },
+    keyGenerator: (request) => clientAddress(request, deps.trustProxy === true),
   });
 
   await app.register(healthRoutes(deps.db));
@@ -157,6 +161,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     entryRoutes(deps.db, deps.onEmailQueued, {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       schedulingEnabled,
+      trustProxy: deps.trustProxy === true,
     }),
   );
   await app.register(
@@ -205,7 +210,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
     }),
   );
-  await app.register(siteRoutes(publicUrl));
+  await app.register(siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, { schedulingEnabled });
 
   await app.ready();

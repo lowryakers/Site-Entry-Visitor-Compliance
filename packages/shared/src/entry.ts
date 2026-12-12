@@ -89,6 +89,8 @@ export const EntryConfig = z.object({
     hosts: z.array(z.object({ id: z.uuid(), name: z.string() })),
     /** The site takes bookings (decision 0047): a visitor may give a booking code. */
     bookings: z.boolean(),
+    /** The made-up demo site (decision 0049): a banner, made-up details, no uploads. */
+    demo: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });

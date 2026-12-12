@@ -16,6 +16,7 @@ export const ErrorCode = z.enum([
   'rate_limited',
   // A site's visitors uploaded the day's most documents (the Dec 11 audit).
   'too_many_uploads',
+  'demo_busy',
   // A booking's time was taken by someone else first (decision 0047).
   'slot_taken',
   // The payment provider refused or failed; the details stay in the server's log.

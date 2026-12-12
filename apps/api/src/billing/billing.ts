@@ -53,6 +53,9 @@ export async function startCheckout(
   provider: BillingProvider,
   input: { orgId: string; userId: string; plan: Plan; language: Language; publicUrl: string },
 ): Promise<string> {
+  // The demo site (decision 0049) has no staff, and is never billed.
+  const org = await tx.selectFrom('organizations').select('is_demo').executeTakeFirst();
+  if (org?.is_demo) throw badRequest('The demo site is not billed.');
   const sub = await tx.selectFrom('subscriptions').select('status').executeTakeFirst();
   if (sub && isLive(sub.status as SubscriptionStatus)) {
     throw badRequest('This site already has a subscription. Use “Manage billing” to change it.');

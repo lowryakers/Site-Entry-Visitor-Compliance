@@ -18,6 +18,9 @@ import { withTenant } from '../db/tenant.ts';
 import { documentOnFile } from '../domain/documents.ts';
 import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
+import { clientAddress } from '../http/client-address.ts';
+import { badRequest } from '../http/http-error.ts';
+import { demoCaps } from '../domain/demo-caps.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
 const DocumentParams = EntryParams.extend({
@@ -35,9 +38,15 @@ export const entryRoutes =
   (
     db: Database,
     emailQueued: () => void = () => undefined,
-    options: { documentsMaxPerDay?: number | null; schedulingEnabled?: boolean } = {},
+    options: {
+      documentsMaxPerDay?: number | null;
+      schedulingEnabled?: boolean;
+      trustProxy?: boolean;
+    } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
+    // The demo site's caps (decision 0049); only demo check-ins count.
+    const caps = demoCaps(db);
     app.get(
       '/api/entry/:entryToken',
       {
@@ -61,6 +70,11 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
+        if (entry.demo) {
+          // A demo takes no documents, even posted directly: none is stored.
+          if (request.body.documents.length) throw badRequest('The demo takes no documents.');
+          await caps.take(clientAddress(request, options.trustProxy === true));
+        }
         const result = await withTenant(db, entry.orgId, (tx) =>
           signIn(tx, entry, request.body, {
             documentsMaxPerDay: options.documentsMaxPerDay ?? null,

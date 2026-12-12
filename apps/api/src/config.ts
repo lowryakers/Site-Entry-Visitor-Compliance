@@ -58,6 +58,12 @@ export const ServerConfig = z
     LEADS_ENABLED: flag,
     /** Appointment scheduling (decision 0047). Off: every booking route and screen is a 404. */
     SCHEDULING_ENABLED: flag,
+    /**
+     * The live "try a check-in" demo (decision 0049): a made-up site anyone can
+     * sign in at. Off: /try is the ordinary 404, the home page shows no demo,
+     * and the demo's entry token answers 404.
+     */
+    DEMO_ENABLED: flag,
     /** Show the optional mobile number and consent box at sign-up. */
     LEADS_PHONE_CAPTURE: flag,
     /** A lead's personal data is deleted this many days after sign-up. */

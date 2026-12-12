@@ -182,6 +182,7 @@ export async function loadEntryConfig(
       expiredDocuments: await expiredDocumentsPolicy(tx),
       hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),
       bookings: schedulingEnabled && (await siteTakesBookings(tx, entry.locationId)),
+      demo: entry.demo,
     },
     visitorTypes,
   };
@@ -464,7 +465,10 @@ export async function signIn(
   if (signedIds.size !== toRecord.length) throw badRequest('Each agreement is signed once');
   // A returning visitor's earlier signatures, on this phone only (decision
   // 0035). Worked out here from the token; a phone never says what is covered.
-  const presented = await vouchingToken(tx, entry, request.returningToken, request.person.email);
+  // The demo never vouches (decision 0049): no reuse forms at a made-up site.
+  const presented = entry.demo
+    ? null
+    : await vouchingToken(tx, entry, request.returningToken, request.person.email);
   const covers = presented
     ? await coverFor(
         tx,

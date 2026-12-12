@@ -53,6 +53,10 @@ What happens on each deploy:
      pack at sign-up, drafts included. Dev/staging only: add it on a staging
      service if you want drafts there. Production offerings = reviewed packs +
      packs with signUp 'offer' (decision 0033). Never set it in production.
+   - `DEMO_ENABLED` (not in the block above; off by default) turns on the
+     live "try a check-in" demo at a made-up site and the front page's band
+     for it (decision 0049). Do not set `DEMO_ENABLED=true` until Privacy
+     Policy 2026-12-6 is published and live.
 
    Railway provides `PORT` itself; do not set it.
 

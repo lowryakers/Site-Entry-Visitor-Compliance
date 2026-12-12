@@ -13,7 +13,8 @@ import { pageSecurityHeaders } from '../api/src/http/security-headers.ts';
 const target = process.env.API_ORIGIN ?? 'http://localhost:3000';
 const api = {
   '/api': target,
-  '^/(terms|privacy|dpa|support|quickstart|security|health|sitemap\\.xml|robots\\.txt)?$': target,
+  '^/(terms|privacy|dpa|support|quickstart|security|health|try|sitemap\\.xml|robots\\.txt)?$':
+    target,
 };
 
 export default defineConfig({

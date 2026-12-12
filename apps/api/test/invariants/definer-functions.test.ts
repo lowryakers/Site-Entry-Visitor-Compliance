@@ -15,10 +15,15 @@ const REVIEWED = [
   'app.close_stale_visits()',
   'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',
+  // The live demo (decision 0049): its one site, its daily count, its marking, its wipe.
+  'app.demo_organization()',
+  'app.demo_visits_today()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
   // Lead follow-up (decision 0023): per site, only getting-started milestones.
   'app.growth_lead_signals(p_orgs uuid[])',
+  'app.is_demo_organization(p_org uuid)',
+  'app.mark_demo_organization(p_org uuid)',
   'app.purge_expired_records()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
@@ -27,6 +32,7 @@ const REVIEWED = [
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
+  'app.wipe_demo_data()',
 ];
 
 let db: Database;

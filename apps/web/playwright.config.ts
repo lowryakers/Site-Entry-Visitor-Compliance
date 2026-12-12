@@ -48,6 +48,9 @@ export default defineConfig({
         // Scheduling ships off (decision 0047); the suites turn the global switch on, and each
         // site still starts with booking off.
         SCHEDULING_ENABLED: 'true',
+        // The live demo (decision 0049) is off in production until its privacy line is
+        // published; the suites turn it on to test it.
+        DEMO_ENABLED: 'true',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

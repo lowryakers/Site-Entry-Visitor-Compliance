@@ -105,6 +105,25 @@ export interface CoveredNote {
 }
 const coveredKey = (passToken: string) => `covered:${passToken}`;
 const bookedKey = (passToken: string) => `booked:${passToken}`;
+const demoKey = (passToken: string) => `demo:${passToken}`;
+
+/** A pass from the live demo (decision 0049): its page ends with the trial. */
+export const demoPass = {
+  get: (passToken: string): boolean => {
+    try {
+      return sessionStorage.getItem(demoKey(passToken)) === '1';
+    } catch {
+      return false;
+    }
+  },
+  set: (passToken: string) => {
+    try {
+      sessionStorage.setItem(demoKey(passToken), '1');
+    } catch {
+      // Storage off: the pass simply has no ending.
+    }
+  },
+};
 
 /** The booking a visit was attached to (decision 0047), shown on its pass. */
 export interface BookedNote {

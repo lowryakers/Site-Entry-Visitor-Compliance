@@ -30,6 +30,7 @@ import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
 import {
   bookedNote,
+  demoPass,
   coveredNotes,
   passStore,
   rememberedDocument,
@@ -38,6 +39,7 @@ import {
   type CoveredNote,
 } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
+import { DemoBanner, useNoIndex } from './Demo.tsx';
 
 interface Person {
   firstName: string;
@@ -79,6 +81,8 @@ const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: fal
 export function EntryPage({ entryToken }: { entryToken: string }) {
   const { t } = useI18n();
   const [config, setConfig] = useState<EntryConfig | null>(null);
+  // The demo's pages are never indexed (decision 0049).
+  useNoIndex(config?.site.demo === true);
   const [loadError, setLoadError] = useState<'not_found' | 'inactive' | 'failed' | null>(null);
   const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
   const [attempt, setAttempt] = useState(0);
@@ -147,6 +151,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   if (existingPass && !config.site.kiosk) {
     return (
       <SiteBrandProvider brand={brand}>
+        {config.site.demo && <DemoBanner />}
         <AlreadySignedIn
           config={config}
           entryToken={entryToken}
@@ -163,6 +168,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   }
   return (
     <SiteBrandProvider brand={brand}>
+      {config.site.demo && <DemoBanner />}
       <SignInFlow
         key={round}
         config={config}
@@ -242,10 +248,16 @@ function SignInFlow({
   const [step, setStep] = useState<Step>(onlyType ? { name: 'about' } : { name: 'type' });
   // A returning visitor on their own phone starts with their details filled in.
   // Never on a shared kiosk tablet.
+  // The demo (decision 0049) never uses or keeps a real visitor's details: it
+  // starts with made-up ones instead.
   const [remembered, setRemembered] = useState(() =>
-    config.site.kiosk ? null : rememberedPerson.get(),
+    config.site.kiosk || config.site.demo ? null : rememberedPerson.get(),
   );
-  const [person, setPerson] = useState<Person>(() => ({ ...EMPTY_PERSON, ...remembered }));
+  const [person, setPerson] = useState<Person>(() =>
+    config.site.demo
+      ? { ...EMPTY_PERSON, firstName: 'Sam', lastName: 'Rivera', phone: '(555) 010-0123' }
+      : { ...EMPTY_PERSON, ...remembered },
+  );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
@@ -416,9 +428,12 @@ function SignInFlow({
         });
         return;
       }
-      rememberedPerson.set(person);
-      for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
-      if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
+      if (config.site.demo) demoPass.set(result.passToken);
+      else {
+        rememberedPerson.set(person);
+        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+        if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
+      }
       // The pass says what was already signed, as the site recorded it.
       coveredNotes.set(result.passToken, coveredNotesFor(vt, result.covered, language));
       bookedNote.set(result.passToken, result.booking);
@@ -450,11 +465,13 @@ function SignInFlow({
       } else {
         setNotice(
           t(
-            e instanceof ApiError && e.code === 'rate_limited'
-              ? 'signIn.rateLimited'
-              : e instanceof ApiError && e.code === 'too_many_uploads'
-                ? 'signIn.tooManyUploads'
-                : 'signIn.failed',
+            e instanceof ApiError && e.code === 'demo_busy'
+              ? 'demo.busy'
+              : e instanceof ApiError && e.code === 'rate_limited'
+                ? 'signIn.rateLimited'
+                : e instanceof ApiError && e.code === 'too_many_uploads'
+                  ? 'signIn.tooManyUploads'
+                  : 'signIn.failed',
           ),
         );
       }
@@ -476,14 +493,20 @@ function SignInFlow({
         footer={
           // A mistaken tap is easy on a phone: back to the details, answers kept.
           // The site's rule still applies when they continue.
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setStep({ name: 'about' });
-            }}
-          >
-            {t('blocked.back')}
-          </Button>
+          <>
+            {config.site.demo && (
+              // On the demo a visitor should see both outcomes: start again.
+              <Button onClick={onReset}>{t('demo.tryAgain')}</Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStep({ name: 'about' });
+              }}
+            >
+              {t('blocked.back')}
+            </Button>
+          </>
         }
       >
         <Notice tone="warning">
@@ -576,6 +599,7 @@ function SignInFlow({
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}
         canContinue={capCanContinue}
+        demo={config.site.demo}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
         }}

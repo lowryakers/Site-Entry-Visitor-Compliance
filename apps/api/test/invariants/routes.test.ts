@@ -25,6 +25,8 @@ const UNAUTHENTICATED_ROUTES = {
     // Help and the guides (decision 0039).
     'GET /support',
     'GET /quickstart',
+    // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
+    'GET /try',
     'GET /security',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',

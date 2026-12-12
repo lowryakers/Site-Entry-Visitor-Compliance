@@ -104,15 +104,29 @@ export function startJobs(
     }
     log.info({ visitsPurged, sitesDeleted }, 'retention applied');
   };
+  // The demo site's visits (decision 0049): hourly, deleting what was made
+  // before the most recent 03:00 in Denver, so "erased every night" holds
+  // through restarts. Nothing to do where there is no demo.
+  const wipeDemo = async () => {
+    try {
+      const wiped = await sql<{ n: number }>`SELECT app.wipe_demo_data() AS n`.execute(db);
+      const n = wiped.rows[0]?.n ?? 0;
+      if (n) log.info({ visitsWiped: n }, 'demo wiped');
+    } catch (err) {
+      log.error({ err, fn: 'app.wipe_demo_data' }, 'demo: app.wipe_demo_data() failed');
+    }
+  };
   const timers = [
     setInterval(() => void sendEmail(), 15_000),
     setInterval(() => void closeStale(), 5 * 60_000),
     setInterval(() => void remindDocuments(), 60 * 60_000),
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
+    setInterval(() => void wipeDemo(), 60 * 60_000),
   ];
   void closeStale();
   void remindDocuments();
   void applyRetention();
+  void wipeDemo();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads
     ? startLeadJobs({ ...options.leads, db, log })

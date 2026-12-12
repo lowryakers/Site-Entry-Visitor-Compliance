@@ -33,6 +33,7 @@ export function DocumentStep({
   initial,
   capReached = false,
   canContinue = true,
+  demo = false,
   onBack,
   onNext,
 }: {
@@ -52,6 +53,8 @@ export function DocumentStep({
   capReached?: boolean;
   /** False where the site blocks missing documents: the visitor sees staff instead. */
   canContinue?: boolean;
+  /** The live demo (decision 0049): no upload, a word about what happens here. */
+  demo?: boolean;
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -132,6 +135,34 @@ export function DocumentStep({
     }
     onNext({ kind, expiresOn, data: file.data });
   };
+
+  if (demo)
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        title={t(`document.${kind}.title`)}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                onNext(null);
+              }}
+            >
+              {t('common.continue')}
+            </Button>
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="info">
+          <p className="text-lg">{t('demo.documentStep')}</p>
+        </Notice>
+      </Screen>
+    );
 
   if (capReached)
     return (
