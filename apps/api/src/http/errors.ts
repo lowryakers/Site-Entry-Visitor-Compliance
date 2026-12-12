@@ -65,6 +65,17 @@ export function registerErrorHandling(app: FastifyInstance): void {
       };
       return reply.code(429).send(body);
     }
+    // A byte range past the end of a file: the static file server's own
+    // answer, and the caller's mistake. 416 with the file's length, as HTTP
+    // says, never a server error.
+    if (error.statusCode === 416) {
+      const range = (error as { headers?: Record<string, string> }).headers?.['Content-Range'];
+      if (range) void reply.header('content-range', range);
+      const body: ErrorResponse = {
+        error: { code: 'invalid_request', message: 'Range not satisfiable' },
+      };
+      return reply.code(416).send(body);
+    }
     if (error.statusCode === 401) {
       const body: ErrorResponse = { error: { code: 'unauthorized', message: 'Sign in required' } };
       return reply.code(401).send(body);

@@ -32,6 +32,9 @@ export interface Scene {
 
 /** The current recording; bump it on every re-record (file names carry -vN). */
 export const VERSION = 3;
+/** The video files' own version: from 4 they carry sound (voiceover and music).
+ * Posters and captions keep VERSION; each name changes only with its file. */
+export const MP4_VERSION = 4;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -211,7 +214,7 @@ export const scenesOf = (cut: Cut) => SCENES.filter((s) => s.cuts.includes(cut))
 export const fileOf = (cut: Cut, kind: 'mp4' | 'poster' | 'en' | 'es', shape: Shape = 'wide') => {
   const base = cut === 'full' ? 'how-it-works' : 'how-it-works-core';
   const tall = shape === 'tall' ? '-tall' : '';
-  if (kind === 'mp4') return `${base}${tall}-v${String(VERSION)}.mp4`;
+  if (kind === 'mp4') return `${base}${tall}-v${String(MP4_VERSION)}.mp4`;
   if (kind === 'poster') return `how-it-works-poster${tall}-v${String(VERSION)}.jpg`;
   // One set of caption tracks per cut: both shapes share its timing.
   return `${base}-captions-${kind}-v${String(VERSION)}.vtt`;

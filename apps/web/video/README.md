@@ -34,18 +34,43 @@ Files land in `apps/web/public/media/` and are served from our own origin.
   `record.ts` runs it; run it alone when only a caption changed.
 - `assemble.sh` → `assemble.ts`: draws the background, the frames and a caption
   card per English line in Chromium (the site's own font), then builds both cuts
-  in both shapes with the system's ffmpeg, and a poster per shape.
+  in both shapes with the system's ffmpeg (silent, kept in
+  `.out/<cut>/<shape>/video.mp4`), and a poster per shape. Then the sound.
+- `audio.ts`: the sound for each cut, the same for both shapes. An English
+  voiceover read by Piper from the caption lines (one clip per line, at its
+  cue), a soft pad made in code, mixed with the music ducked under the voice
+  and set to -16 LUFS, then muxed onto the silent video with `-c:v copy` (the
+  pictures are not re-encoded) into `public/media/`. `assemble.sh --audio-only`
+  remakes only the sound, from the pictures already in `.out/`.
+
+## The voice
+
+The voiceover needs Piper and one voice, `en_US-ljspeech-high` (model MIT;
+trained on LJ Speech, public domain; decision 0050). `audio.ts` checks the
+voice file's sha256.
+
+```bash
+python3 -m venv ~/.piper && ~/.piper/bin/pip install piper-tts==1.9.1
+curl -L -o ~/.piper/en_US-ljspeech-high.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx
+curl -L -o ~/.piper/en_US-ljspeech-high.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx.json
+export PIPER=~/.piper/bin/piper PIPER_VOICE=~/.piper/en_US-ljspeech-high.onnx
+```
+
+A caption line that changes is read again on the next build. If a line is
+too long for its cue even at 1.15× speed, the build stops and names it:
+shorten the line or lengthen the scene in `scenes.ts`.
 
 ## Re-recording when screens change
 
 About 5 minutes in all: 2 to record, 2 to encode, 1 to check.
 
-1. Edit `scenes.ts` if a step or caption changed, and bump `VERSION`. Every
-   file name carries `-vN`, and browsers keep them for a year, so a new
-   recording needs new names.
+1. Edit `scenes.ts` if a step or caption changed, and bump `VERSION` (and
+   `MP4_VERSION`, for the video files). Every file name carries `-vN`, and
+   browsers keep them for a year, so a new file needs a new name.
 2. `pnpm video:record`. Linux, with the PostgreSQL server binaries, ffmpeg
-   and libfaketime installed (`apt-get install ffmpeg faketime`). It records
-   both cuts, regenerates the captions and transcript, and assembles.
+   and libfaketime installed (`apt-get install ffmpeg faketime`), and Piper
+   set up (above). It records both cuts, regenerates the captions and
+   transcript, and assembles, sound included.
 3. After a new recording, `assemble.ts` stops until each clip's blank start
    and any loading screen are measured again (its `CLEAN` table holds each
    clip's length, where its first painted screen is, and any "Loading..."
@@ -54,7 +79,10 @@ About 5 minutes in all: 2 to record, 2 to encode, 1 to check.
    look at the frames around any low value, and update `CLEAN`.
 4. Check the sizes. Each cut should be under 8 MB
    (`ffprobe -v error -show_entries format=duration,size -of default=nw=1 file.mp4`).
-   Watch both cuts once, with captions on.
+   Check the sound: one AAC stereo track, about -16 LUFS, true peak at or
+   under -1.5 dBTP
+   (`ffmpeg -i file.mp4 -map 0:a -af ebur128=peak=true -f null -`; the video
+   test checks the track). Watch and listen to both cuts once.
 5. Delete the previous version's files from `public/media/`.
 6. Commit the new files and `how-it-works.gen.ts`. The front page reads its
    file names from it, so the home page references follow on their own. The
