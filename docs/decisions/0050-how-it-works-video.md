@@ -40,7 +40,12 @@ real thing, on a phone and on a desk, shows it.
 controls playsinline muted preload="none">` with a poster and no autoplay.
   Nothing plays or downloads until someone presses play, so reduced motion is
   respected by default. It has English (default) and Spanish caption tracks,
-  the full transcript in a `<details>`, and a link to the file. No script.
+  the full transcript in a `<details>`, and a link to the file. One small
+  same-origin script, `/site/video-v1.js` (under 1 KB), turns the English
+  captions on at the first play unless a track is already showing: Safari
+  (WebKit) ignores `default` unless the visitor turned captions on in their
+  own settings, and a muted video without captions says nothing. Without the
+  script the video still plays.
 - **No CSP change.** `default-src 'self'` already covers media and caption
   tracks (`media-src` falls back to it) and `img-src 'self'` covers the poster.
   A test holds the policy to today's string.

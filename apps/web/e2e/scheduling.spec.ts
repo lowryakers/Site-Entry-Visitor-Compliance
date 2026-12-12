@@ -230,9 +230,12 @@ test('reschedule and cancel from the email', async ({ page }, info) => {
   const bookingPath = await turnOnBooking(page);
   const booked = await book(page, bookingPath, 'en', `Swift Lines ${info.workerIndex}`);
 
-  // The confirmation email carries the same two links as the page.
+  // The confirmation email carries the same two links as the page. It is sent
+  // just after the booking answers, so wait for it to arrive in the log.
+  await expect
+    .poll(() => textsTo(booked.email).join('\n'), { timeout: 10_000 })
+    .toContain(booked.code);
   const mail = textsTo(booked.email).join('\n');
-  expect(mail).toContain(booked.code);
   const manage = mail.match(/https?:\/\/\S+\/bookings\/manage\/[A-Za-z0-9_-]+/)?.[0];
   expect(manage && new URL(manage).pathname).toBe(booked.managePath);
   expect(mail).toContain(booked.detailsPath);
