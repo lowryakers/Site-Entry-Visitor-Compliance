@@ -80,12 +80,10 @@ link, three taps, no account for the person booking.
   assign the door on the day.
 - **Storing the tokens to resend them.** Hashes only, as for every other link.
 
-**Privacy policy (pending, owner's decision).** Booking collects the booker's
-name, company and email, and optionally a driver's name and phone, a trailer
-number and bills of lading. The current privacy policy does not mention them.
-An updated policy is a separate owner decision and must be published before
-either switch is turned on for any customer. This change does not touch
-`legal/`.
+**Privacy policy.** Booking collects the booker's name, company and email, and
+optionally a driver's name and phone, a trailer number and bills of lading.
+Privacy Policy 2026-12-6 covers bookings (sections 2, 3 and 4), approved by the
+owner on 2026-12-11.
 
 **Later (not in this change):** client access codes, reports, a calendar feed
 (.ics), webhooks, day-before reminders, SMS.
