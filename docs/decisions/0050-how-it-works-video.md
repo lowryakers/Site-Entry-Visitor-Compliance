@@ -47,18 +47,22 @@ real thing, on a phone and on a desk, shows it.
   timing. H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a
   JPEG poster per shape from the check-in scene. Sizes are in the PR.
 - **On the page.** Right after "Three steps. No binder.": two native `<video
-controls playsinline muted preload="none">` elements, wide and tall, each
-  with its own poster; a CSS media query (640px) shows one. Nothing plays or
-  downloads until someone presses play (so reduced motion is respected), the
-  hidden one never fetches anything, and only the shown one can be played, so
-  a page loads one poster and, on play, one file (a browser test checks both
-  sizes). English and Spanish caption tracks stay for screen readers and for
+controls playsinline muted preload="none">` elements, wide and tall; a CSS
+  media query (640px) shows one. The poster is one `<picture>` behind both
+  (its `<source media>` picks the tall or wide JPEG), because a hidden
+  `<video>` still fetches its own poster. Each video carries a clear one-pixel
+  inline poster, so it shows the picture behind it instead of the dark box
+  browsers paint for a video with no poster. Nothing plays or downloads until
+  someone presses play (so reduced motion is respected), and only the shown
+  video can be played, so a page loads one poster and, on play, one file (a
+  browser test checks both sizes). The burned-in text sits above where the
+  player's own controls appear. English and Spanish caption tracks stay for screen readers and for
   Spanish, with neither on by default: the English is already in the picture
   and would show twice. The full transcript is in a `<details>`, with a link to
   the file. No script (version 2's captions script is gone with the reason for
   it).
 - **No CSP change.** `default-src 'self'` already covers media and caption
-  tracks (`media-src` falls back to it) and `img-src 'self'` covers the poster.
+  tracks (`media-src` falls back to it) and `img-src 'self' data:` covers both posters.
   A test holds the policy to today's string.
 - **Served from our origin.** `media/*-vN.(mp4|vtt|jpg|webp)` is cached for a
   year, like the other versioned files. Range requests answer 206, which
