@@ -55,41 +55,84 @@ real thing, on a phone and on a desk, shows it.
 - **Two shapes per cut.** Wide 1920×1080 for desktops, and tall 1080×1350
   (4:5) for phones held upright, where the phone frame fills most of the
   height and staff screens show scaled in their window under the text. Same scenes, same
-  timing. H.264 High, yuv420p, CRF 28, `+faststart`, no audio track, and a
-  JPEG poster per shape from the check-in scene. Sizes are in the PR.
+  timing. H.264 High (labelled level 4.1), yuv420p, CRF 28, `+faststart`,
+  and a JPEG poster per shape from the check-in scene. Sizes are in the PR.
+- **Sound (video files version 4).** An English voiceover and soft music,
+  added without re-encoding the pictures: the decoded frames of each `-v4`
+  file are identical to its `-v3` file (md5 in the PR). The same sound for
+  both shapes of a cut. Made by `apps/web/video/audio.ts`.
+  - **Voice:** Piper (offline text-to-speech, v1.9.1) with the voice
+    `en_US-ljspeech-high`, from
+    https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high
+    (sha256 pinned in `audio.ts`). The model is MIT-licensed (the
+    `rhasspy/piper-voices` repository); it was trained on the LJ Speech
+    dataset (https://keithito.com/LJ-Speech-Dataset/), which is in the public
+    domain. Both allow commercial use. Piper itself is GPL-3.0 and uses
+    espeak-ng (GPL-3.0) to turn text into phonemes; they run only when
+    building, and their licences do not reach the audio they make. Voices
+    whose data was non-commercial (hfc_female, CC BY-NC-SA) or unclear (amy,
+    lessac) were passed over.
+  - **What it says:** each English caption line from `scenes.ts`, one clip per
+    line, starting at its cue, read slightly slower than the voice's own pace
+    (length scale 1.08). Each must end 0.25 s before its caption does; a clip
+    may be sped up to 1.15×, and a line that still would not fit stops the
+    build. None needed speeding up.
+  - **Music:** made in code, no third-party files: a slow I–vi–IV–V pad in C
+    major from detuned sine chords (8 s each, crossfaded), softened and given
+    a little space, with no drums and no melody. The same every build. It
+    fades in over 1 s and out over 2 s.
+  - **Mix:** the music is 18 dB under the voice while it speaks and 10 dB
+    under between lines (volume automation, ramped over 0.3 s), then the
+    whole mix is set to −16 LUFS integrated with true peaks at or below −1.5
+    dBTP (two-pass loudnorm, 1.5 dB of headroom for AAC's overshoot).
+    AAC-LC, 48 kHz stereo, 128 kb/s. Measured results are in the PR.
 - **On the page.** Right after "Three steps. No binder.": one native `<video
-controls playsinline muted preload="none" hidden>` that names no file. It
-  carries the two shapes' addresses in `data-tall` and `data-wide`.
-  `/site/video-v3.js` (deferred, same origin) puts a real play button ("Play
-  the video", 88px) over the poster. On a press it picks the shape with
-  `matchMedia('(max-width:640px)')`, adds that single `<source>`, shows the
-  player and starts it. A browser can only fetch what the page names, so none
-  fetches a video before play, nor the other shape at all. Two players, one
-  hidden by CSS, were tried first: WebKit does not keep to `preload="none"`.
-  It fetched both files before play, and then, given only the right source on
-  load, still fetched that one before play. Without JavaScript, a
-  `<noscript>` player has the wide file, and the transcript links to it. A
-  phone held sideways is wider than 640px and gets the wide shape, which is
-  laid out for it. The player is never taller than the screen below the
-  site's header, so held sideways it shows whole, controls included. The
+controls playsinline preload="none" hidden>` that names no file. It carries
+  the two shapes' addresses in `data-tall` and `data-wide`, and its labels in
+  both languages. `/site/video-v4.js` (deferred, same origin) puts a real play
+  button over the poster, labelled in the page's language ("Play the video",
+  88px). On a press, inside the press itself as iOS Safari needs, it picks the
+  shape with `matchMedia('(max-width:640px)')`, sets `playsInline`, `preload =
+'auto'`, `muted = false`, sets the video's `src` directly (no `<source>`, no
+  `load()`), shows the player and calls `play()`. With sound: the press allows
+  it; if a browser still refuses (`NotAllowedError`) it plays muted, and the
+  captions are on screen. Version 3 added a `<source>` and called `load()`,
+  and on a real iPhone the video then sat at 0:00 with its buffer full; the
+  file itself played in Safari. If the video has not started 5 s after the
+  press, or fails, the player shows "The video did not start here." with a
+  link, "Open the video (MP4)", to the file itself, and the reason goes to the
+  console. A browser can only fetch what the page names, so none fetches a
+  video before play, nor the other shape at all: WebKit does not keep to
+  `preload="none"`, so a player with a source would fetch it on load. Without
+  JavaScript, a `<noscript>` player has the wide file, and the transcript links
+  to it. A phone held sideways is wider than 640px and gets the wide shape,
+  which is laid out for it. The player is never taller than the screen below
+  the site's header, so held sideways it shows whole, controls included. The
   poster is one `<picture>` behind the player (its `<source media>` picks the
   tall or wide JPEG), and the video carries a clear one-pixel inline poster,
-  so once it plays it never shows the dark box browsers paint for a video
-  with no poster. Nothing plays until someone presses play (so reduced motion
-  is respected). A browser test checks 390×844, 844×390 and 1280×800 in
-  Chromium and in the iPhone's WebKit, with a tap on a touch screen: one
-  poster and no video before play, then one file of the right shape. Another
-  test plays the wide file with JavaScript off. English and Spanish caption
-  tracks stay for screen readers and for Spanish, with neither on by default:
-  the English is already in the picture and would show twice. The full
-  transcript is in a `<details>`.
+  so once it plays it never shows the dark box browsers paint for a video with
+  no poster. Nothing plays until someone presses play (so reduced motion is
+  respected). Browser tests, in Chromium and in the iPhone's WebKit, check:
+  - one poster and no video before play, then one file of the right shape,
+    at 390×844, 844×390 and 1280×800;
+  - the press starts it with `src` set and no `<source>`, and nothing refused;
+  - a refused sound plays muted;
+  - a refused or failed start shows the link within 6 s;
+  - the wide file plays with JavaScript off.
+
+  English and Spanish caption tracks stay for screen readers and for Spanish,
+  with neither on by default: the English is already in the picture and would
+  show twice. The full transcript is in a `<details>`.
+
 - **No CSP change.** `default-src 'self'` already covers media and caption
   tracks (`media-src` falls back to it) and `img-src 'self' data:` covers both posters.
   A test holds the policy to today's string.
 - **Served from our origin.** `media/*-vN.(mp4|vtt|jpg|webp)` is cached for a
   year, like the other versioned files. Range requests answer 206, which
-  Safari needs, and captions are `text/vtt`.
+  Safari needs, a range past the end answers 416 with the file's length, and
+  captions are `text/vtt`.
 - **Re-recording.** `pnpm video:record`, bump the version, check the sizes
-  (`apps/web/video/README.md`). Version 3 (`-v3` files) is current.
+  (`apps/web/video/README.md`). The video files are version 4 (`-v4`, with
+  sound); posters and captions are still version 3, unchanged.
 
 **Rollback:** remove the section and the files; nothing else reads them.

@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { cues, fileOf, scenesOf, type Cut, type Shape, type Viewport } from './scenes.ts';
+import { durationOf, loudnessOf, mux, soundtrack } from './audio.ts';
 
 const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
 const MEDIA = fileURLToPath(new URL('../public/media/', import.meta.url));
@@ -312,41 +313,58 @@ async function build(page: Page, cut: Cut, shape: Shape) {
     last = `[o${String(i)}]`;
   });
   graph.push(`${last}format=yuv420p[out]`);
-  const file = `${MEDIA}${fileOf(cut, 'mp4', shape)}`;
+  // The silent video; the sound is added after (audio.ts), without re-encoding it.
+  const file = silentOf(cut, shape);
   ffmpeg([
     ...inputs,
     '-filter_complex',
     graph.join(';'),
     ...['-map', '[out]', '-t', String(total), '-an', '-r', '30'],
-    ...['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'veryslow'],
+    ...['-c:v', 'libx264', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p'],
+    ...['-preset', 'veryslow'],
     ...['-crf', '28', '-movflags', '+faststart', file],
   ]);
   return { file, total };
 }
 
+/** Where a shape's silent video is kept between the picture and the sound. */
+const silentOf = (cut: Cut, shape: Shape) => `${OUT}${cut}/${shape}/video.mp4`;
+
 async function main() {
+  // --audio-only: keep the pictures (.out/<cut>/<shape>/video.mp4) and only
+  // make and add the sound.
+  const audioOnly = process.argv.includes('--audio-only');
   mkdirSync(MEDIA, { recursive: true });
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
-  for (const shape of ['wide', 'tall'] as const) {
-    const dir = `${OUT}stage-${shape}/`;
-    mkdirSync(dir, { recursive: true });
-    await stage(page, shape, dir);
-  }
-  const built: Record<string, number> = {};
-  for (const cut of ['full', 'core'] as const)
+  const built: Record<string, unknown> = {};
+  if (!audioOnly) {
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ deviceScaleFactor: 1 });
     for (const shape of ['wide', 'tall'] as const) {
-      const { file, total } = await build(page, cut, shape);
-      built[file] = total;
+      const dir = `${OUT}stage-${shape}/`;
+      mkdirSync(dir, { recursive: true });
+      await stage(page, shape, dir);
     }
-  await browser.close();
-  // A poster per shape: the pass, from the full cut's check-in scene.
-  const passAt = (scenesOf('full')[0]?.seconds ?? 15) + 13;
-  for (const shape of ['wide', 'tall'] as const)
-    ffmpeg([
-      ...['-ss', String(passAt), '-i', `${MEDIA}${fileOf('full', 'mp4', shape)}`],
-      ...['-frames:v', '1', '-q:v', '4', `${MEDIA}${fileOf('full', 'poster', shape)}`],
-    ]);
+    for (const cut of ['full', 'core'] as const)
+      for (const shape of ['wide', 'tall'] as const) await build(page, cut, shape);
+    await browser.close();
+    // A poster per shape: the pass, from the full cut's check-in scene.
+    const passAt = (scenesOf('full')[0]?.seconds ?? 15) + 13;
+    for (const shape of ['wide', 'tall'] as const)
+      ffmpeg([
+        ...['-ss', String(passAt), '-i', silentOf('full', shape)],
+        ...['-frames:v', '1', '-q:v', '4', `${MEDIA}${fileOf('full', 'poster', shape)}`],
+      ]);
+  }
+  // The sound: one soundtrack per cut, the same for both shapes.
+  for (const cut of ['full', 'core'] as const) {
+    const total = durationOf(silentOf(cut, 'wide'));
+    const sound = soundtrack(cut, total, OUT);
+    for (const shape of ['wide', 'tall'] as const) {
+      const file = `${MEDIA}${fileOf(cut, 'mp4', shape)}`;
+      mux(silentOf(cut, shape), sound.file, file);
+      built[file] = { seconds: total, ...loudnessOf(file), lines: sound.lines };
+    }
+  }
   writeFileSync(`${OUT}built.json`, JSON.stringify(built, null, 2));
 }
 
