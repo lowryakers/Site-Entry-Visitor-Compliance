@@ -135,7 +135,7 @@ export const authRoutes =
           ctx.schedulingEnabled === true,
         );
         reply.setCookie(SESSION_COOKIE, sessionToken, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
-        return info;
+        return { ...info, uploads: ctx.uploads ?? 'inline' };
       },
     );
 
@@ -144,9 +144,10 @@ export const authRoutes =
       { config: { access: 'user' }, schema: { response: { 200: SessionInfo } } },
       async (request) => {
         const user = userOf(request);
-        return withTenant(ctx.db, user.orgId, (tx) =>
+        const info = await withTenant(ctx.db, user.orgId, (tx) =>
           sessionInfo(tx, user.userId, ctx.schedulingEnabled === true),
         );
+        return { ...info, uploads: ctx.uploads ?? 'inline' };
       },
     );
 

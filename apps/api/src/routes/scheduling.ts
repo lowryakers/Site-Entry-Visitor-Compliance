@@ -6,6 +6,10 @@
 // like an unknown token. A site that has not switched booking on answers 404
 // too (the resolver functions only see enabled sites).
 import {
+  AttachUploadRequest,
+  BookingUploadRequest,
+  UploadRetryRequest,
+  UploadTicket,
   BookingPage,
   BookingPrefill,
   BookingToken,
@@ -53,7 +57,23 @@ import {
   updateDetails,
 } from '../domain/scheduling.ts';
 import { entryOf } from '../http/entry-auth.ts';
-import { notFound } from '../http/http-error.ts';
+import { enforceUploadCap } from '../domain/documents.ts';
+import {
+  confirmUpload,
+  insertPending,
+  markAttached,
+  openPending,
+  refuse,
+  requireDirect,
+  retryUpload,
+  ticketFor,
+  UPLOAD_USED,
+} from '../domain/uploads.ts';
+import { insertBillOfLading, lockForFile } from '../domain/scheduling.ts';
+import { redirectToStoredFile } from '../http/stored-file.ts';
+import { postgresStorage } from '../storage/postgres.ts';
+import type { Storage } from '../storage/index.ts';
+import { badRequest, notFound } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const PageParams = z.object({ pageToken: z.string() });
@@ -87,12 +107,15 @@ export interface SchedulingOptions {
   billingEnabled: boolean;
   documentsMaxPerDay: number | null;
   emailQueued: () => void;
+  /** The file bucket (decision 0058). Absent: none, files inline. */
+  storage?: Storage;
 }
 
 export const schedulingRoutes =
   (o: SchedulingOptions): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const { db, publicUrl } = o;
+    const storage = o.storage ?? postgresStorage();
     /** Off is invisible: the same 404 as a token that does not exist. */
     const on = () => {
       if (!o.enabled) throw notFound();
@@ -254,7 +277,7 @@ export const schedulingRoutes =
       async (request) => {
         const found = await link(request.params.token, 'details');
         return withTenant(db, found.orgId, (tx) =>
-          detailsView(tx, found.bookingId, request.params.token, publicUrl),
+          detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode),
         );
       },
     );
@@ -269,7 +292,7 @@ export const schedulingRoutes =
         const found = await link(request.params.token, 'details');
         return withTenant(db, found.orgId, async (tx) => {
           await updateDetails(tx, found.bookingId, request.body);
-          return detailsView(tx, found.bookingId, request.params.token, publicUrl);
+          return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
         });
       },
     );
@@ -282,11 +305,104 @@ export const schedulingRoutes =
       },
       async (request) => {
         const found = await link(request.params.token, 'details');
+        // A file already sent to the bucket (decision 0058): checked there
+        // first, outside any transaction; then only rows are written.
+        const attach = AttachUploadRequest.safeParse(request.body);
+        if (attach.success) {
+          requireDirect(storage);
+          const [row] = await withTenant(db, found.orgId, (tx) =>
+            openPending(tx, [attach.data.uploadId]),
+          );
+          if (!row || row.scope !== 'booking' || row.booking_id !== found.bookingId)
+            throw UPLOAD_USED();
+          const confirmation = await confirmUpload(storage, row);
+          if (confirmation.result === 'refused') {
+            await refuse(db, storage, [row], request.log);
+            throw badRequest('The bill of lading must be a photo or a PDF');
+          }
+          return withTenant(db, found.orgId, async (tx) => {
+            if (confirmation.result === 'verified') {
+              const bookingFileId = await insertBillOfLading(
+                tx,
+                { id: found.bookingId, org_id: found.orgId },
+                {
+                  stored: {
+                    key: row.storage_key,
+                    size: row.size_bytes,
+                    sha256: row.sha256,
+                    contentType: row.content_type,
+                  },
+                },
+              );
+              if (!(await markAttached(tx, row.id, { bookingFileId }))) throw UPLOAD_USED();
+            }
+            return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
+          });
+        }
         const file = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
         return withTenant(db, found.orgId, async (tx) => {
           await addBillOfLading(tx, found.bookingId, file, o.documentsMaxPerDay);
-          return detailsView(tx, found.bookingId, request.params.token, publicUrl);
+          return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
         });
+      },
+    );
+
+    // A bill of lading's file, before it is sent (decision 0058): the same
+    // checks as today (the booking's three files, the site's daily cap, the
+    // rate limit), then a signed PUT straight to the bucket.
+    app.post(
+      '/api/bookings/details/:token/bol/uploads',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: {
+          params: TokenParams,
+          body: BookingUploadRequest,
+          response: { 200: UploadTicket },
+        },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'details');
+        requireDirect(storage);
+        const body = request.body;
+        const pending = await withTenant(db, found.orgId, async (tx) => {
+          const row = await lockForFile(tx, found.bookingId);
+          if (o.documentsMaxPerDay !== null)
+            await enforceUploadCap(tx, row.location_id, 1, o.documentsMaxPerDay);
+          return insertPending(tx, {
+            orgId: found.orgId,
+            locationId: row.location_id,
+            scope: 'booking',
+            kind: 'bill_of_lading',
+            contentType: body.contentType,
+            size: body.size,
+            sha256: body.sha256,
+            bookingId: found.bookingId,
+          });
+        });
+        return ticketFor(storage, {
+          id: pending.id,
+          key: pending.key,
+          contentType: body.contentType,
+          size: body.size,
+        });
+      },
+    );
+
+    app.post(
+      '/api/bookings/details/:token/bol/uploads/retry',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: { params: TokenParams, body: UploadRetryRequest, response: { 200: UploadTicket } },
+      },
+      async (request) => {
+        const found = await link(request.params.token, 'details');
+        return retryUpload(
+          db,
+          storage,
+          found.orgId,
+          request.body.uploadId,
+          (row) => row.scope === 'booking' && row.booking_id === found.bookingId,
+        );
       },
     );
 
@@ -375,6 +491,13 @@ export const schedulingRoutes =
       { config: { access: 'user', file: true }, schema: { params: FileParams } },
       async (request, reply) => {
         const file = await asUser(request, (tx) => bookingFile(tx, request.params.fileId));
+        // In the bucket (decision 0058): after the transaction, a 60-second link.
+        if (file.storage_key)
+          return redirectToStoredFile(reply, storage, {
+            storageKey: file.storage_key,
+            contentType: file.content_type,
+            filename: `bill-of-lading.${EXTENSION[file.content_type] ?? 'bin'}`,
+          });
         return reply
           .type(file.content_type)
           .header(

@@ -65,6 +65,9 @@ export const bookingEn = {
   'booking.details.addedPdf': 'PDF added {time}',
   'booking.details.addedPhoto': 'Photo added {time}',
   'booking.details.bolFull': 'This booking has its 3 files.',
+  // ── Files sent straight to the file store (decision 0058) ──
+  'booking.details.bolWaiting': 'File {n}: waiting for upload',
+  'booking.details.bolNotReceived': 'File {n}: not received. Add it again.',
   'booking.details.save': 'Save',
   'booking.details.saved': 'Saved',
   'booking.notice':

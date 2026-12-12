@@ -11,6 +11,7 @@ import {
 } from './content.ts';
 import { looksLikePhone } from './rules.ts';
 import { SignInBooking } from './scheduling.ts';
+import { UploadMode } from './uploads.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -91,6 +92,11 @@ export const EntryConfig = z.object({
     bookings: z.boolean(),
     /** The made-up demo site (decision 0049): a banner, made-up details, no uploads. */
     demo: z.boolean(),
+    /**
+     * How a document's file is sent (decision 0058): 'direct' to the private
+     * bucket with a signed URL, or 'inline' inside the sign-in (no bucket).
+     */
+    uploads: UploadMode,
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -114,6 +120,14 @@ export const SignInDocument = z.union([
       .string()
       .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  }),
+  z.strictObject({
+    kind: DocumentKind,
+    /**
+     * A file already sent to the bucket (decision 0058): the id the upload
+     * was issued with. Its expiry date was given then.
+     */
+    uploadId: z.uuid(),
   }),
   z.strictObject({
     kind: DocumentKind,
@@ -219,6 +233,20 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
      * again on this phone's next visit. Shown once.
      */
     documents: z.array(EntryDocument.extend({ token: z.string() })),
+    /**
+     * Each file sent to the bucket for this sign-in and where it stands
+     * (decision 0058): 'received' (checked and on file) or 'waiting' (the
+     * bucket had not confirmed it yet; it is checked again in the background).
+     */
+    uploads: z
+      .array(
+        z.object({
+          kind: DocumentKind,
+          uploadId: z.uuid(),
+          status: z.enum(['received', 'waiting']),
+        }),
+      )
+      .default([]),
     /** Agreements this visit was covered for by an earlier signature (decision 0035). */
     covered: z.array(CoveredAgreement),
     /** For the phone to keep and show next time. Never given to a kiosk. */

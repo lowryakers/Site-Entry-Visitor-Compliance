@@ -4,6 +4,10 @@
 import {
   DOCUMENT_MAX_BYTES,
   EntryConfig,
+  EntryUploadRequest,
+  UploadRetryRequest,
+  UploadTicket,
+  type LocalizedText,
   EntryDocument,
   ReturningRequest,
   ReturningResponse,
@@ -12,14 +16,32 @@ import {
   VisitPass,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
-import { documentOnFile } from '../domain/documents.ts';
+import {
+  enforceUploadCap,
+  expiredDocumentsPolicy,
+  documentOnFile,
+  type CheckedUploads,
+} from '../domain/documents.ts';
+import {
+  confirmAll,
+  insertPending,
+  openPending,
+  refuse,
+  requireDirect,
+  retryUpload,
+  ticketFor,
+  UPLOAD_USED,
+} from '../domain/uploads.ts';
+import { postgresStorage } from '../storage/postgres.ts';
+import type { Storage } from '../storage/index.ts';
 import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
 import { clientAddress } from '../http/client-address.ts';
-import { badRequest } from '../http/http-error.ts';
+import { badRequest, HttpError } from '../http/http-error.ts';
 import { demoCaps } from '../domain/demo-caps.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
@@ -29,6 +51,17 @@ const DocumentParams = EntryParams.extend({
 // A sign-in may carry a document photo or PDF, base64-encoded (a third larger).
 const SIGN_IN_BODY_LIMIT = Math.ceil((DOCUMENT_MAX_BYTES * 4) / 3) + 256 * 1024;
 const PassParams = EntryParams.extend({ passToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) });
+
+/**
+ * Where the site needs the document before entry and the bucket could not
+ * confirm it in time (decision 0058): a plain answer, never a 500 or a spinner.
+ */
+export const STORAGE_UNAVAILABLE: Required<LocalizedText> = {
+  en: 'We could not save your document. Try again, or ask your host to let you in.',
+  es: 'No pudimos guardar su documento. Inténtelo de nuevo o pida a su anfitrión que le deje entrar.',
+};
+/** Seconds the phone is told to wait before trying again. */
+export const STORAGE_RETRY_AFTER_SECONDS = 10;
 
 // Per IP, per minute. Generous for a real visitor (a whole crew signing in from
 // one site's Wi-Fi), tight for anyone scripting against the endpoint.
@@ -42,11 +75,14 @@ export const entryRoutes =
       documentsMaxPerDay?: number | null;
       schedulingEnabled?: boolean;
       trustProxy?: boolean;
+      /** The file bucket (decision 0058). Absent: none, files inline. */
+      storage?: Storage;
     } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     // The demo site's caps (decision 0049); only demo check-ins count.
     const caps = demoCaps(db);
+    const storage = options.storage ?? postgresStorage();
     app.get(
       '/api/entry/:entryToken',
       {
@@ -56,7 +92,13 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          loadEntryConfig(tx, entry, request.params.entryToken, options.schedulingEnabled === true),
+          loadEntryConfig(
+            tx,
+            entry,
+            request.params.entryToken,
+            options.schedulingEnabled === true,
+            storage.mode,
+          ),
         );
       },
     );
@@ -68,22 +110,145 @@ export const entryRoutes =
         bodyLimit: SIGN_IN_BODY_LIMIT,
         schema: { params: EntryParams, body: SignInRequest, response: { 200: SignInResponse } },
       },
-      async (request) => {
+      async (request, reply) => {
         const entry = entryOf(request);
         if (entry.demo) {
           // A demo takes no documents, even posted directly: none is stored.
           if (request.body.documents.length) throw badRequest('The demo takes no documents.');
           await caps.take(clientAddress(request, options.trustProxy === true));
         }
+        // Files sent to the bucket are checked there first, before any
+        // transaction opens, within 3 seconds in all (decision 0058).
+        const uploads: CheckedUploads = new Map();
+        const named = request.body.documents.flatMap((d) => ('uploadId' in d ? [d] : []));
+        if (named.length) {
+          requireDirect(storage);
+          const { rows, policy } = await withTenant(db, entry.orgId, async (tx) => ({
+            rows: await openPending(
+              tx,
+              named.map((d) => d.uploadId),
+            ),
+            policy: await expiredDocumentsPolicy(tx),
+          }));
+          for (const d of named) {
+            const row = rows.find((r) => r.id === d.uploadId);
+            if (
+              !row ||
+              row.scope !== 'entry' ||
+              row.location_id !== entry.locationId ||
+              row.visit_id !== null ||
+              row.kind !== d.kind
+            )
+              throw UPLOAD_USED();
+          }
+          const checked = await confirmAll(storage, rows);
+          const refused = rows.filter((r) => checked.get(r.id)?.result === 'refused');
+          if (refused.length) {
+            await refuse(db, storage, refused, request.log);
+            throw badRequest('The document must be a photo or a PDF');
+          }
+          // The site stops entry without a current document: it has to be on
+          // file now, so a bucket that did not confirm it is a clear 503.
+          if (policy === 'block' && rows.some((r) => checked.get(r.id)?.result !== 'verified')) {
+            void reply.header('retry-after', String(STORAGE_RETRY_AFTER_SECONDS));
+            throw new HttpError(
+              503,
+              'storage_unavailable',
+              STORAGE_UNAVAILABLE[request.body.language] ?? STORAGE_UNAVAILABLE.en,
+            );
+          }
+          for (const r of rows) {
+            const confirmation = checked.get(r.id);
+            if (confirmation) uploads.set(r.id, { row: r, confirmation });
+          }
+        }
         const result = await withTenant(db, entry.orgId, (tx) =>
-          signIn(tx, entry, request.body, {
-            documentsMaxPerDay: options.documentsMaxPerDay ?? null,
-            schedulingEnabled: options.schedulingEnabled === true,
-          }),
+          signIn(
+            tx,
+            entry,
+            request.body,
+            {
+              documentsMaxPerDay: options.documentsMaxPerDay ?? null,
+              schedulingEnabled: options.schedulingEnabled === true,
+            },
+            new Date(),
+            uploads,
+          ),
         );
         // A host may be waiting on this; send now rather than at the next tick.
         if (request.body.hostId) emailQueued();
         return result;
+      },
+    );
+
+    // A document's file, before sign-in (decision 0058): checked against the
+    // same rules as at sign-in (the cap, the demo, the rate limit), then a
+    // signed PUT straight to the bucket. The file never passes through here.
+    app.post(
+      '/api/entry/:entryToken/uploads',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: { params: EntryParams, body: EntryUploadRequest, response: { 200: UploadTicket } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        requireDirect(storage);
+        if (entry.demo) throw badRequest('The demo takes no documents.');
+        const body = request.body;
+        const pending = await withTenant(db, entry.orgId, async (tx) => {
+          const type = await tx
+            .selectFrom('visitor_types')
+            .select('id')
+            .where('active', '=', true)
+            .where(sql<boolean>`${body.kind} = ANY (documents)`)
+            .executeTakeFirst();
+          if (!type) throw badRequest('That document is not asked for here');
+          if (options.documentsMaxPerDay != null)
+            await enforceUploadCap(
+              tx,
+              entry.locationId,
+              1,
+              options.documentsMaxPerDay,
+              (await expiredDocumentsPolicy(tx)) !== 'block',
+            );
+          return insertPending(tx, {
+            orgId: entry.orgId,
+            locationId: entry.locationId,
+            scope: 'entry',
+            kind: body.kind,
+            contentType: body.contentType,
+            size: body.size,
+            sha256: body.sha256,
+            expiresOn: body.expiresOn,
+          });
+        });
+        return ticketFor(storage, {
+          id: pending.id,
+          key: pending.key,
+          contentType: body.contentType,
+          size: body.size,
+        });
+      },
+    );
+
+    // The same file slot again, after a failed send: a new signed PUT. A POST,
+    // so the upload id never sits in a URL or a log line.
+    app.post(
+      '/api/entry/:entryToken/uploads/retry',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: { params: EntryParams, body: UploadRetryRequest, response: { 200: UploadTicket } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        if (entry.demo) throw badRequest('The demo takes no documents.');
+        return retryUpload(
+          db,
+          storage,
+          entry.orgId,
+          request.body.uploadId,
+          (row) => row.scope === 'entry' && row.location_id === entry.locationId,
+        );
       },
     );
 

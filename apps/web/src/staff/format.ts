@@ -40,7 +40,17 @@ export function documentFlags(t: T, documents: readonly VisitDocument[]): string
     d.status === 'expired'
       ? [t('documents.flag.expired')]
       : d.status === 'missing'
-        ? [t(d.notStored ? 'documents.flag.notStored' : 'documents.flag.missing')]
+        ? [
+            t(
+              d.upload === 'waiting'
+                ? 'documents.flag.waiting'
+                : d.upload === 'not_received'
+                  ? 'documents.flag.notReceived'
+                  : d.notStored
+                    ? 'documents.flag.notStored'
+                    : 'documents.flag.missing',
+            ),
+          ]
         : [],
   );
 }

@@ -35,6 +35,8 @@ import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
+import { postgresStorage } from './storage/postgres.ts';
+import type { Storage } from './storage/index.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -89,6 +91,8 @@ export interface ServerDeps {
   schedulingEnabled?: boolean;
   /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
   demoEnabled?: boolean;
+  /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
+  storage?: Storage;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -99,6 +103,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     entry: entryAuthenticator(deps.db, Boolean(deps.billing), deps.demoEnabled === true),
     user: userAuthenticator(deps.db),
   };
+  const storage = deps.storage ?? postgresStorage();
   const allPacks = loadPacks(deps.packsDir);
   const offeredPacks = offeredAtSignUp(allPacks, deps.allowDraftPacks === true);
   // The demo site exists before the first request reaches it (decision 0049).
@@ -139,7 +144,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
-  securityHeaders(app, publicUrl);
+  // The browser sends files to the bucket: its origin, and only it, joins connect-src.
+  securityHeaders(app, publicUrl, storage.browserOrigins);
   redirectWww(app);
   requireSameOrigin(app, publicUrl);
   await app.register(cookie);
@@ -155,13 +161,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     keyGenerator: (request) => clientAddress(request, deps.trustProxy === true),
   });
 
-  await app.register(healthRoutes(deps.db));
+  await app.register(healthRoutes(deps.db, storage));
   const schedulingEnabled = deps.schedulingEnabled === true;
   await app.register(
     entryRoutes(deps.db, deps.onEmailQueued, {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       schedulingEnabled,
       trustProxy: deps.trustProxy === true,
+      storage,
     }),
   );
   await app.register(
@@ -171,6 +178,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         publicUrl,
         emailQueued: deps.onEmailQueued ?? (() => undefined),
         schedulingEnabled,
+        uploads: storage.mode,
       },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
@@ -185,7 +193,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       deps.leadsSms ?? logSmsProvider(app.log),
     ),
   );
-  await app.register(staffRoutes(deps.db, publicUrl));
+  await app.register(staffRoutes(deps.db, publicUrl, storage));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));
@@ -208,6 +216,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       billingEnabled: Boolean(deps.billing),
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
+      storage,
     }),
   );
   await app.register(

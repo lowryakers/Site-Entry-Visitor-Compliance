@@ -156,6 +156,7 @@ export function Button({
   variant = 'primary',
   disabled,
   form,
+  testId,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -163,6 +164,8 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   form?: string;
+  /** A hook for the browser tests. */
+  testId?: string;
 }) {
   const brand = useContext(SiteBrandContext);
   // In a site's check-in, its main button takes the site's color.
@@ -197,6 +200,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       form={form}
+      data-testid={testId}
       style={brandStyle}
       // Pressed: darker, and a pixel down unless the visitor asked for less motion.
       className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold motion-safe:enabled:active:translate-y-px ${styles} ${disabledLook}`}

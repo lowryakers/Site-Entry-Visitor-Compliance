@@ -16,6 +16,13 @@ import { ApiError } from '../api.ts';
 import { schedulingApi } from '../scheduling-api.ts';
 import { useBookingI18n, type BookingTranslate } from '../i18n/booking.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
+import {
+  startUpload,
+  useUploadState,
+  type DirectUpload,
+  type UploadSource,
+} from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import {
   Button,
@@ -757,6 +764,9 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Direct (decision 0058): the bill of lading being sent to the file store.
+  const [upload, setUpload] = useState<DirectUpload | null>(null);
+  const uploadState = useUploadState(upload);
 
   useEffect(() => {
     if (!token) return;
@@ -820,9 +830,48 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
     }
   };
 
-  const upload = async (picked: File | undefined) => {
+  /** Waits for the file to reach the file store, then adds it to the booking. */
+  const finish = async (sending: DirectUpload) => {
+    const saved = await sending.saved(5 * 60_000);
+    if (!saved || !sending.state.uploadId) {
+      if (sending.state.error === 'cap') setFileError(t('signIn.tooManyUploads'));
+      return;
+    }
+    try {
+      setView(await schedulingApi.attachBillOfLading(token, sending.state.uploadId));
+      setUpload(null);
+      setNotice(t('booking.details.saved'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404)
+        linkGone('details', err, () => {
+          setView('gone');
+        });
+      else setFileError(t('booking.failed'));
+    }
+  };
+
+  const send = async (picked: File | undefined) => {
     setFileError(null);
     if (!picked) return;
+    if (view.uploads === 'direct') {
+      upload?.cancel();
+      const sending = await startUpload(picked);
+      const ready = await sending.ready();
+      if (ready.error === 'tooLarge' || ready.error === 'unreadable') {
+        setFileError(
+          t(ready.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
+        return;
+      }
+      const source: UploadSource = {
+        issue: (f) => schedulingApi.bolUpload(token, f),
+        reissue: (uploadId) => schedulingApi.bolUploadRetry(token, uploadId),
+      };
+      setUpload(sending);
+      sending.ensure('bill_of_lading', source);
+      await finish(sending);
+      return;
+    }
     const prepared = await prepareDocument(picked);
     if ('error' in prepared) {
       setFileError(
@@ -841,7 +890,8 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
       else setFileError(t('booking.failed'));
     }
   };
-  const full = view.files.length >= 3;
+  const waitingFiles = view.pendingFiles.filter((f) => f.status === 'waiting');
+  const full = view.files.length + waitingFiles.length >= 3;
 
   return (
     <Screen
@@ -912,7 +962,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
           accept="image/jpeg,image/png,image/webp,application/pdf"
           disabled={full}
           onChange={(e) => {
-            void upload(e.target.files?.[0]);
+            void send(e.target.files?.[0]);
             e.target.value = '';
           }}
           aria-describedby={`${fileId}-error`}
@@ -931,6 +981,42 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
               );
             })}
           </ul>
+        )}
+        {view.pendingFiles.length > 0 && (
+          <ul className="flex flex-col gap-1 text-sm">
+            {view.pendingFiles.map((f, i) => (
+              <li
+                key={f.uploadId}
+                data-testid="doc-upload-status"
+                data-status={f.status}
+                className={f.status === 'not_received' ? 'font-semibold text-danger' : undefined}
+              >
+                {t(
+                  f.status === 'waiting'
+                    ? 'booking.details.bolWaiting'
+                    : 'booking.details.bolNotReceived',
+                  { n: view.files.length + i + 1 },
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {upload && uploadState && (
+          <UploadStatus
+            state={uploadState}
+            labels={{
+              preparing: t('upload.preparing'),
+              uploading: (percent) => t('upload.uploading', { percent }),
+              saved: t('upload.saved'),
+              failed: t('upload.failed'),
+              retry: t('upload.retry'),
+            }}
+            failedMessage={t('upload.failedNetwork')}
+            onRetry={() => {
+              upload.retry();
+              void finish(upload);
+            }}
+          />
         )}
         {full && <p className="text-sm text-ink-muted">{t('booking.details.bolFull')}</p>}
         <FieldError id={`${fileId}-error`} message={fileError ?? undefined} />

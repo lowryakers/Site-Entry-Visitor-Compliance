@@ -2,6 +2,7 @@
 // visit in full, and the QR codes the site has.
 import { z } from 'zod';
 import { DocumentKind, Language, LocalizedText } from './content.ts';
+import { UploadStatus } from './uploads.ts';
 
 const instant = z.iso.datetime({ offset: true });
 
@@ -33,6 +34,11 @@ export const VisitDocument = z.object({
    * upload limit): staff check it in person or add it later (decision 0048).
    */
   notStored: z.boolean(),
+  /**
+   * For a file sent to the bucket (decision 0058): received, still waiting to
+   * be confirmed, or not received in time. Null when no file was sent.
+   */
+  upload: UploadStatus.nullable(),
 });
 export type VisitDocument = z.infer<typeof VisitDocument>;
 

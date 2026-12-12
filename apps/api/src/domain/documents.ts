@@ -15,6 +15,7 @@ import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import { detectImageType } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
+import { markAttached, type Confirmation, type PendingRow } from './uploads.ts';
 
 export type DocumentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
 
@@ -34,6 +35,14 @@ export async function siteToday(tx: TenantTx, locationId: string): Promise<strin
   return today;
 }
 
+/** A file in the bucket, checked (decision 0058). */
+export interface StoredFile {
+  key: string;
+  size: number;
+  sha256: string;
+  contentType: DocumentType;
+}
+
 /** A document checked and ready to record with the visit. */
 type Given =
   | { kind: DocumentKind; expiresOn: string; current: boolean; existingId: string }
@@ -42,7 +51,21 @@ type Given =
       expiresOn: string;
       current: boolean;
       upload: { data: Buffer; contentType: DocumentType; sha256: string };
-    };
+    }
+  // Sent to the bucket and checked before the transaction (decision 0058).
+  | {
+      kind: DocumentKind;
+      expiresOn: string;
+      current: boolean;
+      uploadId: string;
+      stored: StoredFile;
+    }
+  // Sent to the bucket, not confirmed in time: recorded later by the verifier.
+  // Not on file yet, so it counts as lacking.
+  | { kind: DocumentKind; expiresOn: string; current: false; uploadId: string; waiting: true };
+
+/** Uploads named in a sign-in, as checked in the bucket before the transaction. */
+export type CheckedUploads = Map<string, { row: PendingRow; confirmation: Confirmation }>;
 
 export interface DocumentCheck {
   given: Given[];
@@ -60,6 +83,7 @@ export async function checkDocuments(
   required: readonly DocumentKind[],
   documents: SignInData['documents'],
   today: string,
+  uploads: CheckedUploads = new Map(),
 ): Promise<DocumentCheck> {
   const given: Given[] = [];
   const kinds = new Set<DocumentKind>();
@@ -67,7 +91,34 @@ export async function checkDocuments(
     if (!required.includes(d.kind)) throw badRequest('That document is not asked for here');
     if (kinds.has(d.kind)) throw badRequest('Each document is given once');
     kinds.add(d.kind);
-    if ('token' in d) {
+    if ('uploadId' in d) {
+      const checked = uploads.get(d.uploadId);
+      if (!checked || checked.row.kind !== d.kind || !checked.row.expires_on)
+        throw badRequest('That upload was already used or has expired. Choose the file again.');
+      const expiresOn = checked.row.expires_on;
+      if (checked.confirmation.result === 'verified') {
+        given.push({
+          kind: d.kind,
+          expiresOn,
+          current: expiresOn >= today,
+          uploadId: d.uploadId,
+          stored: {
+            key: checked.row.storage_key,
+            size: checked.row.size_bytes,
+            sha256: checked.row.sha256,
+            contentType: checked.row.content_type as DocumentType,
+          },
+        });
+      } else {
+        given.push({
+          kind: d.kind,
+          expiresOn,
+          current: false,
+          uploadId: d.uploadId,
+          waiting: true,
+        });
+      }
+    } else if ('token' in d) {
       const row = await tx
         .selectFrom('documents')
         .select(['id', 'kind', sql<string>`to_char(expires_on, 'YYYY-MM-DD')`.as('expires_on')])
@@ -108,8 +159,43 @@ export async function recordDocuments(
   const issued: (EntryDocument & { token: string })[] = [];
   for (const g of check.given) {
     let documentId: string;
+    if ('waiting' in g) {
+      // Linked to the visit; the verifier records it once the bucket confirms it.
+      const linked = await tx
+        .updateTable('pending_uploads')
+        .set({ visit_id: ids.visitId, next_check_at: new Date() })
+        .where('id', '=', g.uploadId)
+        .where('state', 'in', ['issued', 'uploaded'])
+        .where('visit_id', 'is', null)
+        .executeTakeFirst();
+      if (Number(linked.numUpdatedRows) !== 1)
+        throw badRequest('That upload was already used or has expired. Choose the file again.');
+      continue;
+    }
     if ('existingId' in g) {
       documentId = g.existingId;
+    } else if ('stored' in g) {
+      const token = newToken();
+      const row = await tx
+        .insertInto('documents')
+        .values({
+          org_id: ids.orgId,
+          person_id: ids.personId,
+          kind: g.kind,
+          expires_on: g.expiresOn,
+          content_type: g.stored.contentType,
+          storage_key: g.stored.key,
+          size_bytes: g.stored.size,
+          sha256: g.stored.sha256,
+          token_hash: hashToken(token),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      documentId = row.id;
+      // One upload never becomes two documents (a resent sign-in, a race).
+      if (!(await markAttached(tx, g.uploadId, { documentId, visitId: ids.visitId })))
+        throw badRequest('That upload was already used or has expired. Choose the file again.');
+      issued.push({ kind: g.kind, expiresOn: g.expiresOn, token });
     } else {
       const token = newToken();
       const row = await tx
@@ -121,6 +207,7 @@ export async function recordDocuments(
           expires_on: g.expiresOn,
           content_type: g.upload.contentType,
           data: g.upload.data,
+          size_bytes: g.upload.data.length,
           sha256: g.upload.sha256,
           token_hash: hashToken(token),
         })
@@ -195,6 +282,16 @@ export async function visitDocuments(
         ])
         .execute()
     : [];
+  // Files sent to the bucket and not recorded (yet): waiting, or not received.
+  const pending = ids.length
+    ? await tx
+        .selectFrom('pending_uploads')
+        .select(['visit_id', 'kind', 'state', 'created_at'])
+        .where('visit_id', 'in', ids)
+        .where('state', 'in', ['issued', 'uploaded', 'failed'])
+        .orderBy('created_at', 'desc')
+        .execute()
+    : [];
   const result = new Map<string, VisitDocument[]>();
   for (const v of visits) {
     result.set(
@@ -206,6 +303,16 @@ export async function visitDocuments(
           .filter((x) => x.source === 'staff_later' && x.added_at)
           .sort((a, b) => (b.added_at?.getTime() ?? 0) - (a.added_at?.getTime() ?? 0))[0];
         const shown = later ?? atSignIn;
+        const sent = pending.find((p) => p.visit_id === v.id && p.kind === kind);
+        const upload = shown
+          ? sent || ofKind.length
+            ? ('received' as const)
+            : null
+          : sent
+            ? sent.state === 'failed'
+              ? ('not_received' as const)
+              : ('waiting' as const)
+            : null;
         const signInState = atSignIn
           ? atSignIn.current
             ? ('current' as const)
@@ -222,6 +329,7 @@ export async function visitDocuments(
           atSignIn: signInState,
           atSignInExpiresOn: atSignIn?.expires_on ?? null,
           notStored: (v.uploadsRefused ?? []).includes(kind),
+          upload,
         };
       }),
     );
@@ -235,18 +343,19 @@ export async function visitDocuments(
  * stays as it was. The file is never offered to the visitor's phone (its token
  * is made and thrown away). Owners and admins only; the route checks the role.
  */
-export async function addLateDocument(
+/** A late file may be added: the visit exists, asks for this kind, and lacks a current one. */
+export async function lateDocumentVisit(
   tx: TenantTx,
-  actor: { orgId: string; userId: string },
-  input: { visitId: string; kind: DocumentKind; expiresOn: string; file: Buffer },
-): Promise<void> {
+  visitId: string,
+  kind: DocumentKind,
+): Promise<{ id: string; person_id: string; location_id: string }> {
   const visit = await tx
     .selectFrom('visits')
     .select(['id', 'person_id', 'location_id', 'documents_required'])
-    .where('id', '=', input.visitId)
+    .where('id', '=', visitId)
     .executeTakeFirst();
   if (!visit) throw notFound('No such visit');
-  if (!visit.documents_required.includes(input.kind))
+  if (!visit.documents_required.includes(kind))
     throw badRequest('That document is not asked for on this visit');
   // Only while the document is missing or expired (decision 0045), judged by
   // the same rule the visit page shows: the newest late file, else sign-in.
@@ -254,35 +363,70 @@ export async function addLateDocument(
     { id: visit.id, documentsRequired: visit.documents_required },
   ]);
   // In the order asked for, so the kind's place in that list finds it.
-  const shown = documents.get(visit.id)?.[visit.documents_required.indexOf(input.kind)];
+  const shown = documents.get(visit.id)?.[visit.documents_required.indexOf(kind)];
   if (shown?.status === 'current') throw badRequest('That document is already on file and current');
+  return visit;
+}
+
+/**
+ * A file staff add to a visit after sign-in (decision 0045): the visitor sent
+ * the certificate later. Written as new rows, never an edit: the sign-in link
+ * stays as it was. The file is never offered to the visitor's phone (its token
+ * is made and thrown away). Owners and admins only; the route checks the role.
+ */
+export async function addLateDocument(
+  tx: TenantTx,
+  actor: { orgId: string; userId: string },
+  input: { visitId: string; kind: DocumentKind; expiresOn: string; file: Buffer },
+): Promise<void> {
+  const visit = await lateDocumentVisit(tx, input.visitId, input.kind);
   // The same checks as at sign-in: size, then the file's own bytes.
   if (input.file.length === 0 || input.file.length > DOCUMENT_MAX_BYTES)
     throw badRequest('The document must be a file of 8 MB or less');
   const contentType = detectDocumentType(input.file);
   if (!contentType) throw badRequest('The document must be a photo or a PDF');
+  await insertLateDocument(tx, actor, visit, input.kind, input.expiresOn, {
+    data: input.file,
+    contentType,
+    sha256: createHash('sha256').update(input.file).digest('hex'),
+  });
+}
 
+/** The rows a late document is: the file (bytes or a bucket key), its link, the audit entry. */
+export async function insertLateDocument(
+  tx: TenantTx,
+  actor: { orgId: string; userId: string },
+  visit: { id: string; person_id: string; location_id: string },
+  kind: DocumentKind,
+  expiresOn: string,
+  file: { data: Buffer; contentType: DocumentType; sha256: string } | { stored: StoredFile },
+): Promise<string> {
   const signIn = await tx
     .selectFrom('visit_documents as vd')
     .innerJoin('documents as d', 'd.id', 'vd.document_id')
     .select('vd.current')
     .where('vd.visit_id', '=', visit.id)
     .where('vd.source', '=', 'sign_in')
-    .where('d.kind', '=', input.kind)
+    .where('d.kind', '=', kind)
     .executeTakeFirst();
   const atSignIn = signIn ? (signIn.current ? 'current' : 'expired') : 'missing';
   const today = await siteToday(tx, visit.location_id);
-  const sha256 = createHash('sha256').update(input.file).digest('hex');
+  const sha256 = 'stored' in file ? file.stored.sha256 : file.sha256;
 
   const document = await tx
     .insertInto('documents')
     .values({
       org_id: actor.orgId,
       person_id: visit.person_id,
-      kind: input.kind,
-      expires_on: input.expiresOn,
-      content_type: contentType,
-      data: input.file,
+      kind,
+      expires_on: expiresOn,
+      ...('stored' in file
+        ? {
+            content_type: file.stored.contentType,
+            storage_key: file.stored.key,
+            size_bytes: file.stored.size,
+          }
+        : { content_type: file.contentType, data: file.data, size_bytes: file.data.length }),
       sha256,
       // A token is required, but this one is never given out or kept: the
       // visitor's phone can never offer this file.
@@ -296,7 +440,7 @@ export async function addLateDocument(
       org_id: actor.orgId,
       visit_id: visit.id,
       document_id: document.id,
-      current: input.expiresOn >= today,
+      current: expiresOn >= today,
       source: 'staff_later',
       added_by: actor.userId,
       added_at: sql<Date>`now()`,
@@ -314,21 +458,22 @@ export async function addLateDocument(
       // Ids and a hash only: no visitor name.
       data: JSON.stringify({
         visitId: visit.id,
-        kind: input.kind,
+        kind,
         documentId: document.id,
-        expiresOn: input.expiresOn,
+        expiresOn,
         sha256,
         atSignIn,
         note: 'added by staff after sign-in',
       }),
     })
     .execute();
+  return document.id;
 }
 
 export async function documentFile(tx: TenantTx, documentId: string) {
   const row = await tx
     .selectFrom('documents')
-    .select(['content_type', 'data', 'kind'])
+    .select(['content_type', 'data', 'kind', 'storage_key'])
     .where('id', '=', documentId)
     .executeTakeFirst();
   if (!row) throw notFound('No such document');
@@ -354,6 +499,12 @@ export async function uploadsToday(tx: TenantTx, locationId: string): Promise<nu
         WHERE (d.uploaded_at AT TIME ZONE day.timezone)::date = day.today)
       + (SELECT count(*) FROM booking_files f, day
         WHERE (f.uploaded_at AT TIME ZONE day.timezone)::date = day.today)
+      -- Files issued a signed upload and not yet recorded (decision 0058):
+      -- counted from the moment they may be sent, so the cap holds for the
+      -- bucket too. Once recorded they count above instead, never twice.
+      + (SELECT count(*) FROM pending_uploads p, day
+        WHERE p.state IN ('issued', 'uploaded')
+          AND (p.created_at AT TIME ZONE day.timezone)::date = day.today)
     )::int AS n`.execute(tx);
   return rows[0]?.n ?? 0;
 }

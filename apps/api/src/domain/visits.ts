@@ -36,6 +36,7 @@ import {
   expiredDocumentsPolicy,
   recordDocuments,
   siteToday,
+  type CheckedUploads,
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
@@ -134,6 +135,7 @@ export async function loadEntryConfig(
   entry: EntryContext,
   entryToken: string,
   schedulingEnabled = false,
+  uploads: 'inline' | 'direct' = 'inline',
 ): Promise<EntryConfig> {
   const site = await tx
     .selectFrom('locations as l')
@@ -183,6 +185,7 @@ export async function loadEntryConfig(
       hosts: (await listHosts(tx)).map((h) => ({ id: h.id, name: h.name })),
       bookings: schedulingEnabled && (await siteTakesBookings(tx, entry.locationId)),
       demo: entry.demo,
+      uploads,
     },
     visitorTypes,
   };
@@ -218,16 +221,22 @@ export async function returningCover(
 /** What a host should know about the documents of the person arriving for them. */
 function documentNotes(check: DocumentCheck): LocalizedText[] {
   const given = new Set(check.given.map((g) => g.kind));
+  const waiting = new Set(check.given.filter((g) => 'waiting' in g).map((g) => g.kind));
   return check.lacking.map((kind) =>
-    given.has(kind)
+    waiting.has(kind)
       ? {
-          en: 'Their certificate of insurance has expired.',
-          es: 'Su certificado de seguro está vencido.',
+          en: 'Their certificate of insurance is still uploading.',
+          es: 'Su certificado de seguro todavía se está subiendo.',
         }
-      : {
-          en: 'They did not give a certificate of insurance.',
-          es: 'No entregó un certificado de seguro.',
-        },
+      : given.has(kind)
+        ? {
+            en: 'Their certificate of insurance has expired.',
+            es: 'Su certificado de seguro está vencido.',
+          }
+        : {
+            en: 'They did not give a certificate of insurance.',
+            es: 'No entregó un certificado de seguro.',
+          },
   );
 }
 
@@ -383,6 +392,8 @@ export async function signIn(
   request: SignInData,
   limits: SignInLimits = { documentsMaxPerDay: null },
   now = new Date(),
+  /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
+  uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
   const type = await tx
     .selectFrom('visitor_types')
@@ -513,6 +524,7 @@ export async function signIn(
     documentsRequired,
     request.documents,
     await siteToday(tx, entry.locationId),
+    uploads,
   );
   const policy = await expiredDocumentsPolicy(tx);
   // Before anything is stored. A document offered again by its token is not a new upload.
@@ -669,6 +681,17 @@ export async function signIn(
     passToken,
     pass: await readPass(tx, hashToken(passToken)),
     documents: issued,
+    uploads: documents.given.flatMap((g) =>
+      'uploadId' in g
+        ? [
+            {
+              kind: g.kind,
+              uploadId: g.uploadId,
+              status: 'waiting' in g ? ('waiting' as const) : ('received' as const),
+            },
+          ]
+        : [],
+    ),
     covered: coveredList(covers),
     ...(returning?.issued ? { returningToken: returning.issued } : {}),
     booking,

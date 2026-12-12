@@ -103,6 +103,22 @@ export const staffEs: StaffMessages = {
   'documents.flag.missing': 'Sin seguro registrado',
   'documents.flag.notStored': 'Seguro no guardado: revíselo',
   'documents.flag.current': 'Seguro registrado',
+  // ── Archivos enviados directamente al almacén (decisión 0058) ──
+  // Spanish below needs a native speaker's read; it has not had one.
+  'documents.upload.received': 'Recibido',
+  'documents.upload.waiting': 'Esperando la subida',
+  'documents.upload.notReceived': 'No recibido',
+  'documents.upload.preparing': 'Preparando el archivo…',
+  'documents.upload.uploading': 'Subiendo… {percent}%',
+  'documents.upload.saved': 'Guardado',
+  'documents.upload.failed': 'No se envió',
+  'documents.upload.retry': 'Reintentar',
+  'documents.upload.failedNetwork':
+    'El archivo no se envió. Revise la conexión y toque Reintentar.',
+  'documents.flag.waiting': 'Seguro: esperando la subida',
+  'documents.flag.notReceived': 'Seguro no recibido',
+  'schedule.bolWaiting': 'Conocimiento de embarque: esperando la subida',
+  'schedule.bolNotReceived': 'Conocimiento de embarque no recibido',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',
   'type.askInsuranceHint':

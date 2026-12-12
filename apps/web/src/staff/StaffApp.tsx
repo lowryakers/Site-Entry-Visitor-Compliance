@@ -203,7 +203,7 @@ export default function StaffApp() {
             <VisitLogPage canExport={canEdit} />
           </Route>
           <Route path="/visits/:visitId">
-            {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} />}
+            {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}
           </Route>
           <Route path="/qr">
             <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />

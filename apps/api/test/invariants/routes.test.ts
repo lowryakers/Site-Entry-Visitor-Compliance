@@ -63,6 +63,12 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/bookings/details/:token',
     'PUT /api/bookings/details/:token',
     'POST /api/bookings/details/:token/bol',
+    // A bill of lading sent straight to the file bucket (decision 0058): a
+    // signed PUT for it, and a new one for the same file after a failed send.
+    'POST /api/bookings/details/:token/bol/uploads',
+    'POST /api/bookings/details/:token/bol/uploads/retry',
+    // The file bucket's state for the uptime monitor: counts only (decision 0058).
+    'GET /api/health/storage',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -75,6 +81,10 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/bookings/:bookingToken',
     // A returning phone asking what it need not sign again (decision 0035).
     'POST /api/entry/:entryToken/returning',
+    // A document's file, sent straight to the file bucket (decision 0058): a
+    // signed PUT for it, and a new one for the same file after a failed send.
+    'POST /api/entry/:entryToken/uploads',
+    'POST /api/entry/:entryToken/uploads/retry',
   ],
 };
 

@@ -11,7 +11,9 @@ import type { DB } from '../../src/db/schema.gen.ts';
 
 // Every table in `public`. Lead data in `growth` is Clinker's own, not a
 // tenant's (decision 0023), and has its own checks (test/support/growth.ts).
-export type TenantTable = Exclude<keyof DB, `growth.${string}`>;
+// The `storage` schema is the bucket's bookkeeping, nobody's data (decision
+// 0058), checked in test/support/storage-tables.ts.
+export type TenantTable = Exclude<keyof DB, `growth.${string}` | `storage.${string}`>;
 
 /**
  * Inserts one row belonging to `orgId` using `tx`, creating whatever it depends
@@ -43,6 +45,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   subscriptions: 'org_id',
   billing_events: 'org_id',
   documents: 'org_id',
+  pending_uploads: 'org_id',
   visit_documents: 'org_id',
   document_notices: 'org_id',
   hosts: 'org_id',
@@ -230,6 +233,21 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .execute();
   },
   bookings: makeBooking,
+  pending_uploads: async (tx, orgId) =>
+    tx
+      .insertInto('pending_uploads')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        scope: 'entry',
+        kind: 'insurance',
+        storage_key: `${orgId}/${randomUUID()}`,
+        content_type: 'application/pdf',
+        size_bytes: 8,
+        sha256: hex64(),
+        expires_on: '2030-01-01',
+      })
+      .execute(),
   booking_files: async (tx, orgId) =>
     tx
       .insertInto('booking_files')
