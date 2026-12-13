@@ -77,7 +77,7 @@ ${figure('quickstart-roll-call.png', 970, 754, 'An evacuation roll call: 2 of 4 
 <p class="sample">Screens show sample data for a fictional plant.</p>
 </main>`;
   return layout(
-    `Quickstart · ${COMPANY.product}`,
+    `Quickstart | ${COMPANY.product}`,
     `From sign-up to your first visitor in about ten minutes: set up ${COMPANY.product} step by step, from visitor types and agreements to the entrance poster.`,
     appUrl,
     body,
@@ -163,7 +163,7 @@ ${pdf('entrisa-security.pdf')}
 <p>Full details: <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/dpa">Data Processing Addendum</a></p>
 </main>`;
   return layout(
-    `Security & privacy · ${COMPANY.product}`,
+    `Security & privacy | ${COMPANY.product}`,
     `What ${COMPANY.product} keeps, who can see it, sign-in without passwords, backups, hosting and encryption, retention, sub-processors, and reporting a security issue.`,
     appUrl,
     body,
