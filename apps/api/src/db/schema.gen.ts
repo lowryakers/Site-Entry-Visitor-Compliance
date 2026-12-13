@@ -68,10 +68,12 @@ export interface BillingEvents {
 export interface BookingFiles {
   booking_id: string;
   content_type: string;
-  data: Buffer;
+  data: Buffer | null;
   id: Generated<string>;
   org_id: string;
   sha256: string;
+  size_bytes: number | null;
+  storage_key: string | null;
   uploaded_at: Generated<Timestamp>;
 }
 
@@ -129,13 +131,15 @@ export interface DocumentNotices {
 
 export interface Documents {
   content_type: string;
-  data: Buffer;
+  data: Buffer | null;
   expires_on: Timestamp;
   id: Generated<string>;
   kind: string;
   org_id: string;
   person_id: string;
   sha256: string;
+  size_bytes: number | null;
+  storage_key: string | null;
   token_hash: string;
   uploaded_at: Generated<Timestamp>;
 }
@@ -279,6 +283,33 @@ export interface OutboundEmails {
   to_address: string;
 }
 
+export interface PendingUploads {
+  added_by: string | null;
+  attempts: Generated<number>;
+  booking_file_id: string | null;
+  booking_id: string | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  document_id: string | null;
+  expires_at: Generated<Timestamp>;
+  expires_on: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  next_check_at: Generated<Timestamp>;
+  org_id: string;
+  retries_in_window: Generated<number>;
+  retry_window_started_at: Timestamp | null;
+  scope: string;
+  settled_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  state: Generated<string>;
+  storage_key: string;
+  submitted_at: Timestamp | null;
+  visit_id: string | null;
+}
+
 export interface People {
   company: string | null;
   created_at: Generated<Timestamp>;
@@ -374,6 +405,37 @@ export interface Signatures {
   signed_at: Generated<Timestamp>;
   signed_name: string;
   visit_id: string;
+}
+
+export interface StorageBackfillState {
+  bytes_moved: Generated<Int8>;
+  cursor_at: Timestamp | null;
+  cursor_id: string | null;
+  cursor_table: string | null;
+  failed: Generated<Int8>;
+  id: Generated<boolean>;
+  moved: Generated<Int8>;
+  paused: Generated<boolean>;
+  scanned: Generated<Int8>;
+  skipped: Generated<Int8>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StorageDeletions {
+  attempts: Generated<number>;
+  claimed_until: Timestamp | null;
+  deleted_at: Timestamp | null;
+  enqueued_at: Generated<Timestamp>;
+  id: Generated<Int8>;
+  storage_key: string;
+}
+
+export interface StorageSweeps {
+  deleted: number | null;
+  finished_at: Timestamp | null;
+  listed: number | null;
+  night: Timestamp;
+  started_at: Generated<Timestamp>;
 }
 
 export interface Subscriptions {
@@ -476,6 +538,7 @@ export interface DB {
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
+  pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
   retention_events: RetentionEvents;
@@ -485,6 +548,9 @@ export interface DB {
   sessions: Sessions;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  "storage.backfill_state": StorageBackfillState;
+  "storage.deletions": StorageDeletions;
+  "storage.sweeps": StorageSweeps;
   subscriptions: Subscriptions;
   users: Users;
   visit_documents: VisitDocuments;

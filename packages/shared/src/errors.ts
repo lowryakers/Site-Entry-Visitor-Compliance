@@ -21,6 +21,11 @@ export const ErrorCode = z.enum([
   'slot_taken',
   // The payment provider refused or failed; the details stay in the server's log.
   'billing_unavailable',
+  // The file store did not answer in time where the site needs the document
+  // before entry (decision 0058). Sent with Retry-After; try again shortly.
+  'storage_unavailable',
+  // A retry for a document upload the site already has (decision 0058): 409.
+  'upload_received',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

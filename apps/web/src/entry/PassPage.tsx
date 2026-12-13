@@ -10,6 +10,9 @@ import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
+import { uploadNotes, type UploadNote } from './upload-notes.ts';
+import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -34,6 +37,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [booked] = useState(() => bookedNote.get(passToken));
   // A pass from the live demo (decision 0049).
   const [demo] = useState(() => demoPass.get(passToken));
+  // Files sent to the file store with this sign-in (decision 0058), while this page is open.
+  const [sent] = useState(() => uploadNotes.get(passToken));
   useNoIndex(demo);
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -106,6 +111,14 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         }
       >
         {!signedOut && <AlreadySignedNotes notes={notes} />}
+        {!signedOut && sent.length > 0 && (
+          <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>
+            <h2 className="text-lg font-semibold">{t('upload.confirmTitle')}</h2>
+            {sent.map((note) => (
+              <SentFile key={note.uploadId} note={note} />
+            ))}
+          </section>
+        )}
         {booked && (
           <p className="text-ink-muted">
             {booked.code
@@ -196,5 +209,43 @@ export function PassCard({
         )}
       </dl>
     </section>
+  );
+}
+
+/**
+ * One file sent with the sign-in: received (the site has it), or waiting for
+ * it, with the send's own progress and a Retry while this page is open.
+ */
+function SentFile({ note }: { note: UploadNote }) {
+  const { t } = useI18n();
+  const upload = useUploadSlot(note.slot);
+  const state = useUploadState(upload);
+  // A retry the site answered with "already received" (409): received, no Retry.
+  const received = note.status === 'received' || state?.received === true;
+  // The browser may still be sending it, or it may have failed: show that too.
+  const live = !received && state ? state : null;
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-(--radius-control) border border-line px-4 py-3">
+      <p className="font-medium">{t(`upload.kind.${note.kind}`)}</p>
+      <p data-testid="confirm-upload-status" data-status={received ? 'received' : note.status}>
+        {t(received ? 'upload.received' : 'upload.waiting')}
+      </p>
+      {live && upload && (
+        <UploadStatus
+          state={live}
+          labels={{
+            preparing: t('upload.preparing'),
+            uploading: (percent) => t('upload.uploading', { percent }),
+            saved: t('upload.saved'),
+            failed: t('upload.failed'),
+            retry: t('upload.retry'),
+          }}
+          failedMessage={t('upload.failedNetwork')}
+          onRetry={() => {
+            upload.retry();
+          }}
+        />
+      )}
+    </div>
   );
 }

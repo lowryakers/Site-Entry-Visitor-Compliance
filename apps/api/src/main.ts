@@ -1,6 +1,6 @@
 import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
-import { parseConfig, ServerConfig } from './config.ts';
+import { parseConfig, s3Settings, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
@@ -15,6 +15,7 @@ import { leadSender } from './leads/senders.ts';
 import { randomSecret, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, twilioSmsProvider } from './leads/sms/provider.ts';
 import { buildServer } from './server.ts';
+import { createStorage } from './storage/index.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
@@ -43,6 +44,18 @@ const billing =
         },
       })
     : null;
+
+// The file bucket (decision 0058), or none (files stay in Postgres). Made before
+// the server's logger exists; its lines go through this until then.
+const storageLog = {
+  info: (obj: object, msg: string): void => {
+    process.stdout.write(`${JSON.stringify({ level: 30, ...obj, msg })}\n`);
+  },
+  warn: (obj: object, msg: string): void => {
+    process.stdout.write(`${JSON.stringify({ level: 40, ...obj, msg })}\n`);
+  },
+};
+const storage = createStorage(s3Settings(config), storageLog);
 
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
@@ -80,6 +93,7 @@ const app = await buildServer({
   documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
   schedulingEnabled: config.SCHEDULING_ENABLED,
   demoEnabled: config.DEMO_ENABLED,
+  storage,
   billing,
   retentionCoupons: {
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
@@ -97,6 +111,13 @@ const app = await buildServer({
 billingLog.error = (message) => {
   app.log.error(message);
 };
+storageLog.info = (obj, msg) => {
+  app.log.info(obj, msg);
+};
+storageLog.warn = (obj, msg) => {
+  app.log.warn(obj, msg);
+};
+app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage');
 
 // The config check has already refused to start without each transport's settings.
 const transport =
@@ -135,6 +156,8 @@ const leadEmail =
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  storage,
+  sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   leads: {
     settings: leads,
     sender: leadSender({

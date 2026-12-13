@@ -12,6 +12,8 @@ import type {
   ScheduleSettings,
   ScheduleSettingsUpdate,
   SlotDays,
+  BookingUploadRequest,
+  UploadTicket,
 } from '@app/shared';
 import { call, send } from './api.ts';
 
@@ -36,6 +38,13 @@ export const schedulingApi = {
     call<DetailsView>('PUT', details(token), update),
   uploadBillOfLading: (token: string, file: Blob) =>
     send<DetailsView>('POST', `${details(token)}/bol`, { file }),
+  // A bill of lading straight to the private file store (decision 0058).
+  bolUpload: (token: string, request: BookingUploadRequest) =>
+    call<UploadTicket>('POST', `${details(token)}/bol/uploads`, request),
+  bolUploadRetry: (token: string, uploadId: string) =>
+    call<UploadTicket>('POST', `${details(token)}/bol/uploads/retry`, { uploadId }),
+  attachBillOfLading: (token: string, uploadId: string) =>
+    call<DetailsView>('POST', `${details(token)}/bol`, { uploadId }),
   schedule: (date?: string) =>
     call<ScheduleDay>('GET', `/api/staff/schedule${date ? `?date=${enc(date)}` : ''}`),
   scheduleAction: (id: string, action: ScheduleAction) =>

@@ -9,6 +9,7 @@ import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Database } from './database.ts';
 import type { DB } from './schema.gen.ts';
+import { markTenantTx } from '../storage/guard.ts';
 
 declare const tenantScoped: unique symbol;
 
@@ -25,6 +26,7 @@ export async function withTenant<T>(
   const id = OrgId.parse(orgId);
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.org_id', ${id}, true)`.execute(trx);
-    return work(trx as TenantTx);
+    // Marked, so a bucket call made inside throws in tests (decision 0058).
+    return markTenantTx(() => work(trx as TenantTx));
   });
 }

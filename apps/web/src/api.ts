@@ -41,6 +41,9 @@ import type {
   ReturningRequest,
   ReturningResponse,
   BookingPrefill,
+  EntryUploadRequest,
+  LateUploadRequest,
+  UploadTicket,
   PreviousRecord,
 } from '@app/shared';
 
@@ -118,6 +121,18 @@ export const api = {
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  // Files straight to the private file store (decision 0058).
+  entryUpload: (token: string, request: EntryUploadRequest) =>
+    call<UploadTicket>('POST', `${entry(token)}/uploads`, request),
+  /** After sign-in: a pending document's retry from the visitor's own pass (decision 0058). */
+  passUploadRetry: (token: string, passToken: string, uploadId: string) =>
+    call<UploadTicket>(
+      'POST',
+      `${entry(token)}/passes/${encodeURIComponent(passToken)}/uploads/retry`,
+      { uploadId },
+    ),
+  entryUploadRetry: (token: string, uploadId: string) =>
+    call<UploadTicket>('POST', `${entry(token)}/uploads/retry`, { uploadId }),
   returning: (token: string, request: ReturningRequest) =>
     call<ReturningResponse>('POST', `${entry(token)}/returning`, request),
   documentOnFile: (token: string, documentToken: string) =>
@@ -144,6 +159,25 @@ export const api = {
       'POST',
       `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
       { file },
+    ),
+  /** The same, sent to the private file store first (decision 0058). */
+  lateUpload: (visitId: string, kind: string, request: LateUploadRequest) =>
+    call<UploadTicket>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}/uploads`,
+      request,
+    ),
+  lateUploadRetry: (visitId: string, kind: string, uploadId: string) =>
+    call<UploadTicket>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}/uploads/retry`,
+      { uploadId },
+    ),
+  attachLateDocument: (visitId: string, kind: string, expiresOn: string, uploadId: string) =>
+    call<VisitDetail>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
+      { uploadId },
     ),
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),

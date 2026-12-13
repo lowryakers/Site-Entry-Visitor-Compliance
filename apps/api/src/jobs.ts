@@ -8,6 +8,8 @@ import type { Database } from './db/database.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
 import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
+import { nightlySweep, processDeletions, verifyPendingUploads } from './storage/jobs.ts';
+import type { Storage } from './storage/index.ts';
 
 /** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
 export const DOCUMENT_REMINDER_DAYS = 14;
@@ -24,7 +26,14 @@ export function startJobs(
   db: Database,
   transport: EmailTransport,
   log: FastifyBaseLogger,
-  options: { billingEnabled: boolean; leads?: Omit<LeadJobDeps, 'db' | 'log'> },
+  options: {
+    billingEnabled: boolean;
+    leads?: Omit<LeadJobDeps, 'db' | 'log'>;
+    /** The file bucket (decision 0058); its jobs do nothing without one. */
+    storage?: Storage;
+    /** The orphan sweep only counts (STORAGE_SWEEP_DRY_RUN). */
+    sweepDryRun?: boolean;
+  },
 ): Jobs {
   const outbox = sqlOutbox(db);
   // A kick that arrives mid-run is remembered, so email queued during a send
@@ -129,7 +138,40 @@ export function startJobs(
       log.error({ err, fn: 'app.wipe_demo_data' }, 'demo: app.wipe_demo_data() failed');
     }
   };
+  // The file bucket (decision 0058): confirm uploads a visit or booking waits
+  // on, delete what the purge listed, and once a night remove objects nothing
+  // refers to. Each one at a time per instance; several instances share the
+  // work through leases.
+  const storageJob = (name: string, run: () => Promise<unknown>) => {
+    let running = false;
+    return async () => {
+      if (running || !options.storage || options.storage.mode !== 'direct') return;
+      running = true;
+      try {
+        await run();
+      } catch (err) {
+        log.error({ err, job: name }, `storage: ${name} failed`);
+      } finally {
+        running = false;
+      }
+    };
+  };
+  const storage = options.storage;
+  const verifyUploads = storageJob('verifier', () =>
+    storage ? verifyPendingUploads(db, storage, log) : Promise.resolve(),
+  );
+  const deleteObjects = storageJob('deletions', () =>
+    storage ? processDeletions(db, storage, log) : Promise.resolve(),
+  );
+  const sweep = storageJob('sweep', () =>
+    storage
+      ? nightlySweep(db, storage, log, { dryRun: options.sweepDryRun === true })
+      : Promise.resolve(),
+  );
   const timers = [
+    setInterval(() => void verifyUploads(), 60_000),
+    setInterval(() => void deleteObjects(), 5 * 60_000),
+    setInterval(() => void sweep(), 10 * 60_000),
     setInterval(() => void sendEmail(), 15_000),
     setInterval(() => void closeStale(), 5 * 60_000),
     setInterval(() => void remindDocuments(), 60 * 60_000),

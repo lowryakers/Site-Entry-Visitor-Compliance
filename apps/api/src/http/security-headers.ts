@@ -10,7 +10,19 @@ import type { FastifyInstance } from 'fastify';
  * allowed (the public site's <style> block and style="" attributes). The
  * site's JSON-LD block is data, not script, so it needs nothing here.
  */
-export const CONTENT_SECURITY_POLICY = [
+/**
+ * The policy, with the file bucket's origins added to connect-src when the
+ * browser sends files there (decision 0058). Nothing else changes.
+ */
+export function contentSecurityPolicy(connectOrigins: readonly string[] = []): string {
+  return CSP_DIRECTIVES.map((d) =>
+    d === "connect-src 'self'" && connectOrigins.length
+      ? `connect-src 'self' ${connectOrigins.join(' ')}`
+      : d,
+  ).join('; ');
+}
+
+const CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
@@ -21,7 +33,10 @@ export const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-].join('; ');
+];
+
+/** The policy with nothing added: no file bucket. */
+export const CONTENT_SECURITY_POLICY = contentSecurityPolicy();
 
 /** On every response, whatever its type. */
 export const BASE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -36,16 +51,25 @@ export const BASE_SECURITY_HEADERS: Readonly<Record<string, string>> = {
 export const STRICT_TRANSPORT_SECURITY = 'max-age=15552000';
 
 /** Every header the server adds, for a page served elsewhere (the preview server). */
-export function pageSecurityHeaders(https: boolean): Record<string, string> {
+export function pageSecurityHeaders(
+  https: boolean,
+  connectOrigins: readonly string[] = [],
+): Record<string, string> {
   return {
     ...BASE_SECURITY_HEADERS,
-    'content-security-policy': CONTENT_SECURITY_POLICY,
+    'content-security-policy': contentSecurityPolicy(connectOrigins),
     ...(https ? { 'strict-transport-security': STRICT_TRANSPORT_SECURITY } : {}),
   };
 }
 
-export function securityHeaders(app: FastifyInstance, publicUrl: string): void {
+export function securityHeaders(
+  app: FastifyInstance,
+  publicUrl: string,
+  /** The file bucket's origins, when the browser sends files there (decision 0058). */
+  connectOrigins: readonly string[] = [],
+): void {
   const https = new URL(publicUrl).protocol === 'https:';
+  const policy = contentSecurityPolicy(connectOrigins);
   app.addHook('onSend', async (_request, reply, payload) => {
     const set = (name: string, value: string) => {
       if (!reply.hasHeader(name)) void reply.header(name, value);
@@ -54,7 +78,7 @@ export function securityHeaders(app: FastifyInstance, publicUrl: string): void {
     if (https) set('strict-transport-security', STRICT_TRANSPORT_SECURITY);
     const type = reply.getHeader('content-type');
     if (typeof type === 'string' && type.startsWith('text/html'))
-      set('content-security-policy', CONTENT_SECURITY_POLICY);
+      set('content-security-policy', policy);
     return payload;
   });
 }

@@ -11,3 +11,4 @@ export * from './editing.ts';
 export * from './billing.ts';
 export * from './lead-contracts.ts';
 export * from './scheduling.ts';
+export * from './uploads.ts';

@@ -2,8 +2,12 @@
 // every query runs as that member's org.
 import {
   DOCUMENT_MAX_BYTES,
+  AttachUploadRequest,
   DocumentKind,
   EntryPointInfos,
+  LateUploadRequest,
+  UploadRetryRequest,
+  UploadTicket,
   RollCall,
   RollCallMark,
   RollCallSummaries,
@@ -15,7 +19,29 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
-import { addLateDocument, documentFile } from '../domain/documents.ts';
+import {
+  addLateDocument,
+  documentFile,
+  insertLateDocument,
+  lateDocumentVisit,
+  type DocumentType,
+} from '../domain/documents.ts';
+import {
+  confirmUpload,
+  insertPending,
+  lockOpenUpload,
+  markAttached,
+  openPending,
+  refuse,
+  requireDirect,
+  retireUploadedObject,
+  retryUpload,
+  ticketFor,
+  UPLOAD_USED,
+} from '../domain/uploads.ts';
+import { redirectToStoredFile } from '../http/stored-file.ts';
+import { postgresStorage } from '../storage/postgres.ts';
+import type { Storage } from '../storage/index.ts';
 import {
   currentRollCall,
   finishRollCall,
@@ -56,7 +82,11 @@ const EXTENSION = {
 } as const;
 
 export const staffRoutes =
-  (db: Database, publicUrl: string): FastifyPluginCallbackZod =>
+  (
+    db: Database,
+    publicUrl: string,
+    storage: Storage = postgresStorage(),
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const asUser = <T>(
       request: Parameters<typeof userOf>[0],
@@ -141,6 +171,53 @@ export const staffRoutes =
       },
       async (request) => {
         const { orgId, userId } = userOf(request);
+        // A file already sent to the bucket (decision 0058): checked there
+        // first, outside any transaction; then only rows are written.
+        const attach = AttachUploadRequest.safeParse(request.body);
+        if (attach.success) {
+          requireDirect(storage);
+          const { visitId, kind } = request.params;
+          const [row] = await asUser(request, (tx) => openPending(tx, [attach.data.uploadId]));
+          if (!row || row.scope !== 'late' || row.visit_id !== visitId || row.kind !== kind)
+            throw UPLOAD_USED();
+          const confirmation = await confirmUpload(storage, row);
+          if (confirmation.result === 'refused') {
+            await refuse(db, storage, [row], request.log);
+            throw badRequest('The document must be a photo or a PDF');
+          }
+          return asUser(request, async (tx) => {
+            // Only the key that was checked, and only if it is still the slot's newest.
+            await lockOpenUpload(
+              tx,
+              row.id,
+              confirmation.result === 'verified' ? row.storage_key : undefined,
+            );
+            if (confirmation.result === 'verified') {
+              const visit = await lateDocumentVisit(tx, visitId, kind);
+              const documentId = await insertLateDocument(
+                tx,
+                { orgId, userId },
+                visit,
+                kind,
+                row.expires_on ?? request.query.expiresOn,
+                {
+                  // The copy the server checked and hashed (decision 0058).
+                  stored: {
+                    key: confirmation.stored.key,
+                    size: row.size_bytes,
+                    sha256: confirmation.stored.sha256,
+                    contentType: row.content_type as DocumentType,
+                  },
+                },
+              );
+              if (!(await markAttached(tx, row.id, { documentId }))) throw UPLOAD_USED();
+              await retireUploadedObject(tx, row.storage_key);
+            }
+            // Not confirmed in time: it stays linked to the visit, shown as
+            // waiting, and the verifier records it when the bucket answers.
+            return visitDetail(tx, visitId);
+          });
+        }
         if (!Buffer.isBuffer(request.body))
           throw badRequest('Send the document as a photo or a PDF');
         const file = request.body;
@@ -160,6 +237,69 @@ export const staffRoutes =
       },
     );
 
+    // A late document's file, before it is sent (decision 0058): the same
+    // checks as adding it, then a signed PUT straight to the bucket.
+    app.post(
+      '/api/staff/visits/:visitId/documents/:kind/uploads',
+      {
+        config: { access: 'user', roles: ['owner', 'admin'] },
+        schema: {
+          params: LateDocumentParams,
+          body: LateUploadRequest,
+          response: { 200: UploadTicket },
+        },
+      },
+      async (request) => {
+        requireDirect(storage);
+        const { orgId, userId } = userOf(request);
+        const body = request.body;
+        const pending = await asUser(request, async (tx) => {
+          const visit = await lateDocumentVisit(tx, request.params.visitId, request.params.kind);
+          return insertPending(tx, {
+            orgId,
+            locationId: visit.location_id,
+            scope: 'late',
+            kind: request.params.kind,
+            contentType: body.contentType,
+            size: body.size,
+            sha256: body.sha256,
+            expiresOn: body.expiresOn,
+            visitId: visit.id,
+            addedBy: userId,
+          });
+        });
+        return ticketFor(storage, {
+          id: pending.id,
+          key: pending.key,
+          contentType: body.contentType,
+          size: body.size,
+        });
+      },
+    );
+
+    app.post(
+      '/api/staff/visits/:visitId/documents/:kind/uploads/retry',
+      {
+        config: { access: 'user', roles: ['owner', 'admin'] },
+        schema: {
+          params: LateDocumentParams,
+          body: UploadRetryRequest,
+          response: { 200: UploadTicket },
+        },
+      },
+      async (request) =>
+        retryUpload(
+          db,
+          storage,
+          userOf(request).orgId,
+          request.body.uploadId,
+          (row) =>
+            row.scope === 'late' &&
+            row.visit_id === request.params.visitId &&
+            row.kind === request.params.kind,
+        ),
+    );
+
     // A visitor's uploaded file, opened by staff. Served as an attachment-safe
     // download with no scripting: the bytes came from a member of the public.
     app.get(
@@ -168,6 +308,13 @@ export const staffRoutes =
       async (request, reply) => {
         const file = await asUser(request, (tx) => documentFile(tx, request.params.documentId));
         const ext = EXTENSION[file.content_type as keyof typeof EXTENSION];
+        // In the bucket (decision 0058): after the transaction, a 60-second link.
+        if (file.storage_key)
+          return redirectToStoredFile(reply, storage, {
+            storageKey: file.storage_key,
+            contentType: file.content_type,
+            filename: `${file.kind}.${ext}`,
+          });
         return reply
           .type(file.content_type)
           .header('content-disposition', `inline; filename="${file.kind}.${ext}"`)

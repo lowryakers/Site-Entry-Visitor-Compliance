@@ -66,6 +66,10 @@ export const bookingEs: Record<BookingMessageKey, string> = {
   'booking.details.addedPdf': 'PDF agregado a las {time}',
   'booking.details.addedPhoto': 'Foto agregada a las {time}',
   'booking.details.bolFull': 'Esta reserva ya tiene sus 3 archivos.',
+  // ── Archivos enviados directamente al almacén (decisión 0058) ──
+  // Spanish below needs a native speaker's read; it has not had one.
+  'booking.details.bolWaiting': 'Archivo {n}: esperando la subida',
+  'booking.details.bolNotReceived': 'Archivo {n}: no recibido. Agréguelo de nuevo.',
   'booking.details.save': 'Guardar',
   'booking.details.saved': 'Guardado',
   'booking.notice':
