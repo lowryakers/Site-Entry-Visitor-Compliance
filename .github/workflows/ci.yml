@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'claude/**']
-  pull_request:
+    branches: ['claude/signup-evidence-diag-*']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,68 +12,19 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Checks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
-      MIGRATION_DATABASE_URL: postgres://se_owner:ci_owner_password@localhost:5432/site_entry_ci
-      DATABASE_URL: postgres://se_api:ci_api_password@localhost:5432/site_entry_ci
-      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      - name: Formatting
-        run: pnpm format:check
-      - name: Lint
-        run: pnpm lint
-      - name: Types
-        run: pnpm typecheck
-
-      # A brand-new database, provisioned and migrated from 0001, exactly as a
-      # new deployment or a disaster-recovery restore would be.
-      - name: Provision and migrate a fresh database
-        run: pnpm db:provision && pnpm db:migrate
-      - name: Generated database types match the migrations
-        run: pnpm db:types --verify
-
-      # Unit tests and the invariant suites: tenant isolation, append-only
-      # evidence, database privileges, migrations, route access.
-      - name: Tests
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
-      - name: JavaScript budget for phones
-        run: pnpm --filter @app/web check:bundle
-
   e2e:
     # One job per Playwright project, in parallel. Together they run exactly
     # what the single job ran (the whole suite on three devices); each has its
     # own 30-minute limit. The single job reached its 25-minute limit at ~24
     # minutes for the full suite.
-    name: Browser tests (${{ matrix.project }})
+    name: Sign-up x100 (${{ matrix.project }} ${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        project: [phone-android, tablet-kiosk, phone-iphone]
+        project: [phone-iphone]
+        shard: [1, 2, 3, 4, 5, 6]
     # Playwright's own image has the browsers and their system packages
     # preinstalled, so the job never waits on an apt mirror (one took 18 min
     # and cancelled PR #35). The tag must match @playwright/test in
@@ -130,32 +80,25 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=${{ matrix.project }}
+          cd apps/web
+          set +e
+          # DIAGNOSTIC ONLY: the sign-up specs, 100 times each, on iPhone WebKit.
+          pnpm exec playwright test e2e/setup.spec.ts e2e/signup-form.spec.ts e2e/signup-late-load.spec.ts e2e/signup-packs.spec.ts e2e/signup-unavailable.spec.ts e2e/form-mounts-once.spec.ts --project=${{ matrix.project }} --repeat-each=100 --shard=${{ matrix.shard }}/6 --reporter=list
+          echo "REPEAT_EXIT=$?"
+          node scripts/diag-api-log.mjs .e2e/api.log
+          exit 0
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-screenshots-${{ matrix.project }}
+          name: e2e-screenshots-${{ matrix.project }}-${{ matrix.shard }}
           path: apps/web/.e2e/screenshots
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 7
-
-  # The one status to require: green only when every device's job is green.
-  browser-tests:
-    name: Browser tests
-    needs: e2e
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: All three devices passed
-        run: |
-          echo "e2e matrix result: ${{ needs.e2e.result }}"
-          test "${{ needs.e2e.result }}" = success
