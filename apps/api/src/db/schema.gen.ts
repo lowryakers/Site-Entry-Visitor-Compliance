@@ -357,6 +357,14 @@ export interface ReturningTokens {
   token_hash: string;
 }
 
+export interface ReviewAsks {
+  clicked_at: Timestamp | null;
+  dismissals: Generated<number>;
+  hidden_until: Timestamp | null;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface RollCallPeople {
   accounted_at: Timestamp | null;
   accounted_by: string | null;
@@ -543,6 +551,7 @@ export interface DB {
   previous_records: PreviousRecords;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
+  review_asks: ReviewAsks;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;

@@ -571,6 +571,11 @@ export const staffEn = {
   'preview.passEnd':
     'This is the pass your visitors get. Nothing was saved: no visit, no signature, no email.',
   'preview.again': 'Start the preview again',
+  // The owner's request for a G2 review (decision 0064).
+  'reviewAsk.text': 'Is Entrisa working for you? A short review on G2 helps other plants find us.',
+  'reviewAsk.leave': 'Leave a review',
+  'reviewAsk.newTab': '(opens in a new tab)',
+  'reviewAsk.notNow': 'Not now',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

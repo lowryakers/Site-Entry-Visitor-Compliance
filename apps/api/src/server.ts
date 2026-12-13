@@ -30,6 +30,7 @@ import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
+import { reviewAskRoutes } from './routes/review-ask.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { previewRoutes } from './routes/preview.ts';
@@ -39,6 +40,7 @@ import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 import { postgresStorage } from './storage/postgres.ts';
+import type { ReviewAskSettings } from './domain/review-ask.ts';
 import type { Storage } from './storage/index.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
@@ -97,6 +99,10 @@ export interface ServerDeps {
   demoEnabled?: boolean;
   /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
   storage?: Storage;
+  /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
+  reviewAsk?: ReviewAskSettings | null;
+  /** The clock the review banner's rules read (tests move it). Absent: the real one. */
+  now?: () => Date;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -215,6 +221,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    reviewAskRoutes({
+      db: deps.db,
+      settings: deps.reviewAsk ?? null,
+      billingEnabled: Boolean(deps.billing),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
   await app.register(
     schedulingRoutes({
       db: deps.db,

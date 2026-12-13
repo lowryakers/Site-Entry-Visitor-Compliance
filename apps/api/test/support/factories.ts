@@ -59,6 +59,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   bookings: 'org_id',
   booking_files: 'org_id',
   previous_records: 'org_id',
+  review_asks: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -468,5 +469,10 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
       })
+      .execute(),
+  review_asks: (tx, orgId) =>
+    tx
+      .insertInto('review_asks')
+      .values({ org_id: orgId, dismissals: 1, hidden_until: new Date(Date.now() + 86_400_000) })
       .execute(),
 };
