@@ -37,28 +37,53 @@ Files land in `apps/web/public/media/` and are served from our own origin.
   in both shapes with the system's ffmpeg (silent, kept in
   `.out/<cut>/<shape>/video.mp4`), and a poster per shape. Then the sound.
 - `audio.ts`: the sound for each cut, the same for both shapes. An English
-  voiceover read by Piper from the caption lines (one clip per line, at its
+  voiceover read by Kokoro from the spoken lines (one clip per line, at its
   cue), a soft pad made in code, mixed with the music ducked under the voice
   and set to -16 LUFS, then muxed onto the silent video with `-c:v copy` (the
   pictures are not re-encoded) into `public/media/`. `assemble.sh --audio-only`
-  remakes only the sound, from the pictures already in `.out/`.
+  remakes only the sound, from the pictures already in `.out/`;
+  `--audio-from-mp4` from the previous version's committed files.
 
 ## The voice
 
-The voiceover needs Piper and one voice, `en_US-ljspeech-high` (model MIT;
-trained on LJ Speech, public domain; decision 0050). `audio.ts` checks the
-voice file's sha256.
+The voiceover is Kokoro-82M v1.0, voice `af_heart`, run offline through
+kokoro-onnx (`tts-kokoro.py`). It reads each scene's spoken lines (`voice` in
+`scenes.ts`), not the cards drawn in the pictures; the caption tracks and the
+page's transcript are the same spoken lines.
+
+Licences (decision 0050): the model and its voices are Apache-2.0
+(hf.co/hexgrad/Kokoro-82M; trained on permissive or non-copyrighted audio per
+its model card; the American English voices carry no CC BY attribution).
+kokoro-onnx is MIT. The espeak-ng phonemizer it uses is GPL, but it runs only
+here, at build time, and ships nothing. No attribution is needed in the
+product.
+
+Everything is pinned, and `audio.ts` stops the build on any mismatch:
+kokoro-onnx 0.6.1, onnxruntime 1.32.0, and the two model files from
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0:
+
+| File               | sha256                                                             |
+| ------------------ | ------------------------------------------------------------------ |
+| `kokoro-v1.0.onnx` | `7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5` |
+| `voices-v1.0.bin`  | `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d` |
 
 ```bash
-python3 -m venv ~/.piper && ~/.piper/bin/pip install piper-tts==1.9.1
-curl -L -o ~/.piper/en_US-ljspeech-high.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx
-curl -L -o ~/.piper/en_US-ljspeech-high.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx.json
-export PIPER=~/.piper/bin/piper PIPER_VOICE=~/.piper/en_US-ljspeech-high.onnx
+python3 -m venv ~/.kokoro && ~/.kokoro/bin/pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0
+curl -L -o ~/.kokoro/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -L -o ~/.kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+export KOKORO_PY=~/.kokoro/bin/python KOKORO_MODEL=~/.kokoro/kokoro-v1.0.onnx KOKORO_VOICES=~/.kokoro/voices-v1.0.bin
 ```
 
-A caption line that changes is read again on the next build. If a line is
-too long for its cue even at 1.15× speed, the build stops and names it:
-shorten the line or lengthen the scene in `scenes.ts`.
+Each line starts 0.15 s after its cue and must end at least 0.25 s before the
+cue does. A line may be sped up to 1.15x; one that still would not fit stops
+the build and is named: shorten it or lengthen the scene in `scenes.ts`.
+
+**Only the sound changed?** Bump `MP4_VERSION` in `scenes.ts`, run
+`node video/generate.ts` (the caption tracks and transcript), then
+`bash video/assemble.sh --audio-from-mp4`. It takes each picture from the
+previous version's committed file (`-map 0:v:0 -c:v copy`, relabelled H.264
+level 4.1), adds the new soundtrack with `-movflags +faststart`, and writes the
+new files. Then delete the previous version's mp4s and caption tracks.
 
 ## Re-recording when screens change
 
@@ -68,7 +93,7 @@ About 5 minutes in all: 2 to record, 2 to encode, 1 to check.
    `MP4_VERSION`, for the video files). Every file name carries `-vN`, and
    browsers keep them for a year, so a new file needs a new name.
 2. `pnpm video:record`. Linux, with the PostgreSQL server binaries, ffmpeg
-   and libfaketime installed (`apt-get install ffmpeg faketime`), and Piper
+   and libfaketime installed (`apt-get install ffmpeg faketime`), and Kokoro
    set up (above). It records both cuts, regenerates the captions and
    transcript, and assembles, sound included.
 3. After a new recording, `assemble.ts` stops until each clip's blank start
