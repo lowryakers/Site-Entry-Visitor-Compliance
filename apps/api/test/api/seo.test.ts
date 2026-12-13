@@ -396,8 +396,8 @@ describe('the footer', () => {
         html.indexOf('<div class="foot">'),
       );
     }
-    // Today: Quickstart, Security, Support; then the solution pages (decision 0051)
-    // and the free tools (decision 0053).
+    // Today: Quickstart, Security, Support; then the solution pages (decision 0051),
+    // the comparison pages (decision 0052) and the free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
@@ -407,6 +407,10 @@ describe('the footer', () => {
       '/contractor-sign-in',
       '/warehouse-driver-check-in',
       '/digital-visitor-log',
+      '/envoy-alternative',
+      '/swipedon-alternative',
+      '/greetly-alternative',
+      '/ilobby-alternative',
       '/visitor-sign-in-sheet',
       '/visitor-policy-template',
       '/visitor-health-questionnaire',
@@ -453,6 +457,7 @@ describe('the footer', () => {
     expect([...nav.matchAll(/<nav aria-label="([^"]+)">/g)].map((m) => m[1])).toEqual([
       'Product',
       'Solutions',
+      'Compare',
       'Free tools',
     ]);
     expect(nav).toContain('<a href="/tools/badge-maker">Badge maker</a>');

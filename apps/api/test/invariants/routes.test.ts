@@ -28,6 +28,11 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    // The comparison pages (decision 0052), rate-limited.
+    'GET /envoy-alternative',
+    'GET /swipedon-alternative',
+    'GET /greetly-alternative',
+    'GET /ilobby-alternative',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',

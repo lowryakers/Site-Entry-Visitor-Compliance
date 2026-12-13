@@ -7,6 +7,7 @@
 // Adding a public page: register its route, then add one row here. That is all
 // the wiring there is (vite.config.ts reads this list too).
 import { LEGAL_DOCUMENTS, type LegalDocument } from '@app/shared/legal';
+import { COMPETITORS } from './competitors.ts';
 
 /** Where a page sits on the site: the footer groups it under these. */
 export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
@@ -137,6 +138,14 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'make a printable "Sign in here" QR poster for any https link',
   },
+  // The comparison pages (decision 0052), one per competitor in competitors.ts.
+  ...COMPETITORS.map((c): PublicPage => ({
+    path: `/${c.slug}`,
+    title: `${c.name} alternative`,
+    group: 'compare',
+    footer: true,
+    summary: `Entrisa beside ${c.product}: dated, sourced prices for one site`,
+  })),
 ];
 
 /** Pages that exist only while a server switch is on: in the sitemap only

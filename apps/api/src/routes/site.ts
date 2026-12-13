@@ -6,6 +6,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
+import { comparePages } from '../site/compare.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
 import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
 import { publicPagesFor } from '../site/registry.ts';
@@ -81,6 +82,23 @@ export const siteRoutes =
           .headers({ 'cache-control': page['cache-control'] })
           .type(page['content-type'])
           .send(page.body),
+      );
+    }
+
+    // The comparison pages (decision 0052), limited like /try: they are read
+    // by crawlers more than by people.
+    for (const [path, body] of comparePages(appUrl, demo)) {
+      const page = html(body);
+      app.get(
+        path,
+        {
+          config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } },
+        },
+        async (_request, reply) =>
+          reply
+            .headers({ 'cache-control': page['cache-control'] })
+            .type(page['content-type'])
+            .send(page.body),
       );
     }
 

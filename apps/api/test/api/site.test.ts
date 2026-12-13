@@ -11,6 +11,8 @@ import { SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
+import { COMPETITORS } from '../../src/site/competitors.ts';
+import { SQF_SOURCE } from '../../src/site/compare.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -36,8 +38,11 @@ const SCRIPTS_OF = (url: string) => [
     : []),
 ];
 /** Where a page's Start free trial goes: a solution page names itself (decision 0051). */
+// Solution and comparison pages tag their sign-up links with their slug (decisions 0051, 0052).
 const SIGNUP_OF = (url: string) =>
-  SOLUTIONS.some((s) => s.path === url) ? `${APP}/signup?from=${url.slice(1)}` : `${APP}/signup`;
+  SOLUTIONS.some((s) => s.path === url) || COMPETITORS.some((c) => `/${c.slug}` === url)
+    ? `${APP}/signup?from=${url.slice(1)}`
+    : `${APP}/signup`;
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -222,9 +227,16 @@ describe('every public page', () => {
         [TOOL_PATHS.policy]: SQFI,
         [TOOL_PATHS.health]: CFR_117_10,
       };
+      // The comparison pages link each price's source and the SQF standard's
+      // owner (decision 0052).
+      const compared = COMPETITORS.find((c) => `/${c.slug}` === url);
+      const compareSources = compared
+        ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
+        : [];
       const outbound = [
         ...(url === '/support' ? [STATUS_URL] : []),
         ...(toolSources[url] ? [toolSources[url]] : []),
+        ...compareSources,
         canonical,
         ...sources,
       ];
@@ -353,6 +365,7 @@ describe('for search engines', () => {
       'https://entrisa.com/security',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
+      ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
