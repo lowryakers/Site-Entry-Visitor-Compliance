@@ -58,7 +58,13 @@ async function watchingPool<T>(work: () => Promise<T>) {
   }, 5);
   try {
     const result = await work();
-    return { result, maxWaiting, maxCheckedOut, samples, meanCheckedOut: samples ? sum / samples : 0 };
+    return {
+      result,
+      maxWaiting,
+      maxCheckedOut,
+      samples,
+      meanCheckedOut: samples ? sum / samples : 0,
+    };
   } finally {
     clearInterval(timer);
   }
