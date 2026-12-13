@@ -6,7 +6,7 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
-import { Button, Notice, Screen } from '../ui/ui.tsx';
+import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
@@ -14,7 +14,7 @@ import { uploadNotes, type UploadNote } from './upload-notes.ts';
 import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 
-function useNow(): Date {
+export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => {
@@ -54,17 +54,11 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     });
   }, [entryToken, passToken]);
 
-  const time = (iso: string | Date, withSeconds = false) =>
-    new Intl.DateTimeFormat(language, { timeStyle: withSeconds ? 'medium' : 'short' }).format(
-      new Date(iso),
-    );
   // The booking's time as the site keeps it, whatever zone the phone is in.
   const siteTime = (b: { startsAt: string; timezone: string }) =>
     new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: b.timezone }).format(
       new Date(b.startsAt),
     );
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
 
   if (invalid) return <Screen title={t('pass.invalid')} />;
   if (!pass) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
@@ -84,7 +78,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
 
   const signedOut = pass.signedOutAt !== null;
   return (
-    <>
+    // "Visitor sign-in by Entrisa" under the pass (decision 0055), if the site shows it.
+    <EntrisaLinkProvider place={pass.entrisaLink ? 'visitor-pass' : null}>
       {demo && <DemoBanner />}
       <Screen
         eyebrow={siteLabel(pass)}
@@ -131,48 +126,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
               : t('pass.bookedAt', { time: siteTime(booked) })}
           </p>
         )}
-        <section
-          aria-label={t('pass.title')}
-          className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
-        >
-          <div
-            className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
-          >
-            <span className="text-sm font-semibold tracking-wide uppercase">
-              {localize(pass.visitorTypeName, language)}
-            </span>
-            {!signedOut && (
-              <span className="text-sm tabular-nums" aria-live="off">
-                {t('pass.now')} {time(now, true)}
-              </span>
-            )}
-          </div>
-          <dl className="flex flex-col gap-4 px-5 py-5">
-            <div>
-              <dt className="sr-only">{t('details.firstName')}</dt>
-              <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
-              {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
-            </div>
-            {pass.hostName && (
-              <div>
-                <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
-                <dd className="text-lg">{pass.hostName}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-sm text-ink-muted">{t('pass.signedIn')}</dt>
-              <dd className="text-lg tabular-nums">
-                {date(pass.signedInAt)}, {time(pass.signedInAt)}
-              </dd>
-            </div>
-            {pass.signedOutAt && (
-              <div>
-                <dt className="text-sm text-ink-muted">{t('pass.signedOut')}</dt>
-                <dd className="text-lg tabular-nums">{time(pass.signedOutAt)}</dd>
-              </div>
-            )}
-          </dl>
-        </section>
+        <PassCard pass={pass} now={now} />
         {signedOut ? (
           <p className="text-lg">{t('pass.signedOutBody')}</p>
         ) : (
@@ -181,7 +135,80 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
         {demo && <DemoPassEnd />}
       </Screen>
-    </>
+    </EntrisaLinkProvider>
+  );
+}
+
+/**
+ * The pass itself: the visitor's type and a live clock on a colored bar, then
+ * who, whom they are seeing and when. A staff preview (decision 0057) marks it.
+ */
+export function PassCard({
+  pass,
+  now,
+  mark,
+}: {
+  pass: VisitPass;
+  now: Date;
+  /** A word across the pass, e.g. that it is a preview. */
+  mark?: string;
+}) {
+  const { t, language } = useI18n();
+  const time = (iso: string | Date, withSeconds = false) =>
+    new Intl.DateTimeFormat(language, { timeStyle: withSeconds ? 'medium' : 'short' }).format(
+      new Date(iso),
+    );
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+  const signedOut = pass.signedOutAt !== null;
+  return (
+    <section
+      aria-label={t('pass.title')}
+      className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
+    >
+      <div
+        className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
+      >
+        <span className="text-sm font-semibold tracking-wide uppercase">
+          {localize(pass.visitorTypeName, language)}
+        </span>
+        {!signedOut && (
+          <span className="text-sm tabular-nums" aria-live="off">
+            {t('pass.now')} {time(now, true)}
+          </span>
+        )}
+      </div>
+      {mark && (
+        <p className="border-b-2 border-dashed border-ink bg-surface px-5 py-2 text-center text-2xl font-bold tracking-[0.2em] text-ink uppercase">
+          {mark}
+        </p>
+      )}
+      <dl className="flex flex-col gap-4 px-5 py-5">
+        <div>
+          <dt className="sr-only">{t('details.firstName')}</dt>
+          <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
+          {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
+        </div>
+        {pass.hostName && (
+          <div>
+            <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
+            <dd className="text-lg">{pass.hostName}</dd>
+          </div>
+        )}
+        <div>
+          <dt className="text-sm text-ink-muted">{t('pass.signedIn')}</dt>
+          <dd className="text-lg tabular-nums">
+            {date(pass.signedInAt)}, {time(pass.signedInAt)}
+          </dd>
+        </div>
+        {pass.signedOutAt && (
+          <div>
+            <dt className="text-sm text-ink-muted">{t('pass.signedOut')}</dt>
+            <dd className="text-lg tabular-nums">{time(pass.signedOutAt)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 

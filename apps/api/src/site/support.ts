@@ -70,7 +70,7 @@ ${status(statusUrl, 'es')}
 </section>
 </main>`;
   return layout(
-    `Support · ${COMPANY.product}`,
+    `Support | ${COMPANY.product}`,
     `How to get help with ${COMPANY.product}: email support, what to include, billing and cancellation, the guides and system status. Soporte en español.`,
     appUrl,
     body,

@@ -128,6 +128,8 @@ export const es: Messages = {
   'pass.signedOutBody': 'Gracias por su visita. Puede cerrar esta página.',
   'pass.keep':
     'Guarde esta página, o escanee el código QR de nuevo, para registrar su salida al irse.',
+  'entrisaLink.text': 'Registro de visitantes con Entrisa',
+  'entrisaLink.newTab': '(se abre en una pestaña nueva)',
   'pass.invalid': 'Este pase no es válido.',
   'notFound.title': 'Página no encontrada',
   'names.noLinks': 'Los nombres no pueden contener direcciones web.',

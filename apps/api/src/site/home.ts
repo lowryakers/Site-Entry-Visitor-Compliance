@@ -5,7 +5,14 @@
 // rules in layout(), so the legal pages never load it.
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
-import { escapeHtml, layout } from './pages.ts';
+import {
+  escapeHtml,
+  guidesRow,
+  GUIDES_ROW_STYLE,
+  type JsonLdNode,
+  layout,
+  softwareApplication,
+} from './pages.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
 import { CSS_TRY, tryBand, tryEn } from './try.ts';
 import { CSS_VIDEO, videoSection } from './video.ts';
@@ -585,60 +592,22 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-const WEBSITE_URL = COMPANY.website.replace(/\/+$/, '');
-
 /**
- * What the front page tells search engines (schema.org): the company, the
- * product with its two prices per location, and the FAQ above. No ratings or
- * reviews: there are none to show.
+ * What the front page tells search engines (schema.org), after the
+ * Organization layout() gives every page: the product with its two prices per
+ * location, and the FAQ above. No ratings or reviews: there are none to show.
  */
-export const HOME_STRUCTURED_DATA = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${WEBSITE_URL}/#organization`,
-      name: COMPANY.legalName,
-      brand: { '@type': 'Brand', name: COMPANY.product },
-      url: WEBSITE_URL,
-      logo: `${WEBSITE_URL}/brand/entrisa-logo-horizontal-light.png`,
-      email: COMPANY.email,
-    },
-    {
-      '@type': 'SoftwareApplication',
-      name: COMPANY.product,
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web',
-      inLanguage: ['en', 'es'],
-      url: WEBSITE_URL,
-      publisher: { '@id': `${WEBSITE_URL}/#organization` },
-      offers: [
-        { period: 'MON', price: PRICES.monthly, name: 'Monthly, per location' },
-        { period: 'ANN', price: PRICES.yearly, name: 'Yearly, per location' },
-      ].map(({ period, price, name }) => ({
-        '@type': 'Offer',
-        name,
-        price: String(price),
-        priceCurrency: 'USD',
-        priceSpecification: {
-          '@type': 'UnitPriceSpecification',
-          price: String(price),
-          priceCurrency: 'USD',
-          unitCode: period,
-          referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitText: 'location' },
-        },
-      })),
-    },
-    {
-      '@type': 'FAQPage',
-      mainEntity: FAQ_ITEMS.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: { '@type': 'Answer', text: item.answer.replace(/<[^>]+>/g, '') },
-      })),
-    },
-  ],
-};
+export const HOME_STRUCTURED_DATA: readonly JsonLdNode[] = [
+  softwareApplication(),
+  {
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer.replace(/<[^>]+>/g, '') },
+    })),
+  },
+];
 
 // The FAQ and data <section> tags stay bare: tests find them by their exact tag.
 const faq = `<div class="sec tight">
@@ -712,6 +681,7 @@ ${pricing(signup)}
 ${faq}
 ${finePrint}
 ${closer(signup)}
+${guidesRow()}
 </main>`;
   return layout(
     `Visitor Sign-In App for Plants & Warehouses | ${COMPANY.product}`,
@@ -730,12 +700,13 @@ ${closer(signup)}
       CSS_FINE +
       CSS_CLOSER +
       (options.demo ? CSS_TRY : '') +
-      CSS_VIDEO,
+      CSS_VIDEO +
+      (guidesRow() ? GUIDES_ROW_STYLE : ''),
     // The industry cards' script (decision 0046): the front page only.
     {
       path: '/',
       jsonLd: HOME_STRUCTURED_DATA,
-      scripts: ['/site/industries-v1.js', '/site/video-v5.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v6.js'],
       demo: options.demo === true,
     },
   );

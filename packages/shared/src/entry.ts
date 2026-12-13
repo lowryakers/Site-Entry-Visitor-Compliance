@@ -97,6 +97,11 @@ export const EntryConfig = z.object({
      * bucket with a signed URL, or 'inline' inside the sign-in (no bucket).
      */
     uploads: UploadMode,
+    /**
+     * Show "Visitor sign-in by Entrisa" at the bottom of the screens (decision
+     * 0055): the site has not turned it off, and this is not a shared kiosk.
+     */
+    entrisaLink: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -219,6 +224,8 @@ export const VisitPass = z.object({
   hostName: z.string().nullable(),
   signedInAt: z.iso.datetime({ offset: true }),
   signedOutAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Show "Visitor sign-in by Entrisa" under the pass (decision 0055); as on EntryConfig. */
+  entrisaLink: z.boolean(),
 });
 export type VisitPass = z.infer<typeof VisitPass>;
 
@@ -267,3 +274,23 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
 ]);
 export type SignInResponse = z.infer<typeof SignInResponse>;
+
+/**
+ * A staff preview of signing in (decision 0057): the visitor's request without
+ * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
+ */
+export const PreviewSignInRequest = SignInRequest.omit({
+  documents: true,
+  uploadsRefused: true,
+  returningToken: true,
+  booking: true,
+});
+export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
+export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;
+
+/** The pass the visitor would get, or the site's stop message. Nothing was saved. */
+export const PreviewSignInResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('preview'), pass: VisitPass }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;

@@ -6,8 +6,9 @@
 -- A row holds its bytes or a key, never both and never neither. Rows written
 -- before this keep their bytes until the backfill moves them.
 --
--- Forward only, like every migration here. Numbered 0023 (0024 replaces the
--- purge functions; another change takes 0025).
+-- Forward only, like every migration here. Numbered 0027 (0028 replaces the
+-- purge functions); first written as 0023, renumbered after 0025 and 0026
+-- were merged ahead of it.
 
 -- ── Documents and bills of lading: a key instead of the bytes ──────────────
 ALTER TABLE documents

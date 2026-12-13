@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { DEMO_ENTRY_TOKEN } from '../../src/domain/demo.ts';
-import { SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { TRY_TEXT } from '../../src/site/try.ts';
 import { dispatchDueEmails, sqlOutbox } from '../../src/email/dispatcher.ts';
 import { MemoryTransport } from '../../src/email/transport.ts';
