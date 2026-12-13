@@ -16,16 +16,20 @@ import { badRequest } from '../http/http-error.ts';
 export interface SiteBranding {
   brandColor: string | null;
   welcome: LocalizedText | null;
+  /** "Visitor sign-in by Entrisa" under the visitor screens (decision 0055). */
+  showEntrisaLink: boolean;
 }
 
 export async function getBranding(tx: TenantTx): Promise<SiteBranding> {
   const row = await tx
     .selectFrom('org_branding')
-    .select(['brand_color', 'welcome'])
+    .select(['brand_color', 'welcome', 'show_entrisa_link'])
     .executeTakeFirst();
   return {
     brandColor: row?.brand_color ?? null,
     welcome: (row?.welcome as LocalizedText | null | undefined) ?? null,
+    // No row: every default, and the link's default is on.
+    showEntrisaLink: row?.show_entrisa_link ?? true,
   };
 }
 
@@ -53,7 +57,7 @@ const sameWelcome = (a: LocalizedText | null, b: LocalizedText | null) =>
 
 /**
  * Saves what was sent (a field left out stays as it is), writes one audit row
- * per real change, and deletes the row once neither is set.
+ * per real change, and deletes the row once every setting is back at its default.
  */
 export async function saveBranding(
   tx: TenantTx,
@@ -69,6 +73,7 @@ export async function saveBranding(
     if (!checked.ok) throw badRequest(WELCOME_MESSAGES[checked.error]);
     welcome = checked.value;
   }
+  const showEntrisaLink = input.showEntrisaLink ?? before.showEntrisaLink;
 
   const audit = (action: string, data?: object) =>
     tx
@@ -91,13 +96,16 @@ export async function saveBranding(
     if (welcome) await audit('welcome.changed', { languages: welcome.es ? ['en', 'es'] : ['en'] });
     else await audit('welcome.reset');
   }
+  if (showEntrisaLink !== before.showEntrisaLink)
+    await audit('entrisa_link.changed', { from: before.showEntrisaLink, to: showEntrisaLink });
 
-  if (brandColor === null && welcome === null) {
+  if (brandColor === null && welcome === null && showEntrisaLink) {
     await tx.deleteFrom('org_branding').execute();
   } else {
     const values = {
       brand_color: brandColor,
       welcome: welcome ? JSON.stringify(welcome) : null,
+      show_entrisa_link: showEntrisaLink,
       updated_at: new Date(),
     };
     await tx
@@ -106,5 +114,5 @@ export async function saveBranding(
       .onConflict((oc) => oc.column('org_id').doUpdateSet(values))
       .execute();
   }
-  return { brandColor, welcome };
+  return { brandColor, welcome, showEntrisaLink };
 }

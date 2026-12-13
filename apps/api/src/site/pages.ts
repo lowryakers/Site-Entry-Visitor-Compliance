@@ -362,8 +362,8 @@ export function layout(
     signupFrom,
   }: {
     menuScript?: boolean;
-    /** The page's slug, sent with the header's Start free trial links as
-     * ?from= so sign-ups can be counted by page. The sign-up page ignores it. */
+    /** The page's slug, so the header's Start free trial says where it came
+     * from (signup?from=…). The sign-up page reads and keeps nothing from it. */
     signupFrom?: string;
     /** The live demo is on (DEMO_ENABLED): its links in the header and footer. */
     demo?: boolean;
@@ -372,7 +372,7 @@ export function layout(
   } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
-  const signup = `${app}/signup${signupFrom ? `?from=${escapeHtml(encodeURIComponent(signupFrom))}` : ''}`;
+  const signup = `${app}/signup${signupFrom ? `?from=${encodeURIComponent(signupFrom)}` : ''}`;
   const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
   // Share previews: title, description, address and card image (decision 0043).
   const share = [

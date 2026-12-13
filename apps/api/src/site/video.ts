@@ -1,23 +1,26 @@
-// "See how it works" (decision 0050): a video right after "Three steps. No
+// "See how it works" (decisions 0050, 0059): a video right after "Three steps. No
 // binder.", which it shows in motion, with an English voiceover and soft music.
 // Its English lines are also in the picture, so it reads with the sound off on
 // any screen. Two shapes: tall (4:5) for phones held upright, wide (16:9) for
 // wider screens.
-// The player is plain HTML: one visible <video> with native controls and two
-// <source>s, the wide one first with media="(min-width:641px)" and the tall
-// one second with none. A browser that honours the query (Safari, any phone
-// under 641px) takes the tall file there; one that ignores it takes the wide
-// one. Either way it fetches one shape, and the visitor's own tap on the
-// native play control starts it: no script calls play(). This is what plays on
-// a real iPhone; versions 3 and 4 started a hidden player from script, and it
-// never started there. /site/video-v5.js only watches: if the video fails, or
-// a press of play has not started it 8 s later, it fills the live region
-// under the player (.how-status) with a link to open the file itself and a
-// short code saying why, and empties it again if the video starts. It works
-// without JavaScript, so there is no <noscript> copy. The poster is a
-// <picture> behind the player that picks its shape by the same width, so a
-// page loads one poster. The spoken lines (scenes.ts, `voice`) are the
-// caption tracks and the transcript; the cards in the picture stay as drawn.
+// The player is one visible <video> with native controls, playsinline and
+// preload="metadata", and no <source> children (version 6). /site/video-v6.js
+// picks the file once, before anything loads: the tall one when
+// matchMedia('(max-width:640px)') matches, the wide one otherwise, from the
+// player's data-src-tall and data-src-wide, and sets video.src. Why not
+// <source media>: on an iPhone Safari skips the wide source, fires an error at
+// it and reports NETWORK_NO_SOURCE while it moves on, so v5's watcher showed
+// "no-source" over a video that was still loading; media-query source
+// switching is also fragile on iOS. The visitor's own tap on the native play
+// control starts it: no script calls play(). The script also watches: a media
+// error, a source that never arrives (3 s after load), or a press of play that
+// has not started it 8 s later fills the live region under the player
+// (.how-status) with a link to the chosen file and a short code saying why,
+// emptied again if the video starts. Without JavaScript a <noscript> player
+// plays the wide file. The poster is a <picture> behind the player that picks
+// its shape by the same width, so a page loads one poster. The spoken lines
+// (scenes.ts, `voice`) are the caption tracks and the transcript; the cards in
+// the picture stay as drawn.
 // English and Spanish caption tracks (English not on by default: it is already
 // on screen) and the full transcript. The cut follows SCHEDULING_ENABLED:
 // booking is never shown while it is off for customers. The front page is
@@ -38,7 +41,7 @@ export const VIDEO_TEXT = {
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
-  // Shown under the player if the video does not start (/site/video-v5.js).
+  // Shown under the player if the video does not start (/site/video-v6.js).
   failed: { en: 'The video did not start here.', es: 'El video no se inició aquí.' },
   open: { en: 'Open the video (MP4)', es: 'Abrir el video (MP4)' },
   code: { en: 'Code:', es: 'Código:' },
@@ -74,12 +77,17 @@ export function videoSection(scheduling: boolean): string {
         <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
         <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
       </picture>
-      <video class="how-video" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h">
-        <source src="${media(cut.mp4)}" type="video/mp4" media="(min-width:641px)">
-        <source src="${media(cut.mp4Tall)}" type="video/mp4">
+      <video class="how-video" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h" data-src-wide="${media(cut.mp4)}" data-src-tall="${media(cut.mp4Tall)}">
 ${tracks}
         <p>${en('fallback')} <a href="${media(cut.mp4)}">${en('download')}</a></p>
       </video>
+      <noscript>
+        <style>.how-player video.how-video:not(.how-nojs){display:none}</style>
+        <video class="how-video how-nojs" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h" src="${media(cut.mp4)}">
+${tracks}
+          <p>${en('fallback')} <a href="${media(cut.mp4)}">${en('download')}</a></p>
+        </video>
+      </noscript>
     </div>
     <div class="how-status" role="status" ${both('failed')} ${both('open')} ${both('code')}></div>
     <details class="how-transcript">
@@ -100,7 +108,7 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v5.js fills if the video does not
+/* Under the player, a live region /site/video-v6.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}

@@ -8,8 +8,9 @@ import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { comparePages } from '../site/compare.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
-import { escapeHtml, legalPage } from '../site/pages.ts';
-import { PUBLIC_PAGES } from '../site/registry.ts';
+import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
+import { publicPagesFor } from '../site/registry.ts';
+import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
@@ -101,6 +102,42 @@ export const siteRoutes =
       );
     }
 
+    // The solution pages (decision 0051), rate-limited like /try. The dock page
+    // is the ordinary 404 unless scheduling is on, as /try is for the demo.
+    const scheduling = options.schedulingEnabled === true;
+    const notFound = notFoundPage(appUrl, demo);
+    const served = new Set(solutionsFor({ scheduling }).map((s) => s.path));
+    for (const solution of SOLUTIONS) {
+      const page = served.has(solution.path)
+        ? html(solutionPage(solution, appUrl, { demo, scheduling }))
+        : null;
+      app.get(
+        solution.path,
+        {
+          config: {
+            access: 'public',
+            file: true,
+            rateLimit: { max: 60, timeWindow: '1 minute' },
+          },
+        },
+        async (_request, reply) => {
+          // The site's own 404 page, as for any address it does not have (not
+          // callNotFound, which answers the API's JSON 404).
+          if (!page) {
+            return reply
+              .code(404)
+              .header('cache-control', 'no-cache')
+              .type('text/html; charset=utf-8')
+              .send(notFound);
+          }
+          return reply
+            .headers({ 'cache-control': page['cache-control'] })
+            .type(page['content-type'])
+            .send(page.body);
+        },
+      );
+    }
+
     // For search engines: everything may be read, and the sitemap says what
     // there is. Both name the public website (entrisa.com), never the app's
     // address, so search engines index the site people should find (decision 0034).
@@ -121,7 +158,8 @@ export const siteRoutes =
     let sitemap: Promise<string> | undefined;
     const buildSitemap = async () => {
       const urls: string[] = [];
-      for (const page of PUBLIC_PAGES) {
+      // A switched page (the dock page) is a row only while its switch is on.
+      for (const page of publicPagesFor({ scheduling })) {
         const res = await app.inject({ method: 'GET', url: page.path });
         if (res.statusCode !== 200) continue;
         urls.push(
