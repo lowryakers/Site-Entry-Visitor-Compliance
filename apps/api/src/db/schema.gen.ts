@@ -251,6 +251,7 @@ export interface Organizations {
 export interface OrgBranding {
   brand_color: string | null;
   org_id: string;
+  show_entrisa_link: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   welcome: Json | null;
 }
