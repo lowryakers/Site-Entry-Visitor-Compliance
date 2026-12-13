@@ -176,6 +176,29 @@ export const staffEs: StaffMessages = {
   'retention.year': '{n} año',
   'retention.years': '{n} años',
   'retention.default': '(predeterminado)',
+  'previous.title': 'Registros de su sistema anterior',
+  'previous.hint':
+    'Guarde los registros de visitantes del sistema que usaba antes de Entrisa, en archivos CSV o PDF de hasta 25 MB. Se guardan por el mismo tiempo que sus registros y aparecen en el paquete para auditoría. Entrisa no los capturó y no puede comprobar su contenido.',
+  'previous.dates': 'Fechas que cubren estos registros (opcional)',
+  'previous.from': 'Primer día',
+  'previous.to': 'Último día',
+  'previous.datesInvalid':
+    'Indique los dos días, con el primero igual o anterior al último, o deje ambos vacíos.',
+  'previous.choose': 'Subir un CSV o PDF',
+  'previous.uploading': 'Subiendo…',
+  'previous.uploaded': 'Se subió {name}.',
+  'previous.empty': 'Todavía no hay archivos de un sistema anterior.',
+  'previous.covers': 'Cubre del {from} al {to}',
+  'previous.noDates': 'No se indicaron las fechas',
+  'previous.by': 'Subido el {date} por {name} · {size}',
+  'previous.download': 'Descargar {name}',
+  'previous.delete': 'Eliminar',
+  'previous.deleteLabel': 'Eliminar {name}',
+  'previous.confirm': '¿Eliminar {name}? No se puede deshacer.',
+  'previous.confirmYes': 'Eliminar archivo',
+  'previous.keep': 'Conservar',
+  'previous.deleted': 'Se eliminó {name}.',
+  'setup.nav.previous': 'Sistema anterior',
   'visit.notFound': 'Esta visita no es de este sitio.',
   'staff.notFound': 'Página no encontrada',
   'staff.notFound.back': 'Ir a En el sitio',
@@ -455,6 +478,11 @@ export const staffEs: StaffMessages = {
   'branding.welcome.count': '{n}/140',
   'branding.welcome.save': 'Guardar mensaje de bienvenida',
   'branding.welcome.remove': 'Quitar mensaje de bienvenida',
+  // "Visitor sign-in by Entrisa" under the visitor screens (decision 0055).
+  'branding.link.label':
+    'Mostrar ‘Registro de visitantes con Entrisa’ al final de sus pantallas de visitantes',
+  'branding.link.hint':
+    'Un pequeño enlace a Entrisa debajo del último botón. Nunca aparece en una tableta de quiosco.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Horario',
   'schedule.title': 'Horario',
@@ -527,4 +555,15 @@ export const staffEs: StaffMessages = {
   'schedulePoster.title': 'Programe una entrega o visita',
   'schedulePoster.scan': 'Escanee para reservar una hora',
   'schedulePoster.print': 'Imprimir',
+  // Vista previa del registro de visitantes para el personal (decisión 0057).
+  'preview.link': 'Ver lo que ven los visitantes',
+  'preview.intro': 'Recorra su registro como lo hará un visitante. No se guarda nada.',
+  'preview.banner': 'Vista previa: no se guarda nada',
+  'preview.exit': 'Cerrar vista previa',
+  'preview.document':
+    'Aquí los visitantes agregan este archivo. La vista previa no acepta archivos, así que continúa sin él.',
+  'preview.passMark': 'Vista previa',
+  'preview.passEnd':
+    'Este es el pase que reciben sus visitantes. No se guardó nada: ni visita, ni firma, ni correo.',
+  'preview.again': 'Empezar la vista previa de nuevo',
 };

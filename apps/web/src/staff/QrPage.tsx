@@ -109,6 +109,15 @@ export function QrPage({
                   >
                     {t('qr.open')}
                   </a>
+                  {/* Works before the trial too; nothing is saved (decision 0057). */}
+                  {canEdit && (
+                    <Link
+                      href={`/preview/${p.id}`}
+                      className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                    >
+                      {t('preview.link')}
+                    </Link>
+                  )}
                 </div>
               </>
             ) : (

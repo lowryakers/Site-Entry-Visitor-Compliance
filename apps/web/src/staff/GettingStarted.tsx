@@ -217,6 +217,16 @@ export function GettingStarted({
           </Step>
         ))}
       </ol>
+      {/* Beside the steps, not one of them: the sign-in as visitors see it,
+          before the trial makes the QR code live (decision 0057). */}
+      {point && (
+        <div className="border-t border-accent/20 pt-4">
+          <p className="pb-2 text-sm text-ink-muted">{t('preview.intro')}</p>
+          <Link href={`/preview/${point.id}`} className={actionClass(false)}>
+            {t('preview.link')}
+          </Link>
+        </div>
+      )}
       <div className="border-t border-accent/20 pt-4">
         <p className="pb-2 text-sm text-ink-muted">{t('start.logo')}</p>
         <LogoControl

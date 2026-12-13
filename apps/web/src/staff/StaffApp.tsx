@@ -16,6 +16,7 @@ import {
 import { CancelPage } from './CancelPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
+import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
@@ -50,6 +51,8 @@ export default function StaffApp() {
   const [, navigate] = useLocation();
   // The QR screen says a lapsed site's QR code is off itself; the banner would repeat it.
   const [onQrPage] = useRoute('/qr');
+  // The visitor sign-in preview (decision 0057): the visitor's screens, not this shell.
+  const [previewing, preview] = useRoute('/preview/:entryPointId');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
@@ -88,6 +91,9 @@ export default function StaffApp() {
   const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
   // Billing is the owner's alone (decision 0022); the API enforces it too.
   const isOwner = session.user.role === 'owner';
+
+  // Owners and admins only, like the API; anyone else finds no such page.
+  if (previewing && canEdit) return <PreviewPage entryPointId={preview.entryPointId} />;
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);

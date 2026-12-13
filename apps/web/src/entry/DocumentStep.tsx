@@ -33,7 +33,7 @@ export function DocumentStep({
   initial,
   capReached = false,
   canContinue = true,
-  demo = false,
+  noUpload,
   onBack,
   onNext,
 }: {
@@ -53,8 +53,11 @@ export function DocumentStep({
   capReached?: boolean;
   /** False where the site blocks missing documents: the visitor sees staff instead. */
   canContinue?: boolean;
-  /** The live demo (decision 0049): no upload, a word about what happens here. */
-  demo?: boolean;
+  /**
+   * No upload here, and this said instead of the file field: the live demo
+   * (decision 0049) and a staff preview (decision 0057) take no files.
+   */
+  noUpload?: string | undefined;
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -136,7 +139,7 @@ export function DocumentStep({
     onNext({ kind, expiresOn, data: file.data });
   };
 
-  if (demo)
+  if (noUpload)
     return (
       <Screen
         eyebrow={eyebrow}
@@ -159,7 +162,7 @@ export function DocumentStep({
         }
       >
         <Notice tone="info">
-          <p className="text-lg">{t('demo.documentStep')}</p>
+          <p className="text-lg">{noUpload}</p>
         </Notice>
       </Screen>
     );

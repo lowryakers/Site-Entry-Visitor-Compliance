@@ -6,8 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
-import { legalSource, SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { legalSource } from '../../src/site/pages.ts';
+import { SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
+import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
+import { COMPETITORS } from '../../src/site/competitors.ts';
+import { SQF_SOURCE } from '../../src/site/compare.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -28,10 +33,16 @@ const SCRIPTS_OF = (url: string) => [
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
-        '<script src="/site/video-v4.js" defer></script>',
+        '<script src="/site/video-v6.js" defer></script>',
       ]
     : []),
 ];
+/** Where a page's Start free trial goes: a solution page names itself (decision 0051). */
+// Solution and comparison pages tag their sign-up links with their slug (decisions 0051, 0052).
+const SIGNUP_OF = (url: string) =>
+  SOLUTIONS.some((s) => s.path === url) || COMPETITORS.some((c) => `/${c.slug}` === url)
+    ? `${APP}/signup?from=${url.slice(1)}`
+    : `${APP}/signup`;
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -175,10 +186,10 @@ describe('the phone menu (no script)', () => {
         /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">Start free trial</a>`,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-d" href="${SIGNUP_OF(url)}">Start free trial</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(SCRIPTS_OF(url));
@@ -210,7 +221,25 @@ describe('every public page', () => {
       // which must be exactly the website's own address for that page.
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
       expect(canonical, url).toBe(`https://entrisa.com${url}`);
-      const outbound = [...(url === '/support' ? [STATUS_URL] : []), canonical];
+      // A page about a standard or a law links its source (decisions 0051, 0053).
+      const sources = refs.filter((r) => /^https:\/\/(?:www\.ecfr\.gov|www\.sqfi\.com)\//.test(r));
+      const toolSources: Record<string, string> = {
+        [TOOL_PATHS.policy]: SQFI,
+        [TOOL_PATHS.health]: CFR_117_10,
+      };
+      // The comparison pages link each price's source and the SQF standard's
+      // owner (decision 0052).
+      const compared = COMPETITORS.find((c) => `/${c.slug}` === url);
+      const compareSources = compared
+        ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
+        : [];
+      const outbound = [
+        ...(url === '/support' ? [STATUS_URL] : []),
+        ...(toolSources[url] ? [toolSources[url]] : []),
+        ...compareSources,
+        canonical,
+        ...sources,
+      ];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -220,7 +249,11 @@ describe('every public page', () => {
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
     const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
-    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    // A solution page's Start free trial names the page (decision 0051); the rest is the same.
+    const header = (html: string) =>
+      /<header class="top">[\s\S]*?<\/header>/
+        .exec(html)?.[0]
+        .replace(/\/signup\?from=[a-z-]+"/g, '/signup"');
     const home = (await get('/')).body;
     expect(footer(home)).toBeDefined();
     for (const url of PAGES.slice(1)) {
@@ -330,14 +363,20 @@ describe('for search engines', () => {
       'https://entrisa.com/support',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
+      ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
+      ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
 });
 
 describe('help and the guides (decision 0039)', () => {
-  const FOOT_LINK =
-    '<nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav>';
+  const FOOT_LINKS = [
+    '<a href="/quickstart">Quickstart</a>',
+    '<a href="/security">Security &amp; privacy</a>',
+    '<a href="/support">Support</a>',
+  ];
   const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
 
   it('serves /support in English then Spanish, with the email and no reply-time promise', async () => {
@@ -391,10 +430,11 @@ describe('help and the guides (decision 0039)', () => {
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
   });
 
-  it('puts the Support link in the footer band of every public page, outside the reviewed footer', async () => {
+  it('puts Support and the guides in the footer band of every public page, outside the reviewed footer', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
-      expect(html, url).toContain(FOOT_LINK);
+      const product = /<nav aria-label="Product">[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+      for (const link of FOOT_LINKS) expect(product, url).toContain(link);
       const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
       expect(footer, url).not.toContain('/support');
     }
@@ -543,10 +583,10 @@ describe('search results and share cards (decision 0043)', () => {
     expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
   });
 
-  it('keeps structured data to the front page, and every block is valid JSON', async () => {
+  it('gives every public page one block of structured data, and every block is valid JSON', async () => {
     for (const url of PUBLIC_PAGES) {
       const blocks = jsonLdBlocks((await get(url)).body);
-      expect(blocks.length, url).toBe(url === '/' ? 1 : 0);
+      expect(blocks.length, url).toBe(1);
       for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
     }
   });

@@ -3,8 +3,16 @@
 // to a person, a search engine and a payment processor's reviewer.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COMPANY, LEGAL_DOCUMENTS, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { type PlanName, PLANS, PRICES } from '@app/shared/plans';
 import { Marked } from 'marked';
+import {
+  LEGAL_TITLES,
+  type PageGroup,
+  PUBLIC_PAGES,
+  type PublicPage,
+  publicPage,
+} from './registry.ts';
 import { tryEn } from './try.ts';
 
 const LEGAL_DIR = fileURLToPath(new URL('../../../../legal/', import.meta.url));
@@ -29,14 +37,158 @@ export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa.png`;
 const jsonLdBlock = (data: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n`;
 
+/** A schema.org node, as it goes into a page's JSON-LD graph. */
+export type JsonLdNode = Record<string, unknown>;
+
 /** What a public page tells search engines and share previews. */
 export interface PageMeta {
   /** The page's path on the website ("/", "/terms"): its canonical address. A
-   * page without one (the 404) gets no canonical link. */
+   * page without one (the 404) gets no canonical link and no structured data. */
   path?: string;
-  /** Structured data (schema.org), one block in the head. */
-  jsonLd?: unknown;
+  /** The page's own schema.org nodes (decision 0054). layout() puts them in the
+   * page's one JSON-LD block, after the Organization (every page) and, on every
+   * page but the front page, the WebPage and its BreadcrumbList. */
+  jsonLd?: readonly JsonLdNode[];
 }
+
+/** The company, as every page's structured data names it (decision 0054). */
+export const ORGANIZATION_ID = `${WEBSITE}/#organization`;
+export const organization = (): JsonLdNode => ({
+  '@type': 'Organization',
+  '@id': ORGANIZATION_ID,
+  name: COMPANY.legalName,
+  brand: { '@type': 'Brand', name: COMPANY.product },
+  url: WEBSITE,
+  logo: `${WEBSITE}/brand/entrisa-logo-horizontal-light.png`,
+  email: COMPANY.email,
+});
+
+const OFFER_TERMS: Record<PlanName, { unitCode: string; name: string }> = {
+  monthly: { unitCode: 'MON', name: 'Monthly, per location' },
+  yearly: { unitCode: 'ANN', name: 'Yearly, per location' },
+};
+
+/**
+ * The product, with one Offer per plan, per location, at PRICES in US dollars
+ * (decision 0043). For any page that describes the product as a whole; no
+ * ratings or reviews, since there are none to show.
+ */
+export const softwareApplication = (): JsonLdNode => ({
+  '@type': 'SoftwareApplication',
+  name: COMPANY.product,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
+  inLanguage: ['en', 'es'],
+  url: WEBSITE,
+  publisher: { '@id': ORGANIZATION_ID },
+  offers: PLANS.map((plan) => ({
+    '@type': 'Offer',
+    name: OFFER_TERMS[plan].name,
+    price: String(PRICES[plan]),
+    priceCurrency: 'USD',
+    priceSpecification: {
+      '@type': 'UnitPriceSpecification',
+      price: String(PRICES[plan]),
+      priceCurrency: 'USD',
+      unitCode: OFFER_TERMS[plan].unitCode,
+      referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitText: 'location' },
+    },
+  })),
+});
+
+/** The new words the footer and the front page's guides row show. English is
+ * served (decision 0043); the Spanish waits for the /es site. */
+export const SITE_TEXT = {
+  home: { en: 'Home', es: 'Inicio' }, // es: needs a native read
+  product: { en: 'Product', es: 'Producto' }, // es: needs a native read
+  solutions: { en: 'Solutions', es: 'Soluciones' }, // es: needs a native read
+  compare: { en: 'Compare', es: 'Comparar' }, // es: needs a native read
+  tools: { en: 'Free tools', es: 'Herramientas gratuitas' }, // es: needs a native read
+  guidesRow: { en: 'Guides and free tools', es: 'Guías y herramientas gratuitas' }, // es: needs a native read
+} as const satisfies Record<string, { en: string; es: string }>;
+
+/** A page's whole graph: the Organization everywhere; the WebPage and "Home >
+ * page" breadcrumb on every page but the front page; then the page's own. */
+function structuredData(path: string, title: string, own: readonly JsonLdNode[]) {
+  const url = `${WEBSITE}${path}`;
+  const inner: JsonLdNode[] =
+    path === '/'
+      ? []
+      : [
+          {
+            '@type': 'WebPage',
+            '@id': `${url}#webpage`,
+            url,
+            name: title,
+            inLanguage: 'en',
+            isPartOf: { '@type': 'WebSite', url: `${WEBSITE}/`, name: COMPANY.product },
+            publisher: { '@id': ORGANIZATION_ID },
+            breadcrumb: { '@id': `${url}#breadcrumb` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            '@id': `${url}#breadcrumb`,
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: SITE_TEXT.home.en, item: `${WEBSITE}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: publicPage(path)?.title ?? title.replace(/ \| [^|]+$/, ''),
+                item: url,
+              },
+            ],
+          },
+        ];
+  return { '@context': 'https://schema.org', '@graph': [organization(), ...inner, ...own] };
+}
+
+/** The footer's link groups, in order: each a <nav> that shows only when the
+ * registry has footer rows for it. Help sits with Product; the legal links are
+ * the reviewed footer, written out below. */
+const FOOTER_GROUPS: readonly { label: keyof typeof SITE_TEXT; groups: readonly PageGroup[] }[] = [
+  { label: 'product', groups: ['product', 'help'] },
+  { label: 'solutions', groups: ['solutions'] },
+  { label: 'compare', groups: ['compare'] },
+  { label: 'tools', groups: ['tools'] },
+];
+
+export function footerNav(demo: boolean, pages: readonly PublicPage[] = PUBLIC_PAGES): string {
+  const navs = FOOTER_GROUPS.map(({ label, groups }) => {
+    const links = groups.flatMap((group) =>
+      pages
+        .filter((page) => page.footer && page.group === group)
+        .map((page) => `<li><a href="${escapeHtml(page.path)}">${escapeHtml(page.title)}</a></li>`),
+    );
+    // The live demo (decision 0049) leads the Product links while it is on.
+    if (label === 'product' && demo)
+      links.unshift(`<li><a href="/try">${tryEn('footerLink')}</a></li>`);
+    if (links.length === 0) return '';
+    const name = SITE_TEXT[label].en;
+    return `<nav aria-label="${name}"><p class="foot-h" aria-hidden="true">${name}</p><ul>${links.join('')}</ul></nav>`;
+  }).filter(Boolean);
+  return `<div class="footnav">${navs.join('')}</div>`;
+}
+
+/** The front page's "Guides and free tools" row: the registry's 'tools' and
+ * 'solutions' pages, or nothing while there are none. */
+export function guidesRow(registry: readonly PublicPage[] = PUBLIC_PAGES): string {
+  const pages = registry.filter((page) => page.group === 'tools' || page.group === 'solutions');
+  if (pages.length === 0) return '';
+  return `<section class="guides-row" aria-labelledby="guides-row-h">
+  <div class="wrap">
+    <h2 id="guides-row-h">${SITE_TEXT.guidesRow.en}</h2>
+    <ul>${pages.map((page) => `<li><a href="${escapeHtml(page.path)}">${escapeHtml(page.title)}</a></li>`).join('')}</ul>
+  </div>
+</section>`;
+}
+
+/** The guides row's rules, for the front page's style while the row shows. */
+export const GUIDES_ROW_STYLE = `
+.guides-row{background:var(--paper-2);border-top:1px solid var(--line);padding:28px 0}
+.guides-row h2{font:600 15px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.guides-row ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 28px}
+.guides-row a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-underline-offset:3px}
+`;
 
 const slug = (s: string) =>
   s
@@ -61,12 +213,6 @@ const markdown = new Marked({
 export function legalSource(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): string {
   return readFileSync(`${LEGAL_DIR}${doc}/${version}.md`, 'utf8');
 }
-
-const TITLES: Record<LegalDocument, string> = {
-  terms: 'Terms of Service',
-  privacy: 'Privacy Policy',
-  dpa: 'Data Processing Addendum',
-};
 
 /** What each document covers, for search results and share cards. */
 const DESCRIPTIONS: Record<LegalDocument, string> = {
@@ -115,8 +261,12 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
-.footsupport a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
-.footsupport a:hover{text-decoration:underline}
+.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:flex;flex-wrap:wrap;gap:20px 72px}
+.footnav nav{min-width:10rem}
+.foot-h{margin:0 0 4px;color:#B7C7CE;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.footnav ul{list-style:none;margin:0;padding:0}
+.footnav a{display:inline-flex;align-items:center;min-height:36px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
+.footnav a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
 footer.bottom a{color:#fff;text-underline-offset:3px}
@@ -133,6 +283,7 @@ footer.bottom nav a:hover{text-decoration:underline}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0}
+  .footnav{padding:24px 20px 0;column-gap:48px}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
@@ -162,7 +313,7 @@ details.menu,header.top a.cta-m{display:none}
   html:has(details.menu[open]){scroll-padding-top:244px}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
-@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
@@ -190,7 +341,6 @@ header.top .demo-short{display:none}
   header.top .demo-long{display:none}
   header.top .demo-short{display:inline}
 }
-.footsupport{display:flex;flex-wrap:wrap;gap:0 24px}
 `;
 
 /** One public page: the shared head, header and footer around a body. The
@@ -207,10 +357,14 @@ export function layout(
     menuScript = true,
     scripts = [],
     path,
-    jsonLd,
+    jsonLd = [],
     demo = false,
+    signupFrom,
   }: {
     menuScript?: boolean;
+    /** The page's slug, so the header's Start free trial says where it came
+     * from (signup?from=…). The sign-up page reads and keeps nothing from it. */
+    signupFrom?: string;
     /** The live demo is on (DEMO_ENABLED): its links in the header and footer. */
     demo?: boolean;
     /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
@@ -218,6 +372,7 @@ export function layout(
   } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
+  const signup = `${app}/signup${signupFrom ? `?from=${encodeURIComponent(signupFrom)}` : ''}`;
   const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
   // Share previews: title, description, address and card image (decision 0043).
   const share = [
@@ -251,7 +406,7 @@ export function layout(
 <meta name="description" content="${escapeHtml(description)}">
 ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
 <meta name="twitter:card" content="summary_large_image">
-${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
+${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
@@ -267,14 +422,14 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
       `
           : ''
       }<a href="${app}/login">Sign in</a>
-      <a class="cta cta-d" href="${app}/signup">Start free trial</a>
+      <a class="cta cta-d" href="${signup}">Start free trial</a>
     </nav>
     ${
       demo
         ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
     `
         : ''
-    }<a class="cta cta-m" href="${app}/signup">Start free trial</a>
+    }<a class="cta cta-m" href="${signup}">Start free trial</a>
     <details class="menu">
       <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
@@ -287,7 +442,8 @@ ${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
   </div>
 </header>
 ${body}
-<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"><nav class="footsupport" aria-label="Help">${demo ? `<a href="/try">${tryEn('footerLink')}</a>` : ''}<a href="/support">Support</a></nav></div>
+<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
+${footerNav(demo)}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -305,7 +461,7 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
-  return layout(`${TITLES[doc]} · ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
+  return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
     path: `/${doc}`,
     demo,
   });
@@ -315,7 +471,7 @@ export function legalPage(doc: LegalDocument, appUrl: string, demo = false): str
  * layout, with the way home. English first, then Spanish. */
 export function notFoundPage(appUrl: string, demo = false): string {
   return layout(
-    `Page not found · ${COMPANY.product}`,
+    `Page not found | ${COMPANY.product}`,
     'There is no page at this address.',
     appUrl,
     `<main class="doc">
@@ -328,13 +484,3 @@ export function notFoundPage(appUrl: string, demo = false): string {
     { demo },
   );
 }
-
-/** Every public page, and the ones a search engine should know: the front
- * page, the legal documents, then help and the guides (decision 0039). */
-export const SITEMAP_PATHS = [
-  '/',
-  ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`),
-  '/support',
-  '/quickstart',
-  '/security',
-];

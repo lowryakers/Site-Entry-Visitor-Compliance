@@ -25,6 +25,8 @@ const REVIEWED = [
   'app.is_demo_organization(p_org uuid)',
   'app.mark_demo_organization(p_org uuid)',
   'app.purge_expired_records()',
+  // Records from a site's previous system past its period (decision 0060).
+  'app.purge_expired_previous_records()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
   'app.resolve_booking_page(p_token_hash text)',

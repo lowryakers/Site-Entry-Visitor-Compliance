@@ -172,6 +172,30 @@ export const staffEn = {
   'retention.year': '{n} year',
   'retention.years': '{n} years',
   'retention.default': '(default)',
+  // Records from the site's previous system (decision 0060).
+  'previous.title': 'Records from your previous system',
+  'previous.hint':
+    'Keep the visitor records from the system you used before Entrisa, as CSV or PDF files of up to 25 MB. They are kept for the same period as your records and listed in the audit packet. Entrisa did not capture them and cannot check what is in them.',
+  'previous.dates': 'Dates these records cover (optional)',
+  'previous.from': 'First day',
+  'previous.to': 'Last day',
+  'previous.datesInvalid':
+    'Give both days, with the first day on or before the last, or leave both empty.',
+  'previous.choose': 'Upload a CSV or PDF',
+  'previous.uploading': 'Uploading…',
+  'previous.uploaded': '{name} was uploaded.',
+  'previous.empty': 'No files from a previous system yet.',
+  'previous.covers': 'Covers {from} to {to}',
+  'previous.noDates': 'Dates not given',
+  'previous.by': 'Uploaded {date} by {name} · {size}',
+  'previous.download': 'Download {name}',
+  'previous.delete': 'Delete',
+  'previous.deleteLabel': 'Delete {name}',
+  'previous.confirm': 'Delete {name}? This cannot be undone.',
+  'previous.confirmYes': 'Delete file',
+  'previous.keep': 'Keep',
+  'previous.deleted': '{name} was deleted.',
+  'setup.nav.previous': 'Previous system',
   'visit.notFound': 'This visit isn’t on this site.',
   'staff.notFound': 'Page not found',
   'staff.notFound.back': 'Go to On site',
@@ -447,6 +471,10 @@ export const staffEn = {
   'branding.welcome.count': '{n}/140',
   'branding.welcome.save': 'Save welcome line',
   'branding.welcome.remove': 'Remove welcome line',
+  // "Visitor sign-in by Entrisa" under the visitor screens (decision 0055).
+  'branding.link.label': 'Show ‘Visitor sign-in by Entrisa’ at the bottom of your visitor screens',
+  'branding.link.hint':
+    'A small link to Entrisa under the last button. Never shown on a kiosk tablet.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Schedule',
   'schedule.title': 'Schedule',
@@ -518,6 +546,17 @@ export const staffEn = {
   'schedulePoster.title': 'Schedule a delivery or visit',
   'schedulePoster.scan': 'Scan to book a time',
   'schedulePoster.print': 'Print',
+  // A staff preview of the visitor sign-in (decision 0057).
+  'preview.link': 'Preview what visitors see',
+  'preview.intro': 'Walk through your sign-in the way a visitor will. Nothing is saved.',
+  'preview.banner': 'Preview: nothing is saved',
+  'preview.exit': 'Close preview',
+  'preview.document':
+    'Visitors add this file here. A preview takes no files, so it goes on without one.',
+  'preview.passMark': 'Preview',
+  'preview.passEnd':
+    'This is the pass your visitors get. Nothing was saved: no visit, no signature, no email.',
+  'preview.again': 'Start the preview again',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;
