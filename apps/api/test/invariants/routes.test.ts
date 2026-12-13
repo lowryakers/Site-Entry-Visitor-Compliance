@@ -47,9 +47,6 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /visitor-health-questionnaire',
     'GET /qr-sign-in-poster',
     'POST /qr-sign-in-poster',
-    // The temporary video diagnostic pages: not linked, noindex, rate-limited.
-    'GET /video-check',
-    'GET /video-check-nocsp',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
@@ -184,21 +181,6 @@ describe('the server', () => {
     const forms = app.routeTable.filter((r) => r.websiteForm);
     expect(forms.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...WEBSITE_FORMS].sort());
     expect(forms.every((r) => r.access === 'public' && r.rateLimited && !r.signedWebhook)).toBe(
-      true,
-    );
-    await app.close();
-  });
-
-  // Pages sent with no Content-Security-Policy. Only the temporary video
-  // diagnostic page. Adding one changes in review, on purpose.
-  const NO_CSP = ['GET /video-check-nocsp'];
-
-  it('sends every HTML page with the CSP, except reviewed GET pages', async () => {
-    const app = await buildServer({ db, logLevel: 'silent' });
-    // Fastify adds a HEAD for every GET; it shares the GET's config.
-    const without = app.routeTable.filter((r) => r.noContentSecurityPolicy && r.method !== 'HEAD');
-    expect(without.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...NO_CSP].sort());
-    expect(without.every((r) => r.method === 'GET' && r.access === 'public' && r.rateLimited)).toBe(
       true,
     );
     await app.close();

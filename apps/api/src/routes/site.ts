@@ -13,7 +13,6 @@ import { publicPagesFor } from '../site/registry.ts';
 import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
-import { videoCheckPage } from '../site/video-check.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
 export const siteRoutes =
@@ -49,30 +48,6 @@ export const siteRoutes =
           .redirect(`${appUrl}/e/${DEMO_ENTRY_TOKEN}`, 302);
       },
     );
-    // The temporary video diagnostic pages: not linked, noindex, not in the
-    // sitemap. /video-check-nocsp is the same page with no CSP header.
-    for (const [path, withCsp] of [
-      ['/video-check', true],
-      ['/video-check-nocsp', false],
-    ] as const) {
-      const body = videoCheckPage(withCsp);
-      app.get(
-        path,
-        {
-          config: {
-            access: 'public',
-            file: true,
-            rateLimit: { max: 60, timeWindow: '1 minute' },
-            ...(withCsp ? {} : { noContentSecurityPolicy: true as const }),
-          },
-        },
-        async (_request, reply) =>
-          reply
-            .headers({ 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' })
-            .type('text/html; charset=utf-8')
-            .send(body),
-      );
-    }
     const legal = Object.fromEntries(
       LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo))]),
     );
