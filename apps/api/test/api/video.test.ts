@@ -13,7 +13,8 @@ import { VIDEO_TEXT } from '../../src/site/video.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { SCENES, transcript, captions, fileOf } from '../../../web/video/scenes.ts';
 import { transcriptModule } from '../../../web/video/generate.ts';
-import { readFileSync } from 'node:fs';
+import { readFileSync, utimesSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 let db: Database;
@@ -111,7 +112,7 @@ describe('the how-it-works video', () => {
         expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
       // The watcher, deferred and from our own origin.
-      expect(html).toContain('<script src="/site/video-v6.js" defer></script>');
+      expect(html).toContain('<script src="/site/video-v7.js" defer></script>');
       // Every /media file the page names is a file in the web app.
       for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
         expect(
@@ -218,6 +219,87 @@ describe('the how-it-works video', () => {
     expect(past.statusCode).toBe(416);
     expect(past.headers['content-range']).toBe(`bytes */${String(MP4.length)}`);
     await app.close();
+  });
+
+  it('gives each video file a strong ETag from its content, the same on every server and deploy', async () => {
+    const url = `/media/${HOW_IT_WORKS.core.mp4}`;
+    const a = await server();
+    const first = await a.inject({ method: 'GET', url, headers: host });
+    await a.close();
+    const etag = String(first.headers.etag);
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(etag).toBe(`"${createHash('sha256').update(MP4).digest('hex').slice(0, 32)}"`);
+    expect(first.headers['last-modified']).toBeUndefined();
+    expect(first.headers['accept-ranges']).toBe('bytes');
+    expect(first.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    // A new deploy rewrites the file's time; the ETag does not change.
+    utimesSync(
+      join(root, 'media', HOW_IT_WORKS.core.mp4),
+      new Date(),
+      new Date(Date.now() + 60_000),
+    );
+    const b = await server();
+    const again = await b.inject({ method: 'HEAD', url, headers: host });
+    expect(again.headers.etag).toBe(etag);
+    expect(again.headers['content-length']).toBe(String(MP4.length));
+    expect(again.rawPayload.length).toBe(0);
+    await b.close();
+  });
+
+  it('answers Safari’s If-Range with a 206 for its own ETag, and the whole file for any other', async () => {
+    const url = `/media/${HOW_IT_WORKS.core.mp4}`;
+    const app = await server();
+    const etag = String((await app.inject({ method: 'HEAD', url, headers: host })).headers.etag);
+    const ranged = (ifRange: string) =>
+      app.inject({
+        method: 'GET',
+        url,
+        headers: { ...host, range: 'bytes=0-1', 'if-range': ifRange },
+      });
+    const fresh = await ranged(etag);
+    expect(fresh.statusCode).toBe(206);
+    expect(fresh.headers['content-range']).toBe(`bytes 0-1/${String(MP4.length)}`);
+    expect(fresh.headers.etag).toBe(etag);
+    expect(fresh.rawPayload.length).toBe(2);
+    for (const stale of [`W/${etag}`, '"older"', new Date().toUTCString()]) {
+      const whole = await ranged(stale);
+      expect(whole.statusCode, stale).toBe(200);
+      expect(whole.headers['content-range'], stale).toBeUndefined();
+      expect(whole.rawPayload.length, stale).toBe(MP4.length);
+    }
+    // The last 100 bytes, and a revalidation.
+    const tail = await app.inject({
+      method: 'GET',
+      url,
+      headers: { ...host, range: 'bytes=-100' },
+    });
+    expect(tail.statusCode).toBe(206);
+    expect(tail.headers['content-range']).toBe(
+      `bytes ${String(MP4.length - 100)}-${String(MP4.length - 1)}/${String(MP4.length)}`,
+    );
+    expect(tail.rawPayload.equals(MP4.subarray(MP4.length - 100))).toBe(true);
+    const same = await app.inject({
+      method: 'GET',
+      url,
+      headers: { ...host, 'if-none-match': etag },
+    });
+    expect(same.statusCode).toBe(304);
+    await app.close();
+  });
+
+  it('keeps every earlier version of the files, and version 6 is byte for byte version 5', () => {
+    const media = fileURLToPath(new URL('../../../web/public/media/', import.meta.url));
+    for (const cut of ['full', 'core'] as const)
+      for (const name of [
+        HOW_IT_WORKS[cut].mp4,
+        HOW_IT_WORKS[cut].mp4Tall,
+        HOW_IT_WORKS[cut].en,
+        HOW_IT_WORKS[cut].es,
+      ]) {
+        expect(name, name).toMatch(/-v6\.(mp4|vtt)$/);
+        const v5 = readFileSync(join(media, name.replace(/-v6\./, '-v5.')));
+        expect(readFileSync(join(media, name)).equals(v5), name).toBe(true);
+      }
   });
 });
 
