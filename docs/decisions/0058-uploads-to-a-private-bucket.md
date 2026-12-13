@@ -124,6 +124,15 @@ LOCKED`, 20 at a time) checks it as above and records it. Thirty minutes after
   - at most **5 retries a visit in an hour** (`retries_in_window`,
     `retry_window_started_at`), then 429; the route also keeps its own per-address
     limit.
+- **The failure tests measure the pool during the bucket call (December 13,
+  approved by Lowry).** The check that a check-in holds no connection while it
+  waits on the bucket samples the pool only while a bucket call is in flight
+  (when it starts, every 2 ms, when it returns or throws), and the average must
+  stay under 0.5. No sample at all fails. Sampling the whole request let CI
+  load decide: a fast-failing call is shorter than the database work around it.
+  Each run prints `[pool-in-flight] <fault> avg=… n=…`. Holding the
+  transaction across the call (with the in-transaction guard switched off)
+  reads 1.000 for every fault.
 - **The public /security page is unchanged** until the bucket is live and the
   owner approves new wording. The draft is `docs/drafts/security-page-bucket-wording.md`.
   The privacy policy and DPA drafts stay as proposed.

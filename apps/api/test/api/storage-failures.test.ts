@@ -43,38 +43,91 @@ afterAll(async () => {
   await closeOutbox();
 });
 
-/** Samples the pool every 5 ms while `work` runs. */
+/** Samples the pool every 5 ms while `work` runs: the most waiting and checked out. */
 async function watchingPool<T>(work: () => Promise<T>) {
   let maxWaiting = 0;
   let maxCheckedOut = 0;
-  let samples = 0;
-  let sum = 0;
   const timer = setInterval(() => {
     const s = poolStats(db);
     maxWaiting = Math.max(maxWaiting, s.waiting);
     maxCheckedOut = Math.max(maxCheckedOut, s.checkedOut);
-    samples++;
-    sum += s.checkedOut;
   }, 5);
   try {
     const result = await work();
-    return {
-      result,
-      maxWaiting,
-      maxCheckedOut,
-      samples,
-      meanCheckedOut: samples ? sum / samples : 0,
-    };
+    return { result, maxWaiting, maxCheckedOut };
   } finally {
     clearInterval(timer);
   }
 }
 
-async function freshServer(): Promise<{ app: FastifyInstance; storage: Storage }> {
+/** The bucket calls a Storage makes over the network (presigning is local math). */
+const BUCKET_CALLS = ['head', 'readRange', 'delete', 'list', 'ping', 'copy', 'sha256'] as const;
+
+/**
+ * Samples the pool only while a bucket call is in flight: when a call starts,
+ * every 2 ms while one is running, and when it returns or throws. Under CI
+ * load the database work around a fast-failing call can take as long as the
+ * call itself, so a sample taken outside the call measures that load, not
+ * whether a connection is held across the wait. Inside the call, a correct
+ * check-in holds none; one that held its transaction across it would hold one
+ * in every sample.
+ */
+function inFlightPoolSampler(inner: Storage) {
+  let armed = false;
+  let active = 0;
+  let samples = 0;
+  let sum = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const sample = () => {
+    if (!armed) return;
+    samples++;
+    sum += poolStats(db).checkedOut;
+  };
+  const wrapped = new Proxy(inner, {
+    get(target, prop, receiver) {
+      const value: unknown = Reflect.get(target, prop, receiver);
+      if (typeof value !== 'function') return value;
+      if (!(BUCKET_CALLS as readonly (string | symbol)[]).includes(prop))
+        return (value as (...a: unknown[]) => unknown).bind(target);
+      return async (...args: unknown[]) => {
+        sample();
+        if (active++ === 0) timer = setInterval(sample, 2);
+        try {
+          return await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+        } finally {
+          if (--active === 0) clearInterval(timer);
+          sample();
+        }
+      };
+    },
+  });
+  return {
+    storage: wrapped,
+    async during<T>(work: () => Promise<T>) {
+      armed = true;
+      samples = 0;
+      sum = 0;
+      try {
+        const result = await work();
+        return { result, samples, mean: samples ? sum / samples : Number.NaN };
+      } finally {
+        armed = false;
+      }
+    },
+  };
+}
+
+async function freshServer() {
   // A new driver each time: its own breaker, so each fault starts closed.
-  const storage = s3Storage(settingsFor(mock), quiet);
-  const app = await buildServer({ db, logLevel: 'silent', allowDraftPacks: true, storage });
-  return { app, storage };
+  const raw = s3Storage(settingsFor(mock), quiet);
+  const sampler = inFlightPoolSampler(raw);
+  const app = await buildServer({
+    db,
+    logLevel: 'silent',
+    allowDraftPacks: true,
+    storage: sampler.storage,
+  });
+  return { app, storage: raw, sampler };
 }
 
 async function signInRequest(app: FastifyInstance, site: SignedUp, uploadId?: string) {
@@ -132,7 +185,7 @@ const FAULTS: Exclude<Fault, 'none'>[] = ['hang', 'error500', 'refuse'];
 describe.each(FAULTS)('the bucket %s', (fault) => {
   it('check-in stays fast at a warn site, the block site gets a clear 503, the breaker opens and fails fast, health stays 200, and the verifier settles it after', async () => {
     await mock.setFault('none');
-    const { app, storage } = await freshServer();
+    const { app, storage, sampler } = await freshServer();
     try {
       const warn = await signUpAndSignIn(app);
       const block = await signUpAndSignIn(app);
@@ -154,15 +207,19 @@ describe.each(FAULTS)('the bucket %s', (fault) => {
 
       const watched = await watchingPool(async () => {
         // (a) the warn site: completes, the document pending, within base + 200 ms + 3 s.
-        // Alone, so the pool shows what this one sign-in holds while it waits:
-        // about nothing (held across the bucket check, it would be one
-        // connection for the whole wait).
-        const alone = await watchingPool(() => timed(() => post(app, warn, requests[0] ?? {})));
+        // Alone, and sampled only while its bucket calls are in flight, so
+        // the pool shows what this sign-in holds while it waits: about
+        // nothing (held across the bucket check, it would be one connection
+        // in every sample).
+        const alone = await sampler.during(() => timed(() => post(app, warn, requests[0] ?? {})));
         const first = alone.result;
+        const pool = `[pool-in-flight] ${fault} avg=${alone.mean.toFixed(3)} n=${alone.samples}; sign-in ${first.ms.toFixed(0)} ms, base ${base.ms.toFixed(0)} ms`;
+        process.stdout.write(`${pool}\n`);
         expect(
-          alone.meanCheckedOut,
-          `pool mean ${alone.meanCheckedOut} over ${alone.samples} samples; sign-in ${first.ms} ms, base ${base.ms} ms`,
-        ).toBeLessThan(0.5);
+          alone.samples,
+          `no sample while a bucket call was in flight: ${pool}`,
+        ).toBeGreaterThan(0);
+        expect(alone.mean, pool).toBeLessThan(0.5);
         expect(first.value.statusCode).toBe(200);
         const body = SignInResponse.parse(first.value.json());
         if (body.outcome !== 'signed_in') throw new Error('not signed in');
