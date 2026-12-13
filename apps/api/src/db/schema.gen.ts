@@ -251,6 +251,7 @@ export interface Organizations {
 export interface OrgBranding {
   brand_color: string | null;
   org_id: string;
+  show_entrisa_link: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   welcome: Json | null;
 }
@@ -288,6 +289,22 @@ export interface People {
   last_seen_at: Generated<Timestamp>;
   org_id: string;
   phone: string | null;
+}
+
+export interface PreviousRecords {
+  content_type: string;
+  covered_from: Timestamp | null;
+  covered_to: Timestamp | null;
+  data: Buffer | null;
+  deleted_at: Timestamp | null;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  original_filename: string;
+  sha256: string;
+  size_bytes: number;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
 }
 
 export interface RetentionEvents {
@@ -460,6 +477,7 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   people: People;
+  previous_records: PreviousRecords;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
   roll_call_people: RollCallPeople;

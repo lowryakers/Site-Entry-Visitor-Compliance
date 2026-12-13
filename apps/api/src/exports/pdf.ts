@@ -4,7 +4,7 @@
 //
 // Each visit is laid out as blocks that are measured before they are drawn, so
 // a visit that fits on a page is never split across two.
-import { SignatureDrawing, type Language } from '@app/shared';
+import { SignatureDrawing, type Language, type PreviousRecord } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
@@ -142,7 +142,13 @@ class Packet {
   }
 }
 
-export async function visitsPdf(records: ExportRecords, language: Language): Promise<Buffer> {
+export async function visitsPdf(
+  records: ExportRecords,
+  language: Language,
+  /** Files from the site's previous system (decision 0060): listed in their own
+   * section, never as visits and never in the counts. */
+  previousRecords: readonly PreviousRecord[] = [],
+): Promise<Buffer> {
   const t = translator(language);
   const doc = new PDFDocument({
     size: 'LETTER',
@@ -190,6 +196,34 @@ export async function visitsPdf(records: ExportRecords, language: Language): Pro
 
   // ── Visits ───────────────────────────────────────────────────────────────
   for (const visit of records.visits) p.keepTogether(visitBlocks(p, visit, language, t));
+
+  // ── Records from the site's previous system (decision 0060) ──────────────
+  if (previousRecords.length) {
+    doc.addPage();
+    p.text(t('previous.title'), { font: 'bold', size: 16 });
+    p.text(t('previous.note'));
+    doc.moveDown(0.5);
+    for (const r of previousRecords) {
+      p.keepTogether([
+        p.rule(),
+        p.textBlock(r.filename, { font: 'bold', size: 12 }),
+        p.textBlock(
+          r.coveredFrom && r.coveredTo
+            ? t('previous.covers', { from: r.coveredFrom, to: r.coveredTo })
+            : t('previous.noDates'),
+          { size: 10 },
+        ),
+        p.textBlock(
+          t('previous.uploaded', {
+            date: siteTime(language, records.timezone, new Date(r.uploadedAt)),
+            name: r.uploadedBy,
+          }),
+          { size: 9, color: MUTED },
+        ),
+        p.textBlock(`${t('previous.fingerprint')}: ${r.sha256}`, { size: 7, color: MUTED }, 6),
+      ]);
+    }
+  }
 
   // ── The wording signed ───────────────────────────────────────────────────
   if (records.wordings.length) {
