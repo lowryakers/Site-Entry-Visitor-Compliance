@@ -13,7 +13,20 @@ const ACTION =
 export function ReviewAsk() {
   const { t } = useStaffI18n();
   const [state, setState] = useState<ReviewAskState>({ show: false });
+  // The live region goes in empty and is filled a moment later: content that
+  // arrives with its region is not reliably announced.
+  const [filled, setFilled] = useState(false);
   const region = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!state.show) return;
+    const timer = window.setTimeout(() => {
+      setFilled(true);
+    }, 100);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [state.show]);
 
   useEffect(() => {
     let live = true;
@@ -51,18 +64,12 @@ export function ReviewAsk() {
     }
   };
 
-  // The live region is on the page from the start and filled once, so a screen
-  // reader announces the banner politely, once, when it appears. Empty, it is
-  // taken out of the flow (not hidden, which would drop it from the
-  // accessibility tree), so it adds no gap to the screen.
+  // Only for an owner the server says to ask: nobody else gets even an empty
+  // region. Announced politely, once, when it is filled.
+  if (!state.show) return null;
   return (
-    <div
-      ref={region}
-      role="status"
-      aria-live="polite"
-      className={state.show ? 'print:hidden' : 'absolute'}
-    >
-      {state.show && (
+    <div ref={region} role="status" aria-live="polite" className="print:hidden">
+      {filled && (
         <div
           onKeyDown={onKeyDown}
           className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5"
