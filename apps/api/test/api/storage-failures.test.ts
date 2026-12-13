@@ -58,7 +58,7 @@ async function watchingPool<T>(work: () => Promise<T>) {
   }, 5);
   try {
     const result = await work();
-    return { result, maxWaiting, maxCheckedOut, meanCheckedOut: samples ? sum / samples : 0 };
+    return { result, maxWaiting, maxCheckedOut, samples, meanCheckedOut: samples ? sum / samples : 0 };
   } finally {
     clearInterval(timer);
   }
@@ -153,7 +153,10 @@ describe.each(FAULTS)('the bucket %s', (fault) => {
         // connection for the whole wait).
         const alone = await watchingPool(() => timed(() => post(app, warn, requests[0] ?? {})));
         const first = alone.result;
-        expect(alone.meanCheckedOut).toBeLessThan(0.5);
+        expect(
+          alone.meanCheckedOut,
+          `pool mean ${alone.meanCheckedOut} over ${alone.samples} samples; sign-in ${first.ms} ms, base ${base.ms} ms`,
+        ).toBeLessThan(0.5);
         expect(first.value.statusCode).toBe(200);
         const body = SignInResponse.parse(first.value.json());
         if (body.outcome !== 'signed_in') throw new Error('not signed in');
