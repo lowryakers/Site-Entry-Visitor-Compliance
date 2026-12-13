@@ -220,9 +220,20 @@ test('a file the browser cannot play: the note gives the extended code, with the
   const link = status(page).getByRole('link', { name: 'Open the video (MP4)' });
   await expect(link).toBeVisible({ timeout: 5_000 });
   expect(new URL((await link.getAttribute('href')) ?? '', page.url()).pathname).toBe('/robots.txt');
-  // "media-error-4 · <the browser's own message> · ns3 rs0 · robots.txt"
+  // "media-error-4 · <the browser's own message> · ns3 rs0 · robots.txt": the
+  // message whenever the browser gives one (Chromium does; WebKit on Linux, as
+  // in CI, gives none), so the code is checked against the element itself.
   const code = (await status(page).locator('small').textContent()) ?? '';
-  expect(code).toMatch(/^Code: media-error-\d · [^·]{1,80} · ns\d rs\d · robots\.txt$/);
+  const state = await video(page).evaluate((v: HTMLVideoElement) => ({
+    code: v.error?.code ?? 0,
+    message: (v.error?.message ?? '').trim().slice(0, 80),
+  }));
+  expect(state.code).toBeGreaterThan(0);
+  expect(code).toMatch(/^Code: media-error-\d( · [^·]{1,80})? · ns\d rs\d · robots\.txt$/);
+  if (state.message) expect(code).toContain(` · ${state.message} · `);
+  else
+    expect(code).toMatch(new RegExp(`^Code: media-error-${String(state.code)} · ns\\d rs\\d · `));
+  if (test.info().project.name !== 'phone-iphone') expect(state.message).not.toBe('');
   const reason = (await player(page).getAttribute('data-start-error')) ?? '';
   expect(code).toBe(`Code: ${reason}`);
 });
