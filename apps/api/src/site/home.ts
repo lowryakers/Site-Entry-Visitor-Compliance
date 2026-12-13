@@ -734,7 +734,7 @@ ${guides}
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v8.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v9.js'],
       demo: options.demo === true,
     },
   );
