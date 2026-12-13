@@ -6,7 +6,7 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
-import { Button, Notice, Screen } from '../ui/ui.tsx';
+import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
@@ -73,7 +73,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
 
   const signedOut = pass.signedOutAt !== null;
   return (
-    <>
+    // "Visitor sign-in by Entrisa" under the pass (decision 0055), if the site shows it.
+    <EntrisaLinkProvider place={pass.entrisaLink ? 'visitor-pass' : null}>
       {demo && <DemoBanner />}
       <Screen
         eyebrow={siteLabel(pass)}
@@ -121,7 +122,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
         {demo && <DemoPassEnd />}
       </Screen>
-    </>
+    </EntrisaLinkProvider>
   );
 }
 

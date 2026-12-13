@@ -109,6 +109,8 @@ export const en = {
   'pass.signedOut': 'Signed out',
   'pass.signedOutBody': 'Thanks for visiting. You can close this page.',
   'pass.keep': 'Keep this page, or scan the QR code again, to sign out when you leave.',
+  'entrisaLink.text': 'Visitor sign-in by Entrisa',
+  'entrisaLink.newTab': '(opens in a new tab)',
   'pass.invalid': 'This pass isn’t valid.',
   'notFound.title': 'Page not found',
   // Names in sign-up, invites and bookings (#53, decision 0047).

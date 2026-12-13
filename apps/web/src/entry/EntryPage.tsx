@@ -24,6 +24,7 @@ import {
   Button,
   ChoiceGroup,
   Notice,
+  EntrisaLinkProvider,
   Screen,
   SiteBrandProvider,
   siteBrandOf,
@@ -191,39 +192,46 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   }
   // The site's own brand color, on its check-in screens only.
   const brand = siteBrandOf(config.site.brandColor);
+  // "Visitor sign-in by Entrisa" under the screens (decision 0055). The API
+  // already leaves it off for a kiosk; the check here keeps it off whatever.
+  const linkPlace = config.site.entrisaLink && !config.site.kiosk ? 'check-in' : null;
   // A shared tablet never shows anyone's pass: the next person must not reach it.
   if (existingPass && !config.site.kiosk) {
     return (
       <SiteBrandProvider brand={brand}>
-        {config.site.demo && <DemoBanner />}
-        <AlreadySignedIn
-          config={config}
-          entryToken={entryToken}
-          passToken={existingPass}
-          onSomeoneElse={() => {
-            // Often the same person, back after leaving without signing out, so
-            // the returning token stays: it covers nothing without their own
-            // email, and "Not you?" on the details screen clears it (decision 0035).
-            setExistingPass(null);
-          }}
-        />
+        <EntrisaLinkProvider place={linkPlace}>
+          {config.site.demo && <DemoBanner />}
+          <AlreadySignedIn
+            config={config}
+            entryToken={entryToken}
+            passToken={existingPass}
+            onSomeoneElse={() => {
+              // Often the same person, back after leaving without signing out, so
+              // the returning token stays: it covers nothing without their own
+              // email, and "Not you?" on the details screen clears it (decision 0035).
+              setExistingPass(null);
+            }}
+          />
+        </EntrisaLinkProvider>
       </SiteBrandProvider>
     );
   }
   return (
     <SiteBrandProvider brand={brand}>
-      {config.site.demo && <DemoBanner />}
-      <SignInFlow
-        key={round}
-        config={config}
-        entryToken={entryToken}
-        bookingToken={round === 0 ? bookingToken : null}
-        preview={preview}
-        onConfigChanged={setConfig}
-        onReset={() => {
-          setRound((n) => n + 1);
-        }}
-      />
+      <EntrisaLinkProvider place={linkPlace}>
+        {config.site.demo && <DemoBanner />}
+        <SignInFlow
+          key={round}
+          config={config}
+          entryToken={entryToken}
+          bookingToken={round === 0 ? bookingToken : null}
+          preview={preview}
+          onConfigChanged={setConfig}
+          onReset={() => {
+            setRound((n) => n + 1);
+          }}
+        />
+      </EntrisaLinkProvider>
     </SiteBrandProvider>
   );
 }
