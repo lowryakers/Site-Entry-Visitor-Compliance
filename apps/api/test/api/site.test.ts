@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
-import { legalSource, SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { legalSource } from '../../src/site/pages.ts';
+import { SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
@@ -336,8 +337,11 @@ describe('for search engines', () => {
 });
 
 describe('help and the guides (decision 0039)', () => {
-  const FOOT_LINK =
-    '<nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav>';
+  const FOOT_LINKS = [
+    '<a href="/quickstart">Quickstart</a>',
+    '<a href="/security">Security &amp; privacy</a>',
+    '<a href="/support">Support</a>',
+  ];
   const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
 
   it('serves /support in English then Spanish, with the email and no reply-time promise', async () => {
@@ -391,10 +395,11 @@ describe('help and the guides (decision 0039)', () => {
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
   });
 
-  it('puts the Support link in the footer band of every public page, outside the reviewed footer', async () => {
+  it('puts Support and the guides in the footer band of every public page, outside the reviewed footer', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
-      expect(html, url).toContain(FOOT_LINK);
+      const product = /<nav aria-label="Product">[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+      for (const link of FOOT_LINKS) expect(product, url).toContain(link);
       const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
       expect(footer, url).not.toContain('/support');
     }
@@ -543,10 +548,10 @@ describe('search results and share cards (decision 0043)', () => {
     expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
   });
 
-  it('keeps structured data to the front page, and every block is valid JSON', async () => {
+  it('gives every public page one block of structured data, and every block is valid JSON', async () => {
     for (const url of PUBLIC_PAGES) {
       const blocks = jsonLdBlocks((await get(url)).body);
-      expect(blocks.length, url).toBe(url === '/' ? 1 : 0);
+      expect(blocks.length, url).toBe(1);
       for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
     }
   });

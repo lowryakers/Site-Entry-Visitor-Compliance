@@ -1,0 +1,82 @@
+// Every indexable page of the public website, in one list (decision 0054).
+// The sitemap, /llms.txt's page list, the footer's links and the front page's
+// "Guides and free tools" row are all built from it, and the site tests check
+// every row against the server: a page added here is crawled, linted and
+// listed everywhere without anyone remembering to.
+//
+// Adding a public page: register its route, then add one row here. That is all
+// the wiring there is (vite.config.ts reads this list too).
+import { LEGAL_DOCUMENTS, type LegalDocument } from '@app/shared/legal';
+
+/** Where a page sits on the site: the footer groups it under these. */
+export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
+
+export interface PublicPage {
+  /** The page's path on the website: "/", "/quickstart". Its canonical address
+   * is https://entrisa.com{path}. */
+  path: string;
+  /** Its short name, as a link: the footer, the breadcrumb, /llms.txt. Not the
+   * <title> (each page sets that), and plain text, not HTML. */
+  title: string;
+  group: PageGroup;
+  /** Linked from the footer of every page (under its group's heading). */
+  footer: boolean;
+  /** YYYY-MM-DD, when the page last changed, for the sitemap. Without one the
+   * sitemap says the deploy's date. */
+  lastmod?: string;
+  /** One line for /llms.txt: what the page covers. */
+  summary?: string;
+}
+
+/** The legal documents' names, as links and in their pages' titles. */
+export const LEGAL_TITLES: Record<LegalDocument, string> = {
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  dpa: 'Data Processing Addendum',
+};
+
+export const PUBLIC_PAGES: readonly PublicPage[] = [
+  {
+    path: '/',
+    title: 'Home',
+    group: 'product',
+    footer: false,
+    summary: 'what it does, pricing and questions',
+  },
+  ...LEGAL_DOCUMENTS.map((doc): PublicPage => ({
+    path: `/${doc}`,
+    title: LEGAL_TITLES[doc],
+    group: 'legal',
+    // The legal links are the footer's reviewed part (stripe-reviewed.html),
+    // written out there, not built from here.
+    footer: false,
+  })),
+  {
+    path: '/support',
+    title: 'Support',
+    group: 'help',
+    footer: true,
+    summary: 'how to get help, in English and Spanish',
+  },
+  {
+    path: '/quickstart',
+    title: 'Quickstart',
+    group: 'product',
+    footer: true,
+    summary: 'from sign-up to the first visitor',
+  },
+  {
+    path: '/security',
+    title: 'Security & privacy',
+    group: 'product',
+    footer: true,
+    summary: 'what is kept, who can see it, how it is protected',
+  },
+];
+
+/** Every page a search engine should know, in the registry's order. */
+export const SITEMAP_PATHS: readonly string[] = PUBLIC_PAGES.map((page) => page.path);
+
+/** The registry's row for a path, if it has one. */
+export const publicPage = (path: string): PublicPage | undefined =>
+  PUBLIC_PAGES.find((page) => page.path === path);

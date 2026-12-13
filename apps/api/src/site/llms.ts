@@ -3,6 +3,7 @@
 // claims of compliance or certification (decision 0043).
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { PUBLIC_PAGES } from './registry.ts';
 
 export function llmsTxt(): string {
   const site = COMPANY.website.replace(/\/+$/, '');
@@ -17,12 +18,6 @@ export function llmsTxt(): string {
 
 ## Pages
 
-- [Home](${site}/): what it does, pricing and questions
-- [Quickstart](${site}/quickstart): from sign-up to the first visitor
-- [Security & privacy](${site}/security): what is kept, who can see it, how it is protected
-- [Support](${site}/support): how to get help, in English and Spanish
-- [Terms of Service](${site}/terms)
-- [Privacy Policy](${site}/privacy)
-- [Data Processing Addendum](${site}/dpa)
+${PUBLIC_PAGES.map((page) => `- [${page.title}](${site}${page.path})${page.summary ? `: ${page.summary}` : ''}`).join('\n')}
 `;
 }
