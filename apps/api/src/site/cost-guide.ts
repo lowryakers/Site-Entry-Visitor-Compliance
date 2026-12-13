@@ -293,7 +293,6 @@ const STYLE = `
 .cost th,.cost td{overflow-wrap:break-word;hyphens:manual}
 .cost tr.us th,.cost tr.us td{background:var(--mint-100)}
 .cost td.src{font-size:.875rem;color:var(--muted)}
-.cost td.src a{display:inline-block;min-height:24px}
 .cost .note{color:var(--muted);font-size:.95rem}
 .cost ul.drivers li{margin:.5rem 0}
 .cost details.faq{border-bottom:1px solid var(--line);padding:.25rem 0}
@@ -305,6 +304,7 @@ const STYLE = `
 @media (max-width:600px){
   .cost table,.cost tbody,.cost tr,.cost th,.cost td{display:block;width:100%}
   .cost table{background:none;border:0}
+  .cost caption{display:block;width:100%}
   .cost thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .cost tbody tr{background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 .75rem;padding:.25rem 0}
   .cost tbody th,.cost tbody td{border:0;padding:.3rem .75rem}
