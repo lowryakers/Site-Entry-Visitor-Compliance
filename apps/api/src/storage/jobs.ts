@@ -150,8 +150,10 @@ export async function verifyPendingUploads(
       continue;
     }
     if (confirmation.result === 'refused') {
-      result.refused++;
-      await refuse(db, storage, [row], log);
+      // Failed only if the slot still holds the key that was checked; if a
+      // retry moved it, the newest key waits for the next run (Lowry, Dec 13).
+      if ((await refuse(db, storage, [row], log)).has(row.id)) result.refused++;
+      else result.waiting++;
       continue;
     }
     try {

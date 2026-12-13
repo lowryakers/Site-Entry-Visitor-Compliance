@@ -459,4 +459,70 @@ describe('5. retry from the pass after sign-in (Lowry, December 13)', () => {
     );
     expect((await passRetry(site, passToken, ticket.uploadId)).res.statusCode).toBe(200);
   });
+  it('a check of a superseded key never fails the slot: the newest key waits, then attaches', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken, file } = await waitingVisit(site);
+    const k1 = keyOf(ticket.url);
+    // K1 holds bytes that fail the check: a cut-off send, or the old signed PUT reused.
+    const bad = Buffer.concat([Buffer.from('<html>'), Buffer.alloc(file.length - 6, 0x20)]);
+    expect((await putTo(ticket, bad)).status).toBe(200);
+    // The verifier reads the slot (K1); just as it checks K1, the visitor
+    // retries from the pass and the slot moves to K2.
+    const real = s3Storage(settingsFor(mock), quiet);
+    const raced: { ticket: Awaited<ReturnType<typeof passRetry>>['ticket'] } = { ticket: null };
+    const racing: Storage = {
+      ...real,
+      head: async (key) => {
+        if (key === k1 && !raced.ticket)
+          raced.ticket = (await passRetry(site, passToken, ticket.uploadId)).ticket;
+        return real.head(key);
+      },
+    };
+    await admin.query('UPDATE pending_uploads SET next_check_at = now() WHERE id = $1', [
+      ticket.uploadId,
+    ]);
+    const run = await verifyPendingUploads(db, racing, jobLog);
+    const k2Ticket = raced.ticket;
+    if (!k2Ticket) throw new Error('the retry did not happen during the check');
+    const k2 = keyOf(k2Ticket.url);
+    expect(k2).not.toBe(k1);
+    expect(run).toMatchObject({ refused: 0, attached: 0 });
+    expect(run.waiting).toBeGreaterThanOrEqual(1);
+    // Still open, with K2; K1's bad object deleted, nothing written to K2.
+    const { rows } = await admin.query<{ state: string; storage_key: string }>(
+      'SELECT state, storage_key FROM pending_uploads WHERE id = $1',
+      [ticket.uploadId],
+    );
+    expect(rows[0]).toEqual({ state: 'issued', storage_key: k2 });
+    expect(mock.objects.has(k1)).toBe(false);
+    expect(await documentOf(ticket.uploadId)).toBeUndefined();
+    // The real file to K2: the next run attaches it, and staff download it.
+    expect((await putTo(k2Ticket, file)).status).toBe(200);
+    expect((await verifyNow(ticket.uploadId)).attached).toBeGreaterThanOrEqual(1);
+    const [visit] = await onSite(site);
+    const documentId = visit?.documents[0]?.documentId ?? '';
+    expect((await staffDownload(site, documentId)).equals(file)).toBe(true);
+    // And Retry from the pass now says it was received.
+    expect((await passRetry(site, passToken, ticket.uploadId)).res.statusCode).toBe(409);
+  });
+
+  it('refusing the current (newest) key still fails the slot and deletes that object', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken, file } = await waitingVisit(site);
+    const again = await passRetry(site, passToken, ticket.uploadId);
+    if (!again.ticket) throw new Error('no retry ticket');
+    const newest = keyOf(again.ticket.url);
+    const bad = Buffer.concat([Buffer.from('<html>'), Buffer.alloc(file.length - 6, 0x20)]);
+    expect((await putTo(again.ticket, bad)).status).toBe(200);
+    expect(mock.objects.has(newest)).toBe(true);
+    const run = await verifyNow(ticket.uploadId);
+    expect(run.refused).toBeGreaterThanOrEqual(1);
+    const { rows } = await admin.query<{ state: string }>(
+      'SELECT state FROM pending_uploads WHERE id = $1',
+      [ticket.uploadId],
+    );
+    expect(rows[0]?.state).toBe('failed');
+    expect(mock.objects.has(newest)).toBe(false);
+    expect(await documentOf(ticket.uploadId)).toBeUndefined();
+  });
 });

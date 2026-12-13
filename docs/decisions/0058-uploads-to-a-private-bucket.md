@@ -115,6 +115,12 @@ LOCKED`, 20 at a time) checks it as above and records it. Thirty minutes after
     upload on the key that was checked (`lockOpenUpload(tx, id, key)`), so a
     confirm that verified a superseded key records nothing, and two concurrent
     retries leave exactly one current key;
+  - a check that finds a superseded key bad never fails the slot: a refusal
+    marks the slot failed only while it still holds the key that was checked
+    (id and key in one statement), deletes only that key's object, and
+    otherwise leaves the slot open for the newest key, which the next
+    verifier run checks; the same condition applies at sign-in, to a late
+    document and to a bill of lading;
   - at most **5 retries a visit in an hour** (`retries_in_window`,
     `retry_window_started_at`), then 429; the route also keeps its own per-address
     limit.

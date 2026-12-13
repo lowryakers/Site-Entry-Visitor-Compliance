@@ -364,35 +364,44 @@ export async function confirmAll(
 }
 
 /**
- * A refused file: its row is marked failed (short transaction) and its object
- * deleted (after, best effort; the orphan sweep catches a miss).
+ * A refused file: its slot is marked failed, but only while the slot still
+ * holds the key that was checked (one statement, id and key together). A
+ * retry from the pass may have moved the slot to a newer key meanwhile: then
+ * the slot is left open for the newest key, and nothing about it changes.
+ * Only the checked key's object is deleted (after, best effort; the orphan
+ * sweep catches a miss), never a newer one. Returns the ids actually failed.
  */
 export async function refuse(
   db: Database,
   storage: Storage,
   rows: PendingRow[],
   log?: { warn: (o: object, m: string) => void },
-): Promise<void> {
-  if (!rows.length) return;
+): Promise<Set<string>> {
+  const failed = new Set<string>();
+  if (!rows.length) return failed;
   const byOrg = new Map<string, PendingRow[]>();
   for (const r of rows) byOrg.set(r.org_id, [...(byOrg.get(r.org_id) ?? []), r]);
-  for (const [orgId, list] of byOrg)
-    await withTenant(db, orgId, (tx) =>
+  for (const [orgId, list] of byOrg) {
+    const done = await withTenant(db, orgId, (tx) =>
       tx
         .updateTable('pending_uploads')
         .set({ state: 'failed', settled_at: new Date() })
-        .where(
-          'id',
-          'in',
-          list.map((r) => r.id),
+        .where((eb) =>
+          eb.or(
+            list.map((r) => eb.and([eb('id', '=', r.id), eb('storage_key', '=', r.storage_key)])),
+          ),
         )
         .where('state', 'in', ['issued', 'uploaded'])
+        .returning('id')
         .execute(),
     );
+    for (const d of done) failed.add(d.id);
+  }
   for (const r of rows)
     await storage.delete(r.storage_key).catch((err: unknown) => {
       log?.warn({ err: (err as Error).name, uploadId: r.id }, 'refused upload: delete failed');
     });
+  return failed;
 }
 
 /**
