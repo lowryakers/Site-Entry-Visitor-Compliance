@@ -70,6 +70,10 @@ export default defineConfig({
         // The live demo (decision 0049) is off in production until its privacy line is
         // published; the suites turn it on to test it.
         DEMO_ENABLED: 'true',
+        // The owner's G2 review banner (decision 0063) ships off; on here only, with a
+        // stand-in listing, so its suite runs against the real server.
+        REVIEW_ASK_ENABLED: 'true',
+        REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

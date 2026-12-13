@@ -582,4 +582,10 @@ export const staffEs: StaffMessages = {
   'preview.passEnd':
     'Este es el pase que reciben sus visitantes. No se guardó nada: ni visita, ni firma, ni correo.',
   'preview.again': 'Empezar la vista previa de nuevo',
+  // La solicitud de una reseña en G2 al propietario (decisión 0063).
+  'reviewAsk.text':
+    '¿Le está funcionando Entrisa? Una breve reseña en G2 ayuda a otras plantas a encontrarnos.',
+  'reviewAsk.leave': 'Dejar una reseña',
+  'reviewAsk.newTab': '(se abre en una pestaña nueva)',
+  'reviewAsk.notNow': 'Ahora no',
 };

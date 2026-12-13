@@ -45,6 +45,8 @@ import type {
   LateUploadRequest,
   UploadTicket,
   PreviousRecord,
+  ReviewAskAnswer,
+  ReviewAskState,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -219,6 +221,10 @@ export const api = {
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
+  // The owner's G2 review banner (decision 0063).
+  reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
+  answerReviewAsk: (answer: ReviewAskAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
