@@ -67,7 +67,7 @@ const en = (key: Key) => DELIVERY_TEXT[key].en;
 export const DOCK_PAGE = '/dock-scheduling';
 
 /** The line under the hero's lead. */
-export const deliveryHeroLine = () => `<p class="lead hero-sched">${en('heroLine')}</p>`;
+export const deliveryHeroLine = () => `<p class="hero-sched">${en('heroLine')}</p>`;
 
 /** The section after the plan. `icon` draws one of the page's sprite icons. */
 export const deliverySection = (
@@ -98,7 +98,7 @@ export const DELIVERY_FAQ = { question: en('faqQuestion'), answer: en('faqAnswer
 export const deliveryLlmsLine = () => `- ${en('llms')}`;
 
 export const CSS_DELIVERY = `
-.hero .lead.hero-sched{margin-top:14px;font-size:clamp(16px,1.3vw,18px)}
+.hero-sched{margin:14px 0 0;max-width:34rem;color:var(--muted);line-height:1.55;font-size:clamp(16px,1.3vw,18px);text-wrap:pretty}
 .sched-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
 .sched h2{margin:0 0 18px}
 .sched-cta{margin-top:30px}
