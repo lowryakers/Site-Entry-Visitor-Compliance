@@ -11,4 +11,7 @@ apps/web/public/*.ico
 apps/web/public/site.webmanifest
 # Compared byte for byte with the rendered front page (site.test.ts).
 apps/api/test/api/fixtures/stripe-reviewed.html
+# Compared byte for byte with main's flag-off output (site-delivery.test.ts).
+apps/api/test/api/fixtures/home-scheduling-off.html
+apps/api/test/api/fixtures/llms-scheduling-off.txt
 apps/web/video/.out
