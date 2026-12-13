@@ -27,6 +27,8 @@ const WEB_PUBLIC = fileURLToPath(new URL('../../../web/public/', import.meta.url
 const NOT_INDEXED: Record<string, string> = {
   'GET /try': 'the live demo’s redirect (decision 0049); the 404 page while the demo is off',
   'GET /leads/unsubscribe/:token': 'one person’s unsubscribe link',
+  'GET /video-check': 'a temporary video diagnostic page: not linked, noindex',
+  'GET /video-check-nocsp': 'the same diagnostic page, sent without a CSP',
   'GET /dock-scheduling':
     'a switched page (SCHEDULING_PAGES, decision 0051); the 404 page while scheduling is off',
 };
