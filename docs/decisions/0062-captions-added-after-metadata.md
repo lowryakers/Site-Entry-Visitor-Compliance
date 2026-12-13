@@ -26,10 +26,10 @@ poster don't.
 ## Decision
 
 - The home page's scripted player has no `<track>` in its HTML.
-  `/site/video-v8.js` (replacing v7, with all of v7's note behaviour) adds the
-  English and Spanish tracks once the video fires `loadedmetadata`: English
-  first ("English"), then Spanish ("Español"), with the page's language on by
-  default.
+  `/site/video-v9.js` (v8 replaced v7 with all of v7's note behaviour; v9
+  changes only the default) adds the English and Spanish tracks once the video
+  fires `loadedmetadata`: English first ("English"), then Spanish ("Español"),
+  with the default below.
 - If a media error follows, the script removes the tracks and reloads the same
   file once, never more. The player then carries `data-captions="off"`, and any
   note's code includes `captions-off`, so a report shows it.
@@ -41,10 +41,16 @@ poster don't.
   there's no way to work around iOS.
 - The transcript stays.
 
-This replaces one point of decision 0050: there, neither track was on by
-default, because the English is spoken and also drawn into the picture. Now
-the page's language is on by default, at Lowry's instruction, so on the
-English front page the English captions show over the drawn lines.
+### Which track is on by default (video-v9.js)
+
+- **English page:** both tracks are available in the player's captions menu,
+  but none is on. The English lines are already drawn into the picture, so
+  English captions would say the same thing twice. This keeps decision 0050's
+  original rule.
+- **Spanish page:** the Spanish track is on by default, because the drawn
+  lines are in English.
+- The captions control is the player's own native control: always visible,
+  labelled and keyboard-operable.
 
 ## Consequences
 

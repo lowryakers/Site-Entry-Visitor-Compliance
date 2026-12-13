@@ -1,6 +1,6 @@
 // The front page's "See how it works" video (decision 0050), in Chromium and
 // in the iPhone's WebKit. The player is plain HTML with native controls and no
-// <source> children: /site/video-v8.js picks one file before anything loads
+// <source> children: /site/video-v9.js picks one file before anything loads
 // (tall up to 640px wide, wide otherwise) and sets video.src. No script starts
 // it. The same script fills the live region under the player with a link to
 // that file if the video fails or does not start after a press of play.
@@ -66,13 +66,14 @@ test('the video plays, and the live region stays empty', async ({ page }) => {
     .toBeGreaterThan(1);
   await expect(status(page)).toBeEmpty();
   await expect(player(page)).not.toHaveAttribute('data-start-error');
-  // The page's language is on by default (decision 0062; the front page is English).
+  // On the English page the English track is there but off: the lines are
+  // already drawn into the picture (decision 0062).
   const english = await video(page).evaluate((v: HTMLVideoElement) => {
     const track = Array.from(v.textTracks).find((t) => t.language === 'en');
     return { mode: track?.mode, label: track?.label };
   });
   expect(english.label).toBe('English');
-  expect(english.mode).toBe('showing');
+  expect(english.mode).toBe('disabled');
 });
 
 test('a video that cannot load: the link to open it, within 2 s', async ({ page }) => {
@@ -108,9 +109,9 @@ test('the file is chosen once, by the script: no video is asked for before it ar
     if (path.endsWith('.mp4')) order.push(path);
   });
   page.on('requestfinished', (r) => {
-    if (new URL(r.url()).pathname === '/site/video-v8.js') order.push('script');
+    if (new URL(r.url()).pathname === '/site/video-v9.js') order.push('script');
   });
-  await page.route('**/site/video-v8.js', async (route) => {
+  await page.route('**/site/video-v9.js', async (route) => {
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
@@ -309,10 +310,11 @@ test('an abort (load() again while loading) never shows the link', async ({ page
 });
 
 // Decision 0062: no <track> in the player's HTML (it breaks playback on iOS
-// 18.7); video-v8.js adds both once the metadata has loaded, the page's own
-// language on by default.
+// 18.7); video-v9.js adds both once the metadata has loaded. English page:
+// none showing (the English is drawn into the picture). Spanish page: Spanish
+// showing.
 for (const language of ['en', 'es'] as const) {
-  test(`captions are added after the metadata loads, ${language} on by default (${language} page)`, async ({
+  test(`captions are added after the metadata loads; ${language === 'en' ? 'none' : 'Spanish'} on by default (${language} page)`, async ({
     page,
   }) => {
     if (language === 'es') {
@@ -337,13 +339,27 @@ for (const language of ['en', 'es'] as const) {
       )
       .toEqual(
         language === 'en'
-          ? ['en:English:showing', 'es:Español:disabled']
+          ? ['en:English:disabled', 'es:Español:disabled']
           : ['en:English:disabled', 'es:Español:showing'],
       );
     const defaults = await video(page).evaluate((v: HTMLVideoElement) =>
       [...v.querySelectorAll('track')].filter((t) => t.default).map((t) => t.srclang),
     );
-    expect(defaults).toEqual([language]);
+    expect(defaults).toEqual(language === 'en' ? [] : ['es']);
+    if (language === 'en') {
+      // Turning captions on (what the CC control does) shows the English track.
+      await video(page).evaluate((v: HTMLVideoElement) => {
+        const en = [...v.textTracks].find((t) => t.language === 'en');
+        if (en) en.mode = 'showing';
+      });
+      await expect
+        .poll(() =>
+          video(page).evaluate((v: HTMLVideoElement) =>
+            [...v.textTracks].filter((t) => t.mode === 'showing').map((t) => t.language),
+          ),
+        )
+        .toEqual(['en']);
+    }
     await expect(player(page)).not.toHaveAttribute('data-captions', 'off');
     await expect(status(page)).toBeEmpty();
   });

@@ -98,7 +98,7 @@ describe('the how-it-works video', () => {
       // The fallback inside the player, and the transcript's download link.
       expect(video).toContain(`<a href="/media/${cut.mp4}">${VIDEO_TEXT.download.en}</a>`);
       // The scripted player has no <track> in its HTML (a <track> child breaks
-      // playback on iOS 18.7, decision 0062): video-v8.js adds both after the
+      // playback on iOS 18.7, decision 0062): video-v9.js adds both after the
       // metadata loads, from these attributes. The <noscript> player keeps them.
       const scriptedPlayer =
         /<video class="how-video" [^>]*>[\s\S]*?<\/video>/.exec(video)?.[0] ?? '';
@@ -120,7 +120,7 @@ describe('the how-it-works video', () => {
         expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
       // The watcher, deferred and from our own origin.
-      expect(html).toContain('<script src="/site/video-v8.js" defer></script>');
+      expect(html).toContain('<script src="/site/video-v9.js" defer></script>');
       // Every /media file the page names is a file in the web app.
       for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
         expect(

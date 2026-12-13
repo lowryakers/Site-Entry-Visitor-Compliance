@@ -1,4 +1,4 @@
-// "See how it works" (decisions 0050, 0059, 0061, 0062; version 8). The <video> has
+// "See how it works" (decisions 0050, 0059, 0061, 0062; version 9). The <video> has
 // native controls and no <source> or <track> children. This script picks its file once, before
 // anything loads: the tall one on a screen up to 640px wide, the wide one
 // otherwise (data-src-tall, data-src-wide), and sets video.src. The visitor's
@@ -14,7 +14,8 @@
 // Captions (version 8, decision 0062): a <track> in the HTML makes the video
 // fail with error 4 on iOS 18.7, so the English and Spanish tracks
 // (data-track-en, data-track-es) are added here once the video's metadata has
-// loaded, the page's language on by default. If a media error follows, they are
+// loaded. On an English page none is on by default (the English is already
+// drawn into the picture); on a Spanish page the Spanish track is on (v9). If a media error follows, they are
 // taken off and the same file reloaded once, never more; the player then
 // carries data-captions="off" and any note's code says "captions-off".
 (() => {
@@ -36,7 +37,8 @@
   // removed and the file reloaded once (captionsOff), never again.
   let tracksAdded = false;
   let captionsOff = false;
-  const pageLanguage = es ? 'es' : 'en';
+  // The track on by default: Spanish on a Spanish page; none on an English one.
+  const onByDefault = es ? 'es' : '';
   const addTracks = () => {
     if (tracksAdded || captionsOff) return;
     tracksAdded = true;
@@ -51,7 +53,7 @@
       track.srclang = language;
       track.label = label;
       track.src = src;
-      if (language === pageLanguage) track.default = true;
+      if (language === onByDefault) track.default = true;
       video.append(track);
     }
     // A default set after the fact is not always honoured, and the browser's
@@ -59,7 +61,7 @@
     // was given (Chromium does). So set every mode once that has run.
     window.setTimeout(() => {
       for (const t of video.textTracks)
-        t.mode = t.language === pageLanguage ? 'showing' : 'disabled';
+        t.mode = t.language === onByDefault ? 'showing' : 'disabled';
     }, 0);
   };
   const dropTracksAndReload = () => {
