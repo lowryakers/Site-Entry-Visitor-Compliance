@@ -40,6 +40,11 @@ export const VERSION = 3;
  * keeps a bad cached copy (decision 0061). The caption tracks follow the voice, so they carry
  * it too. Posters keep VERSION; each name changes only with its file. */
 export const MP4_VERSION = 6;
+/** The caption tracks' own version. 7 is the same text as 6 under new names,
+ * served like the videos (strong ETag, ranges) and attached by script after the
+ * video's metadata loads, because a <track> in the HTML breaks playback on
+ * iOS 18.7 (decision 0062). */
+export const CAPTIONS_VERSION = 7;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -272,8 +277,8 @@ export const fileOf = (cut: Cut, kind: 'mp4' | 'poster' | 'en' | 'es', shape: Sh
   if (kind === 'mp4') return `${base}${tall}-v${String(MP4_VERSION)}.mp4`;
   if (kind === 'poster') return `how-it-works-poster${tall}-v${String(VERSION)}.jpg`;
   // One set of caption tracks per cut: both shapes share its timing.
-  // The tracks follow the voice, so they change with the video files.
-  return `${base}-captions-${kind}-v${String(MP4_VERSION)}.vtt`;
+  // The tracks follow the voice; their names carry CAPTIONS_VERSION.
+  return `${base}-captions-${kind}-v${String(CAPTIONS_VERSION)}.vtt`;
 };
 
 const stamp = (seconds: number) => {

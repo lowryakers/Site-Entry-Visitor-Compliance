@@ -4,7 +4,7 @@
 // any screen. Two shapes: tall (4:5) for phones held upright, wide (16:9) for
 // wider screens.
 // The player is one visible <video> with native controls, playsinline and
-// preload="metadata", and no <source> children (version 7). /site/video-v7.js
+// preload="metadata", and no <source> children (version 7). /site/video-v8.js
 // picks the file once, before anything loads: the tall one when
 // matchMedia('(max-width:640px)') matches, the wide one otherwise, from the
 // player's data-src-tall and data-src-wide, and sets video.src. Why not
@@ -21,8 +21,12 @@
 // its shape by the same width, so a page loads one poster. The spoken lines
 // (scenes.ts, `voice`) are the caption tracks and the transcript; the cards in
 // the picture stay as drawn.
-// English and Spanish caption tracks (English not on by default: it is already
-// on screen) and the full transcript. The cut follows SCHEDULING_ENABLED:
+// English and Spanish caption tracks and the full transcript. The scripted
+// player has no <track> in its HTML: on iOS 18.7 a <track> child makes the
+// video fail with error 4 before it plays, so video-v8.js adds the tracks after
+// the video's metadata loads (data-track-en, data-track-es), the page's
+// language on by default; if that still breaks playback it takes them off and
+// reloads once (decision 0062). The <noscript> player keeps its <track>s. The cut follows SCHEDULING_ENABLED:
 // booking is never shown while it is off for customers. The front page is
 // English (decision 0046); each line's Spanish is kept here, guarded by the
 // site tests.
@@ -41,7 +45,7 @@ export const VIDEO_TEXT = {
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
-  // Shown under the player if the video does not start (/site/video-v7.js).
+  // Shown under the player if the video does not start (/site/video-v8.js).
   failed: { en: 'The video did not start here.', es: 'El video no se inició aquí.' },
   open: { en: 'Open the video (MP4)', es: 'Abrir el video (MP4)' },
   code: { en: 'Code:', es: 'Código:' },
@@ -77,8 +81,7 @@ export function videoSection(scheduling: boolean): string {
         <source media="(max-width:640px)" srcset="${media(HOW_IT_WORKS.posterTall)}" width="1080" height="1350">
         <img src="${media(HOW_IT_WORKS.poster)}" alt="" width="1920" height="1080">
       </picture>
-      <video class="how-video" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h" data-src-wide="${media(cut.mp4)}" data-src-tall="${media(cut.mp4Tall)}">
-${tracks}
+      <video class="how-video" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h" data-src-wide="${media(cut.mp4)}" data-src-tall="${media(cut.mp4Tall)}" data-track-en="${media(cut.en)}" data-track-es="${media(cut.es)}">
         <p>${en('fallback')} <a href="${media(cut.mp4)}">${en('download')}</a></p>
       </video>
       <noscript>
@@ -108,7 +111,7 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v7.js fills if the video does not
+/* Under the player, a live region /site/video-v8.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}

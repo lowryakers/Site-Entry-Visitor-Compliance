@@ -1,5 +1,5 @@
-// "See how it works" (decisions 0050, 0059, 0061; version 7). The <video> has native
-// controls and no <source> children. This script picks its file once, before
+// "See how it works" (decisions 0050, 0059, 0061, 0062; version 8). The <video> has
+// native controls and no <source> or <track> children. This script picks its file once, before
 // anything loads: the tall one on a screen up to 640px wide, the wide one
 // otherwise (data-src-tall, data-src-wide), and sets video.src. The visitor's
 // own tap on the native play control starts it: no script calls play().
@@ -10,6 +10,13 @@
 // player, with a short code saying why (also on the player as
 // data-start-error), so a visitor can report it. It hides the link if the
 // video starts late, and never reacts to an abort.
+//
+// Captions (version 8, decision 0062): a <track> in the HTML makes the video
+// fail with error 4 on iOS 18.7, so the English and Spanish tracks
+// (data-track-en, data-track-es) are added here once the video's metadata has
+// loaded, the page's language on by default. If a media error follows, they are
+// taken off and the same file reloaded once, never more; the player then
+// carries data-captions="off" and any note's code says "captions-off".
 (() => {
   const video = document.querySelector('video.how-video');
   const status = document.querySelector('.how-status');
@@ -25,12 +32,52 @@
   if (chosen && !video.getAttribute('src')) video.src = chosen;
 
   let watchdog = 0;
+  // Captions: added once after loadedmetadata; on a media error after that,
+  // removed and the file reloaded once (captionsOff), never again.
+  let tracksAdded = false;
+  let captionsOff = false;
+  const pageLanguage = es ? 'es' : 'en';
+  const addTracks = () => {
+    if (tracksAdded || captionsOff) return;
+    tracksAdded = true;
+    for (const [language, label] of [
+      ['en', 'English'],
+      ['es', 'Español'],
+    ]) {
+      const src = video.dataset[language === 'en' ? 'trackEn' : 'trackEs'];
+      if (!src) continue;
+      const track = document.createElement('track');
+      track.kind = 'captions';
+      track.srclang = language;
+      track.label = label;
+      track.src = src;
+      if (language === pageLanguage) track.default = true;
+      video.append(track);
+    }
+    // A default set after the fact is not always honoured, and the browser's
+    // own track selection, which runs after this, can switch on every track it
+    // was given (Chromium does). So set every mode once that has run.
+    window.setTimeout(() => {
+      for (const t of video.textTracks)
+        t.mode = t.language === pageLanguage ? 'showing' : 'disabled';
+    }, 0);
+  };
+  const dropTracksAndReload = () => {
+    captionsOff = true;
+    player.dataset.captions = 'off';
+    for (const track of video.querySelectorAll('track')) track.remove();
+    // eslint-disable-next-line no-console
+    console.warn('See how it works: captions removed after a media error; reloading once.');
+    video.src = chosen;
+  };
+  video.addEventListener('loadedmetadata', addTracks);
   /**
    * The code a visitor can report, with the browser's own reason: "media-error-4
    * · <Safari's message, 80 characters at most> · ns3 rs0 · how-it-works-tall-v6.mp4".
    */
   const detail = (kind) => {
     const parts = [kind];
+    if (captionsOff) parts.push('captions-off');
     const message = video.error && video.error.message ? video.error.message.trim() : '';
     if (message) parts.push(message.slice(0, 80));
     parts.push('ns' + String(video.networkState) + ' rs' + String(video.readyState));
@@ -73,7 +120,14 @@
   // The video's own error only: with no <source> children there is nothing
   // else to hear from.
   video.addEventListener('error', () => {
-    if (video.error) show('media-error-' + String(video.error.code));
+    if (!video.error) return;
+    // The first media error after the captions went on: take them off and
+    // reload once, with no note unless that fails too.
+    if (tracksAdded && !captionsOff) {
+      dropTracksAndReload();
+      return;
+    }
+    show('media-error-' + String(video.error.code));
   });
   // A source that never arrived. Only once things have settled, and only when
   // the player has truly nothing: no data, and an error or no source at all.

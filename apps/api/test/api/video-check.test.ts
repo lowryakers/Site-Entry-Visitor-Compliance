@@ -34,7 +34,7 @@ describe('the video diagnostic pages', () => {
       expect(res.statusCode).toBe(200);
       expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
       expect(res.body).toContain('<meta name="robots" content="noindex, nofollow">');
-      expect(res.body.match(/<video\b/g)).toHaveLength(6);
+      expect(res.body.match(/<video\b/g)).toHaveLength(9);
       expect(res.body).toContain('<script src="/site/video-check-v1.js" defer></script>');
       expect(res.body).not.toMatch(/<script>|\son\w+=/);
       // Every other header the same.

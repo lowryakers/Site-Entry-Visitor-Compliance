@@ -28,6 +28,7 @@ beforeAll(() => {
   mkdirSync(join(root, 'media'));
   writeFileSync(join(root, 'media', HOW_IT_WORKS.core.mp4), MP4);
   writeFileSync(join(root, 'media', HOW_IT_WORKS.core.en), captions('core', 'en'));
+  writeFileSync(join(root, 'media', HOW_IT_WORKS.core.es), captions('core', 'es'));
 });
 afterAll(async () => {
   await db.destroy();
@@ -96,11 +97,18 @@ describe('the how-it-works video', () => {
       expect(noscript).not.toContain(cut.mp4Tall);
       // The fallback inside the player, and the transcript's download link.
       expect(video).toContain(`<a href="/media/${cut.mp4}">${VIDEO_TEXT.download.en}</a>`);
-      // Both tracks, neither on by default: the English is in the picture.
-      expect(video).toContain(
+      // The scripted player has no <track> in its HTML (a <track> child breaks
+      // playback on iOS 18.7, decision 0062): video-v8.js adds both after the
+      // metadata loads, from these attributes. The <noscript> player keeps them.
+      const scriptedPlayer =
+        /<video class="how-video" [^>]*>[\s\S]*?<\/video>/.exec(video)?.[0] ?? '';
+      expect(scriptedPlayer).not.toContain('<track');
+      expect(scripted).toContain(`data-track-en="/media/${cut.en}"`);
+      expect(scripted).toContain(`data-track-es="/media/${cut.es}"`);
+      expect(noscript).toContain(
         `<track kind="captions" srclang="en" label="English" src="/media/${cut.en}">`,
       );
-      expect(video).toContain(
+      expect(noscript).toContain(
         `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
       );
       expect(video).not.toContain(' default');
@@ -112,7 +120,7 @@ describe('the how-it-works video', () => {
         expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
       // The watcher, deferred and from our own origin.
-      expect(html).toContain('<script src="/site/video-v7.js" defer></script>');
+      expect(html).toContain('<script src="/site/video-v8.js" defer></script>');
       // Every /media file the page names is a file in the web app.
       for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
         expect(
@@ -287,19 +295,58 @@ describe('the how-it-works video', () => {
     await app.close();
   });
 
-  it('keeps every earlier version of the files, and version 6 is byte for byte version 5', () => {
+  it('keeps every earlier version of the files: video 6 is byte for byte 5, captions 7 are 6 and 5', () => {
     const media = fileURLToPath(new URL('../../../web/public/media/', import.meta.url));
-    for (const cut of ['full', 'core'] as const)
-      for (const name of [
-        HOW_IT_WORKS[cut].mp4,
-        HOW_IT_WORKS[cut].mp4Tall,
-        HOW_IT_WORKS[cut].en,
-        HOW_IT_WORKS[cut].es,
-      ]) {
-        expect(name, name).toMatch(/-v6\.(mp4|vtt)$/);
+    for (const cut of ['full', 'core'] as const) {
+      for (const name of [HOW_IT_WORKS[cut].mp4, HOW_IT_WORKS[cut].mp4Tall]) {
+        expect(name, name).toMatch(/-v6\.mp4$/);
         const v5 = readFileSync(join(media, name.replace(/-v6\./, '-v5.')));
         expect(readFileSync(join(media, name)).equals(v5), name).toBe(true);
       }
+      for (const name of [HOW_IT_WORKS[cut].en, HOW_IT_WORKS[cut].es]) {
+        expect(name, name).toMatch(/-v7\.vtt$/);
+        for (const earlier of ['-v6.', '-v5.']) {
+          const old = readFileSync(join(media, name.replace(/-v7\./, earlier)));
+          expect(readFileSync(join(media, name)).equals(old), `${name} vs ${earlier}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('serves the v7 captions like the videos: strong ETag, ranges, If-Range, never compressed', async () => {
+    const app = await server();
+    for (const name of [HOW_IT_WORKS.core.en, HOW_IT_WORKS.core.es]) {
+      const url = `/media/${name}`;
+      const whole = await app.inject({
+        method: 'GET',
+        url,
+        headers: { ...host, 'accept-encoding': 'gzip, br' },
+      });
+      expect(whole.statusCode, name).toBe(200);
+      expect(whole.headers['content-type']).toBe('text/vtt; charset=utf-8');
+      expect(whole.headers['etag']).toMatch(/^"[0-9a-f]{32}"$/);
+      expect(whole.headers['last-modified']).toBeUndefined();
+      expect(whole.headers['content-encoding']).toBeUndefined();
+      expect(whole.headers['accept-ranges']).toBe('bytes');
+      const etag = String(whole.headers['etag']);
+      const part = await app.inject({
+        method: 'GET',
+        url,
+        headers: { ...host, range: 'bytes=0-1', 'accept-encoding': 'gzip, br', 'if-range': etag },
+      });
+      expect(part.statusCode).toBe(206);
+      expect(part.headers['content-range']).toBe(`bytes 0-1/${String(whole.rawPayload.length)}`);
+      expect(part.headers['content-encoding']).toBeUndefined();
+      expect(part.body).toBe('WE');
+      // A stale validator gets the whole file, as RFC 9110 says.
+      const stale = await app.inject({
+        method: 'GET',
+        url,
+        headers: { ...host, range: 'bytes=0-1', 'if-range': '"0"' },
+      });
+      expect(stale.statusCode).toBe(200);
+    }
+    await app.close();
   });
 });
 

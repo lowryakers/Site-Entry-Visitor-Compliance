@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { notFound } from '../http/http-error.ts';
-import { sendMediaFile, VERSIONED_MP4 } from '../http/media-file.ts';
+import { sendMediaFile, VERSIONED_MP4, VERSIONED_VTT } from '../http/media-file.ts';
 import { notFoundPage } from '../site/pages.ts';
 
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', import.meta.url));
@@ -52,7 +52,7 @@ export async function webRoutes(
 
     // The video files: a strong ETag and their own range handling, for
     // Safari's If-Range requests (see http/media-file.ts).
-    if (path && VERSIONED_MP4.test(path) && isFile(path)) {
+    if (path && (VERSIONED_MP4.test(path) || VERSIONED_VTT.test(path)) && isFile(path)) {
       return sendMediaFile(request, reply, normalize(join(root, path)));
     }
     if (path && isFile(path)) {

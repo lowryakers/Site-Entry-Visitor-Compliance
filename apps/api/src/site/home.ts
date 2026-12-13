@@ -706,7 +706,7 @@ ${guidesRow()}
     {
       path: '/',
       jsonLd: HOME_STRUCTURED_DATA,
-      scripts: ['/site/industries-v1.js', '/site/video-v7.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v8.js'],
       demo: options.demo === true,
     },
   );
