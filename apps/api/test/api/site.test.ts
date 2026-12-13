@@ -30,7 +30,7 @@ const SCRIPTS_OF = (url: string) => [
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
-        '<script src="/site/video-v4.js" defer></script>',
+        '<script src="/site/video-v6.js" defer></script>',
       ]
     : []),
 ];

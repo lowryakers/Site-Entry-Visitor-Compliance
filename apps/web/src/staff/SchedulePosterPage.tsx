@@ -15,7 +15,7 @@ export function SchedulePosterPage({ organizationName }: { organizationName: str
   useEffect(() => {
     void schedulingApi.scheduleSettings().then(setSettings);
     api.branding().then(setBranding, () => {
-      setBranding({ logoUrl: null, brandColor: null, welcome: null });
+      setBranding({ logoUrl: null, brandColor: null, welcome: null, showEntrisaLink: true });
     });
   }, []);
   if (!settings || !branding) return <p>{t('common.loading')}</p>;

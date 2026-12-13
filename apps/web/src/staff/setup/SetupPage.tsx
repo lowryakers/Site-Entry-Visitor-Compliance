@@ -10,6 +10,7 @@ import { Card, PageTitle } from '../parts.tsx';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
+import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
 import { SchedulingSection } from './SchedulingSection.tsx';
@@ -90,6 +91,7 @@ export function SetupPage({
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
+    { id: 'previous', label: t('setup.nav.previous') },
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
 
@@ -216,6 +218,11 @@ export function SetupPage({
           )}
           <div id="records" className={CARD}>
             <RetentionSettings content={content} onSaved={setContent} />
+          </div>
+
+          {/* Records from the site's previous system (decision 0060); optional. */}
+          <div id="previous" className={CARD}>
+            <PreviousRecordsSection />
           </div>
 
           {/* Optional text for the plant's own SOPs (decision 0031); nothing depends on it. */}

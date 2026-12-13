@@ -1,11 +1,18 @@
 // The sound for "See how it works" (decision 0050): an English voiceover read
-// from the caption lines in scenes.ts, over a soft pad made here in code, mixed
-// and muxed onto the silent video without touching its frames.
+// from the spoken lines in scenes.ts (each scene's `voice`), over a soft pad
+// made here in code, mixed and muxed onto the video without touching its frames.
 //
-// - Voice: Piper (offline text-to-speech) with the en_US-ljspeech-high voice
-//   (model MIT, trained on LJ Speech, public domain). One clip per caption
-//   line, starting at its cue. A clip that would run past its cue is sped up,
-//   at most 1.15x; one that still would not fit stops the build.
+// - Voice: Kokoro-82M v1.0, voice af_heart, run offline through kokoro-onnx
+//   (tts-kokoro.py). Licences: the model and its voices are Apache-2.0
+//   (hf.co/hexgrad/Kokoro-82M; trained on permissive or non-copyrighted audio,
+//   per its model card; the American English voices carry no CC BY
+//   attribution). kokoro-onnx is MIT. The espeak-ng phonemizer it uses is GPL,
+//   but it runs only here, at build time, and nothing of it ships. No
+//   attribution is needed in the product. Package versions and both model
+//   files are pinned: a mismatch stops the build.
+// - One clip per spoken line, starting 0.15 s after its cue and ending at
+//   least 0.25 s before the cue ends. A clip that would run past that is sped
+//   up, at most 1.15x; one that still would not fit stops the build.
 // - Music: an I-vi-IV-V pad in C major from sine waves, no drums and no
 //   melody. The same every time, so a rebuild makes the same file.
 // - Mix: the music sits 18 dB under the voice while it speaks and 10 dB under
@@ -16,16 +23,26 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cues, type Cut } from './scenes.ts';
 
-/** The voice, pinned: a different file stops the build. */
-export const VOICE = {
-  name: 'en_US-ljspeech-high',
-  url: 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx',
-  sha256: '5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a',
+/** The voice: the engine, and the voice within it. */
+export const VOICE = { engine: 'kokoro-82m-v1.0', name: 'af_heart' };
+/** Pinned: any other version or file stops the build (README, "The voice"). */
+export const KOKORO = {
+  packages: { 'kokoro-onnx': '0.6.1', onnxruntime: '1.32.0' },
+  release: 'https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0',
+  model: {
+    file: 'kokoro-v1.0.onnx',
+    sha256: '7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5',
+  },
+  voices: {
+    file: 'voices-v1.0.bin',
+    sha256: 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',
+  },
 };
-/** Slightly slower than the voice's own pace: calm, and every line still fits. */
-const LENGTH_SCALE = 1.08;
+const SPEED = 1.0;
+/** Each line starts this long after its cue, so the card is up first. */
+const LEAD = 0.15;
 const MAX_TEMPO = 1.15;
-/** Each line ends this long before its caption goes. */
+/** Each line ends at least this long before its cue does. */
 const TAIL = 0.25;
 const RATE = 48_000;
 const TARGET_LUFS = -16;
@@ -37,8 +54,13 @@ const RAMP = 0.3;
 /** dB kept below the true-peak target before AAC, whose encoding overshoots peaks. */
 const HEADROOM = 1.5;
 
-const run = (cmd: string, args: string[], input?: string) => {
-  const r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const run = (cmd: string, args: string[], input?: string, env?: Record<string, string>) => {
+  const r = spawnSync(cmd, args, {
+    input,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: env ? { ...process.env, ...env } : process.env,
+  });
   if (r.status !== 0) throw new Error(`${cmd} failed: ${r.stderr.slice(-2000)}`);
   return r;
 };
@@ -66,16 +88,33 @@ export function loudnessOf(file: string): { lufs: number; truePeak: number } {
   return { lufs, truePeak };
 }
 
-function piper(): { bin: string; voice: string } {
-  const bin = process.env.PIPER ?? 'piper';
-  const voice = process.env.PIPER_VOICE ?? '';
-  if (!voice || !existsSync(voice))
+const TTS = new URL('./tts-kokoro.py', import.meta.url).pathname;
+
+/** The pinned Kokoro: its Python, model and voices, each checked. */
+function kokoro(): { python: string; model: string; voices: string } {
+  const python = process.env.KOKORO_PY ?? '';
+  const model = process.env.KOKORO_MODEL ?? '';
+  const voices = process.env.KOKORO_VOICES ?? '';
+  if (!python || !model || !voices)
     throw new Error(
-      `audio: set PIPER_VOICE to ${VOICE.name}.onnx (and PIPER to the piper command); see README`,
+      'audio: set KOKORO_PY, KOKORO_MODEL and KOKORO_VOICES; see README, "The voice"',
     );
-  const sha = createHash('sha256').update(readFileSync(voice)).digest('hex');
-  if (sha !== VOICE.sha256) throw new Error(`audio: ${voice} is not ${VOICE.name} (sha256 ${sha})`);
-  return { bin, voice };
+  const versions = run(python, [
+    '-c',
+    "import importlib.metadata as m; print(m.version('kokoro-onnx'), m.version('onnxruntime'))",
+  ]).stdout.trim();
+  const want = `${KOKORO.packages['kokoro-onnx']} ${KOKORO.packages.onnxruntime}`;
+  if (versions !== want)
+    throw new Error(`audio: kokoro-onnx and onnxruntime are ${versions}, not ${want}`);
+  for (const [path, pin] of [
+    [model, KOKORO.model],
+    [voices, KOKORO.voices],
+  ] as const) {
+    if (!existsSync(path)) throw new Error(`audio: ${path} not found (${pin.file})`);
+    const sha = createHash('sha256').update(readFileSync(path)).digest('hex');
+    if (sha !== pin.sha256) throw new Error(`audio: ${path} is not ${pin.file} (sha256 ${sha})`);
+  }
+  return { python, model, voices };
 }
 
 export interface Spoken {
@@ -87,25 +126,29 @@ export interface Spoken {
 
 /** The voiceover for a cut: one clip per caption line, laid on its cue. */
 function voiceover(cut: Cut, dir: string, total: number): { file: string; lines: Spoken[] } {
-  const { bin, voice } = piper();
+  const { python, model, voices } = kokoro();
   const lines: Spoken[] = [];
   const unfit: string[] = [];
   const clips: string[] = [];
-  cues(cut, 'en').forEach((cue, i) => {
+  cues(cut, 'en', 'voice').forEach((cue, i) => {
     const raw = `${dir}line-${String(i)}.wav`;
-    run(bin, ['-m', voice, '-f', raw, '--length-scale', String(LENGTH_SCALE)], cue.text);
+    run(python, [TTS, '--voice', VOICE.name, '--out', raw, '--speed', String(SPEED)], cue.text, {
+      KOKORO_MODEL: model,
+      KOKORO_VOICES: voices,
+    });
     const spoken = durationOf(raw);
-    const room = cue.end - cue.start - TAIL;
+    const start = cue.start + LEAD;
+    const room = cue.end - start - TAIL;
     const tempo = spoken > room ? spoken / room : 1;
     if (tempo > MAX_TEMPO)
       unfit.push(
         `"${cue.text}": ${spoken.toFixed(2)} s for ${room.toFixed(2)} s (would need ${tempo.toFixed(2)}x)`,
       );
-    lines.push({ text: cue.text, start: cue.start, seconds: spoken / tempo, tempo });
+    lines.push({ text: cue.text, start, seconds: spoken / tempo, tempo });
     const clip = `${dir}clip-${String(i)}.wav`;
     ffmpeg([
       ...['-i', raw, '-af'],
-      `aresample=${String(RATE)},${tempo > 1 ? `atempo=${tempo.toFixed(4)},` : ''}adelay=${String(Math.round(cue.start * 1000))}:all=1`,
+      `aresample=${String(RATE)},${tempo > 1 ? `atempo=${tempo.toFixed(4)},` : ''}adelay=${String(Math.round(start * 1000))}:all=1`,
       ...['-ac', '1', clip],
     ]);
     clips.push(clip);
