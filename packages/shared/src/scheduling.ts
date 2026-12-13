@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { Language, LocalizedText } from './content.ts';
 import { hasWebAddress, looksLikeEmail, looksLikePhone, NO_LINKS_MESSAGE } from './rules.ts';
+import { PendingFile, UploadMode } from './uploads.ts';
 
 export const BookingKind = z.enum(['delivery', 'pickup', 'visit']);
 export type BookingKind = z.infer<typeof BookingKind>;
@@ -197,6 +198,10 @@ export const DetailsView = BookingSummary.extend({
   driverPhone: z.string().nullable(),
   trailer: z.string().nullable(),
   files: z.array(BookingFileInfo),
+  /** Files sent to the bucket and not confirmed yet (decision 0058). */
+  pendingFiles: z.array(PendingFile),
+  /** How a file is sent here: to the bucket, or inside the request (decision 0058). */
+  uploads: UploadMode,
 });
 export type DetailsView = z.infer<typeof DetailsView>;
 
@@ -258,6 +263,8 @@ export const StaffBooking = z.object({
   /** The visit it became at check-in, if it did. */
   visitId: z.uuid().nullable(),
   files: z.array(BookingFileInfo),
+  /** Files sent to the bucket and not confirmed yet (decision 0058). */
+  pendingFiles: z.array(PendingFile),
 });
 export type StaffBooking = z.infer<typeof StaffBooking>;
 

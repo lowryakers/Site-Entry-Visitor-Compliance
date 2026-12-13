@@ -272,6 +272,8 @@ describe('sign-up', () => {
       organization: { name: 'Acme Foods' },
       // Off by default (decision 0047): the server does not offer scheduling.
       scheduling: { available: false, enabled: false },
+      // No file bucket on this server: late documents are sent inline (decision 0058).
+      uploads: 'inline',
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });

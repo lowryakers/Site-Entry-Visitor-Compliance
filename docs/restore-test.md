@@ -54,5 +54,10 @@ Write the date, backup used, minutes to restore and result in the Test log below
 
 ## Test log
 
-| Date | Backup used | Minutes to restore | Result |
-| ---- | ----------- | ------------------ | ------ |
+This test covers **Postgres only, not the file bucket** (decision 0058). The
+bucket is not in the Postgres backups and has no versioning or snapshots.
+
+| Date       | Backup used                      | Minutes to restore | Result                                                     |
+| ---------- | -------------------------------- | ------------------ | ---------------------------------------------------------- |
+| 2026-12-10 | Daily backup (Dec 9, 23:51 MT)   | not recorded       | INCONCLUSIVE: the restore worked; the check could not run. |
+| 2026-12-11 | Manual backup (Dec 11, 09:53 MT) | not recorded       | PASS, via the one-off restore-job: 34 tables identical.    |

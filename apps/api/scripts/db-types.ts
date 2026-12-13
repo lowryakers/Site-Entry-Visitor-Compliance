@@ -18,7 +18,7 @@ execFileSync(
     '--default-schema',
     'public',
     '--include-pattern',
-    '{public,growth}.*',
+    '{public,growth,storage}.*',
     '--out-file',
     'src/db/schema.gen.ts',
     ...(verify ? ['--verify'] : []),

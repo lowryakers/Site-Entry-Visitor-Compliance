@@ -21,7 +21,8 @@ What happens on each deploy:
    type "Postgres". Keep the service name `Postgres`; the variables below refer
    to it by that name. If your plan has a **Backups** tab on the Postgres
    service, turn backups on: signatures are evidence. Prove a backup restores:
-   `docs/restore-test.md`.
+   `docs/restore-test.md`. Those backups cover Postgres only: uploaded files
+   live in the bucket (see "The file bucket" below), which they do not cover.
 2. **App service → Settings → Source:** branch `main`, and turn on **Wait for
    CI** so only commits that pass every check deploy.
 3. **App service → Variables → Raw Editor**, paste, and replace the two
@@ -140,11 +141,54 @@ Billing is off until these are set; QR codes stay live meanwhile.
    The secret key and webhook secret are secrets: paste them only into
    Railway, never into a chat or a file.
 
+## The file bucket (decision 0058)
+
+Visitor documents and bills of lading go to the private Railway bucket
+`entrisa-uploads` (US West). The app service reads five variables, set as
+Railway references to the bucket: `S3_ENDPOINT`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`. All five or none: a
+partial set stops start-up with a message naming what is missing (never a
+value). With none, files stay in Postgres as before. Never paste their values
+into a chat, a file or a commit.
+
+Optional: `CORS_EXTRA_ORIGINS` (comma-separated origins the bucket also accepts
+browser uploads from, for example a staging address); `STORAGE_SWEEP_DRY_RUN=true`
+(the nightly orphan sweep only logs counts). `S3_FORCE_PATH_STYLE` is for a
+local MinIO only; never set it in production.
+
+**Backups:** the bucket is **not** covered by the Postgres backups. Railway
+buckets have no versioning and no snapshots; a deleted bucket can be restored
+for 52 hours. A lost bucket means lost files. Recommended next step (not done
+yet): a weekly copy of the bucket to a second provider.
+
+### After the first deploy with the bucket
+
+1. Open `https://app.entrisa.com/api/health/storage`: expect `"storage":"ok"`.
+2. CORS: the release step sets the bucket's CORS rule (best effort, 5 s). If
+   the deploy log shows a storage CORS warning, run it once by hand in a
+   Railway shell on the app service: `pnpm --filter @app/api storage:cors`.
+3. Backfill, dry run first: `pnpm --filter @app/api storage:backfill -- --dry-run`
+   prints how many rows and bytes would move (expected 0 today). If it is not 0,
+   run it with `--apply` inside its 02:00 to 06:00 (Denver) window.
+
+### Monitoring (Railway and the uptime monitor)
+
+1. **Disk alert on Postgres:** Railway → the project → **Observability** tab →
+   add a **Disk usage** widget for the `Postgres` service → on the widget, the
+   **three-dot menu** → **Add monitor** → above **70%** → notify by **email**.
+2. **Bucket check:** in the existing uptime monitor, add a second check on
+   `https://app.entrisa.com/api/health/storage` with the keyword
+   `"storage":"ok"`, alerting when the keyword is missing for 5 minutes. Keep
+   the first check on `/api/health` as it is: it never depends on the bucket,
+   so a bucket outage never fails a deploy.
+
 ## Checking a deploy
 
 - `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`. If
   not, it answers 503 with `unreachable` or `not_migrated`, and the deploy log
   has a line `health check: database not ready` with the exact cause.
+- `https://<domain>/api/health/storage` answers 200 with `"storage":"ok"`
+  (or `"off"` where no bucket is set).
 - Sign up at `https://<domain>/signup`. With `EMAIL_TRANSPORT=log`, find the
   link in the deploy logs by searching for `auth/`.
 

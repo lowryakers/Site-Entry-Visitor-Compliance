@@ -7,9 +7,12 @@ apps/web  ──HTTP + @app/shared contracts──▶  apps/api  ──Kysely─
 (React, phone first)                         (Fastify)               (RLS per customer)
                                                  │
                                                  ├─ in-process jobs: email outbox, auto sign-out,
-                                                 │  document reminders (src/jobs.ts)
-                                                 └─ files in Postgres: logos, visitor documents
-                                                    (bytea; object storage when volume needs it)
+                                                 │  document reminders, file verifier and
+                                                 │  deletions (src/jobs.ts, src/storage/jobs.ts)
+                                                 └─ logos in Postgres (bytea)
+
+apps/web  ──signed PUT (10 min)──▶  private bucket (Railway, S3-compatible, US West)
+                                     visitor documents and bills of lading (decision 0058)
 ```
 
 - **One deployable API, one web bundle, one Postgres.** No microservices. A lean
@@ -57,6 +60,77 @@ into a customer at sign-up by the same code the tests and seed use.
 The visitor flow: scan → choose type → details → questions (a screening answer
 can stop entry, which is recorded) → each agreement, signed → phone pass with a
 live clock → sign out from the pass, or by scanning the QR code again.
+
+## Files: the private bucket (decision 0058)
+
+Contractor certificates (`documents`) and bills of lading (`booking_files`)
+live in a private Railway bucket, not in Postgres. The database holds records
+only. Logos stay in Postgres (small, one per customer).
+
+- **Key layout:** `<org_id>/<random uuid v4>`. No name, email or file name. The
+  row keeps `storage_key`, `size_bytes` and `sha256`; a row holds its bytes or
+  a key, never both (rows from before the move keep their bytes until the
+  backfill).
+- **Upload, in words:** the page asks the API for an upload (kind, type, size,
+  SHA-256 worked out in the browser). The API checks the same rules as before
+  (access, daily cap, rate limit, demo), writes a `pending_uploads` row in one
+  short transaction, and returns a PUT signed for 10 minutes with type and
+  length in the signature. The browser sends the file to the bucket. When the
+  sign-in (or late document, or booking) names the upload, the API checks the
+  object outside any transaction (HEAD: size and type; then the first 4 KB
+  must be that photo or PDF type), within 3 seconds, then a short transaction
+  inserts the rows. If the bucket is slow the upload stays pending, linked to
+  its visit or booking, and the verifier job records it later.
+- **Download, in words:** staff open a file; the route checks access as before
+  and reads only the key and type; after the transaction it answers 302 to a
+  GET signed for 60 seconds, `no-store`. The file never passes through the API.
+- **The interface** (`apps/api/src/storage/types.ts`): `presignPut`,
+  `presignGet`, `head`, `readRange`, `delete`, `list`, `ping`, plus `put` and
+  `getStream` for the backfill. Two drivers: `s3` (the bucket) and `postgres`,
+  used only when `S3_BUCKET` is unset (development, tests, CI): then the entry
+  page is told `uploads: 'inline'` and files go inside the request into
+  Postgres, exactly as before. The five `S3_*` variables are all or none.
+- **Limits on every bucket call** (the bucket is on the public internet, not
+  Railway's private network): connect 2 s, request 5 s (the 4 KB read 3 s);
+  retries only for HEAD, ranged read, delete and list (3 attempts, backoff
+  100 ms to 1 s with jitter, inside the budget); presigning is local math. A
+  breaker opens after 5 failures in 30 s, stays open 30 s, then lets one probe
+  through. At most 8 calls in flight per instance; the ninth fails at once.
+  No transaction or pool connection is ever held across a bucket call (a test
+  guard makes that throw across the whole API suite).
+- **What a bucket outage looks like.** To a visitor at a site that lets people
+  in without a document: nothing slows; sign-in completes and the confirmation
+  shows "Waiting for upload" with Retry. At a site that stops entry without a
+  current document: the page waits at most 45 s for its upload, the API at
+  most 3 s more, then a clear message in English or Spanish ("We could not
+  save your document. Try again, or ask your host to let you in.", a 503 with
+  `Retry-After`), never a 500 or an endless spinner. To staff: the visit shows
+  each document as Received, Waiting for upload or Not received (30 minutes
+  without it), with the late-document button to attach one. Opening a stored
+  file still works when the API is up (signing a link needs no network); if the
+  bucket itself is down, the new tab shows the bucket's own error. `/api/health`
+  never depends on the bucket; `/api/health/storage` reports it.
+- **Deletion:** the purge functions list each deleted file's key in
+  `storage.deletions` in the same statement; a job deletes them every 5
+  minutes. A nightly sweep (02:30 Denver) deletes objects over a day old that
+  no row refers to (at most 5000 a night; `STORAGE_SWEEP_DRY_RUN` only counts).
+- **Disk space, honestly:** setting old `bytea` to null frees the space for
+  reuse inside Postgres; it does not shrink the volume's file. Shrinking needs
+  `VACUUM FULL` or `pg_repack`, which is not needed now.
+- **Backups:** the bucket is **not** covered by the Postgres backups. Railway
+  buckets have no versioning or snapshots; a deleted bucket can be restored for
+  52 hours. A lost bucket means lost files. Recommended follow-up (not done
+  yet): a weekly copy of the bucket to a second provider.
+- **CORS:** `storage:cors` sets the bucket's rule from the app's own `S3_*`
+  variables: origins `PUBLIC_URL`'s plus any in `CORS_EXTRA_ORIGINS`, methods
+  PUT, GET, HEAD, headers `Content-Type`, `Content-Length`, `x-amz-*`, exposes
+  `ETag`, max age 3000 s. If the provider refuses named origins, the fallback
+  is `"*"`: the signed URLs, not the origin, are the access control. The
+  release step tries it with a 5 s limit and only warns on failure.
+- **Backfill** (`pnpm --filter @app/api storage:backfill`, once, by hand): dry
+  run by default; `--apply` moves rows in small batches inside a 02:00 to 06:00
+  Denver window, verifying size and SHA-256 by reading each file back before
+  `app.move_to_storage` nulls its bytes. `--pause` / `--resume` work mid-run.
 
 ## Milestones
 

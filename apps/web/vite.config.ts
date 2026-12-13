@@ -27,8 +27,24 @@ const api = {
   [`^(${SITE_PATHS.map(escape).join('|')})$`]: target,
 };
 
+/** As the API's bucketOrigins (apps/api/src/storage/s3.ts): virtual-hosted, and the endpoint. */
+function bucketOrigins(endpoint: string, bucket: string): string[] {
+  const url = new URL(endpoint);
+  return [`${url.protocol}//${bucket}.${url.host}`, url.origin];
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { proxy: api },
-  preview: { proxy: api, headers: pageSecurityHeaders(false) },
+  // In the browser tests files go to a test bucket (decision 0058): its origins
+  // join connect-src exactly as the API adds them in production.
+  preview: {
+    proxy: api,
+    headers: pageSecurityHeaders(
+      false,
+      process.env.E2E_BUCKET_ENDPOINT && process.env.E2E_BUCKET
+        ? bucketOrigins(process.env.E2E_BUCKET_ENDPOINT, process.env.E2E_BUCKET)
+        : [],
+    ),
+  },
 });

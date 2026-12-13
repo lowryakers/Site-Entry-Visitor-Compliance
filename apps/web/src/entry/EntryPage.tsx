@@ -2,6 +2,7 @@
 // give their details, answer the site's questions, read and sign each
 // agreement, and get a pass. One step per screen, in their language.
 import type {
+  SignInRequest,
   DocumentKind,
   BookingPrefill,
   CoveredAgreement,
@@ -16,7 +17,15 @@ import type {
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
-import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -44,6 +53,12 @@ import {
 } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import { DemoBanner, useNoIndex } from './Demo.tsx';
+import { uploadSlots, useUploadState, type DirectUpload } from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
+import { entrySlot, uploadNotes } from './upload-notes.ts';
+
+/** How long a site that needs the document first waits for its file to arrive (decision 0058). */
+const BLOCK_WAIT_MS = 45_000;
 
 interface Person {
   firstName: string;
@@ -321,6 +336,27 @@ function SignInFlow({
   const [capKinds, setCapKinds] = useState<DocumentKind[]>([]);
   // False where the site blocks missing documents: the visitor sees staff.
   const [capCanContinue, setCapCanContinue] = useState(true);
+  // The limit was met when the file was chosen (direct uploads), not at sign-in:
+  // going on without it continues the steps instead of signing in at once.
+  const [capAtIssue, setCapAtIssue] = useState(false);
+  // A site that needs the document first: its file, still on its way (decision 0058).
+  const [waitingFor, setWaitingFor] = useState<
+    { kind: DocumentKind; upload: DirectUpload }[] | null
+  >(null);
+  const waitAbort = useRef<AbortController | null>(null);
+  const onCapReached = useCallback(
+    (canContinue: boolean) => {
+      const kind =
+        step.name === 'document'
+          ? typeId && config.visitorTypes.find((v) => v.id === typeId)?.documents[step.index]
+          : undefined;
+      if (!kind) return;
+      setCapAtIssue(true);
+      setCapKinds((current) => (current.includes(kind) ? current : [...current, kind]));
+      setCapCanContinue(canContinue);
+    },
+    [step, typeId, config.visitorTypes],
+  );
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Agreements this phone already signed and need not show again (decision
@@ -429,10 +465,36 @@ function SignInFlow({
     vt: EntryVisitorType,
     signed: Record<string, Signature>,
     given: Record<string, GivenDocument> = documents,
-    refused: DocumentKind[] = [],
+    refused: DocumentKind[] = capAtIssue ? capKinds.filter((k) => !given[k]) : [],
   ) {
     setSubmitting(true);
     setNotice(null);
+    // Where the site stops entry without a current document, its file must be
+    // in the file store first: wait for it, at most 45 seconds, with progress
+    // and a Cancel (decision 0058). Elsewhere sign-in never waits for it.
+    if (config.site.expiredDocuments === 'block') {
+      const sending = vt.documents.flatMap((kind) => {
+        const d = given[kind];
+        const upload =
+          d && 'uploadId' in d ? uploadSlots.get(entrySlot(entryToken, kind)) : undefined;
+        return upload && upload.state.phase !== 'saved' ? [{ kind, upload }] : [];
+      });
+      if (sending.length) {
+        const abort = new AbortController();
+        waitAbort.current = abort;
+        setWaitingFor(sending);
+        const all = await Promise.all(
+          sending.map((s) => s.upload.saved(BLOCK_WAIT_MS, abort.signal)),
+        );
+        setWaitingFor(null);
+        waitAbort.current = null;
+        if (abort.signal.aborted || !all.every(Boolean)) {
+          setSubmitting(false);
+          setNotice(t(abort.signal.aborted ? 'upload.cancelled' : 'upload.storageUnavailable'));
+          return;
+        }
+      }
+    }
     try {
       const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
@@ -477,9 +539,11 @@ function SignInFlow({
       }
       const result = await api.signIn(entryToken, {
         ...request,
-        documents: vt.documents.flatMap((kind) => {
+        documents: vt.documents.flatMap((kind): SignInRequest['documents'] & object => {
           const d = given[kind];
-          return d ? [d] : [];
+          if (!d) return [];
+          // A file in the file store is named by its upload; its expiry went with it.
+          return 'uploadId' in d ? [{ kind: d.kind, uploadId: d.uploadId }] : [d];
         }),
         // Ones the site would not store today, which the visitor went on without.
         ...(refused.length ? { uploadsRefused: refused } : {}),
@@ -512,6 +576,19 @@ function SignInFlow({
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
+      // From here a retry for a file still waiting comes from this visit's
+      // pass, and gets a new key each time (decision 0058).
+      for (const u of result.uploads) {
+        const passToken = result.passToken;
+        uploadSlots
+          .get(entrySlot(entryToken, u.kind))
+          ?.useReissue((uploadId) => api.passUploadRetry(entryToken, passToken, uploadId));
+      }
+      // The pass shows where each file sent to the file store stands.
+      uploadNotes.set(
+        result.passToken,
+        result.uploads.map((u) => ({ ...u, slot: entrySlot(entryToken, u.kind) })),
+      );
       // The pass says what was already signed, as the site recorded it.
       coveredNotes.set(result.passToken, coveredNotesFor(vt, result.covered, language));
       bookedNote.set(result.passToken, result.booking);
@@ -528,6 +605,9 @@ function SignInFlow({
         setSignatures({});
         setStep({ name: 'agreement', index: 0 });
         setNotice(t('agreement.changed'));
+      } else if (e instanceof ApiError && e.code === 'storage_unavailable') {
+        // The file store did not confirm the document in time (decision 0058).
+        setNotice(t('upload.storageUnavailable'));
       } else if (e instanceof ApiError && e.code === 'too_many_uploads') {
         // The site is at its daily limit: back to the first new file, to go on without it.
         const kinds = vt.documents.filter((k) => {
@@ -556,6 +636,32 @@ function SignInFlow({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (waitingFor) {
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('upload.waitTitle')}
+        footer={
+          <Button
+            variant="secondary"
+            testId="upload-cancel"
+            onClick={() => {
+              waitAbort.current?.abort();
+            }}
+          >
+            {t('upload.cancel')}
+          </Button>
+        }
+      >
+        <p>{t('upload.waitBody')}</p>
+        {waitingFor.map((w) => (
+          <WaitingUpload key={w.kind} upload={w.upload} />
+        ))}
+      </Screen>
+    );
   }
 
   if (step.name === 'previewPass') return preview ? preview.pass(step.pass, onReset) : null;
@@ -679,6 +785,9 @@ function SignInFlow({
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}
         canContinue={capCanContinue}
+        uploads={config.site.uploads}
+        notice={notice}
+        onCapReached={onCapReached}
         noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
@@ -686,7 +795,7 @@ function SignInFlow({
         onNext={(given) => {
           const next = { ...documents, [kind]: given };
           setDocuments(next);
-          if (capKinds.includes(kind)) {
+          if (capKinds.includes(kind) && !capAtIssue) {
             // Going on without a file the site would not take: the next such
             // file, else straight back to signing in, signatures kept.
             const after = type.documents.findIndex(
@@ -1324,5 +1433,28 @@ export function AlreadySignedNotes({ notes }: { notes: CoveredNote[] }) {
         </details>
       ))}
     </div>
+  );
+}
+
+/** One file a block site waits on, with its progress (decision 0058). */
+function WaitingUpload({ upload }: { upload: DirectUpload }) {
+  const { t } = useI18n();
+  const state = useUploadState(upload);
+  if (!state) return null;
+  return (
+    <UploadStatus
+      state={state}
+      labels={{
+        preparing: t('upload.preparing'),
+        uploading: (percent) => t('upload.uploading', { percent }),
+        saved: t('upload.saved'),
+        failed: t('upload.failed'),
+        retry: t('upload.retry'),
+      }}
+      failedMessage={t('upload.failedNetwork')}
+      onRetry={() => {
+        upload.retry();
+      }}
+    />
   );
 }

@@ -195,6 +195,23 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                         </select>
                       </>
                     )}
+                    {!b.files[0] && b.pendingFiles[0] && (
+                      <span
+                        data-testid="doc-upload-status"
+                        data-status={b.pendingFiles[0].status}
+                        className={
+                          b.pendingFiles[0].status === 'not_received'
+                            ? 'font-semibold text-danger'
+                            : 'text-ink-muted'
+                        }
+                      >
+                        {t(
+                          b.pendingFiles[0].status === 'waiting'
+                            ? 'schedule.bolWaiting'
+                            : 'schedule.bolNotReceived',
+                        )}
+                      </span>
+                    )}
                     {b.files[0] && (
                       <a
                         href={`/api/staff/booking-files/${b.files[0].id}`}

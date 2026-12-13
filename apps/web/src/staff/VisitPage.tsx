@@ -1,8 +1,15 @@
 // One visit in full: who, when, what they were asked, and every agreement they
 // signed, in the language they signed it, with the fingerprint of the exact words.
-import type { VisitDetail, VisitDocument } from '@app/shared';
+import type { UploadMode, VisitDetail, VisitDocument } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import {
+  startUpload,
+  useUploadState,
+  type DirectUpload,
+  type UploadSource,
+} from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { Link } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
@@ -10,7 +17,16 @@ import { prepareDocument } from '../ui/document-file.ts';
 import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
 import { formatDate, formatDateTime, formatDay, visitStatus } from './format.ts';
 
-export function VisitPage({ visitId, canEdit = false }: { visitId: string; canEdit?: boolean }) {
+export function VisitPage({
+  visitId,
+  canEdit = false,
+  uploads = 'inline',
+}: {
+  visitId: string;
+  canEdit?: boolean;
+  /** How a late file is sent: to the file store first, or with the request (decision 0058). */
+  uploads?: UploadMode;
+}) {
   const { t, language } = useStaffI18n();
   const [visit, setVisit] = useState<VisitDetail | null>(null);
   // 'missing': no such visit on this site (a wrong or old link). 'failed': no answer.
@@ -92,6 +108,7 @@ export function VisitPage({ visitId, canEdit = false }: { visitId: string; canEd
               visitId={visit.id}
               document={d}
               canAdd={canEdit}
+              uploads={uploads}
               onAdded={setVisit}
             />
           ))}
@@ -212,11 +229,13 @@ function DocumentRow({
   visitId,
   document: d,
   canAdd,
+  uploads,
   onAdded,
 }: {
   visitId: string;
   document: VisitDocument;
   canAdd: boolean;
+  uploads: UploadMode;
   onAdded: (visit: VisitDetail) => void;
 }) {
   const { t, language } = useStaffI18n();
@@ -253,6 +272,25 @@ function DocumentRow({
             {statusLine}
           </p>
           {signInLine && <p className="text-sm text-ink-muted">{signInLine}</p>}
+          {d.upload && (
+            <p
+              data-testid="doc-upload-status"
+              data-status={d.upload}
+              className={
+                d.upload === 'not_received'
+                  ? 'text-sm font-semibold text-danger'
+                  : 'text-sm text-ink-muted'
+              }
+            >
+              {t(
+                d.upload === 'received'
+                  ? 'documents.upload.received'
+                  : d.upload === 'waiting'
+                    ? 'documents.upload.waiting'
+                    : 'documents.upload.notReceived',
+              )}
+            </p>
+          )}
         </div>
         {d.documentId && (
           <a
@@ -281,6 +319,7 @@ function DocumentRow({
         <AddDocumentPanel
           visitId={visitId}
           kind={d.kind}
+          uploads={uploads}
           onCancel={() => {
             setAdding(false);
           }}
@@ -298,11 +337,13 @@ function DocumentRow({
 function AddDocumentPanel({
   visitId,
   kind,
+  uploads,
   onCancel,
   onSaved,
 }: {
   visitId: string;
   kind: VisitDocument['kind'];
+  uploads: UploadMode;
   onCancel: () => void;
   onSaved: (visit: VisitDetail) => void;
 }) {
@@ -315,10 +356,31 @@ function AddDocumentPanel({
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Direct (decision 0058): the chosen file, and its upload once Save is pressed.
+  const [picked, setPicked] = useState<File | null>(null);
+  const [upload, setUpload] = useState<DirectUpload | null>(null);
+  const uploadState = useUploadState(upload);
+
+  /** Waits for the file to reach the file store, then attaches it to the visit. */
+  const finish = async (sending: DirectUpload) => {
+    const saved = await sending.saved(5 * 60_000);
+    if (!saved || !sending.state.uploadId) {
+      setSaving(false);
+      return;
+    }
+    try {
+      onSaved(await api.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const choose = async (picked: File | undefined) => {
     setFileError(null);
     setFile(null);
+    setPicked(picked ?? null);
     if (!picked) return;
     const prepared = await prepareDocument(picked);
     if ('error' in prepared)
@@ -334,6 +396,18 @@ function AddDocumentPanel({
     setFailed(false);
     if (!file || !expiresOn) return;
     setSaving(true);
+    if (uploads === 'direct' && picked) {
+      upload?.cancel();
+      const sending = await startUpload(picked);
+      const source: UploadSource = {
+        issue: (f) => api.lateUpload(visitId, kind, { expiresOn, ...f }),
+        reissue: (uploadId) => api.lateUploadRetry(visitId, kind, uploadId),
+      };
+      setUpload(sending);
+      sending.ensure(expiresOn, source);
+      await finish(sending);
+      return;
+    }
     try {
       onSaved(await api.addLateDocument(visitId, kind, expiresOn, file));
     } catch {
@@ -380,6 +454,25 @@ function AddDocumentPanel({
         onChange={setExpiresOn}
         error={showErrors && !expiresOn ? t('documents.addNoDate') : undefined}
       />
+      {uploadState && upload && (
+        <UploadStatus
+          state={uploadState}
+          labels={{
+            preparing: t('documents.upload.preparing'),
+            uploading: (percent) => t('documents.upload.uploading', { percent }),
+            saved: t('documents.upload.saved'),
+            failed: t('documents.upload.failed'),
+            retry: t('documents.upload.retry'),
+          }}
+          failedMessage={t('documents.upload.failedNetwork')}
+          onRetry={() => {
+            setSaving(true);
+            setFailed(false);
+            upload.retry();
+            void finish(upload);
+          }}
+        />
+      )}
       {failed && <Notice tone="warning">{t('documents.addFailed')}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving}>

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { Key, Language, LocalizedText, Setup } from './content.ts';
 import { hasWebAddress, NO_LINKS_MESSAGE } from './rules.ts';
+import { UploadMode } from './uploads.ts';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
@@ -71,6 +72,8 @@ export const SessionInfo = z.object({
   organization: z.object({ name: z.string() }),
   /** Booking (decision 0047): offered by this server, and switched on at a site of the org. */
   scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
+  /** How a late document's file is sent: to the bucket, or inside the request (decision 0058). */
+  uploads: UploadMode,
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 

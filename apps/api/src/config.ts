@@ -12,6 +12,15 @@ const flag = z
   .default('false')
   .transform((v) => v === 'true');
 
+/** The bucket's settings (decision 0058): all of them, or none. */
+export const S3_NAMES = [
+  'S3_ENDPOINT',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_REGION',
+] as const;
+
 export const ServerConfig = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -90,6 +99,33 @@ export const ServerConfig = z
     TWILIO_MESSAGING_SERVICE_SID: z.string().min(1).optional(),
     /** The provider answers STOP and HELP itself, so we do not answer twice. */
     SMS_PROVIDER_HANDLES_KEYWORDS: flag,
+    // ── The private file bucket (decision 0058). All five or none: none keeps
+    // files in Postgres (development, tests, CI). Values are never logged. ──
+    /** The S3-compatible endpoint, e.g. https://storage.example.com. */
+    S3_ENDPOINT: z.url().optional(),
+    S3_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a bucket name')
+      .optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_REGION: z.string().min(1).optional(),
+    /** Development and tests only (a local MinIO): the bucket in the path, not the host. */
+    S3_FORCE_PATH_STYLE: flag,
+    /** The nightly orphan sweep only logs counts and deletes nothing. */
+    STORAGE_SWEEP_DRY_RUN: flag,
+    /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
+    CORS_EXTRA_ORIGINS: z.string().optional(),
+  })
+  .superRefine((c, ctx) => {
+    // All or none, and the message names what is missing, never a value.
+    const missing = S3_NAMES.filter((name) => c[name] === undefined);
+    if (missing.length > 0 && missing.length < S3_NAMES.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing[0] ?? 'S3_BUCKET'],
+        message: `The file bucket needs all of ${S3_NAMES.join(', ')} or none of them. Missing: ${missing.join(', ')}`,
+      });
   })
   .refine(
     (c) =>
@@ -154,6 +190,26 @@ export const ServerConfig = z
     },
   );
 export type ServerConfig = z.infer<typeof ServerConfig>;
+
+/** The bucket's settings when all five are set; null when none are (files stay in Postgres). */
+export function s3Settings(c: ServerConfig) {
+  if (
+    !c.S3_ENDPOINT ||
+    !c.S3_BUCKET ||
+    !c.S3_ACCESS_KEY_ID ||
+    !c.S3_SECRET_ACCESS_KEY ||
+    !c.S3_REGION
+  )
+    return null;
+  return {
+    endpoint: c.S3_ENDPOINT,
+    bucket: c.S3_BUCKET,
+    accessKeyId: c.S3_ACCESS_KEY_ID,
+    secretAccessKey: c.S3_SECRET_ACCESS_KEY,
+    region: c.S3_REGION,
+    forcePathStyle: c.S3_FORCE_PATH_STYLE,
+  };
+}
 
 export const MigrationConfig = z.object({
   /** The owner role. Used only to run migrations. */

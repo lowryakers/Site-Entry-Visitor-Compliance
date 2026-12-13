@@ -17,6 +17,7 @@ import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, TENANT_KEY, type TenantTable } from '../support/factories.ts';
 import { GROWTH_TABLES } from '../support/growth.ts';
+import { STORAGE_TABLES } from '../support/storage-tables.ts';
 
 let db: Database;
 let owner: pg.Client;
@@ -199,7 +200,7 @@ describe('behaviour', () => {
 });
 
 describe('outside public', () => {
-  it('has tables only in public (tenant), growth (reviewed) and meta (migrations)', async () => {
+  it('has tables only in public (tenant), growth and storage (reviewed) and meta (migrations)', async () => {
     const { rows } = await owner.query<{ name: string }>(`
       SELECT n.nspname || '.' || c.relname AS name
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -207,7 +208,9 @@ describe('outside public', () => {
         AND n.nspname NOT IN ('public', 'pg_catalog', 'information_schema')
         AND n.nspname NOT LIKE 'pg_toast%'
       ORDER BY 1`);
-    expect(rows.map((r) => r.name)).toEqual(['meta.schema_migrations', ...GROWTH_TABLES].sort());
+    expect(rows.map((r) => r.name)).toEqual(
+      ['meta.schema_migrations', ...GROWTH_TABLES, ...STORAGE_TABLES].sort(),
+    );
   });
 
   it('has no foreign key between a customer’s tables and lead data, either way', async () => {
@@ -239,6 +242,30 @@ describe('outside public', () => {
     const offenders = [...files('src'), ...files('scripts')].filter(
       (f) =>
         !allowed.some((a) => a.test(f)) && /\bgrowth[._]/.test(readFileSync(join(api, f), 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('the bucket bookkeeping is reached only by the storage code and its scripts', () => {
+    const api = fileURLToPath(new URL('../../', import.meta.url));
+    const allowed = [
+      /^src\/storage\//,
+      /^src\/db\/schema\.gen\.ts$/,
+      /^scripts\/storage-[a-z-]+\.ts$/,
+      /^scripts\/db-types\.ts$/,
+    ];
+    const files = (dir: string): string[] =>
+      readdirSync(join(api, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? files(join(dir, e.name))
+          : e.name.endsWith('.ts')
+            ? [join(dir, e.name)]
+            : [],
+      );
+    const offenders = [...files('src'), ...files('scripts')].filter(
+      (f) =>
+        !allowed.some((a) => a.test(f)) &&
+        /\bstorage\.(deletions|backfill_state|sweeps)\b/.test(readFileSync(join(api, f), 'utf8')),
     );
     expect(offenders).toEqual([]);
   });

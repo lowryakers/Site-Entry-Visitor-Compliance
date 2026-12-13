@@ -5,6 +5,9 @@
 // token in an HttpOnly cookie, stored only as a hash, valid for 30 days.
 import { ACCEPTED_AT_SIGNUP, LEGAL_VERSIONS } from '@app/shared/legal';
 import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
+
+/** The session, before the route adds how files are sent (decision 0058). */
+export type StaffSession = Omit<SessionInfo, 'uploads'>;
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -26,6 +29,8 @@ export interface AccountsContext {
   emailQueued: () => void;
   /** The server offers scheduling (decision 0047): the session says so. */
   schedulingEnabled?: boolean;
+  /** How a late document's file is sent (decision 0058). Absent: inline. */
+  uploads?: 'inline' | 'direct';
 }
 
 /** How long an invitation's link works: long enough to be opened the next working day. */
@@ -236,7 +241,7 @@ export async function useLoginLink(
   db: Database,
   token: string,
   schedulingAvailable = false,
-): Promise<{ sessionToken: string; info: SessionInfo }> {
+): Promise<{ sessionToken: string; info: StaffSession }> {
   const { rows } = await sql<{ org_id: string; user_id: string }>`
     SELECT * FROM app.resolve_login_token(${hashToken(token)})`.execute(db);
   const found = rows[0];
@@ -281,7 +286,7 @@ export async function sessionInfo(
   tx: TenantTx,
   userId: string,
   schedulingAvailable = false,
-): Promise<SessionInfo> {
+): Promise<StaffSession> {
   const row = await tx
     .selectFrom('users as u')
     .innerJoin('organizations as o', 'o.id', 'u.org_id')

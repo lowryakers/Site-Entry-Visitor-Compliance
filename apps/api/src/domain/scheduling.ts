@@ -571,11 +571,29 @@ async function filesOf(tx: TenantTx, bookingId: string) {
   }));
 }
 
+/** Bills of lading sent to the bucket and not recorded yet (decision 0058). */
+async function pendingFilesOf(tx: TenantTx, bookingId: string) {
+  return (
+    await tx
+      .selectFrom('pending_uploads')
+      .select(['id', 'state', 'created_at'])
+      .where('booking_id', '=', bookingId)
+      .where('state', 'in', ['issued', 'uploaded', 'failed'])
+      .orderBy('created_at', 'desc')
+      .execute()
+  ).map((p) => ({
+    uploadId: p.id,
+    status: p.state === 'failed' ? ('not_received' as const) : ('waiting' as const),
+    createdAt: new Date(p.created_at).toISOString(),
+  }));
+}
+
 export async function detailsView(
   tx: TenantTx,
   bookingId: string,
   detailsToken: string,
   publicUrl: string,
+  uploads: 'inline' | 'direct' = 'inline',
 ): Promise<DetailsView> {
   const row = await bookingRow(tx, bookingId);
   return {
@@ -584,6 +602,8 @@ export async function detailsView(
     driverPhone: row.driver_phone,
     trailer: row.trailer,
     files: await filesOf(tx, bookingId),
+    pendingFiles: await pendingFilesOf(tx, bookingId),
+    uploads,
   };
 }
 
@@ -684,38 +704,75 @@ export async function addBillOfLading(
     throw badRequest('The bill of lading must be a file of 8 MB or less');
   const contentType = detectDocumentType(file);
   if (!contentType) throw badRequest('The bill of lading must be a photo or a PDF');
+  const row = await lockForFile(tx, bookingId);
+  if (documentsMaxPerDay !== null)
+    await enforceUploadCap(tx, row.location_id, 1, documentsMaxPerDay);
+  await insertBillOfLading(tx, row, {
+    data: file,
+    contentType,
+    sha256: createHash('sha256').update(file).digest('hex'),
+  });
+}
+
+/**
+ * The booking, locked for one upload at a time (so parallel uploads cannot pass
+ * the caps together), with room for one more file. Files on their way to the
+ * bucket count (decision 0058).
+ */
+export async function lockForFile(tx: TenantTx, bookingId: string) {
   const row = await bookingRow(tx, bookingId);
-  // One upload at a time per booking, so parallel uploads cannot pass the cap together.
   await tx.selectFrom('bookings').select('id').where('id', '=', bookingId).forUpdate().execute();
   const count = await tx
     .selectFrom('booking_files')
     .select((e) => e.fn.countAll<string>().as('n'))
     .where('booking_id', '=', bookingId)
     .executeTakeFirstOrThrow();
-  if (Number(count.n) >= BOL_MAX_FILES)
+  const open = await tx
+    .selectFrom('pending_uploads')
+    .select((e) => e.fn.countAll<string>().as('n'))
+    .where('booking_id', '=', bookingId)
+    .where('state', 'in', ['issued', 'uploaded'])
+    .executeTakeFirstOrThrow();
+  if (Number(count.n) + Number(open.n) >= BOL_MAX_FILES)
     throw badRequest(`A booking takes ${String(BOL_MAX_FILES)} files at most`);
-  if (documentsMaxPerDay !== null)
-    await enforceUploadCap(tx, row.location_id, 1, documentsMaxPerDay);
-  const sha256 = createHash('sha256').update(file).digest('hex');
-  await tx
+  return row;
+}
+
+/** The rows a bill of lading is: the file (bytes or a bucket key), the booking's stamp, the audit entry. */
+export async function insertBillOfLading(
+  tx: TenantTx,
+  row: { id: string; org_id: string },
+  file:
+    | { data: Buffer; contentType: string; sha256: string }
+    | { stored: { key: string; size: number; sha256: string; contentType: string } },
+): Promise<string> {
+  const sha256 = 'stored' in file ? file.stored.sha256 : file.sha256;
+  const inserted = await tx
     .insertInto('booking_files')
     .values({
       org_id: row.org_id,
-      booking_id: bookingId,
-      content_type: contentType,
-      data: file,
+      booking_id: row.id,
+      ...('stored' in file
+        ? {
+            content_type: file.stored.contentType,
+            storage_key: file.stored.key,
+            size_bytes: file.stored.size,
+          }
+        : { content_type: file.contentType, data: file.data, size_bytes: file.data.length }),
       sha256,
     })
-    .execute();
+    .returning('id')
+    .executeTakeFirstOrThrow();
   await tx
     .updateTable('bookings')
     .set({ details_updated_at: new Date() })
-    .where('id', '=', bookingId)
+    .where('id', '=', row.id)
     .execute();
-  await audit(tx, row.org_id, 'visitor', null, 'booking.details_updated', 'booking', bookingId, {
+  await audit(tx, row.org_id, 'visitor', null, 'booking.details_updated', 'booking', row.id, {
     fields: ['billOfLading'],
     sha256,
   });
+  return inserted.id;
 }
 
 // ── Check-in ────────────────────────────────────────────────────────────────
@@ -833,6 +890,7 @@ export async function scheduleDay(tx: TenantTx, date?: string): Promise<Schedule
   const bookings: StaffBooking[] = [];
   for (const b of rows) {
     const files = await filesOf(tx, b.id);
+    const pendingFiles = await pendingFilesOf(tx, b.id);
     bookings.push({
       id: b.id,
       kind: b.kind as BookingKind,
@@ -851,6 +909,7 @@ export async function scheduleDay(tx: TenantTx, date?: string): Promise<Schedule
       detailsPending: b.driver_name === null && files.length === 0,
       visitId: b.visit_id,
       files,
+      pendingFiles,
     });
   }
   return { date: day, timezone: tz, doors: settings?.doors ?? 1, bookings };
@@ -906,7 +965,7 @@ export async function setDoor(
 export async function bookingFile(tx: TenantTx, fileId: string) {
   const file = await tx
     .selectFrom('booking_files')
-    .select(['content_type', 'data'])
+    .select(['content_type', 'data', 'storage_key'])
     .where('id', '=', fileId)
     .executeTakeFirst();
   if (!file) throw notFound();

@@ -125,6 +125,20 @@ Same Stripe login is fine.
 5. Live: once the test run is clean and the account is activated, repeat with
    the live key. You paste the live values straight into Railway.
 
+## 5. Monitoring the database disk and the file bucket
+
+Two alerts, both yours to set (details in `docs/deploy.md`, "Monitoring"):
+
+1. Railway **Observability** tab: add a **Disk usage** widget for the Postgres
+   service, then its **three-dot menu** → **Add monitor** → above **70%** →
+   email.
+2. The existing uptime monitor gets a second check on `/api/health/storage`
+   with the keyword `"storage":"ok"`, alerting when it is missing for 5
+   minutes.
+
+Remember: the Postgres backups do not cover the file bucket (decision 0058).
+A weekly copy of the bucket to a second provider is the recommended next step.
+
 ## Who does what
 
 | Item                                    | You | CPA             | Me                     |
@@ -137,3 +151,4 @@ Same Stripe login is fine.
 | Stripe account, activation              | ✓   |                 |                        |
 | Stripe product, prices, webhook, portal |     |                 | ✓                      |
 | Railway variables                       | ✓   |                 | values to paste        |
+| Disk and bucket alerts (section 5)      | ✓   |                 | steps                  |
