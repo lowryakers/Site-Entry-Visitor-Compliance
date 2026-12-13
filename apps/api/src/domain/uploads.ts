@@ -15,6 +15,7 @@ import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { newObjectKey } from '../storage/keys.ts';
+export { retireUploadedObject } from '../storage/retire.ts';
 import { StorageNotFound, StorageUnavailable, type Storage } from '../storage/index.ts';
 import { detectDocumentType } from './documents.ts';
 
@@ -280,15 +281,6 @@ export async function confirmUpload(
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * Inside the attach transaction: the object the browser was allowed to PUT to
- * is listed for deletion, in the same transaction that records the copy. The
- * deletion job removes it (it is no document's or bill of lading's).
- */
-export async function retireUploadedObject(tx: TenantTx, uploadedKey: string): Promise<void> {
-  await sql`INSERT INTO storage.deletions (storage_key) VALUES (${uploadedKey})`.execute(tx);
 }
 
 /** Checks several at once, within one shared budget. */
