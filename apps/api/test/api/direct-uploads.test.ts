@@ -243,6 +243,23 @@ describe('a visitor document', () => {
     ).toBe(400);
   });
 
+  it('two sign-ins naming the same upload at once: one document, the other refused', async () => {
+    const site = await signUpAndSignIn(app);
+    const file = pdfOf();
+    const { ticket } = await entryTicket(site, file);
+    if (!ticket) throw new Error('no ticket');
+    await putTo(ticket, file);
+    const both = await Promise.all([
+      contractorSignsIn(site, [{ kind: 'insurance', uploadId: ticket.uploadId }]),
+      contractorSignsIn(site, [{ kind: 'insurance', uploadId: ticket.uploadId }]),
+    ]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 400]);
+    const docs = await admin.query('SELECT id FROM documents WHERE storage_key = $1', [
+      new URL(ticket.url).pathname.split('/').slice(-2).join('/'),
+    ]);
+    expect(docs.rows).toHaveLength(1);
+  });
+
   it("another site's upload id, document and retry are refused", async () => {
     const a = await signUpAndSignIn(app);
     const b = await signUpAndSignIn(app);

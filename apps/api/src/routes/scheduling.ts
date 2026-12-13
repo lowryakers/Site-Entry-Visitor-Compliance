@@ -61,6 +61,7 @@ import { enforceUploadCap } from '../domain/documents.ts';
 import {
   confirmUpload,
   insertPending,
+  lockOpenUpload,
   markAttached,
   openPending,
   refuse,
@@ -321,6 +322,7 @@ export const schedulingRoutes =
             throw badRequest('The bill of lading must be a photo or a PDF');
           }
           return withTenant(db, found.orgId, async (tx) => {
+            await lockOpenUpload(tx, row.id);
             if (confirmation.result === 'verified') {
               const bookingFileId = await insertBillOfLading(
                 tx,

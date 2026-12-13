@@ -8,7 +8,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
-import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
+import { adminClient, createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES } from '../support/factories.ts';
 
 let db: Database;
@@ -147,6 +147,29 @@ describe('every other change is still refused', () => {
       } finally {
         await owner.query('ROLLBACK');
       }
+    }
+  });
+
+  it('even the purge role, with the switch on, may change only the bytes, key and size', async () => {
+    const orgId = await createOrg(db);
+    const id = await inlineDocument(orgId);
+    const admin = await adminClient();
+    try {
+      for (const statement of [
+        `UPDATE documents SET expires_on = '2099-01-01' WHERE id = '${id}'`,
+        `UPDATE documents SET data = NULL, storage_key = '${orgId}/${randomUUID()}', size_bytes = ${String(bytes.length)}, kind = 'insurance', expires_on = '2099-01-01' WHERE id = '${id}'`,
+      ]) {
+        await admin.query('BEGIN');
+        try {
+          await admin.query('SET LOCAL ROLE app_resolver');
+          await admin.query(`SELECT set_config('app.storage_move', 'on', true)`);
+          expect(await sqlstateOf(() => admin.query(statement)), statement).toBe('42501');
+        } finally {
+          await admin.query('ROLLBACK');
+        }
+      }
+    } finally {
+      await admin.end();
     }
   });
 

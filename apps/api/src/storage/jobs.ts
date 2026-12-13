@@ -11,6 +11,7 @@ import { insertLateDocument, siteToday, type DocumentType } from '../domain/docu
 import { insertBillOfLading } from '../domain/scheduling.ts';
 import {
   confirmUpload,
+  lockOpenUpload,
   markAttached,
   openPending,
   refuse,
@@ -36,6 +37,7 @@ const stored = (row: PendingRow) => ({
 /** The rows an upload becomes, once the bucket has confirmed it. */
 async function attach(db: Database, row: PendingRow): Promise<boolean> {
   return withTenant(db, row.org_id, async (tx) => {
+    await lockOpenUpload(tx, row.id);
     if (row.scope === 'booking' && row.booking_id) {
       const bookingFileId = await insertBillOfLading(
         tx,

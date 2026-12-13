@@ -276,6 +276,23 @@ export async function refuse(
 }
 
 /**
+ * Step 4 begins here, inside the caller's transaction: takes the upload's row
+ * lock and checks it is still open, before any row is written. A second
+ * request naming the same upload waits for the first to commit, then finds it
+ * attached and is refused with a 400 (never a unique-key 500).
+ */
+export async function lockOpenUpload(tx: TenantTx, uploadId: string): Promise<void> {
+  const row = await tx
+    .selectFrom('pending_uploads')
+    .select('id')
+    .where('id', '=', uploadId)
+    .where('state', 'in', ['issued', 'uploaded'])
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) throw UPLOAD_USED();
+}
+
+/**
  * Step 4, inside the caller's transaction: marks the upload attached to what
  * it became. Refuses (returns false) if another request attached it first, so
  * one upload never becomes two records.

@@ -148,7 +148,12 @@ describe.each(FAULTS)('the bucket %s', (fault) => {
 
       const watched = await watchingPool(async () => {
         // (a) the warn site: completes, the document pending, within base + 200 ms + 3 s.
-        const first = await timed(() => post(app, warn, requests[0] ?? {}));
+        // Alone, so the pool shows what this one sign-in holds while it waits:
+        // about nothing (held across the bucket check, it would be one
+        // connection for the whole wait).
+        const alone = await watchingPool(() => timed(() => post(app, warn, requests[0] ?? {})));
+        const first = alone.result;
+        expect(alone.meanCheckedOut).toBeLessThan(0.5);
         expect(first.value.statusCode).toBe(200);
         const body = SignInResponse.parse(first.value.json());
         if (body.outcome !== 'signed_in') throw new Error('not signed in');
@@ -163,7 +168,7 @@ describe.each(FAULTS)('the bucket %s', (fault) => {
         expect(stopped.ms).toBeLessThan(6000);
 
         // Nine more at once, each with its file, while the bucket is down
-        // (more than the pool's 4 connections): all complete, none waits on the pool.
+        // (about as many as the pool's 10): all complete, none waits on the pool.
         const crowd = await Promise.all(requests.slice(1).map((r) => post(app, warn, r)));
         expect(crowd.map((r) => r.statusCode)).toEqual(Array.from({ length: 9 }, () => 200));
 
@@ -176,12 +181,9 @@ describe.each(FAULTS)('the bucket %s', (fault) => {
         expect(fast.ms).toBeLessThan(50);
       });
       // (f) nobody ever waited for a database connection, and no more than the
-      // pool's own were out. And on average almost none: while each check-in
-      // waits up to 3 s on the bucket it holds no connection (held across the
-      // wait, nine check-ins would keep about nine out for seconds).
+      // pool's own were out.
       expect(watched.maxWaiting).toBe(0);
       expect(watched.maxCheckedOut).toBeLessThanOrEqual(POOL_MAX);
-      expect(watched.meanCheckedOut).toBeLessThan(1.5);
 
       // (d) the deploy health check does not care; the storage check does.
       expect((await app.inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);

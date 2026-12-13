@@ -54,7 +54,14 @@ export interface S3Mock {
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export async function startS3Mock(
-  o: { bucket?: string; accessKeyId?: string; secretAccessKey?: string; region?: string } = {},
+  o: {
+    bucket?: string;
+    accessKeyId?: string;
+    secretAccessKey?: string;
+    region?: string;
+    /** A fixed port (the browser tests); 0 by default: any free one. */
+    port?: number;
+  } = {},
 ): Promise<S3Mock> {
   const bucket = o.bucket ?? 'entrisa-test';
   const accessKeyId = o.accessKeyId ?? 'TESTACCESSKEY';
@@ -137,6 +144,11 @@ export async function startS3Mock(
   const server: Server = createServer((req, res) => {
     void (async () => {
       const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      if (url.pathname === '/__health') {
+        res.writeHead(200);
+        res.end('ok');
+        return;
+      }
       // Path style: /<bucket>/<key>. Virtual-hosted: <bucket>.host/<key>.
       const path = decodeURIComponent(url.pathname);
       let key: string;
@@ -311,7 +323,7 @@ export async function startS3Mock(
     sockets.add(s);
     s.on('close', () => sockets.delete(s));
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(o.port ?? 0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   const releaseHanging = () => {
     for (const res of hanging) res.destroy();

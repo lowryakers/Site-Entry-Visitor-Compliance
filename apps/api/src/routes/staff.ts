@@ -29,6 +29,7 @@ import {
 import {
   confirmUpload,
   insertPending,
+  lockOpenUpload,
   markAttached,
   openPending,
   refuse,
@@ -184,6 +185,7 @@ export const staffRoutes =
             throw badRequest('The document must be a photo or a PDF');
           }
           return asUser(request, async (tx) => {
+            await lockOpenUpload(tx, row.id);
             if (confirmation.result === 'verified') {
               const visit = await lateDocumentVisit(tx, visitId, kind);
               const documentId = await insertLateDocument(

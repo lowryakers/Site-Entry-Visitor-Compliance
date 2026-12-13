@@ -15,7 +15,7 @@ import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import { detectImageType } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
-import { markAttached, type Confirmation, type PendingRow } from './uploads.ts';
+import { lockOpenUpload, markAttached, type Confirmation, type PendingRow } from './uploads.ts';
 
 export type DocumentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
 
@@ -161,6 +161,7 @@ export async function recordDocuments(
     let documentId: string;
     if ('waiting' in g) {
       // Linked to the visit; the verifier records it once the bucket confirms it.
+      await lockOpenUpload(tx, g.uploadId);
       const linked = await tx
         .updateTable('pending_uploads')
         .set({ visit_id: ids.visitId, next_check_at: new Date() })
@@ -175,6 +176,7 @@ export async function recordDocuments(
     if ('existingId' in g) {
       documentId = g.existingId;
     } else if ('stored' in g) {
+      await lockOpenUpload(tx, g.uploadId);
       const token = newToken();
       const row = await tx
         .insertInto('documents')
