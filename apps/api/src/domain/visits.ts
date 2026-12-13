@@ -172,7 +172,7 @@ export async function loadEntryConfig(
     });
   }
   const version = await logoVersion(tx);
-  const { brandColor, welcome } = await getBranding(tx);
+  const { brandColor, welcome, showEntrisaLink } = await getBranding(tx);
   return {
     site: {
       organizationName: site.organizationName,
@@ -186,6 +186,7 @@ export async function loadEntryConfig(
       bookings: schedulingEnabled && (await siteTakesBookings(tx, entry.locationId)),
       demo: entry.demo,
       uploads,
+      entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
     },
     visitorTypes,
   };
@@ -679,7 +680,7 @@ export async function signIn(
   return {
     outcome: 'signed_in',
     passToken,
-    pass: await readPass(tx, hashToken(passToken)),
+    pass: await readPass(tx, entry, hashToken(passToken)),
     documents: issued,
     uploads: documents.given.flatMap((g) =>
       'uploadId' in g
@@ -700,7 +701,25 @@ export async function signIn(
 
 // ── The phone pass ──────────────────────────────────────────────────────────
 
-async function readPass(tx: TenantTx, passTokenHash: string): Promise<VisitPass> {
+/**
+ * "Visitor sign-in by Entrisa" under the screens (decision 0055): unless the
+ * site turned it off, and never on a shared kiosk tablet, which must not steer
+ * the next visitor away.
+ */
+async function entrisaLinkAt(tx: TenantTx, entry: EntryContext): Promise<boolean> {
+  const point = await tx
+    .selectFrom('entry_points')
+    .where('id', '=', entry.entryPointId)
+    .select('kind')
+    .executeTakeFirstOrThrow();
+  return point.kind !== 'kiosk' && (await getBranding(tx)).showEntrisaLink;
+}
+
+async function readPass(
+  tx: TenantTx,
+  entry: EntryContext,
+  passTokenHash: string,
+): Promise<VisitPass> {
   const row = await tx
     .selectFrom('visits as v')
     .innerJoin('people as p', 'p.id', 'v.person_id')
@@ -730,10 +749,12 @@ async function readPass(tx: TenantTx, passTokenHash: string): Promise<VisitPass>
     hostName: row.host_name,
     signedInAt: row.signed_in_at.toISOString(),
     signedOutAt: row.signed_out_at?.toISOString() ?? null,
+    entrisaLink: await entrisaLinkAt(tx, entry),
   };
 }
 
-export const getPass = (tx: TenantTx, passToken: string) => readPass(tx, hashToken(passToken));
+export const getPass = (tx: TenantTx, entry: EntryContext, passToken: string) =>
+  readPass(tx, entry, hashToken(passToken));
 
 /** The visitor signing themselves out from their pass. Signing out twice is harmless. */
 export async function signOutSelf(
@@ -762,5 +783,5 @@ export async function signOutSelf(
       })
       .execute();
   }
-  return getPass(tx, passToken);
+  return getPass(tx, entry, passToken);
 }

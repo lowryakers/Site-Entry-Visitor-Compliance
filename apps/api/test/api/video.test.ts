@@ -60,10 +60,11 @@ describe('the how-it-works video', () => {
       expect(html).toContain(
         `<img src="/media/${HOW_IT_WORKS.poster}" alt="" width="1920" height="1080">`,
       );
-      // One visible, plain player: the native control starts it, no script.
-      expect(html).not.toContain('<noscript>');
+      // One visible player, started by the native control, never by script;
+      // and its <noscript> twin for a browser without JavaScript.
+      expect(html.match(/<noscript>/g)).toHaveLength(1);
       const videos = html.match(/<video[^>]*>[\s\S]*?<\/video>/g) ?? [];
-      expect(videos).toHaveLength(1);
+      expect(videos).toHaveLength(2);
       const video = videos[0] ?? '';
       const tag = /<video[^>]*>/.exec(video)?.[0] ?? '';
       for (const attr of [
@@ -77,14 +78,21 @@ describe('the how-it-works video', () => {
         expect(tag, attr).not.toContain(attr);
       // A clear inline poster only: the real one is the <picture>, fetched once.
       expect(tag).toContain('poster="data:image/gif;base64,');
-      // Exactly two sources: the wide one first, for screens from 641px; the
-      // tall one second with no query, so a browser that ignores the query
-      // takes the wide one and Safari or a phone under 641px the tall one.
-      const sources = video.match(/<source[^>]*>/g) ?? [];
-      expect(sources).toEqual([
-        `<source src="/media/${cut.mp4}" type="video/mp4" media="(min-width:641px)">`,
-        `<source src="/media/${cut.mp4Tall}" type="video/mp4">`,
-      ]);
+      // No <source> and no media query anywhere in the player (version 6):
+      // the script picks one file, before it loads, from these two.
+      expect(video).not.toContain('<source');
+      expect(video).not.toMatch(/ media="/);
+      expect(video).toContain(`data-src-wide="/media/${cut.mp4}"`);
+      expect(video).toContain(`data-src-tall="/media/${cut.mp4Tall}"`);
+      // The scripted player has no src of its own; without JavaScript the
+      // <noscript> player plays the wide file.
+      const scripted = /<video class="how-video" [^>]*>/.exec(video)?.[0] ?? '';
+      expect(scripted).not.toMatch(/\ssrc=/);
+      for (const attr of ['controls', 'playsinline', 'preload="metadata"'])
+        expect(scripted).toContain(attr);
+      const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(html)?.[1] ?? '';
+      expect(noscript).toContain(`src="/media/${cut.mp4}"`);
+      expect(noscript).not.toContain(cut.mp4Tall);
       // The fallback inside the player, and the transcript's download link.
       expect(video).toContain(`<a href="/media/${cut.mp4}">${VIDEO_TEXT.download.en}</a>`);
       // Both tracks, neither on by default: the English is in the picture.
@@ -103,7 +111,7 @@ describe('the how-it-works video', () => {
         expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
       // The watcher, deferred and from our own origin.
-      expect(html).toContain('<script src="/site/video-v5.js" defer></script>');
+      expect(html).toContain('<script src="/site/video-v6.js" defer></script>');
       // Every /media file the page names is a file in the web app.
       for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
         expect(

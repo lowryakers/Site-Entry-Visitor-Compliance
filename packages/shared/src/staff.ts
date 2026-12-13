@@ -139,6 +139,8 @@ export const Branding = z.object({
   brandColor: BrandColor.nullable(),
   /** A short greeting on the first visitor screen; customer text, never HTML. */
   welcome: LocalizedText.nullable(),
+  /** "Visitor sign-in by Entrisa" at the bottom of the visitor screens (decision 0055). On unless turned off. */
+  showEntrisaLink: z.boolean(),
 });
 /**
  * Saving branding. A field left out is left as it is; null resets it. The
@@ -150,6 +152,7 @@ export const BrandingUpdate = z.strictObject({
     .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
     .nullable()
     .optional(),
+  showEntrisaLink: z.boolean().optional(),
 });
 export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;

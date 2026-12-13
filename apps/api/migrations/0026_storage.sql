@@ -6,8 +6,8 @@
 -- A row holds its bytes or a key, never both and never neither. Rows written
 -- before this keep their bytes until the backfill moves them.
 --
--- Forward only, like every migration here. Numbered 0023 (0024 replaces the
--- purge functions; another change takes 0025).
+-- Forward only, like every migration here. Numbered 0026, after 0025 (the
+-- Entrisa link); 0027 replaces the purge functions.
 
 -- ── Documents and bills of lading: a key instead of the bytes ──────────────
 ALTER TABLE documents

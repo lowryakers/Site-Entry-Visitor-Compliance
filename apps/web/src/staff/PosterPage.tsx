@@ -32,7 +32,7 @@ export function PosterPage({
       },
     );
     api.branding().then(setBranding, () => {
-      setBranding({ logoUrl: null, brandColor: null, welcome: null });
+      setBranding({ logoUrl: null, brandColor: null, welcome: null, showEntrisaLink: true });
     });
   }, [entryPointId]);
 
