@@ -97,7 +97,7 @@ export function OnSitePage({
 
   return (
     <>
-      {/* The owner only (decision 0063); the server also refuses anyone else. */}
+      {/* The owner only (decision 0064); the server also refuses anyone else. */}
       {isOwner && <ReviewAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted

@@ -1,4 +1,4 @@
-// The owner's request for a G2 review (decision 0063): one dismissible banner
+// The owner's request for a G2 review (decision 0064): one dismissible banner
 // on On site. The server decides whether it shows; the page never works it
 // out. Asks every eligible owner the same way: no stars, no "are you happy?"
 // first, nothing offered in return (G2's rules).

@@ -99,7 +99,7 @@ export interface ServerDeps {
   demoEnabled?: boolean;
   /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
   storage?: Storage;
-  /** The owner's G2 review banner (decision 0063). Absent or null: off, nothing renders. */
+  /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
   /** The clock the review banner's rules read (tests move it). Absent: the real one. */
   now?: () => Date;

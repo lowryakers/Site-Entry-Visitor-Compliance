@@ -1,4 +1,4 @@
--- The in-app request for a G2 review (decision 0063): one row per organization,
+-- The in-app request for a G2 review (decision 0064): one row per organization,
 -- written the first time its owner answers the banner. No row: never answered.
 --
 -- "Not now" hides the banner for 60 days (hidden_until); a second "Not now" or

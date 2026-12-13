@@ -1,4 +1,4 @@
-// The owner's G2 review banner through the API (decision 0063): off by
+// The owner's G2 review banner through the API (decision 0064): off by
 // default, the owner only, after 21 days live and 25 completed check-ins, never
 // trialing or with a billing problem, and the owner's answers kept per account.
 // The settings are on in this file only; nothing else sets REVIEW_ASK_*.

@@ -221,7 +221,7 @@ export const api = {
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
-  // The owner's G2 review banner (decision 0063).
+  // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),

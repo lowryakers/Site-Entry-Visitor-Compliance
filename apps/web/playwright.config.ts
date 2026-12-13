@@ -70,7 +70,7 @@ export default defineConfig({
         // The live demo (decision 0049) is off in production until its privacy line is
         // published; the suites turn it on to test it.
         DEMO_ENABLED: 'true',
-        // The owner's G2 review banner (decision 0063) ships off; on here only, with a
+        // The owner's G2 review banner (decision 0064) ships off; on here only, with a
         // stand-in listing, so its suite runs against the real server.
         REVIEW_ASK_ENABLED: 'true',
         REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',

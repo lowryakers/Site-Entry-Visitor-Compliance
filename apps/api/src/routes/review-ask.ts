@@ -1,4 +1,4 @@
-// The owner's in-app request for a G2 review (decision 0063). The page asks
+// The owner's in-app request for a G2 review (decision 0064). The page asks
 // whether to show the banner; the server decides, and answers only yes (with
 // the listing's URL) or no. With the feature off, the answer is always no and
 // recording an answer is a 404.
