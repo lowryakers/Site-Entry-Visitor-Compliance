@@ -746,6 +746,9 @@ export async function previewSignIn(
       hostName: host?.name ?? request.hostName ?? null,
       signedInAt: now.toISOString(),
       signedOutAt: null,
+      // The same small link the real pass shows (decision 0055), so the
+      // preview is what a visitor would see.
+      entrisaLink: await entrisaLinkAt(tx, entry),
     },
   };
 }
