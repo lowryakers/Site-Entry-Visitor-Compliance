@@ -28,6 +28,13 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
+    'GET /food-plant-visitor-sign-in',
+    'GET /visitor-management-for-manufacturing',
+    'GET /contractor-sign-in',
+    'GET /warehouse-driver-check-in',
+    'GET /digital-visitor-log',
+    'GET /dock-scheduling',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
