@@ -37,7 +37,7 @@ test('the checklist starts with the trial, and only the next step is the filled 
   await expect(steps.nth(1)).toContainText(m['start.poster']);
   await expect(steps.nth(2)).toContainText(m['start.test'].slice(0, 20));
   // One filled button: the trial's. The poster waits, outlined.
-  const trial = page.getByRole('link', { name: m['start.trialAction'] });
+  const trial = page.getByRole('button', { name: m['start.trialAction'] });
   const poster = page.getByRole('link', { name: m['start.posterAction'] });
   await expect(trial).toHaveClass(/bg-accent/);
   await expect(poster).not.toHaveClass(/bg-accent/);

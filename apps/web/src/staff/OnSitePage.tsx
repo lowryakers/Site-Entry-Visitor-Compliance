@@ -20,6 +20,7 @@ export function OnSitePage({
   isOwner,
   billing,
   billingFailed = false,
+  onRefreshBilling,
   organizationName,
 }: {
   canEdit: boolean;
@@ -27,6 +28,8 @@ export function OnSitePage({
   billing: BillingState | null;
   /** Billing could not load: the panel is as complete as it will get without it. */
   billingFailed?: boolean;
+  /** Reads billing again (after Stripe's Checkout, until the trial shows). */
+  onRefreshBilling?: () => Promise<unknown>;
   organizationName: string;
 }) {
   const { t, language } = useStaffI18n();
@@ -99,6 +102,7 @@ export function OnSitePage({
           organizationName={organizationName}
           isOwner={isOwner}
           billingFailed={billingFailed}
+          onRefreshBilling={onRefreshBilling}
           onLoaded={startLoaded}
         />
       )}
