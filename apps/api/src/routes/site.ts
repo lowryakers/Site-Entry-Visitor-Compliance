@@ -167,6 +167,7 @@ export const siteRoutes =
     // there is. Both name the public website (entrisa.com), never the app's
     // address, so search engines index the site people should find (decision 0034).
     const website = COMPANY.website.replace(/\/+$/, '');
+    const llms = llmsTxt({ scheduling });
     const robots = `User-agent: *\nAllow: /\nSitemap: ${website}/sitemap.xml\n`;
     app.get('/robots.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
@@ -215,7 +216,7 @@ ${urls.join('\n')}
       reply
         .headers({ 'cache-control': 'public, max-age=3600' })
         .type('text/plain; charset=utf-8')
-        .send(llmsTxt()),
+        .send(llms),
     );
 
     done();
