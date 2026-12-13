@@ -224,12 +224,21 @@ describe('structured data (JSON-LD)', () => {
         publisher: { '@id': `${SITE}/#organization` },
         breadcrumb: { '@id': `${SITE}${path}#breadcrumb` },
       });
+      const lang = /<html lang="(en|es)">/.exec(page(path))?.[1] as 'en' | 'es';
+      expect(lang, path).toBeDefined();
+      expect(webPage?.inLanguage, path).toBe(lang);
       const crumbs = graph.find((n) => n['@type'] === 'BreadcrumbList');
       const title = PUBLIC_PAGES.find((p) => p.path === path)?.title;
       expect(crumbs, path).toMatchObject({
         '@id': `${SITE}${path}#breadcrumb`,
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: SITE_TEXT.home.en, item: `${SITE}/` },
+          {
+            '@type': 'ListItem',
+            position: 1,
+            // "Home" in the page's own language (decision 0063).
+            name: SITE_TEXT.home[lang],
+            item: `${SITE}/`,
+          },
           { '@type': 'ListItem', position: 2, name: title, item: `${SITE}${path}` },
         ],
       });
@@ -397,7 +406,8 @@ describe('the footer', () => {
       );
     }
     // Today: Quickstart, Security, Support; then the solution pages (decision 0051),
-    // the comparison pages (decision 0052) and the free tools (decision 0053).
+    // the comparison pages (decision 0052) and the cost guide (0063), and the
+    // free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
@@ -411,6 +421,7 @@ describe('the footer', () => {
       '/swipedon-alternative',
       '/greetly-alternative',
       '/ilobby-alternative',
+      '/visitor-management-software-cost',
       '/visitor-sign-in-sheet',
       '/visitor-policy-template',
       '/visitor-health-questionnaire',
