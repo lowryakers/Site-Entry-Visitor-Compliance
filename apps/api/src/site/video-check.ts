@@ -1,4 +1,4 @@
-// A temporary diagnostic page for the iPhone video problem: six players with
+// A temporary diagnostic page for the iPhone video problem: nine players with
 // different markup, each with a live log of its media events
 // (/site/video-check-v1.js). Served twice: /video-check under the site's
 // normal headers, CSP included, and /video-check-nocsp with no CSP header, to
@@ -7,6 +7,8 @@
 
 const TALL = '/media/how-it-works-tall-v6.mp4';
 const WIDE = '/media/how-it-works-v6.mp4';
+const EN7 = '/media/how-it-works-captions-en-v7.vtt';
+const ES7 = '/media/how-it-works-captions-es-v7.vtt';
 const TRACKS = [
   '<track kind="captions" srclang="en" label="English" src="/media/how-it-works-captions-en-v6.vtt">',
   '<track kind="captions" srclang="es" label="Español" src="/media/how-it-works-captions-es-v6.vtt">',
@@ -33,6 +35,19 @@ const CARDS: readonly { title: string; video: string }[] = [
     video: `<video class="how-video" controls playsinline preload="metadata" poster="${CLEAR}" aria-labelledby="how-h" data-src-wide="${WIDE}" data-src-tall="${TALL}" data-set-src>\n      ${TRACKS}\n    </video>`,
   },
   { title: 'Bare, wide file', video: `<video src="${WIDE}" controls playsinline></video>` },
+  {
+    title: 'Bare + only the English track in the HTML (v7 file)',
+    video: `<video src="${TALL}" controls playsinline>\n      <track kind="captions" srclang="en" label="English" src="${EN7}">\n    </video>`,
+  },
+  {
+    title: 'Bare + both tracks in the HTML (v7 files, served like the videos)',
+    video: `<video src="${TALL}" controls playsinline>\n      <track kind="captions" srclang="en" label="English" src="${EN7}">\n      <track kind="captions" srclang="es" label="Español" src="${ES7}">\n    </video>`,
+  },
+  {
+    title:
+      'Bare, tracks added by script after loadedmetadata (v7 files, as the home page now does)',
+    video: `<video src="${TALL}" controls playsinline data-add-tracks data-track-en="${EN7}" data-track-es="${ES7}"></video>`,
+  },
 ];
 
 export function videoCheckPage(withCsp: boolean): string {

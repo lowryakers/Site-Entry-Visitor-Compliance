@@ -11,6 +11,10 @@
 // - one byte range per request (206 with Content-Range), 416 when unsatisfiable,
 //   Accept-Ranges always; anything else is the whole file (200);
 // - the year-long immutable cache, since only versioned names come here.
+//
+// The caption tracks (.vtt) come here too from version 7 (decision 0062): the
+// same validator and range handling, text/vtt, and never compressed (nothing
+// here compresses, and a compressed body would break byte ranges).
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -18,6 +22,10 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 /** Versioned video files only: "media/<name>-v<n>.mp4". */
 export const VERSIONED_MP4 = /^media\/[^/]+-v\d+\.mp4$/;
+/** Versioned caption tracks served the same way: "media/<name>-v<n>.vtt", from v7. */
+export const VERSIONED_VTT = /^media\/[^/]+-v(?:[7-9]|[1-9]\d+)\.vtt$/;
+
+const TYPES: Record<string, string> = { mp4: 'video/mp4', vtt: 'text/vtt; charset=utf-8' };
 
 const tags = new Map<string, { etag: string; size: number; mtimeMs: number }>();
 
@@ -71,8 +79,9 @@ export async function sendMediaFile(
   full: string,
 ): Promise<FastifyReply> {
   const { etag, size } = await strongTag(full);
+  const type = TYPES[full.slice(full.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
   void reply
-    .header('content-type', 'video/mp4')
+    .header('content-type', type)
     .header('accept-ranges', 'bytes')
     .header('etag', etag)
     .header('cache-control', 'public, max-age=31536000, immutable');

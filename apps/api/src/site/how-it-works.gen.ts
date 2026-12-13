@@ -6,8 +6,8 @@ export const HOW_IT_WORKS = {
   "full": {
     "mp4": "how-it-works-v6.mp4",
     "mp4Tall": "how-it-works-tall-v6.mp4",
-    "en": "how-it-works-captions-en-v6.vtt",
-    "es": "how-it-works-captions-es-v6.vtt",
+    "en": "how-it-works-captions-en-v7.vtt",
+    "es": "how-it-works-captions-es-v7.vtt",
     "seconds": 75,
     "transcript": [
       "Getting set up takes a few minutes. Add your logo and pick your brand color.",
@@ -26,8 +26,8 @@ export const HOW_IT_WORKS = {
   "core": {
     "mp4": "how-it-works-core-v6.mp4",
     "mp4Tall": "how-it-works-core-tall-v6.mp4",
-    "en": "how-it-works-core-captions-en-v6.vtt",
-    "es": "how-it-works-core-captions-es-v6.vtt",
+    "en": "how-it-works-core-captions-en-v7.vtt",
+    "es": "how-it-works-core-captions-es-v7.vtt",
     "seconds": 60,
     "transcript": [
       "Getting set up takes a few minutes. Add your logo and pick your brand color.",
