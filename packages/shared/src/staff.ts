@@ -239,3 +239,45 @@ export const ProcedureInfo = z.object({
   agreementsWithSpanish: z.int(),
 });
 export type ProcedureInfo = z.infer<typeof ProcedureInfo>;
+
+// ── Records from a site's previous system (decision 0060) ───────────────────
+
+/** The largest previous-system file a site can upload: 25 MB. */
+export const PREVIOUS_RECORD_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Uploading a previous-system file: the file is the raw request body
+ * (application/octet-stream); its name and the dates it covers come here.
+ * The dates are optional, both or neither.
+ */
+export const PreviousRecordUpload = z
+  .strictObject({
+    filename: z.string().trim().min(1).max(255),
+    coveredFrom: z.iso.date().optional(),
+    coveredTo: z.iso.date().optional(),
+  })
+  .refine((q) => (q.coveredFrom === undefined) === (q.coveredTo === undefined), {
+    error: 'Give both dates or neither',
+    path: ['coveredTo'],
+  })
+  .refine((q) => !q.coveredFrom || !q.coveredTo || q.coveredFrom <= q.coveredTo, {
+    error: '`coveredFrom` must not be after `coveredTo`',
+    path: ['coveredTo'],
+  });
+export type PreviousRecordUpload = z.input<typeof PreviousRecordUpload>;
+
+export const PreviousRecord = z.object({
+  id: z.uuid(),
+  filename: z.string(),
+  contentType: z.enum(['text/csv', 'application/pdf']),
+  sizeBytes: z.number().int(),
+  sha256: z.string(),
+  uploadedBy: z.string(),
+  uploadedAt: instant,
+  coveredFrom: z.iso.date().nullable(),
+  coveredTo: z.iso.date().nullable(),
+});
+export type PreviousRecord = z.infer<typeof PreviousRecord>;
+
+export const PreviousRecords = z.array(PreviousRecord);
+export type PreviousRecords = z.infer<typeof PreviousRecords>;

@@ -6,7 +6,7 @@
 --   WITH gone AS (DELETE ... RETURNING storage_key) INSERT INTO storage.deletions
 -- so the object goes on the list in the same statement as its row; and the
 -- uploads still on their way to a visit or booking being removed
--- (pending_uploads, 0026) go first, since they refer to it. An attached
+-- (pending_uploads, 0027) go first, since they refer to it. An attached
 -- upload's object belongs to its document or file, so only that row lists it.
 --
 -- Forward only. To undo it, a later migration would restore those three bodies.

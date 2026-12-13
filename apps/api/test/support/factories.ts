@@ -58,6 +58,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   booking_settings: 'org_id',
   bookings: 'org_id',
   booking_files: 'org_id',
+  previous_records: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -259,6 +260,22 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         sha256: hex64(),
       })
       .execute(),
+  previous_records: async (tx, orgId) => {
+    const data = Buffer.from('name,signed in\nAna Ruiz,2026-01-05\n');
+    return tx
+      .insertInto('previous_records')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        original_filename: 'old-log.csv',
+        content_type: 'text/csv',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
   // The org row already exists for the scoped org; a second one is inserted only
   // in the cross-tenant case, where it must be refused.
   organizations: (tx, orgId) =>

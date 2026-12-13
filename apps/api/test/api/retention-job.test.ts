@@ -72,6 +72,11 @@ describe('retention job', () => {
     expect(String(failed?.data.err)).toContain('purge broke on purpose');
     // The site deletions ran all the same.
     const applied = entries.find((e) => e.msg === 'retention applied');
-    expect(applied?.data).toEqual({ visitsPurged: null, sitesDeleted: 0 });
+    // The site deletions, and the previous-system files' purge (decision 0060), ran all the same.
+    expect(applied?.data).toEqual({
+      visitsPurged: null,
+      previousRecordsPurged: 0,
+      sitesDeleted: 0,
+    });
   });
 });

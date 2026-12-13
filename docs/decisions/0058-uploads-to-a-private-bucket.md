@@ -21,7 +21,7 @@ bucket unless the site's own rule needs the document before entry.
   Keys are `<org_id>/<random uuid v4>`: never a name, an email or a file name.
   The row keeps the key, the size and the SHA-256; a row holds its bytes or a
   key, never both and never neither (`num_nonnulls(data, storage_key) = 1`,
-  migration 0026).
+  migration 0027).
 - **The browser sends the file, the API never receives it.** The page asks for
   an upload (`POST /api/entry/:entryToken/uploads`, and the same for a late
   document and a booking's bill of lading) with the kind, type, size and the
@@ -112,7 +112,7 @@ LOCKED`, 20 at a time) checks it as above and records it. Thirty minutes after
   `app.move_to_storage` with a transaction-local switch only `app_resolver`
   can use. Any other UPDATE is still refused, by every role.
 - **Deletion follows the rows.** The purge functions (`purge_expired_records`,
-  `delete_organization`, `wipe_demo_data`) are redefined in migration 0027 from
+  `delete_organization`, `wipe_demo_data`) are redefined in migration 0028 from
   their latest bodies, adding only: each delete of a document or bill of lading
   is `WITH gone AS (DELETE ... RETURNING storage_key) INSERT INTO
 storage.deletions`, so the object is listed in the same statement; and uploads

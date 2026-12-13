@@ -44,6 +44,7 @@ import type {
   EntryUploadRequest,
   LateUploadRequest,
   UploadTicket,
+  PreviousRecord,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -212,6 +213,21 @@ export const api = {
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
+  // Records from the site's previous system (decision 0060).
+  previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
+  uploadPreviousRecord: (file: File, dates: { from: string; to: string } | null) =>
+    send<PreviousRecord>(
+      'POST',
+      `/api/staff/previous-records?${new URLSearchParams({
+        filename: file.name,
+        ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
+      }).toString()}`,
+      // Sent as plain bytes: the server decides what the file is from its content.
+      { file: new Blob([file], { type: 'application/octet-stream' }) },
+    ),
+  deletePreviousRecord: (id: string) =>
+    call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
+  previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),
   agreementSettings: (id: string, input: AgreementSettings) =>
