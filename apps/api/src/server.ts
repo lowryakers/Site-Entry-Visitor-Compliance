@@ -32,6 +32,7 @@ import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
+import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
@@ -190,6 +191,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ),
   );
   await app.register(staffRoutes(deps.db, publicUrl));
+  await app.register(previewRoutes(deps.db));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));

@@ -545,4 +545,15 @@ export const staffEs: StaffMessages = {
   'schedulePoster.title': 'Programe una entrega o visita',
   'schedulePoster.scan': 'Escanee para reservar una hora',
   'schedulePoster.print': 'Imprimir',
+  // Vista previa del registro de visitantes para el personal (decisión 0057).
+  'preview.link': 'Ver lo que ven los visitantes',
+  'preview.intro': 'Recorra su registro como lo hará un visitante. No se guarda nada.',
+  'preview.banner': 'Vista previa: no se guarda nada',
+  'preview.exit': 'Cerrar vista previa',
+  'preview.document':
+    'Aquí los visitantes agregan este archivo. La vista previa no acepta archivos, así que continúa sin él.',
+  'preview.passMark': 'Vista previa',
+  'preview.passEnd':
+    'Este es el pase que reciben sus visitantes. No se guardó nada: ni visita, ni firma, ni correo.',
+  'preview.again': 'Empezar la vista previa de nuevo',
 };

@@ -16,6 +16,8 @@ import {
   type EntryConfig,
   type Language,
   type LocalizedText,
+  type PreviewSignInData,
+  type PreviewSignInResponse,
   type ReturningRequest,
   type ReturningResponse,
   shownQuestions,
@@ -129,10 +131,14 @@ async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<Ent
   };
 }
 
+/**
+ * @param logoBase where the phone fetches the logo: the QR link's own logo
+ * route, or the staff one for a preview (decision 0057).
+ */
 export async function loadEntryConfig(
   tx: TenantTx,
   entry: EntryContext,
-  entryToken: string,
+  logoBase: string,
   schedulingEnabled = false,
 ): Promise<EntryConfig> {
   const site = await tx
@@ -175,7 +181,7 @@ export async function loadEntryConfig(
     site: {
       organizationName: site.organizationName,
       locationName: site.locationName,
-      logoUrl: version ? logoPath(`/api/entry/${entryToken}/logo`, version) : null,
+      logoUrl: version ? logoPath(logoBase, version) : null,
       brandColor,
       welcome,
       kiosk: site.kind === 'kiosk',
@@ -299,6 +305,76 @@ function checkAnswers(
   return { records, blockedBy };
 }
 
+/** An active visitor type of this site, or the sign-in is refused. */
+async function offeredType(tx: TenantTx, visitorTypeId: string) {
+  const type = await tx
+    .selectFrom('visitor_types')
+    .where('id', '=', visitorTypeId)
+    .where('active', '=', true)
+    .select(['id', 'name', 'questions', 'documents'])
+    .executeTakeFirst();
+  if (!type) throw badRequest('That visitor type is not available here');
+  return type;
+}
+
+/** What a visitor stopped by a screening answer is told: the site's own words, if it has them. */
+function stopMessage(blockedBy: Question): LocalizedText {
+  return blockedBy.type === 'yes_no' && blockedBy.blockedMessage
+    ? blockedBy.blockedMessage
+    : {
+        en: 'Please contact site staff before entering.',
+        es: 'Comuníquese con el personal del sitio antes de entrar.',
+      };
+}
+
+interface SignatureToRecord {
+  revision: CurrentRevision;
+  language: Language;
+  signedName: string;
+  drawing?: string;
+}
+
+/**
+ * Every signature must be for a current revision of an agreement this type
+ * requires, against the exact words the phone showed. Reads only.
+ */
+async function checkSignatures(
+  tx: TenantTx,
+  typeId: string,
+  request: Pick<SignInData, 'signatures' | 'language'>,
+) {
+  const revisions = await currentRevisions(tx, [typeId]);
+  const byRevision = new Map(revisions.map((r) => [r.revisionId, r]));
+  const toRecord: SignatureToRecord[] = [];
+  for (const sig of request.signatures) {
+    const revision = byRevision.get(sig.revisionId);
+    if (!revision) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
+    const language = displayLanguage(revision, request.language);
+    if ((await contentHash(tx, revision.revisionId, language)) !== sig.contentHash) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
+    toRecord.push({
+      revision,
+      language,
+      signedName: sig.signedName,
+      ...(sig.drawing ? { drawing: sig.drawing } : {}),
+    });
+  }
+  const signedIds = new Set(toRecord.map((s) => s.revision.revisionId));
+  if (signedIds.size !== toRecord.length) throw badRequest('Each agreement is signed once');
+  return { revisions, toRecord, signedIds };
+}
+
 async function findOrCreatePerson(
   tx: TenantTx,
   orgId: string,
@@ -385,13 +461,7 @@ export async function signIn(
   limits: SignInLimits = { documentsMaxPerDay: null },
   now = new Date(),
 ): Promise<SignInResponse> {
-  const type = await tx
-    .selectFrom('visitor_types')
-    .where('id', '=', request.visitorTypeId)
-    .where('active', '=', true)
-    .select(['id', 'name', 'questions', 'documents'])
-    .executeTakeFirst();
-  if (!type) throw badRequest('That visitor type is not available here');
+  const type = await offeredType(tx, request.visitorTypeId);
   const documentsRequired = type.documents as DocumentKind[];
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
   const alertHost = (arrival: Arrival) =>
@@ -430,53 +500,11 @@ export async function signIn(
         }),
       })
       .execute();
-    const message =
-      blockedBy.type === 'yes_no' && blockedBy.blockedMessage
-        ? blockedBy.blockedMessage
-        : {
-            en: 'Please contact site staff before entering.',
-            es: 'Comuníquese con el personal del sitio antes de entrar.',
-          };
     await alertHost({ outcome: 'stopped' });
-    return { outcome: 'blocked', message };
+    return { outcome: 'blocked', message: stopMessage(blockedBy) };
   }
 
-  // Every signature must be for a current revision of an agreement this type
-  // requires, against the exact words the phone showed.
-  const revisions = await currentRevisions(tx, [type.id]);
-  const byRevision = new Map(revisions.map((r) => [r.revisionId, r]));
-  const toRecord: {
-    revision: CurrentRevision;
-    language: Language;
-    signedName: string;
-    drawing?: string;
-  }[] = [];
-  for (const sig of request.signatures) {
-    const revision = byRevision.get(sig.revisionId);
-    if (!revision) {
-      throw new HttpError(
-        409,
-        'agreement_changed',
-        'An agreement was updated. Please review it again.',
-      );
-    }
-    const language = displayLanguage(revision, request.language);
-    if ((await contentHash(tx, revision.revisionId, language)) !== sig.contentHash) {
-      throw new HttpError(
-        409,
-        'agreement_changed',
-        'An agreement was updated. Please review it again.',
-      );
-    }
-    toRecord.push({
-      revision,
-      language,
-      signedName: sig.signedName,
-      ...(sig.drawing ? { drawing: sig.drawing } : {}),
-    });
-  }
-  const signedIds = new Set(toRecord.map((s) => s.revision.revisionId));
-  if (signedIds.size !== toRecord.length) throw badRequest('Each agreement is signed once');
+  const { revisions, toRecord, signedIds } = await checkSignatures(tx, type.id, request);
   // A returning visitor's earlier signatures, on this phone only (decision
   // 0035). Worked out here from the token; a phone never says what is covered.
   // The demo never vouches (decision 0049): no reuse forms at a made-up site.
@@ -673,6 +701,55 @@ export async function signIn(
     covered: coveredList(covers),
     ...(returning?.issued ? { returningToken: returning.issued } : {}),
     booking,
+  };
+}
+
+// ── A staff preview (decision 0057) ─────────────────────────────────────────
+
+/**
+ * Signing in, as a preview for the site's own owner or admin: the same checks
+ * as signIn, in the same order and by the same code, and then the pass the
+ * visitor would get, marked a preview by the screen. Nothing is written: no
+ * person, visit, signature, document, host email or audit entry. The route
+ * also runs it in a read-only transaction, so a write here fails rather than
+ * lands. Documents are not taken at all (the request has no field for them),
+ * so the site's documents rule is not applied.
+ */
+export async function previewSignIn(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: PreviewSignInData,
+  now = new Date(),
+): Promise<PreviewSignInResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  if (blockedBy) return { outcome: 'blocked', message: stopMessage(blockedBy) };
+  // No returning phone in a preview: every required agreement is signed here.
+  const { revisions, signedIds } = await checkSignatures(tx, type.id, request);
+  const missing = revisions.find((r) => r.requireSignature && !signedIds.has(r.revisionId));
+  if (missing) throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
+  const site = await tx
+    .selectFrom('locations as l')
+    .innerJoin('organizations as o', 'o.id', 'l.org_id')
+    .where('l.id', '=', entry.locationId)
+    .select(['o.name as organizationName', 'l.name as locationName'])
+    .executeTakeFirstOrThrow();
+  return {
+    outcome: 'preview',
+    pass: {
+      visitorName: `${request.person.firstName} ${request.person.lastName}`,
+      company: request.person.company ?? null,
+      visitorTypeName: type.name as LocalizedText,
+      organizationName: site.organizationName,
+      locationName: site.locationName,
+      hostName: host?.name ?? request.hostName ?? null,
+      signedInAt: now.toISOString(),
+      signedOutAt: null,
+      // The same small link the real pass shows (decision 0055), so the
+      // preview is what a visitor would see.
+      entrisaLink: await entrisaLinkAt(tx, entry),
+    },
   };
 }
 

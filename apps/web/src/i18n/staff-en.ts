@@ -536,6 +536,17 @@ export const staffEn = {
   'schedulePoster.title': 'Schedule a delivery or visit',
   'schedulePoster.scan': 'Scan to book a time',
   'schedulePoster.print': 'Print',
+  // A staff preview of the visitor sign-in (decision 0057).
+  'preview.link': 'Preview what visitors see',
+  'preview.intro': 'Walk through your sign-in the way a visitor will. Nothing is saved.',
+  'preview.banner': 'Preview: nothing is saved',
+  'preview.exit': 'Close preview',
+  'preview.document':
+    'Visitors add this file here. A preview takes no files, so it goes on without one.',
+  'preview.passMark': 'Preview',
+  'preview.passEnd':
+    'This is the pass your visitors get. Nothing was saved: no visit, no signature, no email.',
+  'preview.again': 'Start the preview again',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

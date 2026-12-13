@@ -56,7 +56,12 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          loadEntryConfig(tx, entry, request.params.entryToken, options.schedulingEnabled === true),
+          loadEntryConfig(
+            tx,
+            entry,
+            `/api/entry/${request.params.entryToken}/logo`,
+            options.schedulingEnabled === true,
+          ),
         );
       },
     );
