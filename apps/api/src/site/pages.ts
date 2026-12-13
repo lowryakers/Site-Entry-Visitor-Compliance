@@ -49,7 +49,16 @@ export interface PageMeta {
    * page's one JSON-LD block, after the Organization (every page) and, on every
    * page but the front page, the WebPage and its BreadcrumbList. */
   jsonLd?: readonly JsonLdNode[];
+  /** The page's language. English unless said (decision 0063: the cost guide is
+   * the first page served in Spanish too). */
+  lang?: Lang;
+  /** The same page in each language, by path: reciprocal hreflang links, with
+   * x-default the English one. */
+  alternates?: Readonly<Record<Lang, string>>;
 }
+
+/** The languages a public page can be served in. */
+export type Lang = 'en' | 'es';
 
 /** The company, as every page's structured data names it (decision 0054). */
 export const ORGANIZATION_ID = `${WEBSITE}/#organization`;
@@ -105,11 +114,22 @@ export const SITE_TEXT = {
   compare: { en: 'Compare', es: 'Comparar' }, // es: needs a native read
   tools: { en: 'Free tools', es: 'Herramientas gratuitas' }, // es: needs a native read
   guidesRow: { en: 'Guides and free tools', es: 'Guías y herramientas gratuitas' }, // es: needs a native read
+  // The header's words, served in Spanish on a Spanish page (decision 0063).
+  pricing: { en: 'Pricing', es: 'Precios' }, // es: needs a native read
+  signIn: { en: 'Sign in', es: 'Iniciar sesión' }, // es: needs a native read
+  startTrial: { en: 'Start free trial', es: 'Comenzar prueba gratis' }, // es: needs a native read
+  main: { en: 'Main', es: 'Principal' }, // es: needs a native read
+  menu: { en: 'Menu', es: 'Menú' }, // es: needs a native read
 } as const satisfies Record<string, { en: string; es: string }>;
 
 /** A page's whole graph: the Organization everywhere; the WebPage and "Home >
  * page" breadcrumb on every page but the front page; then the page's own. */
-function structuredData(path: string, title: string, own: readonly JsonLdNode[]) {
+function structuredData(
+  path: string,
+  title: string,
+  own: readonly JsonLdNode[],
+  lang: Lang = 'en',
+) {
   const url = `${WEBSITE}${path}`;
   const inner: JsonLdNode[] =
     path === '/'
@@ -120,7 +140,7 @@ function structuredData(path: string, title: string, own: readonly JsonLdNode[])
             '@id': `${url}#webpage`,
             url,
             name: title,
-            inLanguage: 'en',
+            inLanguage: lang,
             isPartOf: { '@type': 'WebSite', url: `${WEBSITE}/`, name: COMPANY.product },
             publisher: { '@id': ORGANIZATION_ID },
             breadcrumb: { '@id': `${url}#breadcrumb` },
@@ -129,7 +149,12 @@ function structuredData(path: string, title: string, own: readonly JsonLdNode[])
             '@type': 'BreadcrumbList',
             '@id': `${url}#breadcrumb`,
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: SITE_TEXT.home.en, item: `${WEBSITE}/` },
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: SITE_TEXT.home[lang],
+                item: `${WEBSITE}/`,
+              },
               {
                 '@type': 'ListItem',
                 position: 2,
@@ -360,6 +385,8 @@ export function layout(
     jsonLd = [],
     demo = false,
     signupFrom,
+    lang = 'en',
+    alternates,
   }: {
     menuScript?: boolean;
     /** The page's slug, so the header's Start free trial says where it came
@@ -385,15 +412,34 @@ export function layout(
     ['og:image:width', '1200'],
     ['og:image:height', '630'],
     ['og:image:alt', `${COMPANY.product}: visitor sign-in for plants and warehouses`],
-    ['og:locale', 'en_US'],
+    ['og:locale', lang === 'es' ? 'es_US' : 'en_US'],
+    ...(alternates ? [['og:locale:alternate', lang === 'es' ? 'en_US' : 'es_US']] : []),
   ]
     .map(
       ([property, content]) =>
         `<meta property="${property ?? ''}" content="${escapeHtml(content ?? '')}">`,
     )
     .join('\n');
+  const hreflang = alternates
+    ? `${(
+        [
+          ['en', alternates.en],
+          ['es', alternates.es],
+          ['x-default', alternates.en],
+        ] as const
+      )
+        .map(
+          ([code, href]) =>
+            `<link rel="alternate" hreflang="${code}" href="${escapeHtml(`${WEBSITE}${href}`)}">`,
+        )
+        .join('\n')}\n`
+    : '';
+  const w = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu') => SITE_TEXT[key][lang];
+  // The footer is English (its links name English pages): on a Spanish page it
+  // says so, for screen readers (WCAG 3.1.2).
+  const footLang = lang === 'en' ? '' : ' lang="en"';
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -405,9 +451,9 @@ export function layout(
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
-${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
+${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
-${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd))}
+${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
@@ -415,35 +461,35 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd))}
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
     <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
-    <nav class="top" aria-label="Main">
-      <a class="pricing" href="/#pricing">Pricing</a>
+    <nav class="top" aria-label="${w('main')}">
+      <a class="pricing" href="/#pricing">${w('pricing')}</a>
       ${
         demo
           ? `<a class="demo" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
       `
           : ''
-      }<a href="${app}/login">Sign in</a>
-      <a class="cta cta-d" href="${signup}">Start free trial</a>
+      }<a href="${app}/login">${w('signIn')}</a>
+      <a class="cta cta-d" href="${signup}">${w('startTrial')}</a>
     </nav>
     ${
       demo
         ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
     `
         : ''
-    }<a class="cta cta-m" href="${signup}">Start free trial</a>
+    }<a class="cta cta-m" href="${signup}">${w('startTrial')}</a>
     <details class="menu">
-      <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <summary class="menu-btn" aria-label="${w('menu')}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
-        <nav aria-label="Menu">
-          <a class="menu-row" href="/#pricing">Pricing</a>
-          <a class="menu-row" href="${app}/login">Sign in</a>
+        <nav aria-label="${w('menu')}">
+          <a class="menu-row" href="/#pricing">${w('pricing')}</a>
+          <a class="menu-row" href="${app}/login">${w('signIn')}</a>
         </nav>
       </div>
     </details>
   </div>
 </header>
 ${body}
-<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
+<div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
 ${footerNav(demo)}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
