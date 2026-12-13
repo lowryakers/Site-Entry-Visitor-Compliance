@@ -7,6 +7,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { comparePages } from '../site/compare.ts';
+import { costGuidePages } from '../site/cost-guide.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
 import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
 import { publicPagesFor } from '../site/registry.ts';
@@ -85,9 +86,9 @@ export const siteRoutes =
       );
     }
 
-    // The comparison pages (decision 0052), limited like /try: they are read
-    // by crawlers more than by people.
-    for (const [path, body] of comparePages(appUrl, demo)) {
+    // The comparison pages (decision 0052) and the cost guide (0063), limited
+    // like /try: they are read by crawlers more than by people.
+    for (const [path, body] of [...comparePages(appUrl, demo), ...costGuidePages(appUrl, demo)]) {
       const page = html(body);
       app.get(
         path,

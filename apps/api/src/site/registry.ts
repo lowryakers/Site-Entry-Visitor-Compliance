@@ -9,6 +9,12 @@
 import { LEGAL_DOCUMENTS, type LegalDocument } from '@app/shared/legal';
 import { COMPETITORS } from './competitors.ts';
 
+/** The cost guide's address in each language (decision 0063). */
+export const COST_GUIDE_PATHS = {
+  en: '/visitor-management-software-cost',
+  es: '/es/visitor-management-software-cost',
+} as const satisfies Record<'en' | 'es', string>;
+
 /** Where a page sits on the site: the footer groups it under these. */
 export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
 
@@ -146,6 +152,22 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: `Entrisa beside ${c.product}: dated, sourced prices for one site`,
   })),
+  // The cost guide (decision 0063), in English and Spanish. The footer links
+  // the English one; the two link each other.
+  {
+    path: COST_GUIDE_PATHS.en,
+    title: 'Visitor management software cost',
+    group: 'compare',
+    footer: true,
+    summary: 'what visitor sign-in software costs for one site for a year: dated, sourced prices',
+  },
+  {
+    path: COST_GUIDE_PATHS.es,
+    title: 'Costo del software de gestión de visitantes',
+    group: 'compare',
+    footer: false,
+    summary: 'the cost guide in Spanish',
+  },
 ];
 
 /** Pages that exist only while a server switch is on: in the sitemap only

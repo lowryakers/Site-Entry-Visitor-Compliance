@@ -272,7 +272,7 @@ describe('the demo site', () => {
     const HEADER = /<header class="top[^"]*">[\s\S]*?<\/header>/;
     const HERO = /<section class="hero"[\s\S]*?<\/section>/;
     const HOW_CTA = /<div class="actions how-cta">[\s\S]*?<\/div>/;
-    const FOOTER = /<div class="foot">[\s\S]*?<\/footer><\/div>/;
+    const FOOTER = /<div class="foot"[^>]*>[\s\S]*?<\/footer><\/div>/;
     const pages = [...SITEMAP_PATHS, '/no-such-page'];
 
     const off = await buildServer({ db, logLevel: 'silent' });
