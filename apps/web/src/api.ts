@@ -124,6 +124,13 @@ export const api = {
   // Files straight to the private file store (decision 0058).
   entryUpload: (token: string, request: EntryUploadRequest) =>
     call<UploadTicket>('POST', `${entry(token)}/uploads`, request),
+  /** After sign-in: a pending document's retry from the visitor's own pass (decision 0058). */
+  passUploadRetry: (token: string, passToken: string, uploadId: string) =>
+    call<UploadTicket>(
+      'POST',
+      `${entry(token)}/passes/${encodeURIComponent(passToken)}/uploads/retry`,
+      { uploadId },
+    ),
   entryUploadRetry: (token: string, uploadId: string) =>
     call<UploadTicket>('POST', `${entry(token)}/uploads/retry`, { uploadId }),
   returning: (token: string, request: ReturningRequest) =>

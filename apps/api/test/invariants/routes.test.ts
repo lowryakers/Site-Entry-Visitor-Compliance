@@ -95,6 +95,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
+    // A pending document's retry from the visitor's own pass (decision 0058).
+    'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',
     'POST /api/entry/:entryToken/visits',
     // A details link's booking, to pre-fill the check-in at this site today (decision 0047).
     'GET /api/entry/:entryToken/bookings/:bookingToken',

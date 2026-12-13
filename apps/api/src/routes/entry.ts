@@ -32,6 +32,7 @@ import {
   openPending,
   refuse,
   requireDirect,
+  retryAfterSignIn,
   retryUpload,
   ticketFor,
   UPLOAD_USED,
@@ -40,6 +41,7 @@ import { postgresStorage } from '../storage/postgres.ts';
 import type { Storage } from '../storage/index.ts';
 import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
+import { hashToken } from '../domain/tokens.ts';
 import { clientAddress } from '../http/client-address.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { demoCaps } from '../domain/demo-caps.ts';
@@ -283,6 +285,32 @@ export const entryRoutes =
         return withTenant(db, entry.orgId, (tx) =>
           documentOnFile(tx, request.params.documentToken),
         );
+      },
+    );
+
+    // After sign-in, a retry for a document still pending comes from the
+    // visitor's own pass for that visit (decision 0058): a new object key each
+    // time, the old one superseded. 404 for another visit's upload, 409 once the
+    // file is received, 429 past 5 a visit in an hour.
+    app.post(
+      '/api/entry/:entryToken/passes/:passToken/uploads/retry',
+      {
+        config: { access: 'entry', ...limit(10) },
+        schema: { params: PassParams, body: UploadRetryRequest, response: { 200: UploadTicket } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        if (entry.demo) throw badRequest('The demo takes no documents.');
+        const visit = await withTenant(db, entry.orgId, (tx) =>
+          tx
+            .selectFrom('visits')
+            .select('id')
+            .where('pass_token_hash', '=', hashToken(request.params.passToken))
+            .where('location_id', '=', entry.locationId)
+            .executeTakeFirst(),
+        );
+        if (!visit) throw new HttpError(404, 'not_found', 'Not found');
+        return retryAfterSignIn(db, storage, entry.orgId, visit.id, request.body.uploadId);
       },
     );
 

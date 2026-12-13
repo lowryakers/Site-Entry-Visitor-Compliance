@@ -95,11 +95,29 @@ LOCKED`, 20 at a time) checks it as above and records it. Thirty minutes after
   call budget and breaker. The browser's declared value is kept on the pending
   upload only; the document and bill of lading hold the server's. A failed hash
   is a bucket failure: the upload stays pending and the verifier retries it.
-- **Retry only before submission (December 13).** A retry may re-issue a PUT
-  only for an upload in state `issued` that no sign-in, late document or
-  booking has named (`pending_uploads.submitted_at` is null). Naming it sets
-  `submitted_at` in the same statement that locks it; one attached, verified, or
-  waiting to be attached is refused.
+- **Retry (December 13, approved by Lowry).** Before sign-in, a retry gives a
+  new signed PUT for the same slot, only for an upload in state `issued` that
+  nothing has submitted yet (`pending_uploads.submitted_at` is null; naming an
+  upload sets it in the statement that locks it). After sign-in, a document
+  that never arrived can still be sent from the pass page, under these rules:
+  - only that visit's own pass can retry
+    (`POST /api/entry/:entryToken/passes/:passToken/uploads/retry`); another
+    visit's pass, another site's, or anyone else gets 404;
+  - only while the upload is still pending (not confirmed, not verified, not
+    attached); once the file is received a retry answers **409**
+    (`upload_received`, "This file was already received."), and the pass page
+    shows Received with no Retry;
+  - each retry gives the slot a **new** object key (`<org_id>/<new uuid v4>`),
+    under the row's lock, in one statement, and lists the superseded key in
+    `storage.deletions`; a late PUT to it changes nothing (the orphan sweep
+    and the deletion job handle the object);
+  - only the newest key is ever confirmed: the attach transaction locks the
+    upload on the key that was checked (`lockOpenUpload(tx, id, key)`), so a
+    confirm that verified a superseded key records nothing, and two concurrent
+    retries leave exactly one current key;
+  - at most **5 retries a visit in an hour** (`retries_in_window`,
+    `retry_window_started_at`), then 429; the route also keeps its own per-address
+    limit.
 - **The public /security page is unchanged** until the bucket is live and the
   owner approves new wording. The draft is `docs/drafts/security-page-bucket-wording.md`.
   The privacy policy and DPA drafts stay as proposed.

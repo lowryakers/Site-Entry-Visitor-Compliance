@@ -266,6 +266,11 @@ export class DirectUploadEngine implements DirectUpload {
     void this.start(this.current.uploadId !== null);
   }
 
+  /** From sign-in on, a retry asks the visitor's pass for a new address. */
+  useReissue(reissue: UploadSource['reissue']): void {
+    if (this.source) this.source = { ...this.source, reissue };
+  }
+
   /** Stops sending (the visitor cancelled, or chose another file). */
   cancel(): void {
     this.run++;
@@ -293,6 +298,11 @@ export class DirectUploadEngine implements DirectUpload {
             });
     } catch (err) {
       if (run !== this.run) return;
+      // The site already has the file (409): done, nothing to send.
+      if ((err as { code?: string } | null)?.code === 'upload_received') {
+        this.set({ phase: 'saved', progress: 1, error: null, received: true });
+        return;
+      }
       const cap = (err as Partial<CapError> | null)?.code === 'too_many_uploads';
       this.set({
         phase: 'failed',

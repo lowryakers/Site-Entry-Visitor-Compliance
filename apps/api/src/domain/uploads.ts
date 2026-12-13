@@ -15,7 +15,8 @@ import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { newObjectKey } from '../storage/keys.ts';
-export { retireUploadedObject } from '../storage/retire.ts';
+import { retireUploadedObject } from '../storage/retire.ts';
+export { retireUploadedObject };
 import { StorageNotFound, StorageUnavailable, type Storage } from '../storage/index.ts';
 import { detectDocumentType } from './documents.ts';
 
@@ -192,6 +193,73 @@ export async function retryUpload(
   });
 }
 
+/** Retries from a visitor's pass after sign-in: at most this many a visit in an hour. */
+export const PASS_RETRIES_PER_HOUR = 5;
+
+/**
+ * A retry from the visitor's own pass, after sign-in, for a document upload of
+ * that visit still pending (not confirmed, not verified, not attached). Each
+ * retry gives the slot a NEW object key, in one statement under the row's lock,
+ * and lists the superseded key for deletion: a late PUT to it changes nothing,
+ * since only the newest key is ever confirmed (lockOpenUpload checks it).
+ */
+export async function retryAfterSignIn(
+  db: Database,
+  storage: Storage,
+  orgId: string,
+  visitId: string,
+  uploadId: string,
+): Promise<UploadTicket> {
+  requireDirect(storage);
+  const row = await withTenant(db, orgId, async (tx) => {
+    const found = await tx
+      .selectFrom('pending_uploads')
+      .select(['id', 'org_id', 'storage_key', 'content_type', 'size_bytes', 'state', 'visit_id'])
+      .where('id', '=', uploadId)
+      .where('scope', '=', 'entry')
+      .where('visit_id', '=', visitId)
+      .forUpdate()
+      .executeTakeFirst();
+    // Another visit's upload, or none: as if it did not exist.
+    if (!found) throw new HttpError(404, 'not_found', 'Not found');
+    if (found.state === 'attached') throw ALREADY_RECEIVED();
+    if (found.state !== 'issued' && found.state !== 'uploaded') throw RETRY_REFUSED();
+    // At most PASS_RETRIES_PER_HOUR a visit in any hour's window.
+    const { rows } = await sql<{ n: number }>`
+      SELECT coalesce(sum(retries_in_window), 0)::int AS n FROM pending_uploads
+       WHERE visit_id = ${visitId}
+         AND retry_window_started_at > now() - interval '1 hour'`.execute(tx);
+    if ((rows[0]?.n ?? 0) >= PASS_RETRIES_PER_HOUR)
+      throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a while, then try again.');
+    const key = newObjectKey(orgId);
+    await tx
+      .updateTable('pending_uploads')
+      .set({
+        storage_key: key,
+        expires_at: sql<Date>`now() + interval '15 minutes'`,
+        next_check_at: new Date(),
+        retries_in_window: sql<number>`CASE WHEN retry_window_started_at > now() - interval '1 hour'
+          THEN retries_in_window + 1 ELSE 1 END`,
+        retry_window_started_at: sql<Date>`CASE WHEN retry_window_started_at > now() - interval '1 hour'
+          THEN retry_window_started_at ELSE now() END`,
+      })
+      .where('id', '=', found.id)
+      .execute();
+    await retireUploadedObject(tx, found.storage_key);
+    return { ...found, storage_key: key };
+  });
+  return ticketFor(storage, {
+    id: row.id,
+    key: row.storage_key,
+    contentType: row.content_type,
+    size: row.size_bytes,
+  });
+}
+
+/** The site already has this upload's file (decision 0058). */
+export const ALREADY_RECEIVED = () =>
+  new HttpError(409, 'upload_received', 'This file was already received.');
+
 /**
  * Where a verified file now lives: a copy under a new key, which no signed PUT
  * names, so nothing can change it after it was checked; and the SHA-256 the
@@ -333,7 +401,12 @@ export async function refuse(
  * request naming the same upload waits for the first to commit, then finds it
  * attached and is refused with a 400 (never a unique-key 500).
  */
-export async function lockOpenUpload(tx: TenantTx, uploadId: string): Promise<void> {
+export async function lockOpenUpload(
+  tx: TenantTx,
+  uploadId: string,
+  /** The key that was checked: only the slot's newest key is ever recorded. */
+  checkedKey?: string,
+): Promise<void> {
   // An UPDATE takes the row lock, and marks it submitted: from here a retry
   // can no longer issue a new PUT for it (it stays marked if this commits).
   const row = await tx
@@ -341,6 +414,7 @@ export async function lockOpenUpload(tx: TenantTx, uploadId: string): Promise<vo
     .set({ submitted_at: sql<Date>`coalesce(submitted_at, now())` })
     .where('id', '=', uploadId)
     .where('state', 'in', ['issued', 'uploaded'])
+    .$if(checkedKey !== undefined, (q) => q.where('storage_key', '=', checkedKey ?? ''))
     .returning('id')
     .executeTakeFirst();
   if (!row) throw UPLOAD_USED();

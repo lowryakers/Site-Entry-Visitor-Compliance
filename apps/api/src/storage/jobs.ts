@@ -48,7 +48,15 @@ async function attach(db: Database, row: PendingRow, copy: StoredCopy): Promise<
   });
 
   async function record(tx: TenantTx): Promise<boolean> {
-    await lockOpenUpload(tx, row.id);
+    // A retry from the pass may have moved the slot to a newer key since this
+    // one was checked: then nothing is recorded, and the next run checks that.
+    const current = await tx
+      .selectFrom('pending_uploads')
+      .select('storage_key')
+      .where('id', '=', row.id)
+      .executeTakeFirst();
+    if (current?.storage_key !== row.storage_key) return false;
+    await lockOpenUpload(tx, row.id, row.storage_key);
     if (row.scope === 'booking' && row.booking_id) {
       const bookingFileId = await insertBillOfLading(
         tx,

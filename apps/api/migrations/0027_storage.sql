@@ -98,6 +98,10 @@ CREATE TABLE pending_uploads (
   -- When a sign-in, a late document or a booking first named it. From then a
   -- retry may not issue a new signed PUT for it.
   submitted_at timestamptz,
+  -- Retries from the visitor's pass after sign-in, at most 5 a visit in an
+  -- hour: the count in the current hour's window and when that window began.
+  retries_in_window int NOT NULL DEFAULT 0 CHECK (retries_in_window >= 0),
+  retry_window_started_at timestamptz,
   -- What it became, once attached. Ids only: no foreign key (see above).
   document_id uuid,
   booking_file_id uuid,

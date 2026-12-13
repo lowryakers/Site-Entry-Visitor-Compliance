@@ -13,6 +13,8 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
+import { withTenant } from '../../src/db/tenant.ts';
+import { lockOpenUpload } from '../../src/domain/uploads.ts';
 import { processDeletions, verifyPendingUploads } from '../../src/storage/jobs.ts';
 import { s3Storage } from '../../src/storage/s3.ts';
 import type { Storage } from '../../src/storage/types.ts';
@@ -305,5 +307,156 @@ describe('4. a copy that fails', () => {
       mock.failCopies(0);
     }
     expect(await documentOf(ticket.uploadId)).toBeUndefined();
+  });
+});
+
+describe('5. retry from the pass after sign-in (Lowry, December 13)', () => {
+  /** A visitor signs in naming an upload that never arrived: it waits, linked to the visit. */
+  async function waitingVisit(site: SignedUp, file = pdfOf(5200)) {
+    const { ticket } = await entryTicket(site, file);
+    if (!ticket) throw new Error('no ticket');
+    const res = await contractorSignsIn(site, [{ kind: 'insurance', uploadId: ticket.uploadId }]);
+    const body = SignInResponse.parse(res.json());
+    if (body.outcome !== 'signed_in') throw new Error('not signed in');
+    expect(body.uploads[0]?.status).toBe('waiting');
+    return { ticket, passToken: body.passToken, file };
+  }
+  const passRetry = (site: SignedUp, passToken: string, uploadId: string) =>
+    ticketFrom(app, `/api/entry/${site.entryToken}/passes/${passToken}/uploads/retry`, {
+      uploadId,
+    });
+  const slotKey = async (uploadId: string) =>
+    (
+      await admin.query<{ storage_key: string }>(
+        'SELECT storage_key FROM pending_uploads WHERE id = $1',
+        [uploadId],
+      )
+    ).rows[0]?.storage_key;
+  const verifyNow = async (uploadId: string) => {
+    await admin.query('UPDATE pending_uploads SET next_check_at = now() WHERE id = $1', [uploadId]);
+    return verifyPendingUploads(db, s3Storage(settingsFor(mock), quiet), jobLog);
+  };
+
+  it('a retry while pending succeeds, with a new key; the old one is superseded and listed for deletion', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken } = await waitingVisit(site);
+    const again = await passRetry(site, passToken, ticket.uploadId);
+    expect(again.res.statusCode).toBe(200);
+    expect(again.ticket?.uploadId).toBe(ticket.uploadId);
+    const fresh = keyOf(again.ticket?.url ?? '');
+    expect(fresh).not.toBe(keyOf(ticket.url));
+    expect(fresh.split('/')[0]).toBe(keyOf(ticket.url).split('/')[0]);
+    expect(await slotKey(ticket.uploadId)).toBe(fresh);
+    const queued = await admin.query('SELECT 1 FROM storage.deletions WHERE storage_key = $1', [
+      keyOf(ticket.url),
+    ]);
+    expect(queued.rowCount).toBe(1);
+  });
+
+  it('a PUT to the superseded key does not change what staff download', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken, file } = await waitingVisit(site);
+    const again = await passRetry(site, passToken, ticket.uploadId);
+    if (!again.ticket) throw new Error('no retry ticket');
+    // The real file to the new key; other bytes to the old one, still signed.
+    expect((await putTo(again.ticket, file)).status).toBe(200);
+    expect((await putTo(ticket, swapFor(file))).status).toBe(200);
+    expect((await verifyNow(ticket.uploadId)).attached).toBeGreaterThanOrEqual(1);
+    const [visit] = await onSite(site);
+    const documentId = visit?.documents[0]?.documentId ?? '';
+    expect((await staffDownload(site, documentId)).equals(file)).toBe(true);
+  });
+
+  it('two retries at once: only the newest key is ever confirmed', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken, file } = await waitingVisit(site);
+    const [a, b] = await Promise.all([
+      passRetry(site, passToken, ticket.uploadId),
+      passRetry(site, passToken, ticket.uploadId),
+    ]);
+    if (!a.ticket || !b.ticket) throw new Error('no tickets');
+    const newest = await slotKey(ticket.uploadId);
+    const [winner, loser] =
+      keyOf(a.ticket.url) === newest ? [a.ticket, b.ticket] : [b.ticket, a.ticket];
+    expect(keyOf(winner.url)).toBe(newest);
+    await putTo(winner, file);
+    await putTo(loser, swapFor(file));
+    await verifyNow(ticket.uploadId);
+    const doc = await documentOf(ticket.uploadId);
+    expect(mock.objects.get(doc?.storage_key ?? '')?.body.equals(file)).toBe(true);
+  });
+
+  it('a confirm that checked the superseded key records nothing: only the newest key attaches', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken } = await waitingVisit(site);
+    const stale = keyOf(ticket.url);
+    const orgId =
+      (
+        await admin.query<{ org_id: string }>('SELECT org_id FROM pending_uploads WHERE id = $1', [
+          ticket.uploadId,
+        ])
+      ).rows[0]?.org_id ?? '';
+    // A confirm began on the old key; the visitor retried meanwhile.
+    expect((await passRetry(site, passToken, ticket.uploadId)).res.statusCode).toBe(200);
+    await expect(
+      withTenant(db, orgId, (tx) => lockOpenUpload(tx, ticket.uploadId, stale)),
+    ).rejects.toThrow(/already used/);
+    // The newest key still attaches.
+    const fresh = (await slotKey(ticket.uploadId)) ?? '';
+    await expect(
+      withTenant(db, orgId, (tx) => lockOpenUpload(tx, ticket.uploadId, fresh)),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a retry once the file is received answers 409 with "already received"', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken, file } = await waitingVisit(site);
+    await putTo(ticket, file);
+    await verifyNow(ticket.uploadId);
+    expect(await documentOf(ticket.uploadId)).toBeDefined();
+    const again = await passRetry(site, passToken, ticket.uploadId);
+    expect(again.res.statusCode).toBe(409);
+    expect(again.res.json<{ error: { code: string; message: string } }>().error).toMatchObject({
+      code: 'upload_received',
+      message: 'This file was already received.',
+    });
+  });
+
+  it("a retry from another visit's pass is refused, and staff cannot use the pass route", async () => {
+    const site = await signUpAndSignIn(app);
+    const first = await waitingVisit(site);
+    const second = await waitingVisit(site);
+    expect((await passRetry(site, second.passToken, first.ticket.uploadId)).res.statusCode).toBe(
+      404,
+    );
+    expect(
+      (await passRetry(site, 'not-a-pass-token-at-all', first.ticket.uploadId)).res.statusCode,
+    ).toBe(404);
+    // Another site's pass, even with a real upload id.
+    const other = await signUpAndSignIn(app);
+    const theirs = await waitingVisit(other);
+    expect((await passRetry(site, theirs.passToken, first.ticket.uploadId)).res.statusCode).toBe(
+      404,
+    );
+    // Nothing moved for the first visit.
+    expect(await slotKey(first.ticket.uploadId)).toBe(keyOf(first.ticket.url));
+  });
+
+  it('at most 5 retries a visit in an hour', async () => {
+    const site = await signUpAndSignIn(app);
+    const { ticket, passToken } = await waitingVisit(site);
+    for (let i = 0; i < 5; i++)
+      expect(
+        (await passRetry(site, passToken, ticket.uploadId)).res.statusCode,
+        `retry ${String(i + 1)}`,
+      ).toBe(200);
+    const sixth = await passRetry(site, passToken, ticket.uploadId);
+    expect(sixth.res.statusCode).toBe(429);
+    // An hour on, it may try again.
+    await admin.query(
+      "UPDATE pending_uploads SET retry_window_started_at = now() - interval '61 minutes' WHERE id = $1",
+      [ticket.uploadId],
+    );
+    expect((await passRetry(site, passToken, ticket.uploadId)).res.statusCode).toBe(200);
   });
 });

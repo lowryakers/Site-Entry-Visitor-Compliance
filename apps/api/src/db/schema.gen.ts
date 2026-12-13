@@ -298,6 +298,8 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  retries_in_window: Generated<number>;
+  retry_window_started_at: Timestamp | null;
   scope: string;
   settled_at: Timestamp | null;
   sha256: string;

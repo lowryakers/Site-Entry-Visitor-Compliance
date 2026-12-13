@@ -576,6 +576,14 @@ function SignInFlow({
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
+      // From here a retry for a file still waiting comes from this visit's
+      // pass, and gets a new key each time (decision 0058).
+      for (const u of result.uploads) {
+        const passToken = result.passToken;
+        uploadSlots
+          .get(entrySlot(entryToken, u.kind))
+          ?.useReissue((uploadId) => api.passUploadRetry(entryToken, passToken, uploadId));
+      }
       // The pass shows where each file sent to the file store stands.
       uploadNotes.set(
         result.passToken,

@@ -186,7 +186,12 @@ export const staffRoutes =
             throw badRequest('The document must be a photo or a PDF');
           }
           return asUser(request, async (tx) => {
-            await lockOpenUpload(tx, row.id);
+            // Only the key that was checked, and only if it is still the slot's newest.
+            await lockOpenUpload(
+              tx,
+              row.id,
+              confirmation.result === 'verified' ? row.storage_key : undefined,
+            );
             if (confirmation.result === 'verified') {
               const visit = await lateDocumentVisit(tx, visitId, kind);
               const documentId = await insertLateDocument(

@@ -186,7 +186,7 @@ export async function recordDocuments(
     if ('existingId' in g) {
       documentId = g.existingId;
     } else if ('stored' in g) {
-      await lockOpenUpload(tx, g.uploadId);
+      await lockOpenUpload(tx, g.uploadId, g.uploadedKey);
       const token = newToken();
       const row = await tx
         .insertInto('documents')

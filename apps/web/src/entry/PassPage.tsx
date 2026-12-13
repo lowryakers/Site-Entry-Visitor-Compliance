@@ -220,13 +220,15 @@ function SentFile({ note }: { note: UploadNote }) {
   const { t } = useI18n();
   const upload = useUploadSlot(note.slot);
   const state = useUploadState(upload);
+  // A retry the site answered with "already received" (409): received, no Retry.
+  const received = note.status === 'received' || state?.received === true;
   // The browser may still be sending it, or it may have failed: show that too.
-  const live = note.status === 'waiting' && state ? state : null;
+  const live = !received && state ? state : null;
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-(--radius-control) border border-line px-4 py-3">
       <p className="font-medium">{t(`upload.kind.${note.kind}`)}</p>
-      <p data-testid="confirm-upload-status" data-status={note.status}>
-        {t(note.status === 'received' ? 'upload.received' : 'upload.waiting')}
+      <p data-testid="confirm-upload-status" data-status={received ? 'received' : note.status}>
+        {t(received ? 'upload.received' : 'upload.waiting')}
       </p>
       {live && upload && (
         <UploadStatus

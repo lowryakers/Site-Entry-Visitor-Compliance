@@ -23,6 +23,8 @@ export interface UploadState {
   uploadId: string | null;
   /** Why it failed: the file itself, the site's daily cap, or the network. */
   error: PrepareError | 'cap' | 'network' | null;
+  /** The site already has this file (a retry answered 409): nothing to send. */
+  received?: boolean;
   /** cap only: whether the visitor may go on without the file. */
   canContinue: boolean;
   /** The bytes being sent (after shrinking), for tests and the size message. */
@@ -43,6 +45,11 @@ export interface DirectUpload {
   ensure: (key: string, source: UploadSource) => void;
   /** After a failure: a new signed address for the same slot, and send again. */
   retry: () => void;
+  /**
+   * After sign-in, retries come from the visitor's pass (decision 0058): a
+   * new signed address for a new key, asked for this way from then on.
+   */
+  useReissue: (reissue: UploadSource['reissue']) => void;
   cancel: () => void;
   /** Once the file is ready to send, or refused. */
   ready: () => Promise<UploadState>;

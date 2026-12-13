@@ -323,7 +323,12 @@ export const schedulingRoutes =
             throw badRequest('The bill of lading must be a photo or a PDF');
           }
           return withTenant(db, found.orgId, async (tx) => {
-            await lockOpenUpload(tx, row.id);
+            // Only the key that was checked, and only if it is still the slot's newest.
+            await lockOpenUpload(
+              tx,
+              row.id,
+              confirmation.result === 'verified' ? row.storage_key : undefined,
+            );
             if (confirmation.result === 'verified') {
               const bookingFileId = await insertBillOfLading(
                 tx,
