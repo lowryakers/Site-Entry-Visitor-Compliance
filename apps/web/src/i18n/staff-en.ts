@@ -461,6 +461,10 @@ export const staffEn = {
   'branding.welcome.count': '{n}/140',
   'branding.welcome.save': 'Save welcome line',
   'branding.welcome.remove': 'Remove welcome line',
+  // "Visitor sign-in by Entrisa" under the visitor screens (decision 0055).
+  'branding.link.label': 'Show ‘Visitor sign-in by Entrisa’ at the bottom of your visitor screens',
+  'branding.link.hint':
+    'A small link to Entrisa under the last button. Never shown on a kiosk tablet.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Schedule',
   'schedule.title': 'Schedule',

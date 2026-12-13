@@ -36,6 +36,49 @@ export function SiteBrandProvider({
   return <SiteBrandContext.Provider value={brand}>{children}</SiteBrandContext.Provider>;
 }
 
+/**
+ * "Visitor sign-in by Entrisa" (decision 0055): where it sits, which is also
+ * its link's campaign. Provided by the check-in and the pass only when the
+ * site shows it (never on a kiosk); everything else has none.
+ */
+export type EntrisaLinkPlace = 'check-in' | 'visitor-pass';
+const EntrisaLinkContext = createContext<EntrisaLinkPlace | null>(null);
+
+export function EntrisaLinkProvider({
+  place,
+  children,
+}: {
+  place: EntrisaLinkPlace | null;
+  children: ReactNode;
+}) {
+  return <EntrisaLinkContext.Provider value={place}>{children}</EntrisaLinkContext.Provider>;
+}
+
+/** The same for every visitor and site: nothing about either is in the URL. */
+export const entrisaLinkUrl = (place: EntrisaLinkPlace) =>
+  `https://entrisa.com/?utm_source=entrisa-app&utm_medium=referral&utm_campaign=${place}`;
+
+/**
+ * A muted line under everything, outside the footer's buttons and spaced from
+ * them, so it is never tapped in place of Sign out. Not printed.
+ */
+function EntrisaLink({ place }: { place: EntrisaLinkPlace }) {
+  const { t } = useI18n();
+  return (
+    <p data-entrisa-link className="mt-8 text-center text-sm print:hidden">
+      <a
+        href={entrisaLinkUrl(place)}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-6 items-center px-1 py-0.5 text-ink-muted underline underline-offset-2 hover:text-ink"
+      >
+        {t('entrisaLink.text')}
+        <span className="sr-only"> {t('entrisaLink.newTab')}</span>
+      </a>
+    </p>
+  );
+}
+
 export function LanguageToggle({ onBar = false }: { onBar?: boolean }) {
   const { t, language, setLanguage } = useI18n();
   return (
@@ -80,6 +123,7 @@ export function Screen({
   footer?: ReactNode;
 }) {
   const brand = useContext(SiteBrandContext);
+  const linkPlace = useContext(EntrisaLinkContext);
   const siteName = (onBar: boolean) =>
     eyebrowHref ? (
       <a href={eyebrowHref} className="min-w-0 truncate py-2 font-semibold text-ink">
@@ -111,6 +155,7 @@ export function Screen({
         {children}
       </main>
       {footer && <footer className="flex flex-col gap-3 pt-6">{footer}</footer>}
+      {linkPlace && <EntrisaLink place={linkPlace} />}
     </>
   );
   // On a tablet or kiosk (768px and wider): a wider column, 18px text and

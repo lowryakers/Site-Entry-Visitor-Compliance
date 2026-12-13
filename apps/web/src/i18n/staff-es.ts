@@ -468,6 +468,11 @@ export const staffEs: StaffMessages = {
   'branding.welcome.count': '{n}/140',
   'branding.welcome.save': 'Guardar mensaje de bienvenida',
   'branding.welcome.remove': 'Quitar mensaje de bienvenida',
+  // "Visitor sign-in by Entrisa" under the visitor screens (decision 0055).
+  'branding.link.label':
+    'Mostrar ‘Registro de visitantes con Entrisa’ al final de sus pantallas de visitantes',
+  'branding.link.hint':
+    'Un pequeño enlace a Entrisa debajo del último botón. Nunca aparece en una tableta de quiosco.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Horario',
   'schedule.title': 'Horario',
