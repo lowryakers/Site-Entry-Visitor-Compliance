@@ -1,6 +1,6 @@
 // The front page's "See how it works" video (decision 0050), in Chromium and
 // in the iPhone's WebKit. The player is plain HTML with native controls and no
-// <source> children: /site/video-v6.js picks one file before anything loads
+// <source> children: /site/video-v7.js picks one file before anything loads
 // (tall up to 640px wide, wide otherwise) and sets video.src. No script starts
 // it. The same script fills the live region under the player with a link to
 // that file if the video fails or does not start after a press of play.
@@ -89,7 +89,11 @@ test('a video that cannot load: the link to open it, within 2 s', async ({ page 
   expect(new URL((await link.getAttribute('href')) ?? '', page.url()).pathname).toBe(chosen);
   await expect(status(page)).toContainText('The video did not start here.');
   await expect(status(page)).toContainText('Code:');
-  expect(await player(page).getAttribute('data-start-error')).toMatch(/^media-error-\d$/);
+  // The extended code (decision 0061): the error, the browser's message if it
+  // gives one, the player's states, and the file.
+  expect(await player(page).getAttribute('data-start-error')).toMatch(
+    /^media-error-\d( · [^·]{1,80})? · ns\d rs\d · how-it-works(-core)?(-tall)?-v6\.mp4$/,
+  );
   const box = await link.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
@@ -104,9 +108,9 @@ test('the file is chosen once, by the script: no video is asked for before it ar
     if (path.endsWith('.mp4')) order.push(path);
   });
   page.on('requestfinished', (r) => {
-    if (new URL(r.url()).pathname === '/site/video-v6.js') order.push('script');
+    if (new URL(r.url()).pathname === '/site/video-v7.js') order.push('script');
   });
-  await page.route('**/site/video-v6.js', async (route) => {
+  await page.route('**/site/video-v7.js', async (route) => {
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
@@ -197,6 +201,30 @@ test('on a desktop at 1280x800: the wide file, and no note', async ({
   });
   expect(violations).toEqual([]);
   await context.close();
+});
+
+test('a file the browser cannot play: the note gives the extended code, with the browser’s message', async ({
+  page,
+}) => {
+  // The page as served, its video pointed at a text file (decision 0061).
+  await page.route('**/', async (route) => {
+    if (new URL(route.request().url()).pathname !== '/') return route.continue();
+    const res = await route.fetch();
+    const html = (await res.text()).replace(
+      /data-src-(wide|tall)="[^"]*"/g,
+      'data-src-$1="/robots.txt"',
+    );
+    return route.fulfill({ response: res, body: html });
+  });
+  await page.goto('/');
+  const link = status(page).getByRole('link', { name: 'Open the video (MP4)' });
+  await expect(link).toBeVisible({ timeout: 5_000 });
+  expect(new URL((await link.getAttribute('href')) ?? '', page.url()).pathname).toBe('/robots.txt');
+  // "media-error-4 · <the browser's own message> · ns3 rs0 · robots.txt"
+  const code = (await status(page).locator('small').textContent()) ?? '';
+  expect(code).toMatch(/^Code: media-error-\d · [^·]{1,80} · ns\d rs\d · robots\.txt$/);
+  const reason = (await player(page).getAttribute('data-start-error')) ?? '';
+  expect(code).toBe(`Code: ${reason}`);
 });
 
 /** Holds every mp4 request until released. */

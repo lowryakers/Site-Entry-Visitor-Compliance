@@ -4,10 +4,10 @@ export const HOW_IT_WORKS = {
   "poster": "how-it-works-poster-v3.jpg",
   "posterTall": "how-it-works-poster-tall-v3.jpg",
   "full": {
-    "mp4": "how-it-works-v5.mp4",
-    "mp4Tall": "how-it-works-tall-v5.mp4",
-    "en": "how-it-works-captions-en-v5.vtt",
-    "es": "how-it-works-captions-es-v5.vtt",
+    "mp4": "how-it-works-v6.mp4",
+    "mp4Tall": "how-it-works-tall-v6.mp4",
+    "en": "how-it-works-captions-en-v6.vtt",
+    "es": "how-it-works-captions-es-v6.vtt",
     "seconds": 75,
     "transcript": [
       "Getting set up takes a few minutes. Add your logo and pick your brand color.",
@@ -24,10 +24,10 @@ export const HOW_IT_WORKS = {
     ]
   },
   "core": {
-    "mp4": "how-it-works-core-v5.mp4",
-    "mp4Tall": "how-it-works-core-tall-v5.mp4",
-    "en": "how-it-works-core-captions-en-v5.vtt",
-    "es": "how-it-works-core-captions-es-v5.vtt",
+    "mp4": "how-it-works-core-v6.mp4",
+    "mp4Tall": "how-it-works-core-tall-v6.mp4",
+    "en": "how-it-works-core-captions-en-v6.vtt",
+    "es": "how-it-works-core-captions-es-v6.vtt",
     "seconds": 60,
     "transcript": [
       "Getting set up takes a few minutes. Add your logo and pick your brand color.",

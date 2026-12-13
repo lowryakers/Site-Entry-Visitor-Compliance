@@ -36,9 +36,10 @@ export interface Scene {
 /** The current recording; bump it on every re-record (file names carry -vN). */
 export const VERSION = 3;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
- * 5 is the Kokoro voiceover. The caption tracks follow the voice, so they carry
+ * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
+ * keeps a bad cached copy (decision 0061). The caption tracks follow the voice, so they carry
  * it too. Posters keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 5;
+export const MP4_VERSION = 6;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 

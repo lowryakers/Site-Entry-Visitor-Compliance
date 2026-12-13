@@ -4,7 +4,7 @@
 // any screen. Two shapes: tall (4:5) for phones held upright, wide (16:9) for
 // wider screens.
 // The player is one visible <video> with native controls, playsinline and
-// preload="metadata", and no <source> children (version 6). /site/video-v6.js
+// preload="metadata", and no <source> children (version 7). /site/video-v7.js
 // picks the file once, before anything loads: the tall one when
 // matchMedia('(max-width:640px)') matches, the wide one otherwise, from the
 // player's data-src-tall and data-src-wide, and sets video.src. Why not
@@ -41,7 +41,7 @@ export const VIDEO_TEXT = {
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
-  // Shown under the player if the video does not start (/site/video-v6.js).
+  // Shown under the player if the video does not start (/site/video-v7.js).
   failed: { en: 'The video did not start here.', es: 'El video no se inició aquí.' },
   open: { en: 'Open the video (MP4)', es: 'Abrir el video (MP4)' },
   code: { en: 'Code:', es: 'Código:' },
@@ -108,7 +108,7 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v6.js fills if the video does not
+/* Under the player, a live region /site/video-v7.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}
