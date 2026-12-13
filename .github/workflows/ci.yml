@@ -82,12 +82,16 @@ jobs:
           node scripts/diag-api-log.mjs .e2e/api.log
           for f in $(find diag-setup -name error-context.md); do echo "=== $f"; cat "$f"; done
           node scripts/diag-traces.mjs diag-setup
-          # The flake in its natural conditions: the whole suite, as CI runs it.
-          pnpm exec playwright test --trace retain-on-failure --output=diag-full --reporter=list
-          echo "FULL_EXIT=$?"
-          node scripts/diag-api-log.mjs .e2e/api.log
-          for f in $(find diag-full -name error-context.md); do echo "=== $f"; cat "$f"; done
-          node scripts/diag-traces.mjs diag-full
+          # The flake in its natural conditions: the whole suite, as CI runs it, twice.
+          for n in 1 2; do
+            pkill -f "vite preview" ; pkill -f "e2e:serve" ; pkill -f "src/main.ts"; sleep 3
+            rm -rf node_modules/.vite* 2>/dev/null
+            pnpm exec playwright test --trace retain-on-failure --output=diag-full-$n --reporter=list
+            echo "FULL${n}_EXIT=$?"
+            node scripts/diag-api-log.mjs .e2e/api.log
+            for f in $(find diag-full-$n -name error-context.md); do echo "=== $f"; cat "$f"; done
+            node scripts/diag-traces.mjs diag-full-$n
+          done
           exit 0
       - uses: actions/upload-artifact@v4
         if: always()
@@ -95,5 +99,6 @@ jobs:
           name: diag-traces
           path: |
             apps/web/diag-setup
-            apps/web/diag-full
+            apps/web/diag-full-1
+            apps/web/diag-full-2
           retention-days: 7
