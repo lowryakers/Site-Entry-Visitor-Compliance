@@ -1,0 +1,10 @@
+printed poster en: 1 page(s)
+jsQR (en): given  https://example.com/sign-in?site=north-plant
+jsQR (en): decoded https://example.com/sign-in?site=north-plant
+jsQR (en): equal  true
+printed QR width (en): 10.0 cm
+printed poster en-es: 1 page(s)
+jsQR (en-es): given  https://example.com/sign-in?site=north-plant
+jsQR (en-es): decoded https://example.com/sign-in?site=north-plant
+jsQR (en-es): equal  true
+printed QR width (en-es): 10.0 cm

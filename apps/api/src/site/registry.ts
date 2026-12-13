@@ -108,6 +108,35 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'replacing the paper visitor book',
   },
+  // The free tools (decision 0053): no account, nothing stored.
+  {
+    path: '/visitor-sign-in-sheet',
+    title: 'Visitor sign-in sheets',
+    group: 'tools',
+    footer: true,
+    summary: 'free printable visitor, food plant and contractor sign-in sheets (PDF)',
+  },
+  {
+    path: '/visitor-policy-template',
+    title: 'Entry procedure template',
+    group: 'tools',
+    footer: true,
+    summary: 'a free visitor and contractor entry procedure template (Word and PDF)',
+  },
+  {
+    path: '/visitor-health-questionnaire',
+    title: 'Visitor health questionnaire',
+    group: 'tools',
+    footer: true,
+    summary: 'a free printable health questionnaire for food plant visitors (PDF)',
+  },
+  {
+    path: '/qr-sign-in-poster',
+    title: 'QR sign-in poster maker',
+    group: 'tools',
+    footer: true,
+    summary: 'make a printable "Sign in here" QR poster for any https link',
+  },
 ];
 
 /** Pages that exist only while a server switch is on: in the sitemap only
