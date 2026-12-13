@@ -35,6 +35,13 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /warehouse-driver-check-in',
     'GET /digital-visitor-log',
     'GET /dock-scheduling',
+    // The free tools (decision 0053): three pages of files, and the QR poster
+    // maker's form and its POST (rate-limited, nothing stored).
+    'GET /visitor-sign-in-sheet',
+    'GET /visitor-policy-template',
+    'GET /visitor-health-questionnaire',
+    'GET /qr-sign-in-poster',
+    'POST /qr-sign-in-poster',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
@@ -145,6 +152,20 @@ describe('the server', () => {
     const exempt = app.routeTable.filter((r) => r.signedWebhook);
     expect(exempt.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...SIGNED_WEBHOOKS].sort());
     expect(exempt.every((r) => r.access === 'public' && r.rateLimited)).toBe(true);
+    await app.close();
+  });
+
+  // Forms on the public website that may also post from its own origin,
+  // entrisa.com (decision 0053). Adding one changes in review, on purpose.
+  const WEBSITE_FORMS = ['POST /qr-sign-in-poster'];
+
+  it('lets only reviewed, public, rate-limited website forms post from the website', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const forms = app.routeTable.filter((r) => r.websiteForm);
+    expect(forms.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...WEBSITE_FORMS].sort());
+    expect(forms.every((r) => r.access === 'public' && r.rateLimited && !r.signedWebhook)).toBe(
+      true,
+    );
     await app.close();
   });
 
