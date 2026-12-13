@@ -70,14 +70,18 @@ export function securityHeaders(
 ): void {
   const https = new URL(publicUrl).protocol === 'https:';
   const policy = contentSecurityPolicy(connectOrigins);
-  app.addHook('onSend', async (_request, reply, payload) => {
+  app.addHook('onSend', async (request, reply, payload) => {
     const set = (name: string, value: string) => {
       if (!reply.hasHeader(name)) void reply.header(name, value);
     };
     for (const [name, value] of Object.entries(BASE_SECURITY_HEADERS)) set(name, value);
     if (https) set('strict-transport-security', STRICT_TRANSPORT_SECURITY);
     const type = reply.getHeader('content-type');
-    if (typeof type === 'string' && type.startsWith('text/html'))
+    // A route reviewed in routes.test.ts may go without one (the video diagnostic page).
+    // (Typed here, not from access.ts: the web app's preview server imports this file alone.)
+    const config = request.routeOptions.config as { noContentSecurityPolicy?: true } | undefined;
+    const noCsp = config?.noContentSecurityPolicy === true;
+    if (typeof type === 'string' && type.startsWith('text/html') && !noCsp)
       set('content-security-policy', policy);
     return payload;
   });
