@@ -226,9 +226,13 @@ export function SignUpPage() {
       (offered) => {
         setPacks(offered);
         // One industry offered: it is the answer, so it is chosen for them.
+        // Only that field changes, and never over a choice already made: this
+        // can land after the person has started typing.
         const only = offered.length === 1 ? offered[0] : undefined;
         if (only)
-          setForm((f) => ({ ...f, packId: only.id, setup: only.hasLean ? 'lean' : 'full' }));
+          setForm((f) =>
+            f.packId ? f : { ...f, packId: only.id, setup: only.hasLean ? 'lean' : 'full' },
+          );
       },
       () => {
         setPacksFailed(true);
@@ -243,10 +247,17 @@ export function SignUpPage() {
   }, []);
 
   const unavailable = packsFailed || packs?.length === 0;
+  // Ready once the industries are in: until then the form cannot be complete,
+  // and "Create my site" waits rather than answering with an error.
+  const loading = packs === null && !packsFailed;
   const onlyPack = packs?.length === 1 ? packs[0] : undefined;
 
+  // Every change updates its own field on the latest form, never a copy taken
+  // when the screen last drew: a copy from before the last keystroke, or from
+  // before data that arrived late, would put back what was there then and
+  // erase what the person had just typed.
   const set = (key: keyof typeof form) => (value: string) => {
-    setForm({ ...form, [key]: value });
+    setForm((f) => ({ ...f, [key]: value }));
   };
   const required = (v: string) => (showErrors && !v.trim() ? t('common.required') : undefined);
   // Names go into emails: never with a web address in them (the server says the same).
@@ -267,6 +278,8 @@ export function SignUpPage() {
 
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
+    // Enter in a field submits too: not before the form is ready, nor twice.
+    if (loading || busy) return;
     setShowErrors(true);
     const complete =
       form.organizationName.trim() &&
@@ -332,7 +345,7 @@ export function SignUpPage() {
       title={t('signup.title')}
       footer={
         <>
-          <Button type="submit" form="signup" disabled={busy || unavailable}>
+          <Button type="submit" form="signup" disabled={busy || unavailable || loading}>
             {t('signup.submit')}
           </Button>
           {/* Under the button, so the form stays right above it on a wide screen. */}
@@ -400,7 +413,7 @@ export function SignUpPage() {
           value={form.timezone}
           onChange={(timezone) => {
             setTimezoneRefused(false);
-            setForm({ ...form, timezone });
+            setForm((f) => ({ ...f, timezone }));
           }}
           error={errors.timezone}
         />
@@ -458,7 +471,7 @@ export function SignUpPage() {
             onChange={(packId) => {
               // Lean is chosen for them where it exists: the fewest decisions to get going.
               const lean = packs.find((p) => p.id === packId)?.hasLean === true;
-              setForm({ ...form, packId, setup: lean ? 'lean' : 'full' });
+              setForm((f) => ({ ...f, packId, setup: lean ? 'lean' : 'full' }));
             }}
             error={errors.packId}
             options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
