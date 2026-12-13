@@ -9,6 +9,7 @@ import { withTenant } from '../db/tenant.ts';
 import { visitsCsv } from '../exports/csv.ts';
 import { visitsPdf } from '../exports/pdf.ts';
 import { loadExport, TooManyVisits, type ExportRecords } from '../exports/records.ts';
+import { previousRecordsForPacket } from '../domain/previous-records.ts';
 import { badRequest } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
@@ -75,7 +76,12 @@ export const exportRoutes =
       { config: exporters, schema: { querystring: ExportQuery } },
       async (request, reply) => {
         const records = await load(request, request.query, 'pdf');
-        const pdf = await visitsPdf(records, request.query.language);
+        // The site's previous-system files, listed in their own section of the
+        // packet only (decision 0060): never in the spreadsheet.
+        const previous = await withTenant(db, userOf(request).orgId, (tx) =>
+          previousRecordsForPacket(tx, request.query),
+        );
+        const pdf = await visitsPdf(records, request.query.language, previous);
         return reply
           .type('application/pdf')
           .header('content-disposition', filename(request.query, 'pdf'))

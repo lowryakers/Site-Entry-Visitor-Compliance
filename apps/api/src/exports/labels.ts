@@ -75,6 +75,14 @@ const en = {
   'document.goodUntil': 'good until {date}',
   'document.notGivenAtSignIn': '(not given at sign-in)',
   'document.expiredAtSignIn': '(expired at sign-in, {date})',
+  // Records from the site's previous system (decision 0060).
+  'previous.title': 'Records from your previous system',
+  'previous.note':
+    'These records were uploaded by the site from its previous system. Entrisa did not capture them and cannot verify their contents.',
+  'previous.covers': 'Covers {from} to {to}',
+  'previous.noDates': 'Dates covered not given',
+  'previous.uploaded': 'Uploaded {date} by {name}',
+  'previous.fingerprint': 'File fingerprint (SHA-256)',
 };
 
 export type ExportLabel = keyof typeof en;
@@ -150,6 +158,13 @@ const es: Record<ExportLabel, string> = {
   'document.goodUntil': 'vigente hasta el {date}',
   'document.notGivenAtSignIn': '(no se entregó al registrarse)',
   'document.expiredAtSignIn': '(vencido al registrarse, {date})',
+  'previous.title': 'Registros de su sistema anterior',
+  'previous.note':
+    'Estos registros los subió el sitio desde su sistema anterior. Entrisa no los capturó y no puede verificar su contenido.',
+  'previous.covers': 'Cubre del {from} al {to}',
+  'previous.noDates': 'No se indicaron las fechas que cubre',
+  'previous.uploaded': 'Subido el {date} por {name}',
+  'previous.fingerprint': 'Huella del archivo (SHA-256)',
 };
 
 const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };

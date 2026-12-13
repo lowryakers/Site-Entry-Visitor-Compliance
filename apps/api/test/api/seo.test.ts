@@ -27,6 +27,8 @@ const WEB_PUBLIC = fileURLToPath(new URL('../../../web/public/', import.meta.url
 const NOT_INDEXED: Record<string, string> = {
   'GET /try': 'the live demo’s redirect (decision 0049); the 404 page while the demo is off',
   'GET /leads/unsubscribe/:token': 'one person’s unsubscribe link',
+  'GET /dock-scheduling':
+    'a switched page (SCHEDULING_PAGES, decision 0051); the 404 page while scheduling is off',
 };
 
 let db: Database;
@@ -394,11 +396,17 @@ describe('the footer', () => {
         html.indexOf('<div class="foot">'),
       );
     }
-    // Today: Quickstart, Security, Support, then the free tools (decision 0053).
+    // Today: Quickstart, Security, Support; then the solution pages (decision 0051)
+    // and the free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
       '/support',
+      '/food-plant-visitor-sign-in',
+      '/visitor-management-for-manufacturing',
+      '/contractor-sign-in',
+      '/warehouse-driver-check-in',
+      '/digital-visitor-log',
       '/visitor-sign-in-sheet',
       '/visitor-policy-template',
       '/visitor-health-questionnaire',

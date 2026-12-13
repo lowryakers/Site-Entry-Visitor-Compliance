@@ -8,6 +8,7 @@ import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource } from '../../src/site/pages.ts';
 import { SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
 import { runtimeDatabase } from '../support/db.ts';
@@ -30,10 +31,13 @@ const SCRIPTS_OF = (url: string) => [
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
-        '<script src="/site/video-v5.js" defer></script>',
+        '<script src="/site/video-v6.js" defer></script>',
       ]
     : []),
 ];
+/** Where a page's Start free trial goes: a solution page names itself (decision 0051). */
+const SIGNUP_OF = (url: string) =>
+  SOLUTIONS.some((s) => s.path === url) ? `${APP}/signup?from=${url.slice(1)}` : `${APP}/signup`;
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -177,10 +181,10 @@ describe('the phone menu (no script)', () => {
         /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">Start free trial</a>`,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-d" href="${SIGNUP_OF(url)}">Start free trial</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(SCRIPTS_OF(url));
@@ -212,13 +216,18 @@ describe('every public page', () => {
       // which must be exactly the website's own address for that page.
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
       expect(canonical, url).toBe(`https://entrisa.com${url}`);
-      // The free tools link the source of a standard or a law they name (decision 0053).
-      const sources: Record<string, string> = {
-        '/support': STATUS_URL ?? '',
+      // A page about a standard or a law links its source (decisions 0051, 0053).
+      const sources = refs.filter((r) => /^https:\/\/(?:www\.ecfr\.gov|www\.sqfi\.com)\//.test(r));
+      const toolSources: Record<string, string> = {
         [TOOL_PATHS.policy]: SQFI,
         [TOOL_PATHS.health]: CFR_117_10,
       };
-      const outbound = [...(sources[url] ? [sources[url]] : []), canonical];
+      const outbound = [
+        ...(url === '/support' ? [STATUS_URL] : []),
+        ...(toolSources[url] ? [toolSources[url]] : []),
+        canonical,
+        ...sources,
+      ];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -228,7 +237,11 @@ describe('every public page', () => {
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
     const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
-    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    // A solution page's Start free trial names the page (decision 0051); the rest is the same.
+    const header = (html: string) =>
+      /<header class="top">[\s\S]*?<\/header>/
+        .exec(html)?.[0]
+        .replace(/\/signup\?from=[a-z-]+"/g, '/signup"');
     const home = (await get('/')).body;
     expect(footer(home)).toBeDefined();
     for (const url of PAGES.slice(1)) {
@@ -338,6 +351,7 @@ describe('for search engines', () => {
       'https://entrisa.com/support',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);

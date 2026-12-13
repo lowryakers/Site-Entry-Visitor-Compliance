@@ -1,12 +1,16 @@
 // The front page's "See how it works" video (decision 0050), in Chromium and
-// in the iPhone's WebKit. The player is plain HTML: two <source>s picked by
-// the screen's width, native controls, no script starting it. /site/video-v5.js
-// only watches, and fills the live region under the player with a link to the
-// file itself if the video fails or does not start after a press of play.
+// in the iPhone's WebKit. The player is plain HTML with native controls and no
+// <source> children: /site/video-v6.js picks one file before anything loads
+// (tall up to 640px wide, wide otherwise) and sets video.src. No script starts
+// it. The same script fills the live region under the player with a link to
+// that file if the video fails or does not start after a press of play.
 // Every page here runs under the production Content Security Policy (the test
 // fixture fails a test on any violation).
+import { mkdirSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from './test.ts';
+
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
 const TALL = /\/media\/how-it-works(-core)?-tall-v\d+\.mp4$/;
 const WIDE = /\/media\/how-it-works(-core)?-v\d+\.mp4$/;
@@ -77,29 +81,122 @@ test('a video that cannot load: the link to open it, within 2 s', async ({ page 
   await page.reload();
   const link = status(page).getByRole('link', { name: 'Open the video (MP4)' });
   await expect(link).toBeVisible({ timeout: 2_000 });
-  expect(await link.getAttribute('href')).toMatch(
-    /\/media\/how-it-works(-core)?(-tall)?-v\d+\.mp4$/,
+  // The link is the file the script chose for this screen, the one that failed.
+  const chosen = await video(page).evaluate((v: HTMLVideoElement) =>
+    window.matchMedia('(max-width:640px)').matches ? v.dataset.srcTall : v.dataset.srcWide,
   );
+  expect(chosen).toMatch(/\/media\/how-it-works(-core)?(-tall)?-v\d+\.mp4$/);
+  expect(new URL((await link.getAttribute('href')) ?? '', page.url()).pathname).toBe(chosen);
   await expect(status(page)).toContainText('The video did not start here.');
   await expect(status(page)).toContainText('Code:');
-  expect(await player(page).getAttribute('data-start-error')).toMatch(/^(media-error|no-source)/);
+  expect(await player(page).getAttribute('data-start-error')).toMatch(/^media-error-\d$/);
   const box = await link.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 
-test('a video that failed before the script ran: the link all the same', async ({ page }) => {
-  // The video answers 404 at once and the watcher arrives late, as on a fast
-  // failure (WebKit can finish the 404 before a deferred script runs).
-  await page.route('**/media/*.mp4', (route) => route.fulfill({ status: 404, body: '' }));
-  await page.route('**/site/video-v5.js', async (route) => {
+test('the file is chosen once, by the script: no video is asked for before it arrives', async ({
+  page,
+}) => {
+  // In the order things happen: the script's answer, then each mp4 asked for.
+  const order: string[] = [];
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.endsWith('.mp4')) order.push(path);
+  });
+  page.on('requestfinished', (r) => {
+    if (new URL(r.url()).pathname === '/site/video-v6.js') order.push('script');
+  });
+  await page.route('**/site/video-v6.js', async (route) => {
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.networkState)).toBe(3);
-  const link = status(page).getByRole('link', { name: 'Open the video (MP4)' });
-  await expect(link).toBeVisible({ timeout: 5_000 });
-  expect(await player(page).getAttribute('data-start-error')).toMatch(/^(media-error|no-source)/);
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentSrc), { timeout: 5_000 })
+    .toMatch(/\.mp4$/);
+  await page.waitForTimeout(500);
+  expect(order[0]).toBe('script');
+  expect(new Set(order.slice(1)).size).toBe(1);
+});
+
+/**
+ * A person's tap on the native play control. Where it is depends on the
+ * engine: iOS draws a big play button in the middle of the player; Chromium on
+ * Android a small one at the bottom left. Tap the middle first, then, if it is
+ * still paused, the bottom-left button. Both are real taps; no script calls play().
+ */
+const tapPlay = async (page: Page) => {
+  const box = await video(page).boundingBox();
+  if (!box) throw new Error('no player');
+  const tap = async (x: number, y: number) => {
+    if (test.info().project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  };
+  const paused = () => video(page).evaluate((v: HTMLVideoElement) => v.paused);
+  await tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1_000);
+  if (await paused()) await tap(box.x + 28, box.y + box.height - 48);
+};
+
+test('on a phone: the tall file, no note within 5 s, and a tap on play starts it', async ({
+  page,
+}, info) => {
+  test.skip((page.viewportSize()?.width ?? 0) > 640, 'phones only');
+  await page.goto('/');
+  await video(page).scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentSrc))
+    .toMatch(TALL);
+  // No note in the first 5 s (version 5 showed "no-source" here on an iPhone).
+  await page.waitForTimeout(5_000);
+  await expect(status(page)).toBeEmpty();
+  await expect(player(page)).not.toHaveAttribute('data-start-error');
+  mkdirSync(SHOTS, { recursive: true });
+  await player(page).screenshot({
+    path: new URL(`${info.project.name}-player.png`, SHOTS).pathname,
+  });
+  await tapPlay(page);
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5_000 })
+    .toBeGreaterThan(1);
+  await expect(status(page)).toBeEmpty();
+});
+
+test('on a desktop at 1280x800: the wide file, and no note', async ({
+  browser,
+  browserName,
+}, info) => {
+  test.skip(
+    browserName !== 'chromium' || info.project.name !== 'phone-android',
+    'once, in Chromium',
+  );
+  const context = await browser.newContext({
+    baseURL: info.project.use.baseURL ?? '',
+    extraHTTPHeaders: { 'x-forwarded-for': '10.250.250.250' },
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  // Its own context, so the suite's CSP watch is repeated here.
+  const violations: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy/i.test(m.text()))
+      violations.push(m.text());
+  });
+  await page.goto('/');
+  await video(page).scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentSrc))
+    .toMatch(WIDE);
+  await page.waitForTimeout(5_000);
+  await expect(status(page)).toBeEmpty();
+  await expect(player(page)).not.toHaveAttribute('data-start-error');
+  mkdirSync(SHOTS, { recursive: true });
+  await player(page).screenshot({
+    path: new URL('desktop-chromium-1280-player.png', SHOTS).pathname,
+  });
+  expect(violations).toEqual([]);
+  await context.close();
 });
 
 /** Holds every mp4 request until released. */

@@ -317,7 +317,52 @@ function WelcomeSettings({
   );
 }
 
-/** Below the logo in Setup: the site's color, then its welcome line. */
+/**
+ * "Visitor sign-in by Entrisa" under the visitor screens (decision 0055). A
+ * switch, so it saves as soon as it is flipped, through the same save as the
+ * color and welcome line.
+ */
+function EntrisaLinkSetting({
+  branding,
+  save,
+  busy,
+}: {
+  branding: Branding;
+  save: Save;
+  busy: boolean;
+}) {
+  const { t } = useStaffI18n();
+  const id = useId();
+  const [savedNow, setSavedNow] = useState(false);
+  return (
+    <section className="flex flex-col gap-2">
+      <label className="flex min-h-(--spacing-touch) cursor-pointer items-center justify-between gap-4">
+        <span className="text-base font-semibold">{t('branding.link.label')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={branding.showEntrisaLink}
+          disabled={busy}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => {
+            const showEntrisaLink = e.target.checked;
+            setSavedNow(false);
+            void save(() => api.saveBranding({ showEntrisaLink })).then(setSavedNow);
+          }}
+          className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-6 before:rounded-full before:bg-paper before:shadow before:transition-transform checked:bg-accent checked:before:translate-x-5 disabled:cursor-wait disabled:opacity-60"
+        />
+      </label>
+      <p id={`${id}-hint`} className="text-sm text-ink-muted">
+        {t('branding.link.hint')}
+      </p>
+      <p role="status" className="text-sm text-ink-muted">
+        {savedNow ? t('setup.saved') : ''}
+      </p>
+    </section>
+  );
+}
+
+/** Below the logo in Setup: the site's color, its welcome line, and the Entrisa line. */
 export function SiteLookSection({
   branding,
   onSaved,
@@ -348,6 +393,7 @@ export function SiteLookSection({
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <ColorSettings branding={branding} siteName={siteName} save={save} busy={busy} />
       <WelcomeSettings branding={branding} siteName={siteName} save={save} busy={busy} />
+      <EntrisaLinkSetting branding={branding} save={save} busy={busy} />
     </div>
   );
 }
