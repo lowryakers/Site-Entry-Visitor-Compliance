@@ -50,7 +50,6 @@ export interface RouteRecord {
   roles: readonly string[] | null;
   signedWebhook: boolean;
   websiteForm: boolean;
-  noContentSecurityPolicy: boolean;
 }
 
 declare module 'fastify' {
@@ -146,7 +145,6 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         roles: route.config?.roles ?? null,
         signedWebhook: route.config?.signedWebhook === true,
         websiteForm: route.config?.websiteForm === true,
-        noContentSecurityPolicy: route.config?.noContentSecurityPolicy === true,
       });
     }
   });

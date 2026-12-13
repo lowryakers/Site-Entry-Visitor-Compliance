@@ -4,13 +4,24 @@ Status: Accepted (Lowry, 2026-12-13)
 
 ## Context
 
-On Lowry's iPhone (iOS 18.7), on both diagnostic pages (`/video-check` with
-the site's CSP and `/video-check-nocsp` without it), every `<video>` without
-`<track>` children loaded and played. Card 4 (a bare player plus the two
-caption tracks) and card 5 (the home page's player) failed 300–450 ms after
-`loadstart` with error code 4, no message, `networkState` 3 and `readyState` 0,
-with or without the CSP. The `<track>` elements cause the failure. The CSP and
-the `data:` poster don't.
+On Lowry's iPhone (iOS 18.7), on two temporary diagnostic pages (one with the
+site's CSP, one without; since removed), every `<video>` without `<track>`
+children loaded and played. Card 4 (a bare player plus the two caption tracks)
+and card 5 (the home page's player) failed 300–450 ms after `loadstart` with
+error code 4, no message, `networkState` 3 and `readyState` 0, with or without
+the CSP. The `<track>` elements cause the failure. The CSP and the `data:`
+poster don't.
+
+## Evidence (iOS 18.7, Lowry's iPhone, 2026-12-13)
+
+- **Any `<track>` in the HTML fails**, with error code 4, `networkState` 3
+  and `readyState` 0, with or without the CSP:
+  - one English track alone, or both tracks;
+  - with the old serving (v6 files, static server) or the new (v7 files,
+    strong ETag and ranges).
+- **Tracks added by script after `loadedmetadata`** play, with the captions
+  shown.
+- Players without tracks play, CSP or not, `data:` poster or not.
 
 ## Decision
 
@@ -29,9 +40,6 @@ the `data:` poster don't.
 - The `<noscript>` player keeps its `<track>` elements. Without JavaScript
   there's no way to work around iOS.
 - The transcript stays.
-- Cards 7–9 on the diagnostic pages check the new path on the iPhone: one track
-  in the HTML, both tracks in the HTML (v7 files), and tracks added by script
-  after `loadedmetadata`.
 
 This replaces one point of decision 0050: there, neither track was on by
 default, because the English is spoken and also drawn into the picture. Now
@@ -44,4 +52,4 @@ English front page the English captions show over the drawn lines.
 - If iOS still fails once a track is added by script, the visitor gets the
   video without captions. The burned-in lines and the transcript still carry the
   words.
-- The diagnostic pages stay until the iPhone results for cards 7–9 are in.
+- The temporary diagnostic pages have been removed now that the results above are in.

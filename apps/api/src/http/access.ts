@@ -40,12 +40,6 @@ declare module 'fastify' {
      * Still refused from any other origin, or with none. Reviewed in routes.test.ts.
      */
     websiteForm?: true;
-    /**
-     * Sent with no Content-Security-Policy header. Only the temporary video
-     * diagnostic page, to tell a CSP problem from anything else. Reviewed in
-     * routes.test.ts.
-     */
-    noContentSecurityPolicy?: true;
   }
 }
 
