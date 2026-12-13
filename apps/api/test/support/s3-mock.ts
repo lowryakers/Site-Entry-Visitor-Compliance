@@ -46,6 +46,8 @@ export interface S3Mock {
   requests: { method: string; key: string; status: number }[];
   cors: string | null;
   setFault(fault: Fault): Promise<void>;
+  /** The next `n` copy requests answer 500 (a copy that fails, decision 0058). */
+  failCopies(n: number): void;
   /** Puts an object directly (test set-up). */
   putObject(key: string, body: Buffer, contentType: string, lastModified?: Date): void;
   close(): Promise<void>;
@@ -70,6 +72,7 @@ export async function startS3Mock(
   const objects = new Map<string, StoredObject>();
   const requests: S3Mock['requests'] = [];
   let fault: Fault = 'none';
+  let copyFailures = 0;
   const hanging = new Set<ServerResponse>();
   const sockets = new Set<Socket>();
   const signer = new SignatureV4({
@@ -247,6 +250,32 @@ export async function startS3Mock(
         );
         return;
       }
+      // CopyObject: a PUT naming its source in x-amz-copy-source ("bucket/key").
+      const copySource = req.headers['x-amz-copy-source'];
+      if (req.method === 'PUT' && typeof copySource === 'string') {
+        if (copyFailures > 0) {
+          copyFailures--;
+          record(500);
+          fail(res, 500, 'InternalError');
+          return;
+        }
+        const source = decodeURIComponent(copySource.replace(/^\//, ''));
+        const sourceKey = source.startsWith(`${bucket}/`) ? source.slice(bucket.length + 1) : '';
+        const from = objects.get(sourceKey);
+        if (!from) {
+          record(404);
+          fail(res, 404, 'NoSuchKey');
+          return;
+        }
+        const copied = { ...from, body: Buffer.from(from.body), lastModified: new Date() };
+        objects.set(key, copied);
+        record(200);
+        res.writeHead(200, { 'content-type': 'application/xml' });
+        res.end(
+          `<?xml version="1.0"?><CopyObjectResult><ETag>"${createHash('md5').update(copied.body).digest('hex')}"</ETag><LastModified>${copied.lastModified.toISOString()}</LastModified></CopyObjectResult>`,
+        );
+        return;
+      }
       if (req.method === 'PUT') {
         const declared = Number(req.headers['content-length'] ?? body.length);
         if (declared !== body.length) {
@@ -340,6 +369,9 @@ export async function startS3Mock(
     requests,
     get cors() {
       return state.cors;
+    },
+    failCopies(n) {
+      copyFailures = n;
     },
     async setFault(next) {
       if (fault === 'hang' && next !== 'hang') releaseHanging();

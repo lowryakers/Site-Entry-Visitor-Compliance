@@ -15,7 +15,7 @@ import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { newObjectKey } from '../storage/keys.ts';
-import { StorageUnavailable, type Storage } from '../storage/index.ts';
+import { StorageNotFound, StorageUnavailable, type Storage } from '../storage/index.ts';
 import { detectDocumentType } from './documents.ts';
 
 /** A signed PUT works this long. */
@@ -152,9 +152,11 @@ export function requireDirect(storage: Storage): void {
     throw new HttpError(404, 'not_found', 'Files are sent with the form here, not separately.');
 }
 
+const RETRY_REFUSED = () => badRequest('That upload can no longer be sent. Choose the file again.');
+
 /**
  * A retry from the same page: a new signed PUT for the same slot (same key),
- * its time moved on. Only while the upload is still open.
+ * its time moved on. Only for an upload that has not been submitted.
  */
 export async function retryUpload(
   db: Database,
@@ -166,13 +168,19 @@ export async function retryUpload(
   requireDirect(storage);
   const row = await withTenant(db, orgId, async (tx) => {
     const [found] = await openPending(tx, [uploadId]);
-    if (!found || !allowed(found))
-      throw badRequest('That upload can no longer be sent. Choose the file again.');
-    await tx
+    if (!found || !allowed(found)) throw RETRY_REFUSED();
+    // Only an upload nobody has submitted yet: never one attached, verified,
+    // or named by a sign-in, a late document or a booking and waiting to be
+    // attached. One statement, so a submission racing it either wins (and
+    // this is refused) or waits for it.
+    const moved = await tx
       .updateTable('pending_uploads')
       .set({ expires_at: sql<Date>`now() + interval '15 minutes'`, next_check_at: new Date() })
       .where('id', '=', found.id)
-      .execute();
+      .where('state', '=', 'issued')
+      .where('submitted_at', 'is', null)
+      .executeTakeFirst();
+    if (Number(moved.numUpdatedRows) !== 1) throw RETRY_REFUSED();
     return found;
   });
   return ticketFor(storage, {
@@ -183,34 +191,77 @@ export async function retryUpload(
   });
 }
 
+/**
+ * Where a verified file now lives: a copy under a new key, which no signed PUT
+ * names, so nothing can change it after it was checked; and the SHA-256 the
+ * server worked out over that copy's bytes (never the browser's).
+ */
+export interface StoredCopy {
+  key: string;
+  sha256: string;
+}
+
 export type Confirmation =
-  | { result: 'verified' }
+  | { result: 'verified'; stored: StoredCopy }
   /** Not there yet, or the bucket did not answer in time: check again later. */
   | { result: 'waiting'; reason: 'missing' | 'unavailable' }
   /** There, but not what was declared, or not a photo or PDF. The object is deleted. */
   | { result: 'refused'; reason: string };
 
+/** Is this object the declared size and type, by its own first bytes? */
+async function checkObject(
+  storage: Storage,
+  key: string,
+  row: Pick<PendingRow, 'size_bytes' | 'content_type'>,
+): Promise<'ok' | 'missing' | 'size' | 'content_type' | 'bytes'> {
+  const head = await storage.head(key);
+  if (!head) return 'missing';
+  if (head.size !== row.size_bytes || head.size < 1 || head.size > 8 * 1024 * 1024) return 'size';
+  if ((head.contentType ?? '').split(';')[0]?.trim().toLowerCase() !== row.content_type)
+    return 'content_type';
+  const first = await storage.readRange(key, 0, SNIFF_BYTES - 1);
+  const detected = detectDocumentType(first);
+  if (!detected || detected !== row.content_type) return 'bytes';
+  return 'ok';
+}
+
 /**
- * Step 3, outside any transaction: is the object there, the declared size and
- * type, and do its own first bytes say photo or PDF of that type? Never more
- * than `budgetMs` in all.
+ * Step 3, outside any transaction, never more than `budgetMs` in all:
+ *   a. the uploaded object is there, the declared size and type, and its own
+ *      first bytes say photo or PDF of that type;
+ *   b. the bucket copies it to a new key (<org_id>/<new uuid v4>) that no
+ *      signed PUT names, so the 10-minute PUT can no longer change what is kept;
+ *   c. the copy is checked the same way, and its SHA-256 worked out from its
+ *      bytes on the server.
+ * Only the copy is ever recorded. A copy or hash that fails or runs out of time
+ * leaves the upload waiting (the verifier job finishes it); a copy that is not
+ * what was checked (the file was swapped meanwhile) is refused.
  */
 export async function confirmUpload(
   storage: Storage,
-  row: Pick<PendingRow, 'storage_key' | 'size_bytes' | 'content_type'>,
+  row: Pick<PendingRow, 'org_id' | 'storage_key' | 'size_bytes' | 'content_type'>,
   budgetMs = CONFIRM_BUDGET_MS,
 ): Promise<Confirmation> {
   const check = async (): Promise<Confirmation> => {
-    const head = await storage.head(row.storage_key);
-    if (!head) return { result: 'waiting', reason: 'missing' };
-    if (head.size !== row.size_bytes || head.size < 1 || head.size > 8 * 1024 * 1024)
-      return { result: 'refused', reason: 'size' };
-    if ((head.contentType ?? '').split(';')[0]?.trim().toLowerCase() !== row.content_type)
-      return { result: 'refused', reason: 'content_type' };
-    const first = await storage.readRange(row.storage_key, 0, SNIFF_BYTES - 1);
-    const detected = detectDocumentType(first);
-    if (!detected || detected !== row.content_type) return { result: 'refused', reason: 'bytes' };
-    return { result: 'verified' };
+    const uploaded = await checkObject(storage, row.storage_key, row);
+    if (uploaded === 'missing') return { result: 'waiting', reason: 'missing' };
+    if (uploaded !== 'ok') return { result: 'refused', reason: uploaded };
+    const key = newObjectKey(row.org_id);
+    try {
+      await storage.copy(row.storage_key, key);
+    } catch (err) {
+      if (err instanceof StorageNotFound) return { result: 'waiting', reason: 'missing' };
+      throw err;
+    }
+    const copied = await checkObject(storage, key, row);
+    if (copied !== 'ok') {
+      await storage.delete(key).catch(() => undefined);
+      return copied === 'missing'
+        ? { result: 'waiting', reason: 'unavailable' }
+        : { result: 'refused', reason: copied };
+    }
+    const sha256 = await storage.sha256(key);
+    return { result: 'verified', stored: { key, sha256 } };
   };
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<Confirmation>((resolve) => {
@@ -229,6 +280,15 @@ export async function confirmUpload(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Inside the attach transaction: the object the browser was allowed to PUT to
+ * is listed for deletion, in the same transaction that records the copy. The
+ * deletion job removes it (it is no document's or bill of lading's).
+ */
+export async function retireUploadedObject(tx: TenantTx, uploadedKey: string): Promise<void> {
+  await sql`INSERT INTO storage.deletions (storage_key) VALUES (${uploadedKey})`.execute(tx);
 }
 
 /** Checks several at once, within one shared budget. */
@@ -282,12 +342,14 @@ export async function refuse(
  * attached and is refused with a 400 (never a unique-key 500).
  */
 export async function lockOpenUpload(tx: TenantTx, uploadId: string): Promise<void> {
+  // An UPDATE takes the row lock, and marks it submitted: from here a retry
+  // can no longer issue a new PUT for it (it stays marked if this commits).
   const row = await tx
-    .selectFrom('pending_uploads')
-    .select('id')
+    .updateTable('pending_uploads')
+    .set({ submitted_at: sql<Date>`coalesce(submitted_at, now())` })
     .where('id', '=', uploadId)
     .where('state', 'in', ['issued', 'uploaded'])
-    .forUpdate()
+    .returning('id')
     .executeTakeFirst();
   if (!row) throw UPLOAD_USED();
 }

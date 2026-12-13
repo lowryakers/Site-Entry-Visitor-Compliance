@@ -84,8 +84,14 @@ async function signsInWithFile(site: SignedUp, send: boolean) {
     },
   });
   if (SignInResponse.parse(res.json()).outcome !== 'signed_in') throw new Error('not signed in');
-  const key = new URL(ticket.url).pathname.split('/').slice(-2).join('/');
-  return { uploadId: ticket.uploadId, key };
+  // A file that arrived is kept under the copy's key (decision 0058, swap-proof);
+  // one that never arrived keeps only its upload slot.
+  const uploadedKey = new URL(ticket.url).pathname.split('/').slice(-2).join('/');
+  const { rows } = await admin.query<{ storage_key: string }>(
+    'SELECT d.storage_key FROM documents d JOIN pending_uploads p ON p.document_id = d.id WHERE p.id = $1',
+    [ticket.uploadId],
+  );
+  return { uploadId: ticket.uploadId, key: rows[0]?.storage_key ?? uploadedKey, uploadedKey };
 }
 
 /** Makes every visit and document of an org three years old (set-up only, triggers off). */

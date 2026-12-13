@@ -34,6 +34,7 @@ import {
   openPending,
   refuse,
   requireDirect,
+  retireUploadedObject,
   retryUpload,
   ticketFor,
   UPLOAD_USED,
@@ -195,15 +196,17 @@ export const staffRoutes =
                 kind,
                 row.expires_on ?? request.query.expiresOn,
                 {
+                  // The copy the server checked and hashed (decision 0058).
                   stored: {
-                    key: row.storage_key,
+                    key: confirmation.stored.key,
                     size: row.size_bytes,
-                    sha256: row.sha256,
+                    sha256: confirmation.stored.sha256,
                     contentType: row.content_type as DocumentType,
                   },
                 },
               );
               if (!(await markAttached(tx, row.id, { documentId }))) throw UPLOAD_USED();
+              await retireUploadedObject(tx, row.storage_key);
             }
             // Not confirmed in time: it stays linked to the visit, shown as
             // waiting, and the verifier records it when the bucket answers.

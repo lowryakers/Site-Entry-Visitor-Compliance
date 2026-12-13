@@ -15,7 +15,13 @@ import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import { detectImageType } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
-import { lockOpenUpload, markAttached, type Confirmation, type PendingRow } from './uploads.ts';
+import {
+  lockOpenUpload,
+  markAttached,
+  retireUploadedObject,
+  type Confirmation,
+  type PendingRow,
+} from './uploads.ts';
 
 export type DocumentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
 
@@ -59,6 +65,8 @@ type Given =
       current: boolean;
       uploadId: string;
       stored: StoredFile;
+      /** The object the browser PUT to: retired once the copy is recorded. */
+      uploadedKey: string;
     }
   // Sent to the bucket, not confirmed in time: recorded later by the verifier.
   // Not on file yet, so it counts as lacking.
@@ -102,12 +110,14 @@ export async function checkDocuments(
           expiresOn,
           current: expiresOn >= today,
           uploadId: d.uploadId,
+          // The copy the server checked and hashed, never the uploaded object.
           stored: {
-            key: checked.row.storage_key,
+            key: checked.confirmation.stored.key,
             size: checked.row.size_bytes,
-            sha256: checked.row.sha256,
+            sha256: checked.confirmation.stored.sha256,
             contentType: checked.row.content_type as DocumentType,
           },
+          uploadedKey: checked.row.storage_key,
         });
       } else {
         given.push({
@@ -197,6 +207,7 @@ export async function recordDocuments(
       // One upload never becomes two documents (a resent sign-in, a race).
       if (!(await markAttached(tx, g.uploadId, { documentId, visitId: ids.visitId })))
         throw badRequest('That upload was already used or has expired. Choose the file again.');
+      await retireUploadedObject(tx, g.uploadedKey);
       issued.push({ kind: g.kind, expiresOn: g.expiresOn, token });
     } else {
       const token = newToken();

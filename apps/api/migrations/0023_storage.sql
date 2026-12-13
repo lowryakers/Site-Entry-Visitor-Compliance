@@ -95,6 +95,9 @@ CREATE TABLE pending_uploads (
   added_by uuid,
   state text NOT NULL DEFAULT 'issued'
     CHECK (state IN ('issued', 'uploaded', 'attached', 'failed', 'expired')),
+  -- When a sign-in, a late document or a booking first named it. From then a
+  -- retry may not issue a new signed PUT for it.
+  submitted_at timestamptz,
   -- What it became, once attached. Ids only: no foreign key (see above).
   document_id uuid,
   booking_file_id uuid,

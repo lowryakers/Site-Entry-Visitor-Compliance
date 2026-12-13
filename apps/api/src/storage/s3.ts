@@ -6,7 +6,9 @@
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import type { Readable } from 'node:stream';
+import { createHash } from 'node:crypto';
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
@@ -331,6 +333,35 @@ export function s3Storage(
     async ping() {
       await call('ping', { retry: false, budgetMs: limits.requestTimeoutMs }, async (signal) => {
         await send(signal, new HeadBucketCommand({ Bucket }));
+      });
+    },
+
+    async copy(fromKey, toKey) {
+      await call('copy', { retry: true, budgetMs: limits.requestTimeoutMs }, async (signal) => {
+        await send(
+          signal,
+          new CopyObjectCommand({
+            Bucket,
+            Key: toKey,
+            // The source as "bucket/key", each part URL-encoded.
+            CopySource: `${Bucket}/${fromKey.split('/').map(encodeURIComponent).join('/')}`,
+          }),
+        );
+      });
+    },
+
+    async sha256(key) {
+      // The read and the hash are one call: the whole stream inside its budget,
+      // the breaker and the cap, and retried from the start if it fails.
+      return call('hash', { retry: true, budgetMs: limits.requestTimeoutMs }, async (signal) => {
+        const r = await send<{ Body?: AsyncIterable<Uint8Array> }>(
+          signal,
+          new GetObjectCommand({ Bucket, Key: key }),
+        );
+        if (!r.Body) throw new StorageNotFound();
+        const hash = createHash('sha256');
+        for await (const chunk of r.Body) hash.update(chunk);
+        return hash.digest('hex');
       });
     },
 

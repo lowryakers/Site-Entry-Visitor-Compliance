@@ -254,9 +254,11 @@ describe('a visitor document', () => {
       contractorSignsIn(site, [{ kind: 'insurance', uploadId: ticket.uploadId }]),
     ]);
     expect(both.map((r) => r.statusCode).sort()).toEqual([200, 400]);
-    const docs = await admin.query('SELECT id FROM documents WHERE storage_key = $1', [
-      new URL(ticket.url).pathname.split('/').slice(-2).join('/'),
-    ]);
+    // One document from the one upload (kept under the copy's key, decision 0058).
+    const docs = await admin.query(
+      'SELECT d.id FROM documents d WHERE d.org_id = (SELECT org_id FROM pending_uploads WHERE id = $1)',
+      [ticket.uploadId],
+    );
     expect(docs.rows).toHaveLength(1);
   });
 
@@ -286,15 +288,11 @@ describe('a visitor document', () => {
     expect(asB.headers.location).toBeUndefined();
   });
 
-  it('a retry gives a new signed PUT for the same file slot', async () => {
+  it('a retry before the upload is submitted gives a new signed PUT for the same file slot', async () => {
     const site = await signUpAndSignIn(app);
     const file = pdfOf();
     const { ticket } = await entryTicket(site, file);
     if (!ticket) throw new Error('no ticket');
-    const body = signedIn(
-      await contractorSignsIn(site, [{ kind: 'insurance', uploadId: ticket.uploadId }]),
-    );
-    expect(body.uploads[0]?.status).toBe('waiting');
     const retry = await ticketFrom(app, `/api/entry/${site.entryToken}/uploads/retry`, {
       uploadId: ticket.uploadId,
     });

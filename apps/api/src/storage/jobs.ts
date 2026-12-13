@@ -5,7 +5,7 @@
 import { sql } from 'kysely';
 import type { DocumentKind } from '@app/shared';
 import type { Database } from '../db/database.ts';
-import { withTenant } from '../db/tenant.ts';
+import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { hashToken, newToken } from '../domain/tokens.ts';
 import { insertLateDocument, siteToday, type DocumentType } from '../domain/documents.ts';
 import { insertBillOfLading } from '../domain/scheduling.ts';
@@ -15,7 +15,9 @@ import {
   markAttached,
   openPending,
   refuse,
+  retireUploadedObject,
   type PendingRow,
+  type StoredCopy,
 } from '../domain/uploads.ts';
 import { StorageUnavailable } from './errors.ts';
 import { orgOfKey } from './keys.ts';
@@ -27,22 +29,31 @@ export interface JobLog {
   error: (obj: object, msg: string) => void;
 }
 
-const stored = (row: PendingRow) => ({
-  key: row.storage_key,
-  size: row.size_bytes,
-  sha256: row.sha256,
-  contentType: row.content_type as DocumentType,
-});
-
-/** The rows an upload becomes, once the bucket has confirmed it. */
-async function attach(db: Database, row: PendingRow): Promise<boolean> {
+/**
+ * The rows an upload becomes, once the bucket has confirmed it: always the
+ * checked copy and the server's SHA-256, and the uploaded object retired in the
+ * same transaction.
+ */
+async function attach(db: Database, row: PendingRow, copy: StoredCopy): Promise<boolean> {
+  const stored = () => ({
+    key: copy.key,
+    size: row.size_bytes,
+    sha256: copy.sha256,
+    contentType: row.content_type as DocumentType,
+  });
   return withTenant(db, row.org_id, async (tx) => {
+    const attached = await record(tx);
+    if (attached) await retireUploadedObject(tx, row.storage_key);
+    return attached;
+  });
+
+  async function record(tx: TenantTx): Promise<boolean> {
     await lockOpenUpload(tx, row.id);
     if (row.scope === 'booking' && row.booking_id) {
       const bookingFileId = await insertBillOfLading(
         tx,
         { id: row.booking_id, org_id: row.org_id },
-        { stored: stored(row) },
+        { stored: stored() },
       );
       return markAttached(tx, row.id, { bookingFileId });
     }
@@ -59,7 +70,7 @@ async function attach(db: Database, row: PendingRow): Promise<boolean> {
         visit,
         row.kind as DocumentKind,
         row.expires_on,
-        { stored: stored(row) },
+        { stored: stored() },
       );
       return markAttached(tx, row.id, { documentId });
     }
@@ -74,9 +85,9 @@ async function attach(db: Database, row: PendingRow): Promise<boolean> {
         kind: row.kind,
         expires_on: row.expires_on,
         content_type: row.content_type,
-        storage_key: row.storage_key,
+        storage_key: copy.key,
         size_bytes: row.size_bytes,
-        sha256: row.sha256,
+        sha256: copy.sha256,
         token_hash: hashToken(newToken()),
       })
       .returning('id')
@@ -93,7 +104,7 @@ async function attach(db: Database, row: PendingRow): Promise<boolean> {
     if (!(await markAttached(tx, row.id, { documentId: document.id })))
       throw new Error('upload settled meanwhile');
     return true;
-  });
+  }
 }
 
 export interface VerifyResult {
@@ -136,7 +147,7 @@ export async function verifyPendingUploads(
       continue;
     }
     try {
-      if (await attach(db, row)) result.attached++;
+      if (await attach(db, row, confirmation.stored)) result.attached++;
     } catch (err) {
       log.error({ err, uploadId: row.id }, 'storage verifier: attaching an upload failed');
     }

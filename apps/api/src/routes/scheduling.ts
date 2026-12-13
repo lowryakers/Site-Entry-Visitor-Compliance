@@ -66,6 +66,7 @@ import {
   openPending,
   refuse,
   requireDirect,
+  retireUploadedObject,
   retryUpload,
   ticketFor,
   UPLOAD_USED,
@@ -328,15 +329,17 @@ export const schedulingRoutes =
                 tx,
                 { id: found.bookingId, org_id: found.orgId },
                 {
+                  // The copy the server checked and hashed (decision 0058).
                   stored: {
-                    key: row.storage_key,
+                    key: confirmation.stored.key,
                     size: row.size_bytes,
-                    sha256: row.sha256,
+                    sha256: confirmation.stored.sha256,
                     contentType: row.content_type,
                   },
                 },
               );
               if (!(await markAttached(tx, row.id, { bookingFileId }))) throw UPLOAD_USED();
+              await retireUploadedObject(tx, row.storage_key);
             }
             return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
           });

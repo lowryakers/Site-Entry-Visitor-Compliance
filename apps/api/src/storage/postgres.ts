@@ -20,6 +20,8 @@ export function postgresStorage(): Storage {
     list: off,
     ping: () => Promise.resolve(),
     put: off,
+    copy: off,
+    sha256: off,
     getStream: off,
     stats: () => ({
       ok: 0,

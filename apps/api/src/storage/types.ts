@@ -62,6 +62,14 @@ export interface Storage {
   list(prefix: string, next?: string, pageSize?: number): Promise<ListPage>;
   /** A cheap call that proves the bucket answers. */
   ping(): Promise<void>;
+  /**
+   * A copy of an object under a new key, made by the bucket itself (nothing
+   * passes through the API). Safe to repeat, so retried within its budget.
+   * StorageNotFound when the source is gone.
+   */
+  copy(fromKey: string, toKey: string): Promise<void>;
+  /** The SHA-256 of the whole object, streamed through the hash, as hex. */
+  sha256(key: string): Promise<string>;
   /** Backfill only (scripts/storage-backfill.ts): one whole object up. Not retried. */
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   /** Backfill only: the whole object as a stream, to hash it on the way through. */

@@ -78,12 +78,31 @@ LOCKED`, 20 at a time) checks it as above and records it. Thirty minutes after
 - **Inline is still accepted when the bucket is on.** A page loaded before a
   deploy may still send a file inline; it is stored in Postgres as before, so it
   never fails, and the backfill moves it later.
-- **The SHA-256 is the browser's.** It is worked out over the bytes the
-  browser sends and recorded as declared. In this version the bucket does not
-  verify it (the API checks size, type and the first 4 KB). The backfill does
-  verify it, by reading each moved file back. Follow-up: have the bucket check
-  it (`x-amz-checksum-sha256` in the signature) once that is tested on the live
-  bucket.
+- **A checked file can never be swapped (December 13).** The signed PUT works
+  for 10 minutes, so the object it names could be replaced after the API
+  checked it. So once a file is verified, the bucket copies it to a new key
+  (`<org_id>/<new uuid v4>`) that no signed PUT names; the copy is checked again
+  (size, type, first bytes) and only the copy is recorded on the document or
+  bill of lading. The uploaded object is listed in `storage.deletions` in the
+  same transaction that records the copy. The copy runs outside any
+  transaction, with the same timeouts, retries, breaker and in-flight cap as
+  every bucket call (CopyObject is safe to repeat). If the copy fails or runs
+  out of time, the old key is kept, the upload stays pending and the verifier
+  job finishes it; where the site stops entry without a document, the sign-in
+  is the same 503 as when the bucket does not answer.
+- **The SHA-256 is the server's (December 13).** It is worked out by streaming
+  the stored copy through the hash, outside any transaction, inside the same
+  call budget and breaker. The browser's declared value is kept on the pending
+  upload only; the document and bill of lading hold the server's. A failed hash
+  is a bucket failure: the upload stays pending and the verifier retries it.
+- **Retry only before submission (December 13).** A retry may re-issue a PUT
+  only for an upload in state `issued` that no sign-in, late document or
+  booking has named (`pending_uploads.submitted_at` is null). Naming it sets
+  `submitted_at` in the same statement that locks it; one attached, verified, or
+  waiting to be attached is refused.
+- **The public /security page is unchanged** until the bucket is live and the
+  owner approves new wording. The draft is `docs/drafts/security-page-bucket-wording.md`.
+  The privacy policy and DPA drafts stay as proposed.
 - **The bucket's bookkeeping is outside `public`**, in its own schema
   `storage` (like `growth`, decision 0023): `storage.deletions` (objects to
   delete), `storage.backfill_state` (the backfill's place and pause switch) and

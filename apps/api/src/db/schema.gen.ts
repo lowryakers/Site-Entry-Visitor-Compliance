@@ -303,6 +303,7 @@ export interface PendingUploads {
   size_bytes: number;
   state: Generated<string>;
   storage_key: string;
+  submitted_at: Timestamp | null;
   visit_id: string | null;
 }
 
