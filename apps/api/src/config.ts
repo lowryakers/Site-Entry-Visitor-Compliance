@@ -116,6 +116,14 @@ export const ServerConfig = z
     STORAGE_SWEEP_DRY_RUN: flag,
     /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
     CORS_EXTRA_ORIGINS: z.string().optional(),
+    // ── The in-app request for a G2 review (decision 0064). Off unless both are set. ──
+    /** Show the owner's review banner. Off: nothing renders, and its routes answer 404. */
+    REVIEW_ASK_ENABLED: flag,
+    /** The G2 listing the banner opens. https only; empty or unset keeps the banner off. */
+    REVIEW_ASK_URL: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.url({ protocol: /^https$/, error: 'must be an https:// address' }).optional(),
+    ),
   })
   .superRefine((c, ctx) => {
     // All or none, and the message names what is missing, never a value.
@@ -209,6 +217,14 @@ export function s3Settings(c: ServerConfig) {
     region: c.S3_REGION,
     forcePathStyle: c.S3_FORCE_PATH_STYLE,
   };
+}
+
+/**
+ * The review banner's settings (decision 0064): its URL when the flag is on and
+ * the listing exists; null otherwise, and then nothing renders.
+ */
+export function reviewAskSettings(c: ServerConfig): { url: string } | null {
+  return c.REVIEW_ASK_ENABLED && c.REVIEW_ASK_URL ? { url: c.REVIEW_ASK_URL } : null;
 }
 
 export const MigrationConfig = z.object({

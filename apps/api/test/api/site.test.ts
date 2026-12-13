@@ -6,13 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
-import { legalSource } from '../../src/site/pages.ts';
-import { SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { legalSource, SITE_TEXT } from '../../src/site/pages.ts';
+import { COST_GUIDE_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
 import { COMPETITORS } from '../../src/site/competitors.ts';
 import { SQF_SOURCE } from '../../src/site/compare.ts';
+import { quoteVendors } from '../../src/site/cost-guide.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -39,10 +40,20 @@ const SCRIPTS_OF = (url: string) => [
 ];
 /** Where a page's Start free trial goes: a solution page names itself (decision 0051). */
 // Solution and comparison pages tag their sign-up links with their slug (decisions 0051, 0052).
+// The cost guide tags both languages' links cost-guide (decision 0063).
+const COST_GUIDE = Object.values(COST_GUIDE_PATHS) as string[];
 const SIGNUP_OF = (url: string) =>
   SOLUTIONS.some((s) => s.path === url) || COMPETITORS.some((c) => `/${c.slug}` === url)
     ? `${APP}/signup?from=${url.slice(1)}`
-    : `${APP}/signup`;
+    : COST_GUIDE.includes(url)
+      ? `${APP}/signup?from=cost-guide`
+      : `${APP}/signup`;
+/** A page's language, from <html lang>: English, or Spanish where a page is
+ * served in Spanish (decision 0063). */
+const langOf = (html: string) => (/<html lang="(en|es)">/.exec(html)?.[1] ?? 'none') as 'en' | 'es';
+/** The header's words in a page's language. */
+const W = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu', html: string) =>
+  SITE_TEXT[key][langOf(html)];
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -160,10 +171,14 @@ describe('the front page story', () => {
   });
 
   it('links Pricing from the header, before Sign in, on every public page', async () => {
-    for (const url of PUBLIC_PAGES)
-      expect((await get(url)).body, url).toMatch(
-        /<nav class="top" aria-label="Main">\s*<a class="pricing" href="\/#pricing">Pricing<\/a>\s*<a href="[^"]*\/login">Sign in<\/a>/,
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url)).body;
+      expect(html, url).toMatch(
+        new RegExp(
+          `<nav class="top" aria-label="${W('main', html)}">\\s*<a class="pricing" href="/#pricing">${W('pricing', html)}</a>\\s*<a href="[^"]*/login">${W('signIn', html)}</a>`,
+        ),
       );
+    }
   });
 
   it('labels every illustration as sample data', async () => {
@@ -181,15 +196,17 @@ describe('the phone menu (no script)', () => {
       const html = (await get(url)).body;
       const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
       expect(header, url).toContain('<details class="menu">');
-      expect(header, url).toContain('<summary class="menu-btn" aria-label="Menu">');
+      expect(header, url).toContain(`<summary class="menu-btn" aria-label="${W('menu', html)}">`);
       expect(header, url).toMatch(
-        /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
+        new RegExp(
+          `<a class="menu-row" href="/#pricing">${W('pricing', html)}</a>\\s*<a class="menu-row" href="[^"]*/login">${W('signIn', html)}</a>`,
+        ),
       );
       expect(header, url).toContain(
-        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">Start free trial</a>`,
+        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-d" href="${SIGNUP_OF(url)}">Start free trial</a>`,
+        `<a class="cta cta-d" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
       expect(scripts, url).toEqual(SCRIPTS_OF(url));
@@ -233,10 +250,21 @@ describe('every public page', () => {
       const compareSources = compared
         ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
         : [];
+      // The cost guide links every competitor's source, and its two languages
+      // name each other's address (hreflang, decision 0063).
+      const costSources = COST_GUIDE.includes(url)
+        ? [
+            ...COMPETITORS.map((c) => c.sourceUrl),
+            ...quoteVendors().map((v) => v.sourceUrl),
+            SQF_SOURCE,
+            ...COST_GUIDE.map((path) => `https://entrisa.com${path}`),
+          ]
+        : [];
       const outbound = [
         ...(url === '/support' ? [STATUS_URL] : []),
         ...(toolSources[url] ? [toolSources[url]] : []),
         ...compareSources,
+        ...costSources,
         canonical,
         ...sources,
       ];
@@ -248,7 +276,14 @@ describe('every public page', () => {
   });
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
-    const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
+    // A Spanish page's footer is the same English footer, marked lang="en" (decision 0063).
+    const footer = (html: string) =>
+      /<div class="foot"(?: lang="en")?>[\s\S]*?<\/footer><\/div>/
+        .exec(html)?.[0]
+        .replace(
+          langOf(html) === 'es' ? '<div class="foot" lang="en">' : /^$/,
+          '<div class="foot">',
+        );
     // A solution page's Start free trial names the page (decision 0051); the rest is the same.
     const header = (html: string) =>
       /<header class="top">[\s\S]*?<\/header>/
@@ -256,9 +291,21 @@ describe('every public page', () => {
         .replace(/\/signup\?from=[a-z-]+"/g, '/signup"');
     const home = (await get('/')).body;
     expect(footer(home)).toBeDefined();
+    // And a Spanish page's header is the same header, in its words.
+    const inLang = (html: string, lang: 'en' | 'es') =>
+      (['main', 'pricing', 'signIn', 'startTrial', 'menu'] as const).reduce(
+        (h, key) =>
+          h
+            .replaceAll(`>${SITE_TEXT[key].en}<`, `>${SITE_TEXT[key][lang]}<`)
+            .replaceAll(
+              `aria-label="${SITE_TEXT[key].en}"`,
+              `aria-label="${SITE_TEXT[key][lang]}"`,
+            ),
+        html,
+      );
     for (const url of PAGES.slice(1)) {
       const html = (await get(url)).body;
-      expect(header(html), url).toBe(header(home));
+      expect(header(html), url).toBe(inLang(header(home) ?? '', langOf(html)));
       expect(footer(html), url).toBe(footer(home));
       expect(html).toContain(
         '<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>',
@@ -366,6 +413,7 @@ describe('for search engines', () => {
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
       ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
+      ...COST_GUIDE.map((path) => `https://entrisa.com${path}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
@@ -522,7 +570,7 @@ describe('search results and share cards (decision 0043)', () => {
       expect(meta(html, 'og:type'), url).toBe('website');
       expect(meta(html, 'og:site_name'), url).toBe('Entrisa');
       expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa.png');
-      expect(meta(html, 'og:locale'), url).toBe('en_US');
+      expect(meta(html, 'og:locale'), url).toBe(langOf(html) === 'es' ? 'es_US' : 'en_US');
       expect(meta(html, 'twitter:card'), url).toBe('summary_large_image');
     }
   });

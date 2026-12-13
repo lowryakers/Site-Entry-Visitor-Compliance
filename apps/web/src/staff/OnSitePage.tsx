@@ -11,6 +11,7 @@ import { Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
+import { ReviewAsk } from './ReviewAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
@@ -96,6 +97,8 @@ export function OnSitePage({
 
   return (
     <>
+      {/* The owner only (decision 0064); the server also refuses anyone else. */}
+      {isOwner && <ReviewAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted
           billing={billing}

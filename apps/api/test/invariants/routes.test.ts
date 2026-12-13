@@ -33,6 +33,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /swipedon-alternative',
     'GET /greetly-alternative',
     'GET /ilobby-alternative',
+    // The cost guide (decision 0063), English and Spanish, rate-limited.
+    'GET /visitor-management-software-cost',
+    'GET /es/visitor-management-software-cost',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',

@@ -1,6 +1,6 @@
 import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
-import { parseConfig, s3Settings, ServerConfig } from './config.ts';
+import { parseConfig, reviewAskSettings, s3Settings, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
@@ -93,6 +93,7 @@ const app = await buildServer({
   documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
   schedulingEnabled: config.SCHEDULING_ENABLED,
   demoEnabled: config.DEMO_ENABLED,
+  reviewAsk: reviewAskSettings(config),
   storage,
   billing,
   retentionCoupons: {
