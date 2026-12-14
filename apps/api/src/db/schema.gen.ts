@@ -256,6 +256,7 @@ export interface LoginTokens {
 export interface Organizations {
   created_at: Generated<Timestamp>;
   expired_documents: Generated<string>;
+  field_labels: Generated<Json>;
   id: string;
   is_demo: Generated<boolean>;
   name: string;
@@ -293,6 +294,17 @@ export interface OutboundEmails {
   sent_at: Timestamp | null;
   template: string;
   to_address: string;
+}
+
+export interface PackBaselines {
+  content: Json | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  org_id: string;
+  pack_id: string;
+  pack_version: number | null;
+  reason: string;
+  setup: string | null;
 }
 
 export interface PendingUploads {
@@ -602,6 +614,7 @@ export interface DB {
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
+  pack_baselines: PackBaselines;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
