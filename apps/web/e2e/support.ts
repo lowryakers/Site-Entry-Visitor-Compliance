@@ -11,7 +11,7 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const { overflow, wide } = await page.evaluate(() => {
+  const { overflow, wide, where } = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     // What sticks out past the screen's edge and is not inside something that
     // scrolls or clips it: named in the failure, so a phone-only overflow
@@ -40,7 +40,9 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
           `text in ${name(n.parentElement)} right=${String(Math.round(right))} "${(n.textContent ?? '').trim().slice(0, 60)}"`,
         );
     }
+    const where = `scrollX=${String(window.scrollX)} html=${String(document.documentElement.scrollWidth)} body=${String(document.body.scrollWidth)} client=${String(width)} visual=${String(window.visualViewport?.width ?? '?')}`;
     return {
+      where,
       overflow: document.documentElement.scrollWidth - width,
       // Nothing outside a scroller: list what is inside one, as the next lead.
       wide: (elements.length + texts.length
@@ -56,7 +58,7 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   });
   expect(
     overflow,
-    `wider than the screen (${String(overflow)}px): ${wide.join(' | ')}`,
+    `wider than the screen (${String(overflow)}px; ${where}): ${wide.join(' | ')}`,
   ).toBeLessThanOrEqual(0);
 }
 

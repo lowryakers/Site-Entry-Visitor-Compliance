@@ -11,6 +11,7 @@ import type { Language } from '@app/shared/locale';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
+import { expectNoHorizontalScroll } from './support.ts';
 import { CATALOG } from './packs.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
@@ -23,6 +24,10 @@ for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
     await useLanguage(page, 'en');
     await signUpSite(page, `hook-${language}-${info.project.name}`);
     await useLanguage(page, language); // registered last, so it wins on the next page load
+    // Setup as a whole first, then opened straight at the section.
+    await page.goto('/app/setup');
+    await expect(page.locator('#integrations h2')).toBeVisible();
+    await expectNoHorizontalScroll(page);
     await page.goto('/app/setup#integrations');
     const section = page.locator('#integrations');
     await expect(section.getByRole('heading', { name: m['integrations.title'] })).toBeVisible();
