@@ -9,11 +9,12 @@ import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { failureReason } from './SetupPage.tsx';
 
-// Never wider than its column: Safari sizes a select to its longest option,
-// and the Spanish owner role ("Propietario · todo, incluida la facturación…")
-// is wider than a phone.
+// Never wider than its column, and its text clipped inside it: Safari sizes a
+// select to its longest option and lets that text spill past the box, and the
+// Spanish owner role ("Propietario · todo, incluida la facturación…") is wider
+// than a phone. The open list still shows every option in full.
 const SELECT =
-  'min-h-(--spacing-touch) max-w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) max-w-full min-w-0 truncate rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
 export function TeamSection({
   myRole,
