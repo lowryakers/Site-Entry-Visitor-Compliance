@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { retryableImport } from '../ui/retryable-import.ts';
 import { en, type MessageKey, type Messages } from './en.ts';
 
 export type { Language };
@@ -17,9 +18,11 @@ const STORAGE_KEY = 'language';
 // only for a visitor who reads Spanish (main.tsx waits for it before the first
 // screen, so a Spanish visitor never sees English first). Switching mid-flow
 // fetches it first and changes the words once, when it has arrived.
+// A Spanish file that failed to arrive can be fetched again (the switch).
+const importEs = retryableImport(() => import('./es.ts'), '__chunk:es__');
 const loaders: Record<Language, () => Promise<Messages>> = {
   en: () => Promise.resolve(en),
-  es: () => import('./es.ts').then((m) => m.es),
+  es: () => importEs().then((m) => m.es),
 };
 const loaded: Partial<Record<Language, Messages>> = { en };
 

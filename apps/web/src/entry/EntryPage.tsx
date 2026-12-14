@@ -42,6 +42,13 @@ import {
 import { siteLabel } from './site-label.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { onDemand, whenIdle } from '../ui/on-demand.tsx';
+import { retryableImport } from '../ui/retryable-import.ts';
+
+const importDocumentStep = retryableImport(
+  () => import('./DocumentStep.tsx'),
+  '__chunk:DocumentStep__',
+);
+const importPassPage = retryableImport(() => import('./PassPage.tsx'), '__chunk:PassPage__');
 import {
   bookedNote,
   demoPass,
@@ -80,9 +87,9 @@ interface Signature {
 
 // The document step and the pass are fetched when needed, not in the first
 // download, and fetched early, as soon as a sign-in starts (below).
-const documentStep = onDemand(() => import('./DocumentStep.tsx').then((m) => m.DocumentStep));
+const documentStep = onDemand(() => importDocumentStep().then((m) => m.DocumentStep));
 const DocumentStep = documentStep.Component;
-export const passPage = onDemand(() => import('./PassPage.tsx').then((m) => m.PassPage));
+export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage));
 
 type Step =
   | { name: 'type' }

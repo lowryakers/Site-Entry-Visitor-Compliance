@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 // The API's own security headers, CSP included, so the built app runs under
 // exactly the production policy in the browser tests (vite preview serves it).
 import { pageSecurityHeaders } from '../api/src/http/security-headers.ts';
@@ -33,8 +33,41 @@ function bucketOrigins(endpoint: string, bucket: string): string[] {
   return [`${url.protocol}//${bucket}.${url.host}`, url.origin];
 }
 
+/**
+ * The address of a file fetched on demand, so it can be fetched before it is
+ * imported and a failed fetch tried again (src/ui/retryable-import.ts). The
+ * source names the module as '__chunk:Name__' (its file name without
+ * extension); the build puts in the address of the built file that holds it,
+ * and fails if there is none.
+ */
+function chunkAddresses(): Plugin {
+  return {
+    name: 'entrisa-chunk-addresses',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      // The file that holds each module, named by the module's file name.
+      const byName = new Map<string, string>();
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue;
+        for (const id of file.moduleIds) {
+          const name = /([^/]+)\.tsx?$/.exec(id)?.[1];
+          if (name && !byName.has(name)) byName.set(name, `/${file.fileName}`);
+        }
+      }
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue;
+        file.code = file.code.replace(/__chunk:(\w+)__/g, (placeholder, name: string) => {
+          const address = byName.get(name);
+          if (!address) this.error(`No built file for ${placeholder}`);
+          return address;
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), chunkAddresses()],
   server: { proxy: api },
   // In the browser tests files go to a test bucket (decision 0058): its origins
   // join connect-src exactly as the API adds them in production.
