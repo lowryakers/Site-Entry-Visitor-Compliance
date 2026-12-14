@@ -604,7 +604,7 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
-  // Setup, Integrations: the signed webhook for sign-ins (decision 0069).
+  // Setup, Integrations: the signed webhook for sign-ins (decision 0072).
   'setup.nav.integrations': 'Integrations',
   'integrations.title': 'Integrations',
   'integrations.hint':

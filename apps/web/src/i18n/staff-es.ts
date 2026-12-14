@@ -637,7 +637,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0069).
+  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0072).
   // es: needs a native read
   'setup.nav.integrations': 'Integraciones',
   // es: needs a native read

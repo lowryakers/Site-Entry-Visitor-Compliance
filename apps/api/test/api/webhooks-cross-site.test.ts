@@ -1,4 +1,4 @@
-// The webhook's outbox across sites (decision 0069): the demo site never sends
+// The webhook's outbox across sites (decision 0072): the demo site never sends
 // (0049), and the nightly purge takes a visit's deliveries with it (0021). A
 // database of its own: there can be one demo site, and the purge works
 // across every site at once.
