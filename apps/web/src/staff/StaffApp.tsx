@@ -135,10 +135,7 @@ export default function StaffApp() {
 
   return (
     <div className="staff-shell flex min-h-dvh flex-col">
-      {/* overflow-x-clip: the tab row below scrolls inside itself, but iPhone
-          Safari still counted its hidden end as page width on Setup in Spanish
-          (43 px sideways). Clipping here keeps the page its own width. */}
-      <header className="overflow-x-clip border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
+      <header className="border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
         <div className={`${COLUMN} flex flex-col gap-1 py-2`}>
           <div className="flex items-center justify-between gap-x-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -167,13 +164,10 @@ export default function StaffApp() {
           <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
             {session.organization.name}
           </p>
-          {/* One row on a phone: narrower tabs, and if they still do not fit (in
-              Spanish, say), the row scrolls sideways on its own; the page never does.
-              The padding keeps the focus ring inside the scrolling row. */}
-          <nav
-            aria-label={session.organization.name}
-            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
-          >
+          {/* Narrower tabs on a phone, wrapping to a second line when they do
+              not fit (in Spanish, say). A row that scrolled sideways inside
+              itself still left Setup 43 px wide on an iPhone in Spanish. */}
+          <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
