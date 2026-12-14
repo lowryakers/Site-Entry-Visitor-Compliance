@@ -1,5 +1,5 @@
 -- What a visitor is told when the check-in page cannot load or send within
--- 8 seconds (decision 0069): the site's own sentence, in English and Spanish,
+-- 8 seconds (decision 0070): the site's own sentence, in English and Spanish,
 -- and a phone number to call. Kept with the site's other look settings,
 -- edited under Setup -> Site look.
 --

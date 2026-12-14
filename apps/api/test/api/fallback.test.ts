@@ -1,5 +1,5 @@
 // What a visitor is told when the check-in page cannot load or send (decision
-// 0069): the site's sentence and phone, saved under Setup -> Site look, sent
+// 0070): the site's sentence and phone, saved under Setup -> Site look, sent
 // with every entry config, audited without the words or the number; and the
 // site's own paper sign-in sheet.
 import { Branding, EntryConfig, ErrorResponse } from '@app/shared';

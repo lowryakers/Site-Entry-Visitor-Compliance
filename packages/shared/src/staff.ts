@@ -143,7 +143,7 @@ export const Branding = z.object({
   showEntrisaLink: z.boolean(),
   /**
    * Said when the check-in page cannot load or send within 8 seconds (decision
-   * 0069); null: the default sentence about the paper sheet. Customer text.
+   * 0070); null: the default sentence about the paper sheet. Customer text.
    */
   fallback: LocalizedText.nullable(),
   /** A number the visitor can call from that screen; null: no Call button. */
@@ -188,6 +188,16 @@ export const ExportQuery = z
     path: ['to'],
   });
 export type ExportQuery = z.input<typeof ExportQuery>;
+
+/**
+ * "Download everything now" (decision 0069): the site's whole kept history, as
+ * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
+ * through the same two export routes. Empty when there is nothing to download.
+ */
+export const ExportHistory = z.object({
+  ranges: z.array(z.object({ from: z.iso.date(), to: z.iso.date() })),
+});
+export type ExportHistory = z.infer<typeof ExportHistory>;
 
 // ── Evacuation roll call (decision 0018) ─────────────────────────────────────
 

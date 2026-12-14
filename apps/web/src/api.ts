@@ -15,6 +15,7 @@ import type {
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
+  ExportHistory,
   ErrorResponse,
   LoginRequest,
   PackChoice,
@@ -140,7 +141,7 @@ export const api = {
 
   entryConfig: (token: string) => {
     // The request public/entry-early-v1.js started while the app downloaded,
-    // taken once (decision 0069). A retry asks again.
+    // taken once (decision 0070). A retry asks again.
     const early = (window as { __entryConfig?: { token: string; response: Promise<Response> } })
       .__entryConfig;
     if (early?.token === encodeURIComponent(token)) {
@@ -248,6 +249,8 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
+  // "Download everything now" on the cancel page (decision 0069).
+  exportHistory: () => call<ExportHistory>('GET', '/api/staff/exports/history'),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),

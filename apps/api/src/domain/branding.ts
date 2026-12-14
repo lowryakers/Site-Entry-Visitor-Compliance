@@ -21,7 +21,7 @@ export interface SiteBranding {
   welcome: LocalizedText | null;
   /** "Visitor sign-in by Entrisa" under the visitor screens (decision 0055). */
   showEntrisaLink: boolean;
-  /** Said when the check-in page cannot load or send (decision 0069); null: the default. */
+  /** Said when the check-in page cannot load or send (decision 0070); null: the default. */
   fallback: LocalizedText | null;
   fallbackPhone: string | null;
 }

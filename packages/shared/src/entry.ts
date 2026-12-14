@@ -104,7 +104,7 @@ export const EntryConfig = z.object({
     entrisaLink: z.boolean(),
     /**
      * What to say when this page cannot load or send within 8 seconds
-     * (decision 0069). The phone keeps it from its last load, so it is there
+     * (decision 0070). The phone keeps it from its last load, so it is there
      * when the network is not. sentence null: the default.
      */
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),

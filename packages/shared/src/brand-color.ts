@@ -132,7 +132,7 @@ export function normalizeWelcome(
   return { ok: true, value: es.value ? { en: en.value, es: es.value } : { en: en.value } };
 }
 
-// ── When the check-in page cannot load or send (decision 0069) ───────────────
+// ── When the check-in page cannot load or send (decision 0070) ───────────────
 
 /** The site's own sentence: the welcome line's rules, a little longer. */
 export const FALLBACK_MAX = 200;

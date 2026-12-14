@@ -1,5 +1,5 @@
 // What a visitor is told when this page cannot load or send within 8 seconds
-// (decision 0069): the site's own sentence, else the default about the paper
+// (decision 0070): the site's own sentence, else the default about the paper
 // sheet at the front desk, and a number to call when the site gave one.
 //
 // The network is the thing that is failing, so the sentence and the number

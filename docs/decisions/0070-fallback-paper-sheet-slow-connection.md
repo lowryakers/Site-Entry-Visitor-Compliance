@@ -1,4 +1,4 @@
-# 0069 When the check-in page cannot load or send: the site's sentence, a paper sheet, and a slow-connection budget
+# 0070 When the check-in page cannot load or send: the site's sentence, a paper sheet, and a slow-connection budget
 
 **Status: Accepted (owner, December 14, 2026)** (PR-D of the December 14 build plan).
 
