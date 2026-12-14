@@ -71,6 +71,10 @@ export function checkoutSessionParams(
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     locale: input.language,
+    // Stripe's Managed Payments refuses custom_text (the charge line below).
+    // Live has it off by default; test mode has it on, so it is turned off per
+    // session. Harmless where it is already off.
+    managed_payments: { enabled: false },
     // Above the Subscribe button, only when a trial comes first: the card is
     // charged automatically after it, and how to cancel (decision 0042).
     ...(input.withTrial
