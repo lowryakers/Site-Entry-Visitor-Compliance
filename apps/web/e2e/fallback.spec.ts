@@ -1,5 +1,5 @@
 // When the visitor check-in page cannot load or send within 8 seconds
-// (decision 0070): the site's own sentence and phone number, with Try again
+// (decision 0072): the site's own sentence and phone number, with Try again
 // as the second button, in English and Spanish, on every device.
 //
 // The 8 seconds run on the page's own clock (page.clock), so no test waits for

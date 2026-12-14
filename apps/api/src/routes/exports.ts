@@ -121,7 +121,7 @@ export const exportRoutes =
       },
     );
 
-    // The site's own paper sign-in sheet (decision 0070): no visitor's details
+    // The site's own paper sign-in sheet (decision 0072): no visitor's details
     // on it, so any signed-in member of the site may print one.
     app.get(
       '/api/staff/paper-sheet.pdf',

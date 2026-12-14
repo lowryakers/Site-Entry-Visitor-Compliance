@@ -1,4 +1,4 @@
-# 0070 When the check-in page cannot load or send: the site's sentence, a paper sheet, and a slow-connection budget
+# 0072 When the check-in page cannot load or send: the site's sentence, a paper sheet, and a slow-connection budget
 
 **Status: Accepted (owner, December 14, 2026)** (PR-D of the December 14 build plan).
 
@@ -21,7 +21,7 @@ site writes its own:
 - "Por favor escriba su nombre en la hoja de papel de la recepción. Nosotros lo agregaremos."
 
 The owner edits both languages and the phone under Setup, Site look. They are
-two new columns on `org_branding` (migration 0032): `fallback`, localized text
+two new columns on `org_branding` (migration 0033): `fallback`, localized text
 with the welcome line's rules (plain text, one line, English first) up to 200
 characters, and `fallback_phone`, as typed, 7 to 15 digits (decision 0044).
 Changes are audited by language and by "set" or "reset", never the words or

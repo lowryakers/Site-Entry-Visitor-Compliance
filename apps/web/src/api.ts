@@ -142,7 +142,7 @@ export const api = {
 
   entryConfig: (token: string) => {
     // The request public/entry-early-v1.js started while the app downloaded,
-    // taken once (decision 0070). A retry asks again.
+    // taken once (decision 0072). A retry asks again.
     const early = (window as { __entryConfig?: { token: string; response: Promise<Response> } })
       .__entryConfig;
     if (early?.token === encodeURIComponent(token)) {

@@ -1,4 +1,4 @@
-// A site's own paper sign-in sheet (decision 0070): one landscape page with the
+// A site's own paper sign-in sheet (decision 0072): one landscape page with the
 // site's name and the audit packet's visit columns, headed in English and
 // Spanish, for the front desk when the check-in page cannot load. The layout is
 // the free tools' sheet (site/tools/files.ts); the words are the packet's

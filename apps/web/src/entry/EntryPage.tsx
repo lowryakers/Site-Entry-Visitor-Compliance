@@ -183,7 +183,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     let current = true;
     (load ? load() : api.entryConfig(entryToken)).then(
       (c) => {
-        // Kept for a later load that fails (decision 0070). Never from a staff preview.
+        // Kept for a later load that fails (decision 0072). Never from a staff preview.
         if (!load)
           fallbackStore.set(entryToken, {
             name: c.site.organizationName,
@@ -214,7 +214,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     setLoadError(null);
     setAttempt((n) => n + 1);
   };
-  // Eight seconds without the form (decision 0070): the site's sentence and
+  // Eight seconds without the form (decision 0072): the site's sentence and
   // number. The load goes on; if it arrives, the form replaces this screen.
   const slow = useTooLong(config === null && loadError === null);
 
@@ -416,7 +416,7 @@ function SignInFlow({
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNoticeText] = useState<string | null>(null);
   // The sign-in itself on its way, and whether it failed for want of a
-  // connection or a working server (decision 0070).
+  // connection or a working server (decision 0072).
   const [sending, setSending] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const setNotice = (text: string | null) => {
@@ -722,7 +722,7 @@ function SignInFlow({
           setStep({ name: 'document', index: first });
         } else setNotice(t('signIn.tooManyUploads'));
       } else if (!(e instanceof ApiError) || e.code === 'network' || e.code === 'internal') {
-        // No answer, or a server error: the site's sentence and number (decision 0070).
+        // No answer, or a server error: the site's sentence and number (decision 0072).
         setNotice(null);
         setSendFailed(true);
       } else {
@@ -1121,7 +1121,7 @@ function AboutStep({
   onNext: () => void;
   submitting: boolean;
   notice: string | null;
-  /** The sign-in is slow or failed: the site's sentence and number (decision 0070). */
+  /** The sign-in is slow or failed: the site's sentence and number (decision 0072). */
   trouble?: ReactNode;
 }) {
   const { t, language } = useI18n();
@@ -1403,7 +1403,7 @@ function AgreementStep({
   initial: Signature;
   submitting: boolean;
   notice: string | null;
-  /** The sign-in is slow or failed: the site's sentence and number (decision 0070). */
+  /** The sign-in is slow or failed: the site's sentence and number (decision 0072). */
   trouble?: ReactNode;
   onBack: () => void;
   onSign: (s: Signature) => void;

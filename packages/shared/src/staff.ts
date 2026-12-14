@@ -143,7 +143,7 @@ export const Branding = z.object({
   showEntrisaLink: z.boolean(),
   /**
    * Said when the check-in page cannot load or send within 8 seconds (decision
-   * 0070); null: the default sentence about the paper sheet. Customer text.
+   * 0072); null: the default sentence about the paper sheet. Customer text.
    */
   fallback: LocalizedText.nullable(),
   /** A number the visitor can call from that screen; null: no Call button. */

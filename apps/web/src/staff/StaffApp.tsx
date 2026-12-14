@@ -167,7 +167,7 @@ export default function StaffApp() {
           {/* Narrower tabs on a phone; tabs that still do not fit (in Spanish,
               say) go to a second row, so every tab is in sight and the page never
               scrolls sideways. A row that scrolled on its own pushed the page
-              sideways in Safari's engine (decision 0070). */}
+              sideways in Safari's engine (decision 0072). */}
           <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}

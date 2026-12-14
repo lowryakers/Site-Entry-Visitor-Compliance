@@ -517,7 +517,7 @@ export const staffEn = {
   'branding.link.label': 'Show ‘Visitor sign-in by Entrisa’ at the bottom of your visitor screens',
   'branding.link.hint':
     'A small link to Entrisa under the last button. Never shown on a kiosk tablet.',
-  // When the visitor page cannot load or send (decision 0070).
+  // When the visitor page cannot load or send (decision 0072).
   'branding.fallback.title': 'If the sign-in page can’t load',
   'branding.fallback.hint':
     'Visitors see this when the sign-in page can’t load or send within 8 seconds. Leave it empty to use: “Please write your name on the paper sheet at the front desk. We will add you.”',

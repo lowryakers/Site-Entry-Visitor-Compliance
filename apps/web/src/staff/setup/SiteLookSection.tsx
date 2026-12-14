@@ -329,7 +329,7 @@ const FALLBACK_ERRORS = {
 
 /**
  * What a visitor is told when the check-in page cannot load or send within 8
- * seconds (decision 0070): the site's sentence in both languages, a number to
+ * seconds (decision 0072): the site's sentence in both languages, a number to
  * call, and the paper sheet that sentence points to.
  */
 function FallbackSettings({
@@ -408,7 +408,7 @@ function FallbackSettings({
         </Button>
       </SaveRow>
       <div className="flex flex-col gap-2 pt-2">
-        {/* The site's own sheet, opened as a PDF to print (decision 0070). */}
+        {/* The site's own sheet, opened as a PDF to print (decision 0072). */}
         <a
           href="/api/staff/paper-sheet.pdf"
           target="_blank"
@@ -471,7 +471,7 @@ function EntrisaLinkSetting({
 
 /**
  * Below the logo in Setup: the site's color, its welcome line, the Entrisa
- * line, and what visitors are told when the page cannot load (decision 0070).
+ * line, and what visitors are told when the page cannot load (decision 0072).
  */
 export function SiteLookSection({
   branding,

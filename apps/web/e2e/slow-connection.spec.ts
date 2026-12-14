@@ -1,4 +1,4 @@
-// The visitor check-in page on a slow phone connection (decision 0070): Slow 4G
+// The visitor check-in page on a slow phone connection (decision 0072): Slow 4G
 // and a CPU four times slower, as Chrome's DevTools set them, on the Android
 // project (Chromium, where the DevTools protocol can throttle). Largest
 // Contentful Paint must be 2.5 seconds or less, the "good" line of Core Web

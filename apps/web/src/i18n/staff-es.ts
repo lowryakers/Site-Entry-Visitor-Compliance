@@ -548,7 +548,7 @@ export const staffEs: StaffMessages = {
     'Mostrar ‘Registro de visitantes con Entrisa’ al final de sus pantallas de visitantes',
   'branding.link.hint':
     'Un pequeño enlace a Entrisa debajo del último botón. Nunca aparece en una tableta de quiosco.',
-  // When the visitor page cannot load or send (decision 0070).
+  // When the visitor page cannot load or send (decision 0072).
   // es: needs a native read
   'branding.fallback.title': 'Si la página de registro no carga',
   // es: needs a native read
