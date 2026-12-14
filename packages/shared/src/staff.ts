@@ -177,6 +177,16 @@ export const ExportQuery = z
   });
 export type ExportQuery = z.input<typeof ExportQuery>;
 
+/**
+ * "Download everything now" (decision 0069): the site's whole kept history, as
+ * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
+ * through the same two export routes. Empty when there is nothing to download.
+ */
+export const ExportHistory = z.object({
+  ranges: z.array(z.object({ from: z.iso.date(), to: z.iso.date() })),
+});
+export type ExportHistory = z.infer<typeof ExportHistory>;
+
 // ── Evacuation roll call (decision 0018) ─────────────────────────────────────
 
 export const RollCallPerson = z.object({
