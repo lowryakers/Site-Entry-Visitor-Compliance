@@ -150,8 +150,9 @@ const emails = (orgId: string) =>
       .selectFrom('outbound_emails')
       .select(['to_address', 'template', 'language', 'data'])
       .where('template', 'like', 'guarantee_%')
-      .orderBy('template')
-      .execute(),
+      .execute()
+      // Sorted here, not in SQL: the database's collation orders "_" differently.
+      .then((rows) => rows.sort((a, b) => (a.template < b.template ? -1 : 1))),
   );
 const refundsFor = (orgId: string) => billing.refundRequests.filter((r) => r.orgId === orgId);
 
