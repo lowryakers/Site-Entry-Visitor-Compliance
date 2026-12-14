@@ -588,4 +588,99 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0069).
+  // es: needs a native read
+  'setup.nav.integrations': 'Integraciones',
+  // es: needs a native read
+  'integrations.title': 'Integraciones',
+  // es: needs a native read
+  'integrations.hint':
+    'Envíe cada entrada y salida a otro sistema que use, en el momento, como un webhook firmado.',
+  // es: needs a native read
+  'integrations.address': 'Dirección del webhook',
+  // es: needs a native read
+  'integrations.addressHint':
+    'Empieza con https://. Le enviamos visit.signed_in y visit.signed_out.',
+  // es: needs a native read
+  'integrations.save': 'Guardar y crear un secreto',
+  // es: needs a native read
+  'integrations.saveNew': 'Guardar y crear un secreto nuevo',
+  // es: needs a native read
+  'integrations.newSecretNote':
+    'Guardar de nuevo crea un secreto nuevo. El anterior deja de funcionar, y lo que esté pendiente no se envía.',
+  // es: needs a native read
+  'integrations.since': 'Enviando desde el {date}',
+  // es: needs a native read
+  'integrations.remove': 'Dejar de enviar',
+  // es: needs a native read
+  'integrations.removed': 'Detenido. No se envía nada más.',
+  // es: needs a native read
+  'integrations.secretTitle': 'Su secreto de firma',
+  // es: needs a native read
+  'integrations.secretOnce':
+    'Cópielo ahora y guárdelo con el sistema que recibe el webhook. No lo volveremos a mostrar.',
+  // es: needs a native read
+  'integrations.copy': 'Copiar el secreto',
+  // es: needs a native read
+  'integrations.copied': 'Copiado',
+  // es: needs a native read
+  'integrations.done': 'Ya lo copié',
+  // es: needs a native read
+  'integrations.refused.not_an_address':
+    'Eso no es una dirección web. Revísela e inténtelo de nuevo.',
+  // es: needs a native read
+  'integrations.refused.not_https': 'La dirección debe empezar con https://.',
+  // es: needs a native read
+  'integrations.refused.has_credentials':
+    'Quite el nombre de usuario y la contraseña de la dirección.',
+  // es: needs a native read
+  'integrations.refused.private_address':
+    'Esa dirección está en una red privada. Use una de internet pública.',
+  // es: needs a native read
+  'integrations.refused.unknown_host':
+    'No encontramos esa dirección. Revísela e inténtelo de nuevo.',
+  // es: needs a native read
+  'integrations.verifyTitle': 'Cómo comprobar que cada envío es nuestro',
+  // es: needs a native read
+  'integrations.verify1':
+    'Cada envío es un POST con un cuerpo JSON y un encabezado Entrisa-Signature: t=<hora>,v1=<firma>.',
+  // es: needs a native read
+  'integrations.verify2':
+    'Calcule HMAC-SHA256 de la hora, un punto y el cuerpo tal como llegó, con el secreto completo como clave. Compárelo con v1 con una comparación de tiempo constante.',
+  // es: needs a native read
+  'integrations.verify3':
+    'Rechácelo si la hora está a más de 5 minutos de su reloj. Entrisa-Delivery es igual en cada reintento, así puede omitir uno que ya tiene.',
+  // es: needs a native read
+  'integrations.fields':
+    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca respuestas de evaluación ni firmas.',
+  // es: needs a native read
+  'integrations.deliveries': 'Últimos 20 envíos',
+  // es: needs a native read
+  'integrations.none': 'Todavía no se ha enviado nada.',
+  // es: needs a native read
+  'integrations.refresh': 'Actualizar',
+  // es: needs a native read
+  'integrations.event.visit.signed_in': 'Entrada',
+  // es: needs a native read
+  'integrations.event.visit.signed_out': 'Salida',
+  // es: needs a native read
+  'integrations.status.pending': 'Por enviar',
+  // es: needs a native read
+  'integrations.status.retrying': 'Reintentando',
+  // es: needs a native read
+  'integrations.status.delivered': 'Entregado',
+  // es: needs a native read
+  'integrations.status.failed': 'Falló',
+  // es: needs a native read
+  'integrations.status.not_sent': 'No enviado',
+  // es: needs a native read
+  'integrations.code': 'Respuesta {code}',
+  // es: needs a native read
+  'integrations.problem.timeout': 'Sin respuesta a tiempo',
+  // es: needs a native read
+  'integrations.problem.connection': 'No se pudo conectar',
+  // es: needs a native read
+  'integrations.problem.address_refused': 'Dirección rechazada',
+  // es: needs a native read
+  'integrations.tries': '{n} intentos',
 };

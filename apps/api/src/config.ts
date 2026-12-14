@@ -124,6 +124,16 @@ export const ServerConfig = z
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.url({ protocol: /^https$/, error: 'must be an https:// address' }).optional(),
     ),
+    // ── The sign-in webhook (decision 0069). Unset: off, nothing in Setup. ──
+    /**
+     * 32 random bytes, base64 (openssl rand -base64 32). Encrypts each site's
+     * webhook signing secret at rest. Changing it makes every saved secret
+     * unreadable: sites then save their address again for a new one.
+     */
+    WEBHOOK_SECRET_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
+      .optional(),
   })
   .superRefine((c, ctx) => {
     // All or none, and the message names what is missing, never a value.

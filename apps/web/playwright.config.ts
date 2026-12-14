@@ -74,6 +74,9 @@ export default defineConfig({
         // stand-in listing, so its suite runs against the real server.
         REVIEW_ASK_ENABLED: 'true',
         REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
+        // The sign-in webhook (decision 0069) is off without its key; a made-up one here
+        // (the text "e2e-webhook-key-not-real-32-byte", base64).
+        WEBHOOK_SECRET_KEY: 'ZTJlLXdlYmhvb2sta2V5LW5vdC1yZWFsLTMyLWJ5dGU=',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

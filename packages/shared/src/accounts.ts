@@ -74,6 +74,8 @@ export const SessionInfo = z.object({
   scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
   /** How a late document's file is sent: to the bucket, or inside the request (decision 0058). */
   uploads: UploadMode,
+  /** Whether this server can send a site's sign-ins to a webhook (decision 0069). */
+  webhooks: z.boolean(),
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 

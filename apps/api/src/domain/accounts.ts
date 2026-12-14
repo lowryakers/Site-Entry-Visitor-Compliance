@@ -7,7 +7,7 @@ import { ACCEPTED_AT_SIGNUP, LEGAL_VERSIONS } from '@app/shared/legal';
 import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
 
 /** The session, before the route adds how files are sent (decision 0058). */
-export type StaffSession = Omit<SessionInfo, 'uploads'>;
+export type StaffSession = Omit<SessionInfo, 'uploads' | 'webhooks'>;
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -31,6 +31,8 @@ export interface AccountsContext {
   schedulingEnabled?: boolean;
   /** How a late document's file is sent (decision 0058). Absent: inline. */
   uploads?: 'inline' | 'direct';
+  /** A site's sign-ins can go to a webhook (decision 0069): the server has its key. */
+  webhooks?: boolean;
 }
 
 /** How long an invitation's link works: long enough to be opened the next working day. */
