@@ -1,14 +1,24 @@
 // Evacuation roll call (decision 0018). Built for a parking lot with one bar of
 // signal: every tap shows at once and is kept on the phone until the server
-// has it; other wardens' taps arrive every few seconds.
+// has it; other wardens' taps arrive every few seconds. With no signal at all,
+// it starts from the "On site now" list saved on the phone (decision 0071) and
+// is sent, with its taps, when the signal is back.
 import type { RollCall, RollCallSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime, formatTime } from './format.ts';
+import {
+  asRollCall,
+  dropLocalRollCall,
+  keepLocalRollCall,
+  localRollCall,
+  saveOnSite,
+  savedOnSite,
+} from './offline.ts';
 
 const SYNC_MS = 4000;
 const pendingKey = (id: string) => `rollcall:${id}`;
@@ -24,65 +34,157 @@ const readPending = (id: string): Pending => {
   }
 };
 const writePending = (id: string, p: Pending) => {
-  if (Object.keys(p).length) localStorage.setItem(pendingKey(id), JSON.stringify(p));
-  else localStorage.removeItem(pendingKey(id));
+  try {
+    if (Object.keys(p).length) localStorage.setItem(pendingKey(id), JSON.stringify(p));
+    else localStorage.removeItem(pendingKey(id));
+  } catch {
+    // Storage unavailable: the tap is still on screen and sent with the next sync.
+  }
+};
+/** This phone's roll call joined another: its unsent taps go with it. */
+const movePending = (from: string, to: string) => {
+  if (from === to) return;
+  writePending(to, { ...readPending(to), ...readPending(from) });
+  writePending(from, {});
 };
 
-export function RollCallPage() {
+/** Not sent yet because there was no answer (no signal, or the server is down), not a refusal. */
+const noAnswer = (e: unknown) =>
+  !(e instanceof ApiError) || e.code === 'network' || e.status >= 500;
+
+export function RollCallPage({ userId, userName }: { userId: string; userName: string }) {
   const { t, language } = useStaffI18n();
-  const [call, setCall] = useState<RollCall | null | undefined>(undefined);
+  // Started here with no signal: on screen at once, sent by the next sync.
+  const [startedHere] = useState(() => localRollCall(userId));
+  const [call, setCall] = useState<RollCall | null | undefined>(() =>
+    startedHere ? asRollCall(startedHere) : undefined,
+  );
   const [history, setHistory] = useState<RollCallSummary[]>([]);
-  const [pending, setPending] = useState<Pending>({});
+  const [pending, setPending] = useState<Pending>(() =>
+    startedHere ? readPending(startedHere.id) : {},
+  );
   const [offline, setOffline] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Started with no signal and not on the server yet: when its saved list was loaded.
+  const [localAsOf, setLocalAsOf] = useState<string | null>(startedHere?.asOf ?? null);
+  // With no signal and no roll call: when the list a start would use was saved.
+  const [savedAsOf, setSavedAsOf] = useState<string | null>(null);
+  const [notice, setNotice] = useState<'noSaved' | 'notKept' | 'joined' | null>(null);
+  const syncing = useRef<Promise<RollCall> | null>(null);
 
   const loadHistory = useCallback(() => {
     api.rollCalls().then(setHistory, () => undefined);
   }, []);
 
-  // Sends any taps the server has not confirmed, then takes the latest list.
-  const sync = useCallback(async (current: RollCall) => {
-    const queued = readPending(current.id);
-    let latest = current;
-    try {
-      for (const [visitId, accounted] of Object.entries(queued)) {
-        latest = await api.markRollCall(current.id, { visitId, accounted });
-        // Re-read: a tap made while this was in flight must not be lost. Only
-        // the exact tap the server now has is cleared.
-        const now = readPending(current.id);
-        writePending(
-          current.id,
-          Object.fromEntries(
-            Object.entries(now).filter(([k, v]) => !(k === visitId && v === accounted)),
-          ),
-        );
+  // Sends a roll call started with no signal, then any taps the server has not
+  // confirmed, then takes the latest list. Returns the roll call as it now stands.
+  const send = useCallback(
+    async (current: RollCall): Promise<RollCall> => {
+      let id = current.id;
+      let latest = current;
+      // The server answered with another roll call: this phone's joined it.
+      const follow = (next: RollCall) => {
+        if (next.id !== id) {
+          movePending(id, next.id);
+          id = next.id;
+          setNotice('joined');
+        }
+        latest = next;
+      };
+      try {
+        const local = localRollCall(userId);
+        if (local?.id === current.id) {
+          let sent: RollCall;
+          try {
+            sent = await api.startRollCall({ id: local.id, startedAt: local.startedAt });
+          } catch (e) {
+            if (noAnswer(e)) throw e;
+            // Refused (started too long ago, or the phone's clock is far off): it cannot be kept.
+            dropLocalRollCall(userId);
+            writePending(local.id, {});
+            setLocalAsOf(null);
+            setNotice('notKept');
+            setPending({});
+            setCall((prev) => (prev?.id === current.id ? null : prev));
+            return current;
+          }
+          dropLocalRollCall(userId);
+          setLocalAsOf(null);
+          follow(sent);
+        }
+        let sentAny = false;
+        for (const [visitId, accounted] of Object.entries(readPending(id))) {
+          try {
+            follow(await api.markRollCall(id, { visitId, accounted }));
+            sentAny = true;
+          } catch (e) {
+            // Not on the server's list (on a saved list, but gone before the
+            // start): the tap has nowhere to go, and the server's list replaces this one.
+            if (!(e instanceof ApiError && e.status === 404)) throw e;
+          }
+          // Re-read: a tap made while this was in flight must not be lost. Only
+          // the exact tap the server now has is cleared.
+          const now = readPending(id);
+          writePending(
+            id,
+            Object.fromEntries(
+              Object.entries(now).filter(([k, v]) => !(k === visitId && v === accounted)),
+            ),
+          );
+        }
+        if (!sentAny) follow(await api.rollCall(id));
+        setOffline(false);
+      } catch (e) {
+        // Finished on another phone: nothing more to send.
+        if (e instanceof ApiError && e.status === 409) writePending(id, {});
+        else setOffline(true);
       }
-      if (!Object.keys(readPending(current.id)).length && latest === current)
-        latest = (await api.currentRollCall()) ?? current;
-      setOffline(false);
-    } catch (e) {
-      // Finished on another phone: nothing more to send.
-      if (e instanceof ApiError && e.status === 409) writePending(current.id, {});
-      else setOffline(true);
-    }
-    setPending(readPending(current.id));
-    setCall((prev) => (prev && prev.id === latest.id ? latest : prev));
-  }, []);
+      setPending(readPending(id));
+      setCall((prev) => (prev?.id === current.id || prev?.id === latest.id ? latest : prev));
+      return latest;
+    },
+    [userId],
+  );
+
+  // One send at a time: a tap during a send waits for it, then sends again.
+  const sync = useCallback(
+    async (current: RollCall): Promise<RollCall> => {
+      while (syncing.current) await syncing.current.catch(() => undefined);
+      const run = send(current);
+      syncing.current = run;
+      try {
+        return await run;
+      } finally {
+        syncing.current = null;
+      }
+    },
+    [send],
+  );
 
   useEffect(() => {
-    api.currentRollCall().then(
-      (c) => {
-        setCall(c);
-        if (c) setPending(readPending(c.id));
-      },
-      () => {
-        setCall(null);
-        setOffline(true);
-      },
-    );
+    if (!startedHere) {
+      api.currentRollCall().then(
+        (c) => {
+          setCall(c);
+          if (c) setPending(readPending(c.id));
+        },
+        () => {
+          setCall(null);
+          setOffline(true);
+          setSavedAsOf(savedOnSite(userId)?.asOf ?? null);
+        },
+      );
+      // While there is signal, the newest list is the one kept for a start without it.
+      api.onSite().then(
+        (visits) => {
+          saveOnSite(userId, visits, new Date());
+        },
+        () => undefined,
+      );
+    }
     loadHistory();
-  }, [loadHistory]);
+  }, [loadHistory, startedHere, userId]);
 
   useEffect(() => {
     if (!call || call.finishedAt) return;
@@ -97,12 +199,32 @@ export function RollCallPage() {
 
   const start = async () => {
     setBusy(true);
+    setNotice(null);
+    // This phone makes the id: a start sent twice is one roll call.
+    const id = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
     try {
-      const c = await api.startRollCall();
+      const c = await api.startRollCall({ id });
       setCall(c);
       setPending(readPending(c.id));
-    } catch {
+    } catch (e) {
       setOffline(true);
+      const saved = noAnswer(e) ? savedOnSite(userId) : null;
+      if (noAnswer(e) && !saved) setNotice('noSaved');
+      if (saved) {
+        // No signal: start from the list saved on this phone (decision 0071).
+        const local = {
+          id,
+          startedAt,
+          startedBy: userName,
+          asOf: saved.asOf,
+          people: saved.people,
+        };
+        keepLocalRollCall(userId, local);
+        setLocalAsOf(saved.asOf);
+        setCall(asRollCall(local));
+        setPending(readPending(id));
+      }
     } finally {
       setBusy(false);
     }
@@ -120,8 +242,8 @@ export function RollCallPage() {
     if (!call) return;
     setBusy(true);
     try {
-      await sync(call);
-      setCall(await api.finishRollCall(call.id));
+      const latest = await sync(call);
+      setCall(await api.finishRollCall(latest.id));
       setConfirmFinish(false);
       loadHistory();
     } catch {
@@ -145,7 +267,24 @@ export function RollCallPage() {
         ← {t('rollCall.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
-      {offline && <Notice tone="warning">{t('rollCall.offline')}</Notice>}
+      {localAsOf ? (
+        // Plainly: a list from this phone, not the site's, until it is sent.
+        <Notice tone="warning">
+          {t('rollCall.fromSaved', { time: formatTime(language, localAsOf) })}
+        </Notice>
+      ) : (
+        offline &&
+        (!call && savedAsOf ? (
+          <Notice tone="warning">
+            {t('rollCall.savedReady', { time: formatTime(language, savedAsOf) })}
+          </Notice>
+        ) : (
+          notice !== 'noSaved' && <Notice tone="warning">{t('rollCall.offline')}</Notice>
+        ))
+      )}
+      {notice === 'noSaved' && <Notice tone="warning">{t('rollCall.noSaved')}</Notice>}
+      {notice === 'notKept' && <Notice tone="warning">{t('rollCall.notKept')}</Notice>}
+      {notice === 'joined' && <Notice tone="info">{t('rollCall.joined')}</Notice>}
 
       {!call || call.finishedAt ? (
         <>

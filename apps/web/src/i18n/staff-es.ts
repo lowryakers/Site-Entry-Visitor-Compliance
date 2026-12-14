@@ -169,6 +169,25 @@ export const staffEs: StaffMessages = {
   'rollCall.history': 'Pases de lista anteriores',
   'rollCall.historyItem': '{date} · {n} de {total} · iniciado por {name}',
   'rollCall.back': 'Volver a quién está en el sitio',
+  // Roll call with no signal (decision 0071).
+  // es: needs a native read
+  'onSite.saved':
+    'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',
+  // es: needs a native read
+  'rollCall.fromSaved':
+    'Sin señal. Este pase de lista usa la lista guardada en este teléfono a las {time}. Puede faltar quien se haya registrado en otro teléfono desde entonces. Sus marcas se guardan en este teléfono y se envían cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.savedReady':
+    'Sin señal. Empezar el pase de lista usará la lista guardada en este teléfono a las {time}.',
+  // es: needs a native read
+  'rollCall.noSaved':
+    'Sin señal y todavía no hay una lista guardada en este teléfono. Abra En el sitio ahora cuando tenga señal, o empiece el pase de lista cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.joined':
+    'Otra persona del personal empezó este pase de lista antes. Este teléfono ya está en el suyo y sus marcas se conservaron.',
+  // es: needs a native read
+  'rollCall.notKept':
+    'No se pudo guardar este pase de lista: se empezó hace demasiado tiempo o el reloj de este teléfono no está bien. Empiece uno nuevo.',
   'team.title': 'Su equipo',
   'team.hint':
     'Personas que pueden entrar para ver quién está en el sitio, el registro de visitas y el pase de lista. Cada una recibe un enlace por correo; sin contraseñas.',
