@@ -11,10 +11,32 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  const { overflow, wide } = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // What sticks out past the screen's edge and is not inside something that
+    // scrolls or clips it: named in the failure, so a phone-only overflow
+    // (seen first on WebKit in CI) says where it is.
+    const clipped = (el: Element) => {
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return true;
+      }
+      return false;
+    };
+    return {
+      overflow: document.documentElement.scrollWidth - width,
+      wide: [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5 && !clipped(el))
+        .slice(0, 8)
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''} right=${String(Math.round(el.getBoundingClientRect().right))} "${el.textContent.trim().slice(0, 60)}"`,
+        ),
+    };
+  });
+  expect(
+    overflow,
+    `wider than the screen (${String(overflow)}px): ${wide.join(' | ')}`,
+  ).toBeLessThanOrEqual(0);
 }
 
 /**
