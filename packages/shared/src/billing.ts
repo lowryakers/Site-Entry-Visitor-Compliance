@@ -28,6 +28,12 @@ export const BillingState = z.object({
   enabled: z.boolean(),
   status: SubscriptionStatus.nullable(),
   plan: Plan.nullable(),
+  /**
+   * What the site's subscription is charged per location, in cents, as Stripe
+   * last reported it. A site that subscribed at an earlier price keeps it
+   * (decision 0067). Null when there is no subscription or Stripe gave none.
+   */
+  priceCents: z.number().int().positive().nullable(),
   trialEnd: instant.nullable(),
   currentPeriodEnd: instant.nullable(),
   /** Set to end rather than renew (a cancellation is scheduled, decision 0037). */

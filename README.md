@@ -43,7 +43,6 @@ Checked at startup: a missing or invalid setting stops the server with its name
 | `RESEND_API_KEY`                                                   | resend           | Resend API key. Secret.                                                                              |
 | `BILLING_PROVIDER`                                                 | —                | `none` (default) or `stripe`.                                                                        |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                       | stripe           | Secrets.                                                                                             |
-| `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`                      | stripe           | Price ids.                                                                                           |
 | `STRIPE_COUPON_RETENTION_50`, `STRIPE_COUPON_RETENTION_FREE_MONTH` | stripe, optional | Coupons the cancel page may offer (decision 0038). A missing one means that offer is not made.       |
 | `ALLOW_DRAFT_PACKS`                                                | —                | Dev/staging only; production offerings = reviewed packs + packs with signUp 'offer' (decision 0033). |
 

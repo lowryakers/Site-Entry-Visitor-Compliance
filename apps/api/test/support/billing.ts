@@ -66,12 +66,23 @@ export class FakeBilling implements BillingProvider {
     return Promise.resolve(this.manageConfiguration);
   }
 
+  /** What checkPrices answers (decision 0067). */
+  pricesUsable = true;
+
+  checkPrices(): Promise<boolean> {
+    return Promise.resolve(this.pricesUsable);
+  }
+
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {
     if (signature !== 'valid') throw new WebhookSignatureError('bad signature');
     const parsed = JSON.parse(rawBody) as Omit<BillingEvent, 'created' | 'subscription'> & {
       created: string;
       subscription:
-        | (Omit<SubscriptionSnapshot, 'trialEnd' | 'currentPeriodEnd' | 'cancelAt'> & {
+        | (Omit<
+            SubscriptionSnapshot,
+            'trialEnd' | 'currentPeriodEnd' | 'cancelAt' | 'unitAmountCents'
+          > & {
+            unitAmountCents?: number | null;
             trialEnd: string | null;
             currentPeriodEnd: string | null;
             cancelAt?: string | null;
@@ -83,6 +94,7 @@ export class FakeBilling implements BillingProvider {
       created: new Date(parsed.created),
       subscription: parsed.subscription && {
         ...parsed.subscription,
+        unitAmountCents: parsed.subscription.unitAmountCents ?? null,
         trialEnd: parsed.subscription.trialEnd ? new Date(parsed.subscription.trialEnd) : null,
         currentPeriodEnd: parsed.subscription.currentPeriodEnd
           ? new Date(parsed.subscription.currentPeriodEnd)

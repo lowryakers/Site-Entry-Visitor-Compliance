@@ -8,14 +8,26 @@ const SECRET = 'whsec_test_cancel_at';
 const provider = stripeProvider({
   secretKey: 'sk_test_offline',
   webhookSecret: SECRET,
-  prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
   trialDays: 14,
   logError: () => undefined,
 });
 const signer = new Stripe('sk_test_offline');
 
 const TRIAL_END = 1_797_984_000; // Dec 23, 2026
-const subscriptionEvent = (sub: { cancel_at: number | null; cancel_at_period_end: boolean }) => {
+type PriceShape = {
+  id: string;
+  unit_amount: number | null;
+  recurring: { interval: string; interval_count: number } | null;
+};
+const NEW_MONTHLY: PriceShape = {
+  id: 'price_new_monthly',
+  unit_amount: 4900,
+  recurring: { interval: 'month', interval_count: 1 },
+};
+const subscriptionEvent = (
+  sub: { cancel_at: number | null; cancel_at_period_end: boolean },
+  price: PriceShape = NEW_MONTHLY,
+) => {
   const payload = JSON.stringify({
     id: 'evt_cancel_at',
     object: 'event',
@@ -32,7 +44,7 @@ const subscriptionEvent = (sub: { cancel_at: number | null; cancel_at_period_end
         canceled_at: sub.cancel_at ? 1_796_860_800 : null,
         cancellation_details: { reason: sub.cancel_at ? 'cancellation_requested' : null },
         items: {
-          data: [{ price: { id: 'price_monthly' }, quantity: 1, current_period_end: TRIAL_END }],
+          data: [{ price, quantity: 1, current_period_end: TRIAL_END }],
         },
         ...sub,
       },
@@ -62,6 +74,36 @@ describe('reading a subscription event', () => {
   it('reads a subscription with no cancellation as renewing', () => {
     const event = subscriptionEvent({ cancel_at: null, cancel_at_period_end: false });
     expect(event.subscription).toMatchObject({ cancelAtPeriodEnd: false, cancelAt: null });
+  });
+});
+
+describe('reading the plan and the amount (decision 0067)', () => {
+  const renewing = { cancel_at: null, cancel_at_period_end: false };
+  // Price ids the app has never been told about: the plan comes from the interval.
+  it.each([
+    ['an earlier yearly price', 'price_1Old_yearly', 'year', 39000, 'yearly'],
+    ['an earlier monthly price', 'price_1Old_monthly', 'month', 3900, 'monthly'],
+    ['the current yearly price', 'price_1New_yearly', 'year', 49000, 'yearly'],
+    ['the current monthly price', 'price_1New_monthly', 'month', 4900, 'monthly'],
+  ] as const)(
+    '%s: plan from the interval, amount from unit_amount',
+    (_, id, interval, cents, plan) => {
+      const event = subscriptionEvent(renewing, {
+        id,
+        unit_amount: cents,
+        recurring: { interval, interval_count: 1 },
+      });
+      expect(event.subscription).toMatchObject({ plan, unitAmountCents: cents });
+    },
+  );
+
+  it('a price with no recurring interval has no plan, as before; no amount reads as null', () => {
+    const event = subscriptionEvent(renewing, {
+      id: 'price_x',
+      unit_amount: null,
+      recurring: null,
+    });
+    expect(event.subscription).toMatchObject({ plan: null, unitAmountCents: null });
   });
 });
 
