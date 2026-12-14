@@ -165,7 +165,9 @@ export function TeamSection({
             onChange={(e) => {
               setRole(e.target.value as Role);
             }}
-            className={SELECT}
+            // As wide as its column and no wider: WebKit sizes a select to its
+            // longest option, and the Spanish role hints are wider than an iPhone.
+            className={`${SELECT} w-full min-w-0 max-w-full`}
           >
             {roles.map((r) => (
               <option key={r} value={r}>
