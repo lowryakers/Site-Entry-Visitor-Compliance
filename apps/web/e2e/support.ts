@@ -11,10 +11,21 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  const { overflow, wide } = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // On a failure, which elements reach past the screen's edge, outermost
+    // first: the message names what to fix (a device's engine may differ).
+    const wide = [...document.querySelectorAll('body *')]
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.right > width + 0.5 || box.left < -0.5)
+      .slice(0, 8)
+      .map(
+        ({ el, box }) =>
+          `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 80)}"> "${el.textContent.trim().slice(0, 40)}" left ${String(Math.round(box.left))} right ${String(Math.round(box.right))}`,
+      );
+    return { overflow: document.documentElement.scrollWidth - width, wide };
+  });
+  expect(overflow, `scrolls sideways; past the edge:\n${wide.join('\n')}`).toBeLessThanOrEqual(0);
 }
 
 /**
