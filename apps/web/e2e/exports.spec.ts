@@ -51,7 +51,7 @@ test('an owner downloads the audit packet and the spreadsheets from the log', as
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   const csv = (await download(page, m['export.csv'])).toString('utf8');
   expect(csv).toContain(`Ana,${last}`);
-  // The roll calls held in the range, their own spreadsheet (decision 0069).
+  // The roll calls held in the range, their own spreadsheet (decision 0070).
   const rollCalls = (await download(page, m['export.rollCalls'])).toString('utf8');
   expect(rollCalls).toContain('Roll call started,Started by,Finished,Finished by');
   const panel = page.getByRole('region', { name: m['export.title'] });

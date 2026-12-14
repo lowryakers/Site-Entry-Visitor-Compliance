@@ -245,7 +245,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
   await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
-  // The public sample audit packet (decision 0069), whether or not the demo is on.
+  // The public sample audit packet (decision 0070), whether or not the demo is on.
   await app.register(samplePacketRoutes(allPacks));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
     schedulingEnabled,

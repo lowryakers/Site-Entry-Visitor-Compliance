@@ -1,4 +1,4 @@
-// The public sample audit packet (decision 0069): the PDF a site downloads for
+// The public sample audit packet (decision 0070): the PDF a site downloads for
 // its auditor, filled with a made-up week at the demo site, for the pricing
 // page to link to. A public GET, rate-limited, kept out of search results.
 import type { Language, Pack } from '@app/shared';

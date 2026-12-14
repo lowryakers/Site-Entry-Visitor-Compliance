@@ -151,7 +151,7 @@ describe('every public page, for search results', () => {
     const served = files(WEB_PUBLIC).map((full) => full.slice(WEB_PUBLIC.length));
     const pdfs = served.filter((f) => f.endsWith('.pdf'));
     expect(pdfs.length).toBeGreaterThanOrEqual(2);
-    // And every PDF a public route makes, such as the sample audit packet (decision 0069).
+    // And every PDF a public route makes, such as the sample audit packet (decision 0070).
     const made = app.routeTable
       .filter((r) => r.access === 'public' && r.method === 'GET' && r.url.endsWith('.pdf'))
       .map((r) => r.url);

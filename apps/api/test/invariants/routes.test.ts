@@ -42,7 +42,7 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /es/compare',
     'GET /compare.json',
     'GET /compare.md',
-    // The sample audit packet (decision 0069), English and Spanish: made-up
+    // The sample audit packet (decision 0070), English and Spanish: made-up
     // records, no database read, rate-limited, noindex.
     'GET /sample-audit-packet.pdf',
     'GET /es/sample-audit-packet.pdf',

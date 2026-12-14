@@ -83,7 +83,7 @@ const en = {
   'previous.noDates': 'Dates covered not given',
   'previous.uploaded': 'Uploaded {date} by {name}',
   'previous.fingerprint': 'File fingerprint (SHA-256)',
-  // The cover's summary (decision 0069): counts, never reasons or names.
+  // The cover's summary (decision 0070): counts, never reasons or names.
   'cover.summary': 'Summary',
   'cover.byType': 'Visits by visitor type',
   'cover.documents': 'Certificates missing or expired at sign-in: {n}',

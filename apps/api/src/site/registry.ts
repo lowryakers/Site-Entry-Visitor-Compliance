@@ -28,7 +28,7 @@ export const MATRIX_DOWNLOADS = {
   md: '/compare.md',
 } as const;
 
-/** The sample audit packet's address in each language (decision 0069). A PDF,
+/** The sample audit packet's address in each language (decision 0070). A PDF,
  * not a registry row: linked from pricing, noindex. */
 export const SAMPLE_PACKET_PATHS = {
   en: '/sample-audit-packet.pdf',

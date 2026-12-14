@@ -1,5 +1,5 @@
 // The audit packet: a PDF an auditor can read without our software. A one-page
-// cover with the period's counts (decision 0069), each visit with its answers
+// cover with the period's counts (decision 0070), each visit with its answers
 // and signatures, the roll calls held, then the full wording of every
 // agreement signed, each with the fingerprint its signatures carry.
 //
@@ -155,7 +155,7 @@ export async function visitsPdf(
   /** Files from the site's previous system (decision 0060): listed in their own
    * section, never as visits and never in the counts. */
   previousRecords: readonly PreviousRecord[] = [],
-  /** The public sample (decision 0069): says so on its cover. */
+  /** The public sample (decision 0070): says so on its cover. */
   options: { sample?: boolean; createdAt?: Date } = {},
 ): Promise<Buffer> {
   const t = translator(language);
@@ -181,7 +181,7 @@ export async function visitsPdf(
   });
   const p = new Packet(doc);
 
-  // ── Cover: one page, the period at a glance (decisions 0015, 0069) ───────
+  // ── Cover: one page, the period at a glance (decisions 0015, 0070) ───────
   const counts = coverCounts(records, language);
   p.text(records.organizationName, { font: 'bold', size: 20 });
   p.text(t('title'), { size: 14, color: MUTED });

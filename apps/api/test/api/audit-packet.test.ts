@@ -1,5 +1,5 @@
 // The audit packet's cover counts, its roll calls and their spreadsheet, and
-// the public sample packet (decision 0069).
+// the public sample packet (decision 0070).
 import { SignInResponse, type EntryConfig, type Language, type Pack } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';

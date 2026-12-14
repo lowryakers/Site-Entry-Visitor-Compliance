@@ -1,4 +1,4 @@
-// The public sample audit packet (decision 0069): what a real packet looks
+// The public sample audit packet (decision 0070): what a real packet looks
 // like, built from the demo site's own set-up (decision 0049: Sample Foods
 // Plant, made from the food pack) and a fixed week of made-up visitors.
 //

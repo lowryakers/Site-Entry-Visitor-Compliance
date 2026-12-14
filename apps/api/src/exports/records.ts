@@ -443,7 +443,7 @@ async function countRefusals(
   return row.n;
 }
 
-/** The cover's counts (decision 0069): numbers, from records already loaded. */
+/** The cover's counts (decision 0070): numbers, from records already loaded. */
 export function coverCounts(
   records: ExportRecords,
   language: Language,

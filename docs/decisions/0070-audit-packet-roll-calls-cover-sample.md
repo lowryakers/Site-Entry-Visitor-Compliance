@@ -1,4 +1,4 @@
-# 0069 The audit packet: roll calls, a fuller cover and a public sample
+# 0070 The audit packet: roll calls, a fuller cover and a public sample
 
 **Status: Accepted (owner, December 14, 2026).**
 
