@@ -403,7 +403,9 @@ describe('the legal documents', () => {
       'Published totals contain no personal data.',
       '<strong>Setup files:</strong>',
       'delete our copies within 30 days.',
-      'Screening answers are never kept on the device.',
+      'Screening answers are never kept on any of these devices.',
+      'a roll call taken offline, for that staff member alone',
+      'when someone else signs in on that phone.',
       'our support staff can see that customer',
       // The private file store, folded in from the retired 2026-12-7 draft.
       'separate private file store at Railway',

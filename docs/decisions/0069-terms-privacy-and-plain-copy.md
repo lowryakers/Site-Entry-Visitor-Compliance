@@ -28,7 +28,7 @@ plan. The refund wording, including the 60-day refund line, is held for PR-L.
   - setup files, deleted within 30 days;
   - auditor links that expire;
   - webhooks that send data where the site says, never screening answers;
-  - what a tablet or a visitor's phone keeps until it is sent (an offline
+  - what a tablet, a visitor's phone or a staff phone keeps until it is sent (an offline
     sign-in, a remembered certificate), never screening answers;
   - published totals, which carry no personal data.
 
