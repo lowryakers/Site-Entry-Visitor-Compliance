@@ -1,4 +1,4 @@
-// 0011's screening rewrite changed nothing, and 0030 does it (decision 0021,
+// 0011's screening rewrite changed nothing, and 0031 does it (decision 0021,
 // docs/screening-scrub.md). A database is built the way production was:
 // migrations up to 0010, visits stored in the shape of that time, then every
 // later migration up to the one before the scrub, as the owner role, exactly
@@ -20,7 +20,7 @@ import { TEST_DB, useDatabase } from '../support/env.ts';
 
 useDatabase('site_entry_test_screening_scrub');
 
-const SCRUB = '0030_screening_scrub.sql';
+const SCRUB = '0031_screening_scrub.sql';
 /** Sorts after every migration numbered before the scrub, and before the scrub. */
 const BEFORE_SCRUB = `${String(Number(SCRUB.slice(0, 4)) - 1).padStart(4, '0')}_~`;
 const hash = () => createHash('sha256').update(randomUUID()).digest('hex');

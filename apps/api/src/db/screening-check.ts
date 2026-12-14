@@ -24,7 +24,7 @@ export interface ScreeningCheckResult {
  * The screening questions (yes/no with a required answer) of each visitor
  * type, and each visit's answer elements matched to them that are not in the
  * stored form {"answer": null, "screening": "passed"}. The same match 0011
- * and 0030 rewrite.
+ * and 0031 rewrite.
  */
 const STORED_SCREENING = `
   WITH screening AS (
@@ -45,7 +45,7 @@ const STORED_SCREENING = `
  * Visits signed in before 0011's code (no questions fingerprint) with an answer
  * to a question that is no longer on the visitor type: edited away or removed,
  * so the key match cannot tell whether it was a screening question. Counted
- * for a person to decide; never changed by 0030.
+ * for a person to decide; never changed by 0031.
  */
 const UNMATCHED_OLD = `
   SELECT v.id AS visit_id, v.signed_in_at

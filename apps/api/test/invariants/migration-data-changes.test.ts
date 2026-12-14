@@ -23,7 +23,7 @@ import { ownerClient } from '../support/db.ts';
 // Merged, immutable, and known to have changed nothing. Each is corrected by a
 // later migration; adding one here needs that correction in the same change.
 const KNOWN_NO_OPS: Record<string, string> = {
-  '0011_retention.sql': 'screening answers; corrected by 0030_screening_scrub.sql',
+  '0011_retention.sql': 'screening answers; corrected by 0031_screening_scrub.sql',
 };
 
 const DATA = /^(?:WITH\b[\s\S]*?\b)?(UPDATE|DELETE|INSERT|MERGE)\b/i;

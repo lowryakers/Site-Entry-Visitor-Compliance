@@ -19,7 +19,7 @@ changes nothing. 0011's rewrite of stored screening answers did exactly that
   transaction, so no other session ever sees the table un-forced.
 - `test/invariants/migration-data-changes.test.ts` enforces it for every
   migration, including ones added later. 0011 is the one known exception,
-  listed there with the migration that corrects it (0030).
+  listed there with the migration that corrects it (0031).
 - A data fix is tested by building the database the way production was built
   (migrations up to the one before, rows in that era's shape, then the rest)
   and checking that the rows changed.
