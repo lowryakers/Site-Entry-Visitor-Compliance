@@ -1,10 +1,11 @@
-// Draft a setup from the paper form (decision 0076). Behind the server switch
-// PAPER_FORM_DRAFTS, off by default. An owner or admin sends a photo, a PDF or
-// the pasted text of the sign-in form the site uses today; a reader (a model
-// behind a provider interface) drafts visitor types, yes or no questions and
-// agreements from it. The draft must pass the same Pack validation as packs/.
-// Nothing reaches the site until the owner previews and approves each visitor
-// type, one at a time.
+// Draft a setup from the paper form (decision 0076). On wherever the server
+// has the model's key (ANTHROPIC_API_KEY). An owner or admin sends a photo, a
+// PDF or the pasted text of the BLANK sign-in form the site uses today, never
+// a filled-in copy; a reader (a model behind a provider interface) drafts
+// visitor types, yes or no questions and agreements from it, and the form is
+// deleted the moment the draft is made or fails. The draft must pass the same
+// Pack validation as packs/. Nothing reaches the site until the owner previews
+// and approves each visitor type, one at a time.
 import { z } from 'zod';
 import { BilingualText, Key, Pack } from './content.ts';
 import { PAPER_FORM_TEXT_MAX } from './rules.ts';
@@ -122,6 +123,8 @@ export type PaperFormSource = z.infer<typeof PaperFormSource>;
 export const PaperFormFailure = z.enum([
   /** The reader found no sign-in form in it. */
   'unreadable',
+  /** The form had a visitor's details or answers on it: deleted, nothing drafted. */
+  'filled_in',
   /** The reader's draft did not pass the Pack check: never shown, never kept. */
   'invalid',
   /** The reader did not answer (down, slow, or the server restarted). */
@@ -132,10 +135,11 @@ export type PaperFormFailure = z.infer<typeof PaperFormFailure>;
 export const PaperFormDraft = z.object({
   id: z.uuid(),
   source: PaperFormSource,
-  /** The pasted text, shown next to the draft. Null for a photo or PDF. */
-  sourceText: z.string().nullable(),
   createdAt: instant,
-  /** When the form and its draft are deleted, by themselves. */
+  /**
+   * When the draft is deleted, by itself. The form itself is deleted as soon
+   * as the draft is made or fails; only the page that sent it still shows it.
+   */
   deletesAt: instant,
   state: z.enum(['reading', 'ready', 'failed']),
   failure: PaperFormFailure.nullable(),

@@ -2,8 +2,10 @@
 // the form the site uses today; a reader drafts visitor types, questions and
 // agreements from it; the owner previews each visitor type and approves it,
 // one at a time, and only then is it copied into the site's own content.
-// The form and its draft are deleted PAPER_FORM_HOURS after sending, by
-// app.delete_paper_form_drafts() (jobs.ts), whether or not anything was approved.
+// The form is a blank one, and is held only while it is read: the transaction
+// that records the draft (or the failure) clears its bytes, text or bucket key
+// and the uploads that carried it. The draft is deleted PAPER_FORM_HOURS after
+// sending. app.delete_paper_form_drafts() (jobs.ts) is the backstop for both.
 import {
   checkPaperFormReading,
   PAPER_FORM_HOURS,
@@ -20,6 +22,7 @@ import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import {
+  FILLED_IN,
   NOT_A_FORM,
   ReaderUnavailable,
   type PaperFormInput,
@@ -54,7 +57,6 @@ async function audit(tx: TenantTx, actor: Actor, action: string, id: string, dat
 const columns = [
   'id',
   'content_type',
-  'source_text',
   'created_at',
   'state',
   'failure',
@@ -66,7 +68,6 @@ const columns = [
 type Row = {
   id: string;
   content_type: string;
-  source_text: string | null;
   created_at: Date | string;
   state: string;
   failure: string | null;
@@ -86,7 +87,6 @@ function view(row: Row, now = Date.now()): PaperFormDraft {
         : row.content_type === 'application/pdf'
           ? 'pdf'
           : 'photo',
-    sourceText: row.source_text,
     createdAt: created.toISOString(),
     deletesAt: new Date(created.getTime() + PAPER_FORM_HOURS * 3_600_000).toISOString(),
     state: stale ? 'failed' : (row.state as PaperFormDraft['state']),
@@ -196,19 +196,49 @@ async function loadInput(
 
 type Outcome = { content: PaperFormContent } | { failure: PaperFormFailure };
 
+/**
+ * Records the result and deletes the form, in one transaction: its bytes or
+ * text cleared, its bucket object listed for deletion (the deletion job
+ * removes it), and the uploads that carried it deleted. The table's checks
+ * make a made or failed draft that still holds its form impossible.
+ */
 async function finish(db: Database, orgId: string, id: string, outcome: Outcome): Promise<void> {
-  await withTenant(db, orgId, (tx) =>
-    tx
-      .updateTable('paper_form_drafts')
-      .set(
-        'content' in outcome
-          ? { state: 'ready', content: JSON.stringify(outcome.content), read_at: new Date() }
-          : { state: 'failed', failure: outcome.failure, read_at: new Date() },
-      )
+  await withTenant(db, orgId, async (tx) => {
+    const held = await tx
+      .selectFrom('paper_form_drafts')
+      .select('storage_key')
       .where('id', '=', id)
       .where('state', '=', 'reading')
-      .execute(),
-  );
+      .forUpdate()
+      .executeTakeFirst();
+    if (!held) return;
+    await tx
+      .updateTable('paper_form_drafts')
+      .set({
+        ...('content' in outcome
+          ? { state: 'ready', content: JSON.stringify(outcome.content) }
+          : { state: 'failed', failure: outcome.failure }),
+        read_at: new Date(),
+        data: null,
+        storage_key: null,
+        source_text: null,
+      })
+      .where('id', '=', id)
+      .execute();
+    if (held.storage_key) await retireUploadedObject(tx, held.storage_key);
+    await tx.deleteFrom('pending_uploads').where('paper_form_draft_id', '=', id).execute();
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: orgId,
+        actor_type: 'system',
+        action: 'paper_form.form_deleted',
+        subject_type: 'paper_form',
+        subject_id: id,
+        data: JSON.stringify({ result: 'content' in outcome ? 'ready' : outcome.failure }),
+      })
+      .execute();
+  });
 }
 
 export interface ReadingDeps {
@@ -237,6 +267,14 @@ export async function readDraft(deps: ReadingDeps, orgId: string, id: string): P
       output.notAForm === NOT_A_FORM.notAForm
     ) {
       outcome = { failure: 'unreadable' };
+    } else if (
+      typeof output === 'object' &&
+      output !== null &&
+      'filledIn' in output &&
+      output.filledIn === FILLED_IN.filledIn
+    ) {
+      // A visitor's details: nothing drafted, nothing kept (decision 0021).
+      outcome = { failure: 'filled_in' };
     } else {
       const checked = checkPaperFormReading(output);
       if (checked.ok) outcome = { content: checked.content };
@@ -443,16 +481,4 @@ export async function discardDraft(tx: TenantTx, actor: Actor, id: string): Prom
   // Listed in the same transaction; the deletion job removes the object.
   if (gone.storage_key) await retireUploadedObject(tx, gone.storage_key);
   await audit(tx, actor, 'paper_form.discarded', id, {});
-}
-
-/** A form's bytes or bucket key, for "Open your form". */
-export async function draftFile(tx: TenantTx, id: string) {
-  const row = await tx
-    .selectFrom('paper_form_drafts')
-    .select(['content_type', 'data', 'storage_key'])
-    .where('id', '=', id)
-    .where('content_type', '<>', 'text/plain')
-    .executeTakeFirst();
-  if (!row) throw notFound('No such file');
-  return row;
 }

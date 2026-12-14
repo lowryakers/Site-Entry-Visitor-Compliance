@@ -672,15 +672,22 @@ export const staffEn = {
   'previous.oneFailed': '{name} was not uploaded: {reason}',
   'paperForm.open': 'Start from your current form',
   'paperForm.openHint':
-    'Send a photo, PDF or the text of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',
+    'Send a photo, PDF or the text of a blank copy of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',
   'paperForm.back': 'Back to Setup',
   'paperForm.backToStart': 'Start from your current form',
   'paperForm.title': 'Start from your current form',
   'paperForm.sendTitle': 'Send your form',
   'paperForm.intro':
-    'Send the sign-in form you use today: a photo, a PDF or its text. We draft your visitor types, yes or no questions and agreements from it, in your words, with a Spanish version. Nothing changes on your site until you preview and add each visitor type.',
+    'Send a blank copy of the sign-in form you use today: a photo, a PDF or its text. We draft your visitor types, yes or no questions and agreements from it, in your words, with a Spanish version. Nothing changes on your site until you preview and add each visitor type.',
   'paperForm.privacy':
-    'Your form is read by an AI model from Anthropic to make the draft. The form and the draft are deleted {hours} hours after you send it.',
+    'Your form is read by an AI model from Anthropic to make the draft. We delete the form as soon as the draft is made, or if it cannot be made. The draft is deleted {hours} hours after you send the form.',
+  'paperForm.blankTitle': 'Send a blank form only',
+  'paperForm.blankBody':
+    'Use a copy no visitor has filled in: no names, signatures, phone numbers, dates or answers. Never send a filled-in copy or anyone’s answers to health or screening questions. If we see a visitor’s details, we delete the form without making a draft.',
+  'paperForm.onlyHere':
+    'We deleted this form as soon as the draft was made. It shows here only until you leave this page. The draft is kept until {date}.',
+  'paperForm.formDeleted':
+    'We deleted your form as soon as the draft was made. The draft is kept until {date}.',
   'paperForm.choose': 'Send a photo or PDF',
   'paperForm.sending': 'Sending…',
   'paperForm.paste': 'Or paste the text of your form',
@@ -701,6 +708,8 @@ export const staffEn = {
   'paperForm.reading': 'Reading your form. This can take a minute.',
   'paperForm.failure.unreadable':
     'We could not find a sign-in form in what you sent. Try a clearer photo, or paste the text.',
+  'paperForm.failure.filled_in':
+    'This form has a visitor’s details on it, so we deleted it without making a draft. Send a blank copy instead.',
   'paperForm.failure.invalid':
     'We could not make a draft that fits Entrisa from this form. Try again, or paste the text.',
   'paperForm.failure.unavailable':
@@ -712,7 +721,6 @@ export const staffEn = {
   'paperForm.unsure': 'Not sure:',
   'paperForm.original': 'Your form',
   'paperForm.photoAlt': 'The photo of your form',
-  'paperForm.openPhoto': 'Open your photo',
   'paperForm.openPdf': 'Open your PDF',
   'paperForm.questions': 'Questions',
   'paperForm.noQuestions': 'No questions.',

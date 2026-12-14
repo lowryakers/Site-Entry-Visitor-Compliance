@@ -1,16 +1,17 @@
 // Draft a setup from the paper form (decision 0076). Owners and admins only;
 // staff get 403, no session 401, another site's draft 404.
 //
-// Every route is registered whatever PAPER_FORM_DRAFTS says, so the route
+// Every route is registered whether or not the key is set, so the route
 // invariants list each one; with the switch off, each answers a signed-in
 // owner 404 exactly like an address that does not exist, before the body is
 // read (no session is the 401 of every staff route, as with scheduling).
 //
-// The form comes three ways: pasted text (JSON), a photo or PDF straight to
+// The form, always a blank one, comes three ways: pasted text (JSON), a photo or PDF straight to
 // the bucket where there is one (a ticket, the browser's PUT, then the upload
 // named, checked and copied outside any transaction, as for every file), or a
 // photo or PDF as the raw body where there is none. The reading runs after the
-// answer; the browser asks for the draft until it is no longer "reading".
+// answer; the browser asks for the draft until it is no longer "reading". The
+// form is deleted the moment the reading ends, either way (domain/paper-forms.ts).
 import {
   AttachUploadRequest,
   PaperFormDraft,
@@ -28,7 +29,6 @@ import {
   approveType,
   checkDailyLimit,
   discardDraft,
-  draftFile,
   getDraft,
   insertDraft,
   listDrafts,
@@ -49,7 +49,6 @@ import {
   UPLOAD_USED,
 } from '../domain/uploads.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
-import { redirectToStoredFile } from '../http/stored-file.ts';
 import { userOf } from '../http/user-auth.ts';
 import type { PaperFormReader } from '../paper-forms/reader.ts';
 import type { Storage } from '../storage/index.ts';
@@ -62,7 +61,7 @@ const TypeParams = Params.extend({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$
 export interface PaperFormOptions {
   db: Database;
   storage: Storage;
-  /** PAPER_FORM_DRAFTS: null is off, and every route here is a 404. */
+  /** Null without ANTHROPIC_API_KEY (or with PAPER_FORM_DRAFTS=false): every route here is a 404. */
   reader: PaperFormReader | null;
   /** Tests only: told of each reading started, to wait for it. */
   onReading?: (reading: Promise<void>) => void;
@@ -225,31 +224,6 @@ export const paperFormRoutes =
       { config: keepers, schema: { params: Params, response: { 200: PaperFormDraft } } },
       async (request) =>
         withTenant(db, actor(request).orgId, (tx) => getDraft(tx, request.params.draftId)),
-    );
-
-    // The photo or PDF as sent: always a download, never shown in the page.
-    app.get(
-      '/api/staff/paper-forms/:draftId/form',
-      { config: { ...keepers, file: true }, schema: { params: Params } },
-      async (request, reply) => {
-        const file = await withTenant(db, actor(request).orgId, (tx) =>
-          draftFile(tx, request.params.draftId),
-        );
-        const filename = file.content_type === 'application/pdf' ? 'form.pdf' : 'form';
-        if (file.storage_key)
-          return redirectToStoredFile(reply, storage, {
-            storageKey: file.storage_key,
-            contentType: file.content_type,
-            filename,
-          });
-        return reply
-          .type(file.content_type)
-          .header('content-disposition', `attachment; filename="${filename}"`)
-          .header('content-security-policy', "sandbox; default-src 'none'")
-          .header('x-content-type-options', 'nosniff')
-          .header('cache-control', 'private, no-store')
-          .send(file.data);
-      },
     );
 
     // The owner looked at a visitor type as a visitor would see it.

@@ -12,6 +12,8 @@ export type PaperFormInput =
 
 /** The reader found no sign-in form in what was sent. */
 export const NOT_A_FORM = { notAForm: true } as const;
+/** The form had a visitor's details or answers written on it: nothing is drafted. */
+export const FILLED_IN = { filledIn: true } as const;
 
 /** The reader did not answer: down, slow, out of credit, or it declined. */
 export class ReaderUnavailable extends Error {
@@ -21,8 +23,8 @@ export class ReaderUnavailable extends Error {
 export interface PaperFormReader {
   readonly provider: 'fake' | 'anthropic';
   /**
-   * The reader's answer, parsed from JSON but otherwise unchecked: either a
-   * PaperFormReading or NOT_A_FORM. Throws ReaderUnavailable when there is none.
+   * The reader's answer, parsed from JSON but otherwise unchecked: a
+   * PaperFormReading, NOT_A_FORM or FILLED_IN. Throws ReaderUnavailable when there is none.
    */
   read(input: PaperFormInput, signal: AbortSignal): Promise<unknown>;
 }
@@ -35,6 +37,7 @@ export interface PaperFormReader {
  */
 export const FAKE_NOT_A_FORM = 'FAKE: NOT A FORM';
 export const FAKE_INVALID = 'FAKE: INVALID';
+export const FAKE_FILLED_IN = 'FAKE: FILLED IN';
 
 /**
  * A draft built from the input: the first lines of pasted text become the
@@ -43,6 +46,7 @@ export const FAKE_INVALID = 'FAKE: INVALID';
  */
 export function fakeDraft(input: PaperFormInput): unknown {
   if (input.kind === 'text' && input.text.includes(FAKE_NOT_A_FORM)) return NOT_A_FORM;
+  if (input.kind === 'text' && input.text.includes(FAKE_FILLED_IN)) return FILLED_IN;
   if (input.kind === 'text' && input.text.includes(FAKE_INVALID))
     // Two visitor types with one key, and a question with no label: the Pack refuses it.
     return {

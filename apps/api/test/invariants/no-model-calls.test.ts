@@ -43,10 +43,14 @@ it('every Anthropic reader a test builds is handed its own fetch', () => {
   expect(offenders).toEqual([]);
 });
 
-it('the browser suites run the fake reader, with no key', () => {
+it('the browser suites run the fake reader, with a stand-in key', () => {
   const config = readFileSync(join(repo, 'apps/web/playwright.config.ts'), 'utf8');
   expect(config).toMatch(/PAPER_FORM_PROVIDER: 'fake'/);
-  expect(config).not.toMatch(/ANTHROPIC_API_KEY/);
+  // The key only switches the feature on there; any value given is a stand-in.
+  const keys = [...config.matchAll(/ANTHROPIC_API_KEY:\s*'([^']*)'/g)].map((m) => m[1]);
+  expect(keys.length).toBeGreaterThan(0);
+  expect(keys.every((k) => k?.startsWith('fake-'))).toBe(true);
+  expect(config.match(/ANTHROPIC_API_KEY/g)?.length).toBe(keys.length);
 });
 
 it('no test reads a customer file', () => {

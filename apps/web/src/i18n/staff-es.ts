@@ -766,7 +766,7 @@ export const staffEs: StaffMessages = {
   'paperForm.open': 'Empezar con su formulario actual',
   // es: needs a native read
   'paperForm.openHint':
-    'Envíe una foto, un PDF o el texto del formulario de registro que usa hoy, y reciba un borrador de sus tipos de visitante, preguntas y acuerdos para revisar.',
+    'Envíe una foto, un PDF o el texto de una copia en blanco del formulario de registro que usa hoy, y reciba un borrador de sus tipos de visitante, preguntas y acuerdos para revisar.',
   // es: needs a native read
   'paperForm.back': 'Volver a Configuración',
   // es: needs a native read
@@ -777,10 +777,21 @@ export const staffEs: StaffMessages = {
   'paperForm.sendTitle': 'Envíe su formulario',
   // es: needs a native read
   'paperForm.intro':
-    'Envíe el formulario de registro que usa hoy: una foto, un PDF o su texto. Preparamos a partir de él un borrador de sus tipos de visitante, preguntas de sí o no y acuerdos, con sus palabras, y una versión en español. Nada cambia en su sitio hasta que vea la vista previa y agregue cada tipo de visitante.',
+    'Envíe una copia en blanco del formulario de registro que usa hoy: una foto, un PDF o su texto. Preparamos a partir de él un borrador de sus tipos de visitante, preguntas de sí o no y acuerdos, con sus palabras, y una versión en español. Nada cambia en su sitio hasta que vea la vista previa y agregue cada tipo de visitante.',
   // es: needs a native read
   'paperForm.privacy':
-    'Un modelo de IA de Anthropic lee su formulario para preparar el borrador. El formulario y el borrador se borran {hours} horas después de enviarlo.',
+    'Un modelo de IA de Anthropic lee su formulario para preparar el borrador. Borramos el formulario en cuanto el borrador está listo, o si no se puede preparar. El borrador se borra {hours} horas después de enviar el formulario.',
+  // es: needs a native read
+  'paperForm.blankTitle': 'Envíe solo un formulario en blanco',
+  // es: needs a native read
+  'paperForm.blankBody':
+    'Use una copia que ningún visitante haya llenado: sin nombres, firmas, teléfonos, fechas ni respuestas. Nunca envíe una copia llenada ni las respuestas de nadie a preguntas de salud o de control. Si vemos los datos de un visitante, borramos el formulario sin preparar un borrador.',
+  // es: needs a native read
+  'paperForm.onlyHere':
+    'Borramos este formulario en cuanto el borrador estuvo listo. Solo se ve aquí hasta que salga de esta página. El borrador se guarda hasta el {date}.',
+  // es: needs a native read
+  'paperForm.formDeleted':
+    'Borramos su formulario en cuanto el borrador estuvo listo. El borrador se guarda hasta el {date}.',
   // es: needs a native read
   'paperForm.choose': 'Enviar una foto o un PDF',
   // es: needs a native read
@@ -820,6 +831,9 @@ export const staffEs: StaffMessages = {
   'paperForm.failure.unreadable':
     'No encontramos un formulario de registro en lo que envió. Pruebe con una foto más clara o pegue el texto.',
   // es: needs a native read
+  'paperForm.failure.filled_in':
+    'Este formulario tiene los datos de un visitante, así que lo borramos sin preparar un borrador. Envíe una copia en blanco.',
+  // es: needs a native read
   'paperForm.failure.invalid':
     'No pudimos preparar un borrador que sirva para Entrisa con este formulario. Inténtelo de nuevo o pegue el texto.',
   // es: needs a native read
@@ -838,8 +852,6 @@ export const staffEs: StaffMessages = {
   'paperForm.original': 'Su formulario',
   // es: needs a native read
   'paperForm.photoAlt': 'La foto de su formulario',
-  // es: needs a native read
-  'paperForm.openPhoto': 'Abrir su foto',
   // es: needs a native read
   'paperForm.openPdf': 'Abrir su PDF',
   // es: needs a native read

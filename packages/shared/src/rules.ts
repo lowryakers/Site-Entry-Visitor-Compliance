@@ -80,7 +80,7 @@ export const SETUP_FORM_DAYS = 30;
 
 // ── Draft a setup from the paper form (decision 0076) ───────────────────────
 
-/** A form sent to be drafted, and its draft, are deleted this many hours after it was sent. */
+/** A draft is deleted this many hours after its form was sent (the form itself, once read). */
 export const PAPER_FORM_HOURS = 24;
 /** The longest pasted form, in characters. */
 export const PAPER_FORM_TEXT_MAX = 20_000;

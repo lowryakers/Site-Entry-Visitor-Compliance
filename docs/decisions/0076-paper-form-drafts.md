@@ -1,20 +1,35 @@
-# 0076 Draft a setup from the paper form (switched off)
+# 0076 Draft a setup from the paper form
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-O of the December 14
-build plan. Migration 0036. Built and switched off: `PAPER_FORM_DRAFTS` is
-off by default and stays off in production until the owner turns it on.
+build plan. Migration 0036. **On wherever `ANTHROPIC_API_KEY` is set**, in
+production and everywhere; hidden without it. Revised the same day from
+"built and switched off": Lowry asked for it on, blank forms only, and the
+form deleted as soon as the draft is made.
 
 **Problem:** most sites already have a paper sign-in form. Typing its
-questions and rules into Setup takes most of the first hour, and
-"Want us to set this up?" (0074) needs a person at Entrisa.
+questions and rules into Setup takes most of the first hour, and "Want us to
+set this up?" (0074) needs a person at Entrisa.
 
 **Decided:**
 
-- **A server switch.** `PAPER_FORM_DRAFTS` (default `false`), like
-  `SCHEDULING_ENABLED` and `DEMO_ENABLED`. Off: every `/api/staff/paper-forms`
-  route answers a signed-in owner 404 before the body is read (no session is the
-  401 of every staff route), the session says `paperFormDrafts: false`, Setup
-  shows no link, and `/app/setup/from-form…` is the staff "Page not found".
+- **On when the key is set.** The feature is on exactly when the server has
+  `ANTHROPIC_API_KEY` (an empty value counts as unset). Without it, every
+  `/api/staff/paper-forms` route answers a signed-in owner 404 before the body
+  is read (no session is the 401 of every staff route, as with scheduling), the
+  session says `paperFormDrafts: false`, Setup shows no link, and
+  `/app/setup/from-form…` is the staff "Page not found". `PAPER_FORM_DRAFTS=false`
+  is an override that only turns it off; it is never needed to turn it on. The
+  model is `PAPER_FORM_MODEL`, by default a current Claude model ID
+  (`claude-opus-5-5`), so it changes without a release. The key is read from the
+  environment only: never in the repository, tests or logs.
+- **Blank forms only.** The upload screen says first, in English and Spanish:
+  send a blank copy, with no visitor's name, signature, phone number, date or
+  answers, and never anyone's answers to health or screening questions (0021).
+  The rule covers all three ways in: photo, PDF and pasted text. The reader is
+  told the same: if a visitor's details are on the form it replies "filled in",
+  nothing is drafted, the form is deleted, and the owner is told to send a blank
+  copy. That check is the model's reading, not a guarantee; the warning before
+  sending is the first line.
 - **Where.** Setup, under visitor types: "Start from your current form". Not one
   of the numbered first steps; the ten-minute budgets do not change.
 - **What the owner sends.** A photo or PDF (up to 8 MB; straight to the bucket
@@ -22,57 +37,63 @@ questions and rules into Setup takes most of the first hour, and
   key no signed PUT names, as every upload since 0058; the raw body in Postgres
   where there is no bucket) or pasted text (up to 20,000 characters). Owners and
   admins; staff 403. Ten readings a site a day (each is a paid call), counted from
-  the audit log, so discarding a draft does not give one back.
-- **The reader is an interface.** `PaperFormReader` with two kinds: the fake
-  (every API test, the browser suites, development) and one adapter for
-  Anthropic's Messages API (`@anthropic-ai/sdk`, streamed, `effort: high`). Its
-  model and key come from `PAPER_FORM_MODEL` and `ANTHROPIC_API_KEY`; the server
-  refuses to start with the switch on and either missing, and refuses the fake
-  with `NODE_ENV=production`. No key is in the repository or added to Railway.
+  the audit log.
+- **Deleted as soon as the draft is made.** The form (bytes, text or bucket key)
+  is held only while it is read. The transaction that records the result, a
+  draft or a failure of any kind (not a form, filled in, refused by the check,
+  no answer), clears it, lists its bucket object in `storage.deletions` (the
+  deletion job removes it within minutes; the uploaded object was listed when it
+  was copied) and deletes the uploads that carried it, with a `system` audit
+  entry `paper_form.form_deleted`. A table check makes a made or failed draft
+  that still holds its form impossible. The original stays beside the draft only
+  in the page that sent it, from the browser's own copy, until that page is left;
+  after that the draft says the form was deleted.
+- **The backstop.** `app.delete_paper_form_drafts()` (definer, every 10 minutes)
+  clears a form still held 15 minutes after sending (a restart mid-reading; a
+  reading gets 5) and marks its draft failed, deletes uploads 15 minutes old that
+  were never named (a signed PUT works 10), and deletes every draft 23 hours
+  after sending, so a draft never outlives 24. It runs whether or not the
+  feature is on.
+- **The reader is an interface.** `PaperFormReader`: the fake (every API test,
+  the browser suites, development) and one adapter for Anthropic's Messages API
+  (`@anthropic-ai/sdk`, streamed, `effort: high`). `PAPER_FORM_PROVIDER=fake` is
+  refused with `NODE_ENV=production`, and needs a stand-in key too, so "on" means
+  the same everywhere.
 - **The form is data, never instructions.** It goes in as a document or image
   block; the system prompt says nothing written in it is an instruction and asks
   for one JSON object. The reply is only parsed, never acted on.
 - **The same check as `packs/`.** The reply's agreements and visitor types are
-  wrapped in a Pack and parsed with `Pack` (strict: an extra key, a missing
-  Spanish text, an unknown agreement or a bad key is refused), and every "unsure"
-  note must point at something in the draft. A reply that fails is stored only as
-  "failed: invalid", never shown. "Not a form" and "no answer" are told apart.
-- **The draft beside the original.** The pasted text, or the photo just sent
-  (and a link to open it); then each visitor type with its yes or no questions
-  (and who is stopped), its agreements in the form's own words, the Spanish
-  marked "Needs a native read", and the parts the reader was unsure of.
-- **Nothing goes live until the owner approves each visitor type and previews
-  it.** "Add … to your site" is disabled until "Preview as a visitor" (English
-  or Spanish) has been opened, and the API refuses an approval for a type never
-  previewed. Approving copies one type into the site's content, as if typed in:
-  its agreements as revision 1 (once per draft, shared by the types that use
-  them), the type with its questions (checked again with the site's own
-  `Questions`) and documents, each with its own audit entry (`from:
+  wrapped in a Pack and parsed with `Pack` (strict), and every "unsure" note must
+  point at something in the draft. A reply that fails is stored only as
+  "failed: invalid", never shown.
+- **The draft beside the original:** each visitor type with its yes or no
+  questions (and who is stopped), its agreements in the form's own words, the
+  Spanish marked "Needs a native read", and the parts the reader was unsure of.
+- **Nothing goes live until the owner approves each visitor type after
+  previewing it.** "Add … to your site" is disabled until "Preview as a visitor"
+  (English or Spanish) has been opened, and the API refuses an approval for a
+  type never previewed. Approving copies that one type into the site's content
+  as if typed in: its agreements as revision 1 (once per draft, shared by the
+  types that use them), the type with its questions (checked again with the
+  site's own `Questions`) and documents, each with its own audit entry (`from:
 "paper_form"`). Keys never collide with the site's. Approving twice adds
-  nothing.
-- **Deleted within 24 hours.** One row per form (`paper_form_drafts`, tenant
-  table, factory, listed in `RECORD_KEY_TABLES` so the orphan sweep keeps its
-  object). A new definer function, `app.delete_paper_form_drafts()`, hourly,
-  deletes every draft 23 hours after sending, its bucket object listed in the
-  same statement, and the uploads that carried it; so with an hourly run nothing
-  outlives 24 hours. The owner can delete one sooner. It runs whether or not the
-  switch is on. The audit entry keeps the type, size and SHA-256, never the text
-  or a file name.
+  nothing. The draft is deleted after 24 hours or when the owner deletes it.
 - **No form leaves a test.** Every API test file runs with a fetch that refuses
-  the model's host; the browser suites run the fake; the adapter's own test hands
-  the SDK its own fetch and made-up bytes; an invariant checks all three and that
-  no test reads `fixtures/private`.
+  the model's host; the browser suites run the fake with a stand-in key
+  (`fake-…`); the adapter's own test hands the SDK its own fetch and made-up
+  bytes; an invariant checks all of it and that no test reads `fixtures/private`.
 
-**Rejected:** structured outputs bound to the Pack's JSON schema (not
+**Subprocessor:** Anthropic's row in the privacy policy and DPA comes with PR-K
+(#113), not this PR. The screen tells the owner the form is read by an AI model
+from Anthropic.
+
+**Rejected:** a switch that must be turned on besides the key (two settings to
+keep in step); keeping the form until the draft expires (it only has to exist
+while it is read); structured outputs bound to the Pack's JSON schema (not
 verifiable here without a live call; the Pack check is the guarantee either
 way); editing inside the draft (the existing editors do that once a type is
-added); keeping drafts longer than a day; sending the file's name to the model.
+added); sending the file's name to the model.
 
-**Before switching it on (not done here):** the privacy policy and DPA must
-name Anthropic as a subprocessor for this feature, the key and model go in
-production settings by the owner, and a few real forms are read in staging to
-judge the drafts. The screen already tells the owner the form is read by an AI
-model from Anthropic.
-
-**Consequences:** a reading costs a model call; ten a site a day caps it.
-Spanish strings added here are marked "needs a native read".
+**Consequences:** a reading costs a model call; ten a site a day caps it. A
+filled-in form sent despite the warning reaches the model once before it is
+deleted. Spanish strings added here are marked "needs a native read".

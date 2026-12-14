@@ -1,7 +1,9 @@
-// "Start from your current form" (decision 0076), behind PAPER_FORM_DRAFTS:
-// without it these screens are not routed at all. An owner or admin sends a
-// photo, a PDF or the pasted text of the sign-in form the site uses today and
-// gets a draft next to the original: visitor types, questions and agreements
+// "Start from your current form" (decision 0076), on wherever the server has
+// the model's key: without it these screens are not routed at all. An owner or
+// admin sends a photo, a PDF or the pasted text of the BLANK sign-in form the
+// site uses today (never a filled-in copy) and gets a draft next to the
+// original. The server deletes the form as soon as the draft is made, so the
+// original shown here is the copy this page still holds, until it is left: visitor types, questions and agreements
 // in the form's own words, a Spanish version marked "needs a native read",
 // and the parts the reader was unsure of. Nothing reaches the site until the
 // owner previews a visitor type and adds it, one at a time.
@@ -22,8 +24,13 @@ type Draft = PaperFormDraft;
 type Content = NonNullable<Draft['content']>;
 type DraftType = Content['visitorTypes'][number];
 
-/** The photo just sent, shown beside its draft while this page stays open. */
-const sentPhotos = new Map<string, string>();
+/**
+ * The form just sent, kept only in this page (the server deletes its copy as
+ * soon as the draft is made): shown beside the draft until the app is closed
+ * or reloaded.
+ */
+type Sent = { kind: 'text'; text: string } | { kind: 'photo' | 'pdf'; url: string };
+const sentForms = new Map<string, Sent>();
 
 const LINK =
   'flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4';
@@ -121,7 +128,10 @@ export function PaperFormStart({ uploads }: { uploads: UploadMode }) {
         }
         draft = await paperFormApi.fromFile(prepared.blob);
       }
-      if (file.type.startsWith('image/')) sentPhotos.set(draft.id, URL.createObjectURL(file));
+      sentForms.set(draft.id, {
+        kind: file.type === 'application/pdf' ? 'pdf' : 'photo',
+        url: URL.createObjectURL(file),
+      });
       open(draft);
     } catch (err) {
       setError(t('setup.saveFailed', { reason: failureReason(err) }));
@@ -135,7 +145,9 @@ export function PaperFormStart({ uploads }: { uploads: UploadMode }) {
     setBusy(true);
     setError(null);
     try {
-      open(await paperFormApi.fromText(text));
+      const draft = await paperFormApi.fromText(text);
+      sentForms.set(draft.id, { kind: 'text', text });
+      open(draft);
     } catch (err) {
       setError(t('setup.saveFailed', { reason: failureReason(err) }));
     } finally {
@@ -152,6 +164,15 @@ export function PaperFormStart({ uploads }: { uploads: UploadMode }) {
           {t('paperForm.sendTitle')}
         </h2>
         <p>{t('paperForm.intro')}</p>
+        {/* Blank forms only: a filled-in copy carries a visitor's details and
+            answers, which never leave the site (decision 0021). */}
+        <div
+          role="note"
+          className="rounded-(--radius-control) border-2 border-notice-line bg-notice p-4 text-ink"
+        >
+          <p className="font-semibold">{t('paperForm.blankTitle')}</p>
+          <p>{t('paperForm.blankBody')}</p>
+        </div>
         <p className="text-sm text-ink-muted">
           {t('paperForm.privacy', { hours: PAPER_FORM_HOURS })}
         </p>
@@ -336,32 +357,36 @@ export function PaperFormReview({ draftId }: { draftId: string }) {
 }
 
 function Original({ draft }: { draft: Draft }) {
-  const { t } = useStaffI18n();
+  const { t, language } = useStaffI18n();
   const id = useId();
-  const photo = sentPhotos.get(draft.id);
+  const sent = sentForms.get(draft.id);
   return (
     <Card labelledBy={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-xl">
         {t('paperForm.original')}
       </h2>
-      {draft.sourceText !== null ? (
+      {sent?.kind === 'text' && (
         <p className="max-h-[32rem] overflow-y-auto rounded-(--radius-control) border border-line p-3 break-words whitespace-pre-wrap">
-          {draft.sourceText}
+          {sent.text}
         </p>
-      ) : (
-        <>
-          {photo && (
-            <img
-              src={photo}
-              alt={t('paperForm.photoAlt')}
-              className="max-w-full rounded-(--radius-control) border border-line"
-            />
-          )}
-          <a href={paperFormApi.formUrl(draft.id)} className={LINK} download>
-            {t(draft.source === 'pdf' ? 'paperForm.openPdf' : 'paperForm.openPhoto')}
-          </a>
-        </>
       )}
+      {sent?.kind === 'photo' && (
+        <img
+          src={sent.url}
+          alt={t('paperForm.photoAlt')}
+          className="max-w-full rounded-(--radius-control) border border-line"
+        />
+      )}
+      {sent?.kind === 'pdf' && (
+        <a href={sent.url} target="_blank" rel="noreferrer" className={LINK}>
+          {t('paperForm.openPdf')}
+        </a>
+      )}
+      <p className="text-sm text-ink-muted">
+        {t(sent ? 'paperForm.onlyHere' : 'paperForm.formDeleted', {
+          date: formatDate(language, draft.deletesAt),
+        })}
+      </p>
     </Card>
   );
 }

@@ -95,45 +95,34 @@ it('reads the manage portal configuration as an optional bpc_ id', () => {
   ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
 });
 
-it('the paper-form drafts switch (decision 0076): off by default, needs a key and model, never the fake in production', () => {
+it('paper-form drafts (decision 0076): on exactly when ANTHROPIC_API_KEY is set; PAPER_FORM_DRAFTS can only turn it off; never the fake in production', () => {
   const base = { DATABASE_URL: 'postgres://u:p@h/db' };
-  expect(paperFormSettings(parseConfig(ServerConfig, base))).toBeNull();
-  // A key alone does not switch it on.
-  expect(
-    paperFormSettings(
-      parseConfig(ServerConfig, { ...base, ANTHROPIC_API_KEY: 'k', PAPER_FORM_MODEL: 'm' }),
-    ),
-  ).toBeNull();
-  expect(() => parseConfig(ServerConfig, { ...base, PAPER_FORM_DRAFTS: 'true' })).toThrow(
-    /ANTHROPIC_API_KEY and PAPER_FORM_MODEL/,
-  );
-  expect(() =>
-    parseConfig(ServerConfig, { ...base, PAPER_FORM_DRAFTS: 'true', ANTHROPIC_API_KEY: 'k' }),
-  ).toThrow(/PAPER_FORM_MODEL/);
-  expect(
-    paperFormSettings(
-      parseConfig(ServerConfig, {
-        ...base,
-        PAPER_FORM_DRAFTS: 'true',
-        ANTHROPIC_API_KEY: 'k',
-        PAPER_FORM_MODEL: 'm',
-      }),
-    ),
-  ).toEqual({ provider: 'anthropic', apiKey: 'k', model: 'm' });
-  expect(
-    paperFormSettings(
-      parseConfig(ServerConfig, {
-        ...base,
-        PAPER_FORM_DRAFTS: 'true',
-        PAPER_FORM_PROVIDER: 'fake',
-      }),
-    ),
-  ).toEqual({ provider: 'fake' });
+  const settings = (env: Record<string, string>) =>
+    paperFormSettings(parseConfig(ServerConfig, { ...base, ...env }));
+  // No key: off, whatever else is set.
+  expect(settings({})).toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: '' })).toBeNull();
+  expect(settings({ PAPER_FORM_DRAFTS: 'true', PAPER_FORM_MODEL: 'm' })).toBeNull();
+  expect(settings({ PAPER_FORM_PROVIDER: 'fake' })).toBeNull();
+  // The key alone turns it on, with the default model, in production too.
+  expect(settings({ ANTHROPIC_API_KEY: 'k' })).toEqual({
+    provider: 'anthropic',
+    apiKey: 'k',
+    model: 'claude-opus-5-5',
+  });
+  expect(settings({ ANTHROPIC_API_KEY: 'k', NODE_ENV: 'production' })).not.toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: 'k', PAPER_FORM_MODEL: 'm' })).toMatchObject({ model: 'm' });
+  // The override only turns it off.
+  expect(settings({ ANTHROPIC_API_KEY: 'k', PAPER_FORM_DRAFTS: 'false' })).toBeNull();
+  // The fake needs a stand-in key too, and never runs in production.
+  expect(settings({ ANTHROPIC_API_KEY: 'fake-key', PAPER_FORM_PROVIDER: 'fake' })).toEqual({
+    provider: 'fake',
+  });
   expect(() =>
     parseConfig(ServerConfig, {
       ...base,
       NODE_ENV: 'production',
-      PAPER_FORM_DRAFTS: 'true',
+      ANTHROPIC_API_KEY: 'fake-key',
       PAPER_FORM_PROVIDER: 'fake',
     }),
   ).toThrow(/never production/);

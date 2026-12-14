@@ -19,6 +19,8 @@ Reply with one JSON object and nothing else: no prose, no Markdown fence.
 
 If what you were sent is not a visitor, contractor or driver sign-in form, reply {"notAForm": true}.
 
+The site was asked to send a blank form. If any visitor's details are written on it (a name, signature, company, phone, date of a visit, or an answer to any question, ticked or written), reply {"filledIn": true} and nothing else: never copy, repeat or summarise anything a visitor wrote.
+
 Otherwise reply:
 {
   "agreements": [

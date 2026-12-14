@@ -157,15 +157,22 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
-  // Draft a setup from the paper form (decision 0076): every form sent, and its
-  // draft, go 23 hours after sending (row and bucket object), so with this
-  // hourly run nothing is kept past 24. Runs whether or not the switch is on,
-  // so turning it off never leaves a form behind.
+  // Draft a setup from the paper form (decision 0076): the backstop. A form is
+  // deleted the moment its draft is made or fails; this clears one a restart
+  // left held (15 minutes after sending), uploads never named, and every draft
+  // 23 hours after sending. Runs whether or not the feature is on.
   const deletePaperForms = async () => {
     try {
-      const r = await sql<{ n: number }>`SELECT app.delete_paper_form_drafts() AS n`.execute(db);
-      const n = r.rows[0]?.n ?? 0;
-      if (n) log.info({ paperFormsDeleted: n }, 'paper forms deleted');
+      const r = await sql<{
+        forms_cleared: number;
+        drafts_deleted: number;
+      }>`SELECT * FROM app.delete_paper_form_drafts()`.execute(db);
+      const row = r.rows[0];
+      if (row && (row.forms_cleared || row.drafts_deleted))
+        log.info(
+          { paperFormsCleared: row.forms_cleared, paperDraftsDeleted: row.drafts_deleted },
+          'paper forms deleted',
+        );
     } catch (err) {
       log.error(
         { err, fn: 'app.delete_paper_form_drafts' },
@@ -213,7 +220,7 @@ export function startJobs(
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
     setInterval(() => void wipeDemo(), 60 * 60_000),
     setInterval(() => void endSetupHelp(), 60 * 60_000),
-    setInterval(() => void deletePaperForms(), 60 * 60_000),
+    setInterval(() => void deletePaperForms(), 10 * 60_000),
   ];
   void closeStale();
   void remindDocuments();

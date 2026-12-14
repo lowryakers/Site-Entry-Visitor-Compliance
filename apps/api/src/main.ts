@@ -90,7 +90,7 @@ const leadsSms =
 // The retention coupons (decision 0038). The cancel route reads this object on
 // each request, so the start-up check below fills it in place.
 const retentionCoupons: RetentionCoupons = { ...NO_COUPONS };
-// "Start from your current form" (decision 0076): off unless PAPER_FORM_DRAFTS.
+// "Start from your current form" (decision 0076): on wherever ANTHROPIC_API_KEY is set.
 const paperForms = paperFormSettings(config);
 const paperFormReader =
   paperForms?.provider === 'anthropic'

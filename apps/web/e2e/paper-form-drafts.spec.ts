@@ -1,8 +1,10 @@
 // Draft a setup from the paper form (decision 0076), in English and Spanish, on
 // every device the suite runs on. The API runs the fake reader (no form leaves
 // the machine): pasted text and a made-up photo each become a draft next to
-// the original; a visitor type is added only after its preview; a draft the
-// Pack check refuses says so; and with the switch off the screens are gone.
+// the original (kept only in the page: the server deletes the form at once);
+// the screen asks for a blank form; a visitor type is added only after its
+// preview; a draft the Pack check refuses, or a filled-in form, says so; and
+// without the key the screens are gone.
 // Each screen is checked for WCAG 2.2 AA, sideways scrolling and field edges,
 // and saved for review (apps/web/.e2e/screenshots/paper-form-*.png).
 import { mkdirSync } from 'node:fs';
@@ -29,6 +31,7 @@ async function shoot(page: Page, name: string) {
 
 // The fake's markers (apps/api/src/paper-forms/reader.ts).
 const FAKE_INVALID = 'FAKE: INVALID';
+const FAKE_FILLED_IN = 'FAKE: FILLED IN';
 const FORM = 'Acme Foods visitor sign-in\n1. Stay with your host.\n2. No photos on the floor.';
 
 for (const language of ['en', 'es'] as const) {
@@ -44,8 +47,14 @@ for (const language of ['en', 'es'] as const) {
     await page.goto('/app/setup');
     await page.locator('#types').getByRole('link', { name: m['paperForm.open'] }).click();
     await expect(page.getByRole('heading', { level: 1, name: m['paperForm.title'] })).toBeVisible();
+    // Blank forms only, said before anything can be chosen or pasted.
+    const blank = page.getByRole('note').filter({ hasText: m['paperForm.blankTitle'] });
+    await expect(blank).toContainText(m['paperForm.blankBody']);
     await screenIsSound(page);
     await shoot(page, `start-${language}-${device}`);
+    await blank.screenshot({
+      path: new URL(`paper-form-blank-${language}-${device}.png`, SHOTS).pathname,
+    });
 
     await page.getByLabel(m['paperForm.paste']).fill(FORM);
     await page.getByRole('button', { name: m['paperForm.draftText'] }).click();
@@ -64,8 +73,16 @@ for (const language of ['en', 'es'] as const) {
     ).toBeVisible();
     await expect(page.getByText(m['paperForm.nativeRead']).first()).toBeVisible();
     await expect(page.getByText(m['paperForm.unsure']).first()).toBeVisible();
+    // The server's copy is already gone: the original shows from this page only.
+    const deletes = page.getByRole('region', { name: m['paperForm.original'] });
+    await expect(deletes).toContainText(m['paperForm.onlyHere'].split('{date}')[0] ?? '');
     await screenIsSound(page);
     await shoot(page, `draft-${language}-${device}`);
+    // Reloaded: nothing of the form is left to show, only the draft.
+    await page.reload();
+    await expect(visitor).toBeVisible();
+    await expect(deletes).toContainText(m['paperForm.formDeleted'].split('{date}')[0] ?? '');
+    await expect(deletes).not.toContainText('Stay with your host.');
 
     // Nothing is added before a preview.
     const add = visitor.getByRole('button', {
@@ -110,7 +127,6 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('region', { name: /^Visitor/ })).toBeVisible();
     const original = page.getByRole('region', { name: m['paperForm.original'] });
     await expect(original.getByRole('img', { name: m['paperForm.photoAlt'] })).toBeVisible();
-    await expect(original.getByRole('link', { name: m['paperForm.openPhoto'] })).toBeVisible();
     await screenIsSound(page);
 
     await page.getByRole('link', { name: m['paperForm.backToStart'] }).click();
@@ -122,17 +138,25 @@ for (const language of ['en', 'es'] as const) {
     await screenIsSound(page);
     await shoot(page, `failed-${language}-${device}`);
 
+    // A filled-in copy: deleted, nothing drafted, and the owner told why.
+    await page.getByRole('link', { name: m['paperForm.backToStart'] }).click();
+    await page.getByLabel(m['paperForm.paste']).fill(`${FORM}\n${FAKE_FILLED_IN}`);
+    await page.getByRole('button', { name: m['paperForm.draftText'] }).click();
+    await expect(page.getByText(m['paperForm.failure.filled_in'])).toBeVisible();
+    await expect(page.getByRole('button', { name: m['paperForm.preview'] })).toHaveCount(0);
+    await screenIsSound(page);
+
     // Deleted now, on the owner's word.
     await page.getByRole('button', { name: m['paperForm.discard'] }).click();
     await expect(page.getByRole('heading', { level: 1, name: m['paperForm.title'] })).toBeVisible();
   });
 }
 
-test('switch off: no link on Setup, and the screens are not there', async ({ page }) => {
+test('key unset: no link on Setup, and the screens are not there', async ({ page }) => {
   const m = CATALOG.en;
   await useLanguage(page, 'en');
   await signUpSite(page, 'paper-form-off');
-  // The session as a server with PAPER_FORM_DRAFTS off answers it.
+  // The session as a server without ANTHROPIC_API_KEY answers it.
   await page.route('**/api/me', async (route) => {
     const res = await route.fetch();
     const session = (await res.json()) as Record<string, unknown>;

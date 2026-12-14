@@ -3,12 +3,15 @@
 // test/support/no-model-calls.ts and the adapter's own test).
 import { Pack, PaperFormDraft, PaperFormDrafts, SessionInfo, SiteContent } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { fakeDraft, fakeReader, type FakeReader } from '../../src/paper-forms/reader.ts';
 import { buildServer } from '../../src/server.ts';
+import type { Storage } from '../../src/storage/index.ts';
+import { processDeletions } from '../../src/storage/jobs.ts';
 import { s3Storage } from '../../src/storage/s3.ts';
 import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
@@ -24,12 +27,13 @@ let mock: S3Mock;
 let offApp: FastifyInstance;
 let app: FastifyInstance;
 let bucketApp: FastifyInstance;
+let bucketStorage: Storage;
 const reader: FakeReader = fakeReader((input) => answer(input));
 /** What the fake answers; a test may change it, and puts it back. */
 let answer: (input: Parameters<typeof fakeDraft>[0]) => unknown = fakeDraft;
 const readings: Promise<void>[] = [];
 const settled = () => Promise.all(readings.splice(0));
-const quiet = { info: () => undefined, warn: () => undefined };
+const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 beforeAll(async () => {
   db = runtimeDatabase();
@@ -46,7 +50,8 @@ beforeAll(async () => {
     },
   };
   app = await buildServer(on);
-  bucketApp = await buildServer({ ...on, storage: s3Storage(settingsFor(mock), quiet) });
+  bucketStorage = s3Storage(settingsFor(mock), quiet);
+  bucketApp = await buildServer({ ...on, storage: bucketStorage });
 });
 afterAll(async () => {
   await offApp.close();
@@ -106,6 +111,64 @@ async function draftFromText(site: SignedUp, text = FORM, server = app) {
   );
 }
 
+/** Sends a PDF to the bucket and names it; returns the draft and every key it touched. */
+async function sendToBucket(site: SignedUp, pdf: Buffer) {
+  const { ticket } = await ticketFrom(
+    bucketApp,
+    '/api/staff/paper-forms/uploads',
+    fileRequest(pdf),
+    { cookie: site.cookie },
+  );
+  if (!ticket) throw new Error('no ticket');
+  expect((await putTo(ticket, pdf)).status).toBe(200);
+  const uploaded = [...mock.objects.keys()].find((k) => ticket.url.includes(k)) ?? '';
+  const before = new Set(mock.objects.keys());
+  const res = await call(
+    site.cookie,
+    'POST',
+    '/api/staff/paper-forms',
+    { uploadId: ticket.uploadId },
+    bucketApp,
+  );
+  expect(res.statusCode, res.body).toBe(200);
+  // The copy the server made: the one new object.
+  const copy = [...mock.objects.keys()].find((k) => !before.has(k)) ?? '';
+  expect(uploaded).not.toBe('');
+  expect(copy).not.toBe('');
+  await settled();
+  return {
+    draft: PaperFormDraft.parse(res.json()),
+    uploadId: ticket.uploadId,
+    keys: [uploaded, copy],
+  };
+}
+
+/**
+ * The form is in neither the database nor the file store: the row holds no
+ * bytes, text or key, the uploads that carried it are gone, and once the
+ * deletion job runs, so is every bucket object it touched.
+ */
+async function expectFormGone(orgId: string, draftId: string, keys: string[] = []) {
+  const row = (
+    await admin.query<{
+      data: Buffer | null;
+      storage_key: string | null;
+      source_text: string | null;
+    }>('SELECT data, storage_key, source_text FROM paper_form_drafts WHERE id = $1', [draftId])
+  ).rows[0];
+  expect(row).toEqual({ data: null, storage_key: null, source_text: null });
+  const uploads = await admin.query(
+    `SELECT 1 FROM pending_uploads WHERE org_id = $1 AND (scope = 'paper_form' OR paper_form_draft_id = $2)`,
+    [orgId, draftId],
+  );
+  expect(uploads.rowCount).toBe(0);
+  if (keys.length) {
+    for (const k of keys) expect(mock.objects.has(k), k).toBe(true);
+    await processDeletions(db, bucketStorage, quiet);
+    for (const k of keys) expect(mock.objects.has(k), k).toBe(false);
+  }
+}
+
 const content = async (site: SignedUp) =>
   SiteContent.parse((await call(site.cookie, 'GET', '/api/staff/content')).json());
 
@@ -115,7 +178,7 @@ describe('the switch', () => {
     const routes = offApp.routeTable.filter(
       (r) => r.url.startsWith('/api/staff/paper-forms') && r.method !== 'HEAD',
     );
-    expect(routes.length).toBe(8);
+    expect(routes.length).toBe(7);
     const id = '00000000-0000-4000-8000-000000000000';
     for (const r of routes) {
       const url = r.url.replace(':draftId', id).replace(':key', 'visitor');
@@ -155,7 +218,6 @@ describe('the fake drives the whole flow', () => {
 
     expect(draft.state).toBe('ready');
     expect(draft.source).toBe('text');
-    expect(draft.sourceText).toBe(FORM);
     expect(new Date(draft.deletesAt).getTime() - new Date(draft.createdAt).getTime()).toBe(
       24 * 3_600_000,
     );
@@ -250,10 +312,13 @@ describe('the fake drives the whole flow', () => {
     const sent = await auditOf(orgId, 'paper_form.sent');
     expect(sent).toHaveLength(1);
     expect(JSON.stringify(sent)).not.toContain('Stay with your host');
+    // The pasted form went the moment the draft was made.
+    await expectFormGone(orgId, draft.id);
   });
 
-  it('a photo and a PDF, without a bucket: the reader gets the same bytes', async () => {
+  it('a photo and a PDF, without a bucket: the reader gets the same bytes, then they are gone', async () => {
     const site = await signUpAndSignIn(app);
+    const orgId = await orgOf(site);
     const png = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.alloc(200, 1),
@@ -266,70 +331,46 @@ describe('the fake drives the whole flow', () => {
       expect(res.statusCode, res.body).toBe(200);
       const sent = PaperFormDraft.parse(res.json());
       expect(sent.source).toBe(kind);
-      expect(sent.sourceText).toBeNull();
       await settled();
       const input = reader.calls.at(-1);
       expect(input?.kind).toBe(kind);
       expect(input && 'data' in input && input.data.equals(bytes)).toBe(true);
-      const form = await call(site.cookie, 'GET', `/api/staff/paper-forms/${sent.id}/form`);
-      expect(form.statusCode).toBe(200);
-      expect(form.headers['content-disposition']).toMatch(/^attachment/);
-      expect(form.rawPayload.equals(bytes)).toBe(true);
+      await expectFormGone(orgId, sent.id);
     }
     const text = await call(site.cookie, 'POST', '/api/staff/paper-forms', Buffer.from('<html>'));
     expect(text.statusCode).toBe(400);
   });
 
-  it('a PDF straight to the bucket: kept under a key no PUT names, read from there', async () => {
+  it('a PDF straight to the bucket: read from there, then the row, both objects and the upload are gone', async () => {
     const site = await signUpAndSignIn(bucketApp);
     const orgId = await orgOf(site);
     const pdf = pdfOf(6000);
-    const { ticket } = await ticketFrom(
-      bucketApp,
-      '/api/staff/paper-forms/uploads',
-      fileRequest(pdf),
-      { cookie: site.cookie },
-    );
-    if (!ticket) throw new Error('no ticket');
-    expect((await putTo(ticket, pdf)).status).toBe(200);
-    const res = await call(
-      site.cookie,
-      'POST',
-      '/api/staff/paper-forms',
-      { uploadId: ticket.uploadId },
-      bucketApp,
-    );
-    expect(res.statusCode, res.body).toBe(200);
-    await settled();
+    const sent = await sendToBucket(site, pdf);
     const input = reader.calls.at(-1);
     expect(input?.kind).toBe('pdf');
     expect(input && 'data' in input && input.data.equals(pdf)).toBe(true);
-    const row = (
-      await admin.query<{ storage_key: string; data: Buffer | null }>(
-        'SELECT storage_key, data FROM paper_form_drafts WHERE org_id = $1',
-        [orgId],
-      )
-    ).rows[0];
-    expect(row?.data).toBeNull();
-    expect(row?.storage_key.startsWith(`${orgId}/`)).toBe(true);
-    expect(ticket.url).not.toContain(row?.storage_key ?? '');
+    const draft = PaperFormDraft.parse(
+      (
+        await call(
+          site.cookie,
+          'GET',
+          `/api/staff/paper-forms/${sent.draft.id}`,
+          undefined,
+          bucketApp,
+        )
+      ).json(),
+    );
+    expect(draft.state).toBe('ready');
+    await expectFormGone(orgId, draft.id, sent.keys);
     // The same upload cannot become a second draft.
     const again = await call(
       site.cookie,
       'POST',
       '/api/staff/paper-forms',
-      { uploadId: ticket.uploadId },
+      { uploadId: sent.uploadId },
       bucketApp,
     );
     expect(again.statusCode).toBe(400);
-    const form = await call(
-      site.cookie,
-      'GET',
-      `/api/staff/paper-forms/${PaperFormDraft.parse(res.json()).id}/form`,
-      undefined,
-      bucketApp,
-    );
-    expect(form.statusCode).toBe(302);
   });
 });
 
@@ -380,6 +421,7 @@ describe('invalid output is rejected', () => {
       const before = await content(site);
       const draft = await draftFromText(site);
       expect(draft).toMatchObject({ state: 'failed', failure: 'invalid', content: null });
+      await expectFormGone(await orgOf(site), draft.id);
       const preview = await call(
         site.cookie,
         'POST',
@@ -403,15 +445,49 @@ describe('invalid output is rejected', () => {
     expect((await draftFromText(site)).state).toBe('ready');
   });
 
-  it('"not a form" and a reader that does not answer are told apart', async () => {
+  it('"not a form", "filled in" and a reader that does not answer are told apart; each deletes the form', async () => {
     const site = await signUpAndSignIn(app);
-    answer = () => ({ notAForm: true });
+    const orgId = await orgOf(site);
+    const cases: [unknown, string][] = [
+      [{ notAForm: true }, 'unreadable'],
+      [{ filledIn: true }, 'filled_in'],
+    ];
     try {
-      expect((await draftFromText(site)).failure).toBe('unreadable');
+      for (const [output, failure] of cases) {
+        answer = () => output;
+        const draft = await draftFromText(site);
+        expect(draft).toMatchObject({ state: 'failed', failure, content: null });
+        await expectFormGone(orgId, draft.id);
+      }
       answer = () => {
         throw new Error('down');
       };
-      expect((await draftFromText(site)).failure).toBe('unavailable');
+      const down = await draftFromText(site);
+      expect(down.failure).toBe('unavailable');
+      await expectFormGone(orgId, down.id);
+    } finally {
+      answer = fakeDraft;
+    }
+  });
+
+  it('a failed draft from the bucket: the row, both objects and the upload are gone', async () => {
+    answer = () => ({ filledIn: true });
+    try {
+      const site = await signUpAndSignIn(bucketApp);
+      const sent = await sendToBucket(site, pdfOf(5000));
+      const draft = PaperFormDraft.parse(
+        (
+          await call(
+            site.cookie,
+            'GET',
+            `/api/staff/paper-forms/${sent.draft.id}`,
+            undefined,
+            bucketApp,
+          )
+        ).json(),
+      );
+      expect(draft).toMatchObject({ state: 'failed', failure: 'filled_in', content: null });
+      await expectFormGone(await orgOf(site), draft.id, sent.keys);
     } finally {
       answer = fakeDraft;
     }
@@ -463,65 +539,76 @@ describe('who may', () => {
   });
 });
 
-describe('deleted within 24 hours', () => {
-  it('the hourly job deletes a draft 23 hours after sending, its bucket object listed; a younger one stays', async () => {
+describe('the backstop', () => {
+  it('clears a form still held 15 minutes after sending, deletes stale uploads and 23-hour-old drafts', async () => {
     const site = await signUpAndSignIn(bucketApp);
     const orgId = await orgOf(site);
-    const pdf = pdfOf(3000);
+    const userId = (
+      await admin.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [site.email])
+    ).rows[0]?.id;
+    const insert = async (minutesAgo: number, state: 'reading' | 'ready', key: string | null) =>
+      (
+        await admin.query<{ id: string }>(
+          `INSERT INTO paper_form_drafts
+             (org_id, created_by, created_at, content_type, size_bytes, sha256, storage_key, state, content)
+           VALUES ($1, $2, now() - make_interval(mins => $3), 'application/pdf', 10, repeat('a', 64), $4, $5, $6)
+           RETURNING id`,
+          [
+            orgId,
+            userId,
+            minutesAgo,
+            key,
+            state,
+            state === 'ready'
+              ? JSON.stringify({ agreements: [], visitorTypes: [], unsure: [] })
+              : null,
+          ],
+        )
+      ).rows[0]?.id ?? '';
+    const stuckKey = `${orgId}/${randomUUID()}`;
+    const stuck = await insert(16, 'reading', stuckKey);
+    const reading = await insert(14, 'reading', `${orgId}/${randomUUID()}`);
+    const old = await insert(23 * 60, 'ready', null);
+    const young = await insert(22 * 60, 'ready', null);
+    // A photo sent to the bucket and never named.
     const { ticket } = await ticketFrom(
       bucketApp,
       '/api/staff/paper-forms/uploads',
-      fileRequest(pdf),
+      fileRequest(pdfOf(2000)),
       { cookie: site.cookie },
     );
-    if (!ticket) throw new Error('no ticket');
-    await putTo(ticket, pdf);
-    const old = PaperFormDraft.parse(
-      (
-        await call(
-          site.cookie,
-          'POST',
-          '/api/staff/paper-forms',
-          { uploadId: ticket.uploadId },
-          bucketApp,
-        )
-      ).json(),
-    );
-    const young = await draftFromText(site, FORM, bucketApp);
-    await settled();
-    const key = (
-      await admin.query<{ storage_key: string }>(
-        'SELECT storage_key FROM paper_form_drafts WHERE id = $1',
-        [old.id],
-      )
-    ).rows[0]?.storage_key;
     await admin.query(
-      `UPDATE paper_form_drafts SET created_at = now() - interval '23 hours' WHERE id = $1`,
-      [old.id],
+      `UPDATE pending_uploads SET created_at = now() - interval '16 minutes' WHERE id = $1`,
+      [ticket?.uploadId],
     );
-    await admin.query(
-      `UPDATE paper_form_drafts SET created_at = now() - interval '22 hours' WHERE id = $1`,
-      [young.id],
-    );
-    await admin.query(
-      `UPDATE pending_uploads SET created_at = now() - interval '23 hours' WHERE org_id = $1`,
-      [orgId],
-    );
-    const ran = await sql<{ n: number }>`SELECT app.delete_paper_form_drafts() AS n`.execute(db);
-    expect(ran.rows[0]?.n).toBe(1);
-    const { rows } = await admin.query<{ id: string }>(
-      'SELECT id FROM paper_form_drafts WHERE org_id = $1',
-      [orgId],
-    );
-    expect(rows.map((r) => r.id)).toEqual([young.id]);
+
+    const ran = await sql<{ forms_cleared: number; drafts_deleted: number }>`
+      SELECT * FROM app.delete_paper_form_drafts()`.execute(db);
+    expect(ran.rows[0]).toEqual({ forms_cleared: 1, drafts_deleted: 1 });
+    const rows = (
+      await admin.query<{
+        id: string;
+        state: string;
+        failure: string | null;
+        storage_key: string | null;
+      }>('SELECT id, state, failure, storage_key FROM paper_form_drafts WHERE org_id = $1', [orgId])
+    ).rows;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(byId.get(stuck)).toMatchObject({
+      state: 'failed',
+      failure: 'unavailable',
+      storage_key: null,
+    });
+    expect(byId.get(reading)?.state).toBe('reading');
+    expect(byId.has(old)).toBe(false);
+    expect(byId.has(young)).toBe(true);
     const listed = await admin.query('SELECT 1 FROM storage.deletions WHERE storage_key = $1', [
-      key,
+      stuckKey,
     ]);
     expect(listed.rowCount).toBe(1);
-    const uploads = await admin.query(
-      `SELECT 1 FROM pending_uploads WHERE org_id = $1 AND scope = 'paper_form'`,
-      [orgId],
-    );
+    const uploads = await admin.query('SELECT 1 FROM pending_uploads WHERE id = $1', [
+      ticket?.uploadId,
+    ]);
     expect(uploads.rowCount).toBe(0);
   });
 

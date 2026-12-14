@@ -79,9 +79,9 @@ export default defineConfig({
         // stand-in listing, so its suite runs against the real server.
         REVIEW_ASK_ENABLED: 'true',
         REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
-        // "Start from your current form" (decision 0076) ships off; on here with the
-        // fake reader, so no form ever leaves the machine and no key is needed.
-        PAPER_FORM_DRAFTS: 'true',
+        // "Start from your current form" (decision 0076) is on wherever the key is set.
+        // Here: a stand-in key with the fake reader, so no form leaves the machine.
+        ANTHROPIC_API_KEY: 'fake-key-not-real',
         PAPER_FORM_PROVIDER: 'fake',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,

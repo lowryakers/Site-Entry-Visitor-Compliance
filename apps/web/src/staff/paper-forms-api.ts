@@ -18,7 +18,6 @@ export const paperFormApi = {
     call<UploadTicket>('POST', '/api/staff/paper-forms/uploads', request),
   fromUpload: (uploadId: string) =>
     call<PaperFormDraft>('POST', '/api/staff/paper-forms', { uploadId }),
-  formUrl: (id: string) => `/api/staff/paper-forms/${encodeURIComponent(id)}/form`,
   preview: (id: string, key: string) =>
     call<PaperFormDraft>(
       'POST',
