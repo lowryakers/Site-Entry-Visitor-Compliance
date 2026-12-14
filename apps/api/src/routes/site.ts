@@ -8,6 +8,8 @@ import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
 import { comparePages } from '../site/compare.ts';
 import { costGuidePages } from '../site/cost-guide.ts';
+import { matrixJson, matrixMarkdown, matrixPages } from '../site/compare-matrix.ts';
+import { MATRIX_DOWNLOADS } from '../site/registry.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
 import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
 import { publicPagesFor } from '../site/registry.ts';
@@ -86,9 +88,14 @@ export const siteRoutes =
       );
     }
 
-    // The comparison pages (decision 0052) and the cost guide (0063), limited
-    // like /try: they are read by crawlers more than by people.
-    for (const [path, body] of [...comparePages(appUrl, demo), ...costGuidePages(appUrl, demo)]) {
+    // The comparison pages (decision 0052), the cost guide (0063) and the
+    // feature comparison (0066), limited like /try: they are read by crawlers
+    // more than by people.
+    for (const [path, body] of [
+      ...comparePages(appUrl, demo),
+      ...costGuidePages(appUrl, demo),
+      ...matrixPages(appUrl, demo),
+    ]) {
       const page = html(body);
       app.get(
         path,
@@ -100,6 +107,32 @@ export const siteRoutes =
             .headers({ 'cache-control': page['cache-control'] })
             .type(page['content-type'])
             .send(page.body),
+      );
+    }
+
+    // The feature comparison's data (decision 0066), for people and AI tools:
+    // readable from any site, limited like the pages.
+    for (const [path, type, body] of [
+      [
+        MATRIX_DOWNLOADS.json,
+        'application/json; charset=utf-8',
+        `${JSON.stringify(matrixJson(), null, 2)}\n`,
+      ],
+      [MATRIX_DOWNLOADS.md, 'text/markdown; charset=utf-8', matrixMarkdown()],
+    ] as const) {
+      app.get(
+        path,
+        {
+          config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } },
+        },
+        async (_request, reply) =>
+          reply
+            .headers({
+              'cache-control': 'public, max-age=3600',
+              'access-control-allow-origin': '*',
+            })
+            .type(type)
+            .send(body),
       );
     }
 

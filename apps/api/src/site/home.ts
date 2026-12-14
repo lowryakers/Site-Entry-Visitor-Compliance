@@ -299,6 +299,8 @@ const CSS_PRICING = `
 .plan .sub{margin-top:10px}
 .price-note{max-width:760px;margin:28px 0 24px;color:var(--muted);font-size:16px}
 .price-note strong{color:var(--ink)}
+.price-note .cmp-link{margin:12px 0 0}
+.price-note .cmp-link a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 @media (max-width:1100px){.price-grid{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 `;
@@ -558,6 +560,7 @@ const success = `<section class="sec counts" aria-labelledby="counts-h">
 
 // The paragraph under the plans is one of the parts a payment processor
 // reviewed (test/api/fixtures/stripe-reviewed.html): keep it word for word.
+// The comparison link (decision 0066) is its own paragraph, outside it.
 const pricing = (
   signup: string,
   scheduling: boolean,
@@ -580,6 +583,7 @@ const pricing = (
     </div>
 ${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
 <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
+<p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a></p>
     </div>
     <div class="actions">${trialButton(signup)}</div>
   </div>

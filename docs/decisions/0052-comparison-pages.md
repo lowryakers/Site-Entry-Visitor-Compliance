@@ -21,8 +21,8 @@ in the page registry (0054) with group `compare`, linked from the footer.
   from.
 - **Null means we don't know.** A figure that isn't public, or that nobody has
   verified in US dollars, is `null`. The page then says "See their pricing
-  page" and shows no figure for it. SwipedOn/Sign In App is null today: its
-  page showed pounds to our checker, and we don't convert currencies. Greetly
+  page" and shows no figure for it. (SwipedOn/Sign In App was null until
+  Lowry read its US-dollar prices on 2026-12-13: see 0066.) Greetly
   Pro's yearly figure is 12 times its published monthly price (Lowry's call,
   12/12/2026); a test checks every yearly figure against its monthly price.
 - **Every price is dated and linked.** The table's caption and each source line
