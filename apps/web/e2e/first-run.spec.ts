@@ -1,6 +1,7 @@
 // The first screens a new site and its first visitor meet, in the states the
 // browser suite's own server (billing off) never produces: the API's answers
 // are stood in for, exactly as the real API gives them.
+import { PRICES } from '@app/shared/plans';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
@@ -83,9 +84,13 @@ test('billing says what each button starts, and a failed checkout says so in pla
     }),
   );
   await page.goto('/app/billing');
-  const monthly = page.getByRole('button', { name: 'Start free trial, $39 a month' });
+  const monthly = page.getByRole('button', {
+    name: `Start free trial, $${String(PRICES.monthly)} a month`,
+  });
   await expect(monthly).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start free trial, $390 a year' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Start free trial, $${String(PRICES.yearly)} a year` }),
+  ).toBeVisible();
   await expect(page.getByText(m['billing.cardOnStripe'])).toBeVisible();
   await monthly.click();
   await expect(

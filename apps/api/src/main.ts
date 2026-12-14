@@ -28,15 +28,10 @@ const billingLog = {
   },
 };
 const billing =
-  config.BILLING_PROVIDER === 'stripe' &&
-  config.STRIPE_SECRET_KEY &&
-  config.STRIPE_WEBHOOK_SECRET &&
-  config.STRIPE_PRICE_MONTHLY &&
-  config.STRIPE_PRICE_YEARLY
+  config.BILLING_PROVIDER === 'stripe' && config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
     ? stripeProvider({
         secretKey: config.STRIPE_SECRET_KEY,
         webhookSecret: config.STRIPE_WEBHOOK_SECRET,
-        prices: { monthly: config.STRIPE_PRICE_MONTHLY, yearly: config.STRIPE_PRICE_YEARLY },
         trialDays: TRIAL_DAYS,
         manageConfigurationOverride: config.STRIPE_PORTAL_CONFIGURATION_MANAGE ?? null,
         logError: (message) => {
@@ -119,6 +114,14 @@ storageLog.warn = (obj, msg) => {
   app.log.warn(obj, msg);
 };
 app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage');
+// Whether new checkouts can start (decision 0067): both prices found by lookup
+// key and equal to PRICES. A problem is logged at error level by the resolver;
+// the app starts either way, and checkout answers 502 until it is fixed.
+if (billing)
+  void billing.checkPrices().then((ok) => {
+    if (ok) app.log.info('Stripe prices: both found and equal to PRICES');
+    else app.log.error('Stripe prices: not both usable at startup; new checkouts are refused');
+  });
 
 // The config check has already refused to start without each transport's settings.
 const transport =

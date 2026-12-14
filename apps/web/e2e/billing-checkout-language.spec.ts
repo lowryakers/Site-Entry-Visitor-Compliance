@@ -3,6 +3,7 @@
 // suite's server has billing off, so billing and checkout are stubbed; Stripe
 // is never called.
 import type { Route } from '@playwright/test';
+import { PRICES } from '@app/shared/plans';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { useLanguage } from './flows.ts';
@@ -12,6 +13,7 @@ const newSite = {
   enabled: true,
   status: null,
   plan: null,
+  priceCents: null,
   trialEnd: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
@@ -36,7 +38,9 @@ for (const language of ['en', 'es'] as const) {
     });
     await page.goto('/app/billing');
     await page
-      .getByRole('button', { name: l['billing.startMonthly'].replace('{price}', '39') })
+      .getByRole('button', {
+        name: l['billing.startMonthly'].replace('{price}', String(PRICES.monthly)),
+      })
       .click();
     await expect(page).toHaveURL(/\/app\/visits$/);
     expect(bodies).toEqual([{ plan: 'monthly', language }]);

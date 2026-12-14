@@ -82,9 +82,9 @@ describe('the front page', () => {
     // Business name and where it is.
     expect(html).toContain('Entrisa is a product of Clinker Software LLC, Vineyard, Utah');
     // Prices and the trial.
-    expect(html).toContain('$39');
+    expect(html).toContain(`$${String(PRICES.monthly)}`);
     expect(html).toContain('per location per month');
-    expect(html).toContain('$390');
+    expect(html).toContain(`$${String(PRICES.yearly)}`);
     expect(html).toContain('per location per year');
     expect(html).toContain('14-day free trial');
     // Customer-service contact.

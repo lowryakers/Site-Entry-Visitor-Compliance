@@ -3,7 +3,7 @@
 // plan set to end, and cancel through the reason step (decisions 0038, 0041).
 import type { BillingState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
-import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { planPrice, PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
@@ -153,7 +153,10 @@ export function BillingPage({
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
               <span>
                 {t(`billing.plan.${billing.plan}`)} ·{' '}
-                {t(`billing.${billing.plan}`, { price: PRICES[billing.plan] })}
+                {t(`billing.${billing.plan}`, {
+                  // The site's own price: an earlier one stays (decision 0067).
+                  price: planPrice(billing.plan, billing.priceCents),
+                })}
               </span>
               {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
             </p>
@@ -174,7 +177,7 @@ export function BillingPage({
                 billing.plan && (
                   <p className="text-sm text-ink-muted">
                     {t('billing.firstCharge', {
-                      price: PRICES[billing.plan],
+                      price: planPrice(billing.plan, billing.priceCents),
                       date: date(billing.trialEnd),
                     })}
                   </p>

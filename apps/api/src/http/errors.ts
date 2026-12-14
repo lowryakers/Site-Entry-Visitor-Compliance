@@ -3,6 +3,7 @@ import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import Stripe from 'stripe';
 import type { ErrorResponse } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
+import { PriceUnavailableError } from '../billing/prices.ts';
 import { HttpError } from './http-error.ts';
 
 /**
@@ -38,6 +39,14 @@ export function registerErrorHandling(app: FastifyInstance): void {
         error: { code: error.code, message: error.message, ...error.extra },
       };
       return reply.code(error.statusCode).send(body);
+    }
+    // No usable price for a new checkout (decision 0067): the resolver has
+    // already logged why, at most once a minute, so nothing more is logged here.
+    if (error instanceof PriceUnavailableError) {
+      const body: ErrorResponse = {
+        error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE[languageOf(request)] },
+      };
+      return reply.code(502).send(body);
     }
     // Before any status-based branch: a Stripe error carries Stripe's own
     // status, which must not reach the browser, and nor must its text.
