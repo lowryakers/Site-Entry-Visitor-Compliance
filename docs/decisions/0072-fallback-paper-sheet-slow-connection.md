@@ -73,13 +73,13 @@ Measured locally: 2,536 to 2,736 ms before the early request (over budget),
 1,872 to 1,968 ms after.
 
 **The Team section's role list fits a phone.** Setup in Spanish on an iPhone
-scrolled sideways by 43 px: Safari's engine sizes a `<select>` to its longest
-option, and the role list's options carry their hints ("todo, incluida la
-facturación y administrar propietarios"), about 400 px in a 324 px column. The
-lists are now never wider than their column (`max-w-full`), and the invite
-list takes the column's width. This was on main before
-this change; the Spanish Setup check here is the first to open a staff screen
-in Spanish on an iPhone.
+scrolled sideways by 43 px: Safari's engine draws a `<select>` as wide as its
+longest option, whatever width the page gives it, and the invite list's options
+were "role · what it can do" ("todo, incluida la facturación y administrar
+propietarios"). The list now names the role, and what it can do is a line under
+it. This is the same change as PR-J (#111), which met the same failure. It was
+on main before this change; the Spanish Setup check here is the first to open a
+staff screen in Spanish on an iPhone.
 
 ## Rejected
 
