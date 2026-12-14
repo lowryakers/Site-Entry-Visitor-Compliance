@@ -15,10 +15,16 @@ export const YEARLY_SAVING = PRICES.monthly * 12 - PRICES.yearly;
 export const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
 
 /**
- * Days after the first paid charge to ask for a full refund. The front page
- * says it; the Terms version that grants it ships with PR-L (refund wording).
+ * The refund window as the Terms in force grant it (section 4). PR-L replaces
+ * it with its own wording; until then the clock says what the Terms say.
  */
-export const REFUND_WINDOW_DAYS = 60;
+export const REFUND_DAYS_AFTER_FIRST_CHARGE = 14;
+
+/**
+ * The sample audit packet (PR-B). TODO(PR-B): set this from the registry or
+ * route constant PR-B adds; never a typed path. While null, no link is shown.
+ */
+export const SAMPLE_PACKET_PATH: string | null = null;
 
 export const PRICING_TEXT = {
   yearlyBadge: {
@@ -39,8 +45,8 @@ export const PRICING_TEXT = {
     es: `${n(TRIAL_DAYS)} días de prueba gratis`,
   },
   clockRefund: {
-    en: `then ${n(REFUND_WINDOW_DAYS)} days to ask for a full refund`,
-    es: `luego ${n(REFUND_WINDOW_DAYS)} días para pedir el reembolso completo`,
+    en: `then a full refund on request if you cancel within ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} days after your first paid charge`,
+    es: `luego un reembolso completo si lo pide y cancela dentro de los ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} días posteriores a su primer cargo`,
   },
   includedHeading: { en: 'Included', es: 'Incluido' },
   included: {
@@ -65,7 +71,7 @@ export const PRICING_TEXT = {
       'Printed badges',
       'Visitor photos',
       'ID scans',
-      'Text messages',
+      'Text-message alerts',
       'Single sign-on (SSO)',
       'Pre-registration',
     ],
@@ -73,11 +79,14 @@ export const PRICING_TEXT = {
       'Gafetes impresos',
       'Fotos de visitantes',
       'Escaneo de identificaciones',
-      'Mensajes de texto',
+      'Alertas por mensaje de texto',
       'Inicio de sesión único (SSO)',
       'Registro previo',
     ],
   },
   samplePacket: { en: 'See a sample audit packet', es: 'Ver un paquete de auditoría de ejemplo' },
   plainTerms: { en: 'Plain terms', es: 'Términos en palabras sencillas' },
-} as const satisfies Record<string, { en: string | readonly string[]; es: string | readonly string[] }>;
+} as const satisfies Record<
+  string,
+  { en: string | readonly string[]; es: string | readonly string[] }
+>;

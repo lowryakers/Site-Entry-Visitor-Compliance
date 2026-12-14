@@ -21,11 +21,10 @@ import {
   deliverySection,
 } from './delivery.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
-import { PRICING_TEXT as P } from './pricing.ts';
+import { PRICING_TEXT as P, SAMPLE_PACKET_PATH } from './pricing.ts';
 import { publicPagesFor } from './registry.ts';
 import { CSS_TRY, tryBand, tryEn } from './try.ts';
 import { CSS_VIDEO, videoSection } from './video.ts';
-
 
 /* ---------------------------------------------------------------- styles */
 
@@ -594,6 +593,7 @@ const pricing = (
       <div>
         <h3>${P.includedHeading.en}</h3>
         <ul class="incl">${P.included.en.map((item) => `<li>${tick}${item}</li>`).join('')}</ul>
+        ${SAMPLE_PACKET_PATH ? `<p><a href="${SAMPLE_PACKET_PATH}">${P.samplePacket.en}</a></p>` : ''}
       </div>
       <div>
         <h3>${P.notIncludedHeading.en}</h3>

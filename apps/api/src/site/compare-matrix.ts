@@ -196,7 +196,7 @@ export const DOWNLOAD_CAVEAT = {
 } as const;
 
 /** How to read the files, for a person or an AI tool. English. */
-export const HOW_TO_READ = `Each feature has one cell per vendor. "status" is judged at the first of the vendor's own plans, going up in price, that has the feature (included, addon, higher_tier, listed_plan_unknown or not_listed), and "plan" names that plan. "status_at_priced_plan" judges the same feature at the plan named in the vendor's price (included, extra, plan_not_stated or not_listed); it is what the comparison page shows. ${DOWNLOAD_CAVEAT.en} Every cell names the page it was read from (source_url) and the day (checked_on): verify there before you rely on it. ${COMPANY.product}'s own prices are its prices on the day this file was served. Vizito's price is in euros, as published, and is not converted.`;
+export const HOW_TO_READ = `Each feature has one cell per vendor. "status" is the vendor's own lowest-priced plan that has the feature (included, addon, higher_tier, listed_plan_unknown or not_listed), and "plan" names that plan. "status_at_priced_plan" judges the same feature at the plan named in the vendor's price (included, extra, plan_not_stated or not_listed); it is what the comparison page shows. ${DOWNLOAD_CAVEAT.en} Every cell names the page it was read from (source_url) and the day (checked_on): verify there before you rely on it. ${COMPANY.product}'s own prices are its prices on the day this file was served. Vizito's price is in euros, as published, and is not converted.`;
 
 const MATCH_STATUSES = ['included', 'extra', 'plan_not_stated', 'not_listed'] as const;
 const VENDOR_STATUSES = [

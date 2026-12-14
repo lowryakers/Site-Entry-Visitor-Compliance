@@ -14,6 +14,7 @@
 - [Privacy Policy](https://entrisa.com/privacy)
 - [Data Processing Addendum](https://entrisa.com/dpa)
 - [Support](https://entrisa.com/support): how to get help, in English and Spanish
+- [Plain terms](https://entrisa.com/plain-terms): the Terms of Service in plain words, each line linked to its section
 - [Quickstart](https://entrisa.com/quickstart): from sign-up to the first visitor
 - [Security & privacy](https://entrisa.com/security): what is kept, who can see it, how it is protected
 - [Food plant visitor sign-in](https://entrisa.com/food-plant-visitor-sign-in): illness screening that stops entry, signed food safety rules, audit records

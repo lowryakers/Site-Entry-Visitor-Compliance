@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
@@ -405,8 +405,49 @@ describe('the legal documents', () => {
       'delete our copies within 30 days.',
       'Screening answers are never kept on the device.',
       'our support staff can see that customer',
+      // The private file store, folded in from the retired 2026-12-7 draft.
+      'separate private file store at Railway',
+      'Runs the application, its database and its file storage',
+      'open only through short-lived links',
     ])
       expect(text, words).toContain(words);
+  });
+
+  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0069)', async () => {
+    const text = (await get('/dpa')).body.replace(/\s+/g, ' ');
+    expect(text).toContain(`Version ${LEGAL_VERSIONS.dpa}.`);
+    expect(text).toContain(
+      'keeping uploaded files in a private file store reached only through short-lived links made after an access check',
+    );
+    // The rest is word for word the DPA it replaces.
+    const rest = (v: string) =>
+      legalSource('dpa', v)
+        .replace(/\*\*Version[^\n]*\n/, '')
+        .replace(/\s+/g, ' ')
+        .replace(
+          ' keeping uploaded files in a private file store reached only through short-lived links made after an access check,',
+          '',
+        );
+    expect(rest(LEGAL_VERSIONS.dpa)).toBe(rest('2026-12-2'));
+  });
+
+  it('keeps every earlier version on file, and no unpublished draft', () => {
+    const files = (doc: string) =>
+      readdirSync(new URL(`../../../../legal/${doc}/`, import.meta.url)).sort();
+    expect(files('terms')).toEqual(['2026-12-2.md', '2026-12-3.md', '2026-12-4.md', '2026-12.md']);
+    expect(files('privacy')).toEqual([
+      '2026-12-2.md',
+      '2026-12-3.md',
+      '2026-12-4.md',
+      '2026-12-5.md',
+      '2026-12-6.md',
+      '2026-12-8.md',
+      '2026-12.md',
+    ]);
+    expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12.md']);
+    for (const doc of LEGAL_DOCUMENTS)
+      for (const file of files(doc))
+        expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
   });
 
   it('names every subprocessor in the privacy policy', async () => {

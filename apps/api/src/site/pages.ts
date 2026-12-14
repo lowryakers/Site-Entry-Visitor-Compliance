@@ -241,7 +241,10 @@ export function legalSource(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): 
 
 /** The ids of a legal document's numbered sections ("## 4. Refunds… {#refunds}"),
  * as its page renders them, by number, so another page can link to a section. */
-export function legalSectionIds(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): Map<number, string> {
+export function legalSectionIds(
+  doc: LegalDocument,
+  version = LEGAL_VERSIONS[doc],
+): Map<number, string> {
   const ids = new Map<number, string>();
   for (const m of legalSource(doc, version).matchAll(/^## (\d+)\.\s+(.+)$/gm)) {
     const raw = `${m[1] ?? ''}. ${m[2] ?? ''}`;
