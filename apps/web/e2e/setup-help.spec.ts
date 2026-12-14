@@ -35,6 +35,11 @@ for (const language of ['en', 'es'] as const) {
     await signUpSite(page, `setup-help-${language}-${info.project.name}`);
     await useLanguage(page, language);
     await page.goto('/app/setup#hosts');
+    // Setup itself, before anything here is opened.
+    await expect(
+      page.locator('#hosts').getByRole('button', { name: m['list.open'] }),
+    ).toBeVisible();
+    await screenIsSound(page);
 
     // Hosts: a pasted list, one row named as bad and why, the rest added in one tap.
     const hosts = page.locator('#hosts');

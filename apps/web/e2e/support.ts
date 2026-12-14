@@ -13,14 +13,21 @@ export async function expectAccessible(page: Page): Promise<void> {
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const { overflow, widest } = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    // What reaches past the right edge, so a failure names it.
+    // What reaches past the right edge, so a failure names it, and whether a
+    // scroll box around it holds it in (then it is not what scrolls the page).
+    const held = (el: Element) => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement)
+        if (getComputedStyle(a).overflowX !== 'visible') return a.tagName.toLowerCase();
+      return null;
+    };
     const widest = [...document.querySelectorAll('body *')]
       .filter((el) => el.getBoundingClientRect().right > width + 0.5)
-      .slice(-3)
-      .map(
-        (el) =>
-          `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''} "${el.textContent.trim().slice(0, 40)}"`,
-      );
+      .map((el) => {
+        const box = held(el);
+        const right = Math.round(el.getBoundingClientRect().right - width);
+        return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''} "${el.textContent.trim().slice(0, 40)}" +${String(right)}px${box ? ` (in a ${box} that scrolls)` : ''}`;
+      })
+      .slice(0, 8);
     return { overflow: document.documentElement.scrollWidth - width, widest };
   });
   expect(overflow, `past the right edge: ${widest.join(', ')}`).toBeLessThanOrEqual(0);
