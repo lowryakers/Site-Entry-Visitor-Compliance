@@ -62,9 +62,7 @@ import {
   rememberedDocument,
   rememberedPerson,
   rememberedReturning,
-  rememberedVisit,
   type CoveredNote,
-  type RememberedPerson,
 } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import { DemoBanner, useNoIndex } from './Demo.tsx';
@@ -186,22 +184,22 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   useEffect(() => {
     if (!existingPass || passChecked) return;
     let current = true;
-    const forget = () => {
-      if (!current) return;
-      passStore.clear(entryToken);
-      setExistingPass(null);
-    };
-    api.pass(entryToken, existingPass).then(
-      (p) => {
-        if (p.signedOutAt !== null) forget();
-        else if (current) setPassChecked(true);
-      },
-      (e: unknown) => {
-        if (e instanceof ApiError && e.code === 'not_found') forget();
+    // Only a returning phone holds a pass: the check is in its own file.
+    importWelcomeBack()
+      .then((m) => m.passClosed(entryToken, existingPass))
+      .then(
+        (closed) => {
+          if (!current) return;
+          if (closed) {
+            passStore.clear(entryToken);
+            setExistingPass(null);
+          } else setPassChecked(true);
+        },
         // No answer: as before, the pass is offered.
-        else if (current) setPassChecked(true);
-      },
-    );
+        () => {
+          if (current) setPassChecked(true);
+        },
+      );
     return () => {
       current = false;
     };
@@ -426,13 +424,12 @@ function SignInFlow({
   const [remembered, setRemembered] = useState(() =>
     config.site.kiosk || config.site.demo || preview ? null : rememberedPerson.get(),
   );
-  // "Welcome back" (decision 0075): a remembered visitor whose details still
-  // hold, at a QR code where this phone signed in before. Not from a booking's
-  // link, which brings its own details.
-  const [returning] = useState(() =>
-    remembered && !bookingToken ? welcomeFor(config, entryToken, remembered) : null,
-  );
-  const [typeId, setTypeId] = useState<string | undefined>(returning?.type.id ?? onlyType?.id);
+  // "Welcome back" (decision 0075) for a visitor this phone remembers; not
+  // from a booking's link, which brings its own details. Whether it applies
+  // here (details still complete, a type to offer) it works out itself, in its
+  // own file: a first visit never downloads it.
+  const returning = !!remembered && !bookingToken;
+  const [typeId, setTypeId] = useState<string | undefined>(onlyType?.id);
   const [step, setStep] = useState<Step>(
     returning ? { name: 'welcome' } : onlyType ? { name: 'about' } : { name: 'type' },
   );
@@ -442,12 +439,7 @@ function SignInFlow({
   const [person, setPerson] = useState<Person>(() =>
     config.site.demo
       ? { ...EMPTY_PERSON, firstName: 'Sam', lastName: 'Rivera', phone: '(555) 010-0123' }
-      : {
-          ...EMPTY_PERSON,
-          ...remembered,
-          hostId: returning?.hostId ?? '',
-          hostName: returning?.hostName ?? '',
-        },
+      : { ...EMPTY_PERSON, ...remembered },
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
@@ -511,36 +503,6 @@ function SignInFlow({
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
   const returningToken = config.site.kiosk || preview ? null : rememberedReturning.get(entryToken);
-  // "Welcome back" asks the site what is covered, and which documents on file
-  // are still current, as it opens (WelcomeBack.tsx). Used once, at its Sign in.
-  const [checks] = useState(() =>
-    returning
-      ? importWelcomeBack().then((m) =>
-          m.startChecks(entryToken, returning.type, person.email.trim(), returningToken),
-        )
-      : null,
-  );
-  // Its answer on what is covered, used once: at its own Sign in, or at the
-  // details' Continue after Edit if the type and email are the same. Asking
-  // again would count twice against a crew on one Wi-Fi (decision 0065).
-  const welcomeCovered = useRef<{
-    typeId: string;
-    email: string;
-    covered: Promise<CoveredAgreement[] | null>;
-  } | null>(null);
-  useEffect(() => {
-    if (checks && returning)
-      welcomeCovered.current = {
-        typeId: returning.type.id,
-        email: person.email.trim(),
-        covered: checks.then(
-          (c) => c.covered,
-          () => null,
-        ),
-      };
-    // Once, as "Welcome back" opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // A booking (decision 0047): pre-filled from its link, or a code the visitor types.
   const [prefill, setPrefill] = useState<BookingPrefill | null>(null);
   const [bookingCode, setBookingCode] = useState('');
@@ -646,13 +608,14 @@ function SignInFlow({
 
   /** After the details and any documents: the first agreement to sign, or straight to signing in. */
   const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
-    // What "Welcome back" was already told, once; else the site is asked now.
-    const known = welcomeCovered.current;
-    welcomeCovered.current = null;
-    const reused =
-      known && known.typeId === vt.id && known.email === person.email.trim()
-        ? await known.covered
-        : null;
+    // What "Welcome back" was already told, once, for this type and email
+    // (WelcomeBack.tsx); else the site is asked now.
+    const reused = remembered
+      ? await importWelcomeBack().then(
+          (m) => m.takeCovered(entryToken, vt.id, person.email.trim()),
+          () => null,
+        )
+      : null;
     const found = reused ?? (await lookUpCovered(vt));
     if (found === 'limited') {
       setStep({ name: 'checkFailed', type: vt, given });
@@ -778,11 +741,13 @@ function SignInFlow({
       else {
         rememberedPerson.set(person);
         // The type and host, for "Welcome back" next time. Never the answers.
-        rememberedVisit.set(entryToken, {
-          visitorTypeId: vt.id,
-          hostId: person.hostId,
-          hostName: person.hostName,
-        });
+        const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
+        importWelcomeBack().then(
+          (m) => {
+            m.lastVisit.set(entryToken, last);
+          },
+          () => undefined,
+        );
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
@@ -964,7 +929,13 @@ function SignInFlow({
     rememberedPerson.clear();
     rememberedDocument.clearAll();
     rememberedReturning.clearAll();
-    rememberedVisit.clearAll();
+    // Without the details above, what it keeps is never used again.
+    importWelcomeBack().then(
+      (m) => {
+        m.lastVisit.clearAll();
+      },
+      () => undefined,
+    );
     setRemembered(null);
     setPerson(EMPTY_PERSON);
   };
@@ -975,36 +946,32 @@ function SignInFlow({
     setStep(onlyType ? { name: 'about' } : { name: 'type' });
   };
 
-  if (step.name === 'welcome' && type) {
-    const hostLabel = person.hostId
-      ? (config.site.hosts.find((h) => h.id === person.hostId)?.name ?? '')
-      : person.hostName.trim();
+  if (step.name === 'welcome') {
     return (
       <WelcomeBack
         eyebrow={eyebrow}
         logo={logo}
         welcome={welcome}
-        firstName={person.firstName.trim()}
-        company={person.company.trim()}
-        host={hostLabel}
-        typeName={onlyType ? null : localize(type.name, language)}
-        type={type}
+        config={config}
+        entryToken={entryToken}
+        person={person}
+        returningToken={returningToken}
         answers={answers}
         onAnswersChange={setAnswers}
-        checks={checks}
-        onSignIn={(onFile) => {
-          void (async () => {
-            // Documents still current are given as they are; the others are asked for.
-            const given = { ...documents, ...onFile };
-            const needed = type.documents.filter((k) => !onFile[k]);
-            setDocuments(given);
-            setDocsToGive(needed);
-            if (needed.length) setStep({ name: 'document', index: 0 });
-            else await toAgreements(type, given);
-          })();
+        onReady={(w) => {
+          setTypeId(w.visitorTypeId);
+          setPerson((p) => ({ ...p, hostId: w.hostId, hostName: w.hostName }));
+        }}
+        onSignIn={(vt, onFile) => {
+          // Documents still current are given as they are; the others are asked for.
+          const given = { ...documents, ...onFile };
+          const needed = vt.documents.filter((k) => !onFile[k]);
+          setDocuments(given);
+          setDocsToGive(needed);
+          if (needed.length) setStep({ name: 'document', index: 0 });
+          else void toAgreements(vt, given);
         }}
         onChange={leaveWelcome}
-        forgetLabel={t('details.notYou', { name: fullName })}
         onForget={() => {
           forget();
           leaveWelcome();
@@ -1120,7 +1087,6 @@ function SignInFlow({
     );
   }
 
-  if (step.name !== 'agreement') return null;
   const pending = toSign(type);
   const agreement = pending[step.index];
   if (!agreement) return null;
@@ -1808,28 +1774,4 @@ function WaitingUpload({ upload }: { upload: DirectUpload }) {
       }}
     />
   );
-}
-
-/**
- * Whether a remembered visitor gets "Welcome back" at this QR code (decision
- * 0075), and with which type and host: their details must still be complete
- * by today's rules, and the type they chose last time still offered (or the
- * site's only one). A host no longer on the site's list is left out.
- */
-function welcomeFor(config: EntryConfig, entryToken: string, person: RememberedPerson) {
-  const email = person.email.trim();
-  const phone = person.phone.trim();
-  if (!person.firstName.trim() || !person.lastName.trim() || (!email && !phone)) return null;
-  if ((email && !looksLikeEmail(email)) || (phone && !looksLikePhone(phone))) return null;
-  const last = rememberedVisit.get(entryToken);
-  const type =
-    config.visitorTypes.find((v) => v.id === last?.visitorTypeId) ??
-    (config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined);
-  if (!type) return null;
-  const hosts = config.site.hosts;
-  return {
-    type,
-    hostId: last && hosts.some((h) => h.id === last.hostId) ? last.hostId : '',
-    hostName: hosts.length === 0 ? (last?.hostName ?? '') : '',
-  };
 }

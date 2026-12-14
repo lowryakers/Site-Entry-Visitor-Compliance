@@ -50,10 +50,16 @@ glance.
   that visit is still open (alongside the form's own load). Closed, signed out
   or gone, the pass is forgotten and the visitor goes straight to "Welcome
   back". No answer within the usual 8 seconds: the pass is offered, as before.
-- **The code loads on demand.** "Welcome back" is its own file, fetched as soon
-  as the page sees a remembered visitor, in parallel with the form; the
-  initial JavaScript grows by about 1.2 KB (86.8 to 88.0 of 90 KB), for the step
-  logic, the open-pass check and the English text.
+- **A first visit pays almost nothing for it.** Everything only a returning
+  visitor needs is in its own file, fetched as soon as the page sees a
+  remembered visitor or a kept pass, in parallel with the form: whether
+  "Welcome back" applies, what the phone keeps of the last visit, the checks
+  with the site and their one-time reuse, and the open-pass check. A first
+  visit writes the last visit after its sign-in, from that same file. The
+  initial JavaScript grows by 0.8 KB (86.8 to 87.6 of 90 KB): the English
+  text (rule 5 keeps it in `en.ts`), the step routing the sign-in flow itself
+  owns (the "Welcome back" step, where Back leads, which documents to ask
+  for, the step count) and the state that waits on the open-pass check.
 
 ### A site with one visitor type
 

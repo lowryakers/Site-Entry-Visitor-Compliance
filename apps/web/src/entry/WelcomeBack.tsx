@@ -4,9 +4,14 @@
 // a document to give again (expired, or no longer on file). The site's
 // questions are asked fresh, never filled in (decision 0021). Never on a kiosk.
 //
-// Fetched on demand, early: as soon as the page sees a remembered visitor.
-import type { CoveredAgreement, DocumentKind, EntryVisitorType } from '@app/shared';
+// Everything only a returning visitor needs lives here, so a first visit never
+// downloads it: whether "Welcome back" applies, what this phone keeps of the
+// last visit, the checks with the site, and whether a pass kept on the phone
+// is still open. Fetched on demand, early: as soon as the page sees a
+// remembered visitor or a kept pass.
+import type { CoveredAgreement, DocumentKind, EntryConfig, EntryVisitorType } from '@app/shared';
 import { localize } from '@app/shared/locale';
+import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -14,31 +19,119 @@ import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
 import { Button, Notice, Screen } from '../ui/ui.tsx';
 import { Questions, unanswered } from './EntryPage.tsx';
-import { shownQuestions } from '@app/shared/rules';
 
-/** What "Welcome back" asks the site as it opens; each answer is used once. */
-export interface WelcomeChecks {
-  /** Agreements this phone signed and need not sign again; null if the site did not answer. */
-  covered: Promise<CoveredAgreement[] | null>;
-  /** Documents on file and still current, given as they are. */
-  onFile: Promise<Record<string, GivenDocument>>;
+/** What a visitor chose at a site last time, for "Welcome back". */
+export interface LastVisit {
+  visitorTypeId: string;
+  /** From the site's host list; checked against today's list before use. */
+  hostId: string;
+  /** Typed, where the site has no list. */
+  hostName: string;
+}
+const visitKey = (entryToken: string) => `last-visit:${entryToken}`;
+
+/**
+ * The visitor type and host of this phone's last sign-in at a QR code, so the
+ * next visit can ask "Same company and host as last time?". Never the answers
+ * to the site's questions (decision 0021): those are asked fresh every visit.
+ * Never kept on a kiosk; cleared by "Not you?".
+ */
+export const lastVisit = {
+  get: (entryToken: string): LastVisit | null => {
+    try {
+      const v = JSON.parse(
+        localStorage.getItem(visitKey(entryToken)) ?? 'null',
+      ) as Partial<LastVisit> | null;
+      if (!v?.visitorTypeId) return null;
+      return {
+        visitorTypeId: v.visitorTypeId,
+        hostId: typeof v.hostId === 'string' ? v.hostId : '',
+        hostName: typeof v.hostName === 'string' ? v.hostName : '',
+      };
+    } catch {
+      return null;
+    }
+  },
+  set: (entryToken: string, v: LastVisit) => {
+    // Exactly these three fields, whatever else the caller's object holds.
+    const { visitorTypeId, hostId, hostName } = v;
+    localStorage.setItem(visitKey(entryToken), JSON.stringify({ visitorTypeId, hostId, hostName }));
+  },
+  clearAll: () => {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith('last-visit:')) localStorage.removeItem(k);
+  },
+};
+
+/**
+ * Whether a pass kept on this phone is closed by now (signed out by staff, or
+ * at the end of the day) or gone. Then the page forgets it, and the visitor
+ * signs in again without first tapping past "You're signed in here". No
+ * answer throws: the pass is offered, as before.
+ */
+export async function passClosed(entryToken: string, passToken: string): Promise<boolean> {
+  try {
+    return (await api.pass(entryToken, passToken)).signedOutAt !== null;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'not_found') return true;
+    throw e;
+  }
+}
+
+/**
+ * "Welcome back" applies when the remembered details still pass today's rules
+ * and the type chosen last time is still offered (or it is the site's only
+ * one). A host no longer on the site's list is left out.
+ */
+function welcomeFor(
+  config: EntryConfig,
+  entryToken: string,
+  person: { firstName: string; lastName: string; email: string; phone: string },
+): (LastVisit & { type: EntryVisitorType }) | null {
+  const email = person.email.trim();
+  const phone = person.phone.trim();
+  if (!person.firstName.trim() || !person.lastName.trim() || (!email && !phone)) return null;
+  if ((email && !looksLikeEmail(email)) || (phone && !looksLikePhone(phone))) return null;
+  const last = lastVisit.get(entryToken);
+  const type =
+    config.visitorTypes.find((v) => v.id === last?.visitorTypeId) ??
+    (config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined);
+  if (!type) return null;
+  const hosts = config.site.hosts;
+  return {
+    type,
+    visitorTypeId: type.id,
+    hostId: last && hosts.some((h) => h.id === last.hostId) ? last.hostId : '',
+    hostName: hosts.length === 0 ? (last?.hostName ?? '') : '',
+  };
 }
 
 /** Today where the phone is, as YYYY-MM-DD (a document's expiry is a day). */
 const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 
 /**
- * Asks, as "Welcome back" opens: which agreements are covered (decision 0035,
- * only with a token, an email and an agreement that can be reused), and
- * whether each document this phone gave before is still on file and current.
- * Any failure covers nothing: the visitor is asked, as on any visit.
+ * What "Welcome back" asked the site as it opened: which agreements are
+ * covered (decision 0035, only with a token, an email and an agreement that
+ * can be reused), and whether each document this phone gave before is still
+ * on file and current. Any failure covers nothing: the visitor is asked, as on
+ * any visit. Asked once per type and email, even if the screen is shown again.
  */
-export function startChecks(
+let checks: {
+  key: string;
+  covered: Promise<CoveredAgreement[] | null>;
+  onFile: Promise<Record<string, GivenDocument>>;
+  /** The covered answer has been used for a sign-in. */
+  used: boolean;
+} | null = null;
+
+function checksFor(
   entryToken: string,
   vt: EntryVisitorType,
   email: string,
   returningToken: string | null,
-): WelcomeChecks {
+) {
+  const key = `${entryToken} ${vt.id} ${email}`;
+  if (checks?.key === key) return checks;
   const covered =
     returningToken && email && vt.agreements.some((a) => a.reusable)
       ? api.returning(entryToken, { token: returningToken, email, visitorTypeId: vt.id }).then(
@@ -60,24 +153,35 @@ export function startChecks(
       }
     }),
   ).then((found) => Object.fromEntries(found.filter(([, d]) => d !== null)));
-  return { covered, onFile };
+  checks = { key, covered, onFile, used: false };
+  return checks;
+}
+
+/**
+ * The covered answer, once, for a sign-in with this type and email: at Sign
+ * in here, or at the details' Continue after Edit. Asking the site again would
+ * count twice against a crew on one Wi-Fi (decision 0065). Null: ask it.
+ */
+export function takeCovered(entryToken: string, typeId: string, email: string) {
+  const c = checks;
+  if (!c || c.used || c.key !== `${entryToken} ${typeId} ${email}`) return null;
+  c.used = true;
+  return c.covered;
 }
 
 export function WelcomeBack({
   eyebrow,
   logo,
   welcome,
-  firstName,
-  company,
-  host,
-  typeName,
-  type,
+  config,
+  entryToken,
+  person,
+  returningToken,
   answers,
   onAnswersChange,
-  checks,
+  onReady,
   onSignIn,
   onChange,
-  forgetLabel,
   onForget,
   submitting,
   notice,
@@ -87,50 +191,58 @@ export function WelcomeBack({
   logo: { src: string; alt: string } | undefined;
   /** The site's own greeting, as on the first screen of any sign-in. */
   welcome: string | undefined;
-  firstName: string;
-  company: string;
-  host: string;
-  /** Shown only where the site has more than one visitor type. */
-  typeName: string | null;
-  type: EntryVisitorType;
+  config: EntryConfig;
+  entryToken: string;
+  person: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    company: string;
+    hostId: string;
+    hostName: string;
+  };
+  returningToken: string | null;
   answers: Record<string, string>;
   onAnswersChange: (a: Record<string, string>) => void;
-  /** Started as the page opened (startChecks). */
-  checks: Promise<WelcomeChecks> | null;
-  /** With the documents on file and current; what is covered, the page already holds. */
-  onSignIn: (onFile: Record<string, GivenDocument>) => void;
-  /** Back to the full form (or the type choice), everything filled in. */
+  /** It applies: the type and host from last time, for the page to use. */
+  onReady: (last: LastVisit) => void;
+  /** With the documents on file and current; what is covered, takeCovered gives. */
+  onSignIn: (vt: EntryVisitorType, onFile: Record<string, GivenDocument>) => void;
+  /** Back to the full form (or the type choice), everything filled in. Also when it does not apply. */
   onChange: () => void;
-  forgetLabel: string;
   onForget: () => void;
   submitting: boolean;
   notice: string | null;
   trouble?: ReactNode;
 }) {
   const { t, language } = useI18n();
+  // Worked out once, from the details as they were when it opened.
+  const [found] = useState(() => welcomeFor(config, entryToken, person));
   const [showErrors, setShowErrors] = useState(false);
   // What is new: null until the site has answered.
   const [covered, setCovered] = useState<CoveredAgreement[] | null>(null);
   const [onFile, setOnFile] = useState<Record<string, GivenDocument> | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const answered =
-    useRef<Promise<[CoveredAgreement[] | null, Record<string, GivenDocument>]>>(null);
   useEffect(() => {
+    if (!found) {
+      onChange();
+      return;
+    }
+    onReady(found);
+    const c = checksFor(entryToken, found.type, person.email.trim(), returningToken);
     let current = true;
-    const none: [null, Record<string, GivenDocument>] = [null, {}];
-    const all = checks
-      ? checks.then((c) => Promise.all([c.covered, c.onFile])).catch(() => none)
-      : Promise.resolve(none);
-    answered.current = all;
-    void all.then(([c, f]) => {
+    void Promise.all([c.covered, c.onFile]).then(([cv, f]) => {
       if (!current) return;
-      setCovered(c);
+      setCovered(cv);
       setOnFile(f);
     });
     return () => {
       current = false;
     };
-  }, [checks, type]);
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Each failed Sign in moves focus to the first question still to answer.
   const [attempts, setAttempts] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -141,6 +253,8 @@ export function WelcomeBack({
       first instanceof HTMLFieldSetElement ? first.querySelector<HTMLElement>('input') : first;
     target?.focus();
   }, [attempts]);
+  if (!found) return null;
+  const type = found.type;
   const asked = shownQuestions(type.questions, answers);
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
@@ -149,13 +263,17 @@ export function WelcomeBack({
       setAttempts((n) => n + 1);
       return;
     }
-    // Sign in waits for the checks (most often already answered).
+    // Sign in waits for the document check (most often already answered).
     setWaiting(true);
-    void answered.current?.then(([, f]) => {
+    void checksFor(entryToken, type, person.email.trim(), returningToken).onFile.then((f) => {
       setWaiting(false);
-      onSignIn(f);
+      onSignIn(type, f);
     });
   };
+  const host = person.hostId
+    ? (config.site.hosts.find((h) => h.id === person.hostId)?.name ?? '')
+    : person.hostName.trim();
+  const company = person.company.trim();
   const items = [
     ...(covered
       ? type.agreements
@@ -177,7 +295,7 @@ export function WelcomeBack({
       eyebrow={eyebrow}
       logo={logo}
       welcome={welcome}
-      title={t('welcome.title', { name: firstName })}
+      title={t('welcome.title', { name: person.firstName.trim() })}
       footer={
         <>
           {trouble}
@@ -202,10 +320,10 @@ export function WelcomeBack({
             <dd className="text-lg font-semibold break-words">{host}</dd>
           </div>
         )}
-        {typeName && (
+        {config.visitorTypes.length > 1 && (
           <div>
             <dt className="text-sm text-ink-muted">{t('welcome.as')}</dt>
-            <dd className="text-lg font-semibold break-words">{typeName}</dd>
+            <dd className="text-lg font-semibold break-words">{localize(type.name, language)}</dd>
           </div>
         )}
       </dl>
@@ -236,7 +354,9 @@ export function WelcomeBack({
       </form>
       {/* Plain to see on a shared phone: the next person starts over in one tap. */}
       <Button variant="secondary" onClick={onForget}>
-        {forgetLabel}
+        {t('details.notYou', {
+          name: `${person.firstName.trim()} ${person.lastName.trim()}`,
+        })}
       </Button>
     </Screen>
   );
