@@ -126,7 +126,7 @@ export async function visitLog(tx: TenantTx, query: LogQuery): Promise<VisitSumm
 }
 
 /**
- * Sign-ins stopped at the gate, newest first (decision 0069). They are audit
+ * Sign-ins stopped at the gate, newest first (decision 0076). They are audit
  * rows ('visit.blocked'), not visits. The name and the visitor type are all that is
  * returned: the row's question key and document kinds say why, and never leave
  * this query, so a screening refusal looks like any other (decision 0021).

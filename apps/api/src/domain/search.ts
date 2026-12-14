@@ -1,9 +1,9 @@
-// Text search for staff screens (decision 0069): a term matches anywhere in a
+// Text search for staff screens (decision 0076): a term matches anywhere in a
 // field, ignoring case and accents, so "lopez" finds "López" and "LOP" finds
 // "lopez". Done with Postgres's built-in translate() and lower(), no extension:
 // every letter with an accent in Latin-1 and Latin Extended-A/B is mapped to
 // its plain letter, on both sides of the comparison, then lowered. No index:
-// a search reads one site's own rows (decision 0069 has the numbers).
+// a search reads one site's own rows (decision 0076 has the numbers).
 import { sql, type RawBuilder } from 'kysely';
 
 /** Every accented Latin letter (U+00C0 to U+024F) whose plain form is one ASCII letter. */

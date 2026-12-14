@@ -64,7 +64,7 @@ can't justify $49 a month, the product is wrong, not the customer.**
     fingerprint;
   - one search box for name, company, host or email, accents or not, and fixed
     views: expired or missing certificates, refused sign-ins (never why), still
-    on site, this week (decision 0069);
+    on site, this week (decision 0076);
   - staff can sign someone out;
   - visits nobody signed out of close automatically.
 - **Host alerts** (decision 0017): the visitor picks who they're there to see

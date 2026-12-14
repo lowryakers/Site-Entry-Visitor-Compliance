@@ -10,7 +10,7 @@ import { documentFlags, documentsOk, formatDateTime, visitStatus } from './forma
 import { Badge, PageTitle } from './parts.tsx';
 
 /**
- * The fixed views of the log (decision 0069): presets, not searches people
+ * The fixed views of the log (decision 0076): presets, not searches people
  * save. The one chosen is in the address, with the search and the date, so a
  * reload or the Back button from a visit comes back to the same list.
  */

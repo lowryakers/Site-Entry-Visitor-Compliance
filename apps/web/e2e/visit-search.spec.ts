@@ -1,4 +1,4 @@
-// The visit log's search and fixed views (decision 0069), from the real server:
+// The visit log's search and fixed views (decision 0076), from the real server:
 // one box finds a name, company or host anywhere in it, accents or not; each
 // view is in the address, so a reload and Back keep it; refused sign-ins are
 // listed without a word of why. In English and Spanish, on every device.

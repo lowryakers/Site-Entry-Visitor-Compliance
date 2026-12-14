@@ -187,7 +187,7 @@ export const api = {
 
   onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
   visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
-  /** Sign-ins stopped at the gate: who and when, never why (decision 0069). */
+  /** Sign-ins stopped at the gate: who and when, never why (decision 0076). */
   refusals: (q: RefusalQuery) => call<RefusedSignIn[]>('GET', `/api/staff/refusals${query(q)}`),
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
   /** A file the visitor sent after signing in, attached by an owner or admin (decision 0045). */

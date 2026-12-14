@@ -1,4 +1,4 @@
-# 0069 Visit log: one search box and fixed views
+# 0076 Visit log: one search box and fixed views
 
 **Status: Accepted (owner, December 14, 2026).** PR-H of the December 14 plan.
 

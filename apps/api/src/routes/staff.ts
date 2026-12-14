@@ -122,7 +122,7 @@ export const staffRoutes =
       async (request) => asUser(request, (tx) => visitLog(tx, request.query)),
     );
 
-    // Refused sign-ins, for the log's "Refused" view (decision 0069). Any staff
+    // Refused sign-ins, for the log's "Refused" view (decision 0076). Any staff
     // member, like the log itself.
     app.get(
       '/api/staff/refusals',
