@@ -23,6 +23,7 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     .select([
       'status',
       'plan',
+      'unit_amount_cents',
       'trial_end',
       'current_period_end',
       'cancel_at_period_end',
@@ -35,6 +36,8 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     enabled,
     status,
     plan: (sub?.plan ?? null) as Plan | null,
+    // The site's own price: an earlier price stays (decision 0067).
+    priceCents: sub?.unit_amount_cents ?? null,
     trialEnd: sub?.trial_end?.toISOString() ?? null,
     currentPeriodEnd: sub?.current_period_end?.toISOString() ?? null,
     cancelAtPeriodEnd: sub?.cancel_at_period_end ?? false,
@@ -53,6 +56,9 @@ export async function startCheckout(
   provider: BillingProvider,
   input: { orgId: string; userId: string; plan: Plan; language: Language; publicUrl: string },
 ): Promise<string> {
+  // The demo site (decision 0049) has no staff, and is never billed.
+  const org = await tx.selectFrom('organizations').select('is_demo').executeTakeFirst();
+  if (org?.is_demo) throw badRequest('The demo site is not billed.');
   const sub = await tx.selectFrom('subscriptions').select('status').executeTakeFirst();
   if (sub && isLive(sub.status as SubscriptionStatus)) {
     throw badRequest('This site already has a subscription. Use “Manage billing” to change it.');
@@ -359,6 +365,7 @@ export async function applyBillingEvent(
       stripe_subscription_id: snapshot.subscriptionId,
       status: snapshot.status,
       plan: snapshot.plan,
+      unit_amount_cents: snapshot.unitAmountCents,
       quantity: snapshot.quantity,
       trial_end: snapshot.trialEnd,
       current_period_end: snapshot.currentPeriodEnd,
@@ -377,6 +384,8 @@ export async function applyBillingEvent(
           .column('org_id')
           .doUpdateSet({
             ...values,
+            // When Stripe gives no amount, the stored one stays (decision 0067).
+            unit_amount_cents: sql`coalesce(${snapshot.unitAmountCents}::int, subscriptions.unit_amount_cents)`,
             // The first ending stands: a later "still canceled" event does not restart the window.
             ended_at: ENDED.has(snapshot.status)
               ? sql`coalesce(subscriptions.ended_at, ${event.created})`

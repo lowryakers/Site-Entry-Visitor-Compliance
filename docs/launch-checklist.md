@@ -63,6 +63,7 @@ This is the one most people skip and regret.
 - **A Data Processing Addendum** to offer customers: you hold their visitors'
   names, answers and signatures. Food plants under audit will ask for it.
 - [ ] Restore test run once; date in `docs/restore-test.md`.
+- [ ] Do not set DEMO_ENABLED=true until Privacy Policy 2026-12-6 is published and live.
 - **Insurance**: tech errors-and-omissions plus cyber liability. Customers who
   collect COIs from their contractors will want one from you.
 - **Sales tax: decide on Stripe Managed Payments.** The new Stripe account
@@ -116,13 +117,28 @@ Same Stripe login is fine.
 1. Dashboard → **Test mode** toggle on → Developers → API keys → reveal the
    **secret key** (`sk_test_...`).
 2. Tell me, and I open the secure credential form. Never paste it in chat.
-3. I create the product, the $39/month and $390/year prices, the webhook and
+3. I create the product, the $49/month and $490/year prices (found by lookup
+   key, decision 0067), the webhook and
    the customer portal through the API, and run a checkout with test cards
    (trial start, renewal, failed payment, cancel).
 4. You put the Railway variables I give you into Railway (they are listed in
    `docs/deploy.md`, "Switching on billing").
 5. Live: once the test run is clean and the account is activated, repeat with
    the live key. You paste the live values straight into Railway.
+
+## 5. Monitoring the database disk and the file bucket
+
+Two alerts, both yours to set (details in `docs/deploy.md`, "Monitoring"):
+
+1. Railway **Observability** tab: add a **Disk usage** widget for the Postgres
+   service, then its **three-dot menu** → **Add monitor** → above **70%** →
+   email.
+2. The existing uptime monitor gets a second check on `/api/health/storage`
+   with the keyword `"storage":"ok"`, alerting when it is missing for 5
+   minutes.
+
+Remember: the Postgres backups do not cover the file bucket (decision 0058).
+A weekly copy of the bucket to a second provider is the recommended next step.
 
 ## Who does what
 
@@ -136,3 +152,4 @@ Same Stripe login is fine.
 | Stripe account, activation              | ✓   |                 |                        |
 | Stripe product, prices, webhook, portal |     |                 | ✓                      |
 | Railway variables                       | ✓   |                 | values to paste        |
+| Disk and bucket alerts (section 5)      | ✓   |                 | steps                  |

@@ -13,6 +13,8 @@ export interface QueuedEmail {
   template: string;
   language: Language;
   data: unknown;
+  /** The made-up demo site's (decision 0049): never sent. */
+  demo?: boolean;
 }
 
 export interface Outbox {
@@ -26,9 +28,9 @@ export function sqlOutbox(db: Database): Outbox {
     claim: async (limit) =>
       (
         await sql<QueuedEmail>`
-          SELECT id, to_address, template, language, data FROM app.claim_outbound_emails(${limit})`.execute(
-          db,
-        )
+          SELECT id, to_address, template, language, data,
+                 org_id IS NOT NULL AND app.is_demo_organization(org_id) AS demo
+            FROM app.claim_outbound_emails(${limit})`.execute(db)
       ).rows,
     finish: async (id, error) => {
       await sql`SELECT app.finish_outbound_email(${id}, ${error})`.execute(db);
@@ -45,6 +47,13 @@ export async function dispatchDueEmails(
   const due = await outbox.claim(batch);
   for (const email of due) {
     let error: string | null = null;
+    // The demo never sends (decision 0049). The outbox drops its rows and the
+    // claim skips them; this is the last of the three locks.
+    if (email.demo) {
+      log.error({ emailId: email.id }, 'demo email refused; never sent');
+      await outbox.finish(email.id, 'demo site: never sent');
+      continue;
+    }
     try {
       await transport.send({
         to: email.to_address,

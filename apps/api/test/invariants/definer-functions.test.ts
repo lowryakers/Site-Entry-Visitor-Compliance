@@ -12,18 +12,35 @@ import { createOrg, ownerClient, runtimeDatabase } from '../support/db.ts';
 // Adding a function here lets it read across customers. It changes in review, on purpose.
 const REVIEWED = [
   'app.claim_outbound_emails(p_limit integer)',
+  // The file bucket (decision 0058): the verifier's lease, the monitor's two
+  // counts, the backfill's page of ids and sizes, and its one permitted move.
+  'app.claim_pending_uploads(p_limit integer)',
+  'app.move_to_storage(p_table text, p_id uuid, p_key text, p_sha256 text)',
+  'app.storage_backfill_candidates(p_table text, p_after_at timestamp with time zone, p_after_id uuid, p_limit integer)',
+  'app.storage_upload_counts()',
   'app.close_stale_visits()',
   'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',
+  // The live demo (decision 0049): its one site, its daily count, its marking, its wipe.
+  'app.demo_organization()',
+  'app.demo_visits_today()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
   // Lead follow-up (decision 0023): per site, only getting-started milestones.
   'app.growth_lead_signals(p_orgs uuid[])',
+  'app.is_demo_organization(p_org uuid)',
+  'app.mark_demo_organization(p_org uuid)',
   'app.purge_expired_records()',
+  // Records from a site's previous system past its period (decision 0060).
+  'app.purge_expired_previous_records()',
   'app.queue_document_reminders(p_days integer)',
+  // A booking page and a booking link, opened before the org is known (decision 0047).
+  'app.resolve_booking_page(p_token_hash text)',
+  'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
+  'app.wipe_demo_data()',
 ];
 
 let db: Database;

@@ -8,6 +8,8 @@ import type { Database } from './db/database.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
 import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
+import { nightlySweep, processDeletions, verifyPendingUploads } from './storage/jobs.ts';
+import type { Storage } from './storage/index.ts';
 
 /** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
 export const DOCUMENT_REMINDER_DAYS = 14;
@@ -24,7 +26,14 @@ export function startJobs(
   db: Database,
   transport: EmailTransport,
   log: FastifyBaseLogger,
-  options: { billingEnabled: boolean; leads?: Omit<LeadJobDeps, 'db' | 'log'> },
+  options: {
+    billingEnabled: boolean;
+    leads?: Omit<LeadJobDeps, 'db' | 'log'>;
+    /** The file bucket (decision 0058); its jobs do nothing without one. */
+    storage?: Storage;
+    /** The orphan sweep only counts (STORAGE_SWEEP_DRY_RUN). */
+    sweepDryRun?: boolean;
+  },
 ): Jobs {
   const outbox = sqlOutbox(db);
   // A kick that arrives mid-run is remembered, so email queued during a send
@@ -75,31 +84,104 @@ export function startJobs(
   // Retention (decision 0021): records past each site's period, and sites whose
   // 30-day export window after cancelling has closed. Once a day is the
   // promise; both are idempotent, so a restart running them again is harmless.
+  // Each step on its own: one failing never skips the other, and the error log
+  // names the function that failed (decision 0021, addendum).
   const applyRetention = async () => {
+    let visitsPurged: number | null = null;
+    let sitesDeleted: number | null = null;
     try {
       const purged = await sql<{
         n: number;
       }>`SELECT app.purge_expired_records() AS n`.execute(db);
+      visitsPurged = purged.rows[0]?.n ?? 0;
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.purge_expired_records' },
+        'retention: app.purge_expired_records() failed',
+      );
+    }
+    // Records from a site's previous system (decision 0060), on the same period.
+    let previousRecordsPurged: number | null = null;
+    try {
+      const purged = await sql<{
+        n: number;
+      }>`SELECT app.purge_expired_previous_records() AS n`.execute(db);
+      previousRecordsPurged = purged.rows[0]?.n ?? 0;
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.purge_expired_previous_records' },
+        'retention: app.purge_expired_previous_records() failed',
+      );
+    }
+    try {
       const deleted = await sql<{
         n: number;
       }>`SELECT app.delete_ended_organizations(${options.billingEnabled}) AS n`.execute(db);
-      log.info(
-        { visitsPurged: purged.rows[0]?.n ?? 0, sitesDeleted: deleted.rows[0]?.n ?? 0 },
-        'retention applied',
-      );
+      sitesDeleted = deleted.rows[0]?.n ?? 0;
     } catch (err) {
-      log.error({ err }, 'applying retention failed');
+      log.error(
+        { err, fn: 'app.delete_ended_organizations' },
+        'retention: app.delete_ended_organizations() failed',
+      );
+    }
+    log.info({ visitsPurged, previousRecordsPurged, sitesDeleted }, 'retention applied');
+  };
+  // The demo site's visits (decision 0049): hourly, deleting what was made
+  // before the most recent 03:00 in Denver, so "erased every night" holds
+  // through restarts. Nothing to do where there is no demo.
+  const wipeDemo = async () => {
+    try {
+      const wiped = await sql<{ n: number }>`SELECT app.wipe_demo_data() AS n`.execute(db);
+      const n = wiped.rows[0]?.n ?? 0;
+      if (n) log.info({ visitsWiped: n }, 'demo wiped');
+    } catch (err) {
+      log.error({ err, fn: 'app.wipe_demo_data' }, 'demo: app.wipe_demo_data() failed');
     }
   };
+  // The file bucket (decision 0058): confirm uploads a visit or booking waits
+  // on, delete what the purge listed, and once a night remove objects nothing
+  // refers to. Each one at a time per instance; several instances share the
+  // work through leases.
+  const storageJob = (name: string, run: () => Promise<unknown>) => {
+    let running = false;
+    return async () => {
+      if (running || !options.storage || options.storage.mode !== 'direct') return;
+      running = true;
+      try {
+        await run();
+      } catch (err) {
+        log.error({ err, job: name }, `storage: ${name} failed`);
+      } finally {
+        running = false;
+      }
+    };
+  };
+  const storage = options.storage;
+  const verifyUploads = storageJob('verifier', () =>
+    storage ? verifyPendingUploads(db, storage, log) : Promise.resolve(),
+  );
+  const deleteObjects = storageJob('deletions', () =>
+    storage ? processDeletions(db, storage, log) : Promise.resolve(),
+  );
+  const sweep = storageJob('sweep', () =>
+    storage
+      ? nightlySweep(db, storage, log, { dryRun: options.sweepDryRun === true })
+      : Promise.resolve(),
+  );
   const timers = [
+    setInterval(() => void verifyUploads(), 60_000),
+    setInterval(() => void deleteObjects(), 5 * 60_000),
+    setInterval(() => void sweep(), 10 * 60_000),
     setInterval(() => void sendEmail(), 15_000),
     setInterval(() => void closeStale(), 5 * 60_000),
     setInterval(() => void remindDocuments(), 60 * 60_000),
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
+    setInterval(() => void wipeDemo(), 60 * 60_000),
   ];
   void closeStale();
   void remindDocuments();
   void applyRetention();
+  void wipeDemo();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads
     ? startLeadJobs({ ...options.leads, db, log })

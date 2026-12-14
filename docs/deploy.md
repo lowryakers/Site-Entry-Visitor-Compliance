@@ -21,7 +21,8 @@ What happens on each deploy:
    type "Postgres". Keep the service name `Postgres`; the variables below refer
    to it by that name. If your plan has a **Backups** tab on the Postgres
    service, turn backups on: signatures are evidence. Prove a backup restores:
-   `docs/restore-test.md`.
+   `docs/restore-test.md`. Those backups cover Postgres only: uploaded files
+   live in the bucket (see "The file bucket" below), which they do not cover.
 2. **App service → Settings → Source:** branch `main`, and turn on **Wait for
    CI** so only commits that pass every check deploy.
 3. **App service → Variables → Raw Editor**, paste, and replace the two
@@ -53,6 +54,10 @@ What happens on each deploy:
      pack at sign-up, drafts included. Dev/staging only: add it on a staging
      service if you want drafts there. Production offerings = reviewed packs +
      packs with signUp 'offer' (decision 0033). Never set it in production.
+   - `DEMO_ENABLED` (not in the block above; off by default) turns on the
+     live "try a check-in" demo at a made-up site and the front page's band
+     for it (decision 0049). Do not set `DEMO_ENABLED=true` until Privacy
+     Policy 2026-12-6 is published and live.
 
    Railway provides `PORT` itself; do not set it.
 
@@ -67,13 +72,28 @@ What happens on each deploy:
 
 Billing is off until these are set; QR codes stay live meanwhile.
 
-1. In Stripe (test mode first): create one product (the product's name, e.g.
-   "Entrisa"), with two recurring prices: $39 per month and $390 per year.
+1. In Stripe (test mode first, then live): create one product (the
+   product's name, e.g. "Entrisa"), with two recurring US-dollar prices, tax
+   behavior exclusive, each found by its **lookup key** (decision 0067):
+   - monthly: 4900 cents every month, lookup key `entrisa_location_monthly`;
+   - yearly: 49000 cents every year, lookup key `entrisa_location_yearly`.
+
+   Checkout asks Stripe for the active price under each key and starts only
+   when it is exactly the published price (`PRICES` in
+   `packages/shared/src/plans.ts`): recurring, USD, the plan's interval, that
+   amount. Anything else, or a missing price, and checkout answers "billing
+   unavailable" (502) and logs why, at most once a minute; start-up logs
+   whether both prices resolve. To change a price later: create the new price
+   with the same lookup key and "transfer lookup key" on, change `PRICES` in
+   the same release, and keep the old price active: subscriptions on it keep
+   it. Never archive a price a subscription still uses.
+
    Give the product the tax code `txcd_10103001` (software as a service,
    business use). A new Stripe account has Managed Payments on by default
    (Stripe as merchant of record, handling sales tax), and checkout fails
    without a tax code. Whether to keep Managed Payments is a business decision
    (`docs/launch-checklist.md`); the tax code is right either way.
+
 2. Developers → Webhooks → add endpoint `https://<domain>/api/billing/webhook`,
    listening for `customer.subscription.created`, `.updated`, `.deleted`,
    `.paused` and `.resumed`.
@@ -86,9 +106,11 @@ Billing is off until these are set; QR codes stay live meanwhile.
    BILLING_PROVIDER=stripe
    STRIPE_SECRET_KEY=<sk_test_... from Developers → API keys>
    STRIPE_WEBHOOK_SECRET=<whsec_... from the webhook endpoint>
-   STRIPE_PRICE_MONTHLY=<price_... of the monthly price>
-   STRIPE_PRICE_YEARLY=<price_... of the yearly price>
    ```
+
+   `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY` are no longer read
+   (decision 0067): the prices are found by lookup key. Set or not, they change
+   nothing, and they may be deleted from Railway.
 
    Optional, for the cancel page's retention offer (decision 0038). Each is a
    coupon id; a missing one means that offer is not made:
@@ -97,6 +119,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
    STRIPE_COUPON_RETENTION_50=<coupon: $19.50 off, repeating, 3 months>
    STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: $39 off, once>
    ```
+
+   These fixed amounts were sized for the $39 monthly price (decision 0038).
+   On the $49 price they are $19.50 and $39 off, not half off and a free
+   month; see decision 0067.
 
    With these, in Settings → Billing → Customer portal → Cancellations, turn
    off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
@@ -109,7 +135,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
    account's **default configuration as the template**: the same business
    profile, return address, customer details, card and invoice settings and
    plan-switch settings (allowed updates, proration, trial behaviour), with
-   cancelling **off**. Quantity is always allowed when a plan's quantity is
+   cancelling **off**. The plans a customer may switch between are exactly the
+   two current prices (the ones under the lookup keys), whatever the default
+   lists; a manage configuration that lists anything else (an earlier price)
+   is not reused, and a new one is created (decision 0067). Quantity is always allowed when a plan's quantity is
    adjustable (a price per location); Stripe refuses the copy otherwise. The
    default itself is never edited or deleted;
    the cancel flow keeps using it, where cancelling is on. If Stripe refuses
@@ -117,9 +146,12 @@ Billing is off until these are set; QR codes stay live meanwhile.
    portal opens on the default, so card and invoices keep working.
 
    `STRIPE_PORTAL_CONFIGURATION_MANAGE=bpc_…` is an optional override: set it
-   only to force a particular configuration.
+   only to force a particular configuration. It is used as it is, so it must
+   list only the current prices.
 
    **What a restricted key needs:**
+   - Prices: **Read** (finding the two prices by lookup key, decision 0067).
+     Without it no checkout can start.
    - Billing portal sessions: **Write** (opening the portal).
    - Customer portal configuration: **Read and Write** (finding and creating
      the manage configuration).
@@ -136,11 +168,54 @@ Billing is off until these are set; QR codes stay live meanwhile.
    The secret key and webhook secret are secrets: paste them only into
    Railway, never into a chat or a file.
 
+## The file bucket (decision 0058)
+
+Visitor documents and bills of lading go to the private Railway bucket
+`entrisa-uploads` (US West). The app service reads five variables, set as
+Railway references to the bucket: `S3_ENDPOINT`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`. All five or none: a
+partial set stops start-up with a message naming what is missing (never a
+value). With none, files stay in Postgres as before. Never paste their values
+into a chat, a file or a commit.
+
+Optional: `CORS_EXTRA_ORIGINS` (comma-separated origins the bucket also accepts
+browser uploads from, for example a staging address); `STORAGE_SWEEP_DRY_RUN=true`
+(the nightly orphan sweep only logs counts). `S3_FORCE_PATH_STYLE` is for a
+local MinIO only; never set it in production.
+
+**Backups:** the bucket is **not** covered by the Postgres backups. Railway
+buckets have no versioning and no snapshots; a deleted bucket can be restored
+for 52 hours. A lost bucket means lost files. Recommended next step (not done
+yet): a weekly copy of the bucket to a second provider.
+
+### After the first deploy with the bucket
+
+1. Open `https://app.entrisa.com/api/health/storage`: expect `"storage":"ok"`.
+2. CORS: the release step sets the bucket's CORS rule (best effort, 5 s). If
+   the deploy log shows a storage CORS warning, run it once by hand in a
+   Railway shell on the app service: `pnpm --filter @app/api storage:cors`.
+3. Backfill, dry run first: `pnpm --filter @app/api storage:backfill -- --dry-run`
+   prints how many rows and bytes would move (expected 0 today). If it is not 0,
+   run it with `--apply` inside its 02:00 to 06:00 (Denver) window.
+
+### Monitoring (Railway and the uptime monitor)
+
+1. **Disk alert on Postgres:** Railway → the project → **Observability** tab →
+   add a **Disk usage** widget for the `Postgres` service → on the widget, the
+   **three-dot menu** → **Add monitor** → above **70%** → notify by **email**.
+2. **Bucket check:** in the existing uptime monitor, add a second check on
+   `https://app.entrisa.com/api/health/storage` with the keyword
+   `"storage":"ok"`, alerting when the keyword is missing for 5 minutes. Keep
+   the first check on `/api/health` as it is: it never depends on the bucket,
+   so a bucket outage never fails a deploy.
+
 ## Checking a deploy
 
 - `https://<domain>/api/health` answers `{"status":"ok","database":"ok"}`. If
   not, it answers 503 with `unreachable` or `not_migrated`, and the deploy log
   has a line `health check: database not ready` with the exact cause.
+- `https://<domain>/api/health/storage` answers 200 with `"storage":"ok"`
+  (or `"off"` where no bucket is set).
 - Sign up at `https://<domain>/signup`. With `EMAIL_TRANSPORT=log`, find the
   link in the deploy logs by searching for `auth/`.
 

@@ -9,6 +9,9 @@ import {
   LocalizedText,
   Questions,
 } from './content.ts';
+import { looksLikePhone } from './rules.ts';
+import { SignInBooking } from './scheduling.ts';
+import { UploadMode } from './uploads.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -85,6 +88,20 @@ export const EntryConfig = z.object({
     expiredDocuments: ExpiredDocuments,
     /** The people a visitor can say they are here to see. Names only; never their email. */
     hosts: z.array(z.object({ id: z.uuid(), name: z.string() })),
+    /** The site takes bookings (decision 0047): a visitor may give a booking code. */
+    bookings: z.boolean(),
+    /** The made-up demo site (decision 0049): a banner, made-up details, no uploads. */
+    demo: z.boolean(),
+    /**
+     * How a document's file is sent (decision 0058): 'direct' to the private
+     * bucket with a signed URL, or 'inline' inside the sign-in (no bucket).
+     */
+    uploads: UploadMode,
+    /**
+     * Show "Visitor sign-in by Entrisa" at the bottom of the screens (decision
+     * 0055): the site has not turned it off, and this is not a shared kiosk.
+     */
+    entrisaLink: z.boolean(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -111,6 +128,14 @@ export const SignInDocument = z.union([
   }),
   z.strictObject({
     kind: DocumentKind,
+    /**
+     * A file already sent to the bucket (decision 0058): the id the upload
+     * was issued with. Its expiry date was given then.
+     */
+    uploadId: z.uuid(),
+  }),
+  z.strictObject({
+    kind: DocumentKind,
     /** The token the phone was given when it uploaded this document. */
     token: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
   }),
@@ -132,20 +157,30 @@ const optionalText = (max: number) =>
 export const SignInRequest = z.strictObject({
   visitorTypeId: z.uuid(),
   language: Language,
-  person: z.strictObject({
-    firstName: name,
-    lastName: name,
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(254)
-      .transform((v) => (v === '' ? undefined : v))
-      .pipe(z.email().optional())
-      .optional(),
-    phone: optionalText(40),
-    company: optionalText(160),
-  }),
+  person: z
+    .strictObject({
+      firstName: name,
+      lastName: name,
+      email: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(254)
+        .transform((v) => (v === '' ? undefined : v))
+        .pipe(z.email().optional())
+        .optional(),
+      // Kept as typed (trimmed); it has to be a phone number (decision 0044).
+      phone: optionalText(40).refine((v) => v === undefined || looksLikePhone(v), {
+        error: 'phone number is not valid',
+      }),
+      company: optionalText(160),
+    })
+    // A way to reach them: an email or a phone, on every entry point, kiosk
+    // included (decision 0044). Each one given is checked above.
+    .refine((p) => p.email !== undefined || p.phone !== undefined, {
+      error: 'email or phone is required',
+      path: ['email'],
+    }),
   /** Who they are here to see, from the site's list. They are told by email. */
   hostId: z.uuid().optional(),
   /** Typed instead, at a site with no list. Not alerted. */
@@ -164,8 +199,16 @@ export const SignInRequest = z.strictObject({
     )
     .max(10),
   documents: z.array(SignInDocument).max(DOCUMENT_KINDS_MAX).default([]),
+  /**
+   * Documents the visitor had but the site would not take today (its daily
+   * upload limit), sent again without them (decision 0048). Honoured only when
+   * the site really is at its limit.
+   */
+  uploadsRefused: z.array(DocumentKind).max(DOCUMENT_KINDS_MAX).optional(),
   /** The token this phone was given at an earlier sign-in, if it has one. */
   returningToken: ReturningToken.optional(),
+  /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
+  booking: SignInBooking.optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -181,6 +224,8 @@ export const VisitPass = z.object({
   hostName: z.string().nullable(),
   signedInAt: z.iso.datetime({ offset: true }),
   signedOutAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Show "Visitor sign-in by Entrisa" under the pass (decision 0055); as on EntryConfig. */
+  entrisaLink: z.boolean(),
 });
 export type VisitPass = z.infer<typeof VisitPass>;
 
@@ -195,13 +240,57 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
      * again on this phone's next visit. Shown once.
      */
     documents: z.array(EntryDocument.extend({ token: z.string() })),
+    /**
+     * Each file sent to the bucket for this sign-in and where it stands
+     * (decision 0058): 'received' (checked and on file) or 'waiting' (the
+     * bucket had not confirmed it yet; it is checked again in the background).
+     */
+    uploads: z
+      .array(
+        z.object({
+          kind: DocumentKind,
+          uploadId: z.uuid(),
+          status: z.enum(['received', 'waiting']),
+        }),
+      )
+      .default([]),
     /** Agreements this visit was covered for by an earlier signature (decision 0035). */
     covered: z.array(CoveredAgreement),
     /** For the phone to keep and show next time. Never given to a kiosk. */
     returningToken: z.string().optional(),
+    /** The booking this visit was attached to, if any (decision 0047). */
+    // The code only when the visitor gave the link or the code: a company name
+    // alone never reveals it. The time is shown in the site's zone.
+    booking: z
+      .object({
+        code: z.string().nullable(),
+        startsAt: z.iso.datetime({ offset: true }),
+        timezone: z.string(),
+      })
+      .nullable(),
   }),
   // A screening answer stopped the sign-in. Not an error: the visitor did
   // nothing wrong, and the site has a message for them.
   z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
 ]);
 export type SignInResponse = z.infer<typeof SignInResponse>;
+
+/**
+ * A staff preview of signing in (decision 0057): the visitor's request without
+ * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
+ */
+export const PreviewSignInRequest = SignInRequest.omit({
+  documents: true,
+  uploadsRefused: true,
+  returningToken: true,
+  booking: true,
+});
+export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
+export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;
+
+/** The pass the visitor would get, or the site's stop message. Nothing was saved. */
+export const PreviewSignInResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('preview'), pass: VisitPass }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;

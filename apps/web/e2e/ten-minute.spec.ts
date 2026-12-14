@@ -9,15 +9,18 @@ import { expect, test } from './test.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { shownQuestions } from '@app/shared/rules';
 import { signUpSite } from './accounts.ts';
-import { answer, openMoreDetails } from './flows.ts';
+import { answer, fillContact } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
+import { billingOn, CHECKOUT_ACTIONS, CHECKOUT_TITLE, checkoutSteps } from './billing-double.ts';
 
 // Set to exactly what the flow takes today (December 2026, lean food plant
 // pack). It was 12 / 6 and 10 / 5 before sign-up was pre-filled, the
 // getting-started panel was added, and details and questions became one screen.
+// The visitor's 9th action is their email or phone, required since decision
+// 0044 (it was 8); screens stay at 4.
 const BUDGET = {
   owner: { actions: 8, screens: 4 },
-  visitor: { actions: 8, screens: 4 },
+  visitor: { actions: 9, screens: 4 },
 };
 
 const m = CATALOG.en;
@@ -119,6 +122,7 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   await visitor.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
   await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
   await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
+  await visitor.act(() => fillContact(page, 'en'));
   for (const q of visitorType.questions.filter((x) => x.essential)) {
     await visitor.act(() =>
       page
@@ -213,11 +217,8 @@ test('a returning visitor on their own phone does less than on the first visit',
     if (first) {
       await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
       await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
-      await visitor.act(() => openMoreDetails(page));
       await visitor.act(() =>
-        page
-          .getByLabel(m['details.email'])
-          .fill(`ana-${info.project.name}-${Date.now()}@example.com`),
+        fillContact(page, 'en', { email: `ana-${info.project.name}-${Date.now()}@example.com` }),
       );
     }
     const given: Record<string, string> = {};
@@ -250,4 +251,69 @@ test('a returning visitor on their own phone does less than on the first visit',
   expect(returning.screens, JSON.stringify(returning.seen)).toBeLessThan(firstVisit.screens);
   expect(returning.actions).toBeLessThanOrEqual(RETURNING_BUDGET.actions);
   expect(returning.screens).toBeLessThanOrEqual(RETURNING_BUDGET.screens);
+});
+
+// The same owner as every real customer meets it: billing on (decision 0011:
+// the QR code goes live only once the trial starts), so the trial and Stripe's
+// Checkout are on the path (decision 0056). Measured from "sign up" to the
+// poster; the visitor's part is the one above. Counted the same way, plus:
+// - switching to the mail app is an action of its own (the eval above counts
+//   only the link), since the owner leaves the browser to do it;
+// - Stripe's Checkout (a stand-in, billing-double.ts) is one screen, and its
+//   fields and Subscribe are CHECKOUT_ACTIONS actions, a fixed number;
+// - the logo is optional and left out.
+// Before decision 0056 this was 17 actions and 8 screens: "Start free trial"
+// opened Billing, where the plan was chosen, and Checkout came back to Billing,
+// one more tap from the poster. docs/first-visitor-path.md walks both.
+const BILLING_BUDGET = { owner: { actions: 9 + CHECKOUT_ACTIONS, screens: 6 } };
+
+test('with billing on, the owner reaches the poster within the budget', async ({ page }, info) => {
+  const food = PACKS.find((p) => p.id === 'food_plant');
+  if (!food) throw new Error('food plant pack changed');
+  await page.addInitScript(() => {
+    localStorage.setItem('language', 'en');
+  });
+  const billing = await billingOn(page);
+  const email = `ten-billing-${info.project.name}-${Date.now()}@example.com`;
+
+  const owner = new Person(page);
+  await page.goto('/signup');
+  await owner.look();
+  await owner.act(() =>
+    page.getByLabel(m['signup.company']).fill(`Billing Foods ${info.project.name}`),
+  );
+  await owner.act(() => page.getByRole('radio', { name: food.name.en }).check());
+  await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'));
+  await owner.act(() => page.getByLabel(m['signup.email']).fill(email));
+  await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click());
+  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
+  await owner.look();
+  // Switching to the mail app, then the link in the email.
+  owner.actions += 1;
+  const link = await latestLinkTo(email);
+  await owner.act(() => page.goto(link));
+  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
+  await owner.act(() =>
+    page.getByRole('button', { name: m['start.trialAction'], exact: true }).click(),
+  );
+  await expect(page.getByRole('heading', { name: CHECKOUT_TITLE })).toBeVisible();
+  for (const step of checkoutSteps(page)) await owner.act(step);
+  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
+  await owner.act(() => page.getByRole('link', { name: m['start.posterAction'] }).click());
+  await expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible();
+  await owner.look();
+  expect(billing.seen.map((s) => s.plan)).toEqual(['monthly']);
+
+  const report = { actions: owner.actions, screens: owner.screens.length, seen: owner.screens };
+  await info.attach('ten-minute-setup-billing-on', {
+    body: JSON.stringify(report, null, 2),
+    contentType: 'application/json',
+  });
+  console.log(`owner with billing on: ${JSON.stringify(report)}`);
+  expect(report.actions, JSON.stringify(report.seen)).toBeLessThanOrEqual(
+    BILLING_BUDGET.owner.actions,
+  );
+  expect(report.screens, JSON.stringify(report.seen)).toBeLessThanOrEqual(
+    BILLING_BUDGET.owner.screens,
+  );
 });

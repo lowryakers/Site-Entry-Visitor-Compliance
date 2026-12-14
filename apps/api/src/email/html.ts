@@ -26,6 +26,25 @@ const DEFAULT_CTA: Cta = {
 const link = (url: string) =>
   `<a href="${url}" style="color:${TEAL};word-break:break-all">${url}</a>`;
 
+/** The only sites an email links to: this app and the public website. */
+const LINKED_ORIGINS = ['https://entrisa.com'];
+
+/**
+ * A web address in the text becomes a link only when it is ours. Any other
+ * (one a customer typed into a name, say) stays plain, escaped text, so an
+ * Entrisa email never carries someone else's link (the Dec 11 audit).
+ */
+function linkIfOurs(url: string, publicUrl: string): string {
+  try {
+    const origin = new URL(url).origin;
+    return origin === new URL(publicUrl).origin || LINKED_ORIGINS.includes(origin)
+      ? link(url)
+      : url;
+  } catch {
+    return url;
+  }
+}
+
 /** A sign-in link of this app: a paragraph that is only that address. */
 function signInLink(paragraph: string, publicUrl: string): string | null {
   const text = paragraph.trim();
@@ -53,9 +72,10 @@ function button(url: string, cta: Cta): string {
 }
 
 /**
- * Escaped text, paragraphs kept, each web address a link. A paragraph that is
- * only one of this app's sign-in links (/auth/…) becomes a button instead,
- * with the email's own label; every other address stays an ordinary link.
+ * Escaped text, paragraphs kept, and each of our own web addresses a link. A
+ * paragraph that is only one of this app's sign-in links (/auth/…) becomes a
+ * button instead, with the email's own label; any other address of ours stays
+ * an ordinary link, and anyone else's stays text.
  */
 export function textToHtml(text: string, publicUrl: string, cta?: Cta): string {
   const paragraphs = text
@@ -64,7 +84,7 @@ export function textToHtml(text: string, publicUrl: string, cta?: Cta): string {
       const signIn = signInLink(p, publicUrl);
       if (signIn) return button(signIn, cta ?? DEFAULT_CTA);
       return `<p style="margin:0 0 16px">${escape(p)
-        .replace(/https?:\/\/[^\s<]+/g, link)
+        .replace(/https?:\/\/[^\s<]+/g, (url) => linkIfOurs(url, publicUrl))
         .replace(/\n/g, '<br>')}</p>`;
     })
     .join('\n');

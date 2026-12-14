@@ -3,8 +3,17 @@
 // to a person, a search engine and a payment processor's reviewer.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COMPANY, LEGAL_DOCUMENTS, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
+import { type PlanName, PLANS, PRICES } from '@app/shared/plans';
 import { Marked } from 'marked';
+import {
+  LEGAL_TITLES,
+  type PageGroup,
+  PUBLIC_PAGES,
+  type PublicPage,
+  publicPage,
+} from './registry.ts';
+import { tryEn } from './try.ts';
 
 const LEGAL_DIR = fileURLToPath(new URL('../../../../legal/', import.meta.url));
 
@@ -28,14 +37,183 @@ export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa.png`;
 const jsonLdBlock = (data: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n`;
 
+/** A schema.org node, as it goes into a page's JSON-LD graph. */
+export type JsonLdNode = Record<string, unknown>;
+
 /** What a public page tells search engines and share previews. */
 export interface PageMeta {
   /** The page's path on the website ("/", "/terms"): its canonical address. A
-   * page without one (the 404) gets no canonical link. */
+   * page without one (the 404) gets no canonical link and no structured data. */
   path?: string;
-  /** Structured data (schema.org), one block in the head. */
-  jsonLd?: unknown;
+  /** The page's own schema.org nodes (decision 0054). layout() puts them in the
+   * page's one JSON-LD block, after the Organization (every page) and, on every
+   * page but the front page, the WebPage and its BreadcrumbList. */
+  jsonLd?: readonly JsonLdNode[];
+  /** The page's language. English unless said (decision 0063: the cost guide is
+   * the first page served in Spanish too). */
+  lang?: Lang;
+  /** The same page in each language, by path: reciprocal hreflang links, with
+   * x-default the English one. */
+  alternates?: Readonly<Record<Lang, string>>;
 }
+
+/** The languages a public page can be served in. */
+export type Lang = 'en' | 'es';
+
+/** The company, as every page's structured data names it (decision 0054). */
+export const ORGANIZATION_ID = `${WEBSITE}/#organization`;
+export const organization = (): JsonLdNode => ({
+  '@type': 'Organization',
+  '@id': ORGANIZATION_ID,
+  name: COMPANY.legalName,
+  brand: { '@type': 'Brand', name: COMPANY.product },
+  url: WEBSITE,
+  logo: `${WEBSITE}/brand/entrisa-logo-horizontal-light.png`,
+  email: COMPANY.email,
+});
+
+const OFFER_TERMS: Record<PlanName, { unitCode: string; name: string }> = {
+  monthly: { unitCode: 'MON', name: 'Monthly, per location' },
+  yearly: { unitCode: 'ANN', name: 'Yearly, per location' },
+};
+
+/**
+ * The product, with one Offer per plan, per location, at PRICES in US dollars
+ * (decision 0043). For any page that describes the product as a whole; no
+ * ratings or reviews, since there are none to show.
+ */
+export const softwareApplication = (): JsonLdNode => ({
+  '@type': 'SoftwareApplication',
+  name: COMPANY.product,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
+  inLanguage: ['en', 'es'],
+  url: WEBSITE,
+  publisher: { '@id': ORGANIZATION_ID },
+  offers: PLANS.map((plan) => ({
+    '@type': 'Offer',
+    name: OFFER_TERMS[plan].name,
+    price: String(PRICES[plan]),
+    priceCurrency: 'USD',
+    priceSpecification: {
+      '@type': 'UnitPriceSpecification',
+      price: String(PRICES[plan]),
+      priceCurrency: 'USD',
+      unitCode: OFFER_TERMS[plan].unitCode,
+      referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitText: 'location' },
+    },
+  })),
+});
+
+/** The new words the footer and the front page's guides row show. English is
+ * served (decision 0043); the Spanish waits for the /es site. */
+export const SITE_TEXT = {
+  home: { en: 'Home', es: 'Inicio' }, // es: needs a native read
+  product: { en: 'Product', es: 'Producto' }, // es: needs a native read
+  solutions: { en: 'Solutions', es: 'Soluciones' }, // es: needs a native read
+  compare: { en: 'Compare', es: 'Comparar' }, // es: needs a native read
+  tools: { en: 'Free tools', es: 'Herramientas gratuitas' }, // es: needs a native read
+  guidesRow: { en: 'Guides and free tools', es: 'Guías y herramientas gratuitas' }, // es: needs a native read
+  // The header's words, served in Spanish on a Spanish page (decision 0063).
+  pricing: { en: 'Pricing', es: 'Precios' }, // es: needs a native read
+  signIn: { en: 'Sign in', es: 'Iniciar sesión' }, // es: needs a native read
+  startTrial: { en: 'Start free trial', es: 'Comenzar prueba gratis' }, // es: needs a native read
+  main: { en: 'Main', es: 'Principal' }, // es: needs a native read
+  menu: { en: 'Menu', es: 'Menú' }, // es: needs a native read
+} as const satisfies Record<string, { en: string; es: string }>;
+
+/** A page's whole graph: the Organization everywhere; the WebPage and "Home >
+ * page" breadcrumb on every page but the front page; then the page's own. */
+function structuredData(
+  path: string,
+  title: string,
+  own: readonly JsonLdNode[],
+  lang: Lang = 'en',
+) {
+  const url = `${WEBSITE}${path}`;
+  const inner: JsonLdNode[] =
+    path === '/'
+      ? []
+      : [
+          {
+            '@type': 'WebPage',
+            '@id': `${url}#webpage`,
+            url,
+            name: title,
+            inLanguage: lang,
+            isPartOf: { '@type': 'WebSite', url: `${WEBSITE}/`, name: COMPANY.product },
+            publisher: { '@id': ORGANIZATION_ID },
+            breadcrumb: { '@id': `${url}#breadcrumb` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            '@id': `${url}#breadcrumb`,
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: SITE_TEXT.home[lang],
+                item: `${WEBSITE}/`,
+              },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: publicPage(path)?.title ?? title.replace(/ \| [^|]+$/, ''),
+                item: url,
+              },
+            ],
+          },
+        ];
+  return { '@context': 'https://schema.org', '@graph': [organization(), ...inner, ...own] };
+}
+
+/** The footer's link groups, in order: each a <nav> that shows only when the
+ * registry has footer rows for it. Help sits with Product; the legal links are
+ * the reviewed footer, written out below. */
+const FOOTER_GROUPS: readonly { label: keyof typeof SITE_TEXT; groups: readonly PageGroup[] }[] = [
+  { label: 'product', groups: ['product', 'help'] },
+  { label: 'solutions', groups: ['solutions'] },
+  { label: 'compare', groups: ['compare'] },
+  { label: 'tools', groups: ['tools'] },
+];
+
+export function footerNav(demo: boolean, pages: readonly PublicPage[] = PUBLIC_PAGES): string {
+  const navs = FOOTER_GROUPS.map(({ label, groups }) => {
+    const links = groups.flatMap((group) =>
+      pages
+        .filter((page) => page.footer && page.group === group)
+        .map((page) => `<li><a href="${escapeHtml(page.path)}">${escapeHtml(page.title)}</a></li>`),
+    );
+    // The live demo (decision 0049) leads the Product links while it is on.
+    if (label === 'product' && demo)
+      links.unshift(`<li><a href="/try">${tryEn('footerLink')}</a></li>`);
+    if (links.length === 0) return '';
+    const name = SITE_TEXT[label].en;
+    return `<nav aria-label="${name}"><p class="foot-h" aria-hidden="true">${name}</p><ul>${links.join('')}</ul></nav>`;
+  }).filter(Boolean);
+  return `<div class="footnav">${navs.join('')}</div>`;
+}
+
+/** The front page's "Guides and free tools" row: the registry's 'tools' and
+ * 'solutions' pages, or nothing while there are none. */
+export function guidesRow(registry: readonly PublicPage[] = PUBLIC_PAGES): string {
+  const pages = registry.filter((page) => page.group === 'tools' || page.group === 'solutions');
+  if (pages.length === 0) return '';
+  return `<section class="guides-row" aria-labelledby="guides-row-h">
+  <div class="wrap">
+    <h2 id="guides-row-h">${SITE_TEXT.guidesRow.en}</h2>
+    <ul>${pages.map((page) => `<li><a href="${escapeHtml(page.path)}">${escapeHtml(page.title)}</a></li>`).join('')}</ul>
+  </div>
+</section>`;
+}
+
+/** The guides row's rules, for the front page's style while the row shows. */
+export const GUIDES_ROW_STYLE = `
+.guides-row{background:var(--paper-2);border-top:1px solid var(--line);padding:28px 0}
+.guides-row h2{font:600 15px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.guides-row ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 28px}
+.guides-row a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-underline-offset:3px}
+`;
 
 const slug = (s: string) =>
   s
@@ -60,12 +238,6 @@ const markdown = new Marked({
 export function legalSource(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): string {
   return readFileSync(`${LEGAL_DIR}${doc}/${version}.md`, 'utf8');
 }
-
-const TITLES: Record<LegalDocument, string> = {
-  terms: 'Terms of Service',
-  privacy: 'Privacy Policy',
-  dpa: 'Data Processing Addendum',
-};
 
 /** What each document covers, for search results and share cards. */
 const DESCRIPTIONS: Record<LegalDocument, string> = {
@@ -114,8 +286,12 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
-.footsupport a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
-.footsupport a:hover{text-decoration:underline}
+.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:flex;flex-wrap:wrap;gap:20px 72px}
+.footnav nav{min-width:10rem}
+.foot-h{margin:0 0 4px;color:#B7C7CE;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.footnav ul{list-style:none;margin:0;padding:0}
+.footnav a{display:inline-flex;align-items:center;min-height:36px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
+.footnav a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
 footer.bottom a{color:#fff;text-underline-offset:3px}
@@ -132,6 +308,7 @@ footer.bottom nav a:hover{text-decoration:underline}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0}
+  .footnav{padding:24px 20px 0;column-gap:48px}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
@@ -161,7 +338,34 @@ details.menu,header.top a.cta-m{display:none}
   html:has(details.menu[open]){scroll-padding-top:244px}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
-@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+`;
+
+/** The header's demo rules (decision 0049), sent only while the demo is on, so
+ * with it off every page is exactly as before. */
+const DEMO_HEADER_STYLE = `
+/* The demo's way in (decision 0049), only while the demo is on. On phones it
+   sits beside Start free trial. Up to 760px it reads "Demo", and up to
+   600px the logo becomes the Entrisa mark, so every link stays and the header never wraps,
+   with room to spare in wider fonts. */
+header.top a.demo-m,header.top .brand .mark{display:none}
+header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
+header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
+@media (max-width:480px){
+  header.top a.demo-m{display:inline-flex;margin-left:auto}
+  header.top a.demo-m + a.cta-m{margin-left:4px}
+}
+header.top .demo-short{display:none}
+@media (max-width:600px){
+  header.top.has-demo .brand img:not(.mark){display:none}
+  header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
+}
+/* Short where the header is tight, with room to spare in wider fonts too
+   (measured in DejaVu Sans, a common fallback). */
+@media (max-width:760px){
+  header.top .demo-long{display:none}
+  header.top .demo-short{display:inline}
+}
 `;
 
 /** One public page: the shared head, header and footer around a body. The
@@ -174,9 +378,28 @@ export function layout(
   style = '',
   /** The phone menu's closing script (decision 0030). Off for a page that must
    * run nothing at all when opened, such as the unsubscribe page. */
-  { menuScript = true, path, jsonLd }: { menuScript?: boolean } & PageMeta = {},
+  {
+    menuScript = true,
+    scripts = [],
+    path,
+    jsonLd = [],
+    demo = false,
+    signupFrom,
+    lang = 'en',
+    alternates,
+  }: {
+    menuScript?: boolean;
+    /** The page's slug, so the header's Start free trial says where it came
+     * from (signup?from=…). The sign-up page reads and keeps nothing from it. */
+    signupFrom?: string;
+    /** The live demo is on (DEMO_ENABLED): its links in the header and footer. */
+    demo?: boolean;
+    /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
+    scripts?: readonly string[];
+  } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
+  const signup = `${app}/signup${signupFrom ? `?from=${encodeURIComponent(signupFrom)}` : ''}`;
   const canonical = path === undefined ? null : escapeHtml(`${WEBSITE}${path}`);
   // Share previews: title, description, address and card image (decision 0043).
   const share = [
@@ -189,18 +412,38 @@ export function layout(
     ['og:image:width', '1200'],
     ['og:image:height', '630'],
     ['og:image:alt', `${COMPANY.product}: visitor sign-in for plants and warehouses`],
-    ['og:locale', 'en_US'],
+    ['og:locale', lang === 'es' ? 'es_US' : 'en_US'],
+    ...(alternates ? [['og:locale:alternate', lang === 'es' ? 'en_US' : 'es_US']] : []),
   ]
     .map(
       ([property, content]) =>
         `<meta property="${property ?? ''}" content="${escapeHtml(content ?? '')}">`,
     )
     .join('\n');
+  const hreflang = alternates
+    ? `${(
+        [
+          ['en', alternates.en],
+          ['es', alternates.es],
+          ['x-default', alternates.en],
+        ] as const
+      )
+        .map(
+          ([code, href]) =>
+            `<link rel="alternate" hreflang="${code}" href="${escapeHtml(`${WEBSITE}${href}`)}">`,
+        )
+        .join('\n')}\n`
+    : '';
+  const w = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu') => SITE_TEXT[key][lang];
+  // The footer is English (its links name English pages): on a Spanish page it
+  // says so, for screen readers (WCAG 3.1.2).
+  const footLang = lang === 'en' ? '' : ' lang="en"';
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="format-detection" content="telephone=no">
 <title>${escapeHtml(title)}</title>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
@@ -208,35 +451,46 @@ export function layout(
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
-${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${share}
+${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
-${jsonLd === undefined ? '' : jsonLdBlock(jsonLd)}
+${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
-<header class="top">
+<header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34"></a>
-    <nav class="top" aria-label="Main">
-      <a class="pricing" href="/#pricing">Pricing</a>
-      <a href="${app}/login">Sign in</a>
-      <a class="cta cta-d" href="${app}/signup">Start free trial</a>
+    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
+    <nav class="top" aria-label="${w('main')}">
+      <a class="pricing" href="/#pricing">${w('pricing')}</a>
+      ${
+        demo
+          ? `<a class="demo" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
+      `
+          : ''
+      }<a href="${app}/login">${w('signIn')}</a>
+      <a class="cta cta-d" href="${signup}">${w('startTrial')}</a>
     </nav>
-    <a class="cta cta-m" href="${app}/signup">Start free trial</a>
+    ${
+      demo
+        ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
+    `
+        : ''
+    }<a class="cta cta-m" href="${signup}">${w('startTrial')}</a>
     <details class="menu">
-      <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
+      <summary class="menu-btn" aria-label="${w('menu')}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
-        <nav aria-label="Menu">
-          <a class="menu-row" href="/#pricing">Pricing</a>
-          <a class="menu-row" href="${app}/login">Sign in</a>
+        <nav aria-label="${w('menu')}">
+          <a class="menu-row" href="/#pricing">${w('pricing')}</a>
+          <a class="menu-row" href="${app}/login">${w('signIn')}</a>
         </nav>
       </div>
     </details>
   </div>
 </header>
 ${body}
-<div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"><nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav></div>
+<div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
+${footerNav(demo)}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -247,23 +501,24 @@ ${body}
     <a href="/dpa">Data Processing Addendum</a>
   </nav>
 </footer></div>
-${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}</body>
+${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
 </html>`;
 }
 
-export function legalPage(doc: LegalDocument, appUrl: string): string {
+export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
-  return layout(`${TITLES[doc]} · ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
+  return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
     path: `/${doc}`,
+    demo,
   });
 }
 
 /** An address the public site does not have: a real 404, in the site's own
  * layout, with the way home. English first, then Spanish. */
-export function notFoundPage(appUrl: string): string {
+export function notFoundPage(appUrl: string, demo = false): string {
   return layout(
-    `Page not found · ${COMPANY.product}`,
+    `Page not found | ${COMPANY.product}`,
     'There is no page at this address.',
     appUrl,
     `<main class="doc">
@@ -272,15 +527,7 @@ export function notFoundPage(appUrl: string): string {
 <p><a href="/">Go to the ${COMPANY.product} home page</a></p>
 <p lang="es">No hay ninguna página en esta dirección. <a href="/">Ir a la página principal de ${COMPANY.product}</a></p>
 </main>`,
+    '',
+    { demo },
   );
 }
-
-/** Every public page, and the ones a search engine should know: the front
- * page, the legal documents, then help and the guides (decision 0039). */
-export const SITEMAP_PATHS = [
-  '/',
-  ...LEGAL_DOCUMENTS.map((doc) => `/${doc}`),
-  '/support',
-  '/quickstart',
-  '/security',
-];

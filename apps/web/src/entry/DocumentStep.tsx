@@ -1,23 +1,32 @@
 // A document the site asks for, such as a certificate of insurance: a photo or
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
 // before is offered again instead, while it is current (decision 0016).
-import type { DocumentKind, EntryDocument, ExpiredDocuments } from '@app/shared';
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import type { DocumentKind, EntryDocument, ExpiredDocuments, UploadMode } from '@app/shared';
+import { useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { prepareDocument, toBase64 } from '../ui/document-file.ts';
 import { rememberedDocument } from './pass-store.ts';
-
-/** The largest file sent; matches the API's limit (DOCUMENT_MAX_BYTES). */
-const MAX_BYTES = 8 * 1024 * 1024;
-/** Photos are shrunk to this many pixels on their longer side: plenty to read, small to send. */
-const PHOTO_MAX_EDGE = 2000;
+import {
+  startUpload,
+  uploadSlots,
+  useUploadSlot,
+  useUploadState,
+  type UploadSource,
+} from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
+import { entrySlot } from './upload-notes.ts';
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
   | { kind: DocumentKind; expiresOn: string; data: string }
+  // Sent to the file store (decision 0058); the expiry was given with the upload.
+  | { kind: DocumentKind; expiresOn: string; uploadId: string }
   | { kind: DocumentKind; token: string }
   | null;
+
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 const today = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 
@@ -25,42 +34,6 @@ const showDate = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(`${day}T00:00:00Z`),
   );
-
-async function toBase64(blob: Blob): Promise<string> {
-  const url = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(typeof reader.result === 'string' ? reader.result : '');
-    };
-    reader.onerror = () => {
-      reject(new Error('unreadable'));
-    };
-    reader.readAsDataURL(blob);
-  });
-  return url.slice(url.indexOf(',') + 1);
-}
-
-/** A phone photo is several megabytes; re-encoded smaller it sends in a moment on a weak signal. */
-async function prepare(file: File): Promise<Blob> {
-  if (file.type === 'application/pdf') return file;
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => {
-        if (b) resolve(b);
-        else reject(new Error('unreadable'));
-      },
-      'image/jpeg',
-      0.85,
-    );
-  });
-}
 
 export function DocumentStep({
   eyebrow,
@@ -71,6 +44,12 @@ export function DocumentStep({
   remember,
   policy,
   initial,
+  capReached = false,
+  canContinue = true,
+  uploads = 'inline',
+  notice,
+  onCapReached,
+  noUpload,
   onBack,
   onNext,
 }: {
@@ -83,6 +62,24 @@ export function DocumentStep({
   remember: boolean;
   policy: ExpiredDocuments;
   initial: GivenDocument;
+  /**
+   * The site would not take this file today (its daily upload limit): the
+   * visitor goes on without it, and staff are told (decision 0048).
+   */
+  capReached?: boolean;
+  /** False where the site blocks missing documents: the visitor sees staff instead. */
+  canContinue?: boolean;
+  /** How the file is sent: to the file store as soon as it is chosen, or with the sign-in. */
+  uploads?: UploadMode;
+  /** A sign-in problem to show here (it may be sent from this step). */
+  notice?: string | null;
+  /** direct only: the site would not take the file today (decision 0048). */
+  onCapReached?: (canContinue: boolean) => void;
+  /**
+   * No upload here, and this said instead of the file field: the live demo
+   * (decision 0049) and a staff preview (decision 0057) take no files.
+   */
+  noUpload?: string | undefined;
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -99,6 +96,42 @@ export function DocumentStep({
   const [fileError, setFileError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
+  const direct = uploads === 'direct';
+  const slot = entrySlot(entryToken, kind);
+  const upload = useUploadSlot(slot);
+  const uploadState = useUploadState(direct ? upload : null);
+  const [sendFailed, setSendFailed] = useState(false);
+  useEffect(() => {
+    // A file from an earlier visitor on a shared tablet, or an earlier round:
+    // not this one's. Forgotten here, never stopped.
+    if (direct && !(initial && 'uploadId' in initial)) uploadSlots.release(slot);
+    // Only on arrival at the step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const source = useMemo<UploadSource>(
+    () => ({
+      issue: (f) => api.entryUpload(entryToken, { kind, expiresOn, ...f }),
+      reissue: (uploadId) => api.entryUploadRetry(entryToken, uploadId),
+    }),
+    [entryToken, kind, expiresOn],
+  );
+  // Issued once there is a file and a full date; again if the date changes
+  // (the expiry is given with the upload). Briefly delayed while it is typed.
+  useEffect(() => {
+    if (!direct || !upload || !isDay(expiresOn)) return;
+    const timer = setTimeout(() => {
+      upload.ensure(expiresOn, source);
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [direct, upload, expiresOn, source]);
+  const capped = uploadState?.phase === 'failed' && uploadState.error === 'cap';
+  const cappedCanContinue = uploadState?.canContinue !== false;
+  useEffect(() => {
+    if (capped) onCapReached?.(cappedCanContinue);
+  }, [capped, cappedCanContinue, onCapReached]);
 
   useEffect(() => {
     if (!remember) return;
@@ -123,24 +156,41 @@ export function DocumentStep({
   const onFileCurrent = onFile !== null && onFile.expiresOn >= today();
   const offerOnFile = onFile !== null && onFileCurrent && !replacing;
   const expired = expiresOn !== '' && expiresOn < today();
+  const hasFile = direct ? upload !== undefined : file !== null;
   const errors = {
-    file: file ? undefined : t('document.fileRequired'),
+    file: hasFile ? undefined : t('document.fileRequired'),
     expiresOn: expiresOn ? undefined : t('document.expiresOnRequired'),
   };
   const blockedHere = expired && policy === 'block';
 
   const choose = async (picked: File | undefined) => {
     setFileError(null);
+    setSendFailed(false);
     if (!picked) return;
+    if (direct) {
+      const next = await startUpload(picked);
+      uploadSlots.set(slot, next);
+      if (isDay(expiresOn)) next.ensure(expiresOn, source);
+      const failed = await next.ready();
+      if (failed.error === 'tooLarge' || failed.error === 'unreadable') {
+        uploadSlots.clear(slot);
+        setFileError(
+          t(failed.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
+      }
+      return;
+    }
     setReading(true);
     try {
-      const blob = await prepare(picked);
-      if (blob.size > MAX_BYTES) {
+      const prepared = await prepareDocument(picked);
+      if ('error' in prepared) {
         setFile(null);
-        setFileError(t('document.fileTooLarge'));
+        setFileError(
+          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
         return;
       }
-      setFile({ name: picked.name, data: await toBase64(blob) });
+      setFile({ name: picked.name, data: await toBase64(prepared.blob) });
     } catch {
       setFile(null);
       setFileError(t('document.fileUnreadable'));
@@ -155,12 +205,88 @@ export function DocumentStep({
       onNext({ kind, token: onFile.token });
       return;
     }
+    if (direct) {
+      if (errors.file || errors.expiresOn || blockedHere || !upload) {
+        setShowErrors(true);
+        return;
+      }
+      // Waits only for the upload to be issued (a quick answer), never for the
+      // file itself to arrive: that goes on in the background.
+      setReading(true);
+      upload.ensure(expiresOn, source);
+      void upload.ticketed().then((uploadId) => {
+        setReading(false);
+        if (uploadId) onNext({ kind, expiresOn, uploadId });
+        else if (upload.state.error !== 'cap') setSendFailed(true);
+      });
+      return;
+    }
     if (errors.file || errors.expiresOn || blockedHere || !file) {
       setShowErrors(true);
       return;
     }
     onNext({ kind, expiresOn, data: file.data });
   };
+
+  if (noUpload)
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        title={t(`document.${kind}.title`)}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                onNext(null);
+              }}
+            >
+              {t('common.continue')}
+            </Button>
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="info">
+          <p className="text-lg">{noUpload}</p>
+        </Notice>
+      </Screen>
+    );
+
+  if (capReached)
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        title={t(`document.${kind}.title`)}
+        footer={
+          <>
+            {canContinue && (
+              <Button
+                onClick={() => {
+                  onNext(null);
+                }}
+              >
+                {t('document.continueWithout')}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="warning">
+          <p className="text-lg">
+            {t(canContinue ? 'document.capReached' : 'document.capSeeStaff')}
+          </p>
+        </Notice>
+      </Screen>
+    );
 
   return (
     <Screen
@@ -200,6 +326,7 @@ export function DocumentStep({
       }
     >
       <form id="document" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {notice && <Notice tone="warning">{notice}</Notice>}
         {offerOnFile ? (
           <Notice tone="info">
             {t('document.onFile', { date: showDate(language, onFile.expiresOn) })}
@@ -229,6 +356,26 @@ export function DocumentStep({
                 id={`${fileId}-error`}
                 message={fileError ?? (showErrors ? errors.file : undefined)}
               />
+              {direct && upload && uploadState && !fileError && !capped && (
+                <UploadStatus
+                  state={uploadState}
+                  labels={{
+                    preparing: t('upload.preparing'),
+                    uploading: (percent) => t('upload.uploading', { percent }),
+                    saved: t('upload.saved'),
+                    failed: t('upload.failed'),
+                    retry: t('upload.retry'),
+                  }}
+                  failedMessage={t('upload.failedNetwork')}
+                  onRetry={() => {
+                    setSendFailed(false);
+                    upload.retry();
+                  }}
+                />
+              )}
+              {sendFailed && uploadState?.phase !== 'failed' && (
+                <Notice tone="warning">{t('upload.failedNetwork')}</Notice>
+              )}
             </div>
             <TextField
               type="date"

@@ -40,6 +40,13 @@ import type {
   VisitSummary,
   ReturningRequest,
   ReturningResponse,
+  BookingPrefill,
+  EntryUploadRequest,
+  LateUploadRequest,
+  UploadTicket,
+  PreviousRecord,
+  ReviewAskAnswer,
+  ReviewAskState,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -47,11 +54,23 @@ export class ApiError extends Error {
   readonly status: number;
   /** 'network' when the request never got an answer. */
   readonly code: ErrorCode | 'network';
+  /** too_many_uploads: whether the visitor may go on without the file (decision 0048). */
+  readonly canContinue: boolean | undefined;
+  /** Seconds the server asked to wait (Retry-After), when it said. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, code: ErrorCode | 'network', message: string) {
+  constructor(
+    status: number,
+    code: ErrorCode | 'network',
+    message: string,
+    canContinue?: boolean,
+    retryAfter?: number,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.canContinue = canContinue;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -60,11 +79,11 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 /** A JSON body, or a file sent as the raw body with its own type. */
 type Body = { json: unknown } | { file: Blob } | undefined;
 
-async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
   return send<T>(method, path, body === undefined ? undefined : { json: body });
 }
 
-async function send<T>(method: Method, path: string, body: Body): Promise<T> {
+export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -81,7 +100,14 @@ async function send<T>(method: Method, path: string, body: Body): Promise<T> {
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (json as Partial<ErrorResponse> | null)?.error;
-    throw new ApiError(res.status, error?.code ?? 'internal', error?.message ?? res.statusText);
+    const wait = Number(res.headers.get('retry-after'));
+    throw new ApiError(
+      res.status,
+      error?.code ?? 'internal',
+      error?.message ?? res.statusText,
+      error?.canContinue,
+      Number.isFinite(wait) && wait > 0 ? wait : undefined,
+    );
   }
   return json as T;
 }
@@ -98,10 +124,28 @@ const query = (q: VisitLogQuery) => {
   return text ? `?${text}` : '';
 };
 
+const enc = encodeURIComponent;
+
 export const api = {
+  // ── Appointment scheduling (decision 0047) ──
+  bookingPrefill: (entryToken: string, bookingToken: string) =>
+    call<BookingPrefill>('GET', `${entry(entryToken)}/bookings/${enc(bookingToken)}`),
+
   entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  // Files straight to the private file store (decision 0058).
+  entryUpload: (token: string, request: EntryUploadRequest) =>
+    call<UploadTicket>('POST', `${entry(token)}/uploads`, request),
+  /** After sign-in: a pending document's retry from the visitor's own pass (decision 0058). */
+  passUploadRetry: (token: string, passToken: string, uploadId: string) =>
+    call<UploadTicket>(
+      'POST',
+      `${entry(token)}/passes/${encodeURIComponent(passToken)}/uploads/retry`,
+      { uploadId },
+    ),
+  entryUploadRetry: (token: string, uploadId: string) =>
+    call<UploadTicket>('POST', `${entry(token)}/uploads/retry`, { uploadId }),
   returning: (token: string, request: ReturningRequest) =>
     call<ReturningResponse>('POST', `${entry(token)}/returning`, request),
   documentOnFile: (token: string, documentToken: string) =>
@@ -122,6 +166,32 @@ export const api = {
   onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
   visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
+  /** A file the visitor sent after signing in, attached by an owner or admin (decision 0045). */
+  addLateDocument: (visitId: string, kind: string, expiresOn: string, file: Blob) =>
+    send<VisitDetail>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
+      { file },
+    ),
+  /** The same, sent to the private file store first (decision 0058). */
+  lateUpload: (visitId: string, kind: string, request: LateUploadRequest) =>
+    call<UploadTicket>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}/uploads`,
+      request,
+    ),
+  lateUploadRetry: (visitId: string, kind: string, uploadId: string) =>
+    call<UploadTicket>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}/uploads/retry`,
+      { uploadId },
+    ),
+  attachLateDocument: (visitId: string, kind: string, expiresOn: string, uploadId: string) =>
+    call<VisitDetail>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
+      { uploadId },
+    ),
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),
@@ -162,7 +232,26 @@ export const api = {
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
+  // The owner's G2 review banner (decision 0064).
+  reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
+  answerReviewAsk: (answer: ReviewAskAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
+  // Records from the site's previous system (decision 0060).
+  previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
+  uploadPreviousRecord: (file: File, dates: { from: string; to: string } | null) =>
+    send<PreviousRecord>(
+      'POST',
+      `/api/staff/previous-records?${new URLSearchParams({
+        filename: file.name,
+        ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
+      }).toString()}`,
+      // Sent as plain bytes: the server decides what the file is from its content.
+      { file: new Blob([file], { type: 'application/octet-stream' }) },
+    ),
+  deletePreviousRecord: (id: string) =>
+    call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
+  previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,
   removeLogo: () => send<Branding>('DELETE', '/api/staff/logo', undefined),
   saveBranding: (update: BrandingUpdate) => call<Branding>('PUT', '/api/staff/branding', update),
   agreementSettings: (id: string, input: AgreementSettings) =>

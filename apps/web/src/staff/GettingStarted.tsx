@@ -1,12 +1,15 @@
 // What a new site needs to go live, on the first screen after sign-up: no
 // menus to find. Shown to owners and admins until the first visitor signs in.
-import type { BillingState, EntryPointInfo } from '@app/shared';
-import { TRIAL_DAYS } from '@app/shared/plans';
+import type { BillingState, EntryPointInfo, Plan } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
+import { arrivedBackFromCheckout, rememberCheckoutFromStart } from './checkout-from-start.ts';
+import { useRechecks } from './rechecks.ts';
 import { LogoControl, useBranding } from './setup/BrandingSection.tsx';
 
 function Step({
@@ -39,6 +42,8 @@ function Step({
   );
 }
 
+const noRefresh = () => Promise.resolve();
+
 // Only the next step's action is filled; the rest are outlined (one primary at a time).
 const actionClass = (primary: boolean) =>
   `flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) px-5 font-semibold ${
@@ -52,6 +57,7 @@ export function GettingStarted({
   organizationName,
   isOwner,
   billingFailed = false,
+  onRefreshBilling,
   onLoaded,
 }: {
   billing: BillingState | null;
@@ -60,10 +66,12 @@ export function GettingStarted({
   organizationName: string;
   /** Only an owner can start the trial (decision 0022). */
   isOwner: boolean;
+  /** Reads billing again: back from Checkout, until the trial shows. */
+  onRefreshBilling?: (() => Promise<unknown>) | undefined;
   /** Called once everything the panel shows has loaded, so the page knows its height. */
   onLoaded?: () => void;
 }) {
-  const { t } = useStaffI18n();
+  const { t, language } = useStaffI18n();
   const [point, setPoint] = useState<EntryPointInfo | null>(null);
   const [pointIn, setPointIn] = useState(false);
   const [branding, setBranding] = useBranding();
@@ -85,10 +93,39 @@ export function GettingStarted({
     if (loaded) onLoaded?.();
   }, [loaded, onLoaded]);
 
+  // Back from Stripe's Checkout (decision 0056): Stripe sends the owner back
+  // only once the subscription is made, so the trial step is done and the
+  // poster is next, even while Stripe's webhook is still on its way. Read once,
+  // then forgotten, so a reload shows only what billing says.
+  const [backFromCheckout] = useState(arrivedBackFromCheckout);
+  useEffect(() => {
+    if (backFromCheckout) window.history.replaceState(null, '');
+  }, [backFromCheckout]);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  // Straight to Stripe's Checkout, without the Billing screen in between (decision 0056).
+  const checkout = async (plan: Plan) => {
+    setCheckoutBusy(true);
+    setCheckoutError(null);
+    try {
+      const { url } = await api.checkout({ plan, language });
+      rememberCheckoutFromStart();
+      window.location.assign(url);
+    } catch {
+      setCheckoutError(t('billing.checkoutFailed', { email: COMPANY.email }));
+      setCheckoutBusy(false);
+    }
+  };
+
   // In the order that works: the QR code only works once the trial has
   // started, so the trial comes first, then the poster, then a test.
   const billingOn = billing?.enabled === true;
-  const trialDone = !billingOn || billing.qrActive;
+  useRechecks(
+    backFromCheckout && billingOn && onRefreshBilling !== undefined,
+    billing?.qrActive === true,
+    onRefreshBilling ?? noRefresh,
+  );
+  const trialDone = !billingOn || billing.qrActive || backFromCheckout;
   // Only a site's first subscription has a trial: a lapsed site chooses a plan.
   const lapsed = billingOn && !billing.trialAvailable;
   type Item = { key: string; done: boolean; render: (primary: boolean) => ReactNode };
@@ -101,13 +138,41 @@ export function GettingStarted({
             render: (primary: boolean) => (
               <>
                 <p>{lapsed ? t('billing.lapsed') : t('start.trial', { days: TRIAL_DAYS })}</p>
+                {!billing.qrActive && backFromCheckout && (
+                  <p role="status" className="text-sm text-ink-muted">
+                    {t('billing.started')}
+                  </p>
+                )}
                 {!trialDone &&
-                  (isOwner ? (
+                  (!isOwner ? (
+                    <Notice tone="setup">{t(lapsed ? 'billing.askOwner' : 'qr.askOwner')}</Notice>
+                  ) : lapsed ? (
                     <Link href="/billing" className={actionClass(primary)}>
-                      {t(lapsed ? 'billing.lapsedAction' : 'start.trialAction')}
+                      {t('billing.lapsedAction')}
                     </Link>
                   ) : (
-                    <Notice tone="setup">{t(lapsed ? 'billing.askOwner' : 'qr.askOwner')}</Notice>
+                    <>
+                      <p className="text-sm text-ink-muted">
+                        {t('start.trialThen', { price: PRICES.monthly })}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={checkoutBusy}
+                        onClick={() => void checkout('monthly')}
+                        className={`${actionClass(primary)} disabled:opacity-60`}
+                      >
+                        {t('start.trialAction')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={checkoutBusy}
+                        onClick={() => void checkout('yearly')}
+                        className="flex min-h-(--spacing-touch) items-center self-start text-left font-medium text-accent underline underline-offset-4 hover:text-accent-strong disabled:opacity-60"
+                      >
+                        {t('start.trialYearly', { price: PRICES.yearly })}
+                      </button>
+                      {checkoutError && <Notice tone="warning">{checkoutError}</Notice>}
+                    </>
                   ))}
               </>
             ),
@@ -152,6 +217,16 @@ export function GettingStarted({
           </Step>
         ))}
       </ol>
+      {/* Beside the steps, not one of them: the sign-in as visitors see it,
+          before the trial makes the QR code live (decision 0057). */}
+      {point && (
+        <div className="border-t border-accent/20 pt-4">
+          <p className="pb-2 text-sm text-ink-muted">{t('preview.intro')}</p>
+          <Link href={`/preview/${point.id}`} className={actionClass(false)}>
+            {t('preview.link')}
+          </Link>
+        </div>
+      )}
       <div className="border-t border-accent/20 pt-4">
         <p className="pb-2 text-sm text-ink-muted">{t('start.logo')}</p>
         <LogoControl

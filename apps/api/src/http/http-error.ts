@@ -5,11 +5,19 @@ export class HttpError extends Error {
   override name = 'HttpError';
   readonly statusCode: number;
   readonly code: ErrorCode;
+  /** Extra fields for the error body, as ErrorResponse allows them. */
+  readonly extra: { canContinue?: boolean };
 
-  constructor(statusCode: number, code: ErrorCode, message: string) {
+  constructor(
+    statusCode: number,
+    code: ErrorCode,
+    message: string,
+    extra: { canContinue?: boolean } = {},
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.extra = extra;
   }
 }
 

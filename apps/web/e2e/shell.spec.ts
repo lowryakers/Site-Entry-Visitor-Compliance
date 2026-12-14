@@ -1,44 +1,50 @@
+import { PRICES } from '@app/shared/plans';
 import { expect, test } from './test.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 import { staffEs } from '../src/i18n/staff-es.ts';
-import type { Page } from '@playwright/test';
+import { publicPagesFor } from '../../api/src/site/registry.ts';
 import { expectAccessible, expectNoHorizontalScroll, trackPageErrors } from './support.ts';
 
-/** Every public page, as the site's own sitemap lists them: a page added there is checked here too. */
-async function publicPages(page: Page): Promise<string[]> {
+/**
+ * Every public page, from the site's own page registry (the browser suite runs
+ * with SCHEDULING_ENABLED). One test per page and check, so each page has its
+ * own time limit and a failure names the page. The first test below proves
+ * this list is exactly what the sitemap serves, so a page added to the site is
+ * checked here too.
+ */
+const PAGES: readonly string[] = publicPagesFor({ scheduling: true }).map((p) => p.path);
+
+test('the page list checked here is exactly the sitemap', async ({ page }) => {
   const xml = await (await page.request.get('/sitemap.xml')).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] ?? '').pathname);
   expect(paths.length).toBeGreaterThanOrEqual(7);
-  return paths;
-}
+  expect([...paths].sort()).toEqual([...PAGES].sort());
+});
 
-test('the public pages open cleanly, accessibly and without sideways scrolling', async ({
-  page,
-}) => {
-  const errors = trackPageErrors(page);
-  for (const path of await publicPages(page)) {
+for (const path of PAGES) {
+  test(`public page ${path} opens cleanly, accessibly and without sideways scrolling`, async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectAccessible(page);
     await expectNoHorizontalScroll(page);
-  }
-  expect(errors).toEqual([]);
-});
+    expect(errors).toEqual([]);
+  });
 
-test('the public pages read on a phone: accessible, and nothing scrolls sideways', async ({
-  page,
-}) => {
-  const paths = await publicPages(page);
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    for (const path of paths) {
+  test(`public page ${path} reads on a phone: accessible, and nothing scrolls sideways`, async ({
+    page,
+  }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       if (width === 390) await expectAccessible(page);
       await expectNoHorizontalScroll(page);
     }
-  }
-});
+  });
+}
 
 test('the front page shows its illustrations as pictures of sample data, nothing more', async ({
   page,
@@ -73,7 +79,10 @@ test('the front page leads a site owner to a free trial, and shows the price and
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('$39', { exact: false }).first()).toBeVisible();
+  await expect(
+    page.getByText(`$${String(PRICES.monthly)}`, { exact: false }).first(),
+  ).toBeVisible();
+  await expect(page.getByText(`$${String(PRICES.yearly)}`, { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Refund & Cancellation' })).toBeVisible();
   await page.getByRole('link', { name: 'Start free trial' }).first().click();
   await expect(page).toHaveURL(/\/signup$/);

@@ -12,6 +12,12 @@ const admin =
 const host = new URL(admin).host;
 const API_PORT = 3100;
 const WEB_PORT = 4173;
+// The file bucket (decision 0058): a test S3 server, so every file goes from
+// the browser straight to it, as in production. Its origins join the preview
+// server's connect-src exactly as the API adds them.
+const S3_PORT = 4900;
+const S3_BUCKET = 'entrisa-e2e';
+const S3_ENDPOINT = `http://127.0.0.1:${S3_PORT}`;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -22,6 +28,12 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'off',
+    // At a chosen hour (scripts/e2e-at.sh) this runner, the API and the database
+    // run on a moved clock; the browsers do not (it slows them to a crawl), and
+    // each test's page moves its own clock instead (e2e/test.ts).
+    ...(process.env.FAKETIME
+      ? { launchOptions: { env: { ...process.env, LD_PRELOAD: '', FAKETIME: '' } } }
+      : {}),
   },
   projects: [
     { name: 'phone-android', use: { ...devices['Pixel 7'] } },
@@ -29,6 +41,13 @@ export default defineConfig({
     ...webkit,
   ],
   webServer: [
+    {
+      command: 'node scripts/e2e-s3.ts',
+      cwd: '../api',
+      url: `${S3_ENDPOINT}/__health`,
+      reuseExistingServer: false,
+      env: { E2E_S3_PORT: String(S3_PORT), E2E_S3_BUCKET: S3_BUCKET },
+    },
     {
       // Its log (including emails, EMAIL_TRANSPORT=log) is read by e2e/mailbox.ts.
       command: 'mkdir -p ../web/.e2e && pnpm e2e:serve > ../web/.e2e/api.log 2>&1',
@@ -43,16 +62,38 @@ export default defineConfig({
         // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.
         TRUST_PROXY: 'true',
         ALLOW_DRAFT_PACKS: 'true',
+        // The suites sign up hundreds of sites an hour; the cap itself is tested in the API suite.
+        SIGNUP_MAX_PER_HOUR: '1000',
+        // Scheduling ships off (decision 0047); the suites turn the global switch on, and each
+        // site still starts with booking off.
+        SCHEDULING_ENABLED: 'true',
+        // The live demo (decision 0049) is off in production until its privacy line is
+        // published; the suites turn it on to test it.
+        DEMO_ENABLED: 'true',
+        // The owner's G2 review banner (decision 0064) ships off; on here only, with a
+        // stand-in listing, so its suite runs against the real server.
+        REVIEW_ASK_ENABLED: 'true',
+        REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,
+        S3_ENDPOINT,
+        S3_BUCKET,
+        S3_ACCESS_KEY_ID: 'E2EACCESSKEY',
+        S3_SECRET_ACCESS_KEY: 'e2e-secret-not-real',
+        S3_REGION: 'us-west-2',
+        S3_FORCE_PATH_STYLE: 'true',
       },
     },
     {
       command: `pnpm build && pnpm preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: !process.env.CI,
-      env: { API_ORIGIN: `http://localhost:${API_PORT}` },
+      env: {
+        API_ORIGIN: `http://localhost:${API_PORT}`,
+        E2E_BUCKET_ENDPOINT: S3_ENDPOINT,
+        E2E_BUCKET: S3_BUCKET,
+      },
     },
   ],
 });

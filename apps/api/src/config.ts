@@ -12,6 +12,15 @@ const flag = z
   .default('false')
   .transform((v) => v === 'true');
 
+/** The bucket's settings (decision 0058): all of them, or none. */
+export const S3_NAMES = [
+  'S3_ENDPOINT',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_REGION',
+] as const;
+
 export const ServerConfig = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,6 +28,10 @@ export const ServerConfig = z
     // and something must reach the app over a private IPv6 network.
     HOST: z.string().default('0.0.0.0'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    /** New customers an hour, all together, before sign-up answers 429 (the Dec 11 audit). */
+    SIGNUP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
+    /** Documents one customer's visitors may upload in a day at sign-in (the Dec 11 audit). */
+    DOCUMENTS_MAX_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(300),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -40,8 +53,9 @@ export const ServerConfig = z
     BILLING_PROVIDER: z.enum(['none', 'stripe']).default('none'),
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
-    STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
-    STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
+    // STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY are no longer read: checkout
+    // finds each price by its lookup key and checks it against PRICES
+    // (decision 0067). Set or not, they change nothing.
     // Retention coupons offered on Stripe's cancel page (decision 0038). Optional:
     // a missing one only means that offer is not made.
     STRIPE_COUPON_RETENTION_50: z.string().min(1).optional(),
@@ -52,6 +66,14 @@ export const ServerConfig = z
     // ── Lead follow-up (decision 0023). All off by default. ──
     /** Master switch for capturing leads at sign-up, scheduling and sending. */
     LEADS_ENABLED: flag,
+    /** Appointment scheduling (decision 0047). Off: every booking route and screen is a 404. */
+    SCHEDULING_ENABLED: flag,
+    /**
+     * The live "try a check-in" demo (decision 0049): a made-up site anyone can
+     * sign in at. Off: /try is the ordinary 404, the home page shows no demo,
+     * and the demo's entry token answers 404.
+     */
+    DEMO_ENABLED: flag,
     /** Show the optional mobile number and consent box at sign-up. */
     LEADS_PHONE_CAPTURE: flag,
     /** A lead's personal data is deleted this many days after sign-up. */
@@ -78,17 +100,46 @@ export const ServerConfig = z
     TWILIO_MESSAGING_SERVICE_SID: z.string().min(1).optional(),
     /** The provider answers STOP and HELP itself, so we do not answer twice. */
     SMS_PROVIDER_HANDLES_KEYWORDS: flag,
+    // ── The private file bucket (decision 0058). All five or none: none keeps
+    // files in Postgres (development, tests, CI). Values are never logged. ──
+    /** The S3-compatible endpoint, e.g. https://storage.example.com. */
+    S3_ENDPOINT: z.url().optional(),
+    S3_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a bucket name')
+      .optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_REGION: z.string().min(1).optional(),
+    /** Development and tests only (a local MinIO): the bucket in the path, not the host. */
+    S3_FORCE_PATH_STYLE: flag,
+    /** The nightly orphan sweep only logs counts and deletes nothing. */
+    STORAGE_SWEEP_DRY_RUN: flag,
+    /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
+    CORS_EXTRA_ORIGINS: z.string().optional(),
+    // ── The in-app request for a G2 review (decision 0064). Off unless both are set. ──
+    /** Show the owner's review banner. Off: nothing renders, and its routes answer 404. */
+    REVIEW_ASK_ENABLED: flag,
+    /** The G2 listing the banner opens. https only; empty or unset keeps the banner off. */
+    REVIEW_ASK_URL: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.url({ protocol: /^https$/, error: 'must be an https:// address' }).optional(),
+    ),
+  })
+  .superRefine((c, ctx) => {
+    // All or none, and the message names what is missing, never a value.
+    const missing = S3_NAMES.filter((name) => c[name] === undefined);
+    if (missing.length > 0 && missing.length < S3_NAMES.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing[0] ?? 'S3_BUCKET'],
+        message: `The file bucket needs all of ${S3_NAMES.join(', ')} or none of them. Missing: ${missing.join(', ')}`,
+      });
   })
   .refine(
-    (c) =>
-      c.BILLING_PROVIDER !== 'stripe' ||
-      (c.STRIPE_SECRET_KEY &&
-        c.STRIPE_WEBHOOK_SECRET &&
-        c.STRIPE_PRICE_MONTHLY &&
-        c.STRIPE_PRICE_YEARLY),
+    (c) => c.BILLING_PROVIDER !== 'stripe' || (c.STRIPE_SECRET_KEY && c.STRIPE_WEBHOOK_SECRET),
     {
-      error:
-        'BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY',
+      error: 'BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET',
       path: ['BILLING_PROVIDER'],
     },
   )
@@ -142,6 +193,34 @@ export const ServerConfig = z
     },
   );
 export type ServerConfig = z.infer<typeof ServerConfig>;
+
+/** The bucket's settings when all five are set; null when none are (files stay in Postgres). */
+export function s3Settings(c: ServerConfig) {
+  if (
+    !c.S3_ENDPOINT ||
+    !c.S3_BUCKET ||
+    !c.S3_ACCESS_KEY_ID ||
+    !c.S3_SECRET_ACCESS_KEY ||
+    !c.S3_REGION
+  )
+    return null;
+  return {
+    endpoint: c.S3_ENDPOINT,
+    bucket: c.S3_BUCKET,
+    accessKeyId: c.S3_ACCESS_KEY_ID,
+    secretAccessKey: c.S3_SECRET_ACCESS_KEY,
+    region: c.S3_REGION,
+    forcePathStyle: c.S3_FORCE_PATH_STYLE,
+  };
+}
+
+/**
+ * The review banner's settings (decision 0064): its URL when the flag is on and
+ * the listing exists; null otherwise, and then nothing renders.
+ */
+export function reviewAskSettings(c: ServerConfig): { url: string } | null {
+  return c.REVIEW_ASK_ENABLED && c.REVIEW_ASK_URL ? { url: c.REVIEW_ASK_URL } : null;
+}
 
 export const MigrationConfig = z.object({
   /** The owner role. Used only to run migrations. */

@@ -25,6 +25,10 @@ export function visitStatus(
 export const formatTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(new Date(iso));
 
+/** The day of a moment, in the viewer's own time zone, like the times beside it. */
+export const formatDate = (language: string, iso: string) =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+
 export const formatDateTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),
@@ -36,7 +40,17 @@ export function documentFlags(t: T, documents: readonly VisitDocument[]): string
     d.status === 'expired'
       ? [t('documents.flag.expired')]
       : d.status === 'missing'
-        ? [t('documents.flag.missing')]
+        ? [
+            t(
+              d.upload === 'waiting'
+                ? 'documents.flag.waiting'
+                : d.upload === 'not_received'
+                  ? 'documents.flag.notReceived'
+                  : d.notStored
+                    ? 'documents.flag.notStored'
+                    : 'documents.flag.missing',
+            ),
+          ]
         : [],
   );
 }

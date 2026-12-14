@@ -4,9 +4,16 @@
 import pg from 'pg';
 import { TEST_DB } from './env.ts';
 
-const url = new URL(TEST_DB.adminUrl);
-url.pathname = '/site_entry_test';
-const pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
+// Made on first use, so a file with its own database (isolated.ts) reads its own.
+let made: pg.Pool | null = null;
+const pool = () => {
+  if (!made) {
+    const url = new URL(TEST_DB.adminUrl);
+    url.pathname = `/${TEST_DB.database}`;
+    made = new pg.Pool({ connectionString: url.toString(), max: 2 });
+  }
+  return made;
+};
 
 export interface Queued {
   template: string;
@@ -15,7 +22,7 @@ export interface Queued {
 }
 
 export async function emailsTo(address: string): Promise<Queued[]> {
-  const { rows } = await pool.query<Queued>(
+  const { rows } = await pool().query<Queued>(
     'SELECT template, language, data FROM outbound_emails WHERE to_address = $1 ORDER BY created_at',
     [address],
   );
@@ -31,4 +38,7 @@ export async function latestLinkToken(address: string): Promise<string> {
   return token;
 }
 
-export const closeOutbox = () => pool.end();
+export const closeOutbox = async () => {
+  await made?.end();
+  made = null;
+};

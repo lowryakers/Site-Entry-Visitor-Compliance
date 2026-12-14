@@ -37,7 +37,7 @@ export const TEMPLATE = `# Visitor and contractor entry procedure
 > Template to adapt to your site. Review against your own program and audit standard.
 > Items in [square brackets] are for you to complete or delete. Everything else was filled in from your Entrisa setup on {{today}}. Remove these two lines before use.
 
-Document number: [number]. Revision: [revision]. Effective date: [date]. Owner: [role]. Approved by: [name and role].
+Document number: [number]. Revision: [revision]. Effective date: [date]. Owner: [role]. Approver: [name and role].
 
 ## 1. Purpose
 
@@ -67,7 +67,7 @@ It applies to everyone who comes to {{locationName}} and is not an employee: {{v
 ### 4.2 Signing in on Entrisa
 
 1. The visitor scans the QR code with their phone camera (no app to install) or opens the link, and chooses who they are: {{visitorTypes}}.
-2. They give their name and, if they choose, their email, phone and company, and the person they are here to see.
+2. They give their name, an email or phone (at least one), optionally their company, and the person they are here to see.
 3. They answer this site's questions, which are set by this site and can be changed in Entrisa. A question set to stop entry (for example recent illness) shows the site's own message and the visitor is not signed in. The refusal is recorded without the answer.
 4. {{documentLine}}
 5. They sign each agreement listed below, by drawing or typing their name.
@@ -131,7 +131,7 @@ Entrisa needs an internet connection on the visitor's phone and on staff devices
 - [Say who trains gate staff, hosts and Entrisa administrators, and how that training is recorded. Entrisa does not keep training records.]
 - [Say how drill records and the visit log are reviewed, and how often.]
 
-Revision history: [date, change, approved by].
+Revision history: [date, change, approver].
 `;
 
 const bullets = (items: string[]): string => items.map((i) => `- ${i}`).join('\n');
@@ -246,4 +246,54 @@ export function procedurePlainText(merged: string): string {
     else out.push(b.text);
   }
   return `${out.join('\n')}\n`;
+}
+
+/**
+ * The note at the top of the free template on the website (decision 0053), in
+ * place of the two lines that say the text was filled in from a site's setup.
+ */
+export const ANY_SITE_NOTE = [
+  'Template to adapt to your site. It is not legal advice, and using it does not by itself meet any standard. Review it against your own program and audit standard.',
+  'Items in [square brackets] are for you to complete or delete.',
+] as const;
+
+/**
+ * What each {{field}} becomes in the free template, for a plant to fill in
+ * (decision 0053). Every field the template uses has one (a test checks).
+ */
+export const ANY_SITE_PLACEHOLDERS: Record<string, string> = {
+  today: '[date]',
+  organizationName: '[company name]',
+  locationName: '[site name]',
+  visitorTypes: '[the kinds of visitor, for example visitors, contractors and drivers]',
+  tabletLine: '[Say whether a tablet at the entrance offers the same sign-in, and where.]',
+  documentLine:
+    '[Say who must give a certificate of insurance or other document, and what happens if it is expired or missing.]',
+  languageLine:
+    '[Say which languages sign-in and the agreements are offered in, and how you help someone who reads none of them.]',
+  typeLines:
+    '[For each kind of visitor: the agreements they sign and the questions they answer, including any that stop entry.]',
+  hostLine:
+    '[Say how the person a visitor is here to see is told they have arrived, and who meets the visitor if that person is away.]',
+  autoSignOutHours: '[number]',
+  retentionYears: '[how long, for example 2 years from the visit]',
+};
+
+/**
+ * The template for any site, with no setup behind it: the note above in place
+ * of the opening note, and every {{field}} a [bracket]. The free Word and PDF
+ * files on the website both come from this one function. Throws on a field
+ * without a placeholder, so a new field cannot slip through as "{{x}}".
+ */
+export function anySiteProcedure(template: string = TEMPLATE): string {
+  const lines = template.split('\n');
+  const first = lines.findIndex((line) => line.startsWith('> '));
+  let end = first;
+  while (end >= 0 && lines[end]?.startsWith('> ')) end++;
+  if (first >= 0) lines.splice(first, end - first, ...ANY_SITE_NOTE.map((line) => `> ${line}`));
+  return lines.join('\n').replace(/\{\{(\w+)\}\}/g, (_m, name: string) => {
+    const value = ANY_SITE_PLACEHOLDERS[name];
+    if (value === undefined) throw new Error(`procedure template: no placeholder for {{${name}}}`);
+    return value;
+  });
 }

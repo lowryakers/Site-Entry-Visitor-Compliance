@@ -5,6 +5,9 @@
 // token in an HttpOnly cookie, stored only as a hash, valid for 30 days.
 import { ACCEPTED_AT_SIGNUP, LEGAL_VERSIONS } from '@app/shared/legal';
 import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
+
+/** The session, before the route adds how files are sent (decision 0058). */
+export type StaffSession = Omit<SessionInfo, 'uploads'>;
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -13,6 +16,7 @@ import type { TemplateName } from '../email/templates.ts';
 import { createCustomer, isTimeZone } from './setup.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { badRequest } from '../http/http-error.ts';
+import { orgTakesBookings } from './scheduling.ts';
 
 export const LOGIN_LINK_MINUTES = 15;
 export const SESSION_DAYS = 30;
@@ -23,6 +27,10 @@ export interface AccountsContext {
   publicUrl: string;
   /** Called after a transaction that queued email has committed. */
   emailQueued: () => void;
+  /** The server offers scheduling (decision 0047): the session says so. */
+  schedulingEnabled?: boolean;
+  /** How a late document's file is sent (decision 0058). Absent: inline. */
+  uploads?: 'inline' | 'direct';
 }
 
 /** How long an invitation's link works: long enough to be opened the next working day. */
@@ -172,6 +180,10 @@ export async function signUp(
 }
 
 /** Emails a sign-in link for every account this address has. Says nothing about whether there are any. */
+/** Sign-in links one account can be sent in a window: a mailbox is not a megaphone. */
+export const LOGIN_LINKS_PER_WINDOW = 3;
+export const LOGIN_LINK_WINDOW = '15 minutes';
+
 export async function requestLogin(
   ctx: AccountsContext,
   email: string,
@@ -179,8 +191,19 @@ export async function requestLogin(
 ): Promise<void> {
   const { rows } = await sql<{ org_id: string; user_id: string; org_name: string }>`
     SELECT * FROM app.find_login_accounts(${email})`.execute(ctx.db);
+  let queued = 0;
   for (const account of rows) {
-    await withTenant(ctx.db, account.org_id, async (tx) => {
+    const sent = await withTenant(ctx.db, account.org_id, async (tx) => {
+      // At most LOGIN_LINKS_PER_WINDOW links in LOGIN_LINK_WINDOW for one
+      // account: past that, nothing is sent, and the answer is the same, so it
+      // never tells whether an address has an account.
+      const recent = await tx
+        .selectFrom('login_tokens')
+        .select((e) => e.fn.countAll<string>().as('n'))
+        .where('user_id', '=', account.user_id)
+        .where('created_at', '>', sql<Date>`now() - ${LOGIN_LINK_WINDOW}::interval`)
+        .executeTakeFirstOrThrow();
+      if (Number(recent.n) >= LOGIN_LINKS_PER_WINDOW) return false;
       const user = await tx
         .selectFrom('users')
         .select(['email', 'name'])
@@ -199,9 +222,11 @@ export async function requestLogin(
         'login_link',
         language,
       );
+      return true;
     });
+    if (sent) queued += 1;
   }
-  if (rows.length) ctx.emailQueued();
+  if (queued > 0) ctx.emailQueued();
 }
 
 const linkInvalid = () =>
@@ -215,7 +240,8 @@ const linkInvalid = () =>
 export async function useLoginLink(
   db: Database,
   token: string,
-): Promise<{ sessionToken: string; info: SessionInfo }> {
+  schedulingAvailable = false,
+): Promise<{ sessionToken: string; info: StaffSession }> {
   const { rows } = await sql<{ org_id: string; user_id: string }>`
     SELECT * FROM app.resolve_login_token(${hashToken(token)})`.execute(db);
   const found = rows[0];
@@ -252,11 +278,15 @@ export async function useLoginLink(
         subject_id: session.id,
       })
       .execute();
-    return { sessionToken, info: await sessionInfo(tx, used.user_id) };
+    return { sessionToken, info: await sessionInfo(tx, used.user_id, schedulingAvailable) };
   });
 }
 
-export async function sessionInfo(tx: TenantTx, userId: string): Promise<SessionInfo> {
+export async function sessionInfo(
+  tx: TenantTx,
+  userId: string,
+  schedulingAvailable = false,
+): Promise<StaffSession> {
   const row = await tx
     .selectFrom('users as u')
     .innerJoin('organizations as o', 'o.id', 'u.org_id')
@@ -266,6 +296,10 @@ export async function sessionInfo(tx: TenantTx, userId: string): Promise<Session
   return {
     user: { name: row.name, email: row.email, role: row.role as SessionInfo['user']['role'] },
     organization: { name: row.org_name },
+    scheduling: {
+      available: schedulingAvailable,
+      enabled: schedulingAvailable && (await orgTakesBookings(tx)),
+    },
   };
 }
 

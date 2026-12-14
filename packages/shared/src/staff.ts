@@ -2,6 +2,7 @@
 // visit in full, and the QR codes the site has.
 import { z } from 'zod';
 import { DocumentKind, Language, LocalizedText } from './content.ts';
+import { UploadStatus } from './uploads.ts';
 
 const instant = z.iso.datetime({ offset: true });
 
@@ -14,10 +15,30 @@ export type SignedOutMethod = z.infer<typeof SignedOutMethod>;
  */
 export const VisitDocument = z.object({
   kind: DocumentKind,
+  /** How the visit stands now: a file staff added later counts (decision 0045). */
   status: z.enum(['current', 'expired', 'missing']),
   expiresOn: z.iso.date().nullable(),
   /** The file, for staff to open; null when none was given. */
   documentId: z.uuid().nullable(),
+  /** Where the file shown came from: the visitor at sign-in, or staff afterwards. */
+  source: z.enum(['sign_in', 'staff_later']),
+  /** Who added it later, and when; null for a file given at sign-in or none. */
+  addedByName: z.string().nullable(),
+  addedAt: instant.nullable(),
+  /** How it stood at sign-in, which a later file never changes. */
+  atSignIn: z.enum(['current', 'expired', 'missing']),
+  /** The expiry of the file given at sign-in, if one was. */
+  atSignInExpiresOn: z.iso.date().nullable(),
+  /**
+   * The visitor had one but the site would not store it that day (its daily
+   * upload limit): staff check it in person or add it later (decision 0048).
+   */
+  notStored: z.boolean(),
+  /**
+   * For a file sent to the bucket (decision 0058): received, still waiting to
+   * be confirmed, or not received in time. Null when no file was sent.
+   */
+  upload: UploadStatus.nullable(),
 });
 export type VisitDocument = z.infer<typeof VisitDocument>;
 
@@ -34,6 +55,8 @@ export const VisitSummary = z.object({
   /** The staff member who signed the visitor out, when one did. */
   signedOutBy: z.string().nullable(),
   documents: z.array(VisitDocument),
+  /** The booked time, when the visit came from a booking (decision 0047). */
+  bookingStartsAt: instant.nullable(),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
@@ -116,6 +139,8 @@ export const Branding = z.object({
   brandColor: BrandColor.nullable(),
   /** A short greeting on the first visitor screen; customer text, never HTML. */
   welcome: LocalizedText.nullable(),
+  /** "Visitor sign-in by Entrisa" at the bottom of the visitor screens (decision 0055). On unless turned off. */
+  showEntrisaLink: z.boolean(),
 });
 /**
  * Saving branding. A field left out is left as it is; null resets it. The
@@ -127,6 +152,7 @@ export const BrandingUpdate = z.strictObject({
     .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
     .nullable()
     .optional(),
+  showEntrisaLink: z.boolean().optional(),
 });
 export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;
@@ -213,3 +239,45 @@ export const ProcedureInfo = z.object({
   agreementsWithSpanish: z.int(),
 });
 export type ProcedureInfo = z.infer<typeof ProcedureInfo>;
+
+// ── Records from a site's previous system (decision 0060) ───────────────────
+
+/** The largest previous-system file a site can upload: 25 MB. */
+export const PREVIOUS_RECORD_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Uploading a previous-system file: the file is the raw request body
+ * (application/octet-stream); its name and the dates it covers come here.
+ * The dates are optional, both or neither.
+ */
+export const PreviousRecordUpload = z
+  .strictObject({
+    filename: z.string().trim().min(1).max(255),
+    coveredFrom: z.iso.date().optional(),
+    coveredTo: z.iso.date().optional(),
+  })
+  .refine((q) => (q.coveredFrom === undefined) === (q.coveredTo === undefined), {
+    error: 'Give both dates or neither',
+    path: ['coveredTo'],
+  })
+  .refine((q) => !q.coveredFrom || !q.coveredTo || q.coveredFrom <= q.coveredTo, {
+    error: '`coveredFrom` must not be after `coveredTo`',
+    path: ['coveredTo'],
+  });
+export type PreviousRecordUpload = z.input<typeof PreviousRecordUpload>;
+
+export const PreviousRecord = z.object({
+  id: z.uuid(),
+  filename: z.string(),
+  contentType: z.enum(['text/csv', 'application/pdf']),
+  sizeBytes: z.number().int(),
+  sha256: z.string(),
+  uploadedBy: z.string(),
+  uploadedAt: instant,
+  coveredFrom: z.iso.date().nullable(),
+  coveredTo: z.iso.date().nullable(),
+});
+export type PreviousRecord = z.infer<typeof PreviousRecord>;
+
+export const PreviousRecords = z.array(PreviousRecord);
+export type PreviousRecords = z.infer<typeof PreviousRecords>;

@@ -11,6 +11,7 @@ import { Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
 import { GettingStarted } from './GettingStarted.tsx';
+import { ReviewAsk } from './ReviewAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
@@ -20,6 +21,7 @@ export function OnSitePage({
   isOwner,
   billing,
   billingFailed = false,
+  onRefreshBilling,
   organizationName,
 }: {
   canEdit: boolean;
@@ -27,6 +29,8 @@ export function OnSitePage({
   billing: BillingState | null;
   /** Billing could not load: the panel is as complete as it will get without it. */
   billingFailed?: boolean;
+  /** Reads billing again (after Stripe's Checkout, until the trial shows). */
+  onRefreshBilling?: () => Promise<unknown>;
   organizationName: string;
 }) {
   const { t, language } = useStaffI18n();
@@ -93,12 +97,15 @@ export function OnSitePage({
 
   return (
     <>
+      {/* The owner only (decision 0064); the server also refuses anyone else. */}
+      {isOwner && <ReviewAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted
           billing={billing}
           organizationName={organizationName}
           isOwner={isOwner}
           billingFailed={billingFailed}
+          onRefreshBilling={onRefreshBilling}
           onLoaded={startLoaded}
         />
       )}
@@ -185,6 +192,11 @@ export function OnSitePage({
                 {documentsOk(t, v.documents).map((ok) => (
                   <Badge key={ok}>{ok}</Badge>
                 ))}
+                {v.bookingStartsAt && (
+                  <Badge>
+                    {t('onSite.booked', { time: formatTime(language, v.bookingStartsAt) })}
+                  </Badge>
+                )}
               </Link>
               <div className="flex gap-2 print:hidden">
                 {confirming === v.id ? (

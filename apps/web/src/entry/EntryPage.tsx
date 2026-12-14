@@ -2,16 +2,30 @@
 // give their details, answer the site's questions, read and sign each
 // agreement, and get a pass. One step per screen, in their language.
 import type {
+  SignInRequest,
+  DocumentKind,
+  BookingPrefill,
   CoveredAgreement,
   EntryAgreement,
   EntryConfig,
   EntryVisitorType,
   Language,
   LocalizedText,
+  PreviewSignInRequest,
+  PreviewSignInResponse,
+  VisitPass,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { shownQuestions } from '@app/shared/rules';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { useLocation } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -19,6 +33,7 @@ import {
   Button,
   ChoiceGroup,
   Notice,
+  EntrisaLinkProvider,
   Screen,
   SiteBrandProvider,
   siteBrandOf,
@@ -27,6 +42,8 @@ import {
 import { siteLabel } from './site-label.ts';
 import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
 import {
+  bookedNote,
+  demoPass,
   coveredNotes,
   passStore,
   rememberedDocument,
@@ -35,6 +52,13 @@ import {
   type CoveredNote,
 } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
+import { DemoBanner, useNoIndex } from './Demo.tsx';
+import { uploadSlots, useUploadState, type DirectUpload } from '../ui/direct-upload.ts';
+import { UploadStatus } from '../ui/UploadStatus.tsx';
+import { entrySlot, uploadNotes } from './upload-notes.ts';
+
+/** How long a site that needs the document first waits for its file to arrive (decision 0058). */
+const BLOCK_WAIT_MS = 45_000;
 
 interface Person {
   firstName: string;
@@ -59,8 +83,36 @@ type Step =
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText }
+  /** The site said "too many requests" when asked what this phone already signed: waiting to ask again. */
+  | { name: 'checking' }
+  /** Still too many after waiting: the visitor asks again themselves, never re-signs instead. */
+  | { name: 'checkFailed'; type: EntryVisitorType; given: Record<string, GivenDocument> }
   /** Kiosk only: the confirmation before the tablet resets for the next person. */
-  | { name: 'done'; firstName: string; hostName: string | null };
+  | { name: 'done'; firstName: string; hostName: string | null }
+  /** A staff preview's end: the pass the visitor would get (decision 0057). */
+  | { name: 'previewPass'; pass: VisitPass };
+
+/** Waits before asking again what this phone signed, after "too many requests". */
+const RETURNING_BACKOFF_SECONDS = [1, 2, 4];
+/** A longer Retry-After is cut to this: the visitor is looking at the screen. */
+const RETURNING_WAIT_MAX_SECONDS = 8;
+
+/**
+ * A staff preview of this sign-in (decision 0057): the same screens, loaded and
+ * submitted through the staff API instead of the QR link. Nothing is read from
+ * or kept on this phone, and the site saves nothing. Its own words come from
+ * the staff screens, which only owners and admins download.
+ */
+export interface EntryPreview {
+  load: () => Promise<EntryConfig>;
+  signIn: (request: PreviewSignInRequest) => Promise<PreviewSignInResponse>;
+  /** Above every screen. */
+  banner: ReactNode;
+  /** Said in place of each document upload: a preview takes no files. */
+  documentNote: string;
+  /** The last screen: the pass the visitor would get, marked a preview. */
+  pass: (pass: VisitPass, again: () => void) => ReactNode;
+}
 
 const EMPTY_PERSON: Person = {
   firstName: '',
@@ -72,20 +124,49 @@ const EMPTY_PERSON: Person = {
   hostId: '',
 };
 const EMPTY_SIGNATURE: Signature = { signedName: '', drawing: '', typedOnly: false };
-const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-export function EntryPage({ entryToken }: { entryToken: string }) {
+export function EntryPage({
+  entryToken,
+  preview,
+}: {
+  entryToken: string;
+  preview?: EntryPreview | undefined;
+}) {
+  if (!preview) return <EntryScreens entryToken={entryToken} />;
+  return (
+    <>
+      {preview.banner}
+      <EntryScreens entryToken={entryToken} preview={preview} />
+    </>
+  );
+}
+
+function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: EntryPreview }) {
   const { t } = useI18n();
+  const load = preview?.load;
   const [config, setConfig] = useState<EntryConfig | null>(null);
+  // The demo's pages are never indexed (decision 0049).
+  useNoIndex(config?.site.demo === true);
   const [loadError, setLoadError] = useState<'not_found' | 'inactive' | 'failed' | null>(null);
-  const [existingPass, setExistingPass] = useState(() => passStore.get(entryToken));
+  // A preview starts afresh: it never finds a pass of this phone's own.
+  const [existingPass, setExistingPass] = useState(() =>
+    preview ? null : passStore.get(entryToken),
+  );
   const [attempt, setAttempt] = useState(0);
   // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
   const [round, setRound] = useState(0);
+  // A booking's check-in link (decision 0047): read once, then taken out of the address.
+  const [bookingToken] = useState(() =>
+    preview ? null : new URLSearchParams(window.location.search).get('booking'),
+  );
+  useEffect(() => {
+    if (bookingToken)
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [bookingToken]);
 
   useEffect(() => {
     let current = true;
-    api.entryConfig(entryToken).then(
+    (load ? load() : api.entryConfig(entryToken)).then(
       (c) => {
         if (current) setConfig(c);
       },
@@ -105,7 +186,7 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
     return () => {
       current = false;
     };
-  }, [entryToken, attempt]);
+  }, [entryToken, attempt, load]);
 
   const retry = () => {
     setLoadError(null);
@@ -135,35 +216,46 @@ export function EntryPage({ entryToken }: { entryToken: string }) {
   }
   // The site's own brand color, on its check-in screens only.
   const brand = siteBrandOf(config.site.brandColor);
+  // "Visitor sign-in by Entrisa" under the screens (decision 0055). The API
+  // already leaves it off for a kiosk; the check here keeps it off whatever.
+  const linkPlace = config.site.entrisaLink && !config.site.kiosk ? 'check-in' : null;
   // A shared tablet never shows anyone's pass: the next person must not reach it.
   if (existingPass && !config.site.kiosk) {
     return (
       <SiteBrandProvider brand={brand}>
-        <AlreadySignedIn
-          config={config}
-          entryToken={entryToken}
-          passToken={existingPass}
-          onSomeoneElse={() => {
-            // Often the same person, back after leaving without signing out, so
-            // the returning token stays: it covers nothing without their own
-            // email, and "Not you?" on the details screen clears it (decision 0035).
-            setExistingPass(null);
-          }}
-        />
+        <EntrisaLinkProvider place={linkPlace}>
+          {config.site.demo && <DemoBanner />}
+          <AlreadySignedIn
+            config={config}
+            entryToken={entryToken}
+            passToken={existingPass}
+            onSomeoneElse={() => {
+              // Often the same person, back after leaving without signing out, so
+              // the returning token stays: it covers nothing without their own
+              // email, and "Not you?" on the details screen clears it (decision 0035).
+              setExistingPass(null);
+            }}
+          />
+        </EntrisaLinkProvider>
       </SiteBrandProvider>
     );
   }
   return (
     <SiteBrandProvider brand={brand}>
-      <SignInFlow
-        key={round}
-        config={config}
-        entryToken={entryToken}
-        onConfigChanged={setConfig}
-        onReset={() => {
-          setRound((n) => n + 1);
-        }}
-      />
+      <EntrisaLinkProvider place={linkPlace}>
+        {config.site.demo && <DemoBanner />}
+        <SignInFlow
+          key={round}
+          config={config}
+          entryToken={entryToken}
+          bookingToken={round === 0 ? bookingToken : null}
+          preview={preview}
+          onConfigChanged={setConfig}
+          onReset={() => {
+            setRound((n) => n + 1);
+          }}
+        />
+      </EntrisaLinkProvider>
     </SiteBrandProvider>
   );
 }
@@ -214,11 +306,16 @@ function AlreadySignedIn({
 function SignInFlow({
   config,
   entryToken,
+  bookingToken,
+  preview,
   onConfigChanged,
   onReset,
 }: {
   config: EntryConfig;
   entryToken: string;
+  /** A booking's details token from its check-in link, to pre-fill from (decision 0047). */
+  bookingToken: string | null;
+  preview: EntryPreview | undefined;
   onConfigChanged: (config: EntryConfig) => void;
   /** Kiosk: back to the welcome step with everything cleared. */
   onReset: () => void;
@@ -230,19 +327,99 @@ function SignInFlow({
   const [step, setStep] = useState<Step>(onlyType ? { name: 'about' } : { name: 'type' });
   // A returning visitor on their own phone starts with their details filled in.
   // Never on a shared kiosk tablet.
+  // The demo (decision 0049) never uses or keeps a real visitor's details: it
+  // starts with made-up ones instead.
+  // A preview (decision 0057) shows the empty form a new visitor sees.
   const [remembered, setRemembered] = useState(() =>
-    config.site.kiosk ? null : rememberedPerson.get(),
+    config.site.kiosk || config.site.demo || preview ? null : rememberedPerson.get(),
   );
-  const [person, setPerson] = useState<Person>(() => ({ ...EMPTY_PERSON, ...remembered }));
+  const [person, setPerson] = useState<Person>(() =>
+    config.site.demo
+      ? { ...EMPTY_PERSON, firstName: 'Sam', lastName: 'Rivera', phone: '(555) 010-0123' }
+      : { ...EMPTY_PERSON, ...remembered },
+  );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
+  // Kinds the site would not take today (its daily upload limit, decision 0048).
+  const [capKinds, setCapKinds] = useState<DocumentKind[]>([]);
+  // False where the site blocks missing documents: the visitor sees staff.
+  const [capCanContinue, setCapCanContinue] = useState(true);
+  // The limit was met when the file was chosen (direct uploads), not at sign-in:
+  // going on without it continues the steps instead of signing in at once.
+  const [capAtIssue, setCapAtIssue] = useState(false);
+  // A site that needs the document first: its file, still on its way (decision 0058).
+  const [waitingFor, setWaitingFor] = useState<
+    { kind: DocumentKind; upload: DirectUpload }[] | null
+  >(null);
+  const waitAbort = useRef<AbortController | null>(null);
+  const onCapReached = useCallback(
+    (canContinue: boolean) => {
+      const kind =
+        step.name === 'document'
+          ? typeId && config.visitorTypes.find((v) => v.id === typeId)?.documents[step.index]
+          : undefined;
+      if (!kind) return;
+      setCapAtIssue(true);
+      setCapKinds((current) => (current.includes(kind) ? current : [...current, kind]));
+      setCapCanContinue(canContinue);
+    },
+    [step, typeId, config.visitorTypes],
+  );
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Agreements this phone already signed and need not show again (decision
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
-  const returningToken = config.site.kiosk ? null : rememberedReturning.get(entryToken);
+  const returningToken = config.site.kiosk || preview ? null : rememberedReturning.get(entryToken);
+  // A booking (decision 0047): pre-filled from its link, or a code the visitor types.
+  const [prefill, setPrefill] = useState<BookingPrefill | null>(null);
+  const [bookingCode, setBookingCode] = useState('');
+  useEffect(() => {
+    if (!bookingToken || !config.site.bookings) return;
+    api.bookingPrefill(entryToken, bookingToken).then(
+      (p) => {
+        setPrefill(p);
+        // A delivery or pickup is a driver's, where the site has that type.
+        const driver = config.visitorTypes.find((v) => v.key === 'driver');
+        const chosen = p.kind !== 'visit' && driver ? driver : undefined;
+        if (chosen) {
+          setTypeId(chosen.id);
+          setStep({ name: 'about' });
+          // The booking already says delivery or pickup, and may have the trailer.
+          const known: Record<string, string> = {};
+          const kind = chosen.questions.find(
+            (q) => q.type === 'choice' && q.options.some((o) => o.value === p.kind),
+          );
+          if (kind) known[kind.key] = p.kind;
+          const trailer = chosen.questions.find((q) => q.key === 'trailer');
+          if (trailer && p.trailer) known[trailer.key] = p.trailer;
+          setAnswers(known);
+        }
+        const name = p.driverName?.trim() ?? '';
+        const cut = name.lastIndexOf(' ');
+        setPerson((current) => ({
+          ...current,
+          ...(name
+            ? cut > 0
+              ? { firstName: name.slice(0, cut), lastName: name.slice(cut + 1) }
+              : { firstName: name }
+            : {}),
+          ...(p.driverPhone ? { phone: p.driverPhone } : {}),
+          company: p.company,
+        }));
+      },
+      () => {
+        // A link that no longer works, or not for today: check in as usual.
+      },
+    );
+  }, [bookingToken, config, entryToken]);
+
+  // A preview's banner makes each screen a little taller than the phone: start
+  // every step at the top, so the banner and the site's name are both in view.
+  useEffect(() => {
+    if (preview) window.scrollTo(0, 0);
+  }, [step, preview]);
 
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const coveredIds = new Set(covered.map((c) => c.revisionId));
@@ -267,26 +444,40 @@ function SignInFlow({
   /**
    * Asks the site which agreements this phone already signed, when it could
    * matter: the phone holds a token, an email is given, and some agreement
-   * can be reused. Never on a kiosk. Any failure covers nothing.
+   * can be reused. Never on a kiosk. A failure covers nothing, except "too many
+   * requests": that is no answer at all, so the phone waits as the site asks
+   * (else 1, 2, then 4 s) and asks again, up to three more times. Still too
+   * many: 'limited', and the visitor is asked to try again, never to re-sign.
    */
-  async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[]> {
+  async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[] | 'limited'> {
     const email = person.email.trim();
     if (!returningToken || !email || !vt.agreements.some((a) => a.reusable)) return [];
-    try {
-      const answer = await api.returning(entryToken, {
-        token: returningToken,
-        email,
-        visitorTypeId: vt.id,
-      });
-      return answer.covered;
-    } catch {
-      return [];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const answer = await api.returning(entryToken, {
+          token: returningToken,
+          email,
+          visitorTypeId: vt.id,
+        });
+        return answer.covered;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 429)) return [];
+        const backoff = RETURNING_BACKOFF_SECONDS[attempt];
+        if (backoff === undefined) return 'limited';
+        setStep({ name: 'checking' });
+        const seconds = Math.min(e.retryAfter ?? backoff, RETURNING_WAIT_MAX_SECONDS);
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      }
     }
   }
 
   /** After the details and any documents: the first agreement to sign, or straight to signing in. */
   const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
     const found = await lookUpCovered(vt);
+    if (found === 'limited') {
+      setStep({ name: 'checkFailed', type: vt, given });
+      return;
+    }
     setCovered(found);
     const ids = new Set(found.map((c) => c.revisionId));
     if (vt.agreements.some((a) => !ids.has(a.revisionId))) setStep({ name: 'agreement', index: 0 });
@@ -297,11 +488,38 @@ function SignInFlow({
     vt: EntryVisitorType,
     signed: Record<string, Signature>,
     given: Record<string, GivenDocument> = documents,
+    refused: DocumentKind[] = capAtIssue ? capKinds.filter((k) => !given[k]) : [],
   ) {
     setSubmitting(true);
     setNotice(null);
+    // Where the site stops entry without a current document, its file must be
+    // in the file store first: wait for it, at most 45 seconds, with progress
+    // and a Cancel (decision 0058). Elsewhere sign-in never waits for it.
+    if (config.site.expiredDocuments === 'block') {
+      const sending = vt.documents.flatMap((kind) => {
+        const d = given[kind];
+        const upload =
+          d && 'uploadId' in d ? uploadSlots.get(entrySlot(entryToken, kind)) : undefined;
+        return upload && upload.state.phase !== 'saved' ? [{ kind, upload }] : [];
+      });
+      if (sending.length) {
+        const abort = new AbortController();
+        waitAbort.current = abort;
+        setWaitingFor(sending);
+        const all = await Promise.all(
+          sending.map((s) => s.upload.saved(BLOCK_WAIT_MS, abort.signal)),
+        );
+        setWaitingFor(null);
+        waitAbort.current = null;
+        if (abort.signal.aborted || !all.every(Boolean)) {
+          setSubmitting(false);
+          setNotice(t(abort.signal.aborted ? 'upload.cancelled' : 'upload.storageUnavailable'));
+          return;
+        }
+      }
+    }
     try {
-      const result = await api.signIn(entryToken, {
+      const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
         language,
         person: {
@@ -328,12 +546,38 @@ function SignInFlow({
               ...(s.typedOnly ? {} : { drawing: s.drawing }),
             };
           }),
-        documents: vt.documents.flatMap((kind) => {
+      };
+      if (preview) {
+        // The site's checks, and nothing saved: no files, no phone to remember.
+        const shown = await preview.signIn(request);
+        if (shown.outcome === 'blocked') setStep({ name: 'blocked', message: shown.message });
+        else if (config.site.kiosk)
+          setStep({
+            name: 'done',
+            firstName: person.firstName.trim(),
+            hostName: person.hostId ? shown.pass.hostName : null,
+          });
+        else setStep({ name: 'previewPass', pass: shown.pass });
+        return;
+      }
+      const result = await api.signIn(entryToken, {
+        ...request,
+        documents: vt.documents.flatMap((kind): SignInRequest['documents'] & object => {
           const d = given[kind];
-          return d ? [d] : [];
+          if (!d) return [];
+          // A file in the file store is named by its upload; its expiry went with it.
+          return 'uploadId' in d ? [{ kind: d.kind, uploadId: d.uploadId }] : [d];
         }),
+        // Ones the site would not store today, which the visitor went on without.
+        ...(refused.length ? { uploadsRefused: refused } : {}),
         // Only the token: what it covers, the site works out itself.
         ...(returningToken ? { returningToken } : {}),
+        // The booking: the link's token, else a typed code; the site may also match the company.
+        ...(prefill && bookingToken
+          ? { booking: { token: bookingToken } }
+          : bookingCode.trim()
+            ? { booking: { code: bookingCode } }
+            : {}),
       });
       if (result.outcome === 'blocked') {
         setStep({ name: 'blocked', message: result.message });
@@ -349,36 +593,142 @@ function SignInFlow({
         });
         return;
       }
-      rememberedPerson.set(person);
-      for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
-      if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
+      if (config.site.demo) demoPass.set(result.passToken);
+      else {
+        rememberedPerson.set(person);
+        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+        if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
+      }
+      // From here a retry for a file still waiting comes from this visit's
+      // pass, and gets a new key each time (decision 0058).
+      for (const u of result.uploads) {
+        const passToken = result.passToken;
+        uploadSlots
+          .get(entrySlot(entryToken, u.kind))
+          ?.useReissue((uploadId) => api.passUploadRetry(entryToken, passToken, uploadId));
+      }
+      // The pass shows where each file sent to the file store stands.
+      uploadNotes.set(
+        result.passToken,
+        result.uploads.map((u) => ({ ...u, slot: entrySlot(entryToken, u.kind) })),
+      );
       // The pass says what was already signed, as the site recorded it.
       coveredNotes.set(result.passToken, coveredNotesFor(vt, result.covered, language));
+      bookedNote.set(result.passToken, result.booking);
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'agreement_changed') {
         // Show the current wording, ask again what is covered, and ask for
         // the signatures still needed.
-        const fresh = await api.entryConfig(entryToken);
+        const fresh = await (preview ? preview.load() : api.entryConfig(entryToken));
         onConfigChanged(fresh);
         const freshType = fresh.visitorTypes.find((v) => v.id === vt.id) ?? vt;
-        setCovered(await lookUpCovered(freshType));
         setSignatures({});
-        setStep({ name: 'agreement', index: 0 });
         setNotice(t('agreement.changed'));
+        const found = await lookUpCovered(freshType);
+        if (found === 'limited') setStep({ name: 'checkFailed', type: freshType, given });
+        else {
+          setCovered(found);
+          setStep({ name: 'agreement', index: 0 });
+        }
+      } else if (e instanceof ApiError && e.code === 'storage_unavailable') {
+        // The file store did not confirm the document in time (decision 0058).
+        setNotice(t('upload.storageUnavailable'));
+      } else if (e instanceof ApiError && e.code === 'too_many_uploads') {
+        // The site is at its daily limit: back to the first new file, to go on without it.
+        const kinds = vt.documents.filter((k) => {
+          const d = given[k];
+          return d !== null && d !== undefined && 'data' in d;
+        });
+        const first = vt.documents.findIndex((k) => kinds.includes(k));
+        if (first >= 0) {
+          setCapKinds(kinds);
+          setCapCanContinue(e.canContinue !== false);
+          setStep({ name: 'document', index: first });
+        } else setNotice(t('signIn.tooManyUploads'));
       } else {
         setNotice(
           t(
-            e instanceof ApiError && e.code === 'rate_limited'
-              ? 'signIn.rateLimited'
-              : 'signIn.failed',
+            e instanceof ApiError && e.code === 'demo_busy'
+              ? 'demo.busy'
+              : e instanceof ApiError && e.code === 'rate_limited'
+                ? 'signIn.rateLimited'
+                : e instanceof ApiError && e.code === 'too_many_uploads'
+                  ? 'signIn.tooManyUploads'
+                  : 'signIn.failed',
           ),
         );
       }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (waitingFor) {
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('upload.waitTitle')}
+        footer={
+          <Button
+            variant="secondary"
+            testId="upload-cancel"
+            onClick={() => {
+              waitAbort.current?.abort();
+            }}
+          >
+            {t('upload.cancel')}
+          </Button>
+        }
+      >
+        <p>{t('upload.waitBody')}</p>
+        {waitingFor.map((w) => (
+          <WaitingUpload key={w.kind} upload={w.upload} />
+        ))}
+      </Screen>
+    );
+  }
+
+  if (step.name === 'previewPass') return preview ? preview.pass(step.pass, onReset) : null;
+
+  if (step.name === 'checking') {
+    return (
+      <Screen eyebrow={eyebrow} logo={logo} title={t('returning.checking')}>
+        <p role="status" className="sr-only">
+          {t('returning.checking')}
+        </p>
+      </Screen>
+    );
+  }
+
+  if (step.name === 'checkFailed') {
+    const { type: failedType, given } = step;
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('returning.failedTitle')}
+        footer={
+          <>
+            <Button onClick={() => void toAgreements(failedType, given)}>
+              {t('common.retry')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStep({ name: 'about' });
+              }}
+            >
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="warning">{t('returning.failed')}</Notice>
+      </Screen>
+    );
   }
 
   if (step.name === 'done') {
@@ -394,14 +744,20 @@ function SignInFlow({
         footer={
           // A mistaken tap is easy on a phone: back to the details, answers kept.
           // The site's rule still applies when they continue.
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setStep({ name: 'about' });
-            }}
-          >
-            {t('blocked.back')}
-          </Button>
+          <>
+            {config.site.demo && (
+              // On the demo a visitor should see both outcomes: start again.
+              <Button onClick={onReset}>{t('demo.tryAgain')}</Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStep({ name: 'about' });
+              }}
+            >
+              {t('blocked.back')}
+            </Button>
+          </>
         }
       >
         <Notice tone="warning">
@@ -451,6 +807,9 @@ function SignInFlow({
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
         hosts={config.site.hosts}
+        booking={prefill}
+        bookingCode={config.site.bookings && !prefill ? bookingCode : null}
+        onBookingCode={setBookingCode}
         onForget={() => {
           rememberedPerson.clear();
           rememberedDocument.clearAll();
@@ -486,15 +845,31 @@ function SignInFlow({
         progress={progress(typeSteps + 2 + step.index)}
         kind={kind}
         entryToken={entryToken}
-        remember={!config.site.kiosk}
+        remember={!config.site.kiosk && !preview}
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
+        capReached={capKinds.includes(kind)}
+        canContinue={capCanContinue}
+        uploads={config.site.uploads}
+        notice={notice}
+        onCapReached={onCapReached}
+        noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
         }}
         onNext={(given) => {
           const next = { ...documents, [kind]: given };
           setDocuments(next);
+          if (capKinds.includes(kind) && !capAtIssue) {
+            // Going on without a file the site would not take: the next such
+            // file, else straight back to signing in, signatures kept.
+            const after = type.documents.findIndex(
+              (k, i) => i > step.index && capKinds.includes(k),
+            );
+            if (after >= 0) setStep({ name: 'document', index: after });
+            else void submit(type, signatures, next, capKinds);
+            return;
+          }
           if (step.index + 1 < type.documents.length)
             setStep({ name: 'document', index: step.index + 1 });
           else void toAgreements(type, next);
@@ -639,7 +1014,15 @@ function AboutStep({
   submitting,
   notice,
   hosts,
+  booking,
+  bookingCode,
+  onBookingCode,
 }: {
+  /** The booking this check-in is for, from its link (decision 0047). */
+  booking: BookingPrefill | null;
+  /** The optional "Booking code" field's value; null when the site takes no bookings. */
+  bookingCode: string | null;
+  onBookingCode: (code: string) => void;
   eyebrow: string;
   logo: SiteLogo;
   welcome: string | undefined;
@@ -659,10 +1042,18 @@ function AboutStep({
 }) {
   const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
-  // Optional details fold away, unless something is already in them.
-  const [moreOpen, setMoreOpen] = useState(
-    () => !!(person.company.trim() || person.email.trim() || person.phone.trim()),
-  );
+  // Each failed Continue moves focus to the first field to fix.
+  const [attempts, setAttempts] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const contactErrorId = useId();
+  useEffect(() => {
+    if (attempts === 0) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // A question's group is marked as a whole: its first option takes focus.
+    const target =
+      first instanceof HTMLFieldSetElement ? first.querySelector<HTMLElement>('input') : first;
+    target?.focus();
+  }, [attempts]);
   const setPerson = (field: keyof Person) => (value: string) => {
     onPersonChange({ ...person, [field]: value });
   };
@@ -670,13 +1061,16 @@ function AboutStep({
     onAnswersChange({ ...answers, [key]: value });
   };
   const asked = shownQuestions(type.questions, answers);
+  // At least one way to reach them, and each one typed must look right
+  // (decision 0044): the same rules the API applies.
+  const email = person.email.trim();
+  const phone = person.phone.trim();
   const errors = {
     firstName: person.firstName.trim() ? undefined : t('common.required'),
     lastName: person.lastName.trim() ? undefined : t('common.required'),
-    email:
-      !person.email.trim() || looksLikeEmail(person.email.trim())
-        ? undefined
-        : t('details.emailInvalid'),
+    contact: email || phone ? undefined : t('details.contactRequired'),
+    email: !email || looksLikeEmail(email) ? undefined : t('details.emailInvalid'),
+    phone: !phone || looksLikePhone(phone) ? undefined : t('details.phoneInvalid'),
   };
   const unanswered = (key: string, required: boolean) => required && !answers[key]?.trim();
   const shown = (e: string | undefined) => (showErrors ? e : undefined);
@@ -686,12 +1080,13 @@ function AboutStep({
     if (
       errors.firstName ||
       errors.lastName ||
+      errors.contact ||
       errors.email ||
+      errors.phone ||
       asked.some((q) => unanswered(q.key, q.required))
     ) {
       setShowErrors(true);
-      // A mistake in a folded field must be seen.
-      if (errors.email) setMoreOpen(true);
+      setAttempts((n) => n + 1);
       return;
     }
     onNext();
@@ -718,19 +1113,32 @@ function AboutStep({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
+      {booking && (
+        <p className="self-start rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium">
+          {t('entry.booking', {
+            code: booking.code,
+            time: new Intl.DateTimeFormat(language, {
+              timeStyle: 'short',
+              timeZone: booking.timezone,
+            }).format(new Date(booking.startsAt)),
+            kind: t(`entry.bookingKind.${booking.kind}`),
+          })}
+        </p>
+      )}
       {rememberedName && (
         // Plain to see on a shared phone: the next person starts over in one tap.
         <Button variant="secondary" onClick={onForget}>
           {t('details.notYou', { name: rememberedName })}
         </Button>
       )}
-      <form id="about" onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form id="about" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
           label={t('details.firstName')}
           value={person.firstName}
           onChange={setPerson('firstName')}
           autoComplete="given-name"
           maxLength={80}
+          enterKeyHint="next"
           error={shown(errors.firstName)}
         />
         <TextField
@@ -739,8 +1147,48 @@ function AboutStep({
           onChange={setPerson('lastName')}
           autoComplete="family-name"
           maxLength={80}
+          enterKeyHint="next"
           error={shown(errors.lastName)}
         />
+        {/* One way to reach them is required, either one (decision 0044). */}
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-1 text-base font-medium">{t('details.contactLegend')}</legend>
+          <p className="text-sm text-ink-muted">{t('details.contactHint')}</p>
+          {shown(errors.contact) && (
+            <p id={contactErrorId} role="alert" className="text-sm font-medium text-danger">
+              {errors.contact}
+            </p>
+          )}
+          <TextField
+            label={t('details.phone')}
+            type="tel"
+            value={person.phone}
+            onChange={setPerson('phone')}
+            autoComplete="tel"
+            inputMode="tel"
+            maxLength={40}
+            enterKeyHint="next"
+            error={shown(errors.phone)}
+            invalid={!!shown(errors.contact)}
+            describedBy={shown(errors.contact) ? contactErrorId : undefined}
+          />
+          <TextField
+            label={t('details.email')}
+            type="email"
+            value={person.email}
+            onChange={setPerson('email')}
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={254}
+            enterKeyHint="next"
+            hint={t('details.emailHint')}
+            error={shown(errors.email)}
+            invalid={!!shown(errors.contact)}
+            describedBy={shown(errors.contact) ? contactErrorId : undefined}
+          />
+        </fieldset>
         {asked.length > 0 && <h2 className="pt-2 text-lg font-semibold">{t('questions.title')}</h2>}
         {asked.map((q) => {
           const label = localize(q.label, language);
@@ -756,6 +1204,7 @@ function AboutStep({
                   onChange={setAnswer(q.key)}
                   maxLength={q.maxLength}
                   optional={!q.required}
+                  enterKeyHint="next"
                   error={error}
                 />
               );
@@ -790,7 +1239,7 @@ function AboutStep({
               );
           }
         })}
-        {/* Required first: name, then the site's questions. Optional details last. */}
+        {/* Required first: name, a way to reach them, the site's questions. Optional last. */}
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
@@ -819,53 +1268,30 @@ function AboutStep({
             value={person.hostName}
             onChange={setPerson('hostName')}
             maxLength={120}
+            enterKeyHint="next"
             optional
           />
         )}
-        <details
-          open={moreOpen}
-          onToggle={(e) => {
-            setMoreOpen(e.currentTarget.open);
-          }}
-          className="group"
-        >
-          <summary className="flex min-h-(--spacing-touch) cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2 font-medium text-accent">
-            <span aria-hidden className="transition-transform group-open:rotate-90">
-              ›
-            </span>
-            {t('details.more')}
-          </summary>
-          <div className="flex flex-col gap-4 pt-2">
-            <TextField
-              label={t('details.company')}
-              value={person.company}
-              onChange={setPerson('company')}
-              autoComplete="organization"
-              maxLength={160}
-              optional
-            />
-            <TextField
-              label={t('details.email')}
-              type="email"
-              value={person.email}
-              onChange={setPerson('email')}
-              autoComplete="email"
-              maxLength={254}
-              optional
-              hint={t('details.emailHint')}
-              error={shown(errors.email)}
-            />
-            <TextField
-              label={t('details.phone')}
-              type="tel"
-              value={person.phone}
-              onChange={setPerson('phone')}
-              autoComplete="tel"
-              maxLength={40}
-              optional
-            />
-          </div>
-        </details>
+        <TextField
+          label={t('details.company')}
+          value={person.company}
+          onChange={setPerson('company')}
+          autoComplete="organization"
+          maxLength={160}
+          optional
+        />
+        {bookingCode !== null && (
+          <TextField
+            label={t('entry.bookingCode')}
+            optional
+            value={bookingCode}
+            onChange={onBookingCode}
+            autoCapitalize="characters"
+            inputMode="text"
+            spellCheck={false}
+            maxLength={20}
+          />
+        )}
       </form>
     </Screen>
   );
@@ -1072,5 +1498,28 @@ export function AlreadySignedNotes({ notes }: { notes: CoveredNote[] }) {
         </details>
       ))}
     </div>
+  );
+}
+
+/** One file a block site waits on, with its progress (decision 0058). */
+function WaitingUpload({ upload }: { upload: DirectUpload }) {
+  const { t } = useI18n();
+  const state = useUploadState(upload);
+  if (!state) return null;
+  return (
+    <UploadStatus
+      state={state}
+      labels={{
+        preparing: t('upload.preparing'),
+        uploading: (percent) => t('upload.uploading', { percent }),
+        saved: t('upload.saved'),
+        failed: t('upload.failed'),
+        retry: t('upload.retry'),
+      }}
+      failedMessage={t('upload.failedNetwork')}
+      onRetry={() => {
+        upload.retry();
+      }}
+    />
   );
 }

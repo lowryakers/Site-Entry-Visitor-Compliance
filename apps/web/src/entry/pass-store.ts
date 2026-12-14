@@ -104,6 +104,48 @@ export interface CoveredNote {
   signedOn: string;
 }
 const coveredKey = (passToken: string) => `covered:${passToken}`;
+const bookedKey = (passToken: string) => `booked:${passToken}`;
+const demoKey = (passToken: string) => `demo:${passToken}`;
+
+/** A pass from the live demo (decision 0049): its page ends with the trial. */
+export const demoPass = {
+  get: (passToken: string): boolean => {
+    try {
+      return sessionStorage.getItem(demoKey(passToken)) === '1';
+    } catch {
+      return false;
+    }
+  },
+  set: (passToken: string) => {
+    try {
+      sessionStorage.setItem(demoKey(passToken), '1');
+    } catch {
+      // Storage off: the pass simply has no ending.
+    }
+  },
+};
+
+/** The booking a visit was attached to (decision 0047), shown on its pass. */
+export interface BookedNote {
+  /** Only when the visitor gave the booking's link or code. */
+  code: string | null;
+  startsAt: string;
+  /** The site's time zone. */
+  timezone: string;
+}
+export const bookedNote = {
+  get: (passToken: string): BookedNote | null => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(bookedKey(passToken)) ?? 'null') as unknown;
+      return v && typeof v === 'object' ? (v as BookedNote) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (passToken: string, booking: BookedNote | null) => {
+    if (booking) sessionStorage.setItem(bookedKey(passToken), JSON.stringify(booking));
+  },
+};
 export const coveredNotes = {
   get: (passToken: string): CoveredNote[] => {
     try {

@@ -26,9 +26,22 @@ export async function expectStep(page: Page, language: Language, n: number, tota
   ).toBeVisible();
 }
 
-/** Unfolds the optional details (company, email, phone) on the details screen. */
-export async function openMoreDetails(page: Page, language: Language = 'en') {
-  await page.locator('summary', { hasText: CATALOG[language]['details.more'] }).click();
+/** A phone number the browser suites give when the test is not about contact details. */
+export const E2E_PHONE = '435 851 0275';
+
+/**
+ * Fills the "How can we reach you?" group (decision 0044): the given email
+ * and/or phone, or the test phone when neither is given.
+ */
+export async function fillContact(
+  page: Page,
+  language: Language = 'en',
+  contact: { email?: string; phone?: string } = {},
+) {
+  const m = CATALOG[language];
+  const phone = contact.phone ?? (contact.email === undefined ? E2E_PHONE : undefined);
+  if (phone !== undefined) await page.getByLabel(m['details.phone']).fill(phone);
+  if (contact.email !== undefined) await page.getByLabel(m['details.email']).fill(contact.email);
 }
 
 /**
@@ -202,6 +215,7 @@ export async function driverArrives(page: Page, qrPath: string, first: string) {
   await type.click();
   await page.getByLabel(m['details.firstName']).fill(first);
   await page.getByLabel(m['details.lastName']).fill('Muster');
+  await fillContact(page, 'en');
   await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   for (let i = 0; i < driver.agreements.length; i++) {

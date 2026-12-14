@@ -1,0 +1,194 @@
+// Every indexable page of the public website, in one list (decision 0054).
+// The sitemap, /llms.txt's page list, the footer's links and the front page's
+// "Guides and free tools" row are all built from it, and the site tests check
+// every row against the server: a page added here is crawled, linted and
+// listed everywhere without anyone remembering to.
+//
+// Adding a public page: register its route, then add one row here. That is all
+// the wiring there is (vite.config.ts reads this list too).
+import { LEGAL_DOCUMENTS, type LegalDocument } from '@app/shared/legal';
+import { COMPETITORS } from './competitors.ts';
+
+/** The cost guide's address in each language (decision 0063). */
+export const COST_GUIDE_PATHS = {
+  en: '/visitor-management-software-cost',
+  es: '/es/visitor-management-software-cost',
+} as const satisfies Record<'en' | 'es', string>;
+
+/** Where a page sits on the site: the footer groups it under these. */
+export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
+
+export interface PublicPage {
+  /** The page's path on the website: "/", "/quickstart". Its canonical address
+   * is https://entrisa.com{path}. */
+  path: string;
+  /** Its short name, as a link: the footer, the breadcrumb, /llms.txt. Not the
+   * <title> (each page sets that), and plain text, not HTML. */
+  title: string;
+  group: PageGroup;
+  /** Linked from the footer of every page (under its group's heading). */
+  footer: boolean;
+  /** YYYY-MM-DD, when the page last changed, for the sitemap. Without one the
+   * sitemap says the deploy's date. */
+  lastmod?: string;
+  /** One line for /llms.txt: what the page covers. */
+  summary?: string;
+}
+
+/** The legal documents' names, as links and in their pages' titles. */
+export const LEGAL_TITLES: Record<LegalDocument, string> = {
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  dpa: 'Data Processing Addendum',
+};
+
+export const PUBLIC_PAGES: readonly PublicPage[] = [
+  {
+    path: '/',
+    title: 'Home',
+    group: 'product',
+    footer: false,
+    summary: 'what it does, pricing and questions',
+  },
+  ...LEGAL_DOCUMENTS.map((doc): PublicPage => ({
+    path: `/${doc}`,
+    title: LEGAL_TITLES[doc],
+    group: 'legal',
+    // The legal links are the footer's reviewed part (stripe-reviewed.html),
+    // written out there, not built from here.
+    footer: false,
+  })),
+  {
+    path: '/support',
+    title: 'Support',
+    group: 'help',
+    footer: true,
+    summary: 'how to get help, in English and Spanish',
+  },
+  {
+    path: '/quickstart',
+    title: 'Quickstart',
+    group: 'product',
+    footer: true,
+    summary: 'from sign-up to the first visitor',
+  },
+  {
+    path: '/security',
+    title: 'Security & privacy',
+    group: 'product',
+    footer: true,
+    summary: 'what is kept, who can see it, how it is protected',
+  },
+  // The solution pages (decision 0051): one per problem a buyer searches for.
+  {
+    path: '/food-plant-visitor-sign-in',
+    title: 'Food plant visitor sign-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'illness screening that stops entry, signed food safety rules, audit records',
+  },
+  {
+    path: '/visitor-management-for-manufacturing',
+    title: 'Visitor management for manufacturing',
+    group: 'solutions',
+    footer: true,
+    summary: 'safety rules signed on the phone, who is on site, roll call',
+  },
+  {
+    path: '/contractor-sign-in',
+    title: 'Contractor sign-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'contractor rules and certificates of insurance before work starts',
+  },
+  {
+    path: '/warehouse-driver-check-in',
+    title: 'Warehouse driver check-in',
+    group: 'solutions',
+    footer: true,
+    summary: 'truck drivers and visitors checked in at the dock on their own phone',
+  },
+  {
+    path: '/digital-visitor-log',
+    title: 'Digital visitor log',
+    group: 'solutions',
+    footer: true,
+    summary: 'replacing the paper visitor book',
+  },
+  // The free tools (decision 0053): no account, nothing stored.
+  {
+    path: '/visitor-sign-in-sheet',
+    title: 'Visitor sign-in sheets',
+    group: 'tools',
+    footer: true,
+    summary: 'free printable visitor, food plant and contractor sign-in sheets (PDF)',
+  },
+  {
+    path: '/visitor-policy-template',
+    title: 'Entry procedure template',
+    group: 'tools',
+    footer: true,
+    summary: 'a free visitor and contractor entry procedure template (Word and PDF)',
+  },
+  {
+    path: '/visitor-health-questionnaire',
+    title: 'Visitor health questionnaire',
+    group: 'tools',
+    footer: true,
+    summary: 'a free printable health questionnaire for food plant visitors (PDF)',
+  },
+  {
+    path: '/qr-sign-in-poster',
+    title: 'QR sign-in poster maker',
+    group: 'tools',
+    footer: true,
+    summary: 'make a printable "Sign in here" QR poster for any https link',
+  },
+  // The comparison pages (decision 0052), one per competitor in competitors.ts.
+  ...COMPETITORS.map((c): PublicPage => ({
+    path: `/${c.slug}`,
+    title: `${c.name} alternative`,
+    group: 'compare',
+    footer: true,
+    summary: `Entrisa beside ${c.product}: dated, sourced prices for one site`,
+  })),
+  // The cost guide (decision 0063), in English and Spanish. The footer links
+  // the English one; the two link each other.
+  {
+    path: COST_GUIDE_PATHS.en,
+    title: 'Visitor management software cost',
+    group: 'compare',
+    footer: true,
+    summary: 'what visitor sign-in software costs for one site for a year: dated, sourced prices',
+  },
+  {
+    path: COST_GUIDE_PATHS.es,
+    title: 'Costo del software de gestión de visitantes',
+    group: 'compare',
+    footer: false,
+    summary: 'the cost guide in Spanish',
+  },
+];
+
+/** Pages that exist only while a server switch is on: in the sitemap only
+ * then, and the ordinary 404 otherwise. */
+export const SCHEDULING_PAGES: readonly PublicPage[] = [
+  {
+    path: '/dock-scheduling',
+    title: 'Dock appointment booking',
+    group: 'solutions',
+    footer: true,
+    summary: 'one booking link for carriers, with a check-in code (decision 0047)',
+  },
+];
+
+/** The registry with the server's switches applied. */
+export const publicPagesFor = (flags: { scheduling: boolean }): readonly PublicPage[] =>
+  flags.scheduling ? [...PUBLIC_PAGES, ...SCHEDULING_PAGES] : PUBLIC_PAGES;
+
+/** Every page a search engine should know, in the registry's order. */
+export const SITEMAP_PATHS: readonly string[] = PUBLIC_PAGES.map((page) => page.path);
+
+/** The registry's row for a path, if it has one. */
+export const publicPage = (path: string): PublicPage | undefined =>
+  [...PUBLIC_PAGES, ...SCHEDULING_PAGES].find((page) => page.path === path);

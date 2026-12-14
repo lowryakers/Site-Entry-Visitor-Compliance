@@ -3,6 +3,7 @@ import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import Stripe from 'stripe';
 import type { ErrorResponse } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
+import { PriceUnavailableError } from '../billing/prices.ts';
 import { HttpError } from './http-error.ts';
 
 /**
@@ -34,8 +35,18 @@ export function registerErrorHandling(app: FastifyInstance): void {
       return reply.code(400).send(body);
     }
     if (error instanceof HttpError) {
-      const body: ErrorResponse = { error: { code: error.code, message: error.message } };
+      const body: ErrorResponse = {
+        error: { code: error.code, message: error.message, ...error.extra },
+      };
       return reply.code(error.statusCode).send(body);
+    }
+    // No usable price for a new checkout (decision 0067): the resolver has
+    // already logged why, at most once a minute, so nothing more is logged here.
+    if (error instanceof PriceUnavailableError) {
+      const body: ErrorResponse = {
+        error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE[languageOf(request)] },
+      };
+      return reply.code(502).send(body);
     }
     // Before any status-based branch: a Stripe error carries Stripe's own
     // status, which must not reach the browser, and nor must its text.
@@ -62,6 +73,17 @@ export function registerErrorHandling(app: FastifyInstance): void {
         error: { code: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' },
       };
       return reply.code(429).send(body);
+    }
+    // A byte range past the end of a file: the static file server's own
+    // answer, and the caller's mistake. 416 with the file's length, as HTTP
+    // says, never a server error.
+    if (error.statusCode === 416) {
+      const range = (error as { headers?: Record<string, string> }).headers?.['Content-Range'];
+      if (range) void reply.header('content-range', range);
+      const body: ErrorResponse = {
+        error: { code: 'invalid_request', message: 'Range not satisfiable' },
+      };
+      return reply.code(416).send(body);
     }
     if (error.statusCode === 401) {
       const body: ErrorResponse = { error: { code: 'unauthorized', message: 'Sign in required' } };

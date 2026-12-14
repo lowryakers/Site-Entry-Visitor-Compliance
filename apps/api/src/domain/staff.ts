@@ -20,8 +20,11 @@ const summaries = (tx: TenantTx) =>
     .innerJoin('people as p', 'p.id', 'v.person_id')
     .innerJoin('visitor_types as t', 't.id', 'v.visitor_type_id')
     .innerJoin('locations as l', 'l.id', 'v.location_id')
+    // The booking it came from, if any (decision 0047): one booking per visit.
+    .leftJoin('bookings as b', 'b.visit_id', 'v.id')
     .select([
       'v.id',
+      'b.starts_at as booking_starts_at',
       'p.first_name',
       'p.last_name',
       'p.company',
@@ -33,6 +36,7 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_method',
       'v.signed_out_by',
       'v.documents_required',
+      'v.uploads_refused',
     ]);
 
 type SummaryRow = Awaited<ReturnType<ReturnType<typeof summaries>['executeTakeFirstOrThrow']>>;
@@ -49,13 +53,18 @@ const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSu
   signedOutMethod: r.signed_out_method as SignedOutMethod | null,
   signedOutBy: r.signed_out_by,
   documents,
+  bookingStartsAt: r.booking_starts_at ? new Date(r.booking_starts_at).toISOString() : null,
 });
 
 /** Summaries with each visit's documents, read in one query for the whole list. */
 async function toSummaries(tx: TenantTx, rows: SummaryRow[]): Promise<VisitSummary[]> {
   const documents = await visitDocuments(
     tx,
-    rows.map((r) => ({ id: r.id, documentsRequired: r.documents_required })),
+    rows.map((r) => ({
+      id: r.id,
+      documentsRequired: r.documents_required,
+      uploadsRefused: r.uploads_refused,
+    })),
   );
   return rows.map((r) => toSummary(r, documents.get(r.id) ?? []));
 }

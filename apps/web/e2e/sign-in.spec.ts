@@ -8,8 +8,8 @@ import {
   answerAll,
   drawSignature,
   expectStep,
+  fillContact,
   giveDocuments,
-  openMoreDetails,
   screenIsSound,
   scrollHintIsHonest,
   targetsFitTheDevice,
@@ -48,11 +48,13 @@ for (const pack of PACKS) {
 
         await expect(page.getByRole('heading', { name: m['details.title'] })).toBeVisible();
         if (total > 1) await expectStep(page, language, typeSteps + 1, total);
-        // Optional details are folded away; the host picker stays in view.
-        await expect(page.getByLabel(m['details.company'])).toBeHidden();
+        // Nothing is folded away: the contact group, host and company are all in view.
+        await expect(page.getByText(m['details.contactLegend'])).toBeVisible();
         await expect(page.getByLabel(m['details.host'])).toBeVisible();
+        await expect(page.getByLabel(m['details.company'])).toBeVisible();
         await page.getByLabel(m['details.firstName']).fill(name.first);
         await page.getByLabel(m['details.lastName']).fill(name.last);
+        await fillContact(page, language);
         // The site's questions are on the same screen as the visitor's details.
         if (type.questions.length) {
           await expect(page.getByRole('heading', { name: m['questions.title'] })).toBeVisible();
@@ -114,6 +116,7 @@ test('a failed screening question stops entry with the site’s message', async 
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Sam');
   await page.getByLabel(m['details.lastName']).fill('Lee');
+  await fillContact(page, 'en');
   for (const q of type.questions) {
     if (q.key === screening.key) {
       const wrong = screening.allowedAnswer === 'no' ? m['questions.yes'] : m['questions.no'];
@@ -162,6 +165,7 @@ test('scanning the QR code again leads back to the pass, to sign out', async ({ 
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Lee');
   await page.getByLabel(m['details.lastName']).fill('Chan');
+  await fillContact(page, 'en');
   await answerAll(page, type.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, type.documents, 'en');
@@ -203,6 +207,7 @@ test('a question appears only when an earlier answer calls for it', async ({ pag
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Kai');
   await page.getByLabel(m['details.lastName']).fill('Moana');
+  await fillContact(page, 'en');
 
   const triggerGroup = page.getByRole('group', { name: trigger.label.en });
   const conditionalLabel = page.getByText(conditional.label.en);
@@ -240,7 +245,7 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill('Diaz');
-  await openMoreDetails(page);
+  await fillContact(page, 'en', { phone: '+1 (435) 851-0275', email: 'rosa@example.com' });
   await page.getByLabel(m['details.company']).fill('Diaz Electric');
   await page.getByRole('button', { name: m['common.back'] }).click();
   await signIn();
@@ -251,6 +256,8 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await page.getByRole('button', { name: type.name.en }).click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Rosa');
   await expect(page.getByLabel(m['details.company'])).toHaveValue('Diaz Electric');
+  await expect(page.getByLabel(m['details.phone'])).toHaveValue('+1 (435) 851-0275');
+  await expect(page.getByLabel(m['details.email'])).toHaveValue('rosa@example.com');
   await screenIsSound(page);
 
   // Someone else on the same phone starts fresh.
@@ -258,27 +265,8 @@ test('a returning visitor’s details are remembered on their own phone, and can
     .getByRole('button', { name: m['details.notYou'].replace('{name}', 'Rosa Diaz') })
     .click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('');
-});
-
-test('a mistake in the folded optional details opens them, so it can be seen', async ({ page }) => {
-  const pack = PACKS[0];
-  const type = pack?.visitorTypes[0];
-  if (!pack || !type) throw new Error('no visitor type');
-  const m = CATALOG.en;
-  await useLanguage(page, 'en');
-  await page.goto(entryUrl(pack.id));
-  if (pack.visitorTypes.length > 1) await page.getByRole('button', { name: type.name.en }).click();
-  await page.getByLabel(m['details.firstName']).fill('Rosa');
-  await page.getByLabel(m['details.lastName']).fill('Diaz');
-  await answerAll(page, type.questions, 'en');
-  await openMoreDetails(page);
-  await page.getByLabel(m['details.email']).fill('not-an-email');
-  await openMoreDetails(page); // fold it again
-  await expect(page.getByLabel(m['details.email'])).toBeHidden();
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  await expect(page.getByText(m['details.emailInvalid'])).toBeVisible();
-  await expect(page.getByLabel(m['details.email'])).toBeVisible();
-  await screenIsSound(page);
+  await expect(page.getByLabel(m['details.phone'])).toHaveValue('');
+  await expect(page.getByLabel(m['details.email'])).toHaveValue('');
 });
 
 test('long agreement wording says there is more to read, and signing does not wait for it', async ({
@@ -293,6 +281,7 @@ test('long agreement wording says there is more to read, and signing does not wa
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Long');
   await page.getByLabel(m['details.lastName']).fill('Read');
+  await fillContact(page, 'en');
   await answerAll(page, type.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, type.documents, 'en');

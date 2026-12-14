@@ -90,9 +90,8 @@ test('only an owner is offered the trial; staff do not see billing at all', asyn
   const admin = await coworker(browser, baseURL, adminEmail);
   await expect(tab(admin.page, 'nav.billing')).toBeVisible();
   await expect(admin.page.getByText(m['qr.askOwner'])).toBeVisible(); // the checklist
-  await expect(
-    admin.page.getByRole('link', { name: m['start.trialAction'], exact: true }),
-  ).toHaveCount(0);
+  // In any role: the checklist's trial action is a button (decision 0056).
+  await expect(admin.page.getByText(m['start.trialAction'], { exact: true })).toHaveCount(0);
   await admin.page.goto('/app/qr');
   await expect(askOwner(admin.page)).toBeVisible();
   await expect(trialLink(admin.page)).toHaveCount(0);

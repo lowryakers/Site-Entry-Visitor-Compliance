@@ -3,8 +3,13 @@
 // claims of compliance or certification (decision 0043).
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { deliveryLlmsLine } from './delivery.ts';
+import { publicPagesFor } from './registry.ts';
 
-export function llmsTxt(): string {
+// With scheduling on (SCHEDULING_ENABLED), one more line says what it does, and
+// the page list is the registry with its switched pages, as the sitemap is.
+export function llmsTxt(options: { scheduling?: boolean } = {}): string {
+  const scheduling = options.scheduling === true;
   const site = COMPANY.website.replace(/\/+$/, '');
   return `# ${COMPANY.product}
 
@@ -13,16 +18,12 @@ export function llmsTxt(): string {
 - Who it is for: owners and managers of small plants, warehouses, 3PLs and job sites.
 - Price: $${String(PRICES.monthly)} per location per month, or $${String(PRICES.yearly)} per location per year. ${String(TRIAL_DAYS)}-day free trial; a card is required to start it.
 - Languages: English and Spanish, for visitors and staff.
-- Made by ${COMPANY.legalName}. Contact: ${COMPANY.email}.
+${scheduling ? `${deliveryLlmsLine()}\n` : ''}- Made by ${COMPANY.legalName}. Contact: ${COMPANY.email}.
 
 ## Pages
 
-- [Home](${site}/): what it does, pricing and questions
-- [Quickstart](${site}/quickstart): from sign-up to the first visitor
-- [Security & privacy](${site}/security): what is kept, who can see it, how it is protected
-- [Support](${site}/support): how to get help, in English and Spanish
-- [Terms of Service](${site}/terms)
-- [Privacy Policy](${site}/privacy)
-- [Data Processing Addendum](${site}/dpa)
+${publicPagesFor({ scheduling })
+  .map((page) => `- [${page.title}](${site}${page.path})${page.summary ? `: ${page.summary}` : ''}`)
+  .join('\n')}
 `;
 }

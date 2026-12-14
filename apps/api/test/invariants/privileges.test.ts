@@ -8,6 +8,7 @@ import type { Database } from '../../src/db/database.ts';
 import { ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { TEST_DB } from '../support/env.ts';
 import { GROWTH_APPEND_ONLY, GROWTH_TABLES } from '../support/growth.ts';
+import { STORAGE_PRIVILEGES, STORAGE_TABLES } from '../support/storage-tables.ts';
 
 let db: Database;
 let owner: pg.Client;
@@ -75,6 +76,32 @@ it('has only row-level privileges on lead data, and only add and read on its rec
     ).map((privilege) => ({ table, privilege })),
   );
   expect(rows).toEqual(expected);
+});
+
+it('has only the reviewed privileges on the bucket bookkeeping (decision 0058)', async () => {
+  const { rows } = await owner.query<{ table: string; privilege: string }>(
+    `SELECT n.nspname || '.' || c.relname AS table, p.privilege
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'storage'
+     CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+       AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND has_table_privilege($1, c.oid, p.privilege)
+     ORDER BY 1, 2`,
+    [TEST_DB.runtimeUser],
+  );
+  expect(rows).toEqual(
+    STORAGE_TABLES.flatMap((table) =>
+      STORAGE_PRIVILEGES[table].map((privilege) => ({ table, privilege })),
+    ),
+  );
+  // The purge functions' role may only add to the deletion list.
+  const resolver = await owner.query<{ table: string; privilege: string }>(
+    `SELECT n.nspname || '.' || c.relname AS table, p.privilege
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'storage'
+     CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p(privilege)
+     WHERE c.relkind IN ('r', 'p') AND has_table_privilege('app_resolver', c.oid, p.privilege)
+     ORDER BY 1, 2`,
+  );
+  expect(resolver.rows).toEqual([{ table: 'storage.deletions', privilege: 'INSERT' }]);
 });
 
 it('cannot create objects', async () => {

@@ -1,5 +1,8 @@
 # 0010 Price, trial, and failed screening answers
 
+**Price superseded by 0067** ($49 a month or $490 a year; earlier
+subscribers keep theirs). The rest of this record stands.
+
 **Decided:**
 
 - **Price:** $39 per location per month, or $390 per location per year (two

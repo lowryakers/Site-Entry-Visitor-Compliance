@@ -8,15 +8,23 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
+import {
+  BACK_FROM_CHECKOUT,
+  backFromCheckoutStartedOnStart,
+  forgetCheckoutFrom,
+} from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
+import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
 import { RollCallPage } from './RollCallPage.tsx';
+import { SchedulePage } from './SchedulePage.tsx';
+import { SchedulePosterPage } from './SchedulePosterPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
 import { PageTitle } from './parts.tsx';
@@ -43,12 +51,22 @@ export default function StaffApp() {
   const [, navigate] = useLocation();
   // The QR screen says a lapsed site's QR code is off itself; the banner would repeat it.
   const [onQrPage] = useRoute('/qr');
+  // The visitor sign-in preview (decision 0057): the visitor's screens, not this shell.
+  const [previewing, preview] = useRoute('/preview/:entryPointId');
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
+
+  // Back from a Checkout started on "Your site is ready": back there, where the
+  // next step (the poster) is, not on Billing (decision 0056).
+  useEffect(() => {
+    if (!backFromCheckoutStartedOnStart()) return;
+    forgetCheckoutFrom();
+    navigate('/', { replace: true, state: BACK_FROM_CHECKOUT });
+  }, [navigate]);
 
   useEffect(() => {
     api.me().then(
@@ -73,6 +91,9 @@ export default function StaffApp() {
   const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
   // Billing is the owner's alone (decision 0022); the API enforces it too.
   const isOwner = session.user.role === 'owner';
+
+  // Owners and admins only, like the API; anyone else finds no such page.
+  if (previewing && canEdit) return <PreviewPage entryPointId={preview.entryPointId} />;
 
   const signOut = async () => {
     await api.logout().catch(() => undefined);
@@ -118,6 +139,7 @@ export default function StaffApp() {
             className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
           >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
+            {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
@@ -180,16 +202,29 @@ export default function StaffApp() {
               isOwner={isOwner}
               billing={billing}
               billingFailed={billingFailed}
+              onRefreshBilling={refreshBilling}
               organizationName={session.organization.name}
             />
           </Route>
+          {session.scheduling.available && (
+            <>
+              <Route path="/schedule">
+                <SchedulePage canEdit={canEdit} />
+              </Route>
+              <Route path="/schedule/poster">
+                <SchedulePosterPage organizationName={session.organization.name} />
+              </Route>
+            </>
+          )}
           <Route path="/roll-call">
             <RollCallPage />
           </Route>
           <Route path="/visits">
             <VisitLogPage canExport={canEdit} />
           </Route>
-          <Route path="/visits/:visitId">{(p) => <VisitPage visitId={p.visitId} />}</Route>
+          <Route path="/visits/:visitId">
+            {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}
+          </Route>
           <Route path="/qr">
             <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />
           </Route>
@@ -235,6 +270,7 @@ export default function StaffApp() {
                 <SetupPage
                   organizationName={session.organization.name}
                   myRole={session.user.role}
+                  scheduling={session.scheduling.available}
                 />
               </Route>
               <Route path="/setup/procedure">

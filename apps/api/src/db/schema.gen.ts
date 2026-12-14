@@ -65,6 +65,63 @@ export interface BillingEvents {
   type: string;
 }
 
+export interface BookingFiles {
+  booking_id: string;
+  content_type: string;
+  data: Buffer | null;
+  id: Generated<string>;
+  org_id: string;
+  sha256: string;
+  size_bytes: number | null;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+}
+
+export interface Bookings {
+  arrived_at: Timestamp | null;
+  booker_company: string;
+  booker_email: string;
+  booker_name: string;
+  canceled_at: Timestamp | null;
+  canceled_by: string | null;
+  confirmation_code: string;
+  created_at: Generated<Timestamp>;
+  details_token_hash: string;
+  details_updated_at: Timestamp | null;
+  door: number | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  ends_at: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  language: string;
+  location_id: string;
+  manage_token_hash: string;
+  org_id: string;
+  reference: string | null;
+  starts_at: Timestamp;
+  status: string;
+  trailer: string | null;
+  visit_id: string | null;
+}
+
+export interface BookingSettings {
+  address: string | null;
+  doors: Generated<number>;
+  enabled: Generated<boolean>;
+  hours: Generated<Json>;
+  id: Generated<string>;
+  instructions: Json | null;
+  location_id: string;
+  min_notice_minutes: Generated<number>;
+  minutes: Generated<Json>;
+  org_id: string;
+  page_token: string;
+  page_token_hash: string;
+  require_approval: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface DocumentNotices {
   document_id: string;
   notice: string;
@@ -74,13 +131,15 @@ export interface DocumentNotices {
 
 export interface Documents {
   content_type: string;
-  data: Buffer;
+  data: Buffer | null;
   expires_on: Timestamp;
   id: Generated<string>;
   kind: string;
   org_id: string;
   person_id: string;
   sha256: string;
+  size_bytes: number | null;
+  storage_key: string | null;
   token_hash: string;
   uploaded_at: Generated<Timestamp>;
 }
@@ -188,6 +247,7 @@ export interface Organizations {
   created_at: Generated<Timestamp>;
   expired_documents: Generated<string>;
   id: string;
+  is_demo: Generated<boolean>;
   name: string;
   retention_years: Generated<number>;
 }
@@ -195,6 +255,7 @@ export interface Organizations {
 export interface OrgBranding {
   brand_color: string | null;
   org_id: string;
+  show_entrisa_link: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   welcome: Json | null;
 }
@@ -222,6 +283,33 @@ export interface OutboundEmails {
   to_address: string;
 }
 
+export interface PendingUploads {
+  added_by: string | null;
+  attempts: Generated<number>;
+  booking_file_id: string | null;
+  booking_id: string | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  document_id: string | null;
+  expires_at: Generated<Timestamp>;
+  expires_on: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  next_check_at: Generated<Timestamp>;
+  org_id: string;
+  retries_in_window: Generated<number>;
+  retry_window_started_at: Timestamp | null;
+  scope: string;
+  settled_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  state: Generated<string>;
+  storage_key: string;
+  submitted_at: Timestamp | null;
+  visit_id: string | null;
+}
+
 export interface People {
   company: string | null;
   created_at: Generated<Timestamp>;
@@ -232,6 +320,22 @@ export interface People {
   last_seen_at: Generated<Timestamp>;
   org_id: string;
   phone: string | null;
+}
+
+export interface PreviousRecords {
+  content_type: string;
+  covered_from: Timestamp | null;
+  covered_to: Timestamp | null;
+  data: Buffer | null;
+  deleted_at: Timestamp | null;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  original_filename: string;
+  sha256: string;
+  size_bytes: number;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
 }
 
 export interface RetentionEvents {
@@ -251,6 +355,14 @@ export interface ReturningTokens {
   org_id: string;
   person_id: string;
   token_hash: string;
+}
+
+export interface ReviewAsks {
+  clicked_at: Timestamp | null;
+  dismissals: Generated<number>;
+  hidden_until: Timestamp | null;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface RollCallPeople {
@@ -303,6 +415,37 @@ export interface Signatures {
   visit_id: string;
 }
 
+export interface StorageBackfillState {
+  bytes_moved: Generated<Int8>;
+  cursor_at: Timestamp | null;
+  cursor_id: string | null;
+  cursor_table: string | null;
+  failed: Generated<Int8>;
+  id: Generated<boolean>;
+  moved: Generated<Int8>;
+  paused: Generated<boolean>;
+  scanned: Generated<Int8>;
+  skipped: Generated<Int8>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StorageDeletions {
+  attempts: Generated<number>;
+  claimed_until: Timestamp | null;
+  deleted_at: Timestamp | null;
+  enqueued_at: Generated<Timestamp>;
+  id: Generated<Int8>;
+  storage_key: string;
+}
+
+export interface StorageSweeps {
+  deleted: number | null;
+  finished_at: Timestamp | null;
+  listed: number | null;
+  night: Timestamp;
+  started_at: Generated<Timestamp>;
+}
+
 export interface Subscriptions {
   cancel_at: Timestamp | null;
   cancel_at_period_end: Generated<boolean>;
@@ -316,6 +459,7 @@ export interface Subscriptions {
   stripe_customer_id: string;
   stripe_subscription_id: string;
   trial_end: Timestamp | null;
+  unit_amount_cents: number | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -330,9 +474,12 @@ export interface Users {
 }
 
 export interface VisitDocuments {
+  added_at: Timestamp | null;
+  added_by: string | null;
   current: boolean;
   document_id: string;
   org_id: string;
+  source: Generated<string>;
   visit_id: string;
 }
 
@@ -373,6 +520,7 @@ export interface Visits {
   signed_out_at: Timestamp | null;
   signed_out_by: string | null;
   signed_out_method: string | null;
+  uploads_refused: Generated<string[]>;
   visitor_type_id: string;
 }
 
@@ -381,6 +529,9 @@ export interface DB {
   agreements: Agreements;
   audit_log: AuditLog;
   billing_events: BillingEvents;
+  booking_files: BookingFiles;
+  booking_settings: BookingSettings;
+  bookings: Bookings;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
@@ -396,14 +547,20 @@ export interface DB {
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
+  pending_uploads: PendingUploads;
   people: People;
+  previous_records: PreviousRecords;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
+  review_asks: ReviewAsks;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  "storage.backfill_state": StorageBackfillState;
+  "storage.deletions": StorageDeletions;
+  "storage.sweeps": StorageSweeps;
   subscriptions: Subscriptions;
   users: Users;
   visit_documents: VisitDocuments;

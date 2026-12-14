@@ -4,13 +4,21 @@ import type { Language, Plan, SubscriptionStatus } from '@app/shared';
 import Stripe from 'stripe';
 import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
+import { priceResolver, type CurrentPrices, type PricesClient } from './prices.ts';
 
 export interface SubscriptionSnapshot {
   orgId: string;
   customerId: string;
   subscriptionId: string;
   status: SubscriptionStatus;
+  /** From the price's billing interval ('month', 'year'); null for a price with none. */
   plan: Plan | null;
+  /**
+   * What the subscription is charged per location, in cents (Stripe's
+   * unit_amount). A site that subscribed at an earlier price keeps it
+   * (decision 0067). Null when Stripe gave none: the stored amount stays.
+   */
+  unitAmountCents: number | null;
   quantity: number;
   trialEnd: Date | null;
   currentPeriodEnd: Date | null;
@@ -47,11 +55,11 @@ export interface CheckoutInput {
 /** The Checkout session Stripe is asked for: kept apart so a test can read it. */
 export function checkoutSessionParams(
   input: CheckoutInput,
-  options: { prices: Record<Plan, string>; trialDays: number },
+  options: { prices: CurrentPrices; trialDays: number },
 ): Stripe.Checkout.SessionCreateParams {
   return {
     mode: 'subscription',
-    line_items: [{ price: options.prices[input.plan], quantity: input.quantity }],
+    line_items: [{ price: options.prices[input.plan].id, quantity: input.quantity }],
     payment_method_collection: 'always',
     customer_email: input.email,
     client_reference_id: input.orgId,
@@ -68,6 +76,9 @@ export function checkoutSessionParams(
     // customer_update: the session sends customer_email, not a customer.
     automatic_tax: { enabled: true },
     billing_address_collection: 'required',
+    // Stripe's Managed Payments refuses custom_text (the charge line below).
+    // Live has it off by default; test mode has it on, so it is turned off per
+    // session. Harmless where it is already off.
     managed_payments: { enabled: false },
     // Above the Subscribe button, only when a trial comes first: the card is
     // charged automatically after it, and how to cancel (decision 0042).
@@ -177,7 +188,11 @@ export async function resumeWith(
 }
 
 export interface BillingProvider {
-  /** Returns the URL of a hosted checkout page. */
+  /**
+   * Returns the URL of a hosted checkout page. Throws when the plan's price
+   * cannot be found or is not exactly PRICES (decision 0067): the route then
+   * answers 502 billing_unavailable and nothing is created.
+   */
   createCheckout(input: CheckoutInput): Promise<string>;
   /**
    * Returns the URL of the hosted page where a customer manages card, plan and
@@ -201,6 +216,11 @@ export interface BillingProvider {
    * 0041), found or created by the app. Null: the account's default.
    */
   manageConfigurationId(): Promise<string | null>;
+  /**
+   * Whether both current prices can be charged (decision 0067). Never throws;
+   * a problem is logged at error level.
+   */
+  checkPrices(): Promise<boolean>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -212,12 +232,25 @@ export class WebhookSignatureError extends Error {
 export interface StripeOptions {
   secretKey: string;
   webhookSecret: string;
-  prices: Record<Plan, string>;
   trialDays: number;
   /** STRIPE_PORTAL_CONFIGURATION_MANAGE: an optional override of the manage configuration. */
   manageConfigurationOverride?: string | null;
-  /** Where a failure to find or create the manage configuration is reported (error level). */
+  /** Where a failure to find or create the manage configuration, or a bad price, is reported (error level). */
   logError: (message: string) => void;
+  /** Stands in for Stripe's prices in tests; the real client otherwise. */
+  pricesClient?: PricesClient;
+}
+
+/**
+ * The plan a subscription is on, from its price's billing interval: never from
+ * a price id, so a subscription on an earlier price (decision 0067) is read
+ * the same as one on today's. A price with no recurring interval has no plan.
+ */
+export function planOfPrice(
+  price: { recurring: { interval: string } | null } | undefined,
+): Plan | null {
+  const interval = price?.recurring?.interval;
+  return interval === 'month' ? 'monthly' : interval === 'year' ? 'yearly' : null;
 }
 
 const SUBSCRIPTION_EVENTS = new Set([
@@ -232,21 +265,21 @@ const toDate = (seconds: number | null | undefined) => (seconds ? new Date(secon
 
 export function stripeProvider(options: StripeOptions): BillingProvider {
   const stripe = new Stripe(options.secretKey);
+  const prices = priceResolver(options.pricesClient ?? stripe.prices, {
+    logError: options.logError,
+  });
   const manageConfigurationId = manageConfigurationResolver(stripe.billingPortal.configurations, {
     override: options.manageConfigurationOverride ?? null,
     logError: options.logError,
+    currentPrices: () => prices.current(),
   });
-  const planOf = (priceId: string | undefined): Plan | null =>
-    priceId === options.prices.monthly
-      ? 'monthly'
-      : priceId === options.prices.yearly
-        ? 'yearly'
-        : null;
 
   return {
     async createCheckout(input) {
+      // Throws before anything is created when the price is missing or wrong.
+      const current = await prices.current();
       const session = await stripe.checkout.sessions.create(
-        checkoutSessionParams(input, { prices: options.prices, trialDays: options.trialDays }),
+        checkoutSessionParams(input, { prices: current, trialDays: options.trialDays }),
       );
       if (!session.url) throw new Error('Stripe returned no checkout URL');
       return session.url;
@@ -272,6 +305,15 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
 
     manageConfigurationId,
 
+    async checkPrices() {
+      try {
+        await prices.current();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     parseWebhook(rawBody, signature) {
       let event: Stripe.Event;
       try {
@@ -292,7 +334,8 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
           customerId: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
           subscriptionId: sub.id,
           status: sub.status as SubscriptionStatus,
-          plan: planOf(item?.price.id),
+          plan: planOfPrice(item?.price),
+          unitAmountCents: item?.price.unit_amount ?? null,
           quantity: item?.quantity ?? 1,
           trialEnd: toDate(sub.trial_end),
           currentPeriodEnd: toDate(item?.current_period_end),

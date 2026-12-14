@@ -25,7 +25,31 @@ const UNAUTHENTICATED_ROUTES = {
     // Help and the guides (decision 0039).
     'GET /support',
     'GET /quickstart',
+    // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
+    'GET /try',
     'GET /security',
+    // The comparison pages (decision 0052), rate-limited.
+    'GET /envoy-alternative',
+    'GET /swipedon-alternative',
+    'GET /greetly-alternative',
+    'GET /ilobby-alternative',
+    // The cost guide (decision 0063), English and Spanish, rate-limited.
+    'GET /visitor-management-software-cost',
+    'GET /es/visitor-management-software-cost',
+    // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
+    'GET /food-plant-visitor-sign-in',
+    'GET /visitor-management-for-manufacturing',
+    'GET /contractor-sign-in',
+    'GET /warehouse-driver-check-in',
+    'GET /digital-visitor-log',
+    'GET /dock-scheduling',
+    // The free tools (decision 0053): three pages of files, and the QR poster
+    // maker's form and its POST (rate-limited, nothing stored).
+    'GET /visitor-sign-in-sheet',
+    'GET /visitor-policy-template',
+    'GET /visitor-health-questionnaire',
+    'GET /qr-sign-in-poster',
+    'POST /qr-sign-in-poster',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',
@@ -45,6 +69,28 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/auth/login',
     'POST /api/billing/webhook',
     'POST /api/signup',
+    // Appointment scheduling (decision 0047): 404 unless SCHEDULING_ENABLED and the site has it on.
+    // The site's booking page, its logo, its open times, and making a booking.
+    'GET /api/book/:pageToken',
+    'GET /api/book/:pageToken/logo',
+    'GET /api/book/:pageToken/slots',
+    'POST /api/book/:pageToken/bookings',
+    // The booker's link: see the booking, move it, cancel it.
+    'GET /api/bookings/manage/:token',
+    // Open times to move it to: its own kind, its own slot not counted.
+    'GET /api/bookings/manage/:token/slots',
+    'POST /api/bookings/manage/:token/reschedule',
+    'POST /api/bookings/manage/:token/cancel',
+    // The forwardable link: driver details and the bill of lading; no booker power.
+    'GET /api/bookings/details/:token',
+    'PUT /api/bookings/details/:token',
+    'POST /api/bookings/details/:token/bol',
+    // A bill of lading sent straight to the file bucket (decision 0058): a
+    // signed PUT for it, and a new one for the same file after a failed send.
+    'POST /api/bookings/details/:token/bol/uploads',
+    'POST /api/bookings/details/:token/bol/uploads/retry',
+    // The file bucket's state for the uptime monitor: counts only (decision 0058).
+    'GET /api/health/storage',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -52,9 +98,17 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
+    // A pending document's retry from the visitor's own pass (decision 0058).
+    'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',
     'POST /api/entry/:entryToken/visits',
+    // A details link's booking, to pre-fill the check-in at this site today (decision 0047).
+    'GET /api/entry/:entryToken/bookings/:bookingToken',
     // A returning phone asking what it need not sign again (decision 0035).
     'POST /api/entry/:entryToken/returning',
+    // A document's file, sent straight to the file bucket (decision 0058): a
+    // signed PUT for it, and a new one for the same file after a failed send.
+    'POST /api/entry/:entryToken/uploads',
+    'POST /api/entry/:entryToken/uploads/retry',
   ],
 };
 
@@ -118,6 +172,20 @@ describe('the server', () => {
     const exempt = app.routeTable.filter((r) => r.signedWebhook);
     expect(exempt.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...SIGNED_WEBHOOKS].sort());
     expect(exempt.every((r) => r.access === 'public' && r.rateLimited)).toBe(true);
+    await app.close();
+  });
+
+  // Forms on the public website that may also post from its own origin,
+  // entrisa.com (decision 0053). Adding one changes in review, on purpose.
+  const WEBSITE_FORMS = ['POST /qr-sign-in-poster'];
+
+  it('lets only reviewed, public, rate-limited website forms post from the website', async () => {
+    const app = await buildServer({ db, logLevel: 'silent' });
+    const forms = app.routeTable.filter((r) => r.websiteForm);
+    expect(forms.map((r) => `${r.method} ${r.url}`).sort()).toEqual([...WEBSITE_FORMS].sort());
+    expect(forms.every((r) => r.access === 'public' && r.rateLimited && !r.signedWebhook)).toBe(
+      true,
+    );
     await app.close();
   });
 

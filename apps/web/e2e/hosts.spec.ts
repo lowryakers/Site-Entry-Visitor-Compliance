@@ -1,7 +1,7 @@
 // A visitor says who they are here to see, and that person is told by email.
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { textsTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
@@ -28,6 +28,7 @@ test('an owner adds a host, a visitor picks them, and they are emailed', async (
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Dee');
   await page.getByLabel(m['details.lastName']).fill(`Host${info.workerIndex}`);
+  await fillContact(page, 'en');
   await page.getByLabel(m['details.host']).selectOption({ label: 'Luz Ortega' });
   await answerAll(page, driver.questions, 'en');
   await screenIsSound(page);

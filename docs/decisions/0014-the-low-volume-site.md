@@ -3,7 +3,8 @@
 **Decided:** The customer every feature is judged against is a small plant
 with a handful of visitors a week, like the owner's own: a compliance need
 (an audit, a food safety plan, an insurer) and little traffic. If that site
-cannot justify $39 a month, the product is wrong, not the customer.
+cannot justify $49 a month (decision 0067), the product is wrong, not the
+customer.
 
 **What follows:**
 

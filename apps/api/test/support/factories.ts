@@ -4,14 +4,16 @@
 // table without adding its factory here is a type error, and the isolation
 // suite then proves the new table cannot leak between customers. Nobody has to
 // remember to write that test.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../../src/db/tenant.ts';
 import type { DB } from '../../src/db/schema.gen.ts';
 
 // Every table in `public`. Lead data in `growth` is Clinker's own, not a
 // tenant's (decision 0023), and has its own checks (test/support/growth.ts).
-export type TenantTable = Exclude<keyof DB, `growth.${string}`>;
+// The `storage` schema is the bucket's bookkeeping, nobody's data (decision
+// 0058), checked in test/support/storage-tables.ts.
+export type TenantTable = Exclude<keyof DB, `growth.${string}` | `storage.${string}`>;
 
 /**
  * Inserts one row belonging to `orgId` using `tx`, creating whatever it depends
@@ -43,6 +45,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   subscriptions: 'org_id',
   billing_events: 'org_id',
   documents: 'org_id',
+  pending_uploads: 'org_id',
   visit_documents: 'org_id',
   document_notices: 'org_id',
   hosts: 'org_id',
@@ -52,6 +55,11 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   returning_tokens: 'org_id',
   signature_reuses: 'org_id',
   retention_events: 'org_id',
+  booking_settings: 'org_id',
+  bookings: 'org_id',
+  booking_files: 'org_id',
+  previous_records: 'org_id',
+  review_asks: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -94,7 +102,7 @@ async function makeAgreement(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeRevision(tx: TenantTx, orgId: string): Promise<string> {
+export async function makeRevision(tx: TenantTx, orgId: string): Promise<string> {
   const agreement_id = await makeAgreement(tx, orgId);
   const row = await tx
     .insertInto('agreement_revisions')
@@ -119,7 +127,7 @@ async function makePerson(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
+export async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
   const entry = await makeEntryPoint(tx, orgId);
   const row = await tx
     .insertInto('visits')
@@ -137,7 +145,31 @@ async function makeVisit(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
-async function makeDocument(tx: TenantTx, orgId: string): Promise<string> {
+async function makeBooking(tx: TenantTx, orgId: string): Promise<string> {
+  const starts = new Date(Date.now() + 86_400_000);
+  const row = await tx
+    .insertInto('bookings')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      kind: 'delivery',
+      starts_at: starts,
+      ends_at: new Date(starts.getTime() + 3_600_000),
+      status: 'booked',
+      booker_name: 'Sam Lee',
+      booker_company: 'Acme Freight',
+      booker_email: 'sam@example.com',
+      language: 'en',
+      confirmation_code: 'K7M2QX',
+      manage_token_hash: hex64(),
+      details_token_hash: hex64(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+export async function makeDocument(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('documents')
     .values({
@@ -190,6 +222,61 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  booking_settings: async (tx, orgId) => {
+    const token = randomBytes(24).toString('base64url');
+    return tx
+      .insertInto('booking_settings')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        page_token: token,
+        page_token_hash: createHash('sha256').update(token).digest('hex'),
+      })
+      .execute();
+  },
+  bookings: makeBooking,
+  pending_uploads: async (tx, orgId) =>
+    tx
+      .insertInto('pending_uploads')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        scope: 'entry',
+        kind: 'insurance',
+        storage_key: `${orgId}/${randomUUID()}`,
+        content_type: 'application/pdf',
+        size_bytes: 8,
+        sha256: hex64(),
+        expires_on: '2030-01-01',
+      })
+      .execute(),
+  booking_files: async (tx, orgId) =>
+    tx
+      .insertInto('booking_files')
+      .values({
+        org_id: orgId,
+        booking_id: await makeBooking(tx, orgId),
+        content_type: 'application/pdf',
+        data: Buffer.from('%PDF-1.4'),
+        sha256: hex64(),
+      })
+      .execute(),
+  previous_records: async (tx, orgId) => {
+    const data = Buffer.from('name,signed in\nAna Ruiz,2026-01-05\n');
+    return tx
+      .insertInto('previous_records')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        original_filename: 'old-log.csv',
+        content_type: 'text/csv',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
   // The org row already exists for the scoped org; a second one is inserted only
   // in the cross-tenant case, where it must be refused.
   organizations: (tx, orgId) =>
@@ -382,5 +469,10 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
       })
+      .execute(),
+  review_asks: (tx, orgId) =>
+    tx
+      .insertInto('review_asks')
+      .values({ org_id: orgId, dismissals: 1, hidden_until: new Date(Date.now() + 86_400_000) })
       .execute(),
 };

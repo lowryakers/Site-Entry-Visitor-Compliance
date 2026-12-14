@@ -12,6 +12,7 @@ import { entryAuthenticator } from './http/entry-auth.ts';
 import { redirectWww } from './http/canonical-host.ts';
 import { registerErrorHandling } from './http/errors.ts';
 import { requireSameOrigin } from './http/same-origin.ts';
+import { securityHeaders } from './http/security-headers.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -19,18 +20,28 @@ import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
+import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
+import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
+import { clientAddress } from './http/client-address.ts';
+import { ensureDemoSite } from './domain/demo.ts';
+import { reviewAskRoutes } from './routes/review-ask.ts';
+import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
+import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
+import { postgresStorage } from './storage/postgres.ts';
+import type { ReviewAskSettings } from './domain/review-ask.ts';
+import type { Storage } from './storage/index.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -40,6 +51,7 @@ export interface RouteRecord {
   rateLimited: boolean;
   roles: readonly string[] | null;
   signedWebhook: boolean;
+  websiteForm: boolean;
 }
 
 declare module 'fastify' {
@@ -77,6 +89,20 @@ export interface ServerDeps {
   onLeadQueued?: () => void;
   /** The SMS provider, for inbound texts. Absent: the dry-run one, which accepts none. */
   leadsSms?: SmsProvider;
+  /** New customers an hour, all together (SIGNUP_MAX_PER_HOUR). Absent: no cap. */
+  signupMaxPerHour?: number;
+  /** Documents a customer's visitors may upload a day (DOCUMENTS_MAX_PER_DAY). Absent: no cap. */
+  documentsMaxPerDay?: number;
+  /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
+  schedulingEnabled?: boolean;
+  /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
+  demoEnabled?: boolean;
+  /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
+  storage?: Storage;
+  /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
+  reviewAsk?: ReviewAskSettings | null;
+  /** The clock the review banner's rules read (tests move it). Absent: the real one. */
+  now?: () => Date;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -84,10 +110,14 @@ export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
-    entry: entryAuthenticator(deps.db, Boolean(deps.billing)),
+    entry: entryAuthenticator(deps.db, Boolean(deps.billing), deps.demoEnabled === true),
     user: userAuthenticator(deps.db),
   };
-  const offeredPacks = offeredAtSignUp(loadPacks(deps.packsDir), deps.allowDraftPacks === true);
+  const storage = deps.storage ?? postgresStorage();
+  const allPacks = loadPacks(deps.packsDir);
+  const offeredPacks = offeredAtSignUp(allPacks, deps.allowDraftPacks === true);
+  // The demo site exists before the first request reaches it (decision 0049).
+  if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     logger: {
@@ -120,24 +150,50 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         rateLimited: route.config?.rateLimit !== undefined,
         roles: route.config?.roles ?? null,
         signedWebhook: route.config?.signedWebhook === true,
+        websiteForm: route.config?.websiteForm === true,
       });
     }
   });
   registerErrorHandling(app);
+  // The browser sends files to the bucket: its origin, and only it, joins connect-src.
+  securityHeaders(app, publicUrl, storage.browserOrigins);
   redirectWww(app);
   requireSameOrigin(app, publicUrl);
   await app.register(cookie);
   // Limits are opt-in per route (config.rateLimit); in-memory, per instance.
   // Running more than one instance needs a shared store (see docs/architecture.md).
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, {
+    global: false,
+    // Behind Railway, X-Real-IP is the caller's address: Railway's edge sets
+    // it and overwrites any copy the caller sends (Railway docs, Networking >
+    // Public Networking, specs and limits: the headers the edge adds). Unlike
+    // X-Forwarded-For, which the caller can start themselves, so it never keys
+    // a limit. Without a trusted proxy, or without the header, the socket's.
+    keyGenerator: (request) => clientAddress(request, deps.trustProxy === true),
+  });
 
-  await app.register(healthRoutes(deps.db));
-  await app.register(entryRoutes(deps.db, deps.onEmailQueued));
+  await app.register(healthRoutes(deps.db, storage));
+  const schedulingEnabled = deps.schedulingEnabled === true;
+  await app.register(
+    entryRoutes(deps.db, deps.onEmailQueued, {
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      schedulingEnabled,
+      trustProxy: deps.trustProxy === true,
+      storage,
+    }),
+  );
   await app.register(
     authRoutes(
-      { db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) },
+      {
+        db: deps.db,
+        publicUrl,
+        emailQueued: deps.onEmailQueued ?? (() => undefined),
+        schedulingEnabled,
+        uploads: storage.mode,
+      },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
+      deps.signupMaxPerHour ?? null,
     ),
   );
   await app.register(
@@ -148,10 +204,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       deps.leadsSms ?? logSmsProvider(app.log),
     ),
   );
-  await app.register(staffRoutes(deps.db, publicUrl));
+  await app.register(staffRoutes(deps.db, publicUrl, storage));
+  await app.register(previewRoutes(deps.db));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));
+  await app.register(previousRecordRoutes(deps.db));
   await app.register(procedureRoutes(deps.db));
   await app.register(
     teamRoutes({ db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) }),
@@ -163,8 +221,33 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
-  await app.register(siteRoutes(publicUrl));
-  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl);
+  await app.register(
+    reviewAskRoutes({
+      db: deps.db,
+      settings: deps.reviewAsk ?? null,
+      billingEnabled: Boolean(deps.billing),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
+  await app.register(
+    schedulingRoutes({
+      db: deps.db,
+      publicUrl,
+      enabled: schedulingEnabled,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      storage,
+    }),
+  );
+  await app.register(
+    siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
+  );
+  await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
+  await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
+    schedulingEnabled,
+    demoEnabled: deps.demoEnabled === true,
+  });
 
   await app.ready();
   // A server that offers nothing at sign-up cannot take a customer: say so loudly.

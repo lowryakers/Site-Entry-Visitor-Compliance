@@ -6,13 +6,21 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { COMPANY, LEGAL_DOCUMENTS } from '@app/shared/legal';
 import { homePage } from '../site/home.ts';
+import { comparePages } from '../site/compare.ts';
+import { costGuidePages } from '../site/cost-guide.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
-import { legalPage, SITEMAP_PATHS } from '../site/pages.ts';
+import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
+import { publicPagesFor } from '../site/registry.ts';
+import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
+import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
 export const siteRoutes =
-  (publicUrl: string): FastifyPluginCallbackZod =>
+  (
+    publicUrl: string,
+    options: { demoEnabled?: boolean; schedulingEnabled?: boolean } = {},
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
     // Pages change only with a deploy; a short cache keeps them quick without
@@ -22,9 +30,27 @@ export const siteRoutes =
       'cache-control': 'public, max-age=300',
       body,
     });
-    const home = html(homePage(appUrl));
+    const demo = options.demoEnabled === true;
+    // The video's cut follows the scheduling switch (decision 0050).
+    const home = html(homePage(appUrl, { demo, scheduling: options.schedulingEnabled === true }));
+
+    // The live demo (decision 0049): /try sends to the demo site's check-in on
+    // the app's address. While the demo is off it is the ordinary 404 page.
+    app.get(
+      '/try',
+      { config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
+      async (_request, reply) => {
+        if (!demo) {
+          reply.callNotFound();
+          return reply;
+        }
+        return reply
+          .header('cache-control', 'no-store')
+          .redirect(`${appUrl}/e/${DEMO_ENTRY_TOKEN}`, 302);
+      },
+    );
     const legal = Object.fromEntries(
-      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl))]),
+      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo))]),
     );
 
     app.get('/', { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -47,9 +73,9 @@ export const siteRoutes =
 
     // Help and the guides (decision 0039), on every address, like the legal pages.
     for (const [path, body] of [
-      ['/support', supportPage(appUrl)],
-      ['/quickstart', quickstartPage(appUrl)],
-      ['/security', securityPage(appUrl)],
+      ['/support', supportPage(appUrl, undefined, demo)],
+      ['/quickstart', quickstartPage(appUrl, demo)],
+      ['/security', securityPage(appUrl, demo)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -60,10 +86,64 @@ export const siteRoutes =
       );
     }
 
+    // The comparison pages (decision 0052) and the cost guide (0063), limited
+    // like /try: they are read by crawlers more than by people.
+    for (const [path, body] of [...comparePages(appUrl, demo), ...costGuidePages(appUrl, demo)]) {
+      const page = html(body);
+      app.get(
+        path,
+        {
+          config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } },
+        },
+        async (_request, reply) =>
+          reply
+            .headers({ 'cache-control': page['cache-control'] })
+            .type(page['content-type'])
+            .send(page.body),
+      );
+    }
+
+    // The solution pages (decision 0051), rate-limited like /try. The dock page
+    // is the ordinary 404 unless scheduling is on, as /try is for the demo.
+    const scheduling = options.schedulingEnabled === true;
+    const notFound = notFoundPage(appUrl, demo);
+    const served = new Set(solutionsFor({ scheduling }).map((s) => s.path));
+    for (const solution of SOLUTIONS) {
+      const page = served.has(solution.path)
+        ? html(solutionPage(solution, appUrl, { demo, scheduling }))
+        : null;
+      app.get(
+        solution.path,
+        {
+          config: {
+            access: 'public',
+            file: true,
+            rateLimit: { max: 60, timeWindow: '1 minute' },
+          },
+        },
+        async (_request, reply) => {
+          // The site's own 404 page, as for any address it does not have (not
+          // callNotFound, which answers the API's JSON 404).
+          if (!page) {
+            return reply
+              .code(404)
+              .header('cache-control', 'no-cache')
+              .type('text/html; charset=utf-8')
+              .send(notFound);
+          }
+          return reply
+            .headers({ 'cache-control': page['cache-control'] })
+            .type(page['content-type'])
+            .send(page.body);
+        },
+      );
+    }
+
     // For search engines: everything may be read, and the sitemap says what
     // there is. Both name the public website (entrisa.com), never the app's
     // address, so search engines index the site people should find (decision 0034).
     const website = COMPANY.website.replace(/\/+$/, '');
+    const llms = llmsTxt({ scheduling });
     const robots = `User-agent: *\nAllow: /\nSitemap: ${website}/sitemap.xml\n`;
     app.get('/robots.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
@@ -71,19 +151,39 @@ export const siteRoutes =
         .type('text/plain; charset=utf-8')
         .send(robots),
     );
+    // Every registry page that answers (decision 0054): a row whose page is not
+    // served, or not served here, is left out rather than listed as a dead link.
     // The pages change only with a deploy, so the deploy's date is when each
-    // one last changed.
-    const lastmod = new Date().toISOString().slice(0, 10);
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+    // one last changed, unless its row says otherwise. Worked out once, on the
+    // first request, when every route is registered.
+    const deployed = new Date().toISOString().slice(0, 10);
+    let sitemap: Promise<string> | undefined;
+    const buildSitemap = async () => {
+      const urls: string[] = [];
+      // A switched page (the dock page) is a row only while its switch is on.
+      for (const page of publicPagesFor({ scheduling })) {
+        const res = await app.inject({ method: 'GET', url: page.path });
+        if (res.statusCode !== 200) continue;
+        urls.push(
+          `  <url><loc>${escapeHtml(`${website}${page.path}`)}</loc><lastmod>${page.lastmod ?? deployed}</lastmod></url>`,
+        );
+      }
+      return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+${urls.join('\n')}
 </urlset>
 `;
+    };
     app.get('/sitemap.xml', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
         .headers({ 'cache-control': 'public, max-age=3600' })
         .type('application/xml; charset=utf-8')
-        .send(sitemap),
+        .send(
+          await (sitemap ??= buildSitemap().catch((error: unknown) => {
+            sitemap = undefined;
+            throw error;
+          })),
+        ),
     );
 
     // A short summary of the site for language-model tools (llmstxt.org). Not
@@ -92,7 +192,7 @@ ${SITEMAP_PATHS.map((path) => `  <url><loc>${website}${path}</loc><lastmod>${las
       reply
         .headers({ 'cache-control': 'public, max-age=3600' })
         .type('text/plain; charset=utf-8')
-        .send(llmsTxt()),
+        .send(llms),
     );
 
     done();

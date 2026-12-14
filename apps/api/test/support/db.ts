@@ -38,7 +38,7 @@ export async function sqlstateOf(run: () => Promise<unknown>): Promise<string | 
  */
 export async function adminClient(): Promise<pg.Client> {
   const url = new URL(TEST_DB.adminUrl);
-  url.pathname = '/site_entry_test';
+  url.pathname = `/${TEST_DB.database}`;
   const client = new pg.Client({ connectionString: url.toString() });
   await client.connect();
   return client;

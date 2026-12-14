@@ -3,7 +3,7 @@
 // the log, and sign in again by email. Every screen passes axe and fits a phone.
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { answerAll, openMoreDetails, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { emailCount, latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { trackPageErrors } from './support.ts';
@@ -18,7 +18,7 @@ async function visitorSignsIn(page: Page, qrPath: string, name: { first: string;
   await page.getByRole('button', { name: driver.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill(name.first);
   await page.getByLabel(m['details.lastName']).fill(name.last);
-  await openMoreDetails(page);
+  await fillContact(page, 'en');
   await page.getByLabel(m['details.company']).fill('Rapid Freight');
   await answerAll(page, driver.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();

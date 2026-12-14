@@ -3,10 +3,17 @@
 import type { Plan, SubscriptionStatus } from '@app/shared';
 import type { RetentionReason } from '@app/shared/retention';
 
+// The coupons themselves live in Stripe, set by STRIPE_COUPON_RETENTION_50 and
+// STRIPE_COUPON_RETENTION_FREE_MONTH. Decision 0038 made them fixed amounts
+// ($19.50 off for three months; $39 off once), sized for the $39 monthly
+// price. Decision 0067 raised the price to $49 and left them as they are: for
+// a site still on $39 they are still half off and a free month; for a site on
+// $49 they are $19.50 and $39 off. Whether to make $24.50 / $49 coupons is
+// Lowry's call (two settings in Stripe and Railway; no code changes).
 export interface RetentionCoupons {
-  /** $19.50 off for three months, for "it costs too much". */
+  /** The three-month coupon, for "it costs too much". */
   fifty: string | null;
-  /** $39 off the next invoice, for "not using it enough" and "only part of the year". */
+  /** The once-off coupon on the next invoice, for "not using it enough" and "only part of the year". */
   freeMonth: string | null;
 }
 
@@ -28,8 +35,8 @@ export function couponFor(input: {
         : null;
   if (!coupon) return null;
   // Monthly plans only, a trial on the monthly plan included. Never yearly: the
-  // $39-off-once coupon would come off a $390 yearly invoice, and the
-  // three-month coupon would run out before a yearly plan's next invoice.
+  // once-off coupon would come off a whole yearly invoice, and the three-month
+  // coupon would run out before a yearly plan's next invoice.
   if (input.plan !== 'monthly') return null;
   // past_due is a card problem, not a price problem.
   if (input.status !== 'trialing' && input.status !== 'active') return null;

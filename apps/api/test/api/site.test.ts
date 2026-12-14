@@ -5,8 +5,15 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
-import { legalSource, SITEMAP_PATHS } from '../../src/site/pages.ts';
+import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
+import { legalSource, SITE_TEXT } from '../../src/site/pages.ts';
+import { COST_GUIDE_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
+import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
+import { COMPETITORS } from '../../src/site/competitors.ts';
+import { SQF_SOURCE } from '../../src/site/compare.ts';
+import { quoteVendors } from '../../src/site/cost-guide.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
@@ -19,6 +26,34 @@ const jsonLdBlocks = (html: string) =>
   );
 /** Every public page, as the sitemap lists them: a page added there is checked here too. */
 const PUBLIC_PAGES = SITEMAP_PATHS;
+/** The scripts a public page runs: the phone menu's everywhere, and the front
+ * page's industry cards and video player there only (decisions 0030, 0046,
+ * 0050). All external. */
+const SCRIPTS_OF = (url: string) => [
+  '<script src="/site/menu-v1.js" defer></script>',
+  ...(url === '/'
+    ? [
+        '<script src="/site/industries-v1.js" defer></script>',
+        '<script src="/site/video-v9.js" defer></script>',
+      ]
+    : []),
+];
+/** Where a page's Start free trial goes: a solution page names itself (decision 0051). */
+// Solution and comparison pages tag their sign-up links with their slug (decisions 0051, 0052).
+// The cost guide tags both languages' links cost-guide (decision 0063).
+const COST_GUIDE = Object.values(COST_GUIDE_PATHS) as string[];
+const SIGNUP_OF = (url: string) =>
+  SOLUTIONS.some((s) => s.path === url) || COMPETITORS.some((c) => `/${c.slug}` === url)
+    ? `${APP}/signup?from=${url.slice(1)}`
+    : COST_GUIDE.includes(url)
+      ? `${APP}/signup?from=cost-guide`
+      : `${APP}/signup`;
+/** A page's language, from <html lang>: English, or Spanish where a page is
+ * served in Spanish (decision 0063). */
+const langOf = (html: string) => (/<html lang="(en|es)">/.exec(html)?.[1] ?? 'none') as 'en' | 'es';
+/** The header's words in a page's language. */
+const W = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu', html: string) =>
+  SITE_TEXT[key][langOf(html)];
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -42,9 +77,9 @@ describe('the front page', () => {
     // Business name and where it is.
     expect(html).toContain('Entrisa is a product of Clinker Software LLC, Vineyard, Utah');
     // Prices and the trial.
-    expect(html).toContain('$39');
+    expect(html).toContain(`$${String(PRICES.monthly)}`);
     expect(html).toContain('per location per month');
-    expect(html).toContain('$390');
+    expect(html).toContain(`$${String(PRICES.yearly)}`);
     expect(html).toContain('per location per year');
     expect(html).toContain('14-day free trial');
     // Customer-service contact.
@@ -56,12 +91,13 @@ describe('the front page', () => {
     expect(html).toContain('href="/privacy"');
     // Starting a trial happens on the app's own address.
     expect(html).toContain(`href="${APP}/signup"`);
-    // It reads the same with or without JavaScript: the one script is the
-    // phone menu's, external, and only closes the menu (decision 0030).
+    // It reads the same with or without JavaScript: the scripts are external,
+    // the phone menu's everywhere and the industry cards' on the front page
+    // only (decisions 0030, 0046).
     for (const url of PUBLIC_PAGES) {
       const page = (await get(url)).body;
       const scripts = [...page.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
-      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+      expect(scripts, url).toEqual(SCRIPTS_OF(url));
     }
   });
 
@@ -135,10 +171,14 @@ describe('the front page story', () => {
   });
 
   it('links Pricing from the header, before Sign in, on every public page', async () => {
-    for (const url of PUBLIC_PAGES)
-      expect((await get(url)).body, url).toMatch(
-        /<nav class="top" aria-label="Main">\s*<a class="pricing" href="\/#pricing">Pricing<\/a>\s*<a href="[^"]*\/login">Sign in<\/a>/,
+    for (const url of PUBLIC_PAGES) {
+      const html = (await get(url)).body;
+      expect(html, url).toMatch(
+        new RegExp(
+          `<nav class="top" aria-label="${W('main', html)}">\\s*<a class="pricing" href="/#pricing">${W('pricing', html)}</a>\\s*<a href="[^"]*/login">${W('signIn', html)}</a>`,
+        ),
       );
+    }
   });
 
   it('labels every illustration as sample data', async () => {
@@ -156,18 +196,20 @@ describe('the phone menu (no script)', () => {
       const html = (await get(url)).body;
       const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
       expect(header, url).toContain('<details class="menu">');
-      expect(header, url).toContain('<summary class="menu-btn" aria-label="Menu">');
+      expect(header, url).toContain(`<summary class="menu-btn" aria-label="${W('menu', html)}">`);
       expect(header, url).toMatch(
-        /<a class="menu-row" href="\/#pricing">Pricing<\/a>\s*<a class="menu-row" href="[^"]*\/login">Sign in<\/a>/,
+        new RegExp(
+          `<a class="menu-row" href="/#pricing">${W('pricing', html)}</a>\\s*<a class="menu-row" href="[^"]*/login">${W('signIn', html)}</a>`,
+        ),
       );
       expect(header, url).toContain(
-        `<a class="cta cta-m" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
       );
       expect(header, url).toContain(
-        `<a class="cta cta-d" href="${APP}/signup">Start free trial</a>`,
+        `<a class="cta cta-d" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
       );
       const scripts = [...html.matchAll(EXECUTABLE_SCRIPT)].map((m) => m[0]);
-      expect(scripts, url).toEqual(['<script src="/site/menu-v1.js" defer></script>']);
+      expect(scripts, url).toEqual(SCRIPTS_OF(url));
     }
   });
 
@@ -196,7 +238,36 @@ describe('every public page', () => {
       // which must be exactly the website's own address for that page.
       const canonical = /<link rel="canonical" href="([^"]+)">/.exec(html)?.[1];
       expect(canonical, url).toBe(`https://entrisa.com${url}`);
-      const outbound = [...(url === '/support' ? [STATUS_URL] : []), canonical];
+      // A page about a standard or a law links its source (decisions 0051, 0053).
+      const sources = refs.filter((r) => /^https:\/\/(?:www\.ecfr\.gov|www\.sqfi\.com)\//.test(r));
+      const toolSources: Record<string, string> = {
+        [TOOL_PATHS.policy]: SQFI,
+        [TOOL_PATHS.health]: CFR_117_10,
+      };
+      // The comparison pages link each price's source and the SQF standard's
+      // owner (decision 0052).
+      const compared = COMPETITORS.find((c) => `/${c.slug}` === url);
+      const compareSources = compared
+        ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
+        : [];
+      // The cost guide links every competitor's source, and its two languages
+      // name each other's address (hreflang, decision 0063).
+      const costSources = COST_GUIDE.includes(url)
+        ? [
+            ...COMPETITORS.map((c) => c.sourceUrl),
+            ...quoteVendors().map((v) => v.sourceUrl),
+            SQF_SOURCE,
+            ...COST_GUIDE.map((path) => `https://entrisa.com${path}`),
+          ]
+        : [];
+      const outbound = [
+        ...(url === '/support' ? [STATUS_URL] : []),
+        ...(toolSources[url] ? [toolSources[url]] : []),
+        ...compareSources,
+        ...costSources,
+        canonical,
+        ...sources,
+      ];
       for (const ref of refs.filter((r) => !outbound.includes(r)))
         expect(ref, `${url}: ${ref}`).toMatch(
           new RegExp(`^(?:/|#|mailto:|${APP.replace(/\./g, '\\.')}/)`),
@@ -205,13 +276,36 @@ describe('every public page', () => {
   });
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
-    const footer = (html: string) => /<div class="foot">[\s\S]*?<\/footer><\/div>/.exec(html)?.[0];
-    const header = (html: string) => /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0];
+    // A Spanish page's footer is the same English footer, marked lang="en" (decision 0063).
+    const footer = (html: string) =>
+      /<div class="foot"(?: lang="en")?>[\s\S]*?<\/footer><\/div>/
+        .exec(html)?.[0]
+        .replace(
+          langOf(html) === 'es' ? '<div class="foot" lang="en">' : /^$/,
+          '<div class="foot">',
+        );
+    // A solution page's Start free trial names the page (decision 0051); the rest is the same.
+    const header = (html: string) =>
+      /<header class="top">[\s\S]*?<\/header>/
+        .exec(html)?.[0]
+        .replace(/\/signup\?from=[a-z-]+"/g, '/signup"');
     const home = (await get('/')).body;
     expect(footer(home)).toBeDefined();
+    // And a Spanish page's header is the same header, in its words.
+    const inLang = (html: string, lang: 'en' | 'es') =>
+      (['main', 'pricing', 'signIn', 'startTrial', 'menu'] as const).reduce(
+        (h, key) =>
+          h
+            .replaceAll(`>${SITE_TEXT[key].en}<`, `>${SITE_TEXT[key][lang]}<`)
+            .replaceAll(
+              `aria-label="${SITE_TEXT[key].en}"`,
+              `aria-label="${SITE_TEXT[key][lang]}"`,
+            ),
+        html,
+      );
     for (const url of PAGES.slice(1)) {
       const html = (await get(url)).body;
-      expect(header(html), url).toBe(header(home));
+      expect(header(html), url).toBe(inLang(header(home) ?? '', langOf(html)));
       expect(footer(html), url).toBe(footer(home));
       expect(html).toContain(
         '<link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>',
@@ -242,6 +336,29 @@ describe('the legal documents', () => {
   it('links the refund section of the terms by name', async () => {
     const res = await get('/terms');
     expect(res.body).toContain('<h2 id="refunds">4. Refunds and cancellation</h2>');
+  });
+
+  it('says what a visitor gives: an email or phone is required since decision 0044', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain(
+      'name, company (optional), and an email address or phone number (at least one);',
+    );
+    expect(html).not.toContain('optionally email and phone number');
+  });
+
+  it('says what appointment scheduling holds, and the demo (Privacy Policy 2026-12-6)', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain('Version 2026-12-6.');
+    expect(html).toContain(
+      'appointment scheduling: the name, company and email address of the person who books',
+    );
+    expect(html).toContain(
+      'scheduling deliveries, pickups and visits, and matching an appointment to the visitor when they arrive,',
+    );
+    expect(html).toContain('is deleted 90 days after its scheduled time');
+    expect(html).toContain('reminders, appointment confirmations)');
+    expect(html).toContain('Our live demo.');
+    expect(html).toContain('Demo check-ins');
   });
 
   it('names every subprocessor in the privacy policy', async () => {
@@ -293,14 +410,21 @@ describe('for search engines', () => {
       'https://entrisa.com/support',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
+      ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
+      ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
+      ...COST_GUIDE.map((path) => `https://entrisa.com${path}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });
 });
 
 describe('help and the guides (decision 0039)', () => {
-  const FOOT_LINK =
-    '<nav class="footsupport" aria-label="Help"><a href="/support">Support</a></nav>';
+  const FOOT_LINKS = [
+    '<a href="/quickstart">Quickstart</a>',
+    '<a href="/security">Security &amp; privacy</a>',
+    '<a href="/support">Support</a>',
+  ];
   const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
 
   it('serves /support in English then Spanish, with the email and no reply-time promise', async () => {
@@ -354,10 +478,11 @@ describe('help and the guides (decision 0039)', () => {
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
   });
 
-  it('puts the Support link in the footer band of every public page, outside the reviewed footer', async () => {
+  it('puts Support and the guides in the footer band of every public page, outside the reviewed footer', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
-      expect(html, url).toContain(FOOT_LINK);
+      const product = /<nav aria-label="Product">[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+      for (const link of FOOT_LINKS) expect(product, url).toContain(link);
       const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
       expect(footer, url).not.toContain('/support');
     }
@@ -445,7 +570,7 @@ describe('search results and share cards (decision 0043)', () => {
       expect(meta(html, 'og:type'), url).toBe('website');
       expect(meta(html, 'og:site_name'), url).toBe('Entrisa');
       expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa.png');
-      expect(meta(html, 'og:locale'), url).toBe('en_US');
+      expect(meta(html, 'og:locale'), url).toBe(langOf(html) === 'es' ? 'es_US' : 'en_US');
       expect(meta(html, 'twitter:card'), url).toBe('summary_large_image');
     }
   });
@@ -506,10 +631,10 @@ describe('search results and share cards (decision 0043)', () => {
     expect(blocks[0]).not.toMatch(/sqf|nsf|compliant/i);
   });
 
-  it('keeps structured data to the front page, and every block is valid JSON', async () => {
+  it('gives every public page one block of structured data, and every block is valid JSON', async () => {
     for (const url of PUBLIC_PAGES) {
       const blocks = jsonLdBlocks((await get(url)).body);
-      expect(blocks.length, url).toBe(url === '/' ? 1 : 0);
+      expect(blocks.length, url).toBe(1);
       for (const block of blocks) expect(() => JSON.parse(block) as unknown, url).not.toThrow();
     }
   });
@@ -540,5 +665,86 @@ describe('search results and share cards (decision 0043)', () => {
     expect(res.body).toContain(`${String(TRIAL_DAYS)}-day free trial`);
     for (const path of PUBLIC_PAGES) expect(res.body).toContain(`(https://entrisa.com${path})`);
     expect(res.body).not.toMatch(/sqf|nsf|compliant|attorney/i);
+  });
+});
+
+describe('the industry cards (decision 0046)', () => {
+  const cards = async () => {
+    const html = (await get('/')).body;
+    const section =
+      /<div class="bento inds" data-industries>[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    return [
+      ...section.matchAll(
+        /<article class="tile ind([^"]*)" data-ind="(\w+)">([\s\S]*?)<\/article>/g,
+      ),
+    ].map((m) => ({ open: (m[1] ?? '').includes('is-active'), key: m[2] ?? '', body: m[3] ?? '' }));
+  };
+
+  it('are three, in order, with food open and the others closed, as the page reads without JavaScript', async () => {
+    const all = await cards();
+    expect(all.map((c) => [c.key, c.open])).toEqual([
+      ['food', true],
+      ['logistics', false],
+      ['manufacturing', false],
+    ]);
+    for (const c of all) {
+      expect(c.body, c.key).toContain(`<h3 class="ind-h" id="ind-${c.key}-h">`);
+      expect(c.body, c.key).toContain(`<p class="ind-desc">`);
+      expect(c.body, c.key).toMatch(
+        new RegExp(`<div class="ind-panel" id="ind-${c.key}-panel"${c.open ? '>' : ' hidden>'}`),
+      );
+      // The sample is one labelled picture of the product, never a form: no controls.
+      expect(c.body, c.key).toMatch(
+        /<div class="stop" role="img" aria-label="Illustration, with sample data: [^"]+">/,
+      );
+      expect(c.body, c.key).not.toMatch(/<(button|input|select|textarea|a)\b|on\w+=/);
+    }
+  });
+
+  it('show each new line in English, and every line has its Spanish waiting', async () => {
+    const html = (await get('/')).body;
+    for (const [key, text] of Object.entries(INDUSTRY_TEXT)) {
+      expect(text.en.trim(), key).not.toBe('');
+      expect(text.es.trim(), key).not.toBe('');
+      expect(text.es, key).not.toBe(text.en);
+      expect(html, key).toContain(text.en);
+    }
+  });
+
+  it('use the words the product uses: the driver questions, the On site list, the expired-certificate message', async () => {
+    const { readFileSync } = await import('node:fs');
+    const root = new URL('../../../../', import.meta.url);
+    const pack = JSON.parse(
+      readFileSync(new URL('packs/warehouse_manufacturing.json', root), 'utf8'),
+    ) as {
+      visitorTypes: {
+        key: string;
+        name: { en: string; es: string };
+        questions: {
+          label: { en: string; es: string };
+          options?: { label: { en: string; es: string } }[];
+        }[];
+      }[];
+    };
+    const driver = pack.visitorTypes.find((t) => t.key === 'driver');
+    const [purpose, load] = driver?.questions ?? [];
+    expect(INDUSTRY_TEXT.driver).toEqual(driver?.name);
+    expect(INDUSTRY_TEXT.driverPurpose).toEqual(purpose?.label);
+    expect([INDUSTRY_TEXT.pickingUp, INDUSTRY_TEXT.delivering, INDUSTRY_TEXT.both]).toEqual(
+      purpose?.options?.map((o) => o.label),
+    );
+    expect(INDUSTRY_TEXT.loadNumber).toEqual(load?.label);
+    const web = (name: string) => readFileSync(new URL(`apps/web/src/i18n/${name}`, root), 'utf8');
+    const said = (file: string, text: string) => {
+      expect(web(file).replace(/\s+/g, ' ')).toContain(text);
+    };
+    said('en.ts', INDUSTRY_TEXT.expiredBlock.en);
+    said('es.ts', INDUSTRY_TEXT.expiredBlock.es);
+    said('en.ts', `'${INDUSTRY_TEXT.expirationDate.en}'`);
+    said('es.ts', `'${INDUSTRY_TEXT.expirationDate.es}'`);
+    said('en.ts', `'${INDUSTRY_TEXT.certificate.en}'`);
+    said('es.ts', `'${INDUSTRY_TEXT.certificate.es}'`);
+    said('staff-en.ts', `'${INDUSTRY_TEXT.onSiteNow.en}'`);
+    said('staff-es.ts', `'${INDUSTRY_TEXT.onSiteNow.es}'`);
   });
 });

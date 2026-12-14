@@ -1,6 +1,6 @@
 import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
-import { parseConfig, ServerConfig } from './config.ts';
+import { parseConfig, reviewAskSettings, s3Settings, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
@@ -15,6 +15,7 @@ import { leadSender } from './leads/senders.ts';
 import { randomSecret, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, twilioSmsProvider } from './leads/sms/provider.ts';
 import { buildServer } from './server.ts';
+import { createStorage } from './storage/index.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
@@ -27,15 +28,10 @@ const billingLog = {
   },
 };
 const billing =
-  config.BILLING_PROVIDER === 'stripe' &&
-  config.STRIPE_SECRET_KEY &&
-  config.STRIPE_WEBHOOK_SECRET &&
-  config.STRIPE_PRICE_MONTHLY &&
-  config.STRIPE_PRICE_YEARLY
+  config.BILLING_PROVIDER === 'stripe' && config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
     ? stripeProvider({
         secretKey: config.STRIPE_SECRET_KEY,
         webhookSecret: config.STRIPE_WEBHOOK_SECRET,
-        prices: { monthly: config.STRIPE_PRICE_MONTHLY, yearly: config.STRIPE_PRICE_YEARLY },
         trialDays: TRIAL_DAYS,
         manageConfigurationOverride: config.STRIPE_PORTAL_CONFIGURATION_MANAGE ?? null,
         logError: (message) => {
@@ -43,6 +39,18 @@ const billing =
         },
       })
     : null;
+
+// The file bucket (decision 0058), or none (files stay in Postgres). Made before
+// the server's logger exists; its lines go through this until then.
+const storageLog = {
+  info: (obj: object, msg: string): void => {
+    process.stdout.write(`${JSON.stringify({ level: 30, ...obj, msg })}\n`);
+  },
+  warn: (obj: object, msg: string): void => {
+    process.stdout.write(`${JSON.stringify({ level: 40, ...obj, msg })}\n`);
+  },
+};
+const storage = createStorage(s3Settings(config), storageLog);
 
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
@@ -76,6 +84,12 @@ const app = await buildServer({
   trustProxy: config.TRUST_PROXY,
   publicUrl: config.PUBLIC_URL,
   allowDraftPacks: config.ALLOW_DRAFT_PACKS,
+  signupMaxPerHour: config.SIGNUP_MAX_PER_HOUR,
+  documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
+  schedulingEnabled: config.SCHEDULING_ENABLED,
+  demoEnabled: config.DEMO_ENABLED,
+  reviewAsk: reviewAskSettings(config),
+  storage,
   billing,
   retentionCoupons: {
     fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
@@ -93,6 +107,21 @@ const app = await buildServer({
 billingLog.error = (message) => {
   app.log.error(message);
 };
+storageLog.info = (obj, msg) => {
+  app.log.info(obj, msg);
+};
+storageLog.warn = (obj, msg) => {
+  app.log.warn(obj, msg);
+};
+app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage');
+// Whether new checkouts can start (decision 0067): both prices found by lookup
+// key and equal to PRICES. A problem is logged at error level by the resolver;
+// the app starts either way, and checkout answers 502 until it is fixed.
+if (billing)
+  void billing.checkPrices().then((ok) => {
+    if (ok) app.log.info('Stripe prices: both found and equal to PRICES');
+    else app.log.error('Stripe prices: not both usable at startup; new checkouts are refused');
+  });
 
 // The config check has already refused to start without each transport's settings.
 const transport =
@@ -131,6 +160,8 @@ const leadEmail =
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  storage,
+  sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   leads: {
     settings: leads,
     sender: leadSender({

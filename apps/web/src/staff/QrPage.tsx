@@ -6,7 +6,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { COMPANY } from '@app/shared/legal';
 import { Notice } from '../ui/ui.tsx';
 import { Badge, PageTitle } from './parts.tsx';
-import { QrCode } from './QrCode.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
 
 const CARD =
   'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
@@ -109,6 +109,15 @@ export function QrPage({
                   >
                     {t('qr.open')}
                   </a>
+                  {/* Works before the trial too; nothing is saved (decision 0057). */}
+                  {canEdit && (
+                    <Link
+                      href={`/preview/${p.id}`}
+                      className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                    >
+                      {t('preview.link')}
+                    </Link>
+                  )}
                 </div>
               </>
             ) : (

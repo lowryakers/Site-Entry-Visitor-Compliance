@@ -7,9 +7,18 @@ import { CHECKOUT_TEXT_MAX, chargeSentence } from '../../src/billing/checkout-te
 import { checkoutSessionParams, type CheckoutInput } from '../../src/billing/provider.ts';
 
 const options = {
-  prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
+  prices: {
+    monthly: {
+      id: 'price_monthly',
+      product: 'prod_entrisa',
+      unitAmountCents: PRICES.monthly * 100,
+    },
+    yearly: { id: 'price_yearly', product: 'prod_entrisa', unitAmountCents: PRICES.yearly * 100 },
+  },
   trialDays: TRIAL_DAYS,
 };
+const m = String(PRICES.monthly);
+const y = String(PRICES.yearly);
 const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
   orgId: '00000000-0000-4000-8000-000000000001',
   email: 'owner@example.com',
@@ -22,20 +31,24 @@ const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
   ...over,
 });
 
+// Built from PRICES: today "$49 per location every month" and "$490 per location every year".
 const EXPECTED = {
   en: {
-    monthly:
-      'After your 14-day free trial, your card is charged $39 per location every month, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.',
-    yearly:
-      'After your 14-day free trial, your card is charged $390 per location every year, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.',
+    monthly: `After your 14-day free trial, your card is charged $${m} per location every month, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    yearly: `After your 14-day free trial, your card is charged $${y} per location every year, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   },
   es: {
-    monthly:
-      'Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $39 por ubicación cada mes, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.',
-    yearly:
-      'Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $390 por ubicación cada año, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.',
+    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${m} por ubicación cada mes, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${y} por ubicación cada año, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
   },
 } as const;
+
+it('the published prices are $49 a month and $490 a year (decision 0067)', () => {
+  expect(EXPECTED.en.monthly).toContain('$49 per location every month');
+  expect(EXPECTED.en.yearly).toContain('$490 per location every year');
+  expect(EXPECTED.es.monthly).toContain('$49 por ubicación cada mes');
+  expect(EXPECTED.es.yearly).toContain('$490 por ubicación cada año');
+});
 
 describe('checkoutSessionParams', () => {
   for (const language of ['en', 'es'] as const)
@@ -55,6 +68,13 @@ describe('checkoutSessionParams', () => {
     expect(params).not.toHaveProperty('custom_text');
     expect(params.locale).toBe('es');
     expect(params.subscription_data).not.toHaveProperty('trial_period_days');
+  });
+
+  it('turns Managed Payments off on every session, with or without a trial (it refuses custom_text)', () => {
+    for (const withTrial of [true, false])
+      expect(checkoutSessionParams(input({ withTrial }), options).managed_payments).toEqual({
+        enabled: false,
+      });
   });
 
   it('keeps everything else as before', () => {

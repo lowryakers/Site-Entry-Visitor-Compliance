@@ -201,7 +201,9 @@ describe('sending', () => {
           org_id: orgId,
           user_id: user.id,
           token_hash: randomUUID().replace(/-/g, '').padEnd(64, '0'),
-          expires_at: new Date(),
+          // Ahead of the row's own created_at (the database's now()), as the table requires;
+          // the bare current time could land on or before it and fail the check.
+          expires_at: new Date(Date.now() + 60_000),
           used_at: new Date(),
         })
         .execute();

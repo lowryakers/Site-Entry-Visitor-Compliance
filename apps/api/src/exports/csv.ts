@@ -66,7 +66,7 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
       .map((a) => `${localize(a.label, language)}: ${answerText(t, language, a)}`)
       .join('; '),
     v.signatures.map((s) => `${s.agreementTitle} (${t('revision', { n: s.revision })})`).join('; '),
-    v.documents.map((d) => documentText(t, d)).join('; '),
+    v.documents.map((d) => documentText(t, d, v.timezone)).join('; '),
     v.id,
     v.covered
       .map(

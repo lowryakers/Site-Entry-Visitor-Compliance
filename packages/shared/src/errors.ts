@@ -14,8 +14,22 @@ export const ErrorCode = z.enum([
   // The site's subscription does not allow sign-in right now.
   'site_inactive',
   'rate_limited',
+  // A site's visitors uploaded the day's most documents (the Dec 11 audit).
+  'too_many_uploads',
+  'demo_busy',
+  // A booking's time was taken by someone else first (decision 0047).
+  'slot_taken',
+  // A booking's time had already begun when it was booked or moved to.
+  'slot_started',
+  // A booking's time no longer fits the site's rules (notice, hours, days ahead).
+  'slot_unavailable',
   // The payment provider refused or failed; the details stay in the server's log.
   'billing_unavailable',
+  // The file store did not answer in time where the site needs the document
+  // before entry (decision 0058). Sent with Retry-After; try again shortly.
+  'storage_unavailable',
+  // A retry for a document upload the site already has (decision 0058): 409.
+  'upload_received',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -24,6 +38,11 @@ export const ErrorResponse = z.object({
   error: z.object({
     code: ErrorCode,
     message: z.string(),
+    /**
+     * too_many_uploads only (decision 0048): whether the visitor may go on
+     * without the file. False where the site blocks missing documents.
+     */
+    canContinue: z.boolean().optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;

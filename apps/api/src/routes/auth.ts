@@ -21,6 +21,8 @@ import {
   useLoginLink,
   type AccountsContext,
 } from '../domain/accounts.ts';
+import { SlidingWindow } from '../domain/sliding-window.ts';
+import { HttpError } from '../http/http-error.ts';
 import { SESSION_COOKIE, userOf } from '../http/user-auth.ts';
 import { captureLead, leadContactOf } from '../leads/capture.ts';
 import type { LeadsSettings } from '../leads/settings.ts';
@@ -35,8 +37,13 @@ export const authRoutes =
     ctx: AccountsContext,
     packs: ReadonlyMap<string, Pack>,
     leads: { settings: LeadsSettings; onQueued: () => void },
+    signupMaxPerHour: number | null = null,
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
+    // All new customers together, an hour at a time: a flood of sign-ups from
+    // many addresses stops here, before anything is created (the Dec 11 audit).
+    const signups =
+      signupMaxPerHour === null ? null : new SlidingWindow(signupMaxPerHour, 60 * 60 * 1000);
     const secure = new URL(ctx.publicUrl).protocol === 'https:';
     const cookie = { path: '/', httpOnly: true, sameSite: 'lax' as const, secure };
 
@@ -66,9 +73,22 @@ export const authRoutes =
         schema: { body: SignUpRequest, response: { 200: LinkSent } },
       },
       async (request) => {
+        if (signups?.full()) {
+          if (signups.firstRefusal())
+            request.log.warn(
+              { max: signups.max },
+              'sign-up cap reached: new sign-ups refused for the rest of the hour',
+            );
+          throw new HttpError(
+            429,
+            'rate_limited',
+            'Too many requests. Wait a moment and try again.',
+          );
+        }
         // Checked first: a bad number or stale consent wording creates nothing.
         const contact = leadContactOf(request.body, leads.settings);
         const { orgId } = await signUp(ctx, packs, request.body);
+        if (orgId !== null) signups?.record();
         // An address that already owns a site was sent a sign-in link: no new lead.
         if (orgId === null) return { sent: true as const };
         // After the sign-up has committed, and never a reason for it to fail.
@@ -109,9 +129,13 @@ export const authRoutes =
         schema: { body: ConsumeLinkRequest, response: { 200: SessionInfo } },
       },
       async (request, reply) => {
-        const { sessionToken, info } = await useLoginLink(ctx.db, request.body.token);
+        const { sessionToken, info } = await useLoginLink(
+          ctx.db,
+          request.body.token,
+          ctx.schedulingEnabled === true,
+        );
         reply.setCookie(SESSION_COOKIE, sessionToken, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
-        return info;
+        return { ...info, uploads: ctx.uploads ?? 'inline' };
       },
     );
 
@@ -120,7 +144,10 @@ export const authRoutes =
       { config: { access: 'user' }, schema: { response: { 200: SessionInfo } } },
       async (request) => {
         const user = userOf(request);
-        return withTenant(ctx.db, user.orgId, (tx) => sessionInfo(tx, user.userId));
+        const info = await withTenant(ctx.db, user.orgId, (tx) =>
+          sessionInfo(tx, user.userId, ctx.schedulingEnabled === true),
+        );
+        return { ...info, uploads: ctx.uploads ?? 'inline' };
       },
     );
 

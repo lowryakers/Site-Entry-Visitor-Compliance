@@ -2,6 +2,7 @@
 // privacy overview, as pages in the site's own layout, each with its PDF. The
 // words follow the PDFs Lowry wrote; the screenshots show sample data.
 import { COMPANY } from '@app/shared/legal';
+import { PRICES } from '@app/shared/plans';
 import { escapeHtml, layout } from './pages.ts';
 
 /** Rules for the guides only: figures, side notes and the PDF link. Colours
@@ -33,7 +34,7 @@ const figure = (file: string, width: number, height: number, alt: string, captio
 const pdf = (file: string) =>
   `<p><a class="pdf" href="/guides/${file}" download>Download this guide as a PDF</a></p>`;
 
-export function quickstartPage(appUrl: string): string {
+export function quickstartPage(appUrl: string, demo = false): string {
   const body = `<main class="doc guide">
 <h1>Quickstart: from sign-up to your first visitor</h1>
 <p class="lead">About ten minutes for a new site owner. Names in bold are the buttons and menus you will see in ${product}.</p>
@@ -49,7 +50,7 @@ ${pdf('entrisa-quickstart.pdf')}
 <li><h3>Invite your team</h3>
 <p>In <strong>Setup → Your team</strong>, add each person’s name and work email, choose <strong>Owner</strong>, <strong>Admin</strong> or <strong>Staff</strong>, and <strong>Send invitation</strong>. The emailed link works for 7 days; nobody needs a password. Add the people visitors come to see under <strong>Hosts</strong> so they get an arrival email.</p></li>
 <li><h3>Start your free trial</h3>
-<p>Your QR code goes live when the 14-day trial starts. As the owner, open <strong>Billing</strong> and choose <strong>Start free trial</strong> on the monthly ($39) or yearly ($390) plan, per location.</p></li>
+<p>Your QR code goes live when the 14-day trial starts. As the owner, open <strong>Billing</strong> and choose <strong>Start free trial</strong> on the monthly ($${String(PRICES.monthly)}) or yearly ($${String(PRICES.yearly)}) plan, per location.</p></li>
 <li><h3>Print the entrance poster</h3>
 <p>Open <strong>QR code</strong> and choose <strong>Print poster</strong>. The poster says “Sign in here” in English and Spanish. Put it up where visitors arrive.</p></li>
 </ol>
@@ -77,23 +78,23 @@ ${figure('quickstart-roll-call.png', 970, 754, 'An evacuation roll call: 2 of 4 
 <p class="sample">Screens show sample data for a fictional plant.</p>
 </main>`;
   return layout(
-    `Quickstart · ${COMPANY.product}`,
+    `Quickstart | ${COMPANY.product}`,
     `From sign-up to your first visitor in about ten minutes: set up ${COMPANY.product} step by step, from visitor types and agreements to the entrance poster.`,
     appUrl,
     body,
     GUIDE_STYLE,
-    { path: '/quickstart' },
+    { path: '/quickstart', demo },
   );
 }
 
-export function securityPage(appUrl: string): string {
+export function securityPage(appUrl: string, demo = false): string {
   const body = `<main class="doc guide">
 <h1>Security &amp; privacy at a glance</h1>
 <p class="lead">For plant IT and QA managers: what ${product} keeps, who can see it, and how it is protected.</p>
 ${pdf('entrisa-security.pdf')}
 <h2 id="data">What data ${product} keeps and why</h2>
 <ul>
-<li><strong>Visitors:</strong> what your site asks for (name, company, optionally email and phone), who they came to see, and arrival and departure times.</li>
+<li><strong>Visitors:</strong> what your site asks for (name, an email or phone, and optionally company), who they came to see, and arrival and departure times.</li>
 <li><strong>Screening:</strong> kept only as “passed”, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
 <li><strong>Agreements:</strong> the exact wording and language signed, the typed name and any drawn signature.</li>
 <li><strong>Documents</strong> visitors upload, such as a certificate of insurance. No ID photos.</li>
@@ -161,11 +162,11 @@ ${pdf('entrisa-security.pdf')}
 <p>Full details: <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/dpa">Data Processing Addendum</a></p>
 </main>`;
   return layout(
-    `Security & privacy · ${COMPANY.product}`,
+    `Security & privacy | ${COMPANY.product}`,
     `What ${COMPANY.product} keeps, who can see it, sign-in without passwords, backups, hosting and encryption, retention, sub-processors, and reporting a security issue.`,
     appUrl,
     body,
     GUIDE_STYLE,
-    { path: '/security' },
+    { path: '/security', demo },
   );
 }

@@ -5,7 +5,25 @@
 // rules in layout(), so the legal pages never load it.
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
-import { escapeHtml, layout } from './pages.ts';
+import {
+  escapeHtml,
+  guidesRow,
+  GUIDES_ROW_STYLE,
+  type JsonLdNode,
+  layout,
+  softwareApplication,
+} from './pages.ts';
+import {
+  CSS_DELIVERY,
+  DELIVERY_FAQ,
+  deliveryHeroLine,
+  deliveryIncluded,
+  deliverySection,
+} from './delivery.ts';
+import { CSS_WHO, industriesSection } from './industries.ts';
+import { publicPagesFor } from './registry.ts';
+import { CSS_TRY, tryBand, tryEn } from './try.ts';
+import { CSS_VIDEO, videoSection } from './video.ts';
 
 // The yearly plan against twelve monthly payments: what it saves, and what it
 // comes to a month. Worked out from the prices, never typed in.
@@ -230,31 +248,6 @@ const CSS_PLAN = `
 }
 `;
 
-const CSS_WHO = `
-.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
-.tile{border-radius:var(--r-lg);padding:36px;position:relative;overflow:hidden}
-.tile h3{font:500 clamp(26px,2.3vw,32px)/1.12 var(--display);letter-spacing:-.015em;margin:22px 0 12px}
-.tile p{margin:0}
-.ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center}
-.ico svg{width:28px;height:28px}
-.t-food{grid-column:span 7;grid-row:span 2;background:var(--teal);color:#fff;display:flex;flex-direction:column}
-.t-food .ico{background:rgba(255,255,255,.16);color:#fff}
-.t-food p{font-size:18px;max-width:30rem}
-.t-other{grid-column:span 5;background:#fff;box-shadow:0 0 0 1px var(--line)}
-.t-other .ico{background:var(--mint-100);color:var(--teal-700)}
-.t-other p{color:var(--muted)}
-.stop{margin-top:auto;padding-top:34px}
-.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
-.stop-ui .q{font-weight:700;margin:4px 0 12px;font-size:16px}
-.stop-ui .yn{max-width:230px}
-.stop-ui .yn span.warn{background:#B42318;border-color:#B42318;color:#fff}
-.stop-msg{margin-top:14px;display:flex;gap:12px;background:#FDECEA;border-radius:14px;padding:13px 14px;color:#7A1A12;font-size:14.5px;line-height:1.4}
-.stop-msg svg{width:22px;height:22px;flex:none;color:#B42318}
-.stop-msg b{display:block}
-@media (max-width:1100px){.t-food,.t-other{grid-column:span 12}}
-@media (max-width:720px){.tile{padding:26px}}
-`;
-
 const CSS_SUCCESS = `
 .counts{background:var(--ink);color:#fff}
 .counts .sec-head h2{color:#fff}
@@ -368,19 +361,27 @@ const icon = (name: string) => `<svg aria-hidden="true"><use href="#i-${name}"/>
 const tick = icon('check');
 const trialButton = (signup: string, kind = 'primary') =>
   `<a class="btn ${kind}" href="${signup}">Start free trial ${icon('arrow')}</a>`;
+/** Beside the trial button while the demo is on (decision 0049): secondary. */
+const demoButton = (demo: boolean) =>
+  demo ? `<a class="btn ghost" href="/try">${tryEn('button2')}</a>` : '';
 
 // The sample QR code (decorative) on the Scan step: a real 25-module code for
 // https://entrisa.com, so anyone who scans it from the page lands somewhere useful.
 const QR_PATH =
   'M0 0h7v1h-7zM8 0h2v1h-2zM11 0h2v1h-2zM14 0h1v1h-1zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM11 1h1v1h-1zM13 1h2v1h-2zM16 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h6v1h-6zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h5v1h-5zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h2v1h-2zM14 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM14 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM12 7h1v1h-1zM14 7h3v1h-3zM0 8h1v1h-1zM2 8h1v1h-1zM6 8h2v1h-2zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM2 9h4v1h-4zM9 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM18 9h2v1h-2zM21 9h1v1h-1zM23 9h2v1h-2zM0 10h3v1h-3zM6 10h1v1h-1zM9 10h3v1h-3zM15 10h1v1h-1zM20 10h3v1h-3zM24 10h1v1h-1zM1 11h5v1h-5zM7 11h2v1h-2zM10 11h2v1h-2zM13 11h1v1h-1zM18 11h2v1h-2zM21 11h1v1h-1zM0 12h3v1h-3zM4 12h6v1h-6zM12 12h2v1h-2zM15 12h2v1h-2zM18 12h2v1h-2zM24 12h1v1h-1zM1 13h1v1h-1zM4 13h1v1h-1zM7 13h3v1h-3zM12 13h1v1h-1zM15 13h5v1h-5zM23 13h2v1h-2zM0 14h3v1h-3zM5 14h2v1h-2zM9 14h2v1h-2zM12 14h4v1h-4zM18 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h2v1h-2zM8 15h5v1h-5zM14 15h2v1h-2zM19 15h3v1h-3zM0 16h4v1h-4zM6 16h1v1h-1zM13 16h8v1h-8zM23 16h1v1h-1zM8 17h1v1h-1zM13 17h4v1h-4zM20 17h1v1h-1zM24 17h1v1h-1zM0 18h7v1h-7zM8 18h2v1h-2zM11 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM9 19h1v1h-1zM13 19h1v1h-1zM15 19h2v1h-2zM20 19h1v1h-1zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h3v1h-3zM15 20h6v1h-6zM23 20h2v1h-2zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM9 21h2v1h-2zM12 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM22 21h2v1h-2zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h4v1h-4zM19 22h3v1h-3zM23 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM11 23h2v1h-2zM14 23h1v1h-1zM16 23h1v1h-1zM19 23h2v1h-2zM0 24h7v1h-7zM8 24h1v1h-1zM13 24h2v1h-2zM16 24h2v1h-2zM21 24h1v1h-1zM24 24h1v1h-1z';
 
-const hero = (signup: string) => `<section class="hero" aria-labelledby="hero-h">
+const hero = (
+  signup: string,
+  demo: boolean,
+  scheduling: boolean,
+) => `<section class="hero" aria-labelledby="hero-h">
   <div class="wrap">
     <div class="hero-copy">
       <h1 id="hero-h" class="display"><span class="beat">Every visitor.</span> <span class="beat"><span class="b2">Screened, signed,</span> <span class="b3"><em>accounted for.</em></span></span></h1>
       <p class="lead">Visitor sign-in for plants and warehouses. Print a QR code and you're live.</p>
-      <div class="actions">
+${scheduling ? `      ${deliveryHeroLine()}\n` : ''}      <div class="actions">
         ${trialButton(signup)}
+        ${demoButton(demo)}
         <a class="btn ghost" href="#audit">See the audit packet</a>
       </div>
       <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a> · Cancel anytime</p>
@@ -468,7 +469,7 @@ const facts = `<section class="facts" aria-labelledby="guide-h">
   </div>
 </section>`;
 
-const plan = (signup: string) => `<section class="sec" aria-labelledby="what">
+const plan = (signup: string, demo: boolean) => `<section class="sec" aria-labelledby="what">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="what" class="display">Three steps. <em>No binder.</em></h2>
@@ -501,7 +502,7 @@ const plan = (signup: string) => `<section class="sec" aria-labelledby="what">
         <p>Live list, roll call, audit packet.</p>
       </article>
     </div>
-    <div class="actions how-cta">${trialButton(signup)}</div>
+    <div class="actions how-cta">${trialButton(signup)}${demoButton(demo)}</div>
   </div>
 </section>`;
 
@@ -510,31 +511,7 @@ const who = `<section class="sec tight" aria-labelledby="who">
     <div class="sec-head">
       <h2 id="who" class="display">Built for plants and <em>warehouses.</em></h2>
     </div>
-    <div class="bento">
-      <article class="tile t-food">
-        <div class="ico">${icon('factory')}</div>
-        <h3>Food, beverage and supplement plants</h3>
-        <p>Illness screening that stops entry, and the records SQF and FDA auditors ask for.</p>
-        <div class="stop" aria-hidden="true">
-          <div class="stop-ui">
-            <div class="k">Health check</div>
-            <div class="q">Any vomiting, diarrhea or fever in the last 48 hours?</div>
-            <div class="yn"><span class="warn">Yes</span><span>No</span></div>
-            <div class="stop-msg">${icon('stop')}<div><b>Entry stopped</b>Please don't enter the plant today.</div></div>
-          </div>
-        </div>
-      </article>
-      <article class="tile t-other">
-        <div class="ico">${icon('truck')}</div>
-        <h3>Warehouses and 3PL</h3>
-        <p>Drivers and contractors signed in at the dock, and a live list of who's on site.</p>
-      </article>
-      <article class="tile t-other">
-        <div class="ico">${icon('gear')}</div>
-        <h3>Manufacturing</h3>
-        <p>Contractor rules and current insurance on file before work starts.</p>
-      </article>
-    </div>
+    ${industriesSection(icon)}
   </div>
 </section>`;
 
@@ -581,7 +558,10 @@ const success = `<section class="sec counts" aria-labelledby="counts-h">
 
 // The paragraph under the plans is one of the parts a payment processor
 // reviewed (test/api/fixtures/stripe-reviewed.html): keep it word for word.
-const pricing = (signup: string) => `<section class="sec" aria-labelledby="pricing">
+const pricing = (
+  signup: string,
+  scheduling: boolean,
+) => `<section class="sec" aria-labelledby="pricing">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="pricing" class="display">One price per location. <em>Everything included.</em></h2>
@@ -598,7 +578,7 @@ const pricing = (signup: string) => `<section class="sec" aria-labelledby="prici
         <p class="sub">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
       </div>
     </div>
-    <div class="price-note">
+${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
 <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
     </div>
     <div class="actions">${trialButton(signup)}</div>
@@ -607,7 +587,7 @@ const pricing = (signup: string) => `<section class="sec" aria-labelledby="prici
 
 /** The visible "Questions, answered" items, and the FAQPage data built from the
  * same words (decision 0043). Answers are HTML; the data gets their text. */
-const FAQ_ITEMS = [
+const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   {
     question: 'Do I need a card for the trial?',
     answer: `Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.`,
@@ -625,72 +605,42 @@ const FAQ_ITEMS = [
     question: 'Does it work in Spanish?',
     answer: `Yes. ${COMPANY.product} works in English and Spanish, and your rules can be signed in either.`,
   },
-] as const;
+];
 
-const WEBSITE_URL = COMPANY.website.replace(/\/+$/, '');
+/** The questions shown: delivery scheduling's after the others, only while it is on. */
+const faqItems = (scheduling: boolean) => (scheduling ? [...FAQ_ITEMS, DELIVERY_FAQ] : FAQ_ITEMS);
 
 /**
- * What the front page tells search engines (schema.org): the company, the
- * product with its two prices per location, and the FAQ above. No ratings or
- * reviews: there are none to show.
+ * What the front page tells search engines (schema.org), after the
+ * Organization layout() gives every page: the product with its two prices per
+ * location, and the FAQ above. No ratings or reviews: there are none to show.
  */
-export const HOME_STRUCTURED_DATA = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${WEBSITE_URL}/#organization`,
-      name: COMPANY.legalName,
-      brand: { '@type': 'Brand', name: COMPANY.product },
-      url: WEBSITE_URL,
-      logo: `${WEBSITE_URL}/brand/entrisa-logo-horizontal-light.png`,
-      email: COMPANY.email,
-    },
-    {
-      '@type': 'SoftwareApplication',
-      name: COMPANY.product,
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web',
-      inLanguage: ['en', 'es'],
-      url: WEBSITE_URL,
-      publisher: { '@id': `${WEBSITE_URL}/#organization` },
-      offers: [
-        { period: 'MON', price: PRICES.monthly, name: 'Monthly, per location' },
-        { period: 'ANN', price: PRICES.yearly, name: 'Yearly, per location' },
-      ].map(({ period, price, name }) => ({
-        '@type': 'Offer',
-        name,
-        price: String(price),
-        priceCurrency: 'USD',
-        priceSpecification: {
-          '@type': 'UnitPriceSpecification',
-          price: String(price),
-          priceCurrency: 'USD',
-          unitCode: period,
-          referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitText: 'location' },
-        },
-      })),
-    },
-    {
-      '@type': 'FAQPage',
-      mainEntity: FAQ_ITEMS.map((item) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: { '@type': 'Answer', text: item.answer.replace(/<[^>]+>/g, '') },
-      })),
-    },
-  ],
-};
+export const homeStructuredData = (scheduling: boolean): readonly JsonLdNode[] => [
+  softwareApplication(),
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqItems(scheduling).map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer.replace(/<[^>]+>/g, '') },
+    })),
+  },
+];
 
 // The FAQ and data <section> tags stay bare: tests find them by their exact tag.
-const faq = `<div class="sec tight">
+const faq = (scheduling: boolean) => `<div class="sec tight">
   <div class="wrap">
 <section aria-labelledby="faq">
     <div class="sec-head">
       <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
     </div>
     <div>
-${FAQ_ITEMS.map((item) => `  <details class="faq"><summary>${item.question}</summary><p>${item.answer}</p></details>\n`).join('')}    </div>
+${faqItems(scheduling)
+  .map(
+    (item) =>
+      `  <details class="faq"><summary>${item.question}</summary><p>${item.answer}</p></details>\n`,
+  )
+  .join('')}    </div>
 </section>
   </div>
 </div>`;
@@ -734,20 +684,31 @@ const closer = (signup: string) => `<section class="closer" aria-labelledby="clo
   </div>
 </section>`;
 
-export function homePage(appUrl: string): string {
+export function homePage(
+  appUrl: string,
+  options: { demo?: boolean; scheduling?: boolean } = {},
+): string {
   const signup = `${escapeHtml(appUrl)}/signup`;
+  // Delivery scheduling (decision 0047): its lines and section only while the
+  // server switch is on; off, the page is exactly as before.
+  const scheduling = options.scheduling === true;
+  const guides = guidesRow(publicPagesFor({ scheduling }));
+  // The demo band, under the hero (decision 0049), only while the demo is on.
   const body = `${ICONS}
 <main>
-${hero(signup)}
+${hero(signup, options.demo === true, scheduling)}
+${options.demo ? tryBand() : ''}
 ${problem}
 ${facts}
-${plan(signup)}
-${who}
+${plan(signup, options.demo === true)}
+${videoSection(scheduling)}
+${scheduling ? `${deliverySection(icon)}\n` : ''}${who}
 ${success}
-${pricing(signup)}
-${faq}
+${pricing(signup, scheduling)}
+${faq(scheduling)}
 ${finePrint}
 ${closer(signup)}
+${guides}
 </main>`;
   return layout(
     `Visitor Sign-In App for Plants & Warehouses | ${COMPANY.product}`,
@@ -764,7 +725,17 @@ ${closer(signup)}
       CSS_PRICING +
       CSS_FAQ +
       CSS_FINE +
-      CSS_CLOSER,
-    { path: '/', jsonLd: HOME_STRUCTURED_DATA },
+      CSS_CLOSER +
+      (options.demo ? CSS_TRY : '') +
+      CSS_VIDEO +
+      (scheduling ? CSS_DELIVERY : '') +
+      (guides ? GUIDES_ROW_STYLE : ''),
+    // The industry cards' script (decision 0046): the front page only.
+    {
+      path: '/',
+      jsonLd: homeStructuredData(scheduling),
+      scripts: ['/site/industries-v1.js', '/site/video-v9.js'],
+      demo: options.demo === true,
+    },
   );
 }
