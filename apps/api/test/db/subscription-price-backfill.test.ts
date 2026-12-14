@@ -69,7 +69,9 @@ it('backfills 3900 for a monthly row and 39000 for a yearly row, and leaves a pl
   );
   expect(columns).toEqual([]);
 
-  expect(await migrate(TEST_DB.ownerUrl)).toEqual([MIGRATION]);
+  // This migration alone, so a later one in the repository does not change what is applied.
+  await cp(join(MIGRATIONS_DIR, MIGRATION), join(before, MIGRATION));
+  expect(await migrate(TEST_DB.ownerUrl, { dir: before })).toEqual([MIGRATION]);
 
   const { rows } = await admin.query<{ org_id: string; unit_amount_cents: number | null }>(
     'SELECT org_id, unit_amount_cents FROM subscriptions',

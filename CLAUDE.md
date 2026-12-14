@@ -50,6 +50,8 @@ decision record first.
    the list in `test/invariants/routes.test.ts`.
 4. **Migrations** are immutable once merged; schema changes are new files. Run
    `pnpm db:types` after adding one and commit the result.
+   A data change (`UPDATE`/`DELETE`/`INSERT ... SELECT`) lifts forced RLS on
+   each table it touches for its own transaction, or it changes nothing (decision 0068).
 5. **UI strings**: the visitor flow's in `apps/web/src/i18n/en.ts`, staff and
    account screens' in `staff-en.ts` (loaded only with those screens); the `es`
    files must have every key. Every screen passes axe (WCAG 2.1 AA) and never
