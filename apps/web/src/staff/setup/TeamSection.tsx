@@ -14,10 +14,8 @@ import { SetupFormList } from '../SetupHelp.tsx';
 import { PeopleListImport } from './PeopleListImport.tsx';
 import { failureReason } from './SetupPage.tsx';
 
-// max-w-full: WebKit sizes a select to its longest option, which in Spanish is
-// wider than a phone.
 const SELECT =
-  'min-h-(--spacing-touch) max-w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
 export function TeamSection({
   myRole,

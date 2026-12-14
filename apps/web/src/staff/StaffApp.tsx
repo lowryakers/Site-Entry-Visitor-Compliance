@@ -167,10 +167,13 @@ export default function StaffApp() {
           <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
             {session.organization.name}
           </p>
-          {/* Narrower tabs on a phone, wrapping to a second line when they do
-              not fit (in Spanish, say). A row that scrolled sideways inside
-              itself still left Setup 43 px wide on an iPhone in Spanish. */}
-          <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
+          {/* One row on a phone: narrower tabs, and if they still do not fit (in
+              Spanish, say), the row scrolls sideways on its own; the page never does.
+              The padding keeps the focus ring inside the scrolling row. */}
+          <nav
+            aria-label={session.organization.name}
+            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
+          >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
