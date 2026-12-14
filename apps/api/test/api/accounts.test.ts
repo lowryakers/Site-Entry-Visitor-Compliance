@@ -268,12 +268,14 @@ describe('sign-up', () => {
       (await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).json(),
     );
     expect(me).toEqual({
-      user: { name: 'Sam Lee', email, role: 'owner' },
+      user: { id: expect.any(String) as string, name: 'Sam Lee', email, role: 'owner' },
       organization: { name: 'Acme Foods' },
       // Off by default (decision 0047): the server does not offer scheduling.
       scheduling: { available: false, enabled: false },
       // No file bucket on this server: late documents are sent inline (decision 0058).
       uploads: 'inline',
+      // No webhook key on this server: Setup shows no Integrations (decision 0077).
+      webhooks: false,
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });

@@ -339,7 +339,10 @@ export async function loadExport(
 
 /**
  * Roll calls started in the range. A roll call is called across the whole
- * site, so its day is the site's own (the first location's zone).
+ * site, so its day is the site's own (the first location's zone). A start that
+ * joined another roll call (decision 0071) is not one of its own: its people
+ * and marks are on the roll call it joined, so it is left out of the cover's
+ * count, the packet and the spreadsheet.
  */
 async function loadRollCalls(
   tx: TenantTx,
@@ -353,6 +356,7 @@ async function loadRollCalls(
     .leftJoin('users as f', 'f.id', 'r.finished_by')
     .where(day, '>=', sql<string>`${range.from}::date`)
     .where(day, '<=', sql<string>`${range.to}::date`)
+    .where('r.merged_into', 'is', null)
     .select([
       'r.id',
       'r.started_at',

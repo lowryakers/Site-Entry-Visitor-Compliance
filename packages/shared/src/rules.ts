@@ -68,3 +68,12 @@ export const hasWebAddress = (value: string): boolean =>
 
 /** The English error for a name with a web address; the forms say it in each language. */
 export const NO_LINKS_MESSAGE = "Names can't contain web addresses.";
+
+// ── Setup help (decision 0074) ──────────────────────────────────────────────
+
+/** The most people one list adds. */
+export const PEOPLE_LIST_MAX = 50;
+/** An owner asks Entrisa to help for this many days. It ends by itself. */
+export const HELPER_DAYS = 7;
+/** How long a form sent for setup help is kept. */
+export const SETUP_FORM_DAYS = 30;

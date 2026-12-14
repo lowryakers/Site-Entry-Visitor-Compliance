@@ -1,6 +1,7 @@
 // A site's own brand color and welcome line (customer branding): parsing,
 // WCAG contrast, and plain-text checks. Pure functions with no zod, so the
 // browser's live preview and the API's validation are the same code.
+import { looksLikePhone } from './rules.ts';
 
 /** #RRGGBB in any case, or RRGGBB without the #, returned upper-case; else null. */
 export function normalizeBrandColor(input: string): string | null {
@@ -101,12 +102,13 @@ const LOOKS_LIKE_LINK = /https?:\/\/|\bwww\.|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{
 /** One language's text: trimmed, spaces collapsed, checked. Empty → ''. */
 export function cleanWelcome(
   raw: string,
+  max = WELCOME_MAX,
 ): { ok: true; value: string } | { ok: false; error: WelcomeError } {
   if (LINE_BREAK.test(raw)) return { ok: false, error: 'oneLine' };
   const value = raw.replace(/[ \t\u00a0]+/g, ' ').trim();
   if (CONTROL.test(value)) return { ok: false, error: 'plain' };
   if (/[<>]/.test(value) || LOOKS_LIKE_LINK.test(value)) return { ok: false, error: 'plain' };
-  if (value.length > WELCOME_MAX) return { ok: false, error: 'tooLong' };
+  if (value.length > max) return { ok: false, error: 'tooLong' };
   return { ok: true, value };
 }
 
@@ -116,15 +118,38 @@ export function cleanWelcome(
  */
 export function normalizeWelcome(
   input: { en?: string | undefined; es?: string | undefined } | null,
+  max = WELCOME_MAX,
 ):
   | { ok: true; value: { en: string; es?: string } | null }
   | { ok: false; error: WelcomeError; language: 'en' | 'es' } {
   if (!input) return { ok: true, value: null };
-  const en = cleanWelcome(input.en ?? '');
+  const en = cleanWelcome(input.en ?? '', max);
   if (!en.ok) return { ok: false, error: en.error, language: 'en' };
-  const es = cleanWelcome(input.es ?? '');
+  const es = cleanWelcome(input.es ?? '', max);
   if (!es.ok) return { ok: false, error: es.error, language: 'es' };
   if (!en.value && es.value) return { ok: false, error: 'englishFirst', language: 'en' };
   if (!en.value) return { ok: true, value: null };
   return { ok: true, value: es.value ? { en: en.value, es: es.value } : { en: en.value } };
+}
+
+// ── When the check-in page cannot load or send (decision 0072) ───────────────
+
+/** The site's own sentence: the welcome line's rules, a little longer. */
+export const FALLBACK_MAX = 200;
+
+/** The sentence as stored, or null for the default. Same rules as the welcome line. */
+export const normalizeFallback = (
+  input: { en?: string | undefined; es?: string | undefined } | null,
+) => normalizeWelcome(input, FALLBACK_MAX);
+
+/**
+ * The phone a visitor can call, as stored: trimmed, or null when empty. Not
+ * ok when it cannot be a phone number (7 to 15 digits, decision 0044).
+ */
+export function normalizeFallbackPhone(
+  input: string | null,
+): { ok: true; value: string | null } | { ok: false } {
+  const value = (input ?? '').trim();
+  if (!value) return { ok: true, value: null };
+  return value.length <= 40 && looksLikePhone(value) ? { ok: true, value } : { ok: false };
 }

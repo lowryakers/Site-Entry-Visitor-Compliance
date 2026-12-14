@@ -67,7 +67,28 @@ export const staffEs: StaffMessages = {
   'onSite.confirmSignOut': '¿Registrar la salida de {name}?',
   'onSite.updated': 'Actualizado a las {time}',
   'log.title': 'Registro de visitas',
-  'log.search': 'Buscar nombre, correo o empresa',
+  // es: needs a native read
+  'log.search': 'Buscar nombre, empresa, anfitrión o correo',
+  // es: needs a native read
+  'log.views': 'Mostrar',
+  // es: needs a native read
+  'log.view.all': 'Todas las visitas',
+  // es: needs a native read
+  'log.view.documents': 'Certificados vencidos o faltantes',
+  // es: needs a native read
+  'log.view.refused': 'Entradas rechazadas',
+  // es: needs a native read
+  'log.view.onSite': 'Todavía en el sitio',
+  // es: needs a native read
+  'log.view.week': 'Esta semana',
+  // es: needs a native read
+  'log.refused.status': 'No se permitió la entrada',
+  // es: needs a native read
+  'log.refused.note': 'Una entrada rechazada no es una visita. El motivo nunca se muestra.',
+  // es: needs a native read
+  'log.refused.none': 'No hay entradas rechazadas.',
+  // es: needs a native read
+  'log.refused.empty': 'Ninguna entrada rechazada coincide. Pruebe otra búsqueda u otra fecha.',
   'log.from': 'Desde la fecha',
   'log.empty': 'Ninguna visita coincide. Pruebe otra búsqueda u otra fecha.',
   'log.none': 'Todavía no hay visitas. Aparecen aquí después del primer registro.',
@@ -169,6 +190,25 @@ export const staffEs: StaffMessages = {
   'rollCall.history': 'Pases de lista anteriores',
   'rollCall.historyItem': '{date} · {n} de {total} · iniciado por {name}',
   'rollCall.back': 'Volver a quién está en el sitio',
+  // Roll call with no signal (decision 0071).
+  // es: needs a native read
+  'onSite.saved':
+    'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',
+  // es: needs a native read
+  'rollCall.fromSaved':
+    'Sin señal. Este pase de lista usa la lista guardada en este teléfono a las {time}. Puede faltar quien se haya registrado en otro teléfono desde entonces. Sus marcas se guardan en este teléfono y se envían cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.savedReady':
+    'Sin señal. Empezar el pase de lista usará la lista guardada en este teléfono a las {time}.',
+  // es: needs a native read
+  'rollCall.noSaved':
+    'Sin señal y todavía no hay una lista guardada en este teléfono. Abra En el sitio ahora cuando tenga señal, o empiece el pase de lista cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.joined':
+    'Otra persona del personal empezó este pase de lista antes. Este teléfono ya está en el suyo y sus marcas se conservaron.',
+  // es: needs a native read
+  'rollCall.notKept':
+    'No se pudo guardar este pase de lista: se empezó hace demasiado tiempo o el reloj de este teléfono no está bien. Empiece uno nuevo.',
   'team.title': 'Su equipo',
   'team.hint':
     'Personas que pueden entrar para ver quién está en el sitio, el registro de visitas y el pase de lista. Cada una recibe un enlace por correo; sin contraseñas.',
@@ -202,7 +242,8 @@ export const staffEs: StaffMessages = {
   'previous.to': 'Último día',
   'previous.datesInvalid':
     'Indique los dos días, con el primero igual o anterior al último, o deje ambos vacíos.',
-  'previous.choose': 'Subir un CSV o PDF',
+  // es: needs a native read
+  'previous.choose': 'Subir archivos CSV o PDF',
   'previous.uploading': 'Subiendo…',
   'previous.uploaded': 'Se subió {name}.',
   'previous.empty': 'Todavía no hay archivos de un sistema anterior.',
@@ -369,6 +410,11 @@ export const staffEs: StaffMessages = {
   'poster.otherLanguage':
     'Open your phone’s camera, point it at the code, and follow the steps. No app needed.',
   'poster.orVisit': 'O abra:',
+  // De vuelta del pago de Stripe iniciado en "Su sitio está listo" (decisión 0073).
+  // es: needs a native read
+  'poster.trialStarted': 'Su prueba gratuita ha comenzado',
+  // es: needs a native read
+  'poster.trialNext': 'Imprima este cartel y colóquelo en la entrada.',
   'nav.billing': 'Facturación',
   'billing.title': 'Facturación',
   'billing.qrOff':
@@ -529,6 +575,35 @@ export const staffEs: StaffMessages = {
     'Mostrar ‘Registro de visitantes con Entrisa’ al final de sus pantallas de visitantes',
   'branding.link.hint':
     'Un pequeño enlace a Entrisa debajo del último botón. Nunca aparece en una tableta de quiosco.',
+  // When the visitor page cannot load or send (decision 0072).
+  // es: needs a native read
+  'branding.fallback.title': 'Si la página de registro no carga',
+  // es: needs a native read
+  'branding.fallback.hint':
+    'Los visitantes ven esto cuando la página de registro no carga o no se envía en 8 segundos. Déjelo vacío para usar: “Por favor escriba su nombre en la hoja de papel de la recepción. Nosotros lo agregaremos.”',
+  // es: needs a native read
+  'branding.fallback.sentence': 'Qué decir a los visitantes',
+  'branding.fallback.count': '{n}/200',
+  // es: needs a native read
+  'branding.fallback.englishFirst': 'Escriba primero la frase en inglés.',
+  // es: needs a native read
+  'branding.fallback.plain': 'La frase es texto simple: sin enlaces ni HTML.',
+  // es: needs a native read
+  'branding.fallback.oneLine': 'Escriba la frase en una sola línea.',
+  // es: needs a native read
+  'branding.fallback.phone': 'Teléfono al que pueden llamar los visitantes',
+  // es: needs a native read
+  'branding.fallback.phoneHint':
+    'Se muestra como un botón Llamar. Déjelo vacío para no mostrar el botón.',
+  // es: needs a native read
+  'branding.fallback.phoneInvalid': 'Escriba un número de teléfono, como 555-555-0100.',
+  // es: needs a native read
+  'branding.fallback.save': 'Guardar frase y teléfono',
+  // es: needs a native read
+  'branding.fallback.print': 'Imprimir hoja de papel',
+  // es: needs a native read
+  'branding.fallback.printHint':
+    'Una hoja de registro de una página con el nombre de su sitio, para la recepción.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Horario',
   'schedule.title': 'Horario',
@@ -618,4 +693,189 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0077).
+  // es: needs a native read
+  'setup.nav.integrations': 'Integraciones',
+  // es: needs a native read
+  'integrations.title': 'Integraciones',
+  // es: needs a native read
+  'integrations.hint':
+    'Envíe cada entrada y salida a otro sistema que use, en el momento, como un webhook firmado.',
+  // es: needs a native read
+  'integrations.address': 'Dirección del webhook',
+  // es: needs a native read
+  'integrations.addressHint':
+    'Empieza con https://. Le enviamos visit.signed_in y visit.signed_out.',
+  // es: needs a native read
+  'integrations.save': 'Guardar y crear un secreto',
+  // es: needs a native read
+  'integrations.saveNew': 'Guardar y crear un secreto nuevo',
+  // es: needs a native read
+  'integrations.newSecretNote':
+    'Guardar de nuevo crea un secreto nuevo. El anterior deja de funcionar, y lo que esté pendiente no se envía.',
+  // es: needs a native read
+  'integrations.since': 'Enviando desde el {date}',
+  // es: needs a native read
+  'integrations.remove': 'Dejar de enviar',
+  // es: needs a native read
+  'integrations.removed': 'Detenido. No se envía nada más.',
+  // es: needs a native read
+  'integrations.secretTitle': 'Su secreto de firma',
+  // es: needs a native read
+  'integrations.secretOnce':
+    'Cópielo ahora y guárdelo con el sistema que recibe el webhook. No lo volveremos a mostrar.',
+  // es: needs a native read
+  'integrations.copy': 'Copiar el secreto',
+  // es: needs a native read
+  'integrations.copied': 'Copiado',
+  // es: needs a native read
+  'integrations.done': 'Ya lo copié',
+  // es: needs a native read
+  'integrations.refused.not_an_address':
+    'Eso no es una dirección web. Revísela e inténtelo de nuevo.',
+  // es: needs a native read
+  'integrations.refused.not_https': 'La dirección debe empezar con https://.',
+  // es: needs a native read
+  'integrations.refused.has_credentials':
+    'Quite el nombre de usuario y la contraseña de la dirección.',
+  // es: needs a native read
+  'integrations.refused.private_address':
+    'Esa dirección está en una red privada. Use una de internet pública.',
+  // es: needs a native read
+  'integrations.refused.unknown_host':
+    'No encontramos esa dirección. Revísela e inténtelo de nuevo.',
+  // es: needs a native read
+  'integrations.verifyTitle': 'Cómo comprobar que cada envío es nuestro',
+  // es: needs a native read
+  'integrations.verify1':
+    'Cada envío es un POST con un cuerpo JSON y un encabezado Entrisa-Signature: t=<hora>,v1=<firma>.',
+  // es: needs a native read
+  'integrations.verify2':
+    'Calcule HMAC-SHA256 de la hora, un punto y el cuerpo tal como llegó, con el secreto completo como clave. Compárelo con v1 con una comparación de tiempo constante.',
+  // es: needs a native read
+  'integrations.verify3':
+    'Rechácelo si la hora está a más de 5 minutos de su reloj. Entrisa-Delivery es igual en cada reintento, así puede omitir uno que ya tiene.',
+  // es: needs a native read
+  'integrations.fields':
+    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca respuestas de evaluación ni firmas.',
+  // es: needs a native read
+  'integrations.deliveries': 'Últimos 20 envíos',
+  // es: needs a native read
+  'integrations.none': 'Todavía no se ha enviado nada.',
+  // es: needs a native read
+  'integrations.refresh': 'Actualizar',
+  // es: needs a native read
+  'integrations.event.visit.signed_in': 'Entrada',
+  // es: needs a native read
+  'integrations.event.visit.signed_out': 'Salida',
+  // es: needs a native read
+  'integrations.status.pending': 'Por enviar',
+  // es: needs a native read
+  'integrations.status.retrying': 'Reintentando',
+  // es: needs a native read
+  'integrations.status.delivered': 'Entregado',
+  // es: needs a native read
+  'integrations.status.failed': 'Falló',
+  // es: needs a native read
+  'integrations.status.not_sent': 'No enviado',
+  // es: needs a native read
+  'integrations.code': 'Respuesta {code}',
+  // es: needs a native read
+  'integrations.problem.timeout': 'Sin respuesta a tiempo',
+  // es: needs a native read
+  'integrations.problem.connection': 'No se pudo conectar',
+  // es: needs a native read
+  'integrations.problem.address_refused': 'Dirección rechazada',
+  // es: needs a native read
+  'integrations.tries': '{n} intentos',
+  // Setup help (decision 0074).
+  // es: needs a native read
+  'list.open': 'Agregar una lista',
+  // es: needs a native read
+  'list.hint':
+    'Pegue filas de una hoja de cálculo o elija un archivo CSV. Columnas: nombre, correo, idioma (en o es). Hasta {max} a la vez.',
+  // es: needs a native read
+  'list.paste': 'Pegue la lista',
+  // es: needs a native read
+  'list.file': 'Elegir un archivo CSV',
+  // es: needs a native read
+  'list.checking': 'Revisando la lista…',
+  // es: needs a native read
+  'list.caption': 'Lo que se agregará',
+  // es: needs a native read
+  'list.row': 'Fila',
+  // es: needs a native read
+  'list.person': 'Persona',
+  // es: needs a native read
+  'list.status': 'Estado',
+  // es: needs a native read
+  'list.ok': 'Lista',
+  // es: needs a native read
+  'list.problem.name_missing': 'Sin nombre',
+  // es: needs a native read
+  'list.problem.name_too_long': 'El nombre tiene más de 120 caracteres',
+  // es: needs a native read
+  'list.problem.name_has_link': 'El nombre tiene una dirección web',
+  // es: needs a native read
+  'list.problem.email_invalid': 'El correo no es válido',
+  // es: needs a native read
+  'list.problem.language_invalid': 'El idioma debe ser en o es',
+  // es: needs a native read
+  'list.problem.duplicate_in_list': 'Mismo correo que una fila anterior',
+  // es: needs a native read
+  'list.problem.already_added': 'Ya está agregada',
+  // es: needs a native read
+  'list.summary': '{good} listas para agregar, {bad} con un problema (no se agregan)',
+  // es: needs a native read
+  'list.tooMany': 'Esta lista tiene {n} filas. Agregue hasta {max} a la vez.',
+  // es: needs a native read
+  'list.add': 'Agregar {n} de esta lista',
+  // es: needs a native read
+  'list.added': 'Se agregaron {n} de la lista.',
+  // es: needs a native read
+  'list.teamNote':
+    'Cada persona recibe una invitación como Personal y un correo. Puede cambiar los roles después.',
+  // es: needs a native read
+  'list.close': 'Cerrar',
+  // es: needs a native read
+  'helper.title': 'Ayuda de Entrisa',
+  // es: needs a native read
+  'helper.hint':
+    'Entrisa puede configurar su sitio por usted. Entra como administrador y su acceso termina solo después de {days} días. Puede quitarlo antes.',
+  // es: needs a native read
+  'helper.invite': 'Invitar a Entrisa como ayudante',
+  // es: needs a native read
+  'helper.until': 'Ayudante de Entrisa · su acceso termina el {date}',
+  // es: needs a native read
+  'helper.sent': 'Se invitó a Entrisa. Su acceso termina el {date}.',
+  // es: needs a native read
+  'setupHelp.title': '¿Quiere que lo configuremos nosotros?',
+  // es: needs a native read
+  'setupHelp.hint':
+    'Envíe una foto o un PDF del formulario de registro que usa hoy, y Entrisa configurará sus preguntas y acuerdos a partir de él. El archivo se borra después de {days} días.',
+  // es: needs a native read
+  'setupHelp.choose': 'Enviar una foto o un PDF',
+  // es: needs a native read
+  'setupHelp.sending': 'Enviando…',
+  // es: needs a native read
+  'setupHelp.sent':
+    'Enviado a Entrisa. Ahora invite a Entrisa como ayudante en Configuración, Su equipo, para que pueda hacer los cambios.',
+  // es: needs a native read
+  'setupHelp.team': 'Ir a Su equipo',
+  // es: needs a native read
+  'setupHelp.formsTitle': 'Formularios enviados para recibir ayuda',
+  // es: needs a native read
+  'setupHelp.form': 'Enviado el {date} por {name} · se borra el {deletes}',
+  // es: needs a native read
+  'setupHelp.download': 'Descargar {name}',
+  // es: needs a native read
+  'setupHelp.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'setupHelp.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'previous.progress': 'Subiendo {n} de {total}',
+  // es: needs a native read
+  'previous.uploadedMany': 'Se subieron {n} archivos.',
+  // es: needs a native read
+  'previous.oneFailed': '{name} no se subió: {reason}',
 };

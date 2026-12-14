@@ -30,7 +30,7 @@ import {
 
 // DejaVu covers Latin, Greek and Cyrillic scripts, so any name a visitor types
 // in those prints as typed. (The built-in PDF fonts cannot print most of them.)
-const FONT = {
+export const PDF_FONT = {
   regular: fileURLToPath(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url)),
   bold: fileURLToPath(new URL('../../assets/fonts/DejaVuSans-Bold.ttf', import.meta.url)),
 };
@@ -169,8 +169,8 @@ export async function visitsPdf(
       ...(options.createdAt ? { CreationDate: options.createdAt } : {}),
     },
   });
-  doc.registerFont('regular', FONT.regular);
-  doc.registerFont('bold', FONT.bold);
+  doc.registerFont('regular', PDF_FONT.regular);
+  doc.registerFont('bold', PDF_FONT.bold);
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
   const finished = new Promise<Buffer>((resolve, reject) => {

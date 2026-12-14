@@ -29,6 +29,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /try',
     'GET /security',
     'GET /plain-terms',
+    // Our own check-in record (decision 0075): totals across every site, rate-limited.
+    'GET /record',
     // The comparison pages (decision 0052), rate-limited.
     'GET /envoy-alternative',
     'GET /swipedon-alternative',

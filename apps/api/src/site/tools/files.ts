@@ -80,7 +80,7 @@ export const SHEETS = {
 export const SHEET_ROWS = 12;
 
 /** A finished file's bytes. */
-async function finish(doc: PDFKit.PDFDocument): Promise<Uint8Array> {
+export async function finish(doc: PDFKit.PDFDocument): Promise<Uint8Array> {
   const chunks: Buffer[] = [];
   doc.on('data', (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<void>((resolve) => doc.on('end', resolve));
@@ -125,6 +125,61 @@ function footer(doc: PDFKit.PDFDocument): void {
   doc.page.margins.bottom = margin;
 }
 
+/**
+ * A sign-in sheet's table: a shaded header row, each heading drawn by
+ * `heading`, then SHEET_ROWS writing rows to `footY`. Widths are relative.
+ * Shared by the free tools' sheets and a site's own (exports/paper-sheet.ts).
+ */
+export function sheetTable(
+  doc: PDFKit.PDFDocument,
+  {
+    left,
+    width,
+    widths: relative,
+    footY,
+    top = 72,
+    headerHeight = 40,
+    heading,
+  }: {
+    left: number;
+    width: number;
+    widths: readonly number[];
+    footY: number;
+    top?: number;
+    headerHeight?: number;
+    heading: (i: number, x: number, w: number, top: number, headerHeight: number) => void;
+  },
+): void {
+  const total = relative.reduce((sum, w) => sum + w, 0);
+  const widths = relative.map((w) => (w / total) * width);
+  const rowHeight = (footY - top - headerHeight) / SHEET_ROWS;
+  doc.rect(left, top, width, headerHeight).fill('#e6e6e6');
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(INK);
+  let x = left;
+  widths.forEach((w, i) => {
+    heading(i, x, w, top, headerHeight);
+    x += w;
+  });
+  doc.strokeColor(RULE).lineWidth(0.75);
+  const bottom = top + headerHeight + rowHeight * SHEET_ROWS;
+  for (let r = 0; r <= SHEET_ROWS; r++) {
+    const y = top + headerHeight + r * rowHeight;
+    doc
+      .moveTo(left, y)
+      .lineTo(left + width, y)
+      .stroke();
+  }
+  doc
+    .moveTo(left, top)
+    .lineTo(left + width, top)
+    .stroke();
+  x = left;
+  for (let i = 0; i <= widths.length; i++) {
+    doc.moveTo(x, top).lineTo(x, bottom).stroke();
+    x += widths[i] ?? 0;
+  }
+}
+
 /** One sign-in sheet: title, a line for the site, the table, the footer. */
 export async function sheetPdf(spec: SheetSpec): Promise<Uint8Array> {
   const doc = newDoc(FILE_TEXT[spec.title].en, 'landscape');
@@ -157,40 +212,19 @@ export async function sheetPdf(spec: SheetSpec): Promise<Uint8Array> {
     .stroke();
 
   // The table: a header row whose headings wrap, then SHEET_ROWS writing rows.
-  const total = spec.columns.reduce((sum, [, w]) => sum + w, 0);
-  const widths = spec.columns.map(([, w]) => (w / total) * width);
-  const top = 72;
-  const headerHeight = 40;
-  const footY = doc.page.height - 44;
-  const rowHeight = (footY - top - headerHeight) / SHEET_ROWS;
-  doc.rect(left, top, width, headerHeight).fill('#e6e6e6');
-  doc.font('Helvetica-Bold').fontSize(9).fillColor(INK);
-  let x = left;
-  spec.columns.forEach(([key], i) => {
-    const w = widths[i] ?? 0;
-    const label = COLUMNS[key].en;
-    const h = doc.heightOfString(label, { width: w - 8 });
-    doc.text(label, x + 4, top + (headerHeight - h) / 2, { width: w - 8 });
-    x += w;
+  sheetTable(doc, {
+    left,
+    width,
+    widths: spec.columns.map(([, w]) => w),
+    footY: doc.page.height - 44,
+    heading: (i, x, w, top, headerHeight) => {
+      const key = spec.columns[i]?.[0];
+      if (!key) return;
+      const label = COLUMNS[key].en;
+      const h = doc.heightOfString(label, { width: w - 8 });
+      doc.text(label, x + 4, top + (headerHeight - h) / 2, { width: w - 8 });
+    },
   });
-  doc.strokeColor(RULE).lineWidth(0.75);
-  const bottom = top + headerHeight + rowHeight * SHEET_ROWS;
-  for (let r = 0; r <= SHEET_ROWS; r++) {
-    const y = top + headerHeight + r * rowHeight;
-    doc
-      .moveTo(left, y)
-      .lineTo(left + width, y)
-      .stroke();
-  }
-  doc
-    .moveTo(left, top)
-    .lineTo(left + width, top)
-    .stroke();
-  x = left;
-  for (let i = 0; i <= widths.length; i++) {
-    doc.moveTo(x, top).lineTo(x, bottom).stroke();
-    x += widths[i] ?? 0;
-  }
   footer(doc);
   return finish(doc);
 }
