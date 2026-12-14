@@ -95,7 +95,7 @@ const en = {
   'seal.title': 'Records seal',
   'seal.newest': 'Newest seal, for {day}:',
   'seal.note':
-    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents and audit log, chained to the day before, and emails it to the site’s owners. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
   'seal.after': 'Days after {day} are not sealed yet.',
   'seal.none': 'No seal yet. The first is made the night after the site’s first day.',
   generatedByAuditor: 'an auditor’s link from {name}',
@@ -219,7 +219,7 @@ const es: Record<ExportLabel, string> = {
   'seal.title': 'Sello de los registros',
   'seal.newest': 'Sello más reciente, del {day}:',
   'seal.note':
-    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior, y la envía por correo a los propietarios del sitio. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
   'seal.after': 'Los días después del {day} aún no tienen sello.',
   'seal.none': 'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
   generatedByAuditor: 'un enlace para auditor de {name}',

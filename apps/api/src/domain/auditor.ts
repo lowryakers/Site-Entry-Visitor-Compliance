@@ -452,3 +452,21 @@ export async function auditorCheck(tx: TenantTx, link: OpenLink): Promise<Audito
     ok: wordings.every((w) => w.matches) && seals.broken.length === 0,
   };
 }
+
+/**
+ * One site's seals for the seven days from `weekStart` (YYYY-MM-DD), oldest
+ * first: what the owners' weekly email lists (decision 0078, PR-P). A day not
+ * sealed yet is simply absent. Reads through app.seals_for_week, which a
+ * definer function building the email can call with the site's id instead.
+ */
+export async function sealsForWeek(
+  tx: TenantTx,
+  orgId: string,
+  weekStart: string,
+): Promise<{ day: string; hash: string }[]> {
+  const { rows } = await sql<{ day: string; hash: string }>`
+    SELECT day::text AS day, hash FROM app.seals_for_week(${orgId}::uuid, ${weekStart}::date)`.execute(
+    tx,
+  );
+  return rows;
+}

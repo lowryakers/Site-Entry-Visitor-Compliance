@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
-import { sealHash, verifySeals } from '../../src/domain/auditor.ts';
+import { sealHash, sealsForWeek, verifySeals } from '../../src/domain/auditor.ts';
 import { adminClient, createOrg, runtimeDatabase } from '../support/db.ts';
 import { FACTORIES, makeRevision, makeVisit, type TenantTable } from '../support/factories.ts';
 import { isolatedDatabase } from '../support/isolated.ts';
@@ -166,26 +166,39 @@ describe('the nightly seal', () => {
     expect(signed?.evidence_rows).toBeGreaterThanOrEqual(1);
   });
 
-  it('emails the newest seal to the owners only, once', async () => {
-    const newest = (await sealsOf(site.orgId)).at(-1);
-    const emails = async () =>
-      (
-        await admin.query<{ to_address: string; data: { day: string; hash: string } }>(
-          `SELECT to_address, data FROM outbound_emails
-            WHERE org_id = $1 AND template = 'records_sealed'`,
-          [site.orgId],
-        )
-      ).rows;
-    expect(await emails()).toEqual([
-      {
-        to_address: site.ownerEmail,
-        data: expect.objectContaining({ day: newest?.day, hash: newest?.hash }) as unknown,
-      },
-    ]);
-    // Run again: nothing new to seal, nothing new to send.
+  it('sends no email: the owners get the week’s seals in their weekly email', async () => {
+    const count = async () =>
+      Number(
+        (await admin.query<{ n: string }>('SELECT count(*) AS n FROM outbound_emails')).rows[0]?.n,
+      );
+    const before = await count();
+    // A new site with days to seal, so the run below does seal something.
+    const fresh = await siteWithHistory('Quiet Foods');
+    expect(await sealAll()).toBeGreaterThan(0);
+    expect((await sealsOf(fresh.orgId)).length).toBeGreaterThan(0);
+    expect(await count()).toBe(before);
+    // Run again: nothing new to seal, and still nothing sent.
+    expect(await sealAll()).toBe(0);
+    expect(await count()).toBe(before);
+  });
+
+  it('gives a site’s seals for a week, oldest first, for the weekly email', async () => {
+    const seals = await sealsOf(site.orgId);
+    const first = seals[0]?.day ?? '';
+    const week = (start: string) =>
+      withTenant(db, site.orgId, (tx) => sealsForWeek(tx, site.orgId, start));
+    expect(await week(first)).toEqual(seals.slice(0, 7).map((s) => ({ day: s.day, hash: s.hash })));
+    // The week before the first seal: nothing.
+    const before = new Date(Date.parse(`${first}T00:00:00Z`) - 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    expect(await week(before)).toEqual([]);
+    // Another site's seals are never in it, even when asked by id.
+    const other = await siteWithHistory('Other Week Foods');
     await sealAll();
-    expect(await sealsOf(site.orgId)).toHaveLength((await sealsOf(site.orgId)).length);
-    expect(await emails()).toHaveLength(1);
+    expect(await withTenant(db, site.orgId, (tx) => sealsForWeek(tx, other.orgId, first))).toEqual(
+      [],
+    );
   });
 
   it('never seals the demo site, whose records are wiped every night', async () => {

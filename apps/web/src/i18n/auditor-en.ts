@@ -13,7 +13,7 @@ export const auditorEn = {
   'auditor.seal.newest': 'Newest seal, for {day}:',
   'auditor.seal.none': 'No seal yet. The first is made the night after the site’s first day.',
   'auditor.seal.note':
-    'Each night the day’s signatures, agreement wording, documents and audit log get a SHA-256 fingerprint, chained to the day before, and it is emailed to the site’s owners. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+    'Each night the day’s signatures, agreement wording, documents and audit log get a SHA-256 fingerprint, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
   'auditor.check.title': 'Check this record',
   'auditor.check.intro':
     'Works out every fingerprint again from the records as they are now, and compares.',

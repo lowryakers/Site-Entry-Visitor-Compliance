@@ -173,9 +173,9 @@ RESET ROLE;
 -- whole day not yet sealed, oldest first, from the day the site was created:
 -- a day is sealed once it ended an hour ago in the site's zone, so a request
 -- that began before midnight has finished. At most 400 days a site a run, so
--- a first run over a long history catches up over a few hours. When a run
--- reaches the latest whole day and sealed a day with evidence, the owners are
--- emailed the newest seal. Returns the number of seals made.
+-- a first run over a long history catches up over a few hours. It sends no
+-- email: the owners get the week's seals in their weekly email (PR-P), from
+-- app.seals_for_week below. Returns the number of seals made.
 GRANT INSERT ON record_seals TO app_resolver;
 SET ROLE app_resolver;
 CREATE FUNCTION app.seal_records()
@@ -191,7 +191,6 @@ DECLARE
   latest date;
   n int;
   made int := 0;
-  any_rows boolean;
   e record;
   h text;
   seal_id uuid;
@@ -199,7 +198,7 @@ BEGIN
   -- Two API instances must not both seal the same night.
   PERFORM pg_advisory_xact_lock(hashtext('app.seal_records'));
   FOR o IN
-    SELECT org.id, org.name, org.created_at
+    SELECT org.id, org.created_at
       FROM public.organizations org
      WHERE NOT org.is_demo
      ORDER BY org.id
@@ -212,7 +211,6 @@ BEGIN
     latest := ((now() - interval '1 hour') AT TIME ZONE zone)::date - 1;
     d := coalesce(last.day + 1, (o.created_at AT TIME ZONE zone)::date);
     n := 0;
-    any_rows := false;
     seal_id := NULL;
     WHILE d <= latest AND n < 400 LOOP
       SELECT * INTO e FROM app.evidence_digest(o.id, d, zone);
@@ -222,20 +220,10 @@ BEGIN
       VALUES (o.id, d, zone, e.evidence_rows, e.digest, last.id, last.hash, h)
       RETURNING id INTO seal_id;
       SELECT seal_id AS id, d AS day, h AS hash, zone AS timezone INTO last;
-      any_rows := any_rows OR e.evidence_rows > 0;
       n := n + 1;
       d := d + 1;
     END LOOP;
     made := made + n;
-    IF n > 0 AND any_rows AND last.day = latest THEN
-      INSERT INTO public.outbound_emails (org_id, to_address, template, language, data)
-      SELECT o.id, u.email, 'records_sealed', 'en',
-             jsonb_build_object('organizationName', o.name,
-                                'day', to_char(last.day, 'YYYY-MM-DD'),
-                                'hash', last.hash)
-        FROM public.users u
-       WHERE u.org_id = o.id AND u.role = 'owner' AND u.deactivated_at IS NULL;
-    END IF;
   END LOOP;
   RETURN made;
 END
@@ -243,3 +231,19 @@ $$;
 REVOKE EXECUTE ON FUNCTION app.seal_records() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.seal_records() TO app_runtime;
 RESET ROLE;
+
+-- The seals of one site for the seven days from a week's first day, oldest
+-- first: what the owners' weekly email lists (PR-P). Runs as its caller: under
+-- the site's row-level security from the API, or from a definer function.
+CREATE FUNCTION app.seals_for_week(p_org uuid, p_week_start date)
+  RETURNS TABLE (day date, hash text)
+  LANGUAGE sql STABLE
+  SET search_path = pg_catalog, pg_temp
+  AS $$
+    SELECT s.day, s.hash
+      FROM public.record_seals s
+     WHERE s.org_id = p_org AND s.day >= p_week_start AND s.day < p_week_start + 7
+     ORDER BY s.day
+  $$;
+REVOKE EXECUTE ON FUNCTION app.seals_for_week(uuid, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.seals_for_week(uuid, date) TO app_runtime, app_resolver;

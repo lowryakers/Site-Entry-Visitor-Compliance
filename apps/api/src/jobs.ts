@@ -162,15 +162,13 @@ export function startJobs(
     }
   };
   // The records seal (decision 0078): hourly, sealing each site's whole days
-  // not yet sealed, so "nightly" holds through restarts. Emails the owners.
+  // not yet sealed, so "nightly" holds through restarts. It sends no email:
+  // the owners' weekly email carries the week's seals (sealsForWeek).
   const sealRecords = async () => {
     try {
       const r = await sql<{ n: number }>`SELECT app.seal_records() AS n`.execute(db);
       const n = r.rows[0]?.n ?? 0;
-      if (n) {
-        log.info({ seals: n }, 'records sealed');
-        void sendEmail();
-      }
+      if (n) log.info({ seals: n }, 'records sealed');
     } catch (err) {
       log.error({ err, fn: 'app.seal_records' }, 'seal: app.seal_records() failed');
     }

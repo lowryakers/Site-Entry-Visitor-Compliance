@@ -59,16 +59,18 @@ and has only the site's word that nothing was changed after the fact.
     hour ago at the site. At most 400 days a site a run, so a first run over a
     long history catches up in a few hours. The demo site is never sealed: its
     rows are wiped every night (decision 0049).
-  - When a run reaches the latest whole day and sealed a day with any evidence,
-    the site's owners (role owner, not admins) are emailed the newest seal: a
-    copy of it that lives outside Entrisa. A quiet day (no rows) is sealed but
-    not emailed.
+  - The seal is made nightly but **emailed weekly** (owner, December 14,
+    2026): the owners' weekly email (PR-P) lists the week's seals, a copy
+    that lives outside Entrisa. The seal run itself sends no email; a test
+    checks it writes none. The week's seals come from `sealsForWeek` in
+    `apps/api/src/domain/auditor.ts`, over `app.seals_for_week(org, week
+start)`, which a definer function building the email can call directly.
   - The packet's cover prints the newest seal, says days after it are not
     sealed yet, and explains it in plain words. We say "tamper-evident", never
     "certified" or anything like it.
 - **What breaks the chain.** A changed or removed row of a sealed day changes
-  that day's digest, so its seal and every seal after it, the emailed newest
-  included, no longer work out. The check reports the days in its range from
+  that day's digest, so its seal and every seal after it, the newest (the one
+  printed in the packet and emailed that week) included, no longer work out. The check reports the days in its range from
   the first broken one on. A seal rewritten to fit changed records breaks the
   next seal's link to it. The check answers for its own range: a change before
   the range is outside what the auditor was shown.
@@ -93,7 +95,9 @@ and has only the site's word that nothing was changed after the fact.
   every evidence table, against one query a night.
 - **Whole rows (`to_jsonb`) in the digest.** A column added later would change
   every past day's digest and break every chain at once.
-- **An email every night.** A day with nothing sealed is not worth an email.
+- **An email to the owners every night.** About 250 a year at a weekday
+  site, soon filtered as noise; once a week, with the rest of the week's news,
+  it is read.
 
 **Rollback:** remove `auditorRoutes` from `server.ts`, the four public routes
 and two definer functions from their lists, the share panel, the auditor page

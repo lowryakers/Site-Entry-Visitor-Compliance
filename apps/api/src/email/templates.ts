@@ -45,13 +45,6 @@ const ExpiringData = z.object({
   ),
 });
 
-// The nightly records seal (decision 0078), to the site's owners.
-const SealData = z.object({
-  organizationName: z.string(),
-  day: z.iso.date(),
-  hash: z.string().regex(/^[0-9a-f]{64}$/),
-});
-
 const ArrivalData = z.object({
   organizationName: z.string(),
   locationName: z.string(),
@@ -236,20 +229,6 @@ export const TEMPLATES = {
           };
     },
   },
-  records_sealed: {
-    data: SealData,
-    render: (d: z.infer<typeof SealData>, language: Language): RenderedEmail =>
-      language === 'es'
-        ? {
-            // es: needs a native read
-            subject: `${d.organizationName}: registros sellados del ${d.day}`,
-            text: `Entrisa selló los registros de ${d.organizationName} del ${d.day}. El sello es una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría de ese día, encadenada a la del día anterior:\n\n${d.hash}\n\nGuarde este correo. Si un registro de ese día o de antes se cambiara, la cadena ya no coincidiría con esta huella: así los registros muestran cualquier alteración. Cada paquete de auditoría imprime el sello más reciente.`,
-          }
-        : {
-            subject: `${d.organizationName}: records sealed for ${d.day}`,
-            text: `Entrisa sealed ${d.organizationName}'s records for ${d.day}. The seal is a SHA-256 fingerprint of that day's signatures, agreement wording, documents and audit log, chained to the day before:\n\n${d.hash}\n\nKeep this email. If a record from that day or earlier were ever changed, the chain would no longer match this fingerprint: that is what makes the records tamper-evident. Every audit packet prints the newest seal.`,
-          },
-  },
   visitor_arrived: {
     data: ArrivalData,
     render: (d: ArrivalData, language: Language): RenderedEmail => {
@@ -399,8 +378,6 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
   setup_help_request: (d, l) =>
     TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
-  records_sealed: (d, l) =>
-    TEMPLATES.records_sealed.render(TEMPLATES.records_sealed.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>
