@@ -2,12 +2,15 @@
 // the refund can be had, the confirm screen, and the done screen, in English
 // and Spanish, on a phone and a desk. The browser suite's server has billing
 // off, so billing and the refund routes are stubbed with what the API answers.
+import { mkdirSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
+// Saved where CI uploads them, one set per device (apps/web/.e2e/screenshots/).
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const DAY = 86_400_000;
 const renews = new Date(Date.now() + 20 * DAY).toISOString();
 const active = {
@@ -68,6 +71,7 @@ for (const language of ['en', 'es'] as const) {
     await useLanguage(page, 'en');
     await signUpSite(page, `refund-${language}`);
     await useLanguage(page, language);
+    mkdirSync(SHOTS, { recursive: true });
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const seen = await stub(page);
@@ -81,7 +85,10 @@ for (const language of ['en', 'es'] as const) {
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
       await screenIsSound(page);
       await page.screenshot({
-        path: testInfo.outputPath(`refund-billing-${language}-${String(width)}.png`),
+        path: new URL(
+          `${testInfo.project.name}-refund-billing-${language}-${String(width)}.png`,
+          SHOTS,
+        ).pathname,
         fullPage: true,
       });
 
@@ -97,7 +104,10 @@ for (const language of ['en', 'es'] as const) {
       expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await screenIsSound(page);
       await page.screenshot({
-        path: testInfo.outputPath(`refund-confirm-${language}-${String(width)}.png`),
+        path: new URL(
+          `${testInfo.project.name}-refund-confirm-${language}-${String(width)}.png`,
+          SHOTS,
+        ).pathname,
         fullPage: true,
       });
 
@@ -113,7 +123,10 @@ for (const language of ['en', 'es'] as const) {
       expect(seen.refunds).toEqual([{ language }]);
       await screenIsSound(page);
       await page.screenshot({
-        path: testInfo.outputPath(`refund-done-${language}-${String(width)}.png`),
+        path: new URL(
+          `${testInfo.project.name}-refund-done-${language}-${String(width)}.png`,
+          SHOTS,
+        ).pathname,
         fullPage: true,
       });
       await page.unrouteAll({ behavior: 'ignoreErrors' });
