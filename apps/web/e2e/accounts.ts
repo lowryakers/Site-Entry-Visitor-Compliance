@@ -53,12 +53,39 @@ interface FormState {
   headings: string[];
 }
 
-/** Counts insertions of the sign-up form, from before the app's first script. */
-async function countFormMounts(page: Page) {
+/** One input event on the sign-up form, as the page saw it, when it happened. */
+interface InputSeen {
+  /** Date.now() in the page: the same clock as the test's. */
+  at: number;
+  label: string;
+  value: string;
+}
+
+/**
+ * From before the app's first script: counts insertions of the sign-up form,
+ * and keeps every input event on it with the value the field had at that
+ * moment, so "the typing never landed" and "it landed, then was emptied" can
+ * be told apart.
+ */
+async function watchForm(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { __signupMounts?: number };
+    const w = window as unknown as { __signupMounts?: number; __signupInputs?: InputSeen[] };
     if (w.__signupMounts !== undefined) return;
     w.__signupMounts = 0;
+    w.__signupInputs = [];
+    document.addEventListener(
+      'input',
+      (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLInputElement) || !el.closest('form#signup')) return;
+        w.__signupInputs?.push({
+          at: Date.now(),
+          label: (el.labels?.[0]?.textContent ?? el.name).trim(),
+          value: el.value,
+        });
+      },
+      true,
+    );
     new MutationObserver((records) => {
       for (const record of records)
         for (const node of record.addedNodes) {
@@ -136,14 +163,24 @@ function describe(state: FormState | null): string[] {
 
 /** Says which kind of failure the evidence shows. */
 function verdict(
+  typed: Record<string, { label: string; value: string }>,
   afterFill: Record<string, string>,
+  inputs: InputSeen[],
   beforeClick: FormState | null,
   atFailure: FormState | null,
   posts: number,
 ): string {
-  const lostAtFill = Object.entries(afterFill).filter(([, v]) => v === '');
-  if (lostAtFill.length)
-    return `the test's typing did not take (${lostAtFill.map(([k]) => k).join(', ')} empty right after fill)`;
+  // A field that does not hold what was typed: did the typing ever reach it?
+  // The page's own input events say, whenever the field was read back.
+  const lost = Object.entries(afterFill).filter(([k, v]) => v !== typed[k]?.value);
+  if (lost.length) {
+    const landed = lost.filter(([k]) =>
+      inputs.some((i) => i.label === typed[k]?.label && i.value === typed[k].value),
+    );
+    if (landed.length)
+      return `the app emptied a typed field: ${landed.map(([k]) => k).join(', ')} held the typed value (its input event says so), then did not`;
+    return `the test's typing did not take: no input event ever carried the typed value for ${lost.map(([k]) => k).join(', ')}`;
+  }
   if (!beforeClick) return 'it failed before the form was filled in';
   const emptied = beforeClick.fields.filter((f) => f.checked === undefined && f.dom === '');
   if (emptied.length)
@@ -192,8 +229,12 @@ function recordPage(page: Page) {
   page.on('console', onConsole);
   page.on('pageerror', onPageError);
   return {
+    t0,
     note: (what: string) => steps.push(`${at()} ${what}`),
-    steps: () => steps,
+    /** Adds an event that happened in the page, at its own time. */
+    noteAt: (time: number, what: string) =>
+      steps.push(`+${String(time - t0).padStart(5)}ms ${what}`),
+    steps: () => [...steps].sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10)),
     network: () => net.slice(-NETWORK_SHOWN),
     signupPosts: () => signupPosts,
     stop: () => {
@@ -206,15 +247,26 @@ function recordPage(page: Page) {
   };
 }
 
-/** Fills a field, then checks it took: an empty field here is the typing, not the app. */
+/**
+ * Fills a field, reads it back at once (value and time in one call to the
+ * page), and checks it took. Whether the typing ever reached the field is
+ * judged from the page's own input events (see `verdict`), not from this read.
+ */
 async function fillAndCheck(
+  record: ReturnType<typeof recordPage>,
   field: Locator,
   value: string,
   name: string,
   afterFill: Record<string, string>,
 ) {
+  record.note(`typing ${name}…`);
   await field.fill(value);
-  afterFill[name] = await field.inputValue();
+  const read = await field.evaluate((el: HTMLInputElement) => ({
+    value: el.value,
+    at: Date.now(),
+  }));
+  afterFill[name] = read.value;
+  record.noteAt(read.at, `typed ${name}: the field reads ${JSON.stringify(read.value)}`);
   await expect(field, `${name}: the value typed is in the field right after typing`).toHaveValue(
     value,
   );
@@ -229,9 +281,15 @@ export async function signUpSite(
   const pack = PACKS.find((p) => p.id === packId);
   if (!pack) throw new Error(`no pack ${packId}`);
   const email = `owner-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
-  await countFormMounts(page);
+  await watchForm(page);
   const record = recordPage(page);
   const afterFill: Record<string, string> = {};
+  const typed = {
+    company: { label: m['signup.company'], value: company },
+    location: { label: m['signup.location'], value: 'Plant 1' },
+    name: { label: m['signup.name'], value: 'Sam Lee' },
+    email: { label: m['signup.email'], value: email },
+  };
   let beforeClick: FormState | null = null;
   try {
     await page.goto('/signup');
@@ -241,17 +299,14 @@ export async function signUpSite(
       name: page.getByLabel(m['signup.name']),
       email: page.getByLabel(m['signup.email']),
     };
-    await fillAndCheck(fields.company, company, 'company', afterFill);
-    record.note('company typed');
-    await fillAndCheck(fields.location, 'Plant 1', 'location', afterFill);
-    record.note('site name typed');
+    await fillAndCheck(record, fields.company, typed.company.value, 'company', afterFill);
+    await fillAndCheck(record, fields.location, typed.location.value, 'location', afterFill);
     await page.getByRole('radio', { name: pack.name.en }).check();
     const lean = page.getByRole('radio', { name: m['signup.setup.full'] });
     if (await lean.isVisible()) await lean.check();
     record.note('industry chosen');
-    await fillAndCheck(fields.name, 'Sam Lee', 'name', afterFill);
-    await fillAndCheck(fields.email, email, 'email', afterFill);
-    record.note('name and email typed');
+    await fillAndCheck(record, fields.name, typed.name.value, 'name', afterFill);
+    await fillAndCheck(record, fields.email, typed.email.value, 'email', afterFill);
     beforeClick = await formState(page);
     record.note(
       `just before the click: ${beforeClick.fields
@@ -264,11 +319,16 @@ export async function signUpSite(
     await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
   } catch (error) {
     const atFailure = await formState(page).catch(() => null);
+    const inputs = await page
+      .evaluate(() => (window as unknown as { __signupInputs?: InputSeen[] }).__signupInputs ?? [])
+      .catch((): InputSeen[] => []);
+    for (const i of inputs)
+      record.noteAt(i.at, `input event: ${i.label} = ${JSON.stringify(i.value.slice(0, 60))}`);
     console.log(
       [
         '',
         `######## SIGN-UP DID NOT REACH "CHECK YOUR EMAIL" (${label})`,
-        `Which case: ${verdict(afterFill, beforeClick, atFailure, record.signupPosts())}`,
+        `Which case: ${verdict(typed, afterFill, inputs, beforeClick, atFailure, record.signupPosts())}`,
         `Values right after each fill: ${JSON.stringify(afterFill)}`,
         `Sign-up POSTs sent: ${String(record.signupPosts())}`,
         'Just before the click:',

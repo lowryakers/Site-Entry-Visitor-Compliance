@@ -186,6 +186,16 @@ function timeZones(): { current: string; all: string[] } {
   return { current, all: known.includes(current) ? known : [current, ...known] };
 }
 
+/**
+ * The fields a person types into. Their inputs keep what is in them, and the
+ * form is read on submit: a redraw (the industries or settings arriving late,
+ * while the person is typing) never writes into them. A controlled input is
+ * written back to the last value React saw, so a value that reached the field
+ * without React counting the change (autofill can do this) would be erased by
+ * the next redraw: on iPhone, the company name was, once in hundreds of runs.
+ */
+const TYPED = ['organizationName', 'locationName', 'name', 'email'] as const;
+
 export function SignUpPage() {
   const { t, language } = useStaffI18n();
   const [packs, setPacks] = useState<PackChoice[] | null>(null);
@@ -205,6 +215,7 @@ export function SignUpPage() {
     email: '',
   });
   const [form, setForm] = useState(blankForm);
+  const formRef = useRef<HTMLFormElement>(null);
   // The server's word on the time zone, shown on the field itself.
   const [timezoneRefused, setTimezoneRefused] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -280,24 +291,33 @@ export function SignUpPage() {
     e.preventDefault();
     // Enter in a field submits too: not before the form is ready, nor twice.
     if (loading || busy) return;
+    // What is in the typed fields is the answer, read from the form itself
+    // (see TYPED): the state follows it for the error messages.
+    const entered = formRef.current ? new FormData(formRef.current) : null;
+    const sent = { ...form };
+    for (const key of TYPED) {
+      const value = entered?.get(key);
+      if (typeof value === 'string') sent[key] = value;
+    }
+    setForm(sent);
     setShowErrors(true);
     const complete =
-      form.organizationName.trim() &&
-      form.locationName.trim() &&
-      form.timezone.trim() &&
-      form.packId &&
-      (form.setup || !offersLean) &&
-      form.name.trim();
-    if (!complete || !looksLikeEmail(form.email)) return;
-    if ([form.organizationName, form.locationName, form.name].some(hasWebAddress)) return;
+      sent.organizationName.trim() &&
+      sent.locationName.trim() &&
+      sent.timezone.trim() &&
+      sent.packId &&
+      (sent.setup || !offersLean) &&
+      sent.name.trim();
+    if (!complete || !looksLikeEmail(sent.email)) return;
+    if ([sent.organizationName, sent.locationName, sent.name].some(hasWebAddress)) return;
     const texting = phoneCapture && smsConsent && phone.trim() !== '';
     if (texting && !textable) return;
     setBusy(true);
     setError(null);
     try {
       await api.signUp({
-        ...form,
-        setup: offersLean && form.setup === 'lean' ? 'lean' : 'full',
+        ...sent,
+        setup: offersLean && sent.setup === 'lean' ? 'lean' : 'full',
         language,
         // The versions this page links to, accepted by submitting it (decision 0020).
         acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
@@ -306,7 +326,7 @@ export function SignUpPage() {
           ? { phone, smsConsent: { granted: true as const, textVersion: SMS_CONSENT.version } }
           : {}),
       });
-      setSentTo(form.email.trim());
+      setSentTo(sent.email.trim());
     } catch (err) {
       // A zone this server does not know is the field's problem, said on the field.
       if (err instanceof ApiError && err.status === 400 && /time zone/i.test(err.message)) {
@@ -390,11 +410,19 @@ export function SignUpPage() {
       <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
       {error && <Notice tone="warning">{t(error)}</Notice>}
-      <form id="signup" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+      <form
+        id="signup"
+        ref={formRef}
+        onSubmit={(e) => void submit(e)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         <TextField
           label={t('signup.company')}
           value={form.organizationName}
           onChange={set('organizationName')}
+          name="organizationName"
+          uncontrolled
           autoComplete="organization"
           maxLength={200}
           error={errors.organizationName}
@@ -404,6 +432,8 @@ export function SignUpPage() {
           hint={t('signup.locationHint')}
           value={form.locationName}
           onChange={set('locationName')}
+          name="locationName"
+          uncontrolled
           maxLength={200}
           error={errors.locationName}
         />
@@ -496,6 +526,8 @@ export function SignUpPage() {
           label={t('signup.name')}
           value={form.name}
           onChange={set('name')}
+          name="name"
+          uncontrolled
           autoComplete="name"
           maxLength={120}
           error={errors.name}
@@ -505,6 +537,8 @@ export function SignUpPage() {
           type="email"
           value={form.email}
           onChange={set('email')}
+          name="email"
+          uncontrolled
           autoComplete="email"
           maxLength={254}
           error={errors.email}

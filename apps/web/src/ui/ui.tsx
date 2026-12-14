@@ -271,8 +271,11 @@ export function TextField({
   enterKeyHint,
   invalid,
   describedBy,
+  name,
+  uncontrolled,
 }: {
   label: string;
+  /** The field's value; with `uncontrolled`, only its first value. */
   value: string;
   onChange: (value: string) => void;
   optional?: boolean;
@@ -289,6 +292,13 @@ export function TextField({
   invalid?: boolean;
   /** Another element that describes this field, such as a group's error. */
   describedBy?: string | undefined;
+  /** The field's name in its form, to read it from the form. */
+  name?: string;
+  /**
+   * The input keeps what is in it: a later render never writes into it. For a
+   * form read on submit, whose screen redraws while it is being filled in.
+   */
+  uncontrolled?: boolean;
 }) {
   const { t } = useI18n();
   const id = useId();
@@ -304,7 +314,8 @@ export function TextField({
       <input
         id={id}
         type={type}
-        value={value}
+        name={name}
+        {...(uncontrolled ? { defaultValue: value } : { value })}
         onChange={(e) => {
           onChange(e.target.value);
         }}
