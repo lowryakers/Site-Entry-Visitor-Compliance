@@ -15,6 +15,7 @@ import type {
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
+  ExportHistory,
   ErrorResponse,
   LoginRequest,
   PackChoice,
@@ -26,6 +27,7 @@ import type {
   HostInput,
   RollCall,
   RollCallMark,
+  RollCallStart,
   RollCallSummary,
   SiteContent,
   TeamInvite,
@@ -201,7 +203,10 @@ export const api = {
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),
   currentRollCall: () => call<RollCall | null>('GET', '/api/staff/roll-calls/current'),
-  startRollCall: () => call<RollCall>('POST', '/api/staff/roll-calls'),
+  startRollCall: (start: RollCallStart) => call<RollCall>('POST', '/api/staff/roll-calls', start),
+  /** A roll call by the id this phone holds: the one it joined, if it joined another. */
+  rollCall: (id: string) =>
+    call<RollCall>('GET', `/api/staff/roll-calls/${encodeURIComponent(id)}`),
   markRollCall: (id: string, mark: RollCallMark) =>
     call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/marks`, mark),
   finishRollCall: (id: string) =>
@@ -247,6 +252,8 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
+  // "Download everything now" on the cancel page (decision 0069).
+  exportHistory: () => call<ExportHistory>('GET', '/api/staff/exports/history'),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),

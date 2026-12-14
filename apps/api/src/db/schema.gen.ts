@@ -389,6 +389,7 @@ export interface RollCalls {
   finished_at: Timestamp | null;
   finished_by: string | null;
   id: Generated<string>;
+  merged_into: string | null;
   org_id: string;
   started_at: Generated<Timestamp>;
   started_by: string;

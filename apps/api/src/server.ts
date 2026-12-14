@@ -23,6 +23,7 @@ import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
+import { samplePacketRoutes } from './routes/sample-packet.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
 import { toolsRoutes } from './routes/tools.ts';
@@ -246,6 +247,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
   await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
+  // The public sample audit packet (decision 0070), whether or not the demo is on.
+  await app.register(samplePacketRoutes(allPacks));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
     schedulingEnabled,
     demoEnabled: deps.demoEnabled === true,

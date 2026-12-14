@@ -42,6 +42,10 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /es/compare',
     'GET /compare.json',
     'GET /compare.md',
+    // The sample audit packet (decision 0070), English and Spanish: made-up
+    // records, no database read, rate-limited, noindex.
+    'GET /sample-audit-packet.pdf',
+    'GET /es/sample-audit-packet.pdf',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',
