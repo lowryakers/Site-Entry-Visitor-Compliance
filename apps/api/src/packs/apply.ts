@@ -1,7 +1,7 @@
 // Copies a pack into one customer's account. From then on the content is the
 // customer's own: updating the pack file later never changes what an existing
 // customer's visitors are asked or what they sign. What was copied, from which
-// pack version, is recorded (decision 0072), so a later version of the pack
+// pack version, is recorded (decision 0078), so a later version of the pack
 // can be offered as a list of changes the owner chooses to apply.
 import { packContent, type Pack, type Setup } from '@app/shared';
 import type { TenantTx } from '../db/tenant.ts';

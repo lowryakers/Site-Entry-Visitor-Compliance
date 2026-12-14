@@ -36,6 +36,8 @@ import type {
   SiteSettings,
   VisitDetail,
   VisitLogQuery,
+  RefusalQuery,
+  RefusedSignIn,
   VisitPass,
   VisitorTypeCreate,
   VisitorTypeDuplicated,
@@ -54,6 +56,9 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  WebhookSave,
+  WebhookSaved,
+  WebhookState,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -91,16 +96,23 @@ export async function call<T>(method: Method, path: string, body?: unknown): Pro
 }
 
 export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
+  return answer<T>(
+    fetch(path, {
       method,
       ...(body && 'json' in body
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body.json) }
         : body && 'file' in body
           ? { headers: { 'content-type': body.file.type }, body: body.file }
           : {}),
-    });
+    }),
+  );
+}
+
+/** A response read as the API's JSON, or its error as an ApiError. */
+async function answer<T>(response: Promise<Response>): Promise<T> {
+  let res: Response;
+  try {
+    res = await response;
   } catch {
     throw new ApiError(0, 'network', 'No connection');
   }
@@ -121,11 +133,12 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
 
 const entry = (token: string) => `/api/entry/${encodeURIComponent(token)}`;
 
-const query = (q: VisitLogQuery) => {
+const query = (q: VisitLogQuery | RefusalQuery) => {
   const params = new URLSearchParams();
   if (q.q) params.set('q', q.q);
   if (q.from) params.set('from', q.from);
   if (q.to) params.set('to', q.to);
+  if ('show' in q && q.show) params.set('show', q.show);
   if (typeof q.limit === 'number') params.set('limit', String(q.limit));
   const text = params.toString();
   return text ? `?${text}` : '';
@@ -138,7 +151,17 @@ export const api = {
   bookingPrefill: (entryToken: string, bookingToken: string) =>
     call<BookingPrefill>('GET', `${entry(entryToken)}/bookings/${enc(bookingToken)}`),
 
-  entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
+  entryConfig: (token: string) => {
+    // The request public/entry-early-v1.js started while the app downloaded,
+    // taken once (decision 0072). A retry asks again.
+    const early = (window as { __entryConfig?: { token: string; response: Promise<Response> } })
+      .__entryConfig;
+    if (early?.token === encodeURIComponent(token)) {
+      delete (window as { __entryConfig?: unknown }).__entryConfig;
+      return answer<EntryConfig>(early.response);
+    }
+    return call<EntryConfig>('GET', entry(token));
+  },
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
   // Files straight to the private file store (decision 0058).
@@ -172,6 +195,8 @@ export const api = {
 
   onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
   visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
+  /** Sign-ins stopped at the gate: who and when, never why (decision 0076). */
+  refusals: (q: RefusalQuery) => call<RefusedSignIn[]>('GET', `/api/staff/refusals${query(q)}`),
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
   /** A file the visitor sent after signing in, attached by an owner or admin (decision 0045). */
   addLateDocument: (visitId: string, kind: string, expiresOn: string, file: Blob) =>
@@ -262,16 +287,10 @@ export const api = {
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
-  uploadPreviousRecord: (file: File, dates: { from: string; to: string } | null) =>
-    send<PreviousRecord>(
-      'POST',
-      `/api/staff/previous-records?${new URLSearchParams({
-        filename: file.name,
-        ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-      }).toString()}`,
-      // Sent as plain bytes: the server decides what the file is from its content.
-      { file: new Blob([file], { type: 'application/octet-stream' }) },
-    ),
+  // The sign-in webhook (decision 0077).
+  webhook: () => call<WebhookState>('GET', '/api/staff/webhook'),
+  saveWebhook: (input: WebhookSave) => call<WebhookSaved>('POST', '/api/staff/webhook', input),
+  removeWebhook: () => call<WebhookState>('DELETE', '/api/staff/webhook'),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,

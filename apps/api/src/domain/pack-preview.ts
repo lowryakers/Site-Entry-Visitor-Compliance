@@ -1,4 +1,4 @@
-// "See what visitors will see" on the sign-up pack choice (decision 0072): the
+// "See what visitors will see" on the sign-up pack choice (decision 0078): the
 // visitor screens for an industry pack, built from the pack file alone. There
 // is no site, no database read and nothing written: the pack is turned into
 // the same EntryConfig a phone gets from a real site, and the walk-through's
@@ -54,6 +54,8 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       uploads: 'inline',
       entrisaLink: true,
       fieldLabels: {},
+      // No site, so no site's own sentence or number: the default sentence.
+      fallback: { sentence: null, phone: null },
     },
     visitorTypes: pack.visitorTypes.map((t) => ({
       id: idFor(pack, `type:${t.key}`),

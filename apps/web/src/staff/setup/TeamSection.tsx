@@ -1,12 +1,17 @@
 // Who can sign in to the site's own screens (decision 0022). Owners and admins
 // invite by email; only an owner can make or change an owner; nobody changes
-// or removes themselves.
-import type { Role, TeamMember } from '@app/shared';
-import { hasWebAddress } from '@app/shared/rules';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+// or removes themselves. An owner can invite Entrisa as a helper for a few
+// days (decision 0074); its row says when its access ends.
+import type { PeopleListRequest, Role, SetupForm, TeamMember } from '@app/shared';
+import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api.ts';
+import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
+import { formatDate } from '../format.ts';
+import { SetupFormList } from '../SetupHelp.tsx';
+import { PeopleListImport } from './PeopleListImport.tsx';
 import { failureReason } from './SetupPage.tsx';
 
 const SELECT =
@@ -28,6 +33,19 @@ export function TeamSection({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const roles: Role[] = myRole === 'owner' ? ['owner', 'admin', 'staff'] : ['admin', 'staff'];
+  const [forms, setForms] = useState<SetupForm[]>([]);
+  const helper = team?.find((m) => m.helperUntil !== null);
+
+  useEffect(() => {
+    // Forms sent with "Want us to set this up?", for the helper to find here.
+    setupHelpApi.setupForms().then(setForms, () => undefined);
+  }, []);
+
+  const sendList = useCallback(async (request: PeopleListRequest) => {
+    const { list, team: next } = await setupHelpApi.teamList(request);
+    if (list.added) setTeam(next);
+    return list;
+  }, []);
 
   useEffect(() => {
     api.team().then(
@@ -85,6 +103,30 @@ export function TeamSection({
           {team.map((m) => {
             // An admin cannot touch an owner; nobody can touch themselves.
             const locked = m.you || (m.role === 'owner' && myRole !== 'owner');
+            // The helper's access cannot change, only end sooner.
+            if (m.helperUntil)
+              return (
+                <li
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{m.name}</span>
+                    <span className="block text-sm text-ink-muted">
+                      {t('helper.until', { date: formatDate(language, m.helperUntil) })}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(() => api.removeMember(m.id))}
+                    aria-label={t('team.remove', { name: m.name })}
+                    className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
+                  >
+                    {t('question.remove')}
+                  </button>
+                </li>
+              );
             return (
               <li
                 key={m.id}
@@ -186,6 +228,38 @@ export function TeamSection({
         </Button>
       </form>
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <PeopleListImport send={sendList} note={t('list.teamNote')} />
+      {myRole === 'owner' && team && !helper && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <h3 className="font-semibold">{t('helper.title')}</h3>
+          <p className="text-sm text-ink-muted">{t('helper.hint', { days: HELPER_DAYS })}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const next = await setupHelpApi.inviteHelper();
+                const until = next.find((m) => m.helperUntil)?.helperUntil;
+                if (until)
+                  setStatus({
+                    tone: 'info',
+                    text: t('helper.sent', { date: formatDate(language, until) }),
+                  });
+                return next;
+              })
+            }
+          >
+            {t('helper.invite')}
+          </Button>
+        </div>
+      )}
+      {forms.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <h3 className="font-semibold">{t('setupHelp.formsTitle')}</h3>
+          <SetupFormList forms={forms} />
+        </div>
+      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@
 import type {
   EntryPointInfo,
   LocalizedText,
+  RefusedSignIn,
   SignedOutMethod,
   VisitDetail,
   VisitSummary,
@@ -13,6 +14,7 @@ import type { TenantTx } from '../db/tenant.ts';
 import { notFound } from '../http/http-error.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { visitDocuments } from './documents.ts';
+import { matchesAny } from './search.ts';
 
 const summaries = (tx: TenantTx) =>
   tx
@@ -82,21 +84,80 @@ export interface LogQuery {
   from?: string | undefined;
   to?: string | undefined;
   q?: string | undefined;
+  show?: 'documents' | 'on_site' | undefined;
   limit: number;
 }
+
+/**
+ * A visit asked for a document it has no current one of: for some kind it
+ * requires, the file shown (the latest added by staff, else the one given at
+ * sign-in) is missing or was not current. The same rule as `status` in
+ * visitDocuments, in SQL so a limit counts matching visits and no others.
+ */
+const lacksCurrentDocument = sql<boolean>`EXISTS (
+  SELECT 1 FROM unnest(v.documents_required) AS k(kind)
+  WHERE NOT coalesce((
+    SELECT vd.current FROM visit_documents vd
+    JOIN documents d ON d.id = vd.document_id
+    WHERE vd.visit_id = v.id AND d.kind = k.kind
+      AND (vd.source = 'sign_in' OR (vd.source = 'staff_later' AND vd.added_at IS NOT NULL))
+    ORDER BY (vd.source = 'staff_later') DESC, vd.added_at DESC
+    LIMIT 1
+  ), false)
+)`;
 
 export async function visitLog(tx: TenantTx, query: LogQuery): Promise<VisitSummary[]> {
   let q = summaries(tx);
   if (query.from) q = q.where('v.signed_in_at', '>=', new Date(query.from));
   if (query.to) q = q.where('v.signed_in_at', '<', new Date(query.to));
-  if (query.q) {
-    const like = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  if (query.q)
     q = q.where(
-      sql<boolean>`(p.first_name || ' ' || p.last_name) ILIKE ${like} OR p.email ILIKE ${like} OR p.company ILIKE ${like}`,
+      matchesAny(query.q, [
+        sql`p.first_name || ' ' || p.last_name`,
+        sql`p.company`,
+        sql`v.host_name`,
+        sql`p.email`,
+      ]),
     );
-  }
+  if (query.show === 'on_site') q = q.where('v.signed_out_at', 'is', null);
+  if (query.show === 'documents') q = q.where(lacksCurrentDocument);
   const rows = await q.orderBy('v.signed_in_at', 'desc').limit(query.limit).execute();
   return toSummaries(tx, rows);
+}
+
+/**
+ * Sign-ins stopped at the gate, newest first (decision 0076). They are audit
+ * rows ('visit.blocked'), not visits. The name and the visitor type are all that is
+ * returned: the row's question key and document kinds say why, and never leave
+ * this query, so a screening refusal looks like any other (decision 0021).
+ * Searched by name and email, which is all a refusal keeps of the person.
+ */
+export async function refusals(
+  tx: TenantTx,
+  query: Omit<LogQuery, 'show'>,
+): Promise<RefusedSignIn[]> {
+  let q = tx
+    .selectFrom('audit_log as a')
+    .innerJoin('visitor_types as t', (j) =>
+      j.on(sql<boolean>`t.id::text = a.subject_id`).on('a.subject_type', '=', 'visitor_type'),
+    )
+    .where('a.action', '=', 'visit.blocked')
+    .select([
+      sql<string>`a.id::text`.as('id'),
+      sql<string>`coalesce(a.data->>'name', '')`.as('name'),
+      't.name as type_name',
+      'a.occurred_at',
+    ]);
+  if (query.from) q = q.where('a.occurred_at', '>=', new Date(query.from));
+  if (query.to) q = q.where('a.occurred_at', '<', new Date(query.to));
+  if (query.q) q = q.where(matchesAny(query.q, [sql`a.data->>'name'`, sql`a.data->>'email'`]));
+  const rows = await q.orderBy('a.occurred_at', 'desc').limit(query.limit).execute();
+  return rows.map((r) => ({
+    id: r.id,
+    visitorName: r.name,
+    visitorTypeName: r.type_name as LocalizedText,
+    refusedAt: r.occurred_at.toISOString(),
+  }));
 }
 
 export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitDetail> {

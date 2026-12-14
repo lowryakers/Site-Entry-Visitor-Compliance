@@ -1,4 +1,4 @@
-// A later version of the pack a site started from (decision 0072).
+// A later version of the pack a site started from (decision 0078).
 //
 // The site's content was copied from a pack and is the site's own. The newest
 // pack_baselines row holds the pack content the site was given. An update is

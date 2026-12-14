@@ -1,4 +1,4 @@
-// Sign-up's "See what visitors will see" (decision 0072): every pack sign-up
+// Sign-up's "See what visitors will see" (decision 0078): every pack sign-up
 // offers, in both setups and both languages, shown as the visitor screens of
 // a site set up from it would show it, with nothing written and no demo
 // needed. A pack added later is covered here without a test of its own.

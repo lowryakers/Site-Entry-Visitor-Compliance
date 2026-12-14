@@ -1,4 +1,4 @@
-# 0072 Packs after sign-up: a preview, updates the owner applies, and three editor gaps
+# 0078 Packs after sign-up: a preview, updates the owner applies, and three editor gaps
 
 **Status: Accepted (owner, December 14, 2026).**
 
@@ -43,7 +43,7 @@ field such as "Company".
   - _Why the content, not just the version:_ pack files keep their latest
     version and no other. To say what changed, the old content has to be kept somewhere, and
     the site's own record is the honest place.
-  - _Existing sites (the backfill):_ migration 0033 takes the pack id and version
+  - _Existing sites (the backfill):_ migration 0037 takes the pack id and version
     from each site's first `pack.applied` audit entry, with content and setup
     left empty. The content cannot be worked out from the version: the pack
     history shows the general pack changing three times at version 1, and the

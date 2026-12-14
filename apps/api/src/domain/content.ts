@@ -135,7 +135,7 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
   };
 }
 
-/** The site's own words for some visitor details fields (decision 0072). */
+/** The site's own words for some visitor details fields (decision 0078). */
 export async function readFieldLabels(tx: TenantTx): Promise<FieldLabels> {
   const org = await tx.selectFrom('organizations').select('field_labels').executeTakeFirstOrThrow();
   // Stored by this code alone; anything that no longer parses falls back to the app's words.
@@ -193,7 +193,7 @@ function copyName(name: string, suffix: string): string {
 }
 
 /**
- * A copy of a visitor type (decision 0072): its questions, documents and the
+ * A copy of a visitor type (decision 0078): its questions, documents and the
  * same agreements in the same order (linked, not copied, so one wording
  * change still reaches both). The copy is not offered to visitors until it is
  * turned on, so two types with the same questions never appear on the phone

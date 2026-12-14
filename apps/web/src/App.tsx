@@ -43,7 +43,7 @@ const SignUpPage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.LoginPage })),
 );
-// Sign-up's "See what visitors will see" (decision 0072): with the account screens.
+// Sign-up's "See what visitors will see" (decision 0078): with the account screens.
 const PackPreviewPage = lazy(() =>
   import('./account/PackPreviewPage.tsx').then((m) => ({ default: m.PackPreviewPage })),
 );

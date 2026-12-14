@@ -1,4 +1,4 @@
-// Cancel with no trap (decision 0072). From Billing, cancelling takes three
+// Cancel with no trap (decision 0069). From Billing, cancelling takes three
 // taps: "Cancel plan", "Skip and cancel", and Stripe's own confirm (the billing
 // double stands in for Stripe; it is never called). A reason is optional, and
 // one picked still brings the offer that fits it (decision 0038). The screen

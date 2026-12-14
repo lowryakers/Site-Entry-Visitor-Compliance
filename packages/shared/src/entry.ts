@@ -103,8 +103,14 @@ export const EntryConfig = z.object({
      * 0055): the site has not turned it off, and this is not a shared kiosk.
      */
     entrisaLink: z.boolean(),
-    /** The site's own words for some details fields (decision 0072); a field left out keeps the app's. */
+    /** The site's own words for some details fields (decision 0078); a field left out keeps the app's. */
     fieldLabels: FieldLabels.default({}),
+    /**
+     * What to say when this page cannot load or send within 8 seconds
+     * (decision 0072). The phone keeps it from its last load, so it is there
+     * when the network is not. sentence null: the default.
+     */
+    fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });

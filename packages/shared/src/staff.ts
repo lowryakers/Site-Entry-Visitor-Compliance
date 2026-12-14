@@ -66,11 +66,37 @@ export const VisitLogQuery = z.strictObject({
   from: instant.optional(),
   /** Visits signed in before this instant. */
   to: instant.optional(),
-  /** Matches name, email or company. */
+  /**
+   * Matches first name, last name, company, host or email, anywhere in the
+   * text, ignoring case and accents: "lop" finds "López" (decision 0076).
+   */
   q: z.string().trim().max(100).optional(),
+  /**
+   * A fixed view (decision 0076): visits with an expired or missing document,
+   * or visits still open. "This week" is a `from`; refusals are their own list.
+   */
+  show: z.enum(['documents', 'on_site']).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
 });
 export type VisitLogQuery = z.input<typeof VisitLogQuery>;
+
+/** Refused sign-ins, searched like the log: by name or email (decision 0076). */
+export const RefusalQuery = VisitLogQuery.omit({ show: true });
+export type RefusalQuery = z.input<typeof RefusalQuery>;
+
+/**
+ * A sign-in that was stopped at the gate. Never a visit, and never why: no
+ * question, answer or document is in it, so a screening refusal cannot be
+ * told apart from any other (decisions 0021 and 0076).
+ */
+export const RefusedSignIn = z.strictObject({
+  id: z.string(),
+  visitorName: z.string(),
+  visitorTypeName: LocalizedText,
+  refusedAt: instant,
+});
+export type RefusedSignIn = z.infer<typeof RefusedSignIn>;
+export const RefusedSignIns = z.array(RefusedSignIn);
 
 export const VisitDetail = VisitSummary.extend({
   email: z.string().nullable(),
@@ -141,6 +167,13 @@ export const Branding = z.object({
   welcome: LocalizedText.nullable(),
   /** "Visitor sign-in by Entrisa" at the bottom of the visitor screens (decision 0055). On unless turned off. */
   showEntrisaLink: z.boolean(),
+  /**
+   * Said when the check-in page cannot load or send within 8 seconds (decision
+   * 0072); null: the default sentence about the paper sheet. Customer text.
+   */
+  fallback: LocalizedText.nullable(),
+  /** A number the visitor can call from that screen; null: no Call button. */
+  fallbackPhone: z.string().nullable(),
 });
 /**
  * Saving branding. A field left out is left as it is; null resets it. The
@@ -153,6 +186,11 @@ export const BrandingUpdate = z.strictObject({
     .nullable()
     .optional(),
   showEntrisaLink: z.boolean().optional(),
+  fallback: z
+    .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+  fallbackPhone: z.string().max(100).nullable().optional(),
 });
 export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;
@@ -178,7 +216,7 @@ export const ExportQuery = z
 export type ExportQuery = z.input<typeof ExportQuery>;
 
 /**
- * "Download everything now" (decision 0072): the site's whole kept history, as
+ * "Download everything now" (decision 0069): the site's whole kept history, as
  * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
  * through the same two export routes. Empty when there is nothing to download.
  */

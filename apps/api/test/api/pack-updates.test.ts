@@ -1,4 +1,4 @@
-// "Pack update available" (decision 0072). A site starts from a pack; the pack
+// "Pack update available" (decision 0078). A site starts from a pack; the pack
 // changes; the site sees the changes in Setup and nothing else happens until
 // an owner or admin applies them. Applying adds rows (a new agreement
 // revision, a new question, a new visitor type) and never edits evidence.
@@ -365,7 +365,7 @@ describe('what is not offered', () => {
       timezone: 'America/Denver',
       pack: v1,
     });
-    // What the backfill writes for a site set up before decision 0072.
+    // What the backfill writes for a site set up before decision 0078.
     await withTenant(db, orgId, (tx) =>
       tx
         .insertInto('pack_baselines')

@@ -179,7 +179,7 @@ export async function loadEntryConfig(
     });
   }
   const version = await logoVersion(tx);
-  const { brandColor, welcome, showEntrisaLink } = await getBranding(tx);
+  const { brandColor, welcome, showEntrisaLink, fallback, fallbackPhone } = await getBranding(tx);
   return {
     site: {
       organizationName: site.organizationName,
@@ -195,6 +195,7 @@ export async function loadEntryConfig(
       uploads,
       entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
       fieldLabels: await readFieldLabels(tx),
+      fallback: { sentence: fallback, phone: fallbackPhone },
     },
     visitorTypes,
   };

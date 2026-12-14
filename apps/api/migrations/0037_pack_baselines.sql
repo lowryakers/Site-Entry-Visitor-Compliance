@@ -1,5 +1,5 @@
 -- Which pack, and which version of it, a site's content started from (decision
--- 0072), and the site's own words for two visitor details fields.
+-- 0078), and the site's own words for two visitor details fields.
 --
 -- A site's visitor types, questions and agreements are copied from an
 -- industry pack at sign-up and are the site's own from then on. To offer a

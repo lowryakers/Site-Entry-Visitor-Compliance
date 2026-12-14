@@ -1,10 +1,12 @@
 // Who visitors can say they are here to see. Each gets an email when someone
 // arrives for them (decision 0017). The owner is on the list from sign-up.
-import type { Language, SiteContent } from '@app/shared';
-import { useState, type SyntheticEvent } from 'react';
+import type { Language, PeopleListRequest, SiteContent } from '@app/shared';
+import { useCallback, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api.ts';
+import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
+import { PeopleListImport } from './PeopleListImport.tsx';
 import { failureReason } from './SetupPage.tsx';
 
 export function HostsSection({
@@ -34,6 +36,16 @@ export function HostsSection({
       setBusy(false);
     }
   };
+
+  // "Add a list" (decision 0074): the section shows the hosts the list added.
+  const sendList = useCallback(
+    async (request: PeopleListRequest) => {
+      const { list, content: next } = await setupHelpApi.hostList(request);
+      if (list.added) onSaved(next);
+      return list;
+    },
+    [onSaved],
+  );
 
   const add = async (e: SyntheticEvent) => {
     e.preventDefault();
@@ -101,6 +113,7 @@ export function HostsSection({
         </Button>
       </form>
       {error && <Notice tone="warning">{error}</Notice>}
+      <PeopleListImport send={sendList} />
     </section>
   );
 }

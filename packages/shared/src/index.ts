@@ -14,3 +14,5 @@ export * from './scheduling.ts';
 export * from './uploads.ts';
 export * from './review-ask.ts';
 export * from './pack-updates.ts';
+export * from './webhooks.ts';
+export * from './setup-help.ts';

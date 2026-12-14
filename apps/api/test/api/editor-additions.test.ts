@@ -1,4 +1,4 @@
-// The editor gaps closed by decision 0072: a copy of a visitor type, and a
+// The editor gaps closed by decision 0078: a copy of a visitor type, and a
 // site's own words for the company and host fields. Reordering questions was
 // already there (TypeEditor's up and down buttons save the new order; see
 // content.test.ts and the setup browser test).

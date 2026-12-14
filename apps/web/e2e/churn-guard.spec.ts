@@ -1,5 +1,5 @@
 // The reason step before Stripe's cancel page (decision 0038): one screen,
-// nothing preselected, the reason optional ("Skip and cancel", decision 0072),
+// nothing preselected, the reason optional ("Skip and cancel", decision 0069),
 // an optional note for three reasons, "Continue" and "Keep my plan" side by
 // side, and the body the API is sent. The browser
 // suite's server has billing off, so billing and the cancel route are stubbed.
@@ -49,7 +49,7 @@ test('each reason’s Continue sends the right body; the note shows for three re
   for (const reason of RETENTION_REASONS) {
     await page.goto('/app/billing/cancel');
     await expect(page.getByRole('heading', { name: m['cancel.title'] })).toBeFocused();
-    // The reason is optional (decision 0072): Continue works with none picked.
+    // The reason is optional (decision 0069): Continue works with none picked.
     await expect(continueButton(page)).toBeEnabled();
     await page.getByRole('radio', { name: m[`cancel.reason.${reason}`] }).check();
     const note = page.getByRole('textbox');

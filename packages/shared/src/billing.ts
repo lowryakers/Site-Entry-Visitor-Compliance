@@ -55,7 +55,7 @@ export type CheckoutRequest = z.input<typeof CheckoutRequest>;
 
 /**
  * "Cancel plan": the owner's reason, and their words for some reasons (decision
- * 0038). The reason is optional: "Skip and cancel" sends none (decision 0072).
+ * 0038). The reason is optional: "Skip and cancel" sends none (decision 0069).
  */
 export const CancelRequest = z.strictObject({
   reason: z.enum(RETENTION_REASONS).optional(),

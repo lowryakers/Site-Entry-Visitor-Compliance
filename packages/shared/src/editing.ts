@@ -91,7 +91,7 @@ export const SiteContent = z.object({
   settings: SiteSettings,
   /** The people visitors can ask for, in the order shown. */
   hosts: z.array(Host),
-  /** The site's own words for some visitor details fields (decision 0072). */
+  /** The site's own words for some visitor details fields (decision 0078). */
   fieldLabels: FieldLabels,
 });
 export type SiteContent = z.infer<typeof SiteContent>;
@@ -99,7 +99,7 @@ export type SiteContent = z.infer<typeof SiteContent>;
 export const VisitorTypeCreate = z.strictObject({ name: NameText });
 export type VisitorTypeCreate = z.input<typeof VisitorTypeCreate>;
 
-/** A copy of a visitor type (decision 0072): the new type's id, with the content it is now in. */
+/** A copy of a visitor type (decision 0078): the new type's id, with the content it is now in. */
 export const VisitorTypeDuplicated = z.object({ id: z.uuid(), content: SiteContent });
 export type VisitorTypeDuplicated = z.infer<typeof VisitorTypeDuplicated>;
 

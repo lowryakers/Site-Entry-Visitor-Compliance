@@ -80,6 +80,8 @@ export const SessionInfo = z.object({
   scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
   /** How a late document's file is sent: to the bucket, or inside the request (decision 0058). */
   uploads: UploadMode,
+  /** Whether this server can send a site's sign-ins to a webhook (decision 0077). */
+  webhooks: z.boolean(),
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 
@@ -97,6 +99,8 @@ export const TeamMember = z.object({
   invited: z.boolean(),
   /** The person looking at the list. */
   you: z.boolean(),
+  /** Entrisa, invited by an owner to help (decision 0074): when its access ends. Else null. */
+  helperUntil: z.iso.datetime({ offset: true }).nullable(),
 });
 export type TeamMember = z.infer<typeof TeamMember>;
 export const Team = z.array(TeamMember);

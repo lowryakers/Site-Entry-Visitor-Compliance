@@ -30,7 +30,7 @@ export const ErrorCode = z.enum([
   'storage_unavailable',
   // A retry for a document upload the site already has (decision 0058): 409.
   'upload_received',
-  // A pack update that is no longer the one shown: applied already, or newer (decision 0072).
+  // A pack update that is no longer the one shown: applied already, or newer (decision 0078).
   'pack_update_changed',
   'internal',
 ]);

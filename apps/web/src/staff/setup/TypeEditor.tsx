@@ -65,7 +65,7 @@ function TypeForm({
   const [busy, setBusy] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [, navigate] = useLocation();
-  // Arrived here from "Make a copy" (decision 0072): say what the copy is.
+  // Arrived here from "Make a copy" (decision 0078): say what the copy is.
   const [isCopy] = useState(() => new URLSearchParams(window.location.search).has('copy'));
 
   const duplicate = async () => {
