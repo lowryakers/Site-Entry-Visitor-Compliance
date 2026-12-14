@@ -1,4 +1,4 @@
-# 0071 Terms 2026-12-4, Privacy 2026-12-8, DPA 2026-12-4, pricing copy and Plain terms
+# 0079 Terms 2026-12-4, Privacy 2026-12-8, DPA 2026-12-4, pricing copy and Plain terms
 
 **Status:** Accepted (owner, December 14, 2026). PR-K of the December 14 build
 plan. The refund wording, including the 60-day refund line, is held for PR-L.

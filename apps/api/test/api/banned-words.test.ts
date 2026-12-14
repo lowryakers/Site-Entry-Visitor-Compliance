@@ -1,4 +1,4 @@
-// Copy rules (decision 0071, the owner's answers of December 14, 2026). The ban
+// Copy rules (decision 0079, the owner's answers of December 14, 2026). The ban
 // is on claims about Entrisa in marketing and comparisons: "the only tool
 // that…", "the cheapest", "lowest price", "SQF compliant", certification or
 // outside review, in English and Spanish ("el único", "el más barato", "el
@@ -104,7 +104,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('copy rules (decision 0071)', () => {
+describe('copy rules (decision 0079)', () => {
   it('no marketing page or /llms.txt says "only", "cheapest" or "lowest", or makes a claim', async () => {
     let checked = 0;
     for (const [i, app] of apps.entries()) {

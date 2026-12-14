@@ -137,7 +137,7 @@ describe('the front page', () => {
     expect(html).toContain(
       `$${String(PRICES.yearly)} a year, which is $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly.`,
     );
-    // The yearly plan comes first (decision 0071).
+    // The yearly plan comes first (decision 0079).
     expect(html.indexOf('<div class="plan rec">')).toBeLessThan(html.indexOf('<div class="plan">'));
     // The pricing links the sample audit packet (decision 0070), and it is served.
     expect(html).toContain(`<a href="${SAMPLE_PACKET_PATHS.en}">See a sample audit packet</a>`);
@@ -359,7 +359,7 @@ describe('the legal documents', () => {
   // A draft marking is the version line calling itself a draft, or any word of
   // review by an attorney ("Version 2026-12 draft, pending attorney review.").
   // The word "draft" elsewhere is ordinary text: Privacy 2026-12-8 says the
-  // AI feature drafts a site's questions (decision 0071).
+  // AI feature drafts a site's questions (decision 0079).
   it('the draft-marking check finds the marking the first versions carried', () => {
     for (const doc of ['terms', 'privacy'] as const)
       expect(legalSource(doc, '2026-12')).toMatch(DRAFT_MARKING);
@@ -405,7 +405,7 @@ describe('the legal documents', () => {
     expect(html).toContain('Demo check-ins');
   });
 
-  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0071)', async () => {
+  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0079)', async () => {
     const text = (await get('/terms')).body.replace(/\s+/g, ' ');
     expect(text).toContain(
       'We fix it within 5 business days or refund what you paid in the last 12 months.',
@@ -419,7 +419,7 @@ describe('the legal documents', () => {
     expect(section1(LEGAL_VERSIONS.terms)).toBe(section1('2026-12-3'));
   });
 
-  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0071)', async () => {
+  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0079)', async () => {
     const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
     for (const words of [
       '<strong>Auditor links.</strong>',
@@ -440,7 +440,7 @@ describe('the legal documents', () => {
       expect(text, words).toContain(words);
   });
 
-  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0071)', async () => {
+  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0079)', async () => {
     const security = (await get('/security')).body;
     // Each file-storage line says what the Privacy Policy says, and no more (owner, December 14).
     const privacy = (await get('/privacy')).body.replace(/\s+/g, ' ');
@@ -473,7 +473,7 @@ describe('the legal documents', () => {
     expect((await get('/privacy')).body).toContain(railway);
   });
 
-  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0071)', async () => {
+  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0079)', async () => {
     const text = (await get('/dpa')).body.replace(/\s+/g, ' ');
     expect(text).toContain(`Version ${LEGAL_VERSIONS.dpa}.`);
     expect(text).toContain(

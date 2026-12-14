@@ -1,4 +1,4 @@
-// The front page's pricing words (decision 0071): the yearly plan first, the
+// The front page's pricing words (decision 0079): the yearly plan first, the
 // clock (free trial, then the refund window), what is included and what is
 // not. Every figure is worked out from PRICES and TRIAL_DAYS, never typed.
 //

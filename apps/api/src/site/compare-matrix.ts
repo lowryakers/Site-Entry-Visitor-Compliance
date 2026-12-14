@@ -242,7 +242,7 @@ const vendorRow = (c: MatrixCompetitor) => ({
  *                                         checked_on, note } } } ]
  * }
  * Rows not shown yet (MATRIX.pending_rows) are a note for us, not for readers:
- * they stay out of both downloads (decision 0071).
+ * they stay out of both downloads (decision 0079).
  */
 export function matrixJson() {
   return {

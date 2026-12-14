@@ -1,8 +1,8 @@
 # Draft: /security page wording once uploads are in the bucket (decision 0058)
 
-Applied in PR-K (decision 0071) in its own commit, pending the owner's OK,
+Applied in PR-K (decision 0079) in its own commit, pending the owner's OK,
 with one change: "A file opens only through a link…" reads "A file opens
-through a link… there is no other way in" (copy rules, decision 0071). The
+through a link… there is no other way in" (copy rules, decision 0079). The
 downloadable PDF (`entrisa-security.pdf`) is the owner's file and is not
 regenerated here. Apply it to
 `apps/api/src/site/guides.ts` (securityPage) then, in one change with the PDF.
