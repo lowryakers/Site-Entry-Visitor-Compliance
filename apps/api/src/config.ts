@@ -124,7 +124,10 @@ export const ServerConfig = z
       z.string().min(1).optional(),
     ),
     /** An override that only turns it off: 'false' hides it even with the key. Not needed to turn it on. */
-    PAPER_FORM_DRAFTS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+    PAPER_FORM_DRAFTS: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     /** Who reads the form: Anthropic's Messages API, or the fake (development and tests only). */
     PAPER_FORM_PROVIDER: z.enum(['anthropic', 'fake']).default('anthropic'),
     /** The model that reads it: a current Claude model ID, replaceable without a release. */
