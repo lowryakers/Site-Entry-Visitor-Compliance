@@ -34,6 +34,12 @@ for (const language of ['en', 'es'] as const) {
     await useLanguage(page, 'en');
     await signUpSite(page, `setup-help-${language}-${info.project.name}`);
     await useLanguage(page, language);
+    // Setup opened plainly, then at a section: neither scrolls sideways.
+    await page.goto('/app/setup');
+    await expect(
+      page.locator('#hosts').getByRole('button', { name: m['list.open'] }),
+    ).toBeVisible();
+    await screenIsSound(page);
     await page.goto('/app/setup#hosts');
     // Setup itself, before anything here is opened.
     await expect(
