@@ -9,8 +9,11 @@ import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { failureReason } from './SetupPage.tsx';
 
+// Never wider than its column: Safari sizes a select to its longest option,
+// and the Spanish owner role ("Propietario · todo, incluida la facturación…")
+// is wider than a phone.
 const SELECT =
-  'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
+  'min-h-(--spacing-touch) max-w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
 export function TeamSection({
   myRole,
@@ -105,7 +108,7 @@ export function TeamSection({
                 {locked ? (
                   <span className="text-sm font-medium">{t(`team.role.${m.role}`)}</span>
                 ) : (
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
                     <label className="sr-only" htmlFor={`role-${m.id}`}>
                       {t('team.roleOf', { name: m.name })}
                     </label>
