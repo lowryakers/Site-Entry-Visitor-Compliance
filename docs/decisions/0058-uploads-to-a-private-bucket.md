@@ -227,16 +227,20 @@ switches new uploads back to Postgres at once; files already in the bucket stay
 readable only while the variables are set, so do not unset them once files have
 moved.
 
-## Addendum (December 14, 2026): a bill of lading the verifier attached first
+## Addendum (December 14, 2026): an upload the verifier recorded first
 
-A booking's upload names its booking from the moment it is issued, so the
-verifier (every minute) may check and attach it between the carrier's PUT and
-the page's own attach. The page's attach then found the upload no longer open
-and answered 400 "already used", and the carrier saw an error and no file,
-though the booking had it (seen once on the iPhone job, after #111). Now the
-attach answers with the booking's files when that same upload is already this
-booking's bill of lading, whether the verifier finished before the request or
-while it was checking the file; the request's own copy is then listed for
-deletion. One upload still becomes one record: whichever attaches first holds
-the row, and the other's insert is refused with it. Another booking's upload,
-or one never sent, is refused as before (`test/api/bol-verifier-race.test.ts`).
+A bill of lading's upload names its booking, and a late document's its visit,
+from the moment it is issued, so the verifier (every minute) may check and
+record it between the browser's PUT and the page's own attach, or while the
+page is checking it. The page's attach then found the upload no longer open
+and answered 400 "already used": the carrier (or staff member) saw an error
+and no file, though it was on record (seen once on the iPhone job, after #111).
+Now both attaches answer with the file on record when that same upload is
+already this booking's or this visit's (`recordedAlready`, `lockForPageAttach`
+in `domain/uploads.ts`); the request's own checked copy is then listed for
+deletion. One upload still becomes one record: whichever takes the row lock
+first records it, and the other records nothing. Another booking's or visit's
+upload, or one never sent, is refused as before
+(`test/api/bol-verifier-race.test.ts`, `test/api/direct-uploads.test.ts`).
+A sign-in's upload is not affected: it names its visit only in the sign-in's
+own transaction.

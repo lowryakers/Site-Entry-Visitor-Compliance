@@ -32,7 +32,7 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
-import { withTenant } from '../db/tenant.ts';
+import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { getLogo } from '../domain/logo.ts';
 import {
   act,
@@ -61,15 +61,17 @@ import { enforceUploadCap } from '../domain/documents.ts';
 import {
   confirmUpload,
   insertPending,
-  lockOpenUpload,
+  lockForPageAttach,
   markAttached,
   openPending,
+  recordedAlready,
   refuse,
   requireDirect,
   retireUploadedObject,
   retryUpload,
   ticketFor,
   UPLOAD_USED,
+  type PendingRow,
 } from '../domain/uploads.ts';
 import { insertBillOfLading, lockForFile } from '../domain/scheduling.ts';
 import { redirectToStoredFile } from '../http/stored-file.ts';
@@ -312,11 +314,18 @@ export const schedulingRoutes =
         const attach = AttachUploadRequest.safeParse(request.body);
         if (attach.success) {
           requireDirect(storage);
+          const view = (tx: TenantTx) =>
+            detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
+          const owns = (r: PendingRow) => r.scope === 'booking' && r.booking_id === found.bookingId;
           const [row] = await withTenant(db, found.orgId, (tx) =>
             openPending(tx, [attach.data.uploadId]),
           );
-          if (!row || row.scope !== 'booking' || row.booking_id !== found.bookingId)
-            throw UPLOAD_USED();
+          if (!row || !owns(row))
+            // The verifier may have recorded it already (lockForPageAttach).
+            return withTenant(db, found.orgId, async (tx) => {
+              if (!(await recordedAlready(tx, attach.data.uploadId, owns))) throw UPLOAD_USED();
+              return view(tx);
+            });
           const confirmation = await confirmUpload(storage, row);
           if (confirmation.result === 'refused') {
             await refuse(db, storage, [row], request.log);
@@ -324,11 +333,7 @@ export const schedulingRoutes =
           }
           return withTenant(db, found.orgId, async (tx) => {
             // Only the key that was checked, and only if it is still the slot's newest.
-            await lockOpenUpload(
-              tx,
-              row.id,
-              confirmation.result === 'verified' ? row.storage_key : undefined,
-            );
+            if ((await lockForPageAttach(tx, row, confirmation)) === 'recorded') return view(tx);
             if (confirmation.result === 'verified') {
               const bookingFileId = await insertBillOfLading(
                 tx,
@@ -346,7 +351,7 @@ export const schedulingRoutes =
               if (!(await markAttached(tx, row.id, { bookingFileId }))) throw UPLOAD_USED();
               await retireUploadedObject(tx, row.storage_key);
             }
-            return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
+            return view(tx);
           });
         }
         const file = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
