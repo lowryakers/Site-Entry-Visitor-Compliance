@@ -793,7 +793,7 @@ export const staffEn = {
     'Your form is read by an AI model from Anthropic to make the draft. We delete the form as soon as the draft is made, or if it cannot be made. The draft is deleted {hours} hours after you send the form.',
   'paperForm.blankTitle': 'Send a blank form only',
   'paperForm.blankBody':
-    'Use a copy no visitor has filled in: no names, signatures, phone numbers, dates or answers. Never send a filled-in copy or anyone’s answers to health or screening questions. If we see a visitor’s details, we delete the form without making a draft.',
+    'Use a copy no visitor has filled in: no names, signatures, phone numbers, dates or answers. Never send a filled-in copy or anyone’s answers to health or screening questions. If the form shows a visitor’s details, we delete it without making a draft.',
   'paperForm.onlyHere':
     'We deleted this form as soon as the draft was made. It shows here only until you leave this page. The draft is kept until {date}.',
   'paperForm.formDeleted':

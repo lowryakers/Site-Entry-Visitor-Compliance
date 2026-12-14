@@ -994,7 +994,7 @@ export const staffEs: StaffMessages = {
   'paperForm.blankTitle': 'Envíe solo un formulario en blanco',
   // es: needs a native read
   'paperForm.blankBody':
-    'Use una copia que ningún visitante haya llenado: sin nombres, firmas, teléfonos, fechas ni respuestas. Nunca envíe una copia llenada ni las respuestas de nadie a preguntas de salud o de control. Si vemos los datos de un visitante, borramos el formulario sin preparar un borrador.',
+    'Use una copia que ningún visitante haya llenado: sin nombres, firmas, teléfonos, fechas ni respuestas. Nunca envíe una copia llenada ni las respuestas de nadie a preguntas de salud. Si el formulario muestra los datos de un visitante, lo borramos sin preparar un borrador.',
   // es: needs a native read
   'paperForm.onlyHere':
     'Borramos este formulario en cuanto el borrador estuvo listo. Solo se ve aquí hasta que salga de esta página. El borrador se guarda hasta el {date}.',
