@@ -111,15 +111,22 @@ describe('the sentence and phone', () => {
     await save(site, { fallback: { en: 'Use the paper sheet.' }, fallbackPhone: '555-010-0199' });
     await save(site, { fallback: { en: 'Use the paper sheet.', es: 'Use la hoja.' } });
     await save(site, { fallback: null, fallbackPhone: null });
-    const rows = await withTenant(db, await orgOf(site), (tx) =>
+    const logged = await withTenant(db, await orgOf(site), (tx) =>
       tx
         .selectFrom('audit_log')
-        .select(['action', 'data'])
+        .select(['action', 'data', 'occurred_at'])
         .where('action', 'like', 'fallback%')
-        .orderBy('occurred_at')
-        .orderBy('action')
         .execute(),
     );
+    // One save's rows share its transaction's time; within it, by action in
+    // code-point order (the database's collation differs between machines).
+    const rows = logged
+      .sort(
+        (a, b) =>
+          a.occurred_at.getTime() - b.occurred_at.getTime() ||
+          (a.action < b.action ? -1 : a.action > b.action ? 1 : 0),
+      )
+      .map(({ action, data }) => ({ action, data }));
     expect(rows).toEqual([
       { action: 'fallback.changed', data: { languages: ['en'] } },
       { action: 'fallback_phone.changed', data: {} },
