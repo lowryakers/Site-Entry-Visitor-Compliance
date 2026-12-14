@@ -57,6 +57,12 @@ export const VisitSummary = z.object({
   documents: z.array(VisitDocument),
   /** The booked time, when the visit came from a booking (decision 0047). */
   bookingStartsAt: instant.nullable(),
+  /**
+   * The email telling the host this visitor arrived did not go through: the
+   * provider refused it, and it is being retried or was given up on
+   * (decision 0075). False when nobody was alerted.
+   */
+  hostAlertFailed: z.boolean(),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);

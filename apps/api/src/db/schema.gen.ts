@@ -283,6 +283,7 @@ export interface OutboundEmails {
   sent_at: Timestamp | null;
   template: string;
   to_address: string;
+  visit_id: string | null;
 }
 
 export interface PendingUploads {
@@ -432,6 +433,21 @@ export interface Signatures {
   visit_id: string;
 }
 
+export interface StaffEmailRuns {
+  created_at: Generated<Timestamp>;
+  key: string;
+  kind: string;
+  org_id: string;
+}
+
+export interface StaffEmailSettings {
+  daily_log_to: string | null;
+  language: Generated<string>;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  weekly_summary: Generated<boolean>;
+}
+
 export interface StorageBackfillState {
   bytes_moved: Generated<Int8>;
   cursor_at: Timestamp | null;
@@ -577,6 +593,8 @@ export interface DB {
   setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  staff_email_runs: StaffEmailRuns;
+  staff_email_settings: StaffEmailSettings;
   "storage.backfill_state": StorageBackfillState;
   "storage.deletions": StorageDeletions;
   "storage.sweeps": StorageSweeps;

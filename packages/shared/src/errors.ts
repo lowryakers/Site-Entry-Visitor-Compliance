@@ -43,6 +43,11 @@ export const ErrorResponse = z.object({
      * without the file. False where the site blocks missing documents.
      */
     canContinue: z.boolean().optional(),
+    /**
+     * The request's id, as the server's log has it (decision 0075): the staff
+     * app's Help email carries the last one, so support can find what failed.
+     */
+    id: z.string().max(40).optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;

@@ -670,6 +670,30 @@ export const staffEn = {
   'previous.progress': 'Uploading {n} of {total}',
   'previous.uploadedMany': '{n} files were uploaded.',
   'previous.oneFailed': '{name} was not uploaded: {reason}',
+  // Staff emails and Help (decision 0075).
+  'help.button': 'Help',
+  'help.title': 'Need help?',
+  'help.replies': 'Email us. We reply within 1 business day, Utah time. Weekends are not covered.',
+  'help.email': 'Email {email}',
+  'help.lastError': 'Last error code: {id}',
+  'help.close': 'Close',
+  'help.subject': 'Help with {site}',
+  'help.mailBody': 'Site: {site}\nPage: {page}\nLast error code: {id}\n\nWhat happened:\n',
+  'help.noError': 'none',
+  'hosts.alertFailed': 'The last alert to this address didn’t go through. Check the email.',
+  'onSite.alertFailed': '{host} wasn’t told: the alert email didn’t go through.',
+  'setup.nav.emails': 'Emails',
+  'emails.title': 'Emails',
+  'emails.weekly': 'Weekly summary to owners',
+  'emails.weeklyHint':
+    'Each Monday morning, one line: last week’s sign-ins, host alerts sent and alerts that failed.',
+  'emails.daily': 'Daily on-site log',
+  'emails.dailyHint':
+    'Each morning, yesterday’s sign-ins go to one address: names, companies, visitor type, host and times. Never screening answers. Days with no sign-ins send nothing. The address doesn’t need an Entrisa account, so anyone who reads it sees visitor names.',
+  'emails.dailyTo': 'Send the log to',
+  'emails.dailyStart': 'Start the daily log',
+  'emails.dailyOn': 'Each morning, yesterday’s log goes to',
+  'emails.dailyStop': 'Stop the daily log',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

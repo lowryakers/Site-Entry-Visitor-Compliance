@@ -9,6 +9,7 @@ import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
+import { EmailsSection } from './EmailsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
@@ -49,6 +50,12 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [schedulingIn, setSchedulingIn] = useState(false);
+  // Emails are the owner's alone (decision 0075): nobody else loads them.
+  const isOwner = myRole === 'owner';
+  const [emailsIn, setEmailsIn] = useState(false);
+  const emailsLoaded = useCallback(() => {
+    setEmailsIn(true);
+  }, []);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
@@ -58,7 +65,7 @@ export function SetupPage({
   const schedulingLoaded = useCallback(() => {
     setSchedulingIn(true);
   }, []);
-  const allIn = lookIn && teamIn && (!scheduling || schedulingIn);
+  const allIn = lookIn && teamIn && (!scheduling || schedulingIn) && (!isOwner || emailsIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +95,7 @@ export function SetupPage({
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
+    ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
@@ -210,6 +218,12 @@ export function SetupPage({
           <div id="hosts" className={CARD}>
             <HostsSection content={content} onSaved={setContent} />
           </div>
+
+          {isOwner && (
+            <div id="emails" className={CARD}>
+              <EmailsSection onLoaded={emailsLoaded} />
+            </div>
+          )}
 
           {scheduling && (
             <div id="scheduling" className={CARD}>

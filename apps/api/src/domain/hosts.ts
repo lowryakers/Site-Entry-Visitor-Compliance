@@ -3,6 +3,7 @@
 // so a host is never told about a sign-in that did not happen.
 import type { Host, HostInput, Language, LocalizedText, PeopleList } from '@app/shared';
 import { localize } from '@app/shared/locale';
+import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { siteTime } from '../exports/labels.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
@@ -10,14 +11,43 @@ import { applyPeopleList } from './people-list.ts';
 
 type Actor = { orgId: string; userId: string };
 
+/** The alerts a host gets (decision 0017). */
+export const HOST_ALERT_TEMPLATES = ['visitor_arrived', 'visitor_stopped'] as const;
+
+/**
+ * Whether an alert did not go through: the provider refused it, and it is
+ * being retried or was given up on (decision 0075). The outbox's own result;
+ * a bounce reported later by the provider is not received here.
+ */
+export const alertNotThrough = (e: string) =>
+  sql<boolean>`(${sql.ref(`${e}.last_error`)} IS NOT NULL AND ${sql.ref(`${e}.sent_at`)} IS NULL)`;
+
 export async function listHosts(tx: TenantTx): Promise<Host[]> {
   const rows = await tx
-    .selectFrom('hosts')
-    .select(['id', 'name', 'email', 'language'])
-    .where('active', '=', true)
-    .orderBy('name')
+    .selectFrom('hosts as h')
+    .select(['h.id', 'h.name', 'h.email', 'h.language'])
+    // The newest alert to this address, whoever it was for: a corrected
+    // address starts clean, and the next alert that goes through clears it.
+    .select((eb) =>
+      eb
+        .selectFrom('outbound_emails as e')
+        .select(alertNotThrough('e').as('failed'))
+        .whereRef('e.to_address', '=', 'h.email')
+        .where('e.template', 'in', HOST_ALERT_TEMPLATES)
+        .orderBy('e.created_at', 'desc')
+        .limit(1)
+        .as('alert_failed'),
+    )
+    .where('h.active', '=', true)
+    .orderBy('h.name')
     .execute();
-  return rows.map((r) => ({ ...r, language: r.language as Language }));
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    language: r.language as Language,
+    alertFailed: r.alert_failed === true,
+  }));
 }
 
 async function audit(tx: TenantTx, actor: Actor, action: string, id: string, data: object) {
@@ -136,7 +166,8 @@ export async function chosenHost(tx: TenantTx, hostId: string): Promise<ChosenHo
   return { ...row, language: row.language as Language };
 }
 
-export type Arrival = { outcome: 'arrived'; notes: LocalizedText[] } | { outcome: 'stopped' };
+export type Arrival =
+  { outcome: 'arrived'; notes: LocalizedText[]; visitId: string } | { outcome: 'stopped' };
 
 /**
  * Tells a host someone has arrived for them, or was stopped at sign-in and is
@@ -162,6 +193,8 @@ export async function queueHostAlert(
     .values({
       org_id: ids.orgId,
       to_address: host.email,
+      // On site now marks the visit whose host was not told (decision 0075).
+      visit_id: arrival.outcome === 'arrived' ? arrival.visitId : null,
       template: arrival.outcome === 'arrived' ? 'visitor_arrived' : 'visitor_stopped',
       language,
       data: JSON.stringify({

@@ -18,6 +18,9 @@ import { HttpError } from '../../src/http/http-error.ts';
 const LEAKED =
   "Permission denied. The provided key 'rk_live_*****cQ7Z' does not have the required permissions for this endpoint on account 'acct_123'.";
 
+/** Every error names its request (decision 0075). */
+const REQUEST_ID = expect.any(String) as string;
+
 const logged: string[] = [];
 let app: FastifyInstance;
 
@@ -89,7 +92,7 @@ describe('a Stripe error', () => {
       const res = await get(url);
       expect(res.statusCode, url).toBe(502);
       expect(ErrorResponse.parse(res.json())).toEqual({
-        error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE.en },
+        error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE.en, id: REQUEST_ID },
       });
       for (const leak of ['rk_', 'sk_', 'Stripe', 'Permission denied', 'acct_', 'API Key'])
         expect(res.body, `${url}: ${leak}`).not.toContain(leak);
@@ -99,7 +102,7 @@ describe('a Stripe error', () => {
   it('is told in Spanish when the browser asks for Spanish', async () => {
     const res = await get('/stripe-permission', 'es-MX,es;q=0.9,en;q=0.8');
     expect(res.json()).toEqual({
-      error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE.es },
+      error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE.es, id: REQUEST_ID },
     });
     expect((await get('/stripe-permission', 'en-US,es;q=0.5')).json()).toMatchObject({
       error: { message: BILLING_UNAVAILABLE.en },
@@ -130,8 +133,19 @@ describe('any other unexpected error', () => {
   it('is a 500 with a generic message, never its own text', async () => {
     const res = await get('/generic');
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: { code: 'internal', message: 'Something went wrong' } });
+    expect(res.json()).toEqual({
+      error: { code: 'internal', message: 'Something went wrong', id: REQUEST_ID },
+    });
     expect(res.body).not.toContain('secret detail');
+  });
+
+  it('carries the id the log line has, so a Help email leads to it (decision 0075)', async () => {
+    const id = ErrorResponse.parse((await get('/generic')).json()).error.id;
+    expect(id).toBeTruthy();
+    const line = logged
+      .map((l) => JSON.parse(l) as { reqId?: string; msg?: string })
+      .find((l) => l.reqId === id);
+    expect(line?.msg).toBe('unhandled error');
   });
 
   it('with a 4xx status that is not Fastify’s own, is still a generic 500', async () => {
@@ -146,7 +160,7 @@ describe('unchanged paths', () => {
     const res = await get('/http-error');
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
-      error: { code: 'invalid_request', message: 'This plan is not set to end.' },
+      error: { code: 'invalid_request', message: 'This plan is not set to end.', id: REQUEST_ID },
     });
   });
 

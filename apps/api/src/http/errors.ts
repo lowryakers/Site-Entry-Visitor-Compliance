@@ -27,18 +27,26 @@ export const BILLING_UNAVAILABLE = {
 const languageOf = (request: FastifyRequest): 'en' | 'es' =>
   /^\s*es\b/i.test(request.headers['accept-language'] ?? '') ? 'es' : 'en';
 
+/**
+ * Every error names its request (decision 0075): the id the server's log
+ * carries as reqId, so a staff member's Help email leads to the failure.
+ */
+const withId = (body: ErrorResponse, request: FastifyRequest): ErrorResponse => ({
+  error: { ...body.error, id: request.id },
+});
+
 /** Every failure leaves the API in the one shape defined in @app/shared. */
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
-      return reply.code(400).send(body);
+      return reply.code(400).send(withId(body, request));
     }
     if (error instanceof HttpError) {
       const body: ErrorResponse = {
         error: { code: error.code, message: error.message, ...error.extra },
       };
-      return reply.code(error.statusCode).send(body);
+      return reply.code(error.statusCode).send(withId(body, request));
     }
     // No usable price for a new checkout (decision 0067): the resolver has
     // already logged why, at most once a minute, so nothing more is logged here.
@@ -46,7 +54,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
       const body: ErrorResponse = {
         error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE[languageOf(request)] },
       };
-      return reply.code(502).send(body);
+      return reply.code(502).send(withId(body, request));
     }
     // Before any status-based branch: a Stripe error carries Stripe's own
     // status, which must not reach the browser, and nor must its text.
@@ -66,13 +74,13 @@ export function registerErrorHandling(app: FastifyInstance): void {
       const body: ErrorResponse = {
         error: { code: 'billing_unavailable', message: BILLING_UNAVAILABLE[languageOf(request)] },
       };
-      return reply.code(502).send(body);
+      return reply.code(502).send(withId(body, request));
     }
     if (error.statusCode === 429) {
       const body: ErrorResponse = {
         error: { code: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' },
       };
-      return reply.code(429).send(body);
+      return reply.code(429).send(withId(body, request));
     }
     // A byte range past the end of a file: the static file server's own
     // answer, and the caller's mistake. 416 with the file's length, as HTTP
@@ -83,11 +91,11 @@ export function registerErrorHandling(app: FastifyInstance): void {
       const body: ErrorResponse = {
         error: { code: 'invalid_request', message: 'Range not satisfiable' },
       };
-      return reply.code(416).send(body);
+      return reply.code(416).send(withId(body, request));
     }
     if (error.statusCode === 401) {
       const body: ErrorResponse = { error: { code: 'unauthorized', message: 'Sign in required' } };
-      return reply.code(401).send(body);
+      return reply.code(401).send(withId(body, request));
     }
     // Fastify's own refusals of a malformed request (too large, wrong content
     // type, unparseable body) are the caller's mistake, not a server failure.
@@ -101,15 +109,15 @@ export function registerErrorHandling(app: FastifyInstance): void {
       error.code.startsWith('FST_')
     ) {
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
-      return reply.code(error.statusCode).send(body);
+      return reply.code(error.statusCode).send(withId(body, request));
     }
     request.log.error({ err: error }, 'unhandled error');
     const body: ErrorResponse = { error: { code: 'internal', message: 'Something went wrong' } };
-    return reply.code(500).send(body);
+    return reply.code(500).send(withId(body, request));
   });
 
-  app.setNotFoundHandler((_request, reply) => {
+  app.setNotFoundHandler((request, reply) => {
     const body: ErrorResponse = { error: { code: 'not_found', message: 'Not found' } };
-    return reply.code(404).send(body);
+    return reply.code(404).send(withId(body, request));
   });
 }
