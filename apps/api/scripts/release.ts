@@ -2,12 +2,10 @@
 //  - With DATABASE_ADMIN_URL set (the first deploy only), creates the database
 //    and its two roles. Remove that variable afterwards: the app never needs
 //    administrator access to run.
-//  - Until Dec 31, 2026, prints the read-only screening count (PR #98) before
-//    migrations. It never fails the deploy.
 //  - Always applies pending migrations, as the owner role.
 import { MigrationConfig, parseConfig, ProvisionConfig } from '../src/config.ts';
+import { migrate } from '../src/db/migrate.ts';
 import { provision } from '../src/db/provision.ts';
-import { releaseDatabase } from '../src/db/release-screening.ts';
 import { s3Settings, ServerConfig } from '../src/config.ts';
 import { applyBucketCors, corsOrigins } from '../src/storage/cors.ts';
 
@@ -21,8 +19,7 @@ if (process.env.DATABASE_ADMIN_URL) {
   console.log('Database and roles provisioned. Remove DATABASE_ADMIN_URL now that this is done.');
 }
 const config = parseConfig(MigrationConfig);
-const applied = await releaseDatabase({
-  url: config.MIGRATION_DATABASE_URL,
+const applied = await migrate(config.MIGRATION_DATABASE_URL, {
   log: (m) => {
     console.log(m);
   },
