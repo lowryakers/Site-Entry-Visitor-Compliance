@@ -62,6 +62,9 @@ can't justify $49 a month, the product is wrong, not the customer.**
   - who's on site now, printable for an evacuation;
   - the visit log and each visit in full, with the exact wording signed and its
     fingerprint;
+  - one search box for name, company, host or email, accents or not, and fixed
+    views: expired or missing certificates, refused sign-ins (never why), still
+    on site, this week (decision 0069);
   - staff can sign someone out;
   - visits nobody signed out of close automatically.
 - **Host alerts** (decision 0017): the visitor picks who they're there to see

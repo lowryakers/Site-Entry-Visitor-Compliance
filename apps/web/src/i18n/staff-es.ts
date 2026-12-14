@@ -67,7 +67,28 @@ export const staffEs: StaffMessages = {
   'onSite.confirmSignOut': '¿Registrar la salida de {name}?',
   'onSite.updated': 'Actualizado a las {time}',
   'log.title': 'Registro de visitas',
-  'log.search': 'Buscar nombre, correo o empresa',
+  // es: needs a native read
+  'log.search': 'Buscar nombre, empresa, anfitrión o correo',
+  // es: needs a native read
+  'log.views': 'Mostrar',
+  // es: needs a native read
+  'log.view.all': 'Todas las visitas',
+  // es: needs a native read
+  'log.view.documents': 'Certificados vencidos o faltantes',
+  // es: needs a native read
+  'log.view.refused': 'Entradas rechazadas',
+  // es: needs a native read
+  'log.view.onSite': 'Todavía en el sitio',
+  // es: needs a native read
+  'log.view.week': 'Esta semana',
+  // es: needs a native read
+  'log.refused.status': 'No se permitió la entrada',
+  // es: needs a native read
+  'log.refused.note': 'Una entrada rechazada no es una visita. El motivo nunca se muestra.',
+  // es: needs a native read
+  'log.refused.none': 'No hay entradas rechazadas.',
+  // es: needs a native read
+  'log.refused.empty': 'Ninguna entrada rechazada coincide. Pruebe otra búsqueda u otra fecha.',
   'log.from': 'Desde la fecha',
   'log.empty': 'Ninguna visita coincide. Pruebe otra búsqueda u otra fecha.',
   'log.none': 'Todavía no hay visitas. Aparecen aquí después del primer registro.',
