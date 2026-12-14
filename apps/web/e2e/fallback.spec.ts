@@ -47,25 +47,12 @@ const isConfig = (url: URL) => /^\/api\/entry\/[^/]+$/.test(url.pathname);
  * WCAG 2.4.11 Focus Not Obscured: Tab through the whole screen; every element
  * that takes focus is on screen and is what the page shows at its centre, not
  * a banner or anything else drawn over it.
+ *
+ * Each element is measured as the next drawn frame shows it, two animation
+ * frames after the Tab: WebKit scrolls a newly focused element into view on
+ * its next rendering update, not during the key press as Chromium does, so a
+ * measure taken at once can find it below the screen in a state never drawn.
  */
-/** The focused element, after `frames` animation frames: where it is, and whether it shows. */
-const focusedAfter = (page: Page, frames: number) =>
-  page.evaluate(async (n) => {
-    for (let f = 0; f < n; f++) await new Promise((resolve) => requestAnimationFrame(resolve));
-    const el = document.activeElement;
-    if (!el || el === document.body) return null;
-    const box = el.getBoundingClientRect();
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const top = document.elementFromPoint(x, y);
-    return {
-      key: `${el.tagName}:${el.textContent.trim().slice(0, 40)}:${String(box.top + window.scrollY)}`,
-      onScreen: y >= 0 && y <= window.innerHeight && x >= 0 && x <= window.innerWidth,
-      shown: top !== null && (top === el || el.contains(top) || top.contains(el)),
-      where: `top ${String(Math.round(box.top))}, scrollY ${String(Math.round(window.scrollY))}, innerHeight ${String(window.innerHeight)}, visualViewport ${String(Math.round(window.visualViewport?.height ?? -1))}`,
-    };
-  }, frames);
-
 async function focusIsNeverHidden(page: Page) {
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -74,15 +61,26 @@ async function focusIsNeverHidden(page: Page) {
   const seen: string[] = [];
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
-    const focused = await focusedAfter(page, 0);
+    const focused = await page.evaluate(async () => {
+      for (let f = 0; f < 2; f++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return {
+        key: `${el.tagName}:${el.textContent.trim().slice(0, 40)}:${String(box.top + window.scrollY)}`,
+        onScreen: y >= 0 && y <= window.innerHeight && x >= 0 && x <= window.innerWidth,
+        shown: top !== null && (top === el || el.contains(top) || top.contains(el)),
+        where: `top ${String(Math.round(box.top))}, scrollY ${String(Math.round(window.scrollY))}, innerHeight ${String(window.innerHeight)}`,
+      };
+    });
     if (!focused || seen.includes(focused.key)) break;
     seen.push(focused.key);
-    // On a failure, the same element two frames later: whether the browser
-    // brought it into view late, or not at all.
-    const later = focused.onScreen && focused.shown ? null : await focusedAfter(page, 2);
     expect(
       { onScreen: focused.onScreen, shown: focused.shown },
-      `focus on ${focused.key} (${focused.where}); two frames later: ${JSON.stringify(later)}`,
+      `focus on ${focused.key} (${focused.where})`,
     ).toEqual({ onScreen: true, shown: true });
   }
   expect(seen.length).toBeGreaterThan(0);
