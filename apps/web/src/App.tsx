@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Link, Route, Switch } from 'wouter';
-import { EntryPage } from './entry/EntryPage.tsx';
-import { PassPage } from './entry/PassPage.tsx';
+import { EntryPage, passPage } from './entry/EntryPage.tsx';
 import { useI18n } from './i18n/i18n.tsx';
 import { Screen } from './ui/ui.tsx';
 
@@ -35,6 +34,8 @@ function Home() {
 
 // Staff and account screens are a separate download, so a visitor's phone,
 // opening a QR link, never fetches them.
+/** The pass, fetched when needed (a sign-in prefetches it). */
+const PassPage = passPage.Component;
 const StaffApp = lazy(() => import('./staff/StaffApp.tsx'));
 const SignUpPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.SignUpPage })),

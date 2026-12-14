@@ -12,6 +12,7 @@ export const es: Messages = {
   'common.loading': 'Cargando…',
   'common.retry': 'Intentar de nuevo',
   'common.required': 'Obligatorio',
+  'onDemand.failed': 'Esta pantalla no se cargó. Revise su señal e inténtelo de nuevo.',
   'entry.chooseType': '¿Qué le trae por aquí?',
   'entry.notFound.title': 'Este código QR no está activo',
   'entry.notFound.body': 'Pida ayuda al personal del sitio para registrarse.',
