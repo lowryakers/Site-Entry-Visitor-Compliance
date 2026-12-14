@@ -40,7 +40,8 @@ import {
   TextField,
 } from '../ui/ui.tsx';
 import { siteLabel } from './site-label.ts';
-import { DocumentStep, type GivenDocument } from './DocumentStep.tsx';
+import type { GivenDocument } from './DocumentStep.tsx';
+import { onDemand, whenIdle } from '../ui/on-demand.tsx';
 import {
   bookedNote,
   demoPass,
@@ -76,6 +77,12 @@ interface Signature {
   drawing: string;
   typedOnly: boolean;
 }
+
+// The document step and the pass are fetched when needed, not in the first
+// download, and fetched early, as soon as a sign-in starts (below).
+const documentStep = onDemand(() => import('./DocumentStep.tsx').then((m) => m.DocumentStep));
+const DocumentStep = documentStep.Component;
+export const passPage = onDemand(() => import('./PassPage.tsx').then((m) => m.PassPage));
 
 type Step =
   | { name: 'type' }
@@ -322,6 +329,16 @@ function SignInFlow({
 }) {
   const { t, language } = useI18n();
   const [, navigate] = useLocation();
+  // A sign-in has started: fetch the document step and the pass while the
+  // visitor reads, so neither waits on the network when it is reached.
+  useEffect(
+    () =>
+      whenIdle(() => {
+        documentStep.prefetch();
+        passPage.prefetch();
+      }),
+    [],
+  );
   const onlyType = config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined;
   const [typeId, setTypeId] = useState<string | undefined>(onlyType?.id);
   const [step, setStep] = useState<Step>(onlyType ? { name: 'about' } : { name: 'type' });

@@ -15,6 +15,7 @@ export const en = {
   'common.loading': 'Loading…',
   'common.retry': 'Try again',
   'common.required': 'Required',
+  'onDemand.failed': 'This screen didn’t load. Check your signal and try again.',
   'entry.chooseType': 'What brings you here?',
   'entry.notFound.title': 'This QR code isn’t active',
   'entry.notFound.body': 'Please ask site staff to help you sign in.',
