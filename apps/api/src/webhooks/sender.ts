@@ -1,4 +1,4 @@
-// Sends one webhook delivery (decision 0072). Outside any transaction.
+// Sends one webhook delivery (decision 0074). Outside any transaction.
 //
 // - https, to addresses checked here, now: the name is resolved, every
 //   address it gives must be public, and the connection goes to exactly those

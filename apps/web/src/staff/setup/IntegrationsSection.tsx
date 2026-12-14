@@ -1,4 +1,4 @@
-// Setup, Integrations (decision 0072): a webhook address that gets each
+// Setup, Integrations (decision 0074): a webhook address that gets each
 // sign-in and sign-out, signed. The secret is shown once, right after saving;
 // saving again makes a new one. The last 20 deliveries show how each went:
 // status and the receiver's answer code, never its reply.

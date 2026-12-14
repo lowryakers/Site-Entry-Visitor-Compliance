@@ -31,7 +31,7 @@ export interface AccountsContext {
   schedulingEnabled?: boolean;
   /** How a late document's file is sent (decision 0058). Absent: inline. */
   uploads?: 'inline' | 'direct';
-  /** A site's sign-ins can go to a webhook (decision 0072): the server has its key. */
+  /** A site's sign-ins can go to a webhook (decision 0074): the server has its key. */
   webhooks?: boolean;
 }
 

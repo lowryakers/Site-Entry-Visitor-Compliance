@@ -3,15 +3,26 @@
 // they face, from "sign up" to the first visitor signed in. The budgets below
 // are the promise. A change that adds a step fails here, so it can only land
 // as a deliberate decision to raise a budget, never by drift.
+//
+// The two first-visitor evals (billing off, billing on) also run a stopwatch
+// (stopwatch.ts, decision 0073): each step's wall time, per device, printed as
+// a table; the waits the app causes may add up to APP_WAIT_LIMIT_MS at most.
 import { PNG } from 'pngjs';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { shownQuestions } from '@app/shared/rules';
 import { signUpSite } from './accounts.ts';
 import { answer, fillContact } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
-import { billingOn, CHECKOUT_ACTIONS, CHECKOUT_TITLE, checkoutSteps } from './billing-double.ts';
+import {
+  billingOn,
+  CHECKOUT_ACTIONS,
+  CHECKOUT_FIELDS,
+  CHECKOUT_TITLE,
+  checkoutSteps,
+} from './billing-double.ts';
+import { APP_WAIT_LIMIT_MS, Stopwatch, type StepKind } from './stopwatch.ts';
 
 // Set to exactly what the flow takes today (December 2026, lean food plant
 // pack). It was 12 / 6 and 10 / 5 before sign-up was pre-filled, the
@@ -25,19 +36,57 @@ const BUDGET = {
 
 const m = CATALOG.en;
 
-/** Counts a person's actions and the distinct screens (h1 headings) they pass through. */
+/**
+ * Counts a person's actions and the distinct screens (h1 headings) they pass
+ * through; with a stopwatch, times each step as well.
+ */
 class Person {
   actions = 0;
   readonly screens: string[] = [];
   private readonly page: Page;
-  constructor(page: Page) {
+  private readonly watch: Stopwatch | undefined;
+  private readonly who: string;
+  constructor(page: Page, timing?: { watch: Stopwatch; who: string }) {
     this.page = page;
+    this.watch = timing?.watch;
+    this.who = timing?.who ?? '';
   }
 
-  async act(work: () => Promise<unknown>): Promise<void> {
+  /** One action. Timed as `kind`, until `until` passes (see stopwatch.ts). */
+  async act(
+    work: () => Promise<unknown>,
+    timing: { step: string; kind: StepKind; until?: () => Promise<unknown> } = {
+      step: '',
+      kind: 'typing',
+    },
+  ): Promise<void> {
     this.actions += 1;
-    await work();
-    await this.look();
+    await this.timed(timing.step, timing.kind, work, timing.until);
+  }
+
+  /** A wait that is not an action of the person's (a page opening, an email arriving). */
+  async wait(
+    step: string,
+    kind: StepKind,
+    work: () => Promise<unknown>,
+    until?: () => Promise<unknown>,
+  ): Promise<void> {
+    await this.timed(step, kind, work, until);
+  }
+
+  private async timed(
+    step: string,
+    kind: StepKind,
+    work: () => Promise<unknown>,
+    until?: () => Promise<unknown>,
+  ): Promise<void> {
+    if (!this.watch) {
+      await work();
+      if (until) await until();
+      await this.look();
+      return;
+    }
+    await this.watch.step(this.who, step, kind, work, until, () => this.look());
   }
 
   /**
@@ -62,6 +111,18 @@ class Person {
   }
 }
 
+/** A typing step: timed, never counted (stopwatch.ts). */
+const typing = (step: string) => ({ step, kind: 'typing' as const });
+
+/** Prints the stopwatch's table, then holds the app's waits to the limit. */
+async function stopwatchHolds(watch: Stopwatch, info: TestInfo, name: string) {
+  await watch.report(info, name);
+  expect(
+    watch.countedMs,
+    `the app's waits on ${info.project.name}, see the ${name} table`,
+  ).toBeLessThanOrEqual(APP_WAIT_LIMIT_MS);
+}
+
 function logoPng(): Buffer {
   const png = new PNG({ width: 120, height: 40 });
   png.data.fill(200);
@@ -79,36 +140,61 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   });
   const email = `ten-${info.project.name}-${Date.now()}@example.com`;
   const company = `Ten Minute Foods ${info.project.name}`;
+  const watch = new Stopwatch();
 
   // ── The owner ────────────────────────────────────────────────────────────
   // Site name, time zone and the lean setup are filled in for them.
-  const owner = new Person(page);
-  await page.goto('/signup');
-  await owner.look();
-  await owner.act(() => page.getByLabel(m['signup.company']).fill(company));
-  await owner.act(() => page.getByRole('radio', { name: food.name.en }).check());
-  await expect(page.getByRole('radio', { name: m['signup.setup.lean'] })).toBeChecked();
-  await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'));
-  await owner.act(() => page.getByLabel(m['signup.email']).fill(email));
-  await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click());
-  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
-  await owner.look();
-
-  const link = await latestLinkTo(email);
-  await owner.act(() => page.goto(link));
-  // Everything left to go live is on the first screen.
-  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
-  await owner.act(() =>
-    page
-      .getByLabel(m['branding.choose'])
-      .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng() }),
+  const owner = new Person(page, { watch, who: 'owner' });
+  await owner.wait(
+    'open sign-up',
+    'load',
+    () => page.goto('/signup'),
+    () => expect(page.getByLabel(m['signup.company'])).toBeVisible(),
   );
-  await expect(
-    page.getByRole('img', { name: m['branding.alt'].replace('{name}', company) }),
-  ).toBeVisible();
-  await owner.act(() => page.getByRole('link', { name: m['start.posterAction'] }).click());
-  await expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible();
-  await owner.look();
+  await owner.act(() => page.getByLabel(m['signup.company']).fill(company), typing('company'));
+  await owner.act(
+    () => page.getByRole('radio', { name: food.name.en }).check(),
+    typing('industry'),
+  );
+  await expect(page.getByRole('radio', { name: m['signup.setup.lean'] })).toBeChecked();
+  await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'), typing('name'));
+  await owner.act(() => page.getByLabel(m['signup.email']).fill(email), typing('email'));
+  await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click(), {
+    step: 'submit sign-up',
+    kind: 'load',
+    until: () => expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible(),
+  });
+
+  let link = '';
+  await owner.wait('sign-in link arrives', 'mail', async () => {
+    link = await latestLinkTo(email);
+  });
+  // Everything left to go live is on the first screen.
+  await owner.act(() => page.goto(link), {
+    step: 'open the link',
+    kind: 'load',
+    until: () => expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible(),
+  });
+  await owner.act(
+    () =>
+      page
+        .getByLabel(m['branding.choose'])
+        .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng() }),
+    {
+      // Choosing the file is the person's; the upload until the logo shows is the app's.
+      step: 'add logo (upload)',
+      kind: 'load',
+      until: () =>
+        expect(
+          page.getByRole('img', { name: m['branding.alt'].replace('{name}', company) }),
+        ).toBeVisible(),
+    },
+  );
+  await owner.act(() => page.getByRole('link', { name: m['start.posterAction'] }).click(), {
+    step: 'Print poster',
+    kind: 'load',
+    until: () => expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible(),
+  });
   const points = (await (await page.request.get('/api/staff/entry-points')).json()) as {
     url: string;
   }[];
@@ -116,33 +202,63 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   if (!qrUrl) throw new Error('no QR link');
 
   // ── The first visitor, on their own phone ────────────────────────────────
-  const visitor = new Person(page);
-  await page.goto(new URL(qrUrl).pathname);
-  await visitor.look();
-  await visitor.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
-  await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
-  await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
-  await visitor.act(() => fillContact(page, 'en'));
+  const visitor = new Person(page, { watch, who: 'visitor' });
+  const chooseType = page.getByRole('button', { name: visitorType.name.en });
+  await visitor.wait(
+    'open the QR link',
+    'load',
+    () => page.goto(new URL(qrUrl).pathname),
+    () => expect(chooseType).toBeVisible(),
+  );
+  await visitor.act(() => chooseType.click(), {
+    step: 'choose visitor type',
+    kind: 'load',
+    until: () => expect(page.getByLabel(m['details.firstName'])).toBeVisible(),
+  });
+  await visitor.act(
+    () => page.getByLabel(m['details.firstName']).fill('Ana'),
+    typing('first name'),
+  );
+  await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'), typing('last name'));
+  await visitor.act(() => fillContact(page, 'en'), typing('phone'));
   for (const q of visitorType.questions.filter((x) => x.essential)) {
-    await visitor.act(() =>
-      page
-        .getByRole('group', { name: q.label.en })
-        .getByRole('radio', { name: m['questions.no'] })
-        .check(),
+    await visitor.act(
+      () =>
+        page
+          .getByRole('group', { name: q.label.en })
+          .getByRole('radio', { name: m['questions.no'] })
+          .check(),
+      typing(`answer ${q.key}`),
     );
   }
-  await visitor.act(() => page.getByRole('button', { name: m['common.continue'] }).click());
   const leanAgreements = food.agreements.filter(
     (a) => a.essential && visitorType.agreements.includes(a.key),
   );
-  for (const agreement of leanAgreements) {
-    await expect(page.getByRole('heading', { name: agreement.title.en })).toBeVisible();
+  // Each tap that leaves a screen waits for the next one: an agreement, then the pass.
+  const next = (i: number) => () => {
+    const agreement = leanAgreements[i];
+    return expect(
+      page.getByRole('heading', { name: agreement ? agreement.title.en : m['pass.title'] }),
+    ).toBeVisible();
+  };
+  await visitor.act(() => page.getByRole('button', { name: m['common.continue'] }).click(), {
+    step: 'Continue',
+    kind: 'load',
+    until: next(0),
+  });
+  for (const [i, agreement] of leanAgreements.entries()) {
     await expect(page.getByLabel(m['agreement.typeName'])).toHaveValue('Ana Ruiz');
-    await visitor.act(() => page.getByLabel(m['agreement.typedOnly']).check());
-    await visitor.act(() => page.getByRole('button', { name: m['agreement.sign'] }).click());
+    await visitor.act(
+      () => page.getByLabel(m['agreement.typedOnly']).check(),
+      typing(`agree ${agreement.key}`),
+    );
+    await visitor.act(() => page.getByRole('button', { name: m['agreement.sign'] }).click(), {
+      step: `sign ${agreement.key}`,
+      kind: 'load',
+      until: next(i + 1),
+    });
   }
   await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
-  await visitor.look();
 
   // ── The budgets ──────────────────────────────────────────────────────────
   const report = {
@@ -173,6 +289,7 @@ test('a food plant sets up and signs in its first visitor within the budget', as
     report.visitor.screens,
     `visitor screens ${JSON.stringify(visitor.screens)}`,
   ).toBeLessThanOrEqual(BUDGET.visitor.screens);
+  await stopwatchHolds(watch, info, 'stopwatch-billing-off');
 });
 
 // A returning visitor on their own phone (decision 0035): their details are
@@ -264,8 +381,10 @@ test('a returning visitor on their own phone does less than on the first visit',
 // - the logo is optional and left out.
 // Before decision 0056 this was 17 actions and 8 screens: "Start free trial"
 // opened Billing, where the plan was chosen, and Checkout came back to Billing,
-// one more tap from the poster. docs/first-visitor-path.md walks both.
-const BILLING_BUDGET = { owner: { actions: 9 + CHECKOUT_ACTIONS, screens: 6 } };
+// one more tap from the poster. docs/first-visitor-path.md walks both. Decision
+// 0056 made it 9 + CHECKOUT_ACTIONS and 6: Checkout came back to "Your site is
+// ready", one tap from the poster. Decision 0073: Checkout lands on the poster.
+const BILLING_BUDGET = { owner: { actions: 8 + CHECKOUT_ACTIONS, screens: 5 } };
 
 test('with billing on, the owner reaches the poster within the budget', async ({ page }, info) => {
   const food = PACKS.find((p) => p.id === 'food_plant');
@@ -275,33 +394,63 @@ test('with billing on, the owner reaches the poster within the budget', async ({
   });
   const billing = await billingOn(page);
   const email = `ten-billing-${info.project.name}-${Date.now()}@example.com`;
+  const watch = new Stopwatch();
 
-  const owner = new Person(page);
-  await page.goto('/signup');
-  await owner.look();
-  await owner.act(() =>
-    page.getByLabel(m['signup.company']).fill(`Billing Foods ${info.project.name}`),
+  const owner = new Person(page, { watch, who: 'owner' });
+  await owner.wait(
+    'open sign-up',
+    'load',
+    () => page.goto('/signup'),
+    () => expect(page.getByLabel(m['signup.company'])).toBeVisible(),
   );
-  await owner.act(() => page.getByRole('radio', { name: food.name.en }).check());
-  await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'));
-  await owner.act(() => page.getByLabel(m['signup.email']).fill(email));
-  await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click());
-  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
-  await owner.look();
+  await owner.act(
+    () => page.getByLabel(m['signup.company']).fill(`Billing Foods ${info.project.name}`),
+    typing('company'),
+  );
+  await owner.act(
+    () => page.getByRole('radio', { name: food.name.en }).check(),
+    typing('industry'),
+  );
+  await owner.act(() => page.getByLabel(m['signup.name']).fill('Sam Lee'), typing('name'));
+  await owner.act(() => page.getByLabel(m['signup.email']).fill(email), typing('email'));
+  await owner.act(() => page.getByRole('button', { name: m['signup.submit'] }).click(), {
+    step: 'submit sign-up',
+    kind: 'load',
+    until: () => expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible(),
+  });
   // Switching to the mail app, then the link in the email.
   owner.actions += 1;
-  const link = await latestLinkTo(email);
-  await owner.act(() => page.goto(link));
-  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
-  await owner.act(() =>
-    page.getByRole('button', { name: m['start.trialAction'], exact: true }).click(),
+  let link = '';
+  await owner.wait('sign-in link arrives', 'mail', async () => {
+    link = await latestLinkTo(email);
+  });
+  await owner.act(() => page.goto(link), {
+    step: 'open the link',
+    kind: 'load',
+    until: () => expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible(),
+  });
+  await owner.act(
+    () => page.getByRole('button', { name: m['start.trialAction'], exact: true }).click(),
+    {
+      // To the Checkout stand-in: Stripe's own page load is not in this number.
+      step: 'Start free trial',
+      kind: 'load',
+      until: () => expect(page.getByRole('heading', { name: CHECKOUT_TITLE })).toBeVisible(),
+    },
   );
-  await expect(page.getByRole('heading', { name: CHECKOUT_TITLE })).toBeVisible();
-  for (const step of checkoutSteps(page)) await owner.act(step);
-  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
-  await owner.act(() => page.getByRole('link', { name: m['start.posterAction'] }).click());
-  await expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible();
-  await owner.look();
+  const fields = checkoutSteps(page);
+  const subscribe = fields.pop();
+  if (!subscribe) throw new Error('Checkout stand-in has no Subscribe');
+  for (const [i, field] of fields.entries())
+    await owner.act(field, typing(`Checkout: ${CHECKOUT_FIELDS[i] ?? 'field'}`));
+  // Checkout comes back to Billing's address and goes on to the poster (decision 0073).
+  const trialStarted = page.getByRole('status').filter({ hasText: m['poster.trialStarted'] });
+  await owner.act(subscribe, {
+    step: 'Subscribe, back to the poster',
+    kind: 'load',
+    until: () => expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible(),
+  });
+  await expect(trialStarted).toBeVisible();
   expect(billing.seen.map((s) => s.plan)).toEqual(['monthly']);
 
   const report = { actions: owner.actions, screens: owner.screens.length, seen: owner.screens };
@@ -316,4 +465,5 @@ test('with billing on, the owner reaches the poster within the budget', async ({
   expect(report.screens, JSON.stringify(report.seen)).toBeLessThanOrEqual(
     BILLING_BUDGET.owner.screens,
   );
+  await stopwatchHolds(watch, info, 'stopwatch-billing-on');
 });

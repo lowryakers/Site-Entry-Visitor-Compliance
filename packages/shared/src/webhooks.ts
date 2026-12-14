@@ -1,4 +1,4 @@
-// A signed webhook for sign-ins and sign-outs (decision 0072): one address per
+// A signed webhook for sign-ins and sign-outs (decision 0074): one address per
 // site, set by owners and admins in Setup, Integrations.
 import { z } from 'zod';
 

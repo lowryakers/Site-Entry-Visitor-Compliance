@@ -1,4 +1,4 @@
-// Setup, Integrations (decision 0072): the site's webhook. Owners and admins
+// Setup, Integrations (decision 0074): the site's webhook. Owners and admins
 // alone. Every route answers 404 where the server has no WEBHOOK_SECRET_KEY.
 import { WebhookSave, WebhookSaved, WebhookState } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';

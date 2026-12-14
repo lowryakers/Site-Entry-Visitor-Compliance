@@ -106,7 +106,7 @@ export interface ServerDeps {
   reviewAsk?: ReviewAskSettings | null;
   /** The clock the review banner's rules read (tests move it). Absent: the real one. */
   now?: () => Date;
-  /** The sign-in webhook (decision 0072). Absent or null: off, its routes a 404. */
+  /** The sign-in webhook (decision 0074). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
 }
 

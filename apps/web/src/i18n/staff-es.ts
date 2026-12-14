@@ -388,6 +388,11 @@ export const staffEs: StaffMessages = {
   'poster.otherLanguage':
     'Open your phone’s camera, point it at the code, and follow the steps. No app needed.',
   'poster.orVisit': 'O abra:',
+  // De vuelta del pago de Stripe iniciado en "Su sitio está listo" (decisión 0073).
+  // es: needs a native read
+  'poster.trialStarted': 'Su prueba gratuita ha comenzado',
+  // es: needs a native read
+  'poster.trialNext': 'Imprima este cartel y colóquelo en la entrada.',
   'nav.billing': 'Facturación',
   'billing.title': 'Facturación',
   'billing.qrOff':
@@ -548,6 +553,35 @@ export const staffEs: StaffMessages = {
     'Mostrar ‘Registro de visitantes con Entrisa’ al final de sus pantallas de visitantes',
   'branding.link.hint':
     'Un pequeño enlace a Entrisa debajo del último botón. Nunca aparece en una tableta de quiosco.',
+  // When the visitor page cannot load or send (decision 0072).
+  // es: needs a native read
+  'branding.fallback.title': 'Si la página de registro no carga',
+  // es: needs a native read
+  'branding.fallback.hint':
+    'Los visitantes ven esto cuando la página de registro no carga o no se envía en 8 segundos. Déjelo vacío para usar: “Por favor escriba su nombre en la hoja de papel de la recepción. Nosotros lo agregaremos.”',
+  // es: needs a native read
+  'branding.fallback.sentence': 'Qué decir a los visitantes',
+  'branding.fallback.count': '{n}/200',
+  // es: needs a native read
+  'branding.fallback.englishFirst': 'Escriba primero la frase en inglés.',
+  // es: needs a native read
+  'branding.fallback.plain': 'La frase es texto simple: sin enlaces ni HTML.',
+  // es: needs a native read
+  'branding.fallback.oneLine': 'Escriba la frase en una sola línea.',
+  // es: needs a native read
+  'branding.fallback.phone': 'Teléfono al que pueden llamar los visitantes',
+  // es: needs a native read
+  'branding.fallback.phoneHint':
+    'Se muestra como un botón Llamar. Déjelo vacío para no mostrar el botón.',
+  // es: needs a native read
+  'branding.fallback.phoneInvalid': 'Escriba un número de teléfono, como 555-555-0100.',
+  // es: needs a native read
+  'branding.fallback.save': 'Guardar frase y teléfono',
+  // es: needs a native read
+  'branding.fallback.print': 'Imprimir hoja de papel',
+  // es: needs a native read
+  'branding.fallback.printHint':
+    'Una hoja de registro de una página con el nombre de su sitio, para la recepción.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Horario',
   'schedule.title': 'Horario',
@@ -637,7 +671,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0072).
+  // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0074).
   // es: needs a native read
   'setup.nav.integrations': 'Integraciones',
   // es: needs a native read

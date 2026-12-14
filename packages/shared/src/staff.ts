@@ -141,6 +141,13 @@ export const Branding = z.object({
   welcome: LocalizedText.nullable(),
   /** "Visitor sign-in by Entrisa" at the bottom of the visitor screens (decision 0055). On unless turned off. */
   showEntrisaLink: z.boolean(),
+  /**
+   * Said when the check-in page cannot load or send within 8 seconds (decision
+   * 0072); null: the default sentence about the paper sheet. Customer text.
+   */
+  fallback: LocalizedText.nullable(),
+  /** A number the visitor can call from that screen; null: no Call button. */
+  fallbackPhone: z.string().nullable(),
 });
 /**
  * Saving branding. A field left out is left as it is; null resets it. The
@@ -153,6 +160,11 @@ export const BrandingUpdate = z.strictObject({
     .nullable()
     .optional(),
   showEntrisaLink: z.boolean().optional(),
+  fallback: z
+    .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+  fallbackPhone: z.string().max(100).nullable().optional(),
 });
 export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;

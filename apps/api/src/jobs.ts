@@ -35,7 +35,7 @@ export function startJobs(
     storage?: Storage;
     /** The orphan sweep only counts (STORAGE_SWEEP_DRY_RUN). */
     sweepDryRun?: boolean;
-    /** The sign-in webhook (decision 0072); its job does nothing without it. */
+    /** The sign-in webhook (decision 0074); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
   },
 ): Jobs {
@@ -172,7 +172,7 @@ export function startJobs(
       ? nightlySweep(db, storage, log, { dryRun: options.sweepDryRun === true })
       : Promise.resolve(),
   );
-  // The sign-in webhook (decision 0072): every 10 seconds, one run at a time
+  // The sign-in webhook (decision 0074): every 10 seconds, one run at a time
   // per instance; several instances share the work through row locks.
   let sendingWebhooks = false;
   const webhookSettings = options.webhooks;

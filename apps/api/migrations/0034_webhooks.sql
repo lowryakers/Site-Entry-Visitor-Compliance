@@ -1,4 +1,4 @@
--- A signed webhook for sign-ins and sign-outs (decision 0072).
+-- A signed webhook for sign-ins and sign-outs (decision 0074).
 --
 -- One address per site at a time. Its signing secret is stored encrypted
 -- (AES-256-GCM, with a key that lives in the API's environment and nowhere else), because

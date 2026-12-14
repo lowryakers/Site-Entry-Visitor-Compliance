@@ -1,4 +1,4 @@
-// The webhook's secret and signature (decision 0072).
+// The webhook's secret and signature (decision 0074).
 //
 // Signature: Entrisa-Signature: t=<unix seconds>,v1=<hex>, where <hex> is
 // HMAC-SHA256, keyed with the secret exactly as shown in Setup (its UTF-8

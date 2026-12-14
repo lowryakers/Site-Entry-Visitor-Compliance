@@ -11,55 +11,58 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const { overflow, wide, where } = await page.evaluate(() => {
+  const { overflow, wide } = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    // What sticks out past the screen's edge and is not inside something that
-    // scrolls or clips it: named in the failure, so a phone-only overflow
-    // (seen first on WebKit in CI) says where it is.
-    const clipped = (el: Element) => {
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return true;
-      }
-      return false;
-    };
-    const past = (right: number) => right > width + 0.5;
-    const name = (el: Element | null) =>
-      el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}` : '?';
+    const past = (box: DOMRect) => box.right > width + 0.5 || box.left < -0.5;
+    const name = (el: Element) =>
+      `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 60)}">`;
+    // On a failure, what reaches past the screen's edge, so the message names
+    // what to fix (a device's engine may differ from the one run locally):
+    // elements, text spilling out of its element, and boxes whose own content
+    // is wider than they are.
     const elements = [...document.querySelectorAll('body *')]
-      .filter((el) => past(el.getBoundingClientRect().right) && !clipped(el))
-      .map((el) => `${name(el)} right=${String(Math.round(el.getBoundingClientRect().right))}`);
-    // Text can run past its own box (a word too long to wrap) while the box fits.
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => past(box))
+      .map(
+        ({ el, box }) =>
+          `${name(el)} "${el.textContent.trim().slice(0, 40)}" left ${String(Math.round(box.left))} right ${String(Math.round(box.right))}`,
+      );
     const texts: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const range = document.createRange();
-      range.selectNodeContents(n);
-      const right = Math.max(0, ...[...range.getClientRects()].map((r) => r.right));
-      if (past(right) && n.parentElement && !clipped(n.parentElement))
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      if (box.width > 0 && past(box) && node.parentElement)
         texts.push(
-          `text in ${name(n.parentElement)} right=${String(Math.round(right))} "${(n.textContent ?? '').trim().slice(0, 60)}"`,
+          `text "${String(node.textContent).trim().slice(0, 40)}" in ${name(node.parentElement)} right ${String(Math.round(box.right))}`,
         );
     }
-    const where = `scrollX=${String(window.scrollX)} html=${String(document.documentElement.scrollWidth)} body=${String(document.body.scrollWidth)} client=${String(width)} visual=${String(window.visualViewport?.width ?? '?')}`;
+    // Boxes whose content is wider than they are, innermost first: the ones
+    // with no such box inside them are where the extra width starts. A field's
+    // own text (an input scrolls its value) is left out.
+    const spills = (el: Element) =>
+      el.scrollWidth > el.clientWidth + 1 &&
+      el.clientWidth > 0 &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+    const spilling = [...document.querySelectorAll('body *')].filter(spills);
+    const innermost = spilling
+      .filter((el) => !spilling.some((other) => other !== el && el.contains(other)))
+      .map((el) => {
+        const children = [...el.children]
+          .map((c) => {
+            const box = c.getBoundingClientRect();
+            return `${c.tagName.toLowerCase()} ${String(Math.round(box.width))} wide`;
+          })
+          .join(', ');
+        return `innermost ${name(el)} content ${String(el.scrollWidth)} in ${String(el.clientWidth)}; children: ${children.slice(0, 160)}; text "${el.textContent.trim().slice(0, 60)}"`;
+      });
     return {
-      where,
       overflow: document.documentElement.scrollWidth - width,
-      // Nothing outside a scroller: list what is inside one, as the next lead.
-      wide: (elements.length + texts.length
-        ? [...elements, ...texts]
-        : [...document.querySelectorAll('body *')]
-            .filter((el) => past(el.getBoundingClientRect().right))
-            .map(
-              (el) =>
-                `in a scroller: ${name(el)} right=${String(Math.round(el.getBoundingClientRect().right))}`,
-            )
-      ).slice(0, 10),
+      wide: [...innermost, ...elements, ...texts].slice(0, 12),
     };
   });
-  expect(
-    overflow,
-    `wider than the screen (${String(overflow)}px; ${where}): ${wide.join(' | ')}`,
-  ).toBeLessThanOrEqual(0);
+  expect(overflow, `scrolls sideways; past the edge:\n${wide.join('\n')}`).toBeLessThanOrEqual(0);
 }
 
 /**

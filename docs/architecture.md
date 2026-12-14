@@ -133,7 +133,7 @@ only. Logos stay in Postgres (small, one per customer).
   Denver window, verifying size and SHA-256 by reading each file back before
   `app.move_to_storage` nulls its bytes. `--pause` / `--resume` work mid-run.
 
-## Webhook (decision 0072)
+## Webhook (decision 0074)
 
 A site can send each sign-in and sign-out to one https address, signed with
 HMAC-SHA256 over the time and body (`Entrisa-Signature: t=...,v1=...`). A
