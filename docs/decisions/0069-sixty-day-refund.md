@@ -95,8 +95,9 @@ payment processor reviewed; its locked copy
 
 ## Stripe permissions the code uses
 
-Invoices: Read (invoices and invoice payments), Refunds: Write (reading and
-creating refunds), Subscriptions: Write (cancelling; reading). Already used:
+Invoices: Read (invoices and invoice payments), Charges and Refunds: Write
+(reading and creating refunds; Stripe has no refunds-only permission),
+Subscriptions: Write (cancelling; reading). Already used:
 Checkout Sessions: Write, Billing portal sessions: Write, Customer portal
 configuration: Read and Write, Prices: Read, Coupons: Read. `docs/deploy.md`
 lists them.

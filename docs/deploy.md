@@ -159,9 +159,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
      owner is asked to try again or email us.
    - Checkout Sessions: **Write** (starting a subscription).
    - Invoices: **Read** (the 60-day refund reads paid invoices and their
-     invoice payments, decision 0069).
-   - Refunds: **Write** (the 60-day refund reads earlier refunds and issues
-     new ones). Without it the refund answers "try again or email us", and
+     invoice payments, decision 0069). Without it Billing shows no refund
+     offer and a request answers "try again or email us"; no money moves.
+   - Charges and Refunds: **Write** (Stripe has no refunds-only permission;
+     the 60-day refund reads earlier refunds and issues new ones). Without it the refund answers "try again or email us", and
      the failure is written down.
 
    **Coming back from the portal.** Stripe sends a customer back on its own
