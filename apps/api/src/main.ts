@@ -1,5 +1,6 @@
 import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
+import { checkRetentionCoupons, NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { parseConfig, reviewAskSettings, s3Settings, ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
@@ -78,6 +79,9 @@ const leadsSms =
         messagingServiceSid: config.TWILIO_MESSAGING_SERVICE_SID,
       })
     : null;
+// The retention coupons (decision 0038). The cancel route reads this object on
+// each request, so the start-up check below fills it in place.
+const retentionCoupons: RetentionCoupons = { ...NO_COUPONS };
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -91,10 +95,8 @@ const app = await buildServer({
   reviewAsk: reviewAskSettings(config),
   storage,
   billing,
-  retentionCoupons: {
-    fifty: config.STRIPE_COUPON_RETENTION_50 ?? null,
-    freeMonth: config.STRIPE_COUPON_RETENTION_FREE_MONTH ?? null,
-  },
+  // Filled in once Stripe confirms each coupon (below); none offered until then.
+  retentionCoupons,
   leads,
   ...(leadsSms ? { leadsSms } : {}),
   onLeadQueued: () => {
@@ -117,6 +119,17 @@ app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage')
 // Whether new checkouts can start (decision 0067): both prices found by lookup
 // key and equal to PRICES. A problem is logged at error level by the resolver;
 // the app starts either way, and checkout answers 502 until it is fixed.
+// Each retention coupon is offered only once Stripe confirms it exists exactly
+// as described; a missing or different one logs an error and stays hidden.
+if (billing)
+  void checkRetentionCoupons(
+    (id) => billing.couponFacts(id),
+    (message) => {
+      app.log.error(message);
+    },
+  ).then((checked) => {
+    Object.assign(retentionCoupons, checked);
+  });
 if (billing)
   void billing.checkPrices().then((ok) => {
     if (ok) app.log.info('Stripe prices: both found and equal to PRICES');

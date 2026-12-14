@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
 import { priceResolver, type CurrentPrices, type PricesClient } from './prices.ts';
+import type { CouponFacts } from './retention.ts';
 
 export interface SubscriptionSnapshot {
   orgId: string;
@@ -216,6 +217,11 @@ export interface BillingProvider {
    * a problem is logged at error level.
    */
   checkPrices(): Promise<boolean>;
+  /**
+   * A coupon's facts by id (read only; decision 0038), or null when Stripe has
+   * no coupon by that id. Throws on any other failure.
+   */
+  couponFacts(id: string): Promise<CouponFacts | null>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -306,6 +312,21 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
         return true;
       } catch {
         return false;
+      }
+    },
+
+    async couponFacts(id) {
+      try {
+        const c = await stripe.coupons.retrieve(id);
+        return {
+          valid: c.valid,
+          percentOff: c.percent_off,
+          duration: c.duration,
+          months: c.duration_in_months,
+        };
+      } catch (err) {
+        if ((err as { code?: string }).code === 'resource_missing') return null;
+        throw err;
       }
     },
 

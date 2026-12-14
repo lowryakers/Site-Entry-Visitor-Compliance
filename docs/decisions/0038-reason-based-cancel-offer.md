@@ -16,17 +16,17 @@ the owner is not asked twice.
 
 ## The offer
 
-| Reason                                                          | Coupon                                               |
-| --------------------------------------------------------------- | ---------------------------------------------------- |
-| It costs too much                                               | `STRIPE_COUPON_RETENTION_50` ($19.50 off, 3 months)  |
-| We're not using it enough; we only need it for part of the year | `STRIPE_COUPON_RETENTION_FREE_MONTH` ($39 off, once) |
-| It's missing something we need; we're switching; something else | none                                                 |
+| Reason                                                          | Coupon                                                     |
+| --------------------------------------------------------------- | ---------------------------------------------------------- |
+| It costs too much                                               | `entrisa_retention_50_3mo` (50% off for 3 months)          |
+| We're not using it enough; we only need it for part of the year | `entrisa_retention_1mo_free` (1 month free: 100% off once) |
+| It's missing something we need; we're switching; something else | none                                                       |
 
 A coupon is offered only when all of these hold:
 
 - **Monthly plan**, a trial on the monthly plan included. **Never yearly:** the
-  $39-off-once coupon would come off a $390 yearly invoice, and the
-  three-month coupon would run out before a yearly plan's next invoice.
+  month-free coupon would take a whole yearly invoice, and the 50% coupon
+  half of one.
 - **Status is trialing or active.** `past_due` is a card problem, not a price
   problem.
 - **No discount on the subscription in Stripe.** A failed read counts as a
@@ -83,14 +83,22 @@ redeemed plan is not cancelled. So the Billing page:
 
 ## Stripe setup
 
-- Two fixed-dollar coupons: $19.50 off, repeating, 3 months
-  (`entrisa_retention_1950_3mo`); $39 off, once (`entrisa_retention_39_once`).
-  Fixed amounts, not percentages, so a customer who redeems and then switches
-  to yearly in the portal loses at most that amount (Lowry, 2026-12-10).
-- Two app settings: `STRIPE_COUPON_RETENTION_50` and
-  `STRIPE_COUPON_RETENTION_FREE_MONTH`.
+- **Changed 2026-12-14 (Lowry): percentage coupons.** Two coupons, in test
+  and live: 50% off, repeating, 3 months (`entrisa_retention_50_3mo`); 100%
+  off, once, "1 month free" (`entrisa_retention_1mo_free`). As percentages
+  they fit every monthly price: $49, and $39 for a site that kept its earlier
+  price (decision 0067). The ids are in `apps/api/src/billing/retention.ts`;
+  `STRIPE_COUPON_RETENTION_50` and `STRIPE_COUPON_RETENTION_FREE_MONTH` are no
+  longer read.
+- At start-up the app reads each coupon (read only) and offers it only if
+  Stripe has it, valid, exactly as above. Otherwise it logs one error naming
+  the coupon and hides that offer (fails closed); cancelling still works.
+- Earlier (2026-12-10) the coupons were fixed amounts, $19.50 off for 3
+  months and $39 off once, so a customer who redeemed and then switched to
+  yearly lost at most that amount. Superseded: on $49 they no longer came to
+  half off and a month free. They stay in Stripe, unused.
 - Customer portal → Cancellations: turn "Cancellation reasons" off. Leave
   Stripe's own "Retention coupons" off, since the app sends the coupon per
   session.
-- The restricted key is unchanged. The only new call is a read,
-  `subscriptions.retrieve`.
+- The restricted key needs reads only: `subscriptions.retrieve`, and
+  Coupons: **Read** for the start-up check.

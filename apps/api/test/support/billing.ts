@@ -8,6 +8,7 @@ import type {
   SubscriptionSnapshot,
 } from '../../src/billing/provider.ts';
 import { PlanEndedError, WebhookSignatureError } from '../../src/billing/provider.ts';
+import type { CouponFacts } from '../../src/billing/retention.ts';
 
 export class FakeBilling implements BillingProvider {
   readonly checkouts: CheckoutInput[] = [];
@@ -64,6 +65,13 @@ export class FakeBilling implements BillingProvider {
 
   manageConfigurationId(): Promise<string | null> {
     return Promise.resolve(this.manageConfiguration);
+  }
+
+  /** Coupons Stripe "has", by id (decision 0038); anything else is not found. */
+  coupons: Record<string, CouponFacts> = {};
+
+  couponFacts(id: string): Promise<CouponFacts | null> {
+    return Promise.resolve(this.coupons[id] ?? null);
   }
 
   /** What checkPrices answers (decision 0067). */
