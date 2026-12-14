@@ -9,7 +9,7 @@
 // it happened in, so a page added later is checked without anyone listing it.
 //
 // A failing test lists the API's error answers it got (status, route and
-// code), so a flake says what the server said: a 409 or a 429 is not a guess.
+// code and message), so a flake says what the server said: a 409 or a 429 is not a guess.
 // It also lists the API requests that never got an answer (failed, or still
 // on their way when the test ended) and the answers that took over two
 // seconds, so a timeout says whether the site was slow, silent or never asked.
@@ -61,11 +61,14 @@ function watchApi(context: BrowserContext) {
     const url = new URL(response.url());
     if (!url.pathname.startsWith('/api/') || response.status() < 400) return;
     const line = `${response.status()} ${response.request().method()} ${url.pathname}`;
-    // The API answers { error: { code } }; the code says which refusal it was.
+    // The API answers { error: { code, message } }: the code says which refusal
+    // it was, the message which of the route's reasons (one code, many reasons).
     errorAnswers.push(
       response.json().then(
-        (body: { error?: { code?: unknown } } | null) =>
-          typeof body?.error?.code === 'string' ? `${line} ${body.error.code}` : line,
+        (body: { error?: { code?: unknown; message?: unknown } } | null) =>
+          typeof body?.error?.code === 'string'
+            ? `${line} ${body.error.code}${typeof body.error.message === 'string' ? `: ${body.error.message}` : ''}`
+            : line,
         () => line,
       ),
     );

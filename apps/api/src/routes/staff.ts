@@ -32,15 +32,17 @@ import {
 import {
   confirmUpload,
   insertPending,
-  lockOpenUpload,
+  lockForPageAttach,
   markAttached,
   openPending,
+  recordedAlready,
   refuse,
   requireDirect,
   retireUploadedObject,
   retryUpload,
   ticketFor,
   UPLOAD_USED,
+  type PendingRow,
 } from '../domain/uploads.ts';
 import { redirectToStoredFile } from '../http/stored-file.ts';
 import { postgresStorage } from '../storage/postgres.ts';
@@ -192,9 +194,15 @@ export const staffRoutes =
         if (attach.success) {
           requireDirect(storage);
           const { visitId, kind } = request.params;
+          const owns = (r: PendingRow) =>
+            r.scope === 'late' && r.visit_id === visitId && r.kind === kind;
           const [row] = await asUser(request, (tx) => openPending(tx, [attach.data.uploadId]));
-          if (!row || row.scope !== 'late' || row.visit_id !== visitId || row.kind !== kind)
-            throw UPLOAD_USED();
+          if (!row || !owns(row))
+            // The verifier may have recorded it already (lockForPageAttach).
+            return asUser(request, async (tx) => {
+              if (!(await recordedAlready(tx, attach.data.uploadId, owns))) throw UPLOAD_USED();
+              return visitDetail(tx, visitId);
+            });
           const confirmation = await confirmUpload(storage, row);
           if (confirmation.result === 'refused') {
             await refuse(db, storage, [row], request.log);
@@ -202,11 +210,8 @@ export const staffRoutes =
           }
           return asUser(request, async (tx) => {
             // Only the key that was checked, and only if it is still the slot's newest.
-            await lockOpenUpload(
-              tx,
-              row.id,
-              confirmation.result === 'verified' ? row.storage_key : undefined,
-            );
+            if ((await lockForPageAttach(tx, row, confirmation)) === 'recorded')
+              return visitDetail(tx, visitId);
             if (confirmation.result === 'verified') {
               const visit = await lateDocumentVisit(tx, visitId, kind);
               const documentId = await insertLateDocument(
