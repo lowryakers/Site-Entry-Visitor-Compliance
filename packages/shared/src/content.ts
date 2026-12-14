@@ -17,6 +17,24 @@ export type LocalizedText = z.infer<typeof LocalizedText>;
 /** Text we ship in a pack. Every pack is fully bilingual. */
 export const BilingualText = z.strictObject({ en: text, es: text });
 
+/**
+ * A site's own words for a visitor details field (decision 0069). A field
+ * left out keeps the app's wording, in both languages. The fields that can be
+ * renamed are the ones whose meaning changes from site to site: the company line ("Carrier",
+ * "Farm") and who the visitor is here to see ("Department", "Dock office").
+ */
+export const FIELD_LABEL_KEYS = ['company', 'host'] as const;
+export type FieldLabelKey = (typeof FIELD_LABEL_KEYS)[number];
+const fieldLabel = z.strictObject({
+  en: z.string().trim().min(1).max(80),
+  es: z.string().trim().min(1).max(80).optional(),
+});
+export const FieldLabels = z.strictObject({
+  company: fieldLabel.optional(),
+  host: fieldLabel.optional(),
+});
+export type FieldLabels = z.infer<typeof FieldLabels>;
+
 export const Key = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, 'lowercase letters, digits and _');
 
 // ── Questions asked at sign-in ──────────────────────────────────────────────

@@ -15,6 +15,7 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { securityHeaders } from './http/security-headers.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
+import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
@@ -206,6 +207,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   );
   await app.register(staffRoutes(deps.db, publicUrl, storage));
   await app.register(previewRoutes(deps.db));
+  await app.register(packRoutes(deps.db, allPacks, offeredPacks));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));

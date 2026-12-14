@@ -1,10 +1,13 @@
 // INVARIANT: every pack in packs/ is valid, fully bilingual, and sets up a
 // working customer. A new pack file is covered here, and by the sign-in suite,
 // with no test written for it.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Pack, Questions } from '@app/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
+import { canonical } from '../../src/domain/pack-updates.ts';
 import { createCustomer } from '../../src/domain/setup.ts';
 import { loadPacks } from '../../src/packs/catalog.ts';
 import { runtimeDatabase } from '../support/db.ts';
@@ -22,6 +25,48 @@ afterAll(async () => {
 
 it('there is at least one pack', () => {
   expect(packs.length).toBeGreaterThan(0);
+});
+
+// A site is offered "Pack update available" when its pack's version goes up
+// (decision 0069), so a version must name one content. The lock holds each
+// pack's version and a hash of what reaches a site (its agreements and visitor
+// types). Changing that content without raising the version fails here, and so
+// does a new pack, or a new version, until the lock says so: one line, which
+// the failure prints.
+const LOCK_FILE = new URL('./pack-versions.json', import.meta.url);
+const lock = JSON.parse(readFileSync(LOCK_FILE, 'utf8')) as Record<
+  string,
+  { version: number; sha256: string }
+>;
+const contentSha256 = (pack: Pack) =>
+  createHash('sha256')
+    .update(canonical({ agreements: pack.agreements, visitorTypes: pack.visitorTypes }))
+    .digest('hex');
+
+describe.each(packs.map((p) => [p.id, p] as const))('pack %s version', (id, pack) => {
+  it('names exactly one content: changed content means a new version, in the lock', () => {
+    const sha256 = contentSha256(pack);
+    const locked = lock[id];
+    const line = JSON.stringify({ [id]: { version: pack.version, sha256 } });
+    expect(locked, `add to test/invariants/pack-versions.json: ${line}`).toBeDefined();
+    if (!locked) return;
+    if (locked.version === pack.version) {
+      expect(
+        sha256,
+        `packs/${id}.json changed without a new version: raise "version" to ${pack.version + 1}, then put ${line.replace(`"version":${pack.version}`, `"version":${pack.version + 1}`)} in the lock`,
+      ).toBe(locked.sha256);
+    } else {
+      expect(
+        pack.version,
+        `a pack's version goes up one at a time (lock has ${locked.version})`,
+      ).toBe(locked.version + 1);
+      expect.fail(`packs/${id}.json is at a new version: put ${line} in pack-versions.json`);
+    }
+  });
+});
+
+it('the lock lists no pack that is gone', () => {
+  expect(Object.keys(lock).sort()).toEqual(packs.map((p) => p.id).sort());
 });
 
 describe.each(packs.map((p) => [p.id, p] as const))('pack %s', (_id, pack) => {

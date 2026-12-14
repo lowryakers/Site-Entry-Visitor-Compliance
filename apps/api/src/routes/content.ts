@@ -3,10 +3,12 @@ import {
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
+  FieldLabels,
   HostInput,
   SiteContent,
   SiteSettings,
   VisitorTypeCreate,
+  VisitorTypeDuplicated,
   VisitorTypeUpdate,
 } from '@app/shared';
 import type { FastifyRequest } from 'fastify';
@@ -17,9 +19,11 @@ import { withTenant, type TenantTx } from '../db/tenant.ts';
 import {
   createAgreement,
   createVisitorType,
+  duplicateVisitorType,
   loadContent,
   reviseAgreement,
   updateAgreementSettings,
+  updateFieldLabels,
   updateSettings,
   updateVisitorType,
 } from '../domain/content.ts';
@@ -106,6 +110,27 @@ export const contentRoutes =
         asEditor(request, (tx, actor) =>
           updateVisitorType(tx, actor, request.params.visitorTypeId, request.body),
         ),
+    );
+
+    // A copy of a type to change, not yet offered to visitors (decision 0069).
+    app.post(
+      '/api/staff/visitor-types/:visitorTypeId/duplicate',
+      {
+        config: editors,
+        schema: { params: TypeParams, response: { 200: VisitorTypeDuplicated } },
+      },
+      async (request) =>
+        asEditor(request, (tx, actor) =>
+          duplicateVisitorType(tx, actor, request.params.visitorTypeId),
+        ),
+    );
+
+    // The site's own words for the visitor's company and host fields (decision 0069).
+    app.put(
+      '/api/staff/field-labels',
+      { config: editors, schema: { body: FieldLabels, response: { 200: SiteContent } } },
+      async (request) =>
+        asEditor(request, (tx, actor) => updateFieldLabels(tx, actor, request.body)),
     );
 
     app.post(

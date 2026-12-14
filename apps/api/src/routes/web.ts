@@ -17,7 +17,8 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', impo
 // The app's own pages. Opened at another address the service answers to (the
 // root domain, the host's default address), they move to the app's address, so
 // sign-in cookies and same-origin checks always see one origin.
-const APP_PATHS = /^\/(app|signup|login|auth|e)(\/|$)/;
+// /packs/<id>/preview is sign-up's "See what visitors will see" (decision 0069).
+const APP_PATHS = /^\/(app|signup|login|auth|e|packs)(\/|$)/;
 // The booking pages (decision 0047), the app's own only while scheduling is on:
 // off, they are the public site's 404 like any address it does not have.
 const BOOKING_PATHS = /^\/(book|bookings)(\/|$)/;

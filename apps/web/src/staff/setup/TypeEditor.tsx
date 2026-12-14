@@ -3,7 +3,7 @@
 import type { EditableVisitorType, Question, SiteContent, VisitorTypeUpdate } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
@@ -64,6 +64,22 @@ function TypeForm({
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [, navigate] = useLocation();
+  // Arrived here from "Make a copy" (decision 0069): say what the copy is.
+  const [isCopy] = useState(() => new URLSearchParams(window.location.search).has('copy'));
+
+  const duplicate = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const { id, content: next } = await api.duplicateVisitorType(typeId);
+      setContent(next);
+      navigate(`/setup/types/${id}?copy`);
+    } catch (err) {
+      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setBusy(false);
+    }
+  };
 
   const setQuestions = (questions: Question[]) => {
     setDraft({ ...draft, questions: keepValidConditions(questions) });
@@ -112,9 +128,10 @@ function TypeForm({
       <Link href="/setup" className="text-sm font-medium text-accent underline underline-offset-4">
         ← {t('setup.back')}
       </Link>
-      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">
+      <h1 className="text-[1.75rem] leading-tight break-words sm:text-[2rem]">
         {localize(draft.name, language) || t('type.name')}
       </h1>
+      {isCopy && <Notice tone="info">{t('type.copyNotice')}</Notice>}
 
       <LocalizedFields
         legend={t('type.name')}
@@ -131,6 +148,13 @@ function TypeForm({
           setDraft({ ...draft, active });
         }}
       />
+      {/* A copy is made of what is saved, so the button waits for a save. */}
+      <div className="flex flex-col items-start gap-1">
+        <SmallButton onClick={() => void duplicate()} disabled={busy || unsaved}>
+          {t('type.duplicate')}
+        </SmallButton>
+        {unsaved && <p className="text-sm text-ink-muted">{t('type.duplicateUnsaved')}</p>}
+      </div>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t('type.questions')}</h2>
@@ -152,13 +176,34 @@ function TypeForm({
                     : ''}
                 </span>
               </span>
-              <SmallButton
-                onClick={() => {
-                  setOpen(q.key);
-                }}
-              >
-                {t('setup.edit')}
-              </SmallButton>
+              {/* Reordered from the list itself, without opening each question. */}
+              <span className="flex gap-1">
+                <SmallButton
+                  label={t('question.moveUp')}
+                  disabled={i === 0}
+                  onClick={() => {
+                    setQuestions(move(draft.questions, i, -1));
+                  }}
+                >
+                  ↑
+                </SmallButton>
+                <SmallButton
+                  label={t('question.moveDown')}
+                  disabled={i === draft.questions.length - 1}
+                  onClick={() => {
+                    setQuestions(move(draft.questions, i, 1));
+                  }}
+                >
+                  ↓
+                </SmallButton>
+                <SmallButton
+                  onClick={() => {
+                    setOpen(q.key);
+                  }}
+                >
+                  {t('setup.edit')}
+                </SmallButton>
+              </span>
             </div>
           ) : (
             <QuestionEditor

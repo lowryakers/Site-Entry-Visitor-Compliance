@@ -9,7 +9,9 @@ import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
+import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
+import { PackUpdateCard } from './PackUpdatePage.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
@@ -58,7 +60,11 @@ export function SetupPage({
   const schedulingLoaded = useCallback(() => {
     setSchedulingIn(true);
   }, []);
-  const allIn = lookIn && teamIn && (!scheduling || schedulingIn);
+  const [packIn, setPackIn] = useState(false);
+  const packLoaded = useCallback(() => {
+    setPackIn(true);
+  }, []);
+  const allIn = lookIn && teamIn && packIn && (!scheduling || schedulingIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +105,8 @@ export function SetupPage({
     <>
       <PageTitle title={t('setup.title')} />
       {error && <Notice tone="warning">{error}</Notice>}
+      {/* A newer version of the site's pack (decision 0069): above the sections, while one waits. */}
+      <PackUpdateCard onLoaded={packLoaded} />
       <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         <SectionMenu sections={sections} label={t('setup.sections')} ready={allIn} />
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
@@ -167,6 +175,7 @@ export function SetupPage({
               </button>
             </form>
             <DocumentSettings content={content} onSaved={setContent} />
+            <FieldLabelsSection content={content} onSaved={setContent} />
           </Card>
 
           <Card id="agreements" labelledBy="agreements-title">

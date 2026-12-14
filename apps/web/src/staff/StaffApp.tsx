@@ -19,6 +19,7 @@ import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
+import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
@@ -275,6 +276,9 @@ export default function StaffApp() {
               </Route>
               <Route path="/setup/procedure">
                 <ProcedurePage />
+              </Route>
+              <Route path="/setup/pack-update">
+                <PackUpdatePage />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

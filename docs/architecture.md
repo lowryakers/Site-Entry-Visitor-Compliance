@@ -44,7 +44,9 @@ triggers that refuse UPDATE, DELETE and TRUNCATE for every role, including the
 owner. Re-issuing an agreement creates a new revision; every signature records
 the revision, its content hash and the language signed. Industry packs are copied
 into a customer's account at sign-up, so updating a pack never changes a
-customer's live wording.
+customer's live wording. What was copied, and from which pack version, is
+recorded (`pack_baselines`); a later version is offered in Setup and applied
+when an owner or admin taps it, and then as new revisions (decision 0069).
 
 Carried over from ReadyDoc: an automatic sign-out is recorded as such and never
 presented as a person leaving at that time.

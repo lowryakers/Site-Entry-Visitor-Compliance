@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   DocumentKind,
   ExpiredDocuments,
+  FieldLabels,
   Key,
   Language,
   LocalizedText,
@@ -102,6 +103,8 @@ export const EntryConfig = z.object({
      * 0055): the site has not turned it off, and this is not a shared kiosk.
      */
     entrisaLink: z.boolean(),
+    /** The site's own words for some details fields (decision 0069); a field left out keeps the app's. */
+    fieldLabels: FieldLabels.default({}),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
