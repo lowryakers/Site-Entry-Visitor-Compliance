@@ -886,6 +886,7 @@ function SignInFlow({
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
         hosts={config.site.hosts}
+        fieldLabels={config.site.fieldLabels}
         booking={prefill}
         bookingCode={config.site.bookings && !prefill ? bookingCode : null}
         onBookingCode={setBookingCode}
@@ -1096,6 +1097,7 @@ function AboutStep({
   notice,
   trouble,
   hosts,
+  fieldLabels,
   booking,
   bookingCode,
   onBookingCode,
@@ -1110,6 +1112,8 @@ function AboutStep({
   welcome: string | undefined;
   progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
+  /** The site's own words for these fields (decision 0078); a field left out keeps ours. */
+  fieldLabels: EntryConfig['site']['fieldLabels'];
   type: EntryVisitorType;
   person: Person;
   onPersonChange: (p: Person) => void;
@@ -1125,6 +1129,10 @@ function AboutStep({
   trouble?: ReactNode;
 }) {
   const { t, language } = useI18n();
+  // A site's own name for a field, in the visitor's language; with no Spanish
+  // name, a Spanish visitor sees ours in Spanish rather than the English one.
+  const hostLabel = fieldLabels.host?.[language] ?? t('details.host');
+  const companyLabel = fieldLabels.company?.[language] ?? t('details.company');
   const [showErrors, setShowErrors] = useState(false);
   // Each failed Continue moves focus to the first field to fix.
   const [attempts, setAttempts] = useState(0);
@@ -1328,7 +1336,7 @@ function AboutStep({
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
-              {t('details.host')}
+              {hostLabel}
               <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>
             </label>
             <select
@@ -1349,7 +1357,7 @@ function AboutStep({
           </div>
         ) : (
           <TextField
-            label={t('details.host')}
+            label={hostLabel}
             value={person.hostName}
             onChange={setPerson('hostName')}
             maxLength={120}
@@ -1358,7 +1366,7 @@ function AboutStep({
           />
         )}
         <TextField
-          label={t('details.company')}
+          label={companyLabel}
           value={person.company}
           onChange={setPerson('company')}
           autoComplete="organization"

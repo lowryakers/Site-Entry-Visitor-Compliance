@@ -43,6 +43,10 @@ const SignUpPage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.LoginPage })),
 );
+// Sign-up's "See what visitors will see" (decision 0078): with the account screens.
+const PackPreviewPage = lazy(() =>
+  import('./account/PackPreviewPage.tsx').then((m) => ({ default: m.PackPreviewPage })),
+);
 const AuthPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.AuthPage })),
 );
@@ -89,6 +93,13 @@ export function App() {
         <Suspense fallback={<Loading />}>
           <SignUpPage />
         </Suspense>
+      </Route>
+      <Route path="/packs/:packId/preview">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <PackPreviewPage packId={params.packId} />
+          </Suspense>
+        )}
       </Route>
       <Route path="/login">
         <Suspense fallback={<Loading />}>

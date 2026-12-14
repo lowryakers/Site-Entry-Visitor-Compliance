@@ -21,8 +21,14 @@ import { Button, Notice, Screen } from '../ui/ui.tsx';
 const path = (entryPointId: string) => `/api/staff/preview/${encodeURIComponent(entryPointId)}`;
 
 /** Above every preview screen; announced once, not on every step. */
-function PreviewBanner() {
-  const { t } = useStaffI18n();
+export function PreviewBanner({
+  text,
+  exit,
+}: {
+  text: string;
+  /** Where "close" goes, and what it says. */
+  exit: { href: string; label: string };
+}) {
   const bar = useRef<HTMLDivElement>(null);
   // It stays on top while the page scrolls, so whatever takes the keyboard's
   // focus is scrolled clear of it, never under it (WCAG 2.4.11).
@@ -47,19 +53,30 @@ function PreviewBanner() {
       role="status"
       className="sticky top-0 z-20 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-ink px-4 py-2 text-center text-sm font-medium text-paper"
     >
-      <p>{t('preview.banner')}</p>
+      <p>{text}</p>
       <Link
-        href="/"
+        href={exit.href}
         className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4"
       >
-        {t('preview.exit')}
+        {exit.label}
       </Link>
     </div>
   );
 }
 
 /** The pass the visitor would get, marked as a preview, and what was not saved. */
-function PreviewPass({ pass, again }: { pass: VisitPass; again: () => void }) {
+export function PreviewPass({
+  pass,
+  again,
+  exit,
+  end,
+}: {
+  pass: VisitPass;
+  again: () => void;
+  exit: { href: string; label: string };
+  /** What the preview did not save, under the pass. */
+  end: string;
+}) {
   const { t } = useStaffI18n();
   const now = useNow();
   return (
@@ -70,10 +87,10 @@ function PreviewPass({ pass, again }: { pass: VisitPass; again: () => void }) {
         <>
           <Button onClick={again}>{t('preview.again')}</Button>
           <Link
-            href="/"
+            href={exit.href}
             className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-line bg-paper px-5 text-base font-semibold text-ink hover:bg-surface"
           >
-            {t('preview.exit')}
+            {exit.label}
           </Link>
         </>
       }
@@ -81,7 +98,7 @@ function PreviewPass({ pass, again }: { pass: VisitPass; again: () => void }) {
       <PassCard pass={pass} now={now} mark={t('preview.passMark')} />
       <p className="text-ink-muted">{t('pass.keep')}</p>
       <Notice tone="info">
-        <p>{t('preview.passEnd')}</p>
+        <p>{end}</p>
       </Notice>
     </Screen>
   );
@@ -91,6 +108,7 @@ export function PreviewPage({ entryPointId }: { entryPointId: string }) {
   const { t } = useStaffI18n();
   // Stable, so the screens load the site's setup once, not on every render.
   const load = useCallback(() => call<EntryConfig>('GET', path(entryPointId)), [entryPointId]);
+  const exit = { href: '/', label: t('preview.exit') };
   return (
     <EntryPage
       entryToken={entryPointId}
@@ -98,9 +116,11 @@ export function PreviewPage({ entryPointId }: { entryPointId: string }) {
         load,
         signIn: (request: PreviewSignInRequest) =>
           call<PreviewSignInResponse>('POST', `${path(entryPointId)}/visits`, request),
-        banner: <PreviewBanner />,
+        banner: <PreviewBanner text={t('preview.banner')} exit={exit} />,
         documentNote: t('preview.document'),
-        pass: (pass, again) => <PreviewPass pass={pass} again={again} />,
+        pass: (pass, again) => (
+          <PreviewPass pass={pass} again={again} exit={exit} end={t('preview.passEnd')} />
+        ),
       }}
     />
   );

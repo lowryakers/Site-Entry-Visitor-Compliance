@@ -81,6 +81,14 @@ it. This is the same change as PR-J (#111), which met the same failure. It was
 on main before this change; the Spanish Setup check here is the first to open a
 staff screen in Spanish on an iPhone.
 
+**The focus check measures the drawn frame** (added December 14, after PR-H
+merged). The check that focus is never hidden (WCAG 2.4.11) failed 3 times in
+80 on the iPhone project: each time the focused element was still below the
+screen. WebKit scrolls a newly focused element into view on its next rendering
+update, not during the key press as Chromium does. The check now measures
+each element two animation frames after the Tab, as the screen shows it; what
+it requires is unchanged. 80 of 80 passed after the change.
+
 ## Rejected
 
 - **A watchdog for a page whose JavaScript never arrives.** It would have to
