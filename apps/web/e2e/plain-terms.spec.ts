@@ -44,6 +44,7 @@ test('plain terms: every line links to a section of the Terms that exists', asyn
 for (const [path, heading] of [
   ['/terms', 'Records promise:'],
   ['/privacy', 'Auditor links.'],
+  ['/dpa', 'Version 2026-12-4.'],
 ] as const) {
   test(`${path}: the new version reads and passes WCAG 2.2 AA`, async ({ page }, info) => {
     await page.goto(path);
