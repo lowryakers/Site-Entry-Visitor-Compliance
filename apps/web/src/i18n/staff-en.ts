@@ -604,7 +604,7 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
-  // Packs after sign-up's choice (decision 0069).
+  // Packs after sign-up's choice (decision 0072).
   'signup.packPreview': 'See what visitors will see',
   'signup.packPreviewNewTab': '(opens in a new tab)',
   'packPreview.banner': 'Preview: {pack}. Nothing is saved.',

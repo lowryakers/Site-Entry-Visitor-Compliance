@@ -1,4 +1,4 @@
-// "See what visitors will see" from sign-up's pack choice (decision 0069): the
+// "See what visitors will see" from sign-up's pack choice (decision 0072): the
 // visitor's own screens for an industry pack, built from the pack alone, before
 // any account exists. It needs no live demo and saves nothing; the phone keeps
 // nothing either (the screens run in preview mode, as the staff preview does).

@@ -1,4 +1,4 @@
-// "Download everything now" (decision 0069): the cancel page asks for the
+// "Download everything now" (decision 0072): the cancel page asks for the
 // ranges that cover the site's whole history, then downloads each through the
 // visit log's own export routes. Every visit kept is in exactly one range's
 // file, and the list is for the people who may export (owners and admins).

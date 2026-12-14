@@ -1,4 +1,4 @@
-// "Download everything now" (decision 0069): the site's whole kept history,
+// "Download everything now" (decision 0072): the site's whole kept history,
 // split into the fewest ranges the export routes accept (a year at most each,
 // ExportQuery), so every file is made by the same code, under the same roles
 // and audit log, as an export from the visit log.

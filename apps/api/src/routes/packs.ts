@@ -1,4 +1,4 @@
-// Packs after sign-up's choice (decision 0069): the public preview of a pack's
+// Packs after sign-up's choice (decision 0072): the public preview of a pack's
 // visitor screens, and the "Pack update available" an owner or admin sees in
 // Setup.
 import {

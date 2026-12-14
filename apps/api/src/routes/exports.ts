@@ -62,7 +62,7 @@ export const exportRoutes =
         ? `attachment; filename="roll-calls-${query.from}-to-${query.to}.csv"`
         : `attachment; filename="visits-${query.from}-to-${query.to}.${format}"`;
 
-    // "Download everything now" (decision 0069): the ranges that cover the
+    // "Download everything now" (decision 0072): the ranges that cover the
     // site's whole history, each then downloaded through the two routes below.
     // The same people who may export, since it lists what they may download.
     app.get(

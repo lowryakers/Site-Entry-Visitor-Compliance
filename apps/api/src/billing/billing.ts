@@ -145,7 +145,7 @@ export async function resumePlan(
 export interface CancelContext {
   orgId: string;
   userId: string;
-  /** None when the owner chose "Skip and cancel" (decision 0069). */
+  /** None when the owner chose "Skip and cancel" (decision 0072). */
   reason?: RetentionReason | undefined;
   note?: string | undefined;
   coupons: RetentionCoupons;
@@ -159,7 +159,7 @@ export interface CancelContext {
  * and asks Stripe's cancel page to offer the coupon that fits it, if any
  * (decision 0038). Cancelling always works: if Stripe refuses the coupon, the
  * page is asked for again without it. With no reason ("Skip and cancel",
- * decision 0069) there is no offer and no retention row; the audit log still
+ * decision 0072) there is no offer and no retention row; the audit log still
  * records that cancelling started.
  */
 export async function cancelPortalUrl(

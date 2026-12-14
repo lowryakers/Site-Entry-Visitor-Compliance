@@ -637,7 +637,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // Paquetes después de elegir en el registro (decisión 0069).
+  // Paquetes después de elegir en el registro (decisión 0072).
   // es: needs a native read
   'signup.packPreview': 'Ver lo que verán los visitantes',
   // es: needs a native read

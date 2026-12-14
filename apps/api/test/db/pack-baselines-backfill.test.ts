@@ -1,7 +1,7 @@
-// 0032's backfill (decision 0069): a site set up before it gets the pack and
+// 0033's backfill (decision 0072): a site set up before it gets the pack and
 // version its audit log names, and no content, so Setup calls it unknown
 // rather than guessing. Built the way production was: migrations up to the one
-// before, sites in that era's shape, then 0032 as the owner role, under the
+// before, sites in that era's shape, then 0033 as the owner role, under the
 // same forced row-level security as the release.
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -16,7 +16,7 @@ import { TEST_DB, useDatabase } from '../support/env.ts';
 
 useDatabase('site_entry_test_pack_backfill');
 
-const BACKFILL = '0032_pack_baselines.sql';
+const BACKFILL = '0033_pack_baselines.sql';
 const BEFORE = `${String(Number(BACKFILL.slice(0, 4)) - 1).padStart(4, '0')}_~`;
 
 let owner: pg.Client;
@@ -31,7 +31,7 @@ async function migrateThrough(upTo: string): Promise<string[]> {
   return migrate(TEST_DB.ownerUrl, { dir });
 }
 
-/** An organization of the era before 0032, with these audit entries, written under its own tenant. */
+/** An organization of the era before 0033, with these audit entries, written under its own tenant. */
 async function seedOrg(name: string, audit: { action: string; subject: string; data: object }[]) {
   const org = randomUUID();
   await owner.query('BEGIN');
@@ -85,7 +85,7 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-describe('0032, run as the owner under forced RLS', () => {
+describe('0033, run as the owner under forced RLS', () => {
   it('records the pack and version each site started from, and never content', async () => {
     const { rows } = await admin.query<{
       org_id: string;

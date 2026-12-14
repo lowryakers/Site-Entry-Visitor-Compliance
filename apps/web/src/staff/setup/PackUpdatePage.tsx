@@ -1,4 +1,4 @@
-// "Pack update available" (decision 0069): what a newer version of the site's
+// "Pack update available" (decision 0072): what a newer version of the site's
 // pack changes, and what applying does with each change. Nothing reaches the
 // site until an owner or admin taps Apply; then new wording is a new revision,
 // and anything the site changed itself is kept as it is.

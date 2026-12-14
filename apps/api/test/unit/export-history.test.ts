@@ -1,4 +1,4 @@
-// "Download everything now" (decision 0069): for any history, the ranges are
+// "Download everything now" (decision 0072): for any history, the ranges are
 // each accepted by the export routes as they are (ExportQuery), touch end to
 // end with no gap or overlap, and together run from the first day to today.
 import { ExportQuery } from '@app/shared';

@@ -28,7 +28,7 @@ it('there is at least one pack', () => {
 });
 
 // A site is offered "Pack update available" when its pack's version goes up
-// (decision 0069), so a version must name one content. The lock holds each
+// (decision 0072), so a version must name one content. The lock holds each
 // pack's version and a hash of what reaches a site (its agreements and visitor
 // types). Changing that content without raising the version fails here, and so
 // does a new pack, or a new version, until the lock says so: one line, which

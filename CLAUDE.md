@@ -66,7 +66,7 @@ decision record first.
 9. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
    `@app/shared`. Adding one needs no code; the API and browser suites cover it.
    Changed content means a higher `version` and a new line in
-   `test/invariants/pack-versions.json` (decision 0069).
+   `test/invariants/pack-versions.json` (decision 0072).
 
 ## Writing tests
 

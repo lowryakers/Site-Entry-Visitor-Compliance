@@ -1,7 +1,7 @@
 // "Cancel plan": one screen, then on to Stripe's cancel page. It says first what
 // cancelling means (nothing more is charged, and until when the records can be
 // downloaded), offers every record to download now, and asks why, optionally:
-// "Skip and cancel" goes straight on (decision 0069). A reason picked may bring
+// "Skip and cancel" goes straight on (decision 0072). A reason picked may bring
 // an offer on Stripe's page that fits it (decision 0038); the page itself never
 // mentions or promises one, and keeping the plan is as easy as continuing.
 import type { BillingState, ExportHistory } from '@app/shared';
@@ -172,7 +172,7 @@ const DOWNLOAD =
 /**
  * Every record the site has kept, through the visit log's own two downloads: one
  * audit packet and one spreadsheet, or a pair per year when the history is
- * longer than one export may be (decision 0069).
+ * longer than one export may be (decision 0072).
  */
 function DownloadEverything() {
   const { t, language } = useStaffI18n();

@@ -1,4 +1,4 @@
-// Packs after sign-up's choice (decision 0069), on phones, in both languages:
+// Packs after sign-up's choice (decision 0072), on phones, in both languages:
 //
 // - sign-up's "See what visitors will see" opens the chosen pack's visitor
 //   screens in a new tab, ending on a PREVIEW pass, while the sign-up form

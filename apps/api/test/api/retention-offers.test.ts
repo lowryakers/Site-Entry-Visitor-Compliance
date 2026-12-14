@@ -272,7 +272,7 @@ describe('missing env skips the coupon', () => {
   });
 });
 
-// "Skip and cancel" (decision 0069): the reason is optional. With none, Stripe's
+// "Skip and cancel" (decision 0072): the reason is optional. With none, Stripe's
 // cancel page opens with no offer and nothing is kept but the audit row; a
 // reason picked afterwards still reaches its offer.
 describe('skip and cancel', () => {
@@ -366,7 +366,7 @@ describe('access and input', () => {
   it('refuses a bad reason, a note over 1000 characters, and a plan already set to end', async () => {
     const { site, orgId } = await siteWith(app);
     expect((await cancel(app, site.cookie, { reason: 'bored' })).statusCode).toBe(400);
-    // No reason is "Skip and cancel" (decision 0069), but no other field is accepted.
+    // No reason is "Skip and cancel" (decision 0072), but no other field is accepted.
     expect((await cancel(app, site.cookie, { skip: true })).statusCode).toBe(400);
     expect(
       (await cancel(app, site.cookie, { reason: 'other', note: 'x'.repeat(1001) })).statusCode,

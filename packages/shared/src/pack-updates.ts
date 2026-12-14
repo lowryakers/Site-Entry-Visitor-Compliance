@@ -1,4 +1,4 @@
-// Contracts for a pack update (decision 0069). A site's content is copied from
+// Contracts for a pack update (decision 0072). A site's content is copied from
 // an industry pack at sign-up and is the site's own from then on. When the
 // pack changes, Setup offers the change; nothing reaches the site until an
 // owner or admin applies it, and then as new rows: a new agreement

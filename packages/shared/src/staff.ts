@@ -178,7 +178,7 @@ export const ExportQuery = z
 export type ExportQuery = z.input<typeof ExportQuery>;
 
 /**
- * "Download everything now" (decision 0069): the site's whole kept history, as
+ * "Download everything now" (decision 0072): the site's whole kept history, as
  * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
  * through the same two export routes. Empty when there is nothing to download.
  */

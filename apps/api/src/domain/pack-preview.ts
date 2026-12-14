@@ -1,4 +1,4 @@
-// "See what visitors will see" on the sign-up pack choice (decision 0069): the
+// "See what visitors will see" on the sign-up pack choice (decision 0072): the
 // visitor screens for an industry pack, built from the pack file alone. There
 // is no site, no database read and nothing written: the pack is turned into
 // the same EntryConfig a phone gets from a real site, and the walk-through's

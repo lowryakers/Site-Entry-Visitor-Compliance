@@ -18,7 +18,7 @@ export type LocalizedText = z.infer<typeof LocalizedText>;
 export const BilingualText = z.strictObject({ en: text, es: text });
 
 /**
- * A site's own words for a visitor details field (decision 0069). A field
+ * A site's own words for a visitor details field (decision 0072). A field
  * left out keeps the app's wording, in both languages. The fields that can be
  * renamed are the ones whose meaning changes from site to site: the company line ("Carrier",
  * "Farm") and who the visitor is here to see ("Department", "Dock office").

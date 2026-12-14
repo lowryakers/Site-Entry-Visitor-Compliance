@@ -105,7 +105,7 @@ export function SetupPage({
     <>
       <PageTitle title={t('setup.title')} />
       {error && <Notice tone="warning">{error}</Notice>}
-      {/* A newer version of the site's pack (decision 0069): above the sections, while one waits. */}
+      {/* A newer version of the site's pack (decision 0072): above the sections, while one waits. */}
       <PackUpdateCard onLoaded={packLoaded} />
       <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         <SectionMenu sections={sections} label={t('setup.sections')} ready={allIn} />

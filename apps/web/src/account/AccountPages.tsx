@@ -509,7 +509,7 @@ export function SignUpPage() {
         )}
         {form.packId && (
           // Optional, beside the choice and not a step (decision 0012): a new
-          // tab, so the form keeps what has been typed (decision 0069).
+          // tab, so the form keeps what has been typed (decision 0072).
           <a
             href={`/packs/${encodeURIComponent(form.packId)}/preview?setup=${form.setup === 'lean' ? 'lean' : 'full'}`}
             target="_blank"

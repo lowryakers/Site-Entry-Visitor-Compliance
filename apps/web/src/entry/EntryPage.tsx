@@ -1054,7 +1054,7 @@ function AboutStep({
   welcome: string | undefined;
   progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
-  /** The site's own words for these fields (decision 0069); a field left out keeps ours. */
+  /** The site's own words for these fields (decision 0072); a field left out keeps ours. */
   fieldLabels: EntryConfig['site']['fieldLabels'];
   type: EntryVisitorType;
   person: Person;

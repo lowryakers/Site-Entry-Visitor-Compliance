@@ -153,7 +153,7 @@ export function checkoutSteps(page: Page): (() => Promise<unknown>)[] {
   ];
 }
 
-// ── Stripe's cancel page (decisions 0038, 0069) ──────────────────────────────
+// ── Stripe's cancel page (decisions 0038, 0072) ──────────────────────────────
 
 export const CANCEL_TITLE = 'Cancel your plan (test stand-in for Stripe)';
 const CANCEL_DOUBLE_PATH = '/__cancel-double';

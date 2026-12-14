@@ -112,7 +112,7 @@ export const contentRoutes =
         ),
     );
 
-    // A copy of a type to change, not yet offered to visitors (decision 0069).
+    // A copy of a type to change, not yet offered to visitors (decision 0072).
     app.post(
       '/api/staff/visitor-types/:visitorTypeId/duplicate',
       {
@@ -125,7 +125,7 @@ export const contentRoutes =
         ),
     );
 
-    // The site's own words for the visitor's company and host fields (decision 0069).
+    // The site's own words for the visitor's company and host fields (decision 0072).
     app.put(
       '/api/staff/field-labels',
       { config: editors, schema: { body: FieldLabels, response: { 200: SiteContent } } },
