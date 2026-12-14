@@ -14,3 +14,4 @@ export * from './scheduling.ts';
 export * from './uploads.ts';
 export * from './review-ask.ts';
 export * from './setup-help.ts';
+export * from './auditor.ts';

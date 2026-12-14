@@ -12,6 +12,7 @@ import {
   type VisitDetail,
   type VisitDocument,
 } from '@app/shared';
+import { createHash } from 'node:crypto';
 import { DEMO_SITE } from '../domain/demo.ts';
 import {
   wordingHash,
@@ -30,6 +31,15 @@ export const SAMPLE_GENERATED_AT = new Date('2026-11-21T00:30:00Z');
 export const SAMPLE_STAFF = { manager: 'Sample manager', supervisor: 'Sample supervisor' } as const;
 /** Check-ins refused at the door that week: a count, as in every packet. */
 const SAMPLE_REFUSALS = 2;
+/**
+ * The seal printed on the sample's cover (decision 0075): the night of the
+ * Friday the sample ends. A made-up value, worked out the same way every time
+ * so it looks like a real one; the cover already says the packet is a sample.
+ */
+export const SAMPLE_SEAL = {
+  day: SAMPLE_RANGE.to,
+  hash: createHash('sha256').update(`sample:${SAMPLE_RANGE.to}`, 'utf8').digest('hex'),
+} as const;
 
 /** Denver is seven hours behind UTC in November. */
 const denver = (day: string, time: string) => new Date(`${day}T${time}:00-07:00`);
@@ -334,5 +344,6 @@ export function sampleRecords(pack: Pack): ExportRecords {
     wordings: [...wordings.values()],
     rollCalls,
     refusals: SAMPLE_REFUSALS,
+    seal: { ...SAMPLE_SEAL },
   };
 }

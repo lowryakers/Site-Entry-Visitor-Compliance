@@ -211,6 +211,17 @@ export async function visitsPdf(
   p.text(t('cover.refused', { n: records.refusals }));
   p.text(t('cover.refusedNote'), { size: 9, color: MUTED });
   p.text(t('cover.rollCalls', { n: records.rollCalls.length }));
+  // The newest seal (decision 0075): it covers every day up to its own.
+  doc.moveDown();
+  p.text(t('seal.title'), { font: 'bold', size: 12 });
+  doc.moveDown(0.25);
+  if (records.seal) {
+    p.text(t('seal.newest', { day: records.seal.day }));
+    p.text(records.seal.hash, { size: 8 });
+    if (records.to > records.seal.day)
+      p.text(t('seal.after', { day: records.seal.day }), { size: 9, color: MUTED });
+  } else p.text(t('seal.none'));
+  p.text(t('seal.note'), { size: 9, color: MUTED });
   doc.moveDown();
   p.text(t('timesIn'), { size: 9, color: MUTED });
   p.text(t('howToVerify'), { size: 9, color: MUTED });

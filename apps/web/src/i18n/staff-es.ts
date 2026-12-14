@@ -83,6 +83,23 @@ export const staffEs: StaffMessages = {
   'export.rollCalls': 'Descargar pases de lista (CSV)',
   'export.invalid':
     'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
+  // es: needs a native read (auditor links, decision 0075)
+  'share.title': 'Compartir con un auditor',
+  'share.intro':
+    'Un enlace a los registros de estas fechas que el auditor puede leer, buscar y comprobar, sin poder cambiarlos. Cada apertura queda registrada.',
+  'share.until': 'El enlace funciona hasta',
+  'share.untilInvalid': 'Elija un día entre hoy y dentro de {max} días.',
+  'share.create': 'Crear enlace para auditor',
+  'share.made': 'Envíe este enlace al auditor. Solo se muestra ahora.',
+  'share.link': 'Enlace para auditor',
+  'share.copy': 'Copiar enlace',
+  'share.copied': 'Copiado',
+  'share.failed': 'No funcionó. Inténtelo de nuevo.',
+  'share.active': 'Enlaces que funcionan ahora',
+  'share.item': 'Del {from} al {to} · hasta el {until}',
+  'share.byOpened': 'Creado por {name} · abierto {n} veces',
+  'share.revoke': 'Detener enlace',
+  'share.revokeLabel': 'Detener enlace, del {from} al {to}',
   'documents.title': 'Documentos',
   'documents.kind.insurance': 'Certificado de seguro',
   'documents.current': 'Registrado, válido hasta el {date}',

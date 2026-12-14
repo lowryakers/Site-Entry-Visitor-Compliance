@@ -58,6 +58,11 @@ const DetailsPage = lazy(() =>
   import('./booking/BookingApp.tsx').then((m) => ({ default: m.DetailsPage })),
 );
 
+// The auditor's page (decision 0075): its own download too.
+const AuditorPage = lazy(() =>
+  import('./auditor/AuditorPage.tsx').then((m) => ({ default: m.AuditorPage })),
+);
+
 /** Shown at once while a screen's code downloads, so a slow connection never looks like a blank page. */
 /** While a screen's own code downloads (staff, account, booking): said, not only shown. */
 function Loading() {
@@ -126,6 +131,13 @@ export function App() {
         {(params) => (
           <Suspense fallback={<Loading />}>
             <DetailsPage token={params.token} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/auditor/:token">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <AuditorPage key={params.token} token={params.token} />
           </Suspense>
         )}
       </Route>

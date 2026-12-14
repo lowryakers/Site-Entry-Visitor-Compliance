@@ -61,6 +61,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   previous_records: 'org_id',
   setup_forms: 'org_id',
   review_asks: 'org_id',
+  auditor_links: 'org_id',
+  record_seals: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -223,6 +225,31 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  auditor_links: async (tx, orgId) =>
+    tx
+      .insertInto('auditor_links')
+      .values({
+        org_id: orgId,
+        token_hash: createHash('sha256').update(randomBytes(24)).digest('hex'),
+        from_date: '2026-01-01',
+        to_date: '2026-01-31',
+        expires_at: sql<Date>`now() + interval '7 days'`,
+        created_by: await makeUser(tx, orgId),
+      })
+      .execute(),
+  // A first seal (no previous) on a far-off random day: a site has one seal a day.
+  record_seals: (tx, orgId) =>
+    tx
+      .insertInto('record_seals')
+      .values({
+        org_id: orgId,
+        day: sql<string>`date '2000-01-01' + floor(random() * 3000000)::int`,
+        timezone: 'UTC',
+        evidence_rows: 0,
+        digest: 'a'.repeat(64),
+        hash: 'b'.repeat(64),
+      })
+      .execute(),
   booking_settings: async (tx, orgId) => {
     const token = randomBytes(24).toString('base64url');
     return tx

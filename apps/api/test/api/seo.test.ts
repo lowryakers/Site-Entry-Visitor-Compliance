@@ -152,8 +152,16 @@ describe('every public page, for search results', () => {
     const pdfs = served.filter((f) => f.endsWith('.pdf'));
     expect(pdfs.length).toBeGreaterThanOrEqual(2);
     // And every PDF a public route makes, such as the sample audit packet (decision 0070).
+    // A route that needs a token (an auditor's link, decision 0075) makes the
+    // same packet from the same code and labels, which the sample already shows.
     const made = app.routeTable
-      .filter((r) => r.access === 'public' && r.method === 'GET' && r.url.endsWith('.pdf'))
+      .filter(
+        (r) =>
+          r.access === 'public' &&
+          r.method === 'GET' &&
+          r.url.endsWith('.pdf') &&
+          !r.url.includes('/:'),
+      )
       .map((r) => r.url);
     expect(made.length).toBeGreaterThanOrEqual(2);
     const bytes = new Map<string, Buffer>(

@@ -117,6 +117,11 @@ export interface ExportRecords {
    * a count, never who or why (decision 0021).
    */
   refusals: number;
+  /**
+   * The site's newest records seal (decision 0075), or null before its first
+   * night. Printed on the cover: it covers every day up to its own.
+   */
+  seal: { day: string; hash: string } | null;
 }
 
 export class TooManyVisits extends Error {}
@@ -133,7 +138,8 @@ export function wordingHash(title: string, body: string): string {
 export async function loadExport(
   tx: TenantTx,
   range: { from: string; to: string },
-  user: { id: string },
+  /** Who the packet is made by: a signed-in user, or a name (an auditor's link, decision 0075). */
+  by: { userId: string } | { name: string },
 ): Promise<ExportRecords> {
   const org = await tx.selectFrom('organizations').select('name').executeTakeFirstOrThrow();
   const home = await tx
@@ -141,11 +147,16 @@ export async function loadExport(
     .select('timezone')
     .orderBy('created_at')
     .executeTakeFirst();
-  const staff = await tx
-    .selectFrom('users')
-    .select('name')
-    .where('id', '=', user.id)
-    .executeTakeFirstOrThrow();
+  const generatedBy =
+    'name' in by
+      ? by.name
+      : (
+          await tx
+            .selectFrom('users')
+            .select('name')
+            .where('id', '=', by.userId)
+            .executeTakeFirstOrThrow()
+        ).name;
 
   // A visit belongs to the day it began at its own location.
   const day = sql<string>`((v.signed_in_at AT TIME ZONE l.timezone)::date)`;
@@ -297,6 +308,7 @@ export async function loadExport(
   const homeZone = home?.timezone ?? 'UTC';
   const rollCalls = await loadRollCalls(tx, range, homeZone);
   const refusals = await countRefusals(tx, range, homeZone);
+  const seal = await newestSeal(tx);
 
   const documents = await visitDocuments(
     tx,
@@ -306,13 +318,14 @@ export async function loadExport(
   return {
     organizationName: org.name,
     timezone: homeZone,
-    generatedBy: staff.name,
+    generatedBy,
     generatedAt: new Date(),
     from: range.from,
     to: range.to,
     wordings: [...wordings.values()],
     rollCalls,
     refusals,
+    seal,
     visits: visits.map((v) => ({
       id: v.id,
       firstName: v.first_name,
@@ -335,6 +348,17 @@ export async function loadExport(
       documents: documents.get(v.id) ?? [],
     })),
   };
+}
+
+/** The site's newest records seal (decision 0075), or null before its first night. */
+export async function newestSeal(tx: TenantTx): Promise<{ day: string; hash: string } | null> {
+  const s = await tx
+    .selectFrom('record_seals')
+    .select([sql<string>`day::text`.as('day'), 'hash'])
+    .orderBy('day', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return s ? { day: s.day, hash: s.hash } : null;
 }
 
 /**
