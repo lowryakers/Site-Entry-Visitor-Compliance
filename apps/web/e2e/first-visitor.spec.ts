@@ -1,8 +1,9 @@
 // The real path from sign-up to the first visitor, with billing on (decision
 // 0056): "Check your email" says what to look for and opens the owner's
 // webmail, "Start free trial" goes straight to Stripe's Checkout, and Checkout
-// comes back to the next step, the poster. Billing and Checkout are stood in
+// comes back to the next step, the poster (decision 0069). Billing and Checkout are stood in
 // for (billing-double.ts); Stripe is never called.
+import { fileURLToPath } from 'node:url';
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { Page } from '@playwright/test';
@@ -14,10 +15,15 @@ import { emailCount, subjectsTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
+// Kept for review (CI uploads them per device).
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
 /** The checklist on "Your site is ready", one item per step. */
-const steps = (page: Page) =>
-  page.getByRole('region', { name: m['start.title'] }).getByRole('list').getByRole('listitem');
+const steps = (page: Page, language: 'en' | 'es' = 'en') =>
+  page
+    .getByRole('region', { name: CATALOG[language]['start.title'] })
+    .getByRole('list')
+    .getByRole('listitem');
 
 for (const plan of ['monthly', 'yearly'] as const) {
   test(`"Your site is ready" goes straight to Checkout for the ${plan} plan, with the trial`, async ({
@@ -48,39 +54,76 @@ for (const plan of ['monthly', 'yearly'] as const) {
   });
 }
 
-test('back from Checkout, the trial is done and the poster is next, even before Stripe’s webhook', async ({
-  page,
-}, info) => {
-  await useLanguage(page, 'en');
-  await signUpSite(page, `back-${info.project.name}`);
-  const billing = await billingOn(page, { webhookLate: true });
-  // An address alone never shows the trial as started.
-  await page.goto('/app/?started=1');
-  await expect(steps(page).nth(0)).toContainText('Step 1 of 3');
-  await expect(steps(page).nth(0)).not.toContainText('done');
-  await page.getByRole('button', { name: m['start.trialAction'], exact: true }).click();
-  for (const step of checkoutSteps(page)) await step();
+for (const language of ['en', 'es'] as const)
+  test(`${language}: back from Checkout, the poster, with "Your trial has started", even before Stripe’s webhook`, async ({
+    page,
+  }, info) => {
+    const l = CATALOG[language];
+    await signUpSite(page, `back-${language}-${info.project.name}`);
+    await useLanguage(page, language);
+    const billing = await billingOn(page, { webhookLate: true });
+    // An address alone never shows the trial as started.
+    await page.goto('/app/?started=1');
+    await expect(steps(page, language).nth(0)).not.toContainText(l['start.done']);
+    await page.getByRole('button', { name: l['start.trialAction'], exact: true }).click();
+    for (const step of checkoutSteps(page)) await step();
 
-  // Back on "Your site is ready", not Billing; the address is cleaned.
-  await expect(page.getByRole('heading', { name: m['start.title'] })).toBeVisible();
-  await expect(page).toHaveURL(/\/app\/?$/);
-  await expect(steps(page).nth(0)).toContainText('Step 1 of 3, done');
-  await expect(page.getByRole('status').filter({ hasText: m['billing.started'] })).toBeVisible();
-  const poster = page.getByRole('link', { name: m['start.posterAction'] });
-  await expect(poster).toHaveClass(/bg-accent/);
-  await expect(page.getByRole('button', { name: m['start.trialAction'] })).toHaveCount(0);
-  await screenIsSound(page);
+    // On the poster (decision 0069), not Billing or "Your site is ready".
+    const poster = page.getByRole('article', { name: l['poster.open'] });
+    await expect(poster).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/qr\/[^/]+\/poster$/);
+    const started = page.getByRole('status').filter({ hasText: l['poster.trialStarted'] });
+    await expect(started).toBeVisible();
+    await expect(started).toContainText(l['poster.trialNext']);
+    // At the top: above Print and the poster.
+    const top = async (loc: ReturnType<Page['locator']>) => (await loc.boundingBox())?.y ?? 0;
+    expect(await top(started)).toBeLessThan(
+      await top(page.getByRole('button', { name: l['poster.print'] })),
+    );
+    expect(await top(started)).toBeLessThan(await top(poster));
+    await screenIsSound(page);
+    await page.screenshot({
+      path: fileURLToPath(
+        new URL(`poster-trial-started-${language}-${info.project.name}.png`, SHOTS),
+      ),
+      fullPage: true,
+    });
 
-  // The webhook lands: billing says so too, and the note goes.
-  billing.webhook();
-  await expect(page.getByText(m['billing.started'])).toHaveCount(0, { timeout: 15_000 });
-  await expect(steps(page).nth(0)).toContainText('Step 1 of 3, done');
-  await expect(poster).toHaveClass(/bg-accent/);
+    // Straight on to "Your site is ready" while the webhook is still on its
+    // way: the trial is done there too, never "Start free trial" again.
+    await page.getByRole('link', { name: l['nav.onSite'] }).click();
+    await expect(page.getByRole('heading', { name: l['start.title'] })).toBeVisible();
+    await expect(steps(page, language).nth(0)).toContainText(l['start.done']);
+    await expect(page.getByRole('button', { name: l['start.trialAction'] })).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: l['billing.started'] })).toBeVisible();
+    await screenIsSound(page);
+    await page.screenshot({
+      path: fileURLToPath(
+        new URL(`start-trial-starting-${language}-${info.project.name}.png`, SHOTS),
+      ),
+    });
 
-  // Any other return to Billing stays on Billing, as before.
-  await page.goto('/app/billing?started=1');
-  await expect(page.getByRole('heading', { name: m['billing.title'] })).toBeVisible();
-});
+    // The webhook lands: billing says so too, and the note goes.
+    billing.webhook();
+    await expect(page.getByText(l['billing.started'])).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: l['start.title'] })).toBeVisible();
+    await expect(steps(page, language).nth(0)).toContainText(l['start.done']);
+    await expect(page.getByRole('link', { name: l['start.posterAction'] })).toHaveClass(
+      /bg-accent/,
+    );
+    await expect(page.getByRole('button', { name: l['start.trialAction'] })).toHaveCount(0);
+
+    // The note was for that arrival alone: the poster on its own says nothing of it.
+    await page.goBack();
+    await expect(poster).toBeVisible();
+    await page.reload();
+    await expect(poster).toBeVisible();
+    await expect(page.getByText(l['poster.trialStarted'])).toHaveCount(0);
+
+    // Any other return to Billing stays on Billing, as before.
+    await page.goto('/app/billing?started=1');
+    await expect(page.getByRole('heading', { name: l['billing.title'] })).toBeVisible();
+  });
 
 async function signUpWith(page: Page, email: string, language: 'en' | 'es') {
   const l = CATALOG[language];

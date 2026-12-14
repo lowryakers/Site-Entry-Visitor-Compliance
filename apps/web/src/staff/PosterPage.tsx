@@ -1,22 +1,45 @@
 // A printable poster for one QR code: the site's logo, a bilingual headline,
 // the code itself, three steps, and the link written out as a fallback.
 // Letter-size print; everything but the poster is hidden when printing.
-import type { Branding, EntryPointInfo } from '@app/shared';
+import type { BillingState, Branding, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import { arrivedBackFromCheckout } from './checkout-from-start.ts';
+import { useRechecks } from './rechecks.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 
+const noRefresh = () => Promise.resolve();
+
 export function PosterPage({
   entryPointId,
   organizationName,
+  billing = null,
+  onRefreshBilling,
 }: {
   entryPointId: string;
   organizationName: string;
+  billing?: BillingState | null;
+  onRefreshBilling?: () => Promise<unknown>;
 }) {
   const { t, language } = useStaffI18n();
+  // Back from Stripe's Checkout started on "Your site is ready" (decision
+  // 0069): Stripe sends the owner back once the subscription is made, not before, so
+  // the trial has started, and the poster is the next step. Read once, then
+  // forgotten, so a reload shows the poster alone.
+  const [backFromCheckout] = useState(arrivedBackFromCheckout);
+  useEffect(() => {
+    if (backFromCheckout) window.history.replaceState(null, '');
+  }, [backFromCheckout]);
+  // Stripe's webhook can land a moment later: read billing again until it has,
+  // so "Your site is ready" shows the trial done when the owner goes back there.
+  useRechecks(
+    backFromCheckout && billing?.enabled === true && onRefreshBilling !== undefined,
+    billing?.qrActive === true,
+    onRefreshBilling ?? noRefresh,
+  );
   // The headline's second line is in the other language, and marked as such.
   const otherLanguage = language === 'en' ? 'es' : 'en';
   const [point, setPoint] = useState<EntryPointInfo | null | undefined>(undefined);
@@ -41,6 +64,14 @@ export function PosterPage({
 
   return (
     <>
+      {backFromCheckout && (
+        <div className="print:hidden">
+          <Notice>
+            <p className="font-semibold">{t('poster.trialStarted')}</p>
+            <p>{t('poster.trialNext')}</p>
+          </Notice>
+        </div>
+      )}
       <div className="print:hidden">
         <Button
           onClick={() => {

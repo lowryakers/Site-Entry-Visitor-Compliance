@@ -10,8 +10,9 @@ import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
 import {
   BACK_FROM_CHECKOUT,
-  backFromCheckoutStartedOnStart,
+  returnFromCheckoutStartedOnStart,
   forgetCheckoutFrom,
+  noteReturnFromCheckout,
 } from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
 import { OnSitePage } from './OnSitePage.tsx';
@@ -60,12 +61,14 @@ export default function StaffApp() {
   // the tab comes back): a failure keeps what is on screen.
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
 
-  // Back from a Checkout started on "Your site is ready": back there, where the
-  // next step (the poster) is, not on Billing (decision 0056).
+  // Back from a Checkout started on "Your site is ready": on to the next step,
+  // the poster (decision 0069), not Billing.
   useEffect(() => {
-    if (!backFromCheckoutStartedOnStart()) return;
+    const to = returnFromCheckoutStartedOnStart();
+    if (!to) return;
     forgetCheckoutFrom();
-    navigate('/', { replace: true, state: BACK_FROM_CHECKOUT });
+    noteReturnFromCheckout();
+    navigate(to, { replace: true, state: BACK_FROM_CHECKOUT });
   }, [navigate]);
 
   useEffect(() => {
@@ -261,6 +264,8 @@ export default function StaffApp() {
               <PosterPage
                 entryPointId={p.entryPointId}
                 organizationName={session.organization.name}
+                billing={billing}
+                onRefreshBilling={refreshBilling}
               />
             )}
           </Route>
