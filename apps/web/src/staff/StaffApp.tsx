@@ -313,9 +313,10 @@ export default function StaffApp() {
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
                   paperForms={session.paperFormDrafts}
+                  webhooks={session.webhooks}
                 />
               </Route>
-              {/* Only while PAPER_FORM_DRAFTS is on (decision 0076); off, no such page. */}
+              {/* Only while the server has the model key (decision 0078); off, no such page. */}
               {session.paperFormDrafts && (
                 <>
                   <Route path="/setup/from-form">

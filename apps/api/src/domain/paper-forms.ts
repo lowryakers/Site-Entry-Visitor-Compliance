@@ -1,4 +1,4 @@
-// Draft a setup from the paper form (decision 0076). An owner or admin sends
+// Draft a setup from the paper form (decision 0078). An owner or admin sends
 // the form the site uses today; a reader drafts visitor types, questions and
 // agreements from it; the owner previews each visitor type and approves it,
 // one at a time, and only then is it copied into the site's own content.

@@ -274,8 +274,10 @@ describe('sign-up', () => {
       scheduling: { available: false, enabled: false },
       // No file bucket on this server: late documents are sent inline (decision 0058).
       uploads: 'inline',
-      // Off by default (decision 0076): no "Start from your current form".
+      // No model key on this server: no "Start from your current form" (decision 0078).
       paperFormDrafts: false,
+      // No webhook key on this server: Setup shows no Integrations (decision 0077).
+      webhooks: false,
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });

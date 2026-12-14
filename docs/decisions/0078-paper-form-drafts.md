@@ -1,7 +1,7 @@
-# 0076 Draft a setup from the paper form
+# 0078 Draft a setup from the paper form
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-O of the December 14
-build plan. Migration 0036. **On wherever `ANTHROPIC_API_KEY` is set**, in
+build plan. Migration 0037. **On wherever `ANTHROPIC_API_KEY` is set**, in
 production and everywhere; hidden without it. Revised the same day from
 "built and switched off": Lowry asked for it on, blank forms only, and the
 form deleted as soon as the draft is made.

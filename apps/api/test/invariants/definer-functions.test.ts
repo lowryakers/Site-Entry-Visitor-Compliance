@@ -15,6 +15,8 @@ const REVIEWED = [
   // The file bucket (decision 0058): the verifier's lease, the monitor's two
   // counts, the backfill's page of ids and sizes, and its one permitted move.
   'app.claim_pending_uploads(p_limit integer)',
+  // The sign-in webhook's sender (decision 0077): ids of due deliveries, at every site.
+  'app.claim_webhook_deliveries(p_limit integer, p_max_attempts integer)',
   'app.move_to_storage(p_table text, p_id uuid, p_key text, p_sha256 text)',
   'app.storage_backfill_candidates(p_table text, p_after_at timestamp with time zone, p_after_id uuid, p_limit integer)',
   'app.storage_upload_counts()',
@@ -31,7 +33,7 @@ const REVIEWED = [
   // 30 days old (listing their bucket objects), and the helper's audit entries
   // past the site's period. Returns two counts, never a row.
   'app.end_setup_help()',
-  // Draft a setup from the paper form (decision 0076): deletes every form sent,
+  // Draft a setup from the paper form (decision 0078): deletes every form sent,
   // and its draft, 23 hours after sending (listing bucket objects). Returns a count.
   'app.delete_paper_form_drafts()',
   'app.find_login_accounts(p_email text)',

@@ -1,4 +1,4 @@
-// Draft a setup from the paper form (decision 0076), in English and Spanish, on
+// Draft a setup from the paper form (decision 0078), in English and Spanish, on
 // every device the suite runs on. The API runs the fake reader (no form leaves
 // the machine): pasted text and a made-up photo each become a draft next to
 // the original (kept only in the page: the server deletes the form at once);

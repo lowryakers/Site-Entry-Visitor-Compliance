@@ -116,7 +116,7 @@ export const ServerConfig = z
     STORAGE_SWEEP_DRY_RUN: flag,
     /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
     CORS_EXTRA_ORIGINS: z.string().optional(),
-    // ── Draft a setup from the paper form (decision 0076). On wherever
+    // ── Draft a setup from the paper form (decision 0078). On wherever
     // ANTHROPIC_API_KEY is set; hidden (every route and screen a 404) without it. ──
     /** Anthropic's API key: set, the feature is on. Never logged; never in the repository. */
     ANTHROPIC_API_KEY: z.preprocess(
@@ -140,6 +140,16 @@ export const ServerConfig = z
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.url({ protocol: /^https$/, error: 'must be an https:// address' }).optional(),
     ),
+    // ── The sign-in webhook (decision 0077). Unset: off, nothing in Setup. ──
+    /**
+     * 32 random bytes, base64 (openssl rand -base64 32). Encrypts each site's
+     * webhook signing secret at rest. Changing it makes every saved secret
+     * unreadable: sites then save their address again for a new one.
+     */
+    WEBHOOK_SECRET_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
+      .optional(),
   })
   .superRefine((c, ctx) => {
     // All or none, and the message names what is missing, never a value.
@@ -242,7 +252,7 @@ export function reviewAskSettings(c: ServerConfig): { url: string } | null {
 }
 
 /**
- * The paper-form reader's settings (decision 0076): on when ANTHROPIC_API_KEY
+ * The paper-form reader's settings (decision 0078): on when ANTHROPIC_API_KEY
  * is set (the fake, in development and tests, needs a stand-in value too, so
  * "on" means the same everywhere), unless PAPER_FORM_DRAFTS=false. Null is off:
  * every route and screen for it is a 404.
