@@ -13,17 +13,38 @@ export async function expectAccessible(page: Page): Promise<void> {
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const { overflow, wide } = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    // On a failure, which elements reach past the screen's edge, outermost
-    // first: the message names what to fix (a device's engine may differ).
-    const wide = [...document.querySelectorAll('body *')]
+    const past = (box: DOMRect) => box.right > width + 0.5 || box.left < -0.5;
+    const name = (el: Element) =>
+      `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 60)}">`;
+    // On a failure, what reaches past the screen's edge, so the message names
+    // what to fix (a device's engine may differ from the one run locally):
+    // elements, text spilling out of its element, and boxes whose own content
+    // is wider than they are.
+    const elements = [...document.querySelectorAll('body *')]
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
-      .filter(({ box }) => box.right > width + 0.5 || box.left < -0.5)
-      .slice(0, 8)
+      .filter(({ box }) => past(box))
       .map(
         ({ el, box }) =>
-          `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 80)}"> "${el.textContent.trim().slice(0, 40)}" left ${String(Math.round(box.left))} right ${String(Math.round(box.right))}`,
+          `${name(el)} "${el.textContent.trim().slice(0, 40)}" left ${String(Math.round(box.left))} right ${String(Math.round(box.right))}`,
       );
-    return { overflow: document.documentElement.scrollWidth - width, wide };
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      if (box.width > 0 && past(box) && node.parentElement)
+        texts.push(
+          `text "${String(node.textContent).trim().slice(0, 40)}" in ${name(node.parentElement)} right ${String(Math.round(box.right))}`,
+        );
+    }
+    const spilling = [...document.querySelectorAll('body *')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+      .map((el) => `${name(el)} content ${String(el.scrollWidth)} in ${String(el.clientWidth)}`);
+    return {
+      overflow: document.documentElement.scrollWidth - width,
+      wide: [...elements, ...texts, ...spilling].slice(0, 12),
+    };
   });
   expect(overflow, `scrolls sideways; past the edge:\n${wide.join('\n')}`).toBeLessThanOrEqual(0);
 }
