@@ -209,7 +209,7 @@ export function OnSitePage({
                     {documentFlags(t, v.documents).join(' · ')}
                   </p>
                 )}
-                {/* The host was not told this visitor arrived (decision 0078). */}
+                {/* The host was not told this visitor arrived (decision 0081). */}
                 {v.hostAlertFailed && v.hostName && (
                   <p className="text-sm font-semibold text-danger">
                     {t('onSite.alertFailed', { host: v.hostName })}

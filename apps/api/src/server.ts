@@ -16,6 +16,7 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { securityHeaders } from './http/security-headers.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
+import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
@@ -135,7 +136,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     // Unique across restarts and instances, unlike Fastify's counter, so an
-    // error id a staff member sends with Help finds one request (decision 0078).
+    // error id a staff member sends with Help finds one request (decision 0081).
     genReqId: () => randomBytes(6).toString('base64url'),
     logger: {
       level: deps.logLevel ?? 'info',
@@ -237,6 +238,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(staffRoutes(deps.db, publicUrl, storage));
   await app.register(staffEmailRoutes(deps.db));
   await app.register(previewRoutes(deps.db));
+  await app.register(packRoutes(deps.db, allPacks, offeredPacks));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));

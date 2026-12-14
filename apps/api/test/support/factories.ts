@@ -63,6 +63,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   review_asks: 'org_id',
   staff_email_settings: 'org_id',
   staff_email_runs: 'org_id',
+  pack_baselines: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
@@ -544,5 +545,10 @@ export const FACTORIES: Record<TenantTable, Factory> = {
     tx
       .insertInto('review_asks')
       .values({ org_id: orgId, dismissals: 1, hidden_until: new Date(Date.now() + 86_400_000) })
+      .execute(),
+  pack_baselines: (tx, orgId) =>
+    tx
+      .insertInto('pack_baselines')
+      .values({ org_id: orgId, pack_id: 'starter', pack_version: 1, reason: 'backfill' })
       .execute(),
 };

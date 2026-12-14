@@ -44,6 +44,7 @@ import {
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
+import { readFieldLabels } from './content.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { hashToken, newToken } from './tokens.ts';
 import {
@@ -193,6 +194,7 @@ export async function loadEntryConfig(
       demo: entry.demo,
       uploads,
       entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
+      fieldLabels: await readFieldLabels(tx),
       fallback: { sentence: fallback, phone: fallbackPhone },
     },
     visitorTypes,
@@ -264,7 +266,7 @@ interface AnswerRecord {
 }
 
 /** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
-function checkAnswers(
+export function checkAnswers(
   questions: Question[],
   answers: Record<string, string>,
 ): { records: AnswerRecord[]; blockedBy: Question | null } {
@@ -328,7 +330,7 @@ async function offeredType(tx: TenantTx, visitorTypeId: string) {
 }
 
 /** What a visitor stopped by a screening answer is told: the site's own words, if it has them. */
-function stopMessage(blockedBy: Question): LocalizedText {
+export function stopMessage(blockedBy: Question): LocalizedText {
   return blockedBy.type === 'yes_no' && blockedBy.blockedMessage
     ? blockedBy.blockedMessage
     : {

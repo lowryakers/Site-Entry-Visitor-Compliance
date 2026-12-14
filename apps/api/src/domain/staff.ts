@@ -41,7 +41,7 @@ const summaries = (tx: TenantTx) =>
       'v.documents_required',
       'v.uploads_refused',
     ])
-    // The alert for this visit, if one was sent (decision 0078).
+    // The alert for this visit, if one was sent (decision 0081).
     .select((eb) =>
       eb
         .selectFrom('outbound_emails as e')

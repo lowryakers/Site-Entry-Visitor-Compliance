@@ -31,7 +31,7 @@ export function startJobs(
   log: FastifyBaseLogger,
   options: {
     billingEnabled: boolean;
-    /** Where links in staff emails point (decision 0078). */
+    /** Where links in staff emails point (decision 0081). */
     publicUrl: string;
     leads?: Omit<LeadJobDeps, 'db' | 'log'>;
     /** The file bucket (decision 0058); its jobs do nothing without one. */
@@ -164,7 +164,7 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
-  // Staff emails (decision 0078): the weekly line, the daily log, and the
+  // Staff emails (decision 0081): the weekly line, the daily log, and the
   // owners told of a host alert given up on. Hourly; each is queued once.
   const staffEmails = async () => {
     try {

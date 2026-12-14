@@ -1,6 +1,6 @@
 -- Forward only, like every migration here.
 --
--- Staff emails (decision 0078): a red note when a host alert fails, an email
+-- Staff emails (decision 0081): a red note when a host alert fails, an email
 -- to the owners when one is given up on, a weekly one-line summary to the
 -- owners, and an opt-in daily on-site log to an address an owner types.
 

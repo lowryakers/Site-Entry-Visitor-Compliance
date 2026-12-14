@@ -1,7 +1,7 @@
-# 0078 Staff emails and Help
+# 0081 Staff emails and Help
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-P of the December 14
-build plan. Migration 0037.
+build plan. Migration 0039.
 
 **Problem:** when the email telling a host their visitor arrived does not go
 through, nobody knows: the visitor waits at the gate and the outbox keeps the
@@ -87,6 +87,13 @@ DEFINER`, owned by `app_resolver`, listed in the definer-functions test),
   Fastify's per-process counter, so one id finds one request across restarts
   and instances. The web app keeps the last one it was sent (in memory, never
   stored) for Help.
+
+- **Links into the app go somewhere real.** The setup-help email (0074) linked
+  to `/setup#team`, outside the staff app; it now links to `/app/setup#team`.
+  A new invariant (`test/invariants/app-links.test.ts`) reads every
+  `new URL('/…')` in the API's source and checks it against the routes the web
+  app declares: a top-level route, a staff route under `/app`, and a real
+  Setup section for `/app/setup#…`. Links added later are covered.
 
 **Rejected:** a provider webhook for bounces (out of scope for this change);
 emailing owners on the first refused attempt; a daily log every day including

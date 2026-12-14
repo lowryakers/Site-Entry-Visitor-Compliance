@@ -87,7 +87,15 @@ it('answers an unknown public address with a real 404 page', async () => {
 });
 
 it('still answers every one of the app’s own pages with the shell', async () => {
-  for (const url of ['/app', '/app/visits/x', '/signup', '/login', '/auth/t', '/e/token']) {
+  for (const url of [
+    '/app',
+    '/app/visits/x',
+    '/signup',
+    '/login',
+    '/auth/t',
+    '/e/token',
+    '/packs/food_plant/preview',
+  ]) {
     const res = await app.inject({ method: 'GET', url, headers: APP_HOST });
     expect(res.statusCode, url).toBe(200);
     expect(res.body, url).toContain('<title>app</title>');

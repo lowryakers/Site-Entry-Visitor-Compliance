@@ -507,6 +507,19 @@ export function SignUpPage() {
             options={packs.map((p) => ({ value: p.id, label: localize(p.name, language) }))}
           />
         )}
+        {form.packId && (
+          // Optional, beside the choice and not a step (decision 0012): a new
+          // tab, so the form keeps what has been typed (decision 0078).
+          <a
+            href={`/packs/${encodeURIComponent(form.packId)}/preview?setup=${form.setup === 'lean' ? 'lean' : 'full'}`}
+            target="_blank"
+            rel="noopener"
+            className="-mt-2 flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+          >
+            {t('signup.packPreview')}
+            <span className="sr-only"> {t('signup.packPreviewNewTab')}</span>
+          </a>
+        )}
         {offersLean && (
           <div className="flex flex-col gap-2">
             <ChoiceGroup

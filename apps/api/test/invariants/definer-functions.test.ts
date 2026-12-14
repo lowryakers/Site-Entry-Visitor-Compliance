@@ -49,7 +49,7 @@ const REVIEWED = [
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
-  // Staff emails (decision 0078): which site has a weekly line, a daily log or
+  // Staff emails (decision 0081): which site has a weekly line, a daily log or
   // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
   // a name or an address; also drops its own bookkeeping after 90 days.
   'app.staff_emails_due(p_now timestamp with time zone)',

@@ -28,7 +28,7 @@ const languageOf = (request: FastifyRequest): 'en' | 'es' =>
   /^\s*es\b/i.test(request.headers['accept-language'] ?? '') ? 'es' : 'en';
 
 /**
- * Every error names its request (decision 0078): the id the server's log
+ * Every error names its request (decision 0081): the id the server's log
  * carries as reqId, so a staff member's Help email leads to the failure.
  */
 const withId = (body: ErrorResponse, request: FastifyRequest): ErrorResponse => ({

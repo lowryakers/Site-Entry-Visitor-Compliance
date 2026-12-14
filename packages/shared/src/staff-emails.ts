@@ -1,4 +1,4 @@
-// Staff emails (decision 0078): the owners' weekly summary and the daily
+// Staff emails (decision 0081): the owners' weekly summary and the daily
 // on-site log, both chosen on Setup by an owner.
 import { z } from 'zod';
 import { Language } from './content.ts';

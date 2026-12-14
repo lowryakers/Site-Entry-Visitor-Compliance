@@ -60,7 +60,7 @@ export const VisitSummary = z.object({
   /**
    * The email telling the host this visitor arrived did not go through: the
    * provider refused it, and it is being retried or was given up on
-   * (decision 0078). False when nobody was alerted.
+   * (decision 0081). False when nobody was alerted.
    */
   hostAlertFailed: z.boolean(),
 });

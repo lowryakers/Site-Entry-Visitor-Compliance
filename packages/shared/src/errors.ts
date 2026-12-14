@@ -30,6 +30,8 @@ export const ErrorCode = z.enum([
   'storage_unavailable',
   // A retry for a document upload the site already has (decision 0058): 409.
   'upload_received',
+  // A pack update that is no longer the one shown: applied already, or newer (decision 0078).
+  'pack_update_changed',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -44,7 +46,7 @@ export const ErrorResponse = z.object({
      */
     canContinue: z.boolean().optional(),
     /**
-     * The request's id, as the server's log has it (decision 0078): the staff
+     * The request's id, as the server's log has it (decision 0081): the staff
      * app's Help email carries the last one, so support can find what failed.
      */
     id: z.string().max(40).optional(),

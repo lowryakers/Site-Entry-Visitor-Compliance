@@ -4,7 +4,14 @@
 // pointing at the words that were actually signed.
 import { z } from 'zod';
 import { AGREEMENT_REUSE, REUSE_MAX_MONTHS } from './reuse.ts';
-import { DOCUMENT_KINDS, DocumentKind, ExpiredDocuments, Language, Questions } from './content.ts';
+import {
+  DOCUMENT_KINDS,
+  DocumentKind,
+  ExpiredDocuments,
+  FieldLabels,
+  Language,
+  Questions,
+} from './content.ts';
 
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 const text = (max: number) => z.strictObject({ en: bounded(max), es: bounded(max).optional() });
@@ -70,7 +77,7 @@ export const Host = z.object({
   language: Language,
   /**
    * The newest alert to this host's address did not go through (decision
-   * 0078). Staff screens only: the visitor's list carries names alone.
+   * 0081). Staff screens only: the visitor's list carries names alone.
    */
   alertFailed: z.boolean(),
 });
@@ -89,11 +96,17 @@ export const SiteContent = z.object({
   settings: SiteSettings,
   /** The people visitors can ask for, in the order shown. */
   hosts: z.array(Host),
+  /** The site's own words for some visitor details fields (decision 0078). */
+  fieldLabels: FieldLabels,
 });
 export type SiteContent = z.infer<typeof SiteContent>;
 
 export const VisitorTypeCreate = z.strictObject({ name: NameText });
 export type VisitorTypeCreate = z.input<typeof VisitorTypeCreate>;
+
+/** A copy of a visitor type (decision 0078): the new type's id, with the content it is now in. */
+export const VisitorTypeDuplicated = z.object({ id: z.uuid(), content: SiteContent });
+export type VisitorTypeDuplicated = z.infer<typeof VisitorTypeDuplicated>;
 
 export const VisitorTypeUpdate = z.strictObject({
   name: NameText,
