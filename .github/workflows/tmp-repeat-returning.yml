@@ -16,13 +16,14 @@ jobs:
     # what the single job ran (the whole suite on three devices); each has its
     # own 30-minute limit. The single job reached its 25-minute limit at ~24
     # minutes for the full suite.
-    name: TEMPORARY repeat returning-check (${{ matrix.project }})
+    name: TEMPORARY repeat returning-check (${{ matrix.project }}, ${{ matrix.workers }} workers)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         project: [phone-iphone]
+        workers: [2, 4]
     # Playwright's own image has the browsers and their system packages
     # preinstalled, so the job never waits on an apt mirror (one took 18 min
     # and cancelled PR #35). The tag must match @playwright/test in
@@ -38,6 +39,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      E2E_DIAG_ALWAYS: '1'
       # localhost on purpose: the seed's database reset refuses any other host
       # (apps/api/src/db/reset.ts). The test step forwards it to the service.
       E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -78,7 +80,7 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/returning-check.spec.ts --repeat-each=20
+          pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/returning-check.spec.ts --repeat-each=20 --workers=${{ matrix.workers }}
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.
       - uses: actions/upload-artifact@v4
