@@ -2,6 +2,7 @@
 // privacy overview, as pages in the site's own layout, each with its PDF. The
 // words follow the PDFs Lowry wrote; the screenshots show sample data.
 import { COMPANY } from '@app/shared/legal';
+import { PRICES } from '@app/shared/plans';
 import { escapeHtml, layout } from './pages.ts';
 
 /** Rules for the guides only: figures, side notes and the PDF link. Colours
@@ -49,7 +50,7 @@ ${pdf('entrisa-quickstart.pdf')}
 <li><h3>Invite your team</h3>
 <p>In <strong>Setup → Your team</strong>, add each person’s name and work email, choose <strong>Owner</strong>, <strong>Admin</strong> or <strong>Staff</strong>, and <strong>Send invitation</strong>. The emailed link works for 7 days; nobody needs a password. Add the people visitors come to see under <strong>Hosts</strong> so they get an arrival email.</p></li>
 <li><h3>Start your free trial</h3>
-<p>Your QR code goes live when the 14-day trial starts. As the owner, open <strong>Billing</strong> and choose <strong>Start free trial</strong> on the monthly ($39) or yearly ($390) plan, per location.</p></li>
+<p>Your QR code goes live when the 14-day trial starts. As the owner, open <strong>Billing</strong> and choose <strong>Start free trial</strong> on the monthly ($${String(PRICES.monthly)}) or yearly ($${String(PRICES.yearly)}) plan, per location.</p></li>
 <li><h3>Print the entrance poster</h3>
 <p>Open <strong>QR code</strong> and choose <strong>Print poster</strong>. The poster says “Sign in here” in English and Spanish. Put it up where visitors arrive.</p></li>
 </ol>

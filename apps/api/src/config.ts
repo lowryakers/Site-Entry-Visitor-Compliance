@@ -53,8 +53,9 @@ export const ServerConfig = z
     BILLING_PROVIDER: z.enum(['none', 'stripe']).default('none'),
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
-    STRIPE_PRICE_MONTHLY: z.string().min(1).optional(),
-    STRIPE_PRICE_YEARLY: z.string().min(1).optional(),
+    // STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY are no longer read: checkout
+    // finds each price by its lookup key and checks it against PRICES
+    // (decision 0067). Set or not, they change nothing.
     // Retention coupons offered on Stripe's cancel page (decision 0038). Optional:
     // a missing one only means that offer is not made.
     STRIPE_COUPON_RETENTION_50: z.string().min(1).optional(),
@@ -136,15 +137,9 @@ export const ServerConfig = z
       });
   })
   .refine(
-    (c) =>
-      c.BILLING_PROVIDER !== 'stripe' ||
-      (c.STRIPE_SECRET_KEY &&
-        c.STRIPE_WEBHOOK_SECRET &&
-        c.STRIPE_PRICE_MONTHLY &&
-        c.STRIPE_PRICE_YEARLY),
+    (c) => c.BILLING_PROVIDER !== 'stripe' || (c.STRIPE_SECRET_KEY && c.STRIPE_WEBHOOK_SECRET),
     {
-      error:
-        'BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY',
+      error: 'BILLING_PROVIDER=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET',
       path: ['BILLING_PROVIDER'],
     },
   )

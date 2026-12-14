@@ -1,3 +1,4 @@
+import { PRICES } from '@app/shared/plans';
 import { expect, test } from './test.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 import { staffEs } from '../src/i18n/staff-es.ts';
@@ -78,7 +79,10 @@ test('the front page leads a site owner to a free trial, and shows the price and
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByText('$39', { exact: false }).first()).toBeVisible();
+  await expect(
+    page.getByText(`$${String(PRICES.monthly)}`, { exact: false }).first(),
+  ).toBeVisible();
+  await expect(page.getByText(`$${String(PRICES.yearly)}`, { exact: false }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Refund & Cancellation' })).toBeVisible();
   await page.getByRole('link', { name: 'Start free trial' }).first().click();
   await expect(page).toHaveURL(/\/signup$/);

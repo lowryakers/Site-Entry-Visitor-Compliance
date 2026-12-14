@@ -24,7 +24,7 @@ A small plant with a handful of visitors a week, and a real compliance need:
 an SQF or 21 CFR 111/117 audit, a food safety plan, an insurer (decision 0014).
 Competitors are priced and built for busy front desks. A site like that can't
 justify those prices and doesn't need a lobby kiosk. **If a site like that
-can't justify $39 a month, the product is wrong, not the customer.**
+can't justify $49 a month, the product is wrong, not the customer.**
 
 ## The promise
 
@@ -92,9 +92,9 @@ can't justify $39 a month, the product is wrong, not the customer.**
 
 ## Price
 
-One price per location: **$39/month or $390/year.** Everything is included
+One price per location: **$49/month or $490/year.** Everything is included
 except text messages and badges. 14-day trial with a card on file, no free tier
-(decisions 0010, 0011).
+(decisions 0010, 0011, 0067). A site that subscribed at an earlier price keeps it.
 
 ## Taglines
 
