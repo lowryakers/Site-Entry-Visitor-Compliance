@@ -1,4 +1,4 @@
-// Auditor links and the records seal (decision 0075).
+// Auditor links and the records seal (decision 0078).
 //
 // An owner or admin shares one date range of the site's records with an
 // auditor for at most 30 days. The link's token resolves to its site through

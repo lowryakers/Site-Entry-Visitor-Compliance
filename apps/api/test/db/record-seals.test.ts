@@ -1,4 +1,4 @@
-// The nightly records seal (decision 0075): one seal a whole day per site,
+// The nightly records seal (decision 0078): one seal a whole day per site,
 // chained, emailed to the owners; a changed past row breaks the chain from its
 // day on; and every evidence table is in the seal unless reviewed out.
 import { sql } from 'kysely';

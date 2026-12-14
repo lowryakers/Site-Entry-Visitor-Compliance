@@ -63,6 +63,9 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   review_asks: 'org_id',
   auditor_links: 'org_id',
   record_seals: 'org_id',
+  webhook_endpoints: 'org_id',
+  webhook_deliveries: 'org_id',
+  check_in_counts: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -204,6 +207,23 @@ async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+// Made already switched off, so a site can have any number (only one may be on).
+async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('webhook_endpoints')
+    .values({
+      id: randomUUID(),
+      org_id: orgId,
+      url: 'https://hooks.example.com/entrisa',
+      secret_ciphertext: 'v1.aXY.dGFn.c2VhbGVk',
+      created_by: await makeUser(tx, orgId),
+      disabled_at: new Date(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
   const user = await makeUser(tx, orgId);
   const row = await tx
@@ -248,6 +268,17 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         evidence_rows: 0,
         digest: 'a'.repeat(64),
         hash: 'b'.repeat(64),
+      })
+      .execute(),
+  webhook_endpoints: makeWebhookEndpoint,
+  webhook_deliveries: async (tx, orgId) =>
+    tx
+      .insertInto('webhook_deliveries')
+      .values({
+        org_id: orgId,
+        endpoint_id: await makeWebhookEndpoint(tx, orgId),
+        visit_id: await makeVisit(tx, orgId),
+        event: 'visit.signed_in',
       })
       .execute(),
   booking_settings: async (tx, orgId) => {
@@ -511,6 +542,17 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         org_id: orgId,
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
+      })
+      .execute(),
+  check_in_counts: async (tx, orgId) =>
+    tx
+      .insertInto('check_in_counts')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        day: '2026-12-01',
+        started: 3,
+        finished: 2,
       })
       .execute(),
   review_asks: (tx, orgId) =>

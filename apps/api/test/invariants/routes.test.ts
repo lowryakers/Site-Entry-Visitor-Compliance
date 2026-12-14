@@ -28,6 +28,8 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    // Our own check-in record (decision 0075): totals across every site, rate-limited.
+    'GET /record',
     // The comparison pages (decision 0052), rate-limited.
     'GET /envoy-alternative',
     'GET /swipedon-alternative',
@@ -46,7 +48,7 @@ const UNAUTHENTICATED_ROUTES = {
     // records, no database read, rate-limited, noindex.
     'GET /sample-audit-packet.pdf',
     'GET /es/sample-audit-packet.pdf',
-    // A link a site shares with its auditor (decision 0075): the token in the
+    // A link a site shares with its auditor (decision 0078): the token in the
     // path resolves through app.resolve_auditor_link; read-only, rate-limited.
     'GET /api/auditor/:token',
     'GET /api/auditor/:token/visits',

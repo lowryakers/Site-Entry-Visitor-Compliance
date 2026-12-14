@@ -45,7 +45,7 @@ const ExpiringData = z.object({
   ),
 });
 
-// The nightly records seal (decision 0075), to the site's owners.
+// The nightly records seal (decision 0078), to the site's owners.
 const SealData = z.object({
   organizationName: z.string(),
   day: z.iso.date(),

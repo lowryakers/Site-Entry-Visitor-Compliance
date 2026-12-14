@@ -22,7 +22,7 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'documents',
   'booking_files',
   'legal_acceptances',
-  // The nightly records seal (decision 0075).
+  // The nightly records seal (decision 0078).
   'record_seals',
   'signature_reuses',
   'signatures',

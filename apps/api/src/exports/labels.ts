@@ -91,7 +91,7 @@ const en = {
   'cover.refusedNote':
     'A count of check-ins stopped at the door. The answers given are never kept.',
   'cover.rollCalls': 'Roll calls held: {n}',
-  // The records seal (decision 0075) and the auditor's link.
+  // The records seal (decision 0078) and the auditor's link.
   'seal.title': 'Records seal',
   'seal.newest': 'Newest seal, for {day}:',
   'seal.note':

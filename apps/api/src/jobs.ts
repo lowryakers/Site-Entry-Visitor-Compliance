@@ -1,5 +1,5 @@
-// Background work inside the API process: sending queued email, closing
-// visits nobody signed out of, and reminding sites of expiring documents. All
+// Background work inside the API process: sending queued email and webhooks,
+// closing visits nobody signed out of, and reminding sites of expiring documents. All
 // are safe to run on several instances at once (claims are row-locked; closing
 // a closed visit is a no-op; reminders take a lock and are sent once).
 import { sql } from 'kysely';
@@ -10,6 +10,8 @@ import type { EmailTransport } from './email/transport.ts';
 import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
 import { nightlySweep, processDeletions, verifyPendingUploads } from './storage/jobs.ts';
 import type { Storage } from './storage/index.ts';
+import { dispatchDueWebhooks } from './webhooks/deliveries.ts';
+import type { WebhookSettings } from './webhooks/sender.ts';
 
 /** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
 export const DOCUMENT_REMINDER_DAYS = 14;
@@ -33,6 +35,8 @@ export function startJobs(
     storage?: Storage;
     /** The orphan sweep only counts (STORAGE_SWEEP_DRY_RUN). */
     sweepDryRun?: boolean;
+    /** The sign-in webhook (decision 0077); its job does nothing without it. */
+    webhooks?: WebhookSettings | null;
   },
 ): Jobs {
   const outbox = sqlOutbox(db);
@@ -157,7 +161,7 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
-  // The records seal (decision 0075): hourly, sealing each site's whole days
+  // The records seal (decision 0078): hourly, sealing each site's whole days
   // not yet sealed, so "nightly" holds through restarts. Emails the owners.
   const sealRecords = async () => {
     try {
@@ -201,7 +205,23 @@ export function startJobs(
       ? nightlySweep(db, storage, log, { dryRun: options.sweepDryRun === true })
       : Promise.resolve(),
   );
+  // The sign-in webhook (decision 0077): every 10 seconds, one run at a time
+  // per instance; several instances share the work through row locks.
+  let sendingWebhooks = false;
+  const webhookSettings = options.webhooks;
+  const sendWebhooks = async () => {
+    if (sendingWebhooks || !webhookSettings) return;
+    sendingWebhooks = true;
+    try {
+      await dispatchDueWebhooks(db, webhookSettings, log);
+    } catch (err) {
+      log.error({ err }, 'webhook dispatch failed');
+    } finally {
+      sendingWebhooks = false;
+    }
+  };
   const timers = [
+    setInterval(() => void sendWebhooks(), 10_000),
     setInterval(() => void verifyUploads(), 60_000),
     setInterval(() => void deleteObjects(), 5 * 60_000),
     setInterval(() => void sweep(), 10 * 60_000),

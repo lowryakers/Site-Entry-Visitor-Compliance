@@ -1,4 +1,4 @@
-// Translation for the auditor's page (decision 0075): its own catalog, plus
+// Translation for the auditor's page (decision 0078): its own catalog, plus
 // every visitor-flow key. Imported only by the lazily loaded auditor chunk.
 import { useMemo } from 'react';
 import { useI18n } from './i18n.tsx';

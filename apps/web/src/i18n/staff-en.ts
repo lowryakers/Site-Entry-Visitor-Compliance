@@ -65,7 +65,17 @@ export const staffEn = {
   'onSite.confirmSignOut': 'Sign out {name}?',
   'onSite.updated': 'Updated {time}',
   'log.title': 'Visit log',
-  'log.search': 'Search name, email or company',
+  'log.search': 'Search name, company, host or email',
+  'log.views': 'Show',
+  'log.view.all': 'All visits',
+  'log.view.documents': 'Expired or missing certificates',
+  'log.view.refused': 'Refused sign-ins',
+  'log.view.onSite': 'Still on site',
+  'log.view.week': 'This week',
+  'log.refused.status': 'Not let in',
+  'log.refused.note': 'A refused sign-in is not a visit. The reason is never shown.',
+  'log.refused.none': 'No refused sign-ins.',
+  'log.refused.empty': 'No refused sign-ins match. Try another search or date.',
   'log.from': 'From date',
   'log.empty': 'No visits match. Try another search or date.',
   'log.none': 'No visits yet. They appear here after the first sign-in.',
@@ -79,7 +89,7 @@ export const staffEn = {
   'export.csv': 'Download spreadsheet (CSV)',
   'export.rollCalls': 'Download roll calls (CSV)',
   'export.invalid': 'Choose a start date before the end date, at most a year apart.',
-  // Auditor links (decision 0075).
+  // Auditor links (decision 0078).
   'share.title': 'Share with an auditor',
   'share.intro':
     'A link to these dates’ records that the auditor can read, search and check, and cannot change. Each opening is recorded.',
@@ -640,6 +650,57 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
+  // Setup, Integrations: the signed webhook for sign-ins (decision 0077).
+  'setup.nav.integrations': 'Integrations',
+  'integrations.title': 'Integrations',
+  'integrations.hint':
+    'Send each sign-in and sign-out to another system you use, as it happens, as a signed webhook.',
+  'integrations.address': 'Webhook address',
+  'integrations.addressHint':
+    'Starts with https://. We send visit.signed_in and visit.signed_out to it.',
+  'integrations.save': 'Save and make a secret',
+  'integrations.saveNew': 'Save and make a new secret',
+  'integrations.newSecretNote':
+    'Saving again makes a new secret. The old one stops working, and anything still waiting is not sent.',
+  'integrations.since': 'Sending since {date}',
+  'integrations.remove': 'Stop sending',
+  'integrations.removed': 'Stopped. Nothing more is sent.',
+  'integrations.secretTitle': 'Your signing secret',
+  'integrations.secretOnce':
+    'Copy it now and keep it with the system that receives the webhook. We will not show it again.',
+  'integrations.copy': 'Copy secret',
+  'integrations.copied': 'Copied',
+  'integrations.done': 'I have copied it',
+  'integrations.refused.not_an_address': 'That is not a web address. Check it and try again.',
+  'integrations.refused.not_https': 'The address must start with https://.',
+  'integrations.refused.has_credentials': 'Take the user name and password out of the address.',
+  'integrations.refused.private_address':
+    'That address is on a private network. Use one on the public internet.',
+  'integrations.refused.unknown_host': 'We could not find that address. Check it and try again.',
+  'integrations.verifyTitle': 'How to check each delivery is from us',
+  'integrations.verify1':
+    'Each delivery is a POST with a JSON body and an Entrisa-Signature header: t=<time>,v1=<signature>.',
+  'integrations.verify2':
+    'Work out HMAC-SHA256 of the time, a period, and the raw body, using the whole secret as the key. Compare it with v1 using a constant-time check.',
+  'integrations.verify3':
+    'Refuse it if the time is more than 5 minutes from your clock. Entrisa-Delivery stays the same on retries, so you can skip one you already have.',
+  'integrations.fields':
+    'The body has: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, and sign_out_method on sign-outs. Never screening answers or signatures.',
+  'integrations.deliveries': 'Last 20 deliveries',
+  'integrations.none': 'Nothing sent yet.',
+  'integrations.refresh': 'Refresh',
+  'integrations.event.visit.signed_in': 'Sign-in',
+  'integrations.event.visit.signed_out': 'Sign-out',
+  'integrations.status.pending': 'Waiting to send',
+  'integrations.status.retrying': 'Trying again',
+  'integrations.status.delivered': 'Delivered',
+  'integrations.status.failed': 'Failed',
+  'integrations.status.not_sent': 'Not sent',
+  'integrations.code': 'Answer {code}',
+  'integrations.problem.timeout': 'No answer in time',
+  'integrations.problem.connection': 'Could not connect',
+  'integrations.problem.address_refused': 'Address refused',
+  'integrations.tries': '{n} tries',
   // Setup help (decision 0074).
   'list.open': 'Add a list',
   'list.hint':

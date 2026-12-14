@@ -1,4 +1,4 @@
-// Text for the auditor's page (decision 0075): a link a site shares with its
+// Text for the auditor's page (decision 0078): a link a site shares with its
 // auditor. Loaded only with that page, so a visitor's check-in never downloads
 // it. Use {name} for values.
 export const auditorEn = {

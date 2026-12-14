@@ -1,10 +1,10 @@
-# 0075 Auditor links and the nightly records seal
+# 0078 Auditor links and the nightly records seal
 
 **Status: Accepted (owner, December 14, 2026).**
 
 Extends decision 0005 (finding the customer from a token), 0015 and 0070 (the
 audit packet) and CLAUDE.md rule 2 (evidence is append-only). Migration
-`0035_auditor_links_and_seals.sql`.
+`0037_auditor_links_and_seals.sql`.
 
 **Problem:** an auditor asks for the records, and today the site downloads a
 packet and emails it. The auditor cannot search it, cannot check it themselves,

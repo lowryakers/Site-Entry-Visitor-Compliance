@@ -1,4 +1,4 @@
-// The auditor's page (decision 0075): one site's records for one range, shared
+// The auditor's page (decision 0078): one site's records for one range, shared
 // by its owner or an admin for a limited time. Read, search, check, download;
 // nothing here changes a record. A separate download, like the booking pages.
 import type { AuditorCheck, AuditorView, AuditorVisits } from '@app/shared';

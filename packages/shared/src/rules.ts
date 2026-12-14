@@ -78,7 +78,7 @@ export const HELPER_DAYS = 7;
 /** How long a form sent for setup help is kept. */
 export const SETUP_FORM_DAYS = 30;
 
-// ── Auditor links (decision 0075) ───────────────────────────────────────────
+// ── Auditor links (decision 0078) ───────────────────────────────────────────
 
 /** A link to share with an auditor works this many days unless changed. */
 export const AUDITOR_LINK_DAYS = 7;

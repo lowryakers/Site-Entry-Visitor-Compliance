@@ -211,7 +211,7 @@ export async function visitsPdf(
   p.text(t('cover.refused', { n: records.refusals }));
   p.text(t('cover.refusedNote'), { size: 9, color: MUTED });
   p.text(t('cover.rollCalls', { n: records.rollCalls.length }));
-  // The newest seal (decision 0075): it covers every day up to its own.
+  // The newest seal (decision 0078): it covers every day up to its own.
   doc.moveDown();
   p.text(t('seal.title'), { font: 'bold', size: 12 });
   doc.moveDown(0.25);

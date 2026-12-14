@@ -58,7 +58,7 @@ const DetailsPage = lazy(() =>
   import('./booking/BookingApp.tsx').then((m) => ({ default: m.DetailsPage })),
 );
 
-// The auditor's page (decision 0075): its own download too.
+// The auditor's page (decision 0078): its own download too.
 const AuditorPage = lazy(() =>
   import('./auditor/AuditorPage.tsx').then((m) => ({ default: m.AuditorPage })),
 );

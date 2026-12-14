@@ -1,4 +1,4 @@
-// Auditor links (decision 0075): an owner shares the dates already chosen in
+// Auditor links (decision 0078): an owner shares the dates already chosen in
 // the visit log in one tap; the auditor opens the link with no account, reads,
 // searches, checks and downloads, and an ended link says so. Every screen is
 // checked in English and Spanish (WCAG 2.2 AA, no sideways scroll, targets).
