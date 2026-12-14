@@ -11,7 +11,8 @@ const dist = new URL('../dist/', import.meta.url).pathname;
 
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
 const initial = [
-  ...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="\/(assets\/[^"]+\.js)"/g),
+  // Every script of this site the page loads, built by Vite or not.
+  ...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="\/([^"]+\.js)"/g),
 ].map((m) => m[1] ?? '');
 if (initial.length === 0) throw new Error('No JavaScript found in dist/index.html. Build first.');
 

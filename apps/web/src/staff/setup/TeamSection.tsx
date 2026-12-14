@@ -159,9 +159,13 @@ export function TeamSection({
           <label htmlFor="invite-role" className="text-sm font-medium">
             {t('team.newRole')}
           </label>
+          {/* The role's name in the list, what it can do under it: Safari draws a
+              select as wide as its longest option, and "role · what it can do"
+              in Spanish was wider than a phone. */}
           <select
             id="invite-role"
             value={role}
+            aria-describedby="invite-role-hint"
             onChange={(e) => {
               setRole(e.target.value as Role);
             }}
@@ -169,10 +173,13 @@ export function TeamSection({
           >
             {roles.map((r) => (
               <option key={r} value={r}>
-                {t(`team.role.${r}`)} · {t(`team.roleHint.${r}`)}
+                {t(`team.role.${r}`)}
               </option>
             ))}
           </select>
+          <p id="invite-role-hint" className="text-sm text-ink-muted">
+            {t(`team.roleHint.${role}`)}
+          </p>
         </div>
         <Button type="submit" variant="secondary" disabled={busy || !name.trim() || !email.trim()}>
           {t('team.invite')}

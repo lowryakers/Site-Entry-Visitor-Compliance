@@ -254,6 +254,8 @@ export interface Organizations {
 
 export interface OrgBranding {
   brand_color: string | null;
+  fallback: Json | null;
+  fallback_phone: string | null;
   org_id: string;
   show_entrisa_link: Generated<boolean>;
   updated_at: Generated<Timestamp>;
@@ -377,6 +379,7 @@ export interface RollCalls {
   finished_at: Timestamp | null;
   finished_by: string | null;
   id: Generated<string>;
+  merged_into: string | null;
   org_id: string;
   started_at: Generated<Timestamp>;
   started_by: string;
