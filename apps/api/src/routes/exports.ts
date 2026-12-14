@@ -2,11 +2,12 @@
 // packet. Bulk copies of visitors' personal details leave the system here, so
 // only owners and admins may make them, and every export is written to the
 // audit log with who made it and for which dates.
-import { ExportQuery, type Language } from '@app/shared';
+import { ExportHistory, ExportQuery, type Language } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { visitsCsv } from '../exports/csv.ts';
+import { exportHistory } from '../exports/history.ts';
 import { visitsPdf } from '../exports/pdf.ts';
 import { loadExport, TooManyVisits, type ExportRecords } from '../exports/records.ts';
 import { previousRecordsForPacket } from '../domain/previous-records.ts';
@@ -57,6 +58,18 @@ export const exportRoutes =
 
     const filename = (query: { from: string; to: string }, format: Format) =>
       `attachment; filename="visits-${query.from}-to-${query.to}.${format}"`;
+
+    // "Download everything now" (decision 0069): the ranges that cover the
+    // site's whole history, each then downloaded through the two routes below.
+    // The same people who may export, since it lists what they may download.
+    app.get(
+      '/api/staff/exports/history',
+      {
+        config: { access: 'user', roles: ['owner', 'admin'] },
+        schema: { response: { 200: ExportHistory } },
+      },
+      async (request) => withTenant(db, userOf(request).orgId, (tx) => exportHistory(tx)),
+    );
 
     app.get(
       '/api/staff/exports/visits.csv',
