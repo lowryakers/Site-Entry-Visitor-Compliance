@@ -107,7 +107,10 @@ test('two wardens with no signal end up on one roll call, the earlier one', asyn
   await page.getByLabel(m['team.email']).fill(email);
   await page.getByRole('button', { name: m['team.invite'] }).click();
   await expect(page.getByText(m['team.sent'].replace('{email}', email))).toBeVisible();
-  const theirs: BrowserContext = await browser.newContext({ ...info.project.use });
+  const theirs: BrowserContext = await browser.newContext({
+    baseURL: info.project.use.baseURL ?? '',
+    viewport: info.project.use.viewport ?? null,
+  });
   const other = await theirs.newPage();
   await useLanguage(other, 'en');
   await other.goto(await latestLinkTo(email));
