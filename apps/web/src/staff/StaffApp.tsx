@@ -102,7 +102,11 @@ export default function StaffApp() {
 
   return (
     <div className="staff-shell flex min-h-dvh flex-col">
-      <header className="border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
+      {/* Clipped sideways at the screen's edge: WebKit (iPhone) let the tab row's
+          own sideways overflow widen the page in Spanish, which the row's own
+          scrolling is there to prevent. The header spans the screen, so nothing
+          on it is cut off. */}
+      <header className="overflow-x-clip border-b border-line pt-[env(safe-area-inset-top)] print:hidden">
         <div className={`${COLUMN} flex flex-col gap-1 py-2`}>
           <div className="flex items-center justify-between gap-x-3">
             <div className="flex min-w-0 items-center gap-3">
