@@ -17,6 +17,8 @@ import { randomSecret, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, twilioSmsProvider } from './leads/sms/provider.ts';
 import { buildServer } from './server.ts';
 import { createStorage } from './storage/index.ts';
+import { systemResolver } from './webhooks/address.ts';
+import { parseWebhookKey } from './webhooks/signing.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
@@ -79,6 +81,10 @@ const leadsSms =
         messagingServiceSid: config.TWILIO_MESSAGING_SERVICE_SID,
       })
     : null;
+// The sign-in webhook (decision 0077): on only with its key.
+const webhooks = config.WEBHOOK_SECRET_KEY
+  ? { key: parseWebhookKey(config.WEBHOOK_SECRET_KEY), resolve: systemResolver }
+  : null;
 // The retention coupons (decision 0038). The cancel route reads this object on
 // each request, so the start-up check below fills it in place.
 const retentionCoupons: RetentionCoupons = { ...NO_COUPONS };
@@ -93,6 +99,7 @@ const app = await buildServer({
   schedulingEnabled: config.SCHEDULING_ENABLED,
   demoEnabled: config.DEMO_ENABLED,
   reviewAsk: reviewAskSettings(config),
+  webhooks,
   storage,
   billing,
   // Filled in once Stripe confirms each coupon (below); none offered until then.
@@ -176,6 +183,7 @@ const jobs: Jobs = startJobs(db, transport, app.log, {
   publicUrl: config.PUBLIC_URL,
   storage,
   sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
+  webhooks,
   leads: {
     settings: leads,
     sender: leadSender({

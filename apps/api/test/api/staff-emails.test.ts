@@ -1,4 +1,4 @@
-// Staff emails (decision 0075): a host alert that does not go through shows a
+// Staff emails (decision 0078): a host alert that does not go through shows a
 // red note on Hosts and On site and is emailed to the owners; the owners' weekly
 // line; the opt-in daily on-site log; the owner-only settings, audited. No
 // email carries a visitor's answer, phone or email.

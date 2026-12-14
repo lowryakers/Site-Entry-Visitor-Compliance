@@ -1,4 +1,4 @@
-// Emails (decision 0075), the owner's alone: the weekly line to the owners,
+// Emails (decision 0078), the owner's alone: the weekly line to the owners,
 // and the daily on-site log to an address the owner types. That address may
 // be outside the team, so it is always shown in full while the log is on.
 import type { StaffEmailSettings } from '@app/shared';

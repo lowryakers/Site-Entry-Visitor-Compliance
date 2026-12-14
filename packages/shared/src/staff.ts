@@ -60,7 +60,7 @@ export const VisitSummary = z.object({
   /**
    * The email telling the host this visitor arrived did not go through: the
    * provider refused it, and it is being retried or was given up on
-   * (decision 0075). False when nobody was alerted.
+   * (decision 0078). False when nobody was alerted.
    */
   hostAlertFailed: z.boolean(),
 });
@@ -72,11 +72,37 @@ export const VisitLogQuery = z.strictObject({
   from: instant.optional(),
   /** Visits signed in before this instant. */
   to: instant.optional(),
-  /** Matches name, email or company. */
+  /**
+   * Matches first name, last name, company, host or email, anywhere in the
+   * text, ignoring case and accents: "lop" finds "López" (decision 0076).
+   */
   q: z.string().trim().max(100).optional(),
+  /**
+   * A fixed view (decision 0076): visits with an expired or missing document,
+   * or visits still open. "This week" is a `from`; refusals are their own list.
+   */
+  show: z.enum(['documents', 'on_site']).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
 });
 export type VisitLogQuery = z.input<typeof VisitLogQuery>;
+
+/** Refused sign-ins, searched like the log: by name or email (decision 0076). */
+export const RefusalQuery = VisitLogQuery.omit({ show: true });
+export type RefusalQuery = z.input<typeof RefusalQuery>;
+
+/**
+ * A sign-in that was stopped at the gate. Never a visit, and never why: no
+ * question, answer or document is in it, so a screening refusal cannot be
+ * told apart from any other (decisions 0021 and 0076).
+ */
+export const RefusedSignIn = z.strictObject({
+  id: z.string(),
+  visitorName: z.string(),
+  visitorTypeName: LocalizedText,
+  refusedAt: instant,
+});
+export type RefusedSignIn = z.infer<typeof RefusedSignIn>;
+export const RefusedSignIns = z.array(RefusedSignIn);
 
 export const VisitDetail = VisitSummary.extend({
   email: z.string().nullable(),

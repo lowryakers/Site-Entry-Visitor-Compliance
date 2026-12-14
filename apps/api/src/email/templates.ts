@@ -82,7 +82,7 @@ const PLAN_NAME = {
 
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
 
-// ── Staff emails (decision 0075) ────────────────────────────────────────────
+// ── Staff emails (decision 0078) ────────────────────────────────────────────
 // Names, counts and times only. Never a screening answer, a phone number or a
 // visitor's email: the daily log can go to an address outside the account.
 const AlertFailedData = z.strictObject({
@@ -404,7 +404,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owners (decision 0075): host alerts the outbox gave up on.
+  // To the owners (decision 0078): host alerts the outbox gave up on.
   host_alert_failed: {
     data: AlertFailedData,
     render: (d: z.infer<typeof AlertFailedData>, language: Language): RenderedEmail => {
@@ -421,7 +421,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owners (decision 0075): last week in one line.
+  // To the owners (decision 0078): last week in one line.
   weekly_summary: {
     data: WeeklyData,
     render: (d: z.infer<typeof WeeklyData>, language: Language): RenderedEmail => {
@@ -437,7 +437,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the address an owner chose (decision 0075), which may be outside the
+  // To the address an owner chose (decision 0078), which may be outside the
   // site's team: yesterday's sign-ins, nothing a visitor answered.
   daily_log: {
     data: DailyLogData,

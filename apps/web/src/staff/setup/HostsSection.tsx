@@ -73,7 +73,7 @@ export function HostsSection({
                 <span className="block text-sm break-all text-ink-muted">
                   {h.email} · {t(`visit.language.${h.language}`)}
                 </span>
-                {/* The newest alert to this address did not go through (decision 0075). */}
+                {/* The newest alert to this address did not go through (decision 0078). */}
                 {h.alertFailed && (
                   <span className="block text-sm font-semibold text-danger">
                     {t('hosts.alertFailed')}

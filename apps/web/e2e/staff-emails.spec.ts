@@ -1,4 +1,4 @@
-// Staff emails and Help (decision 0075), in English and Spanish, on every
+// Staff emails and Help (decision 0078), in English and Spanish, on every
 // device the suite runs on: the owner's Emails section on Setup, the red note
 // on Hosts and On site when a host alert did not go through, and Help in the
 // staff header. Each screen is checked for WCAG 2.2 AA, sideways scrolling and

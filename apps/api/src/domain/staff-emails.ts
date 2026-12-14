@@ -1,4 +1,4 @@
-// Staff emails (decision 0075): the owners' weekly line, the daily on-site log
+// Staff emails (decision 0078): the owners' weekly line, the daily on-site log
 // to an address an owner chose, and the owners told when a host alert is given
 // up on. One cross-tenant question (app.staff_emails_due) says what is due;
 // each email is then written inside its own site's tenant transaction, with

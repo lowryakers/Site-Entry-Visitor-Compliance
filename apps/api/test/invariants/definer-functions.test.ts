@@ -15,9 +15,14 @@ const REVIEWED = [
   // The file bucket (decision 0058): the verifier's lease, the monitor's two
   // counts, the backfill's page of ids and sizes, and its one permitted move.
   'app.claim_pending_uploads(p_limit integer)',
+  // The sign-in webhook's sender (decision 0077): ids of due deliveries, at every site.
+  'app.claim_webhook_deliveries(p_limit integer, p_max_attempts integer)',
   'app.move_to_storage(p_table text, p_id uuid, p_key text, p_sha256 text)',
   'app.storage_backfill_candidates(p_table text, p_after_at timestamp with time zone, p_after_id uuid, p_limit integer)',
   'app.storage_upload_counts()',
+  // Our own check-in record (decision 0075): sums across every site but the
+  // demo for 30 days, and how many sites are behind them. No row, no site.
+  'app.check_in_record(p_through date)',
   'app.close_stale_visits()',
   'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',
@@ -44,7 +49,7 @@ const REVIEWED = [
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
-  // Staff emails (decision 0075): which site has a weekly line, a daily log or
+  // Staff emails (decision 0078): which site has a weekly line, a daily log or
   // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
   // a name or an address; also drops its own bookkeeping after 90 days.
   'app.staff_emails_due(p_now timestamp with time zone)',

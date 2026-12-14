@@ -36,6 +36,8 @@ import type {
   SiteSettings,
   VisitDetail,
   VisitLogQuery,
+  RefusalQuery,
+  RefusedSignIn,
   VisitPass,
   VisitorTypeCreate,
   VisitorTypeUpdate,
@@ -49,6 +51,9 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  WebhookSave,
+  WebhookSaved,
+  WebhookState,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -99,7 +104,7 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
 }
 
 let lastError: string | null = null;
-/** The id of the last error the API answered with: Help sends it (decision 0075). */
+/** The id of the last error the API answered with: Help sends it (decision 0078). */
 export const lastErrorId = () => lastError;
 
 /** A response read as the API's JSON, or its error as an ApiError. */
@@ -128,11 +133,12 @@ async function answer<T>(response: Promise<Response>): Promise<T> {
 
 const entry = (token: string) => `/api/entry/${encodeURIComponent(token)}`;
 
-const query = (q: VisitLogQuery) => {
+const query = (q: VisitLogQuery | RefusalQuery) => {
   const params = new URLSearchParams();
   if (q.q) params.set('q', q.q);
   if (q.from) params.set('from', q.from);
   if (q.to) params.set('to', q.to);
+  if ('show' in q && q.show) params.set('show', q.show);
   if (typeof q.limit === 'number') params.set('limit', String(q.limit));
   const text = params.toString();
   return text ? `?${text}` : '';
@@ -189,6 +195,8 @@ export const api = {
 
   onSite: () => call<VisitSummary[]>('GET', '/api/staff/on-site'),
   visits: (q: VisitLogQuery) => call<VisitSummary[]>('GET', `/api/staff/visits${query(q)}`),
+  /** Sign-ins stopped at the gate: who and when, never why (decision 0076). */
+  refusals: (q: RefusalQuery) => call<RefusedSignIn[]>('GET', `/api/staff/refusals${query(q)}`),
   visit: (id: string) => call<VisitDetail>('GET', `/api/staff/visits/${encodeURIComponent(id)}`),
   /** A file the visitor sent after signing in, attached by an owner or admin (decision 0045). */
   addLateDocument: (visitId: string, kind: string, expiresOn: string, file: Blob) =>
@@ -268,6 +276,10 @@ export const api = {
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
+  // The sign-in webhook (decision 0077).
+  webhook: () => call<WebhookState>('GET', '/api/staff/webhook'),
+  saveWebhook: (input: WebhookSave) => call<WebhookSaved>('POST', '/api/staff/webhook', input),
+  removeWebhook: () => call<WebhookState>('DELETE', '/api/staff/webhook'),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,

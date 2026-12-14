@@ -1,4 +1,4 @@
-// Staff emails (decision 0075): the weekly summary and the daily on-site log.
+// Staff emails (decision 0078): the weekly summary and the daily on-site log.
 // The account owner only: the daily log sends visitor names to any address the
 // owner types, so admins, staff and the Entrisa helper get 403.
 import { StaffEmailSettings, StaffEmailSettingsUpdate } from '@app/shared';

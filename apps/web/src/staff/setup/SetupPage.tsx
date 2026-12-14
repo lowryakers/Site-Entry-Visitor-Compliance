@@ -11,6 +11,7 @@ import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { EmailsSection } from './EmailsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
+import { IntegrationsSection } from './IntegrationsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
@@ -37,10 +38,13 @@ export function SetupPage({
   organizationName,
   myRole,
   scheduling = false,
+  webhooks = false,
 }: {
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
+  /** The server can send sign-ins to a webhook (decision 0077). */
+  webhooks?: boolean;
 }) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
@@ -50,7 +54,7 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [schedulingIn, setSchedulingIn] = useState(false);
-  // Emails are the owner's alone (decision 0075): nobody else loads them.
+  // Emails are the owner's alone (decision 0078): nobody else loads them.
   const isOwner = myRole === 'owner';
   const [emailsIn, setEmailsIn] = useState(false);
   const emailsLoaded = useCallback(() => {
@@ -65,7 +69,16 @@ export function SetupPage({
   const schedulingLoaded = useCallback(() => {
     setSchedulingIn(true);
   }, []);
-  const allIn = lookIn && teamIn && (!scheduling || schedulingIn) && (!isOwner || emailsIn);
+  const [webhooksIn, setWebhooksIn] = useState(false);
+  const webhooksLoaded = useCallback(() => {
+    setWebhooksIn(true);
+  }, []);
+  const allIn =
+    lookIn &&
+    teamIn &&
+    (!scheduling || schedulingIn) &&
+    (!webhooks || webhooksIn) &&
+    (!isOwner || emailsIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +113,8 @@ export function SetupPage({
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
     { id: 'previous', label: t('setup.nav.previous') },
+    // Only where the server has the webhook's key (decision 0077).
+    ...(webhooks ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
 
@@ -239,6 +254,12 @@ export function SetupPage({
             <PreviousRecordsSection />
           </div>
 
+          {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
+          {webhooks && (
+            <div id="integrations" className={CARD}>
+              <IntegrationsSection onLoaded={webhooksLoaded} />
+            </div>
+          )}
           {/* Optional text for the plant's own SOPs (decision 0031); nothing depends on it. */}
           <Card id="procedure" labelledBy="procedure-title">
             <h2 id="procedure-title" className="text-xl">
