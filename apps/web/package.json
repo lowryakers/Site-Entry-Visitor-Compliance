@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "check:bundle": "node scripts/check-bundle-size.ts",
+    "check:bundle": "node scripts/check-bundle-size.ts && node scripts/check-initial-chunks.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
