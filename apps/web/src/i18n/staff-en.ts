@@ -489,6 +489,22 @@ export const staffEn = {
   'branding.link.label': 'Show ‘Visitor sign-in by Entrisa’ at the bottom of your visitor screens',
   'branding.link.hint':
     'A small link to Entrisa under the last button. Never shown on a kiosk tablet.',
+  // When the visitor page cannot load or send (decision 0069).
+  'branding.fallback.title': 'If the sign-in page can’t load',
+  'branding.fallback.hint':
+    'Visitors see this when the sign-in page can’t load or send within 8 seconds. Leave it empty to use: “Please write your name on the paper sheet at the front desk. We will add you.”',
+  'branding.fallback.sentence': 'What to tell visitors',
+  'branding.fallback.count': '{n}/200',
+  'branding.fallback.englishFirst': 'Write the sentence in English first.',
+  'branding.fallback.plain': 'The sentence is plain text: no links or HTML.',
+  'branding.fallback.oneLine': 'Keep the sentence on one line.',
+  'branding.fallback.phone': 'Phone number visitors can call',
+  'branding.fallback.phoneHint': 'Shown as a Call button. Leave it empty for no button.',
+  'branding.fallback.phoneInvalid': 'Enter a phone number, like 555-555-0100.',
+  'branding.fallback.save': 'Save sentence and phone',
+  'branding.fallback.print': 'Print paper sheet',
+  'branding.fallback.printHint':
+    'A one-page sign-in sheet with your site’s name, for the front desk.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Schedule',
   'schedule.title': 'Schedule',

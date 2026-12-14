@@ -2,8 +2,11 @@
 // preview. The checks are the shared module's, the same the API applies.
 import type { Branding, LocalizedText } from '@app/shared';
 import {
+  FALLBACK_MAX,
   formatRatio,
   normalizeBrandColor,
+  normalizeFallback,
+  normalizeFallbackPhone,
   normalizeWelcome,
   pickTextColor,
   suggestBrandColor,
@@ -13,7 +16,7 @@ import {
 import { useId, useState } from 'react';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, Notice } from '../../ui/ui.tsx';
+import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
 import { LocalizedFields, SmallButton } from './fields.tsx';
 import { failureReason } from './SetupPage.tsx';
@@ -317,6 +320,110 @@ function WelcomeSettings({
   );
 }
 
+const FALLBACK_ERRORS = {
+  plain: 'branding.fallback.plain',
+  oneLine: 'branding.fallback.oneLine',
+  englishFirst: 'branding.fallback.englishFirst',
+  tooLong: 'branding.fallback.plain',
+} as const;
+
+/**
+ * What a visitor is told when the check-in page cannot load or send within 8
+ * seconds (decision 0069): the site's sentence in both languages, a number to
+ * call, and the paper sheet that sentence points to.
+ */
+function FallbackSettings({
+  branding,
+  save,
+  busy,
+}: {
+  branding: Branding;
+  save: Save;
+  busy: boolean;
+}) {
+  const { t } = useStaffI18n();
+  const id = useId();
+  const [value, setSentence] = useState<LocalizedText>(branding.fallback ?? { en: '' });
+  const [phone, setPhoneValue] = useState(branding.fallbackPhone ?? '');
+  const [savedNow, setSavedNow] = useState(false);
+  const setValue = (next: LocalizedText) => {
+    setSentence(next);
+    setSavedNow(false);
+  };
+  const setPhone = (next: string) => {
+    setPhoneValue(next);
+    setSavedNow(false);
+  };
+  const checked = normalizeFallback(value);
+  const checkedPhone = normalizeFallbackPhone(phone);
+  const saved = branding.fallback;
+  const changed =
+    (checked.ok &&
+      (checked.value?.en !== saved?.en || (checked.value?.es ?? null) !== (saved?.es ?? null))) ||
+    (checkedPhone.ok && checkedPhone.value !== branding.fallbackPhone);
+  const valid = checked.ok && checkedPhone.ok;
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
+      <h3 id={`${id}-title`} className="text-base font-semibold">
+        {t('branding.fallback.title')}
+      </h3>
+      <p className="text-sm text-ink-muted">{t('branding.fallback.hint')}</p>
+      <LocalizedFields
+        legend={t('branding.fallback.sentence')}
+        value={value}
+        onChange={setValue}
+        maxLength={FALLBACK_MAX}
+        count={(n) => t('branding.fallback.count', { n })}
+      />
+      {!checked.ok && (
+        <p role="status" className="text-sm font-medium text-danger">
+          {t(FALLBACK_ERRORS[checked.error])}
+        </p>
+      )}
+      <TextField
+        label={t('branding.fallback.phone')}
+        hint={t('branding.fallback.phoneHint')}
+        value={phone}
+        onChange={setPhone}
+        type="tel"
+        inputMode="tel"
+        autoComplete="off"
+        maxLength={40}
+        error={checkedPhone.ok ? undefined : t('branding.fallback.phoneInvalid')}
+      />
+      <SaveRow changed={!valid || changed} saved={savedNow}>
+        <Button
+          disabled={busy || !valid || !changed}
+          onClick={() =>
+            void save(() =>
+              api.saveBranding({
+                fallback: checked.ok ? checked.value : null,
+                fallbackPhone: checkedPhone.ok ? checkedPhone.value : null,
+              }),
+            ).then(setSavedNow)
+          }
+        >
+          {t('branding.fallback.save')}
+        </Button>
+      </SaveRow>
+      <div className="flex flex-col gap-2 pt-2">
+        {/* The site's own sheet, opened as a PDF to print (decision 0069). */}
+        <a
+          href="/api/staff/paper-sheet.pdf"
+          target="_blank"
+          rel="noopener"
+          data-testid="print-paper-sheet"
+          className="flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) border border-field bg-paper px-4 text-base font-semibold text-ink hover:bg-surface active:bg-line"
+        >
+          {t('branding.fallback.print')}
+        </a>
+        <p className="text-sm text-ink-muted">{t('branding.fallback.printHint')}</p>
+      </div>
+    </section>
+  );
+}
+
 /**
  * "Visitor sign-in by Entrisa" under the visitor screens (decision 0055). A
  * switch, so it saves as soon as it is flipped, through the same save as the
@@ -362,7 +469,10 @@ function EntrisaLinkSetting({
   );
 }
 
-/** Below the logo in Setup: the site's color, its welcome line, and the Entrisa line. */
+/**
+ * Below the logo in Setup: the site's color, its welcome line, the Entrisa
+ * line, and what visitors are told when the page cannot load (decision 0069).
+ */
 export function SiteLookSection({
   branding,
   onSaved,
@@ -394,6 +504,7 @@ export function SiteLookSection({
       <ColorSettings branding={branding} siteName={siteName} save={save} busy={busy} />
       <WelcomeSettings branding={branding} siteName={siteName} save={save} busy={busy} />
       <EntrisaLinkSetting branding={branding} save={save} busy={busy} />
+      <FallbackSettings branding={branding} save={save} busy={busy} />
     </div>
   );
 }

@@ -84,16 +84,23 @@ export async function call<T>(method: Method, path: string, body?: unknown): Pro
 }
 
 export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
+  return answer<T>(
+    fetch(path, {
       method,
       ...(body && 'json' in body
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body.json) }
         : body && 'file' in body
           ? { headers: { 'content-type': body.file.type }, body: body.file }
           : {}),
-    });
+    }),
+  );
+}
+
+/** A response read as the API's JSON, or its error as an ApiError. */
+async function answer<T>(response: Promise<Response>): Promise<T> {
+  let res: Response;
+  try {
+    res = await response;
   } catch {
     throw new ApiError(0, 'network', 'No connection');
   }
@@ -131,7 +138,17 @@ export const api = {
   bookingPrefill: (entryToken: string, bookingToken: string) =>
     call<BookingPrefill>('GET', `${entry(entryToken)}/bookings/${enc(bookingToken)}`),
 
-  entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
+  entryConfig: (token: string) => {
+    // The request public/entry-early-v1.js started while the app downloaded,
+    // taken once (decision 0069). A retry asks again.
+    const early = (window as { __entryConfig?: { token: string; response: Promise<Response> } })
+      .__entryConfig;
+    if (early?.token === encodeURIComponent(token)) {
+      delete (window as { __entryConfig?: unknown }).__entryConfig;
+      return answer<EntryConfig>(early.response);
+    }
+    return call<EntryConfig>('GET', entry(token));
+  },
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
   // Files straight to the private file store (decision 0058).

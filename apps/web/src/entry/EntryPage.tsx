@@ -43,6 +43,7 @@ import { siteLabel } from './site-label.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { onDemand, whenIdle } from '../ui/on-demand.tsx';
 import { retryableImport } from '../ui/retryable-import.ts';
+import { CallButton, FallbackSentence, fallbackStore, useTooLong } from './fallback.tsx';
 
 const importDocumentStep = retryableImport(
   () => import('./DocumentStep.tsx'),
@@ -182,6 +183,13 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     let current = true;
     (load ? load() : api.entryConfig(entryToken)).then(
       (c) => {
+        // Kept for a later load that fails (decision 0069). Never from a staff preview.
+        if (!load)
+          fallbackStore.set(entryToken, {
+            name: c.site.organizationName,
+            sentence: c.site.fallback.sentence,
+            phone: c.site.fallback.phone,
+          });
         if (current) setConfig(c);
       },
       (e: unknown) => {
@@ -206,6 +214,9 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     setLoadError(null);
     setAttempt((n) => n + 1);
   };
+  // Eight seconds without the form (decision 0069): the site's sentence and
+  // number. The load goes on; if it arrives, the form replaces this screen.
+  const slow = useTooLong(config === null && loadError === null);
 
   if (loadError === 'not_found') {
     return (
@@ -217,12 +228,24 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   if (loadError === 'inactive') {
     return <Screen title={t('entry.inactive')} />;
   }
-  if (loadError === 'failed') {
+  if (loadError === 'failed' || slow) {
+    // A staff preview reads nothing kept on this phone: the default sentence.
+    const kept = preview ? null : fallbackStore.get(entryToken);
     return (
       <Screen
+        eyebrow={kept?.name}
         title={t('entry.loadFailed')}
-        footer={<Button onClick={retry}>{t('common.retry')}</Button>}
-      />
+        footer={
+          <>
+            {kept?.phone && <CallButton phone={kept.phone} />}
+            <Button variant={kept?.phone ? 'secondary' : 'primary'} onClick={retry}>
+              {t('common.retry')}
+            </Button>
+          </>
+        }
+      >
+        <FallbackSentence fallback={kept} />
+      </Screen>
     );
   }
   if (!config) {
@@ -391,7 +414,33 @@ function SignInFlow({
     [step, typeId, config.visitorTypes],
   );
   const [submitting, setSubmitting] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNoticeText] = useState<string | null>(null);
+  // The sign-in itself on its way, and whether it failed for want of a
+  // connection or a working server (decision 0069).
+  const [sending, setSending] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const setNotice = (text: string | null) => {
+    setNoticeText(text);
+    setSendFailed(false);
+  };
+  // Eight seconds, or a failure: the site's sentence and number, above the
+  // button that sends again. A sign-in still on its way is never sent twice:
+  // its button stays "Signing in…" until it answers.
+  const sendSlow = useTooLong(sending);
+  const trouble =
+    sendSlow || sendFailed ? (
+      <Notice tone="warning">
+        <span className="flex flex-col gap-3" data-testid="send-fallback">
+          <span>{t(sendSlow ? 'fallback.slowSend' : 'signIn.failed')}</span>
+          <FallbackSentence
+            fallback={{ name: config.site.organizationName, ...config.site.fallback }}
+          />
+          {config.site.fallback.phone && (
+            <CallButton phone={config.site.fallback.phone} variant="secondary" />
+          )}
+        </span>
+      </Notice>
+    ) : null;
   // Agreements this phone already signed and need not show again (decision
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
@@ -542,6 +591,7 @@ function SignInFlow({
         }
       }
     }
+    setSending(true);
     try {
       const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
@@ -671,6 +721,10 @@ function SignInFlow({
           setCapCanContinue(e.canContinue !== false);
           setStep({ name: 'document', index: first });
         } else setNotice(t('signIn.tooManyUploads'));
+      } else if (!(e instanceof ApiError) || e.code === 'network' || e.code === 'internal') {
+        // No answer, or a server error: the site's sentence and number (decision 0069).
+        setNotice(null);
+        setSendFailed(true);
       } else {
         setNotice(
           t(
@@ -685,6 +739,7 @@ function SignInFlow({
         );
       }
     } finally {
+      setSending(false);
       setSubmitting(false);
     }
   }
@@ -854,6 +909,7 @@ function SignInFlow({
         }}
         submitting={submitting}
         notice={notice}
+        trouble={trouble}
       />
     );
   }
@@ -875,7 +931,7 @@ function SignInFlow({
         capReached={capKinds.includes(kind)}
         canContinue={capCanContinue}
         uploads={config.site.uploads}
-        notice={notice}
+        notice={trouble ?? notice}
         onCapReached={onCapReached}
         noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
@@ -919,6 +975,7 @@ function SignInFlow({
       initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
       notice={notice}
+      trouble={trouble}
       onBack={() => {
         setNotice(null);
         setStep(
@@ -1037,6 +1094,7 @@ function AboutStep({
   onNext,
   submitting,
   notice,
+  trouble,
   hosts,
   booking,
   bookingCode,
@@ -1063,6 +1121,8 @@ function AboutStep({
   onNext: () => void;
   submitting: boolean;
   notice: string | null;
+  /** The sign-in is slow or failed: the site's sentence and number (decision 0069). */
+  trouble?: ReactNode;
 }) {
   const { t, language } = useI18n();
   const [showErrors, setShowErrors] = useState(false);
@@ -1125,6 +1185,7 @@ function AboutStep({
       title={t('details.title')}
       footer={
         <>
+          {trouble}
           <Button type="submit" form="about" disabled={submitting}>
             {t(submitting ? 'signIn.submitting' : 'common.continue')}
           </Button>
@@ -1330,6 +1391,7 @@ function AgreementStep({
   initial,
   submitting,
   notice,
+  trouble,
   onBack,
   onSign,
 }: {
@@ -1341,6 +1403,8 @@ function AgreementStep({
   initial: Signature;
   submitting: boolean;
   notice: string | null;
+  /** The sign-in is slow or failed: the site's sentence and number (decision 0069). */
+  trouble?: ReactNode;
   onBack: () => void;
   onSign: (s: Signature) => void;
 }) {
@@ -1391,6 +1455,7 @@ function AgreementStep({
       title={localize(agreement.title, shownIn)}
       footer={
         <>
+          {trouble}
           <Button type="submit" form="agreement" disabled={submitting}>
             {t(submitting ? 'signIn.submitting' : 'agreement.sign')}
           </Button>

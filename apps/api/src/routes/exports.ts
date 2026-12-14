@@ -7,6 +7,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { visitsCsv } from '../exports/csv.ts';
+import { paperSheetPdf } from '../exports/paper-sheet.ts';
 import { visitsPdf } from '../exports/pdf.ts';
 import { loadExport, TooManyVisits, type ExportRecords } from '../exports/records.ts';
 import { previousRecordsForPacket } from '../domain/previous-records.ts';
@@ -87,6 +88,24 @@ export const exportRoutes =
           .header('content-disposition', filename(request.query, 'pdf'))
           .header('cache-control', 'no-store')
           .send(pdf);
+      },
+    );
+
+    // The site's own paper sign-in sheet (decision 0069): no visitor's details
+    // on it, so any signed-in member of the site may print one.
+    app.get(
+      '/api/staff/paper-sheet.pdf',
+      { config: { access: 'user', file: true } },
+      async (request, reply) => {
+        const { orgId } = userOf(request);
+        const org = await withTenant(db, orgId, (tx) =>
+          tx.selectFrom('organizations').select('name').executeTakeFirstOrThrow(),
+        );
+        return reply
+          .type('application/pdf')
+          .header('content-disposition', 'inline; filename="paper-sign-in-sheet.pdf"')
+          .header('cache-control', 'no-store')
+          .send(Buffer.from(await paperSheetPdf(org.name)));
       },
     );
 

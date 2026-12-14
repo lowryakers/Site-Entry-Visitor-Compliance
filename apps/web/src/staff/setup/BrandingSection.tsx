@@ -16,7 +16,14 @@ export function useBranding() {
   const [branding, setBranding] = useState<Branding | null>(null);
   useEffect(() => {
     api.branding().then(setBranding, () => {
-      setBranding({ logoUrl: null, brandColor: null, welcome: null, showEntrisaLink: true });
+      setBranding({
+        logoUrl: null,
+        brandColor: null,
+        welcome: null,
+        showEntrisaLink: true,
+        fallback: null,
+        fallbackPhone: null,
+      });
     });
   }, []);
   return [branding, setBranding] as const;

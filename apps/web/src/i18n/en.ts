@@ -20,6 +20,11 @@ export const en = {
   'entry.notFound.title': 'This QR code isn’t active',
   'entry.notFound.body': 'Please ask site staff to help you sign in.',
   'entry.loadFailed': 'We couldn’t load the sign-in form. Check your connection and try again.',
+  // When this page cannot load or send within 8 seconds (decision 0069).
+  'fallback.default':
+    'Please write your name on the paper sheet at the front desk. We will add you.',
+  'fallback.call': 'Call {phone}',
+  'fallback.slowSend': 'Still sending. This is taking longer than usual.',
   'entry.alreadySignedIn': 'You’re signed in here.',
   'entry.viewPass': 'View my pass',
   'entry.someoneElse': 'Sign in someone else',
