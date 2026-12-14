@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
+import { RETURNING_PER_ADDRESS, RETURNING_PER_PHONE } from '../../src/routes/entry.ts';
 import { buildServer } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
@@ -709,5 +710,85 @@ describe('retention of a chain of reliance', () => {
     await purge();
     for (const table of ['signature_reuses', 'signatures', 'visits', 'returning_tokens', 'people'])
       expect(await count(table), table).toBe(0);
+  });
+});
+
+// ── One site's Wi-Fi at shift change ────────────────────────────────────────
+
+describe('the returning check from one address (a crew on one Wi-Fi)', () => {
+  const ask = (
+    entryToken: string,
+    address: string,
+    body: { token: string; email: string; visitorTypeId: string },
+  ) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/entry/${entryToken}/returning`,
+      headers: fromOurSite,
+      remoteAddress: address,
+      payload: body,
+    });
+  const phoneToken = () => randomUUID().replace(/-/g, '');
+
+  it('15 returning drivers check at once from one address: every one is covered', async () => {
+    const site = await signUpAndSignIn(app);
+    expect((await setRule(site, 'site_rules', 'months', 12)).statusCode).toBe(200);
+    const driver = typeByKey(await configOf(site.entryToken), 'driver');
+    const crew = [];
+    for (let i = 0; i < 15; i++) {
+      const address = email();
+      const visit = signedIn(await driverSignIn(site.entryToken, { email: address }));
+      crew.push({ email: address, token: visit.returningToken ?? '' });
+    }
+    const answers = await Promise.all(
+      crew.map((p) => ask(site.entryToken, '198.51.100.15', { ...p, visitorTypeId: driver.id })),
+    );
+    expect(answers.map((a) => a.statusCode)).toEqual(crew.map(() => 200));
+    for (const a of answers) expect(ReturningResponse.parse(a.json()).covered).toHaveLength(1);
+  });
+
+  it('a crew of 60 phones from one address is answered (the old ceiling was 30 a minute)', async () => {
+    const site = await signUpAndSignIn(app);
+    const driver = typeByKey(await configOf(site.entryToken), 'driver');
+    const answers = await Promise.all(
+      Array.from({ length: 60 }, () =>
+        ask(site.entryToken, '198.51.100.60', {
+          token: phoneToken(),
+          email: email(),
+          visitorTypeId: driver.id,
+        }),
+      ),
+    );
+    expect(answers.filter((a) => a.statusCode !== 200)).toEqual([]);
+  });
+
+  it('one phone asking too often waits, told how long; the phones around it do not', async () => {
+    const site = await signUpAndSignIn(app);
+    const driver = typeByKey(await configOf(site.entryToken), 'driver');
+    const body = { token: phoneToken(), email: email(), visitorTypeId: driver.id };
+    for (let i = 0; i < RETURNING_PER_PHONE; i++)
+      expect((await ask(site.entryToken, '198.51.100.10', body)).statusCode).toBe(200);
+    const limited = await ask(site.entryToken, '198.51.100.10', body);
+    expect(limited.statusCode).toBe(429);
+    expect(code(limited)).toBe('rate_limited');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    const neighbour = { ...body, token: phoneToken() };
+    expect((await ask(site.entryToken, '198.51.100.10', neighbour)).statusCode).toBe(200);
+  });
+
+  it('the ceiling per address still holds against tokens tried in bulk', async () => {
+    const site = await signUpAndSignIn(app);
+    const driver = typeByKey(await configOf(site.entryToken), 'driver');
+    const tryOne = () =>
+      ask(site.entryToken, '198.51.100.99', {
+        token: phoneToken(),
+        email: email(),
+        visitorTypeId: driver.id,
+      });
+    const allowed = await Promise.all(Array.from({ length: RETURNING_PER_ADDRESS }, tryOne));
+    expect(allowed.filter((a) => a.statusCode !== 200)).toEqual([]);
+    const over = await tryOne();
+    expect(over.statusCode).toBe(429);
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
   });
 });

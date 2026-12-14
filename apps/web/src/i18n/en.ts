@@ -92,6 +92,10 @@ export const en = {
   'agreement.alreadySigned': 'You’ve already signed {title} (on {date}).',
   'agreement.view': 'View',
   'agreement.changed': 'An agreement was just updated. Please read it again.',
+  'returning.checking': 'Checking your records…',
+  'returning.failedTitle': 'Your signed agreements',
+  'returning.failed':
+    'We couldn’t check your signed agreements right now. Please wait a moment and try again.',
   'signIn.submitting': 'Signing you in…',
   'signIn.failed': 'Sign-in didn’t go through. Please try again.',
   'signIn.tooManyUploads':

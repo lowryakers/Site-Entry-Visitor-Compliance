@@ -1,78 +1,21 @@
 // A returning visitor on their own phone is not asked to re-sign an agreement
 // they already signed, when the site allows it (decision 0035). A kiosk always
 // asks, "Not you?" and another email ask again, and new wording asks everyone.
-import type { Language } from '@app/shared/locale';
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
-import { CATALOG, PACKS } from './packs.ts';
-
-const m = CATALOG.en;
-const starter = PACKS.find((p) => p.id === 'starter');
-const driver = starter?.visitorTypes.find((t) => t.key === 'driver');
-const rules = starter?.agreements.find((a) => a.key === 'site_rules');
-
-/** The owner sets the site rules to "every 12 months" in Setup. */
-async function everyTwelveMonths(owner: Page) {
-  if (!rules) throw new Error('starter pack has no site rules');
-  await owner.goto('/app/setup');
-  await owner.getByRole('link', { name: rules.title.en }).first().click();
-  await owner.getByRole('radio', { name: m['agreement.reuse.months'] }).check();
-  await expect(owner.getByLabel(m['agreement.reuse.monthsField'])).toHaveValue('12');
-  await screenIsSound(owner);
-  await owner.getByRole('button', { name: m['agreement.save'], exact: true }).click();
-  // "Saved" shows only once the site has answered. (The button is disabled the
-  // moment it is pressed, while the request is still on its way.)
-  await expect(owner.getByRole('status').filter({ hasText: m['setup.saved'] })).toBeVisible();
-}
-
-/** A visitor's own phone: its own storage, kept between visits. */
-async function phone(browser: Browser, baseURL: string, language: Language) {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  await useLanguage(page, language);
-  return page;
-}
-
-/**
- * One visit as a driver. `sign` says whether the site rules are expected to be
- * asked for; when they are not, the pass says they were already signed.
- */
-async function driverVisit(
-  page: Page,
-  qrPath: string,
-  language: Language,
-  person: { first: string; email: string },
-  sign: boolean,
-) {
-  if (!driver || !rules) throw new Error('starter pack has no driver');
-  const l = CATALOG[language];
-  await page.goto(qrPath);
-  const again = page.getByRole('button', { name: l['entry.someoneElse'] });
-  const type = page.getByRole('button', { name: driver.name[language] });
-  await expect(again.or(type).first()).toBeVisible();
-  if (await again.isVisible()) await again.click();
-  await type.click();
-  const first = page.getByLabel(l['details.firstName']);
-  if ((await first.inputValue()) !== person.first) {
-    await first.fill(person.first);
-    await page.getByLabel(l['details.lastName']).fill('Muster');
-  }
-  await fillContact(page, language, { email: person.email });
-  await answerAll(page, driver.questions, language);
-  await page.getByRole('button', { name: l['common.continue'] }).click();
-  if (sign) {
-    await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
-    await page.getByLabel(l['agreement.typedOnly']).check();
-    await page.getByRole('button', { name: l['agreement.sign'] }).click();
-  }
-  await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
-}
-
-/** The "already signed" note on the pass, with the wording one tap away. */
-const alreadySigned = (page: Page, language: Language) =>
-  page.getByText(CATALOG[language]['agreement.alreadySigned'].split('{title}')[0] ?? '');
+import { CATALOG } from './packs.ts';
+import {
+  alreadySigned,
+  driver,
+  driverVisit,
+  everyTwelveMonths,
+  m,
+  phone,
+  rules,
+  starter,
+} from './reuse.ts';
 
 test.describe('on a visitor’s own phone', () => {
   test('the site rules are signed once, then covered, until "Not you?", another email or new wording', async ({

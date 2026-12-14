@@ -56,12 +56,21 @@ export class ApiError extends Error {
   readonly code: ErrorCode | 'network';
   /** too_many_uploads: whether the visitor may go on without the file (decision 0048). */
   readonly canContinue: boolean | undefined;
+  /** Seconds the server asked to wait (Retry-After), when it said. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, code: ErrorCode | 'network', message: string, canContinue?: boolean) {
+  constructor(
+    status: number,
+    code: ErrorCode | 'network',
+    message: string,
+    canContinue?: boolean,
+    retryAfter?: number,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     this.canContinue = canContinue;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -91,11 +100,13 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (json as Partial<ErrorResponse> | null)?.error;
+    const wait = Number(res.headers.get('retry-after'));
     throw new ApiError(
       res.status,
       error?.code ?? 'internal',
       error?.message ?? res.statusText,
       error?.canContinue,
+      Number.isFinite(wait) && wait > 0 ? wait : undefined,
     );
   }
   return json as T;

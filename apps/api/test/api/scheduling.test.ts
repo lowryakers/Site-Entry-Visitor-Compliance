@@ -21,7 +21,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
-import { hasCapacity, siteDate, slotDays, zonedInstant } from '../../src/domain/slots.ts';
+import { hasCapacity, refusal, siteDate, slotDays, zonedInstant } from '../../src/domain/slots.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import { textToHtml } from '../../src/email/html.ts';
@@ -380,7 +380,7 @@ describe('slots and capacity', () => {
     for (const days of [14, 15, 200]) {
       const res = await bookAt(page, booking(at(days)));
       expect(res.statusCode, `+${String(days)} days`).toBe(409);
-      expect(res.json()).toMatchObject({ error: { code: 'slot_taken' } });
+      expect(res.json()).toMatchObject({ error: { code: 'slot_unavailable' } });
     }
     // The last day offered still books.
     const last = await booked(page, booking(at(13)));
@@ -388,7 +388,54 @@ describe('slots and capacity', () => {
       startsAt: at(200),
     });
     expect(moved.statusCode).toBe(409);
-    expect(moved.json()).toMatchObject({ error: { code: 'slot_taken' } });
+    expect(moved.json()).toMatchObject({ error: { code: 'slot_unavailable' } });
+  });
+
+  it('a time that has begun is refused as started, not taken (book and reschedule)', async () => {
+    const { page } = await setUp();
+    // Today's 00:00 at the site has always begun; the site is open from 00:00.
+    const begun = zonedInstant(
+      'America/Denver',
+      siteDate('America/Denver', new Date()).date,
+      '00:00',
+    );
+    if (!begun) throw new Error('no midnight');
+    const res = await bookAt(page, booking(begun.toISOString()));
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({
+      error: {
+        code: 'slot_started',
+        message: 'That time has already started. Please pick a later time.',
+      },
+    });
+    const [later] = await slotList(page);
+    const made = await booked(page, booking(later ?? ''));
+    const moved = await req(app, 'POST', `/api/bookings/manage/${made.manageToken}/reschedule`, {
+      startsAt: begun.toISOString(),
+    });
+    expect(moved.statusCode).toBe(409);
+    expect(moved.json()).toMatchObject({ error: { code: 'slot_started' } });
+  });
+
+  it('a refusal says why: begun, outside the rules, or every door held', () => {
+    const tz = 'America/Denver';
+    const hours = Array.from({ length: 7 }, () => ({ open: '08:00', close: '12:00' }));
+    const rules = { timezone: tz, hours, minutes: 60, minNoticeMinutes: 60, doors: 1 };
+    const at = (time: string) => zonedInstant(tz, '2027-01-04', time) ?? new Date(NaN);
+    // 09:00:05 at the site: 09:00 began five seconds ago.
+    const now = new Date(at('09:00').getTime() + 5_000);
+    const held = [{ kind: 'delivery' as const, startsAt: at('11:00'), endsAt: at('12:00') }];
+    const why = (time: string) => refusal('delivery', at(time), rules, held, now);
+    expect(why('08:30')).toBe('started');
+    expect(why('09:00')).toBe('started');
+    // Within the hour's notice, off the grid, past closing: outside the rules.
+    expect(why('10:00')).toBe('unavailable');
+    expect(why('10:45')).toBe('unavailable');
+    expect(why('11:30')).toBe('unavailable');
+    // The one door is held 11:00-12:00.
+    expect(why('11:00')).toBe('taken');
+    expect(why('10:30')).toBe('taken');
+    expect(refusal('delivery', at('10:30'), rules, [], now)).toBe(null);
   });
 
   it('capacity counts trucks present at once, so staggered bookings leave room', () => {

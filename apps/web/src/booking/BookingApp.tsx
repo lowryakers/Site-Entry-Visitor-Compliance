@@ -6,6 +6,7 @@ import type {
   BookingPage as BookingPageData,
   BookResult,
   DetailsView,
+  ErrorCode,
   LocalizedText,
   ManageView,
   SlotDays,
@@ -15,6 +16,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent
 import { ApiError } from '../api.ts';
 import { schedulingApi } from '../scheduling-api.ts';
 import { useBookingI18n, type BookingTranslate } from '../i18n/booking.tsx';
+import type { BookingMessageKey } from '../i18n/booking-en.ts';
 import { prepareDocument } from '../ui/document-file.ts';
 import {
   startUpload,
@@ -310,6 +312,19 @@ function Gone() {
 
 type Step = 'kind' | 'time' | 'details' | 'done';
 
+/**
+ * A time the site would not book, and why, as the server decided it in the
+ * site's time zone: begun, no longer within its rules, or taken by another
+ * booking. Each says so; the times are then shown again.
+ */
+const REFUSED: Partial<Record<ErrorCode, BookingMessageKey>> = {
+  slot_started: 'booking.time.started',
+  slot_unavailable: 'booking.time.unavailable',
+  slot_taken: 'booking.time.taken',
+};
+const refusedTime = (err: unknown): BookingMessageKey | undefined =>
+  err instanceof ApiError && err.code !== 'network' ? REFUSED[err.code] : undefined;
+
 export function BookPage({ pageToken }: { pageToken: string }) {
   const { t, language } = useBookingI18n();
   const [page, setPage] = useState<BookingPageData | 'gone' | null>(null);
@@ -411,11 +426,12 @@ export function BookPage({ pageToken }: { pageToken: string }) {
       setResult(done);
       setStep('done');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'slot_taken') {
+      const refused = refusedTime(err);
+      if (refused) {
         setStartsAt(undefined);
         setSlots(null);
         setStep('time');
-        setNotice(t('booking.time.taken'));
+        setNotice(t(refused));
       } else if (err instanceof ApiError && err.code === 'rate_limited') {
         setNotice(t('booking.tooMany'));
       } else {
@@ -640,8 +656,9 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
       setStartsAt(undefined);
       setNotice(done);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'slot_taken') {
-        setNotice(t('booking.time.taken'));
+      const refused = refusedTime(err);
+      if (refused) {
+        setNotice(t(refused));
         setSlots(await schedulingApi.manageSlots(token));
       } else if (err instanceof ApiError && err.status === 404)
         linkGone('manage', err, () => {
