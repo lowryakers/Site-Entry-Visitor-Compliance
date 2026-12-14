@@ -6,9 +6,10 @@
 apps/web  ──HTTP + @app/shared contracts──▶  apps/api  ──Kysely──▶  Postgres
 (React, phone first)                         (Fastify)               (RLS per customer)
                                                  │
-                                                 ├─ in-process jobs: email outbox, auto sign-out,
-                                                 │  document reminders, file verifier and
-                                                 │  deletions (src/jobs.ts, src/storage/jobs.ts)
+                                                 ├─ in-process jobs: email outbox, webhook outbox,
+                                                 │  auto sign-out, document reminders, file
+                                                 │  verifier and deletions (src/jobs.ts,
+                                                 │  src/storage/jobs.ts, src/webhooks/)
                                                  └─ logos in Postgres (bytea)
 
 apps/web  ──signed PUT (10 min)──▶  private bucket (Railway, S3-compatible, US West)
@@ -131,6 +132,18 @@ only. Logos stay in Postgres (small, one per customer).
   run by default; `--apply` moves rows in small batches inside a 02:00 to 06:00
   Denver window, verifying size and SHA-256 by reading each file back before
   `app.move_to_storage` nulls its bytes. `--pause` / `--resume` work mid-run.
+
+## Webhook (decision 0077)
+
+A site can send each sign-in and sign-out to one https address, signed with
+HMAC-SHA256 over the time and body (`Entrisa-Signature: t=...,v1=...`). A
+trigger on `visits` queues a row in `webhook_deliveries` in the same
+transaction; a job sends it with retries (1 minute doubling to 2 hours, 10
+tries). Every delivery re-resolves the name and connects to public
+addresses it just checked; no redirects; 10 s; the reply's body is never
+read. The payload is built at send time from an allowlist and never holds
+screening answers. The signing secret is stored encrypted under
+`WEBHOOK_SECRET_KEY`; without that variable the feature is off.
 
 ## Milestones
 

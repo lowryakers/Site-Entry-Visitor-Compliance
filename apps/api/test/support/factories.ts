@@ -61,6 +61,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   previous_records: 'org_id',
   setup_forms: 'org_id',
   review_asks: 'org_id',
+  webhook_endpoints: 'org_id',
+  webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
 };
 
@@ -203,6 +205,23 @@ async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+// Made already switched off, so a site can have any number (only one may be on).
+async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('webhook_endpoints')
+    .values({
+      id: randomUUID(),
+      org_id: orgId,
+      url: 'https://hooks.example.com/entrisa',
+      secret_ciphertext: 'v1.aXY.dGFn.c2VhbGVk',
+      created_by: await makeUser(tx, orgId),
+      disabled_at: new Date(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
   const user = await makeUser(tx, orgId);
   const row = await tx
@@ -224,6 +243,17 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  webhook_endpoints: makeWebhookEndpoint,
+  webhook_deliveries: async (tx, orgId) =>
+    tx
+      .insertInto('webhook_deliveries')
+      .values({
+        org_id: orgId,
+        endpoint_id: await makeWebhookEndpoint(tx, orgId),
+        visit_id: await makeVisit(tx, orgId),
+        event: 'visit.signed_in',
+      })
+      .execute(),
   booking_settings: async (tx, orgId) => {
     const token = randomBytes(24).toString('base64url');
     return tx

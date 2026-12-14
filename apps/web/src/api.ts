@@ -51,6 +51,9 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  WebhookSave,
+  WebhookSaved,
+  WebhookState,
 } from '@app/shared';
 
 export class ApiError extends Error {
@@ -268,6 +271,10 @@ export const api = {
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
+  // The sign-in webhook (decision 0077).
+  webhook: () => call<WebhookState>('GET', '/api/staff/webhook'),
+  saveWebhook: (input: WebhookSave) => call<WebhookSaved>('POST', '/api/staff/webhook', input),
+  removeWebhook: () => call<WebhookState>('DELETE', '/api/staff/webhook'),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,

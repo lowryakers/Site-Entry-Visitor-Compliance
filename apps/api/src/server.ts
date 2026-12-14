@@ -35,6 +35,8 @@ import { recordRoutes } from './routes/record.ts';
 import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
 import { reviewAskRoutes } from './routes/review-ask.ts';
+import { webhookRoutes } from './routes/webhooks.ts';
+import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { previewRoutes } from './routes/preview.ts';
@@ -109,6 +111,8 @@ export interface ServerDeps {
   reviewAsk?: ReviewAskSettings | null;
   /** The clock the review banner's rules and a helper's end read (tests move it). Absent: the real one. */
   now?: () => Date;
+  /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
+  webhooks?: WebhookSettings | null;
   /** How often the check-in counts are written (decision 0075). Absent: once a minute. */
   checkInFlushEveryMs?: number;
 }
@@ -210,6 +214,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         emailQueued: deps.onEmailQueued ?? (() => undefined),
         schedulingEnabled,
         uploads: storage.mode,
+        webhooks: Boolean(deps.webhooks),
       },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
@@ -229,6 +234,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));
+  await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
   await app.register(procedureRoutes(deps.db));
   await app.register(

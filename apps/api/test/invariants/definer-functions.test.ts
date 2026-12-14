@@ -15,6 +15,8 @@ const REVIEWED = [
   // The file bucket (decision 0058): the verifier's lease, the monitor's two
   // counts, the backfill's page of ids and sizes, and its one permitted move.
   'app.claim_pending_uploads(p_limit integer)',
+  // The sign-in webhook's sender (decision 0077): ids of due deliveries, at every site.
+  'app.claim_webhook_deliveries(p_limit integer, p_max_attempts integer)',
   'app.move_to_storage(p_table text, p_id uuid, p_key text, p_sha256 text)',
   'app.storage_backfill_candidates(p_table text, p_after_at timestamp with time zone, p_after_id uuid, p_limit integer)',
   'app.storage_upload_counts()',

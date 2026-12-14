@@ -552,6 +552,32 @@ export interface Visits {
   visitor_type_id: string;
 }
 
+export interface WebhookDeliveries {
+  attempts: Generated<number>;
+  created_at: Generated<Timestamp>;
+  delivered_at: Timestamp | null;
+  endpoint_id: string;
+  event: string;
+  failed_at: Timestamp | null;
+  id: Generated<string>;
+  last_attempt_at: Timestamp | null;
+  last_error: string | null;
+  next_attempt_at: Generated<Timestamp>;
+  org_id: string;
+  response_code: number | null;
+  visit_id: string;
+}
+
+export interface WebhookEndpoints {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  disabled_at: Timestamp | null;
+  id: string;
+  org_id: string;
+  secret_ciphertext: string;
+  url: string;
+}
+
 export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
@@ -597,4 +623,6 @@ export interface DB {
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;
+  webhook_deliveries: WebhookDeliveries;
+  webhook_endpoints: WebhookEndpoints;
 }
