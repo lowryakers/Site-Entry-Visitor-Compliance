@@ -1,4 +1,4 @@
-// "Want us to set this up?" (decision 0072). Owners and admins send, list and
+// "Want us to set this up?" (decision 0074). Owners and admins send, list and
 // open the form; staff get 403, kiosks and hosts (no session) 401.
 //
 // With the bucket on (decision 0058) the file goes straight there, like every

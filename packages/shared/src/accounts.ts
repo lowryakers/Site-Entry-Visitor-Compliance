@@ -97,7 +97,7 @@ export const TeamMember = z.object({
   invited: z.boolean(),
   /** The person looking at the list. */
   you: z.boolean(),
-  /** Entrisa, invited by an owner to help (decision 0072): when its access ends. Else null. */
+  /** Entrisa, invited by an owner to help (decision 0074): when its access ends. Else null. */
   helperUntil: z.iso.datetime({ offset: true }).nullable(),
 });
 export type TeamMember = z.infer<typeof TeamMember>;

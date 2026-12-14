@@ -374,6 +374,9 @@ export const staffEn = {
   'poster.otherLanguage':
     'Abra la cámara de su teléfono, apunte al código y siga los pasos. No necesita ninguna aplicación.',
   'poster.orVisit': 'Or open:',
+  // Back from Stripe's Checkout started on "Your site is ready" (decision 0073).
+  'poster.trialStarted': 'Your trial has started',
+  'poster.trialNext': 'Print this poster and put it up at the entrance.',
   'nav.billing': 'Billing',
   'billing.title': 'Billing',
   'billing.qrOff': 'Your QR code is not live yet: visitors can’t sign in until your trial starts.',
@@ -517,6 +520,22 @@ export const staffEn = {
   'branding.link.label': 'Show ‘Visitor sign-in by Entrisa’ at the bottom of your visitor screens',
   'branding.link.hint':
     'A small link to Entrisa under the last button. Never shown on a kiosk tablet.',
+  // When the visitor page cannot load or send (decision 0072).
+  'branding.fallback.title': 'If the sign-in page can’t load',
+  'branding.fallback.hint':
+    'Visitors see this when the sign-in page can’t load or send within 8 seconds. Leave it empty to use: “Please write your name on the paper sheet at the front desk. We will add you.”',
+  'branding.fallback.sentence': 'What to tell visitors',
+  'branding.fallback.count': '{n}/200',
+  'branding.fallback.englishFirst': 'Write the sentence in English first.',
+  'branding.fallback.plain': 'The sentence is plain text: no links or HTML.',
+  'branding.fallback.oneLine': 'Keep the sentence on one line.',
+  'branding.fallback.phone': 'Phone number visitors can call',
+  'branding.fallback.phoneHint': 'Shown as a Call button. Leave it empty for no button.',
+  'branding.fallback.phoneInvalid': 'Enter a phone number, like 555-555-0100.',
+  'branding.fallback.save': 'Save sentence and phone',
+  'branding.fallback.print': 'Print paper sheet',
+  'branding.fallback.printHint':
+    'A one-page sign-in sheet with your site’s name, for the front desk.',
   // Appointment scheduling (decision 0047).
   'nav.schedule': 'Schedule',
   'schedule.title': 'Schedule',
@@ -604,7 +623,7 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
-  // Setup help (decision 0072).
+  // Setup help (decision 0074).
   'list.open': 'Add a list',
   'list.hint':
     'Paste rows from a spreadsheet, or choose a CSV file. Columns: name, email, language (en or es). Up to {max} at a time.',

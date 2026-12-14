@@ -8,7 +8,11 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { arrivedBackFromCheckout, rememberCheckoutFromStart } from './checkout-from-start.ts';
+import {
+  arrivedBackFromCheckout,
+  rememberCheckoutFromStart,
+  returnedFromCheckoutThisLoad,
+} from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
 import { LogoControl, useBranding } from './setup/BrandingSection.tsx';
 import { SetupHelpOffer } from './SetupHelp.tsx';
@@ -101,7 +105,9 @@ export function GettingStarted({
   // only once the subscription is made, so the trial step is done and the
   // poster is next, even while Stripe's webhook is still on its way. Read once,
   // then forgotten, so a reload shows only what billing says.
-  const [backFromCheckout] = useState(arrivedBackFromCheckout);
+  const [backFromCheckout] = useState(
+    () => arrivedBackFromCheckout() || returnedFromCheckoutThisLoad(),
+  );
   useEffect(() => {
     if (backFromCheckout) window.history.replaceState(null, '');
   }, [backFromCheckout]);
@@ -113,7 +119,7 @@ export function GettingStarted({
     setCheckoutError(null);
     try {
       const { url } = await api.checkout({ plan, language });
-      rememberCheckoutFromStart();
+      rememberCheckoutFromStart(point?.id ?? null);
       window.location.assign(url);
     } catch {
       setCheckoutError(t('billing.checkoutFailed', { email: COMPANY.email }));
@@ -248,7 +254,7 @@ export function GettingStarted({
           {t('start.procedureAction')}
         </Link>
       </div>
-      {/* Below the steps, not one of them (decision 0072): the ten-minute
+      {/* Below the steps, not one of them (decision 0074): the ten-minute
           setup never opens it. */}
       <SetupHelpOffer uploads={uploads} />
     </section>

@@ -1,4 +1,4 @@
-// The setup help job (decision 0072), app.end_setup_help(): a helper past its
+// The setup help job (decision 0074), app.end_setup_help(): a helper past its
 // end leaves the team; a form 30 days after upload goes, row and bucket object;
 // the helper's audit entries expire with the site's period.
 import { SetupForms, Team } from '@app/shared';

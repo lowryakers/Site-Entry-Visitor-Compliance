@@ -1,4 +1,4 @@
-// Setup help (decision 0072): staff screens only, so none of it is in the
+// Setup help (decision 0074): staff screens only, so none of it is in the
 // visitor's initial JavaScript.
 import type {
   ErrorResponse,

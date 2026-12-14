@@ -1,4 +1,4 @@
-// "Want us to set this up?" (decision 0072): beside the steps on "Your site is
+// "Want us to set this up?" (decision 0074): beside the steps on "Your site is
 // ready", never one of them. One tap picks a photo or PDF of the form the site
 // uses today; it goes to Entrisa (the bucket where there is one, else inside
 // the request) and is deleted after 30 days. Owners and admins see what was sent.

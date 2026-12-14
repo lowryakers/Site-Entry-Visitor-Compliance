@@ -59,7 +59,7 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
 
   const datesValid = (from === '' && to === '') || (from !== '' && to !== '' && from <= to);
 
-  // Several files at once (decision 0072), one after another, with one bar
+  // Several files at once (decision 0074), one after another, with one bar
   // for all of them by bytes sent. A file refused says why; the rest go on.
   const [progress, setProgress] = useState<{ n: number; total: number; share: number } | null>(
     null,

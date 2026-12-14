@@ -1,7 +1,7 @@
 // Who can sign in to the site's own screens (decision 0022). Owners and admins
 // invite by email; only an owner can make or change an owner; nobody changes
 // or removes themselves. An owner can invite Entrisa as a helper for a few
-// days (decision 0072); its row says when its access ends.
+// days (decision 0074); its row says when its access ends.
 import type { PeopleListRequest, Role, SetupForm, TeamMember } from '@app/shared';
 import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
@@ -203,9 +203,13 @@ export function TeamSection({
           <label htmlFor="invite-role" className="text-sm font-medium">
             {t('team.newRole')}
           </label>
+          {/* The role's name in the list, what it can do under it: Safari draws a
+              select as wide as its longest option, and "role · what it can do"
+              in Spanish was wider than a phone. */}
           <select
             id="invite-role"
             value={role}
+            aria-describedby="invite-role-hint"
             onChange={(e) => {
               setRole(e.target.value as Role);
             }}
@@ -213,10 +217,13 @@ export function TeamSection({
           >
             {roles.map((r) => (
               <option key={r} value={r}>
-                {t(`team.role.${r}`)} · {t(`team.roleHint.${r}`)}
+                {t(`team.role.${r}`)}
               </option>
             ))}
           </select>
+          <p id="invite-role-hint" className="text-sm text-ink-muted">
+            {t(`team.roleHint.${role}`)}
+          </p>
         </div>
         <Button type="submit" variant="secondary" disabled={busy || !name.trim() || !email.trim()}>
           {t('team.invite')}

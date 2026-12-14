@@ -77,6 +77,21 @@ describe('checkoutSessionParams', () => {
       });
   });
 
+  // Decision 0073: which payment methods Checkout offers is set in the Stripe
+  // Dashboard (Settings, Payment methods), so Link, Apple Pay and Google Pay
+  // show once they are turned on there. Pinning a list here, card alone
+  // included, would hide them.
+  it('leaves the payment methods to the Stripe Dashboard, in every combination', () => {
+    for (const withTrial of [true, false])
+      for (const language of ['en', 'es'] as const)
+        for (const plan of ['monthly', 'yearly'] as const) {
+          const params = checkoutSessionParams(input({ withTrial, language, plan }), options);
+          expect(params).not.toHaveProperty('payment_method_types');
+          expect(params).not.toHaveProperty('payment_method_configuration');
+          expect(params.managed_payments).toEqual({ enabled: false });
+        }
+  });
+
   it('keeps everything else as before', () => {
     const params = checkoutSessionParams(input({ plan: 'yearly', quantity: 2 }), options);
     expect(params).toMatchObject({

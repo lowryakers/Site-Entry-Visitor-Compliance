@@ -138,7 +138,7 @@ export function startJobs(
       log.error({ err, fn: 'app.wipe_demo_data' }, 'demo: app.wipe_demo_data() failed');
     }
   };
-  // Setup help (decision 0072): a helper past its 7 days leaves the team (the
+  // Setup help (decision 0074): a helper past its 7 days leaves the team (the
   // session lookup already refuses it), and a form sent for setup help goes,
   // row and bucket object, 30 days after upload.
   const endSetupHelp = async () => {

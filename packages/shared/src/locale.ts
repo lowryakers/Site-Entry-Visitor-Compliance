@@ -17,3 +17,7 @@ export function localize(value: LocalizedValue, language: Language): string {
 
 /** A drawn signature is SVG path data in a box of this size. */
 export const SIGNATURE_VIEWBOX = { width: 600, height: 200 } as const;
+
+/** A phone number as a tel: link: its digits, with a leading + when it was typed. */
+export const telHref = (phone: string): string =>
+  `tel:${phone.trim().startsWith('+') ? '+' : ''}${phone.replace(/\D/g, '')}`;

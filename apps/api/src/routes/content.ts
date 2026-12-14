@@ -69,7 +69,7 @@ export const contentRoutes =
         }),
     );
 
-    // "Add a list" (decision 0072): a preview with each bad row named, or,
+    // "Add a list" (decision 0074): a preview with each bad row named, or,
     // with `add`, every good row added in one go.
     app.post(
       '/api/staff/hosts/list',
