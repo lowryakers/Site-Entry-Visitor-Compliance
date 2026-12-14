@@ -248,7 +248,7 @@ export function GettingStarted({
           {t('start.procedureAction')}
         </Link>
       </div>
-      {/* Below the steps, not one of them (decision 0069): the ten-minute
+      {/* Below the steps, not one of them (decision 0072): the ten-minute
           setup never opens it. */}
       <SetupHelpOffer uploads={uploads} />
     </section>

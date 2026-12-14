@@ -1,4 +1,4 @@
-// "Add a list" (decision 0069): hosts or team members from text an owner
+// "Add a list" (decision 0072): hosts or team members from text an owner
 // pasted or a CSV file the browser read. The text is data only: it is split
 // into cells and each cell is kept as typed. Nothing in it is ever run, and a
 // cell that starts with =, +, - or @ is a name like any other (the visit

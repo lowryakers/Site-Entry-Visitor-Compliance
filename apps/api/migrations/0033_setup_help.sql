@@ -1,6 +1,6 @@
 -- Forward only, like every migration here.
 --
--- Setup help (decision 0069): Entrisa as a helper for 7 days, and the form a
+-- Setup help (decision 0072): Entrisa as a helper for 7 days, and the form a
 -- site sends with "Want us to set this up?", kept 30 days.
 
 -- ── The helper ──────────────────────────────────────────────────────────────

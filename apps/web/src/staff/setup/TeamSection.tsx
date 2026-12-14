@@ -1,7 +1,7 @@
 // Who can sign in to the site's own screens (decision 0022). Owners and admins
 // invite by email; only an owner can make or change an owner; nobody changes
 // or removes themselves. An owner can invite Entrisa as a helper for a few
-// days (decision 0069); its row says when its access ends.
+// days (decision 0072); its row says when its access ends.
 import type { PeopleListRequest, Role, SetupForm, TeamMember } from '@app/shared';
 import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';

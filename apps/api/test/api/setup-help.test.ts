@@ -1,4 +1,4 @@
-// Setup help (decision 0069): "Add a list" for hosts and the team, Entrisa as a
+// Setup help (decision 0072): "Add a list" for hosts and the team, Entrisa as a
 // helper for 7 days, and the form sent with "Want us to set this up?", both
 // without a bucket (kept in Postgres) and with one (straight to the bucket).
 import {

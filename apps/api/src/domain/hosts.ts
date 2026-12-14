@@ -72,7 +72,7 @@ export async function updateHost(
 }
 
 /**
- * Hosts from a list (decision 0069): checked row by row, and with `add`,
+ * Hosts from a list (decision 0072): checked row by row, and with `add`,
  * every good row added, each with its own audit entry, in one transaction.
  */
 export async function addHostList(

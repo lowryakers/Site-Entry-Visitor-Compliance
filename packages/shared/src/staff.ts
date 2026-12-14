@@ -177,6 +177,16 @@ export const ExportQuery = z
   });
 export type ExportQuery = z.input<typeof ExportQuery>;
 
+/**
+ * "Download everything now" (decision 0069): the site's whole kept history, as
+ * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
+ * through the same two export routes. Empty when there is nothing to download.
+ */
+export const ExportHistory = z.object({
+  ranges: z.array(z.object({ from: z.iso.date(), to: z.iso.date() })),
+});
+export type ExportHistory = z.infer<typeof ExportHistory>;
+
 // ── Evacuation roll call (decision 0018) ─────────────────────────────────────
 
 export const RollCallPerson = z.object({
@@ -211,6 +221,20 @@ export const RollCallSummary = z.object({
 });
 export const RollCallSummaries = z.array(RollCallSummary);
 export type RollCallSummary = z.infer<typeof RollCallSummary>;
+
+/**
+ * Starting a roll call (decision 0071). The phone makes the id, so a start sent
+ * twice (a lost answer, a phone back from no signal) is one roll call. A start
+ * time is sent only by a phone that started it with no signal; otherwise the
+ * server's clock is the start.
+ */
+export const RollCallStart = z
+  .strictObject({ id: z.uuid().optional(), startedAt: instant.optional() })
+  .refine((s) => !s.startedAt || s.id, {
+    error: 'A start time comes with the id the phone made',
+    path: ['id'],
+  });
+export type RollCallStart = z.infer<typeof RollCallStart>;
 
 /** Marking someone accounted for, or undoing a mistaken tap. */
 export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });

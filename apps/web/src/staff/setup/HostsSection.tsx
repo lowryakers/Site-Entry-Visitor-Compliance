@@ -37,7 +37,7 @@ export function HostsSection({
     }
   };
 
-  // "Add a list" (decision 0069): the section shows the hosts the list added.
+  // "Add a list" (decision 0072): the section shows the hosts the list added.
   const sendList = useCallback(
     async (request: PeopleListRequest) => {
       const { list, content: next } = await setupHelpApi.hostList(request);

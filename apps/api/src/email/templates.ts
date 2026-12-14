@@ -35,7 +35,7 @@ const cta = (language: Language, label: { en: string; es: string }): Cta => ({
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 const InviteData = LinkData.extend({ invitedBy: z.string() });
 
-// To Entrisa (decision 0069): the site's name and where to look, nothing else.
+// To Entrisa (decision 0072): the site's name and where to look, nothing else.
 const SetupHelpData = z.strictObject({ organizationName: z.string(), link: z.url() });
 
 const ExpiringData = z.object({

@@ -25,7 +25,7 @@ const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 const signInRequired = () => new HttpError(401, 'unauthorized', 'Sign in required');
 
 /**
- * `now` is the clock a helper's end is checked against (decision 0069); tests
+ * `now` is the clock a helper's end is checked against (decision 0072); tests
  * move it. The session lookup also refuses a helper past its end by the
  * database's own clock, so either one ending it is enough.
  */

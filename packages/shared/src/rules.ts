@@ -69,7 +69,7 @@ export const hasWebAddress = (value: string): boolean =>
 /** The English error for a name with a web address; the forms say it in each language. */
 export const NO_LINKS_MESSAGE = "Names can't contain web addresses.";
 
-// ── Setup help (decision 0069) ──────────────────────────────────────────────
+// ── Setup help (decision 0072) ──────────────────────────────────────────────
 
 /** The most people one list adds. */
 export const PEOPLE_LIST_MAX = 50;

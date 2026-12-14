@@ -79,6 +79,8 @@ export const staffEs: StaffMessages = {
   'export.to': 'Último día',
   'export.pdf': 'Descargar paquete de auditoría (PDF)',
   'export.csv': 'Descargar hoja de cálculo (CSV)',
+  // es: needs a native read
+  'export.rollCalls': 'Descargar pases de lista (CSV)',
   'export.invalid':
     'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
   'documents.title': 'Documentos',
@@ -167,6 +169,25 @@ export const staffEs: StaffMessages = {
   'rollCall.history': 'Pases de lista anteriores',
   'rollCall.historyItem': '{date} · {n} de {total} · iniciado por {name}',
   'rollCall.back': 'Volver a quién está en el sitio',
+  // Roll call with no signal (decision 0071).
+  // es: needs a native read
+  'onSite.saved':
+    'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',
+  // es: needs a native read
+  'rollCall.fromSaved':
+    'Sin señal. Este pase de lista usa la lista guardada en este teléfono a las {time}. Puede faltar quien se haya registrado en otro teléfono desde entonces. Sus marcas se guardan en este teléfono y se envían cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.savedReady':
+    'Sin señal. Empezar el pase de lista usará la lista guardada en este teléfono a las {time}.',
+  // es: needs a native read
+  'rollCall.noSaved':
+    'Sin señal y todavía no hay una lista guardada en este teléfono. Abra En el sitio ahora cuando tenga señal, o empiece el pase de lista cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.joined':
+    'Otra persona del personal empezó este pase de lista antes. Este teléfono ya está en el suyo y sus marcas se conservaron.',
+  // es: needs a native read
+  'rollCall.notKept':
+    'No se pudo guardar este pase de lista: se empezó hace demasiado tiempo o el reloj de este teléfono no está bien. Empiece uno nuevo.',
   'team.title': 'Su equipo',
   'team.hint':
     'Personas que pueden entrar para ver quién está en el sitio, el registro de visitas y el pase de lista. Cada una recibe un enlace por correo; sin contraseñas.',
@@ -426,7 +447,8 @@ export const staffEs: StaffMessages = {
   'billing.stillActive':
     'Su plan sigue activo. Si acaba de cancelar, puede tardar un minuto en aparecer aquí.',
   'cancel.title': 'Antes de cancelar',
-  'cancel.legend': '¿Cuál es el motivo principal?',
+  // es: needs a native read
+  'cancel.legend': '¿Cuál es el motivo principal? (opcional)',
   'cancel.reason.too_expensive': 'Cuesta demasiado',
   'cancel.reason.not_using': 'No lo usamos lo suficiente',
   'cancel.reason.temporary': 'Solo lo necesitamos parte del año',
@@ -438,6 +460,33 @@ export const staffEs: StaffMessages = {
   'cancel.noteOther': '¿Algo más que quiera agregar? (opcional)',
   'cancel.noteLeft': 'Quedan {n} caracteres',
   'cancel.continue': 'Continuar',
+  // es: needs a native read
+  'cancel.skip': 'Omitir y cancelar',
+  // es: needs a native read
+  'cancel.noCharge': 'No se cobra nada más después del {date}, cuando termina su período actual.',
+  // es: needs a native read
+  'cancel.noChargeNoDate': 'No se cobra nada más cuando termine su período actual.',
+  // es: needs a native read
+  'cancel.recordsUntil':
+    'Puede descargar sus registros hasta el {date}, {days} días después de que termine su plan.',
+  // es: needs a native read
+  'cancel.recordsNoDate':
+    'Puede descargar sus registros durante {days} días después de que termine su plan.',
+  // es: needs a native read
+  'cancel.download.title': 'Descargar todo ahora',
+  // es: needs a native read
+  'cancel.download.intro':
+    'Todas las visitas y los acuerdos firmados que su sitio conserva, en un paquete de auditoría y una hoja de cálculo.',
+  // es: needs a native read
+  'cancel.download.years':
+    'Su historial abarca más de un año, así que se descarga un paquete y una hoja de cálculo por año.',
+  // es: needs a native read
+  'cancel.download.range': 'Del {from} al {to}',
+  // es: needs a native read
+  'cancel.download.none': 'Todavía no hay registros para descargar.',
+  // es: needs a native read
+  'cancel.download.failed':
+    'No pudimos mostrar sus registros. Vuelva a cargar la página o descárguelos desde el registro de visitas.',
   'cancel.keep': 'Conservar mi plan',
   'cancel.next': 'Después confirmará en Stripe.',
   'billing.started':
@@ -589,7 +638,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // Setup help (decision 0069).
+  // Setup help (decision 0072).
   // es: needs a native read
   'list.open': 'Agregar una lista',
   // es: needs a native read

@@ -24,7 +24,7 @@ const REVIEWED = [
   // The live demo (decision 0049): its one site, its daily count, its marking, its wipe.
   'app.demo_organization()',
   'app.demo_visits_today()',
-  // Setup help (decision 0069): ends helpers past their 7 days, deletes forms
+  // Setup help (decision 0072): ends helpers past their 7 days, deletes forms
   // 30 days old (listing their bucket objects), and the helper's audit entries
   // past the site's period. Returns two counts, never a row.
   'app.end_setup_help()',

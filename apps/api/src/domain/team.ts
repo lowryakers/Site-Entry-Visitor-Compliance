@@ -7,7 +7,7 @@
 //   someone who can manage it.
 // - Removing someone ends their sessions at once and keeps their name on the
 //   records they made.
-// - An owner can invite Entrisa as a helper (decision 0069): always the address
+// - An owner can invite Entrisa as a helper (decision 0072): always the address
 //   in code (COMPANY.email), always an admin, for HELPER_DAYS. It ends by
 //   itself: the session lookup refuses it after that, and a job removes it.
 import {
@@ -178,7 +178,7 @@ export async function removeMember(tx: TenantTx, actor: Actor, id: string): Prom
 }
 
 /**
- * Adds team members from a list (decision 0069): each good row is invited as
+ * Adds team members from a list (decision 0072): each good row is invited as
  * staff, exactly as one typed in would be, with its own email and its own
  * audit entry. An owner or admin changes roles afterwards.
  */
@@ -207,10 +207,10 @@ export async function inviteList(
 }
 
 /**
- * An owner invites Entrisa to help for HELPER_DAYS (decision 0069). The
+ * An owner invites Entrisa to help for HELPER_DAYS (decision 0072). The
  * invitation goes to HELPER_EMAIL, never anywhere else. Entrisa joins as an
  * admin; what it changes is recorded as 'support' in the audit log (a trigger
- * on audit_log, migration 0032). Asking again once it has ended starts a new
+ * on audit_log, migration 0033). Asking again once it has ended starts a new
  * period; while one runs, it is refused.
  */
 export async function inviteHelper(

@@ -1,4 +1,4 @@
-// "Want us to set this up?" (decision 0069): an owner or admin sends a photo or
+// "Want us to set this up?" (decision 0072): an owner or admin sends a photo or
 // PDF of the sign-in form the site uses today. Owners and admins see it (the
 // Entrisa helper is an admin). It is deleted, row and file, SETUP_FORM_DAYS
 // after upload by app.end_setup_help() (jobs.ts). Entrisa hears about it by an

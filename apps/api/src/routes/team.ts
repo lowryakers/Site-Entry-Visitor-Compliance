@@ -55,7 +55,7 @@ export const teamRoutes =
       },
     );
 
-    // "Add a list" (decision 0069): a preview with each bad row named, or,
+    // "Add a list" (decision 0072): a preview with each bad row named, or,
     // with `add`, every good row invited as staff in one go.
     app.post(
       '/api/staff/team/list',
@@ -73,7 +73,7 @@ export const teamRoutes =
       },
     );
 
-    // Entrisa as a helper for 7 days (decision 0069). Owners only; the
+    // Entrisa as a helper for 7 days (decision 0072). Owners only; the
     // address is fixed in code.
     app.post(
       '/api/staff/team/helper',

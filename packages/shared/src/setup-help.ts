@@ -1,4 +1,4 @@
-// Setup help (decision 0069): adding hosts or team members from a list, the
+// Setup help (decision 0072): adding hosts or team members from a list, the
 // Entrisa helper, and the form a site sends with "Want us to set this up?".
 import { z } from 'zod';
 import { Language } from './content.ts';

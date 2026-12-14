@@ -1,7 +1,7 @@
-# 0069 Setup help: lists, Entrisa as helper, and "Want us to set this up?"
+# 0072 Setup help: lists, Entrisa as helper, and "Want us to set this up?"
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-F of the December 14
-build plan. Migration 0032.
+build plan. Migration 0033.
 
 **Problem:** a new site with 30 hosts and a paper sign-in form spends its first
 hour typing. Some owners would rather send what they have and let Entrisa set

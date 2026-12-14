@@ -77,6 +77,7 @@ export const staffEn = {
   'export.to': 'Last day',
   'export.pdf': 'Download audit packet (PDF)',
   'export.csv': 'Download spreadsheet (CSV)',
+  'export.rollCalls': 'Download roll calls (CSV)',
   'export.invalid': 'Choose a start date before the end date, at most a year apart.',
   'documents.title': 'Documents',
   'documents.kind.insurance': 'Certificate of insurance',
@@ -161,6 +162,18 @@ export const staffEn = {
   'rollCall.history': 'Past roll calls',
   'rollCall.historyItem': '{date} · {n} of {total} · started by {name}',
   'rollCall.back': 'Back to who is on site',
+  // Roll call with no signal (decision 0071).
+  'onSite.saved': 'No signal. This is the list saved on this phone at {time}: {n} on site then.',
+  'rollCall.fromSaved':
+    'No signal. This roll call uses the list saved on this phone at {time}. Anyone who signed in on another phone since then may be missing. Your taps are kept on this phone and sent when the signal is back.',
+  'rollCall.savedReady':
+    'No signal. Start roll call will use the list saved on this phone at {time}.',
+  'rollCall.noSaved':
+    'No signal, and no list saved on this phone yet. Open On site now when you have signal, or start the roll call when the signal is back.',
+  'rollCall.joined':
+    'Another staff member started this roll call first. This phone is on theirs now, and your taps were kept.',
+  'rollCall.notKept':
+    'This roll call could not be saved: it was started too long ago, or the clock on this phone is off. Start a new one.',
   'team.title': 'Your team',
   'team.hint':
     'People who can sign in to see who is on site, the visit log and roll call. Each gets an emailed link; no passwords.',
@@ -417,7 +430,7 @@ export const staffEn = {
   'billing.stillActive':
     'Your plan is still active. If you just cancelled, it can take a minute to show here.',
   'cancel.title': 'Before you cancel',
-  'cancel.legend': 'What’s the main reason?',
+  'cancel.legend': 'What’s the main reason? (optional)',
   'cancel.reason.too_expensive': 'It costs too much',
   'cancel.reason.not_using': 'We’re not using it enough',
   'cancel.reason.temporary': 'We only need it for part of the year',
@@ -429,6 +442,21 @@ export const staffEn = {
   'cancel.noteOther': 'Anything you’d like to add (optional)',
   'cancel.noteLeft': '{n} characters left',
   'cancel.continue': 'Continue',
+  'cancel.skip': 'Skip and cancel',
+  'cancel.noCharge': 'Nothing more is charged after {date}, the end of your current period.',
+  'cancel.noChargeNoDate': 'Nothing more is charged after your current period ends.',
+  'cancel.recordsUntil':
+    'Your records stay downloadable until {date}, {days} days after your plan ends.',
+  'cancel.recordsNoDate': 'Your records stay downloadable for {days} days after your plan ends.',
+  'cancel.download.title': 'Download everything now',
+  'cancel.download.intro':
+    'Every visit and signed agreement your site has kept, as an audit packet and a spreadsheet.',
+  'cancel.download.years':
+    'Your history is longer than a year, so it comes as one packet and one spreadsheet per year.',
+  'cancel.download.range': '{from} to {to}',
+  'cancel.download.none': 'There are no records to download yet.',
+  'cancel.download.failed':
+    'We couldn’t list your records. Reload the page, or download them from the visit log.',
   'cancel.keep': 'Keep my plan',
   'cancel.next': 'Next you’ll confirm in Stripe.',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
@@ -576,7 +604,7 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
-  // Setup help (decision 0069).
+  // Setup help (decision 0072).
   'list.open': 'Add a list',
   'list.hint':
     'Paste rows from a spreadsheet, or choose a CSV file. Columns: name, email, language (en or es). Up to {max} at a time.',

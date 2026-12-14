@@ -1,4 +1,4 @@
-// Setup help (decision 0069), in English and Spanish, on every device the suite
+// Setup help (decision 0072), in English and Spanish, on every device the suite
 // runs on: "Add a list" for hosts and the team, inviting Entrisa as helper,
 // "Want us to set this up?" on "Your site is ready", and several previous-system
 // files at once with a progress bar. Each screen is checked for WCAG 2.2 AA,

@@ -1,4 +1,4 @@
-// "Add a list" (decision 0069), for hosts and the team: paste rows from a
+// "Add a list" (decision 0072), for hosts and the team: paste rows from a
 // spreadsheet or choose a CSV file, see each row checked (the bad ones named,
 // with why), then add every good row in one tap. The API checks and adds; the
 // browser only reads the file as text and shows what it says.
