@@ -293,10 +293,15 @@ export async function sessionInfo(
     .selectFrom('users as u')
     .innerJoin('organizations as o', 'o.id', 'u.org_id')
     .where('u.id', '=', userId)
-    .select(['u.name', 'u.email', 'u.role', 'o.name as org_name'])
+    .select(['u.id', 'u.name', 'u.email', 'u.role', 'o.name as org_name'])
     .executeTakeFirstOrThrow();
   return {
-    user: { name: row.name, email: row.email, role: row.role as SessionInfo['user']['role'] },
+    user: {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role as SessionInfo['user']['role'],
+    },
     organization: { name: row.org_name },
     scheduling: {
       available: schedulingAvailable,

@@ -28,6 +28,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'off',
+    // The staff app registers a service worker (decision 0071). In WebKit a page
+    // it controls sends its requests through it, where page.route() cannot see
+    // them, so the suites that answer for the API would stop working. Blocked
+    // everywhere except the test about it (e2e/roll-call-offline.spec.ts).
+    serviceWorkers: 'block',
     // At a chosen hour (scripts/e2e-at.sh) this runner, the API and the database
     // run on a moved clock; the browsers do not (it slows them to a crawl), and
     // each test's page moves its own clock instead (e2e/test.ts).
