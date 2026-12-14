@@ -59,6 +59,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   bookings: 'org_id',
   booking_files: 'org_id',
   previous_records: 'org_id',
+  setup_forms: 'org_id',
   review_asks: 'org_id',
   check_in_counts: 'org_id',
 };
@@ -271,6 +272,21 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         location_id: await makeLocation(tx, orgId),
         original_filename: 'old-log.csv',
         content_type: 'text/csv',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
+  setup_forms: async (tx, orgId) => {
+    const data = Buffer.from('%PDF-1.4 sign-in form');
+    return tx
+      .insertInto('setup_forms')
+      .values({
+        org_id: orgId,
+        original_filename: 'our-form.pdf',
+        content_type: 'application/pdf',
         size_bytes: data.length,
         sha256: createHash('sha256').update(data).digest('hex'),
         data,

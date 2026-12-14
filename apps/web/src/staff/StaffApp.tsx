@@ -10,10 +10,12 @@ import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
 import {
   BACK_FROM_CHECKOUT,
-  backFromCheckoutStartedOnStart,
+  returnFromCheckoutStartedOnStart,
   forgetCheckoutFrom,
+  noteReturnFromCheckout,
 } from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
+import { forget, rememberSession, savedSession } from './offline.ts';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
@@ -60,18 +62,21 @@ export default function StaffApp() {
   // the tab comes back): a failure keeps what is on screen.
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
 
-  // Back from a Checkout started on "Your site is ready": back there, where the
-  // next step (the poster) is, not on Billing (decision 0056).
+  // Back from a Checkout started on "Your site is ready": on to the next step,
+  // the poster (decision 0073), not Billing.
   useEffect(() => {
-    if (!backFromCheckoutStartedOnStart()) return;
+    const to = returnFromCheckoutStartedOnStart();
+    if (!to) return;
     forgetCheckoutFrom();
-    navigate('/', { replace: true, state: BACK_FROM_CHECKOUT });
+    noteReturnFromCheckout();
+    navigate(to, { replace: true, state: BACK_FROM_CHECKOUT });
   }, [navigate]);
 
   useEffect(() => {
     api.me().then(
       (s) => {
         setSession(s);
+        rememberSession(s);
         // Billing state decides the banner and the Billing link; without it the app still works.
         api.billing().then(setBilling, () => {
           setBilling(null);
@@ -79,11 +84,40 @@ export default function StaffApp() {
         });
       },
       (e: unknown) => {
-        if (e instanceof ApiError && e.code === 'unauthorized')
+        if (e instanceof ApiError && e.code === 'unauthorized') {
+          // The session ended: what it kept on this phone goes with it.
+          const saved = savedSession();
+          if (saved) forget(saved.user.id);
           navigate('~/login', { replace: true });
+        } else if (e instanceof ApiError && e.code === 'network') {
+          // No signal: open with who was signed in last, so the roll call works (decision 0071).
+          const saved = savedSession();
+          if (saved) {
+            setSession(saved);
+            setBillingFailed(true);
+          }
+        }
       },
     );
   }, [navigate]);
+
+  // Keeps the app's own files on this phone, so it opens with no signal (decision 0071).
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker
+      .register('/app-sw.js', { scope: '/app' })
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        // The files this page loaded before the worker was there to see them.
+        const keep = performance
+          .getEntriesByType('resource')
+          .map((entry) => entry.name)
+          .filter((name) => /^\/(assets|brand)\//.test(new URL(name).pathname))
+          .filter((name) => name.startsWith(location.origin));
+        registration.active?.postMessage({ keep });
+      })
+      .catch(() => undefined);
+  }, []);
 
   if (!session) return <Screen title={t('common.loading')} />;
 
@@ -96,6 +130,8 @@ export default function StaffApp() {
   if (previewing && canEdit) return <PreviewPage entryPointId={preview.entryPointId} />;
 
   const signOut = async () => {
+    // What this staff member kept on the phone goes first, signal or not.
+    forget(session.user.id);
     await api.logout().catch(() => undefined);
     navigate('~/login', { replace: true });
   };
@@ -204,6 +240,8 @@ export default function StaffApp() {
               billingFailed={billingFailed}
               onRefreshBilling={refreshBilling}
               organizationName={session.organization.name}
+              uploads={session.uploads}
+              userId={session.user.id}
             />
           </Route>
           {session.scheduling.available && (
@@ -217,7 +255,7 @@ export default function StaffApp() {
             </>
           )}
           <Route path="/roll-call">
-            <RollCallPage />
+            <RollCallPage userId={session.user.id} userName={session.user.name} />
           </Route>
           <Route path="/visits">
             <VisitLogPage canExport={canEdit} />
@@ -251,7 +289,7 @@ export default function StaffApp() {
               billing.status !== null &&
               ['trialing', 'active', 'past_due'].includes(billing.status) &&
               !billing.cancelAtPeriodEnd ? (
-              <CancelPage />
+              <CancelPage billing={billing} />
             ) : (
               <Redirect to="/billing" replace />
             )}
@@ -261,6 +299,8 @@ export default function StaffApp() {
               <PosterPage
                 entryPointId={p.entryPointId}
                 organizationName={session.organization.name}
+                billing={billing}
+                onRefreshBilling={refreshBilling}
               />
             )}
           </Route>

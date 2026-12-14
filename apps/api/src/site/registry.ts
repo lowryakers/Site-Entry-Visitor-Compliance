@@ -28,6 +28,13 @@ export const MATRIX_DOWNLOADS = {
   md: '/compare.md',
 } as const;
 
+/** The sample audit packet's address in each language (decision 0070). A PDF,
+ * not a registry row: linked from pricing, noindex. */
+export const SAMPLE_PACKET_PATHS = {
+  en: '/sample-audit-packet.pdf',
+  es: '/es/sample-audit-packet.pdf',
+} as const satisfies Record<'en' | 'es', string>;
+
 /** Where a page sits on the site: the footer groups it under these. */
 export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
 
@@ -92,7 +99,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'what is kept, who can see it, how it is protected',
   },
-  // Our own check-in record (decision 0069): totals across every site, daily.
+  // Our own check-in record (decision 0075): totals across every site, daily.
   // Not in the footer until it publishes numbers.
   {
     path: '/record',

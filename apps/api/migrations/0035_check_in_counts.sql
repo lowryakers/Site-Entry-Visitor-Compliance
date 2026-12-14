@@ -1,4 +1,4 @@
--- Our own check-in record (decision 0069): per site, per day (UTC), how many
+-- Our own check-in record (decision 0075): per site, per day (UTC), how many
 -- check-ins were started, how many finished and how many answers to a
 -- visitor's phone were a server error. Counts and nothing else: no names, no answers, no
 -- visit ids. The API adds to a row in memory and writes the sum about once a

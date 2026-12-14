@@ -22,10 +22,12 @@ import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
+import { samplePacketRoutes } from './routes/sample-packet.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
 import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
+import { setupHelpRoutes } from './routes/setup-help.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { checkInCounter, type CheckInCounter } from './domain/check-in-counts.ts';
@@ -59,7 +61,7 @@ export interface RouteRecord {
 declare module 'fastify' {
   interface FastifyInstance {
     routeTable: readonly RouteRecord[];
-    /** Our own check-in record's counts (decision 0069). */
+    /** Our own check-in record's counts (decision 0075). */
     checkIns: CheckInCounter;
   }
 }
@@ -105,9 +107,9 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
-  /** The clock the review banner's rules read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules and a helper's end read (tests move it). Absent: the real one. */
   now?: () => Date;
-  /** How often the check-in counts are written (decision 0069). Absent: once a minute. */
+  /** How often the check-in counts are written (decision 0075). Absent: once a minute. */
   checkInFlushEveryMs?: number;
 }
 
@@ -117,7 +119,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
     entry: entryAuthenticator(deps.db, Boolean(deps.billing), deps.demoEnabled === true),
-    user: userAuthenticator(deps.db),
+    user: userAuthenticator(deps.db, deps.now),
   };
   const storage = deps.storage ?? postgresStorage();
   const allPacks = loadPacks(deps.packsDir);
@@ -161,7 +163,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
-  // Our own check-in record (decision 0069): each answer adds to a sum in
+  // Our own check-in record (decision 0075): each answer adds to a sum in
   // memory as it goes out (no I/O), and the sums are written about once a minute.
   const checkIns = checkInCounter(deps.db, app.log, {
     ...(deps.now ? { now: deps.now } : {}),
@@ -230,7 +232,20 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(previousRecordRoutes(deps.db));
   await app.register(procedureRoutes(deps.db));
   await app.register(
-    teamRoutes({ db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) }),
+    teamRoutes({
+      db: deps.db,
+      publicUrl,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      now: deps.now ?? (() => new Date()),
+    }),
+  );
+  await app.register(
+    setupHelpRoutes({
+      db: deps.db,
+      publicUrl,
+      storage,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
   );
   await app.register(
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
@@ -268,6 +283,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
+  // The public sample audit packet (decision 0070), whether or not the demo is on.
+  await app.register(samplePacketRoutes(allPacks));
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
     schedulingEnabled,
     demoEnabled: deps.demoEnabled === true,

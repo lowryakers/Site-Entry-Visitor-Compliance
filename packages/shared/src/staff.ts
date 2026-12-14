@@ -141,6 +141,13 @@ export const Branding = z.object({
   welcome: LocalizedText.nullable(),
   /** "Visitor sign-in by Entrisa" at the bottom of the visitor screens (decision 0055). On unless turned off. */
   showEntrisaLink: z.boolean(),
+  /**
+   * Said when the check-in page cannot load or send within 8 seconds (decision
+   * 0072); null: the default sentence about the paper sheet. Customer text.
+   */
+  fallback: LocalizedText.nullable(),
+  /** A number the visitor can call from that screen; null: no Call button. */
+  fallbackPhone: z.string().nullable(),
 });
 /**
  * Saving branding. A field left out is left as it is; null resets it. The
@@ -153,6 +160,11 @@ export const BrandingUpdate = z.strictObject({
     .nullable()
     .optional(),
   showEntrisaLink: z.boolean().optional(),
+  fallback: z
+    .strictObject({ en: z.string().max(1000), es: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+  fallbackPhone: z.string().max(100).nullable().optional(),
 });
 export type BrandingUpdate = z.input<typeof BrandingUpdate>;
 export type Branding = z.infer<typeof Branding>;
@@ -176,6 +188,16 @@ export const ExportQuery = z
     path: ['to'],
   });
 export type ExportQuery = z.input<typeof ExportQuery>;
+
+/**
+ * "Download everything now" (decision 0069): the site's whole kept history, as
+ * the fewest ranges ExportQuery accepts, newest first. Each is downloaded
+ * through the same two export routes. Empty when there is nothing to download.
+ */
+export const ExportHistory = z.object({
+  ranges: z.array(z.object({ from: z.iso.date(), to: z.iso.date() })),
+});
+export type ExportHistory = z.infer<typeof ExportHistory>;
 
 // ── Evacuation roll call (decision 0018) ─────────────────────────────────────
 
@@ -211,6 +233,20 @@ export const RollCallSummary = z.object({
 });
 export const RollCallSummaries = z.array(RollCallSummary);
 export type RollCallSummary = z.infer<typeof RollCallSummary>;
+
+/**
+ * Starting a roll call (decision 0071). The phone makes the id, so a start sent
+ * twice (a lost answer, a phone back from no signal) is one roll call. A start
+ * time is sent only by a phone that started it with no signal; otherwise the
+ * server's clock is the start.
+ */
+export const RollCallStart = z
+  .strictObject({ id: z.uuid().optional(), startedAt: instant.optional() })
+  .refine((s) => !s.startedAt || s.id, {
+    error: 'A start time comes with the id the phone made',
+    path: ['id'],
+  });
+export type RollCallStart = z.infer<typeof RollCallStart>;
 
 /** Marking someone accounted for, or undoing a mistaken tap. */
 export const RollCallMark = z.strictObject({ visitId: z.uuid(), accounted: z.boolean() });

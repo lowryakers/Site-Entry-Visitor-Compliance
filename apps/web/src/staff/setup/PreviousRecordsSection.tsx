@@ -4,6 +4,7 @@
 import type { PreviousRecord } from '@app/shared';
 import { useEffect, useId, useState } from 'react';
 import { api } from '../../api.ts';
+import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
 import { formatDate } from '../format.ts';
@@ -58,21 +59,48 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
 
   const datesValid = (from === '' && to === '') || (from !== '' && to !== '' && from <= to);
 
-  const upload = async (file: File) => {
-    if (!datesValid) return;
+  // Several files at once (decision 0074), one after another, with one bar
+  // for all of them by bytes sent. A file refused says why; the rest go on.
+  const [progress, setProgress] = useState<{ n: number; total: number; share: number } | null>(
+    null,
+  );
+  const upload = async (files: File[]) => {
+    if (!datesValid || files.length === 0) return;
     setBusy(true);
     setStatus(null);
-    try {
-      const added = await api.uploadPreviousRecord(file, from && to ? { from, to } : null);
-      setRecords((list) => [added, ...(list ?? [])]);
-      setStatus({ tone: 'info', text: t('previous.uploaded', { name: added.filename }) });
+    const dates = from && to ? { from, to } : null;
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0) || 1;
+    let doneBytes = 0;
+    const added: PreviousRecord[] = [];
+    const failed: string[] = [];
+    for (const [i, file] of files.entries()) {
+      setProgress({ n: i + 1, total: files.length, share: doneBytes / totalBytes });
+      try {
+        const record = await setupHelpApi.uploadPreviousRecord(file, dates, (sent) => {
+          setProgress({
+            n: i + 1,
+            total: files.length,
+            share: (doneBytes + Math.min(sent, file.size)) / totalBytes,
+          });
+        });
+        added.push(record);
+        setRecords((list) => [record, ...(list ?? [])]);
+      } catch (err) {
+        failed.push(t('previous.oneFailed', { name: file.name, reason: failureReason(err) }));
+      }
+      doneBytes += file.size;
+    }
+    setProgress(null);
+    const first = added[0];
+    if (failed.length) setStatus({ tone: 'warning', text: failed.join(' ') });
+    else if (added.length === 1 && first)
+      setStatus({ tone: 'info', text: t('previous.uploaded', { name: first.filename }) });
+    else setStatus({ tone: 'info', text: t('previous.uploadedMany', { n: added.length }) });
+    if (added.length) {
       setFrom('');
       setTo('');
-    } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const remove = async (record: PreviousRecord) => {
@@ -231,13 +259,27 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
           accept=".csv,.pdf,text/csv,application/pdf"
           disabled={busy || !datesValid}
           className="sr-only"
+          multiple
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const files = [...(e.target.files ?? [])];
             e.target.value = '';
-            if (file) void upload(file);
+            void upload(files);
           }}
         />
       </label>
+      {progress && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-progress`} className="text-sm">
+            {t('previous.progress', { n: progress.n, total: progress.total })}
+          </label>
+          <progress
+            id={`${id}-progress`}
+            max={100}
+            value={Math.round(progress.share * 100)}
+            className="h-2 w-full appearance-none overflow-hidden rounded-full bg-surface [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:bg-accent"
+          />
+        </div>
+      )}
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
     </section>
   );

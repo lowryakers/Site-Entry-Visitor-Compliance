@@ -1,4 +1,4 @@
-// Our own check-in record (decision 0069): the public page /record.
+// Our own check-in record (decision 0075): the public page /record.
 //
 // It reads one thing: app.check_in_record, the sums across every site for the
 // 30 full days ending yesterday (UTC). It opens no tenant, so no row of any

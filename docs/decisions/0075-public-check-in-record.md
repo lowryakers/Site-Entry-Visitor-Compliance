@@ -1,4 +1,4 @@
-# 0069 Our own check-in record, published at /record
+# 0075 Our own check-in record, published at /record
 
 **Status: Accepted (owner, December 14, 2026).** PR-G of the December 14 build plan.
 

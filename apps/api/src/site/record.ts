@@ -1,4 +1,4 @@
-// Our own check-in record (decision 0069): the public page /record. Across
+// Our own check-in record (decision 0075): the public page /record. Across
 // every site, for the last 30 full days (UTC): check-ins started, finished,
 // and answers to a visitor's phone that were a server error. Nothing about any
 // one site or visitor: the page is built from app.check_in_record's three sums

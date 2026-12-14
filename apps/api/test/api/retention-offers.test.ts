@@ -272,6 +272,66 @@ describe('missing env skips the coupon', () => {
   });
 });
 
+// "Skip and cancel" (decision 0069): the reason is optional. With none, Stripe's
+// cancel page opens with no offer and nothing is kept but the audit row; a
+// reason picked afterwards still reaches its offer.
+describe('skip and cancel', () => {
+  const audit = (orgId: string) =>
+    withTenant(db, orgId, (tx) =>
+      tx
+        .selectFrom('audit_log')
+        .select('data')
+        .where('action', '=', 'billing.cancel_started')
+        .orderBy('occurred_at')
+        .execute(),
+    );
+
+  it('no reason: Stripe’s cancel page, no offer, no retention row, an audit row', async () => {
+    for (const plan of ['monthly', 'yearly'] as const) {
+      const { site, orgId } = await siteWith(app, { plan });
+      const before = billing.discountChecks.length;
+      const res = await cancel(app, site.cookie, {});
+      expect(res.statusCode, res.body).toBe(200);
+      RedirectTo.parse(res.json());
+      expect(billing.portalInputs.at(-1)?.flow).toEqual({
+        type: 'cancel',
+        subscriptionId: `sub_${orgId.slice(0, 8)}`,
+        returnUrl: expect.stringMatching(/\/app\/billing\?cancelled=1$/) as string,
+      });
+      // Stripe is not even asked about discounts: there is nothing to offer.
+      expect(billing.discountChecks.length).toBe(before);
+      expect(await events(orgId)).toEqual([]);
+      expect(await audit(orgId)).toEqual([{ data: { reason: null, couponOffered: false } }]);
+    }
+  });
+
+  it('a note with no reason is not kept and not emailed', async () => {
+    const { site, orgId } = await siteWith(app);
+    expect((await cancel(app, site.cookie, { note: 'private words' })).statusCode).toBe(200);
+    expect(await events(orgId)).toEqual([]);
+    const mail = await withTenant(db, orgId, (tx) =>
+      tx
+        .selectFrom('outbound_emails')
+        .select('id')
+        .where('template', '=', 'cancel_feedback')
+        .execute(),
+    );
+    expect(mail).toEqual([]);
+  });
+
+  it('skipping does not use up the offer: a reason picked next still reaches it', async () => {
+    for (const reason of RETENTION_REASONS) {
+      const { site, orgId } = await siteWith(app);
+      expect((await cancel(app, site.cookie, {})).statusCode).toBe(200);
+      expect(billing.portalInputs.at(-1)?.flow).not.toHaveProperty('retentionCoupon');
+      expect(await offered(site, reason), reason).toBe(EXPECTED[reason]);
+      expect(await events(orgId)).toEqual([
+        { reason, note: null, plan: 'monthly', trialing: false, coupon: EXPECTED[reason] },
+      ]);
+    }
+  });
+});
+
 describe('falls back without the offer', () => {
   it('a refused coupon: asks again without it, records none, logs no secret', async () => {
     const fake = new FakeBilling();
@@ -306,7 +366,8 @@ describe('access and input', () => {
   it('refuses a bad reason, a note over 1000 characters, and a plan already set to end', async () => {
     const { site, orgId } = await siteWith(app);
     expect((await cancel(app, site.cookie, { reason: 'bored' })).statusCode).toBe(400);
-    expect((await cancel(app, site.cookie, {})).statusCode).toBe(400);
+    // No reason is "Skip and cancel" (decision 0069), but no other field is accepted.
+    expect((await cancel(app, site.cookie, { skip: true })).statusCode).toBe(400);
     expect(
       (await cancel(app, site.cookie, { reason: 'other', note: 'x'.repeat(1001) })).statusCode,
     ).toBe(400);

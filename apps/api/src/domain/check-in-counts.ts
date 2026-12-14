@@ -1,4 +1,4 @@
-// Our own check-in record (decision 0069): per site, per day (UTC), check-ins
+// Our own check-in record (decision 0075): per site, per day (UTC), check-ins
 // started, finished, and answers to a visitor's phone that were a server error.
 //
 // Counting never touches a check-in's own path. An answer adds one to a
@@ -16,11 +16,11 @@ import { withTenant } from '../db/tenant.ts';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    /** The route a check-in is sent to: each answer from it is one check-in started (decision 0069). */
+    /** The route a check-in is sent to: each answer from it is one check-in started (decision 0075). */
     checkInStart?: true;
   }
   interface FastifyRequest {
-    /** Set once the visit is saved: this check-in finished (decision 0069). */
+    /** Set once the visit is saved: this check-in finished (decision 0075). */
     checkInFinished?: true;
   }
 }

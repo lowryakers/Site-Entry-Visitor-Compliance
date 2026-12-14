@@ -1,4 +1,4 @@
-// Our own check-in record (decision 0069): what is counted, that counting
+// Our own check-in record (decision 0075): what is counted, that counting
 // writes nothing on a check-in's own path, the public page's threshold and
 // site minimum, that no site's data is reachable from it, and its rate limit.
 // Its own database, so the counts and the sums are this file's alone.
