@@ -1,7 +1,8 @@
 // Appointment scheduling (decision 0047): an owner turns booking on, a carrier
 // books a time, adds the driver and bill of lading (or doesn't), and the driver
 // checks in with the booking attached. Every new screen passes axe.
-import type { Locator, Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { Language } from '@app/shared/locale';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { bookingEs } from '../src/i18n/booking-es.ts';
@@ -440,4 +441,91 @@ test('the site name in the booking notice is text, never markup', async ({ page 
   const notice = page.locator('p', { hasText: b['booking.notice'].split('{site}')[0] ?? '' });
   await expect(notice).toContainText(`appointment with ${name} and to check you in`);
   await expect(notice.locator('b')).toHaveCount(0);
+});
+
+// A time the site will not book, told for what it is (not "taken"), and the
+// times shown again. The real server decides: the request leaves with its time
+// moved to one that has begun, or one past the two weeks offered.
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
+
+/** Sends the booking (or the move) for a different start, worked out from the one chosen. */
+const startsAtMoved = (to: (chosen: Date) => Date) => async (route: Route) => {
+  const body = route.request().postDataJSON() as { startsAt: string };
+  const startsAt = to(new Date(body.startsAt)).toISOString();
+  await route.continue({ postData: JSON.stringify({ ...body, startsAt }) });
+};
+/**
+ * 90 minutes before the second open time: a start that has begun. The second
+ * time is at most an hour away, and the zone is past 01:00, so this is on the
+ * half-hour grid, today, after opening, and already started.
+ */
+const begun = (chosen: Date) => new Date(chosen.getTime() - 90 * 60_000);
+const pastTheTwoWeeks = (chosen: Date) => new Date(chosen.getTime() + 15 * 86_400_000);
+
+/** From the booking page to pressing Book on today's second open time. */
+async function pressBook(page: Page, bookingPath: string, language: Language) {
+  const b = BOOKING[language];
+  await page.goto(bookingPath);
+  await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
+  await bookableTime(page, language).click();
+  await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
+  await page.getByLabel(b['booking.details.company']).fill('Late Start Co');
+  await page.getByLabel(b['booking.details.email']).fill(`late-${String(Date.now())}@example.com`);
+  await page.getByRole('button', { name: b['booking.book'] }).click();
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: a time that has already started is said so, and the times come back`, async ({
+    page,
+  }, info) => {
+    const b = BOOKING[language];
+    await useLanguage(page, 'en');
+    await signUpSite(page, `started-${language}-${info.workerIndex}`);
+    const bookingPath = await turnOnBooking(page);
+    await useLanguage(page, language);
+    await page.route('**/api/book/*/bookings', startsAtMoved(begun));
+    await pressBook(page, bookingPath, language);
+    await expect(page.getByText(b['booking.time.started'])).toBeVisible();
+    await expect(page.getByText(b['booking.time.taken'])).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: b['booking.time.title'] })).toBeVisible();
+    await expect(bookableTime(page, language)).toBeVisible();
+    await screenIsGood(page);
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({
+      path: new URL(`${info.project.name}-booking-started-${language}.png`, SHOTS).pathname,
+    });
+  });
+}
+
+test('a time no longer within the site’s rules is said so, not "taken"', async ({ page }, info) => {
+  const b = BOOKING.en;
+  await useLanguage(page, 'en');
+  await signUpSite(page, `unavailable-${info.workerIndex}`);
+  const bookingPath = await turnOnBooking(page);
+  await page.route('**/api/book/*/bookings', startsAtMoved(pastTheTwoWeeks));
+  await pressBook(page, bookingPath, 'en');
+  await expect(page.getByText(b['booking.time.unavailable'])).toBeVisible();
+  await expect(page.getByText(b['booking.time.taken'])).toHaveCount(0);
+  await expect(bookableTime(page, 'en')).toBeVisible();
+});
+
+test('moving a booking to a time that has begun is said so, and the times come back', async ({
+  page,
+}, info) => {
+  const b = BOOKING.en;
+  await useLanguage(page, 'en');
+  await signUpSite(page, `move-started-${info.workerIndex}`);
+  const bookingPath = await turnOnBooking(page);
+  const booked = await book(page, bookingPath, 'en', `Move Late ${info.workerIndex}`);
+  await page.goto(booked.managePath);
+  await page.getByRole('button', { name: b['booking.manage.change'] }).click();
+  await page.route('**/api/bookings/manage/*/reschedule', startsAtMoved(begun));
+  const times = page.getByRole('region').getByRole('button', { pressed: false });
+  await times.nth(1).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${before(b['booking.manage.confirmChange'])}`) })
+    .click();
+  await expect(page.getByText(b['booking.time.started'])).toBeVisible();
+  await expect(page.getByText(b['booking.time.taken'])).toHaveCount(0);
+  await expect(times.first()).toBeVisible();
 });

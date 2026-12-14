@@ -83,10 +83,19 @@ type Step =
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
   | { name: 'blocked'; message: LocalizedText }
+  /** The site said "too many requests" when asked what this phone already signed: waiting to ask again. */
+  | { name: 'checking' }
+  /** Still too many after waiting: the visitor asks again themselves, never re-signs instead. */
+  | { name: 'checkFailed'; type: EntryVisitorType; given: Record<string, GivenDocument> }
   /** Kiosk only: the confirmation before the tablet resets for the next person. */
   | { name: 'done'; firstName: string; hostName: string | null }
   /** A staff preview's end: the pass the visitor would get (decision 0057). */
   | { name: 'previewPass'; pass: VisitPass };
+
+/** Waits before asking again what this phone signed, after "too many requests". */
+const RETURNING_BACKOFF_SECONDS = [1, 2, 4];
+/** A longer Retry-After is cut to this: the visitor is looking at the screen. */
+const RETURNING_WAIT_MAX_SECONDS = 8;
 
 /**
  * A staff preview of this sign-in (decision 0057): the same screens, loaded and
@@ -435,26 +444,40 @@ function SignInFlow({
   /**
    * Asks the site which agreements this phone already signed, when it could
    * matter: the phone holds a token, an email is given, and some agreement
-   * can be reused. Never on a kiosk. Any failure covers nothing.
+   * can be reused. Never on a kiosk. A failure covers nothing, except "too many
+   * requests": that is no answer at all, so the phone waits as the site asks
+   * (else 1, 2, then 4 s) and asks again, up to three more times. Still too
+   * many: 'limited', and the visitor is asked to try again, never to re-sign.
    */
-  async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[]> {
+  async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[] | 'limited'> {
     const email = person.email.trim();
     if (!returningToken || !email || !vt.agreements.some((a) => a.reusable)) return [];
-    try {
-      const answer = await api.returning(entryToken, {
-        token: returningToken,
-        email,
-        visitorTypeId: vt.id,
-      });
-      return answer.covered;
-    } catch {
-      return [];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const answer = await api.returning(entryToken, {
+          token: returningToken,
+          email,
+          visitorTypeId: vt.id,
+        });
+        return answer.covered;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 429)) return [];
+        const backoff = RETURNING_BACKOFF_SECONDS[attempt];
+        if (backoff === undefined) return 'limited';
+        setStep({ name: 'checking' });
+        const seconds = Math.min(e.retryAfter ?? backoff, RETURNING_WAIT_MAX_SECONDS);
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      }
     }
   }
 
   /** After the details and any documents: the first agreement to sign, or straight to signing in. */
   const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
     const found = await lookUpCovered(vt);
+    if (found === 'limited') {
+      setStep({ name: 'checkFailed', type: vt, given });
+      return;
+    }
     setCovered(found);
     const ids = new Set(found.map((c) => c.revisionId));
     if (vt.agreements.some((a) => !ids.has(a.revisionId))) setStep({ name: 'agreement', index: 0 });
@@ -601,10 +624,14 @@ function SignInFlow({
         const fresh = await (preview ? preview.load() : api.entryConfig(entryToken));
         onConfigChanged(fresh);
         const freshType = fresh.visitorTypes.find((v) => v.id === vt.id) ?? vt;
-        setCovered(await lookUpCovered(freshType));
         setSignatures({});
-        setStep({ name: 'agreement', index: 0 });
         setNotice(t('agreement.changed'));
+        const found = await lookUpCovered(freshType);
+        if (found === 'limited') setStep({ name: 'checkFailed', type: freshType, given });
+        else {
+          setCovered(found);
+          setStep({ name: 'agreement', index: 0 });
+        }
       } else if (e instanceof ApiError && e.code === 'storage_unavailable') {
         // The file store did not confirm the document in time (decision 0058).
         setNotice(t('upload.storageUnavailable'));
@@ -665,6 +692,44 @@ function SignInFlow({
   }
 
   if (step.name === 'previewPass') return preview ? preview.pass(step.pass, onReset) : null;
+
+  if (step.name === 'checking') {
+    return (
+      <Screen eyebrow={eyebrow} logo={logo} title={t('returning.checking')}>
+        <p role="status" className="sr-only">
+          {t('returning.checking')}
+        </p>
+      </Screen>
+    );
+  }
+
+  if (step.name === 'checkFailed') {
+    const { type: failedType, given } = step;
+    return (
+      <Screen
+        eyebrow={eyebrow}
+        logo={logo}
+        title={t('returning.failedTitle')}
+        footer={
+          <>
+            <Button onClick={() => void toAgreements(failedType, given)}>
+              {t('common.retry')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStep({ name: 'about' });
+              }}
+            >
+              {t('common.back')}
+            </Button>
+          </>
+        }
+      >
+        <Notice tone="warning">{t('returning.failed')}</Notice>
+      </Screen>
+    );
+  }
 
   if (step.name === 'done') {
     return <KioskDone eyebrow={eyebrow} logo={logo} step={step} onDone={onReset} />;

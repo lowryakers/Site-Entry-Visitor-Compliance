@@ -128,6 +128,38 @@ export function hasCapacity(
   return most < doors;
 }
 
+/**
+ * Why a start time is not offered, or null when it is. The three reasons are
+ * told apart because a visitor is told which (decision 0047): the time has
+ * begun; it no longer fits the site's rules (notice, hours, days ahead, the
+ * half-hour grid); or every door is held by other bookings.
+ */
+export type Refusal = 'started' | 'unavailable' | 'taken';
+
+export function refusal(
+  kind: BookingKind,
+  start: Date,
+  rules: SlotRules,
+  held: readonly Held[],
+  now: Date,
+): Refusal | null {
+  if (start.getTime() <= now.getTime()) return 'started';
+  if (start.getTime() < now.getTime() + rules.minNoticeMinutes * 60_000) return 'unavailable';
+  const { date, weekday } = siteDate(rules.timezone, start);
+  // Within the days offered: not on or after today + HORIZON_DAYS, site time.
+  if (date >= addDays(siteDate(rules.timezone, now).date, HORIZON_DAYS)) return 'unavailable';
+  const hours = rules.hours[weekday];
+  if (!hours) return 'unavailable';
+  const open = zonedInstant(rules.timezone, date, hours.open);
+  const close = zonedInstant(rules.timezone, date, hours.close);
+  if (!open || !close) return 'unavailable';
+  const end = new Date(start.getTime() + rules.minutes * 60_000);
+  if (start < open || end > close) return 'unavailable';
+  // On the half-hour grid from opening, as offered.
+  if ((start.getTime() - open.getTime()) % (STEP_MINUTES * 60_000) !== 0) return 'unavailable';
+  return hasCapacity(kind, start, end, held, rules.doors) ? null : 'taken';
+}
+
 /** Whether a start time fits the site's rules: hours, close, notice and a door. */
 export function isOffered(
   kind: BookingKind,
@@ -136,20 +168,7 @@ export function isOffered(
   held: readonly Held[],
   now: Date,
 ): boolean {
-  if (start.getTime() < now.getTime() + rules.minNoticeMinutes * 60_000) return false;
-  const { date, weekday } = siteDate(rules.timezone, start);
-  // Within the days offered: not on or after today + HORIZON_DAYS, site time.
-  if (date >= addDays(siteDate(rules.timezone, now).date, HORIZON_DAYS)) return false;
-  const hours = rules.hours[weekday];
-  if (!hours) return false;
-  const open = zonedInstant(rules.timezone, date, hours.open);
-  const close = zonedInstant(rules.timezone, date, hours.close);
-  if (!open || !close) return false;
-  const end = new Date(start.getTime() + rules.minutes * 60_000);
-  if (start < open || end > close) return false;
-  // On the half-hour grid from opening, as offered.
-  if ((start.getTime() - open.getTime()) % (STEP_MINUTES * 60_000) !== 0) return false;
-  return hasCapacity(kind, start, end, held, rules.doors);
+  return refusal(kind, start, rules, held, now) === null;
 }
 
 /** Days with at least one open time, nearest first, starting today in the site's zone. */

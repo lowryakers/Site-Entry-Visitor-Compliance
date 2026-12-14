@@ -13,6 +13,8 @@ export const bookingEn = {
   'booking.time.more': 'More days',
   'booking.time.none': 'No open times in the next two weeks. Contact the site.',
   'booking.time.taken': 'That time was just taken. Pick another.',
+  'booking.time.started': 'That time has already started. Please pick a later time.',
+  'booking.time.unavailable': 'That time is no longer available. Pick another.',
   'booking.details.title': 'Your details',
   'booking.details.name': 'Name',
   'booking.details.company': 'Company',

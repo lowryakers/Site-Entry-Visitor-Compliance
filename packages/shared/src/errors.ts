@@ -19,6 +19,10 @@ export const ErrorCode = z.enum([
   'demo_busy',
   // A booking's time was taken by someone else first (decision 0047).
   'slot_taken',
+  // A booking's time had already begun when it was booked or moved to.
+  'slot_started',
+  // A booking's time no longer fits the site's rules (notice, hours, days ahead).
+  'slot_unavailable',
   // The payment provider refused or failed; the details stay in the server's log.
   'billing_unavailable',
   // The file store did not answer in time where the site needs the document

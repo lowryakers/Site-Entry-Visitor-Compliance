@@ -69,6 +69,15 @@ export const STORAGE_RETRY_AFTER_SECONDS = 10;
 // one site's Wi-Fi), tight for anyone scripting against the endpoint.
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
+// The returning check (decision 0035) is read-only and cheap, and a whole crew
+// on one site's Wi-Fi asks it at shift change, so one address may ask it often.
+// Each phone (its returning token, from that address) has its own small
+// allowance: a phone that asks too often waits, and the crew around it does
+// not. The ceiling per address still stops anyone trying tokens in bulk; a
+// token is random and covers nothing without its own email.
+export const RETURNING_PER_ADDRESS = 300;
+export const RETURNING_PER_PHONE = 10;
+
 export const entryRoutes =
   (
     db: Database,
@@ -256,17 +265,34 @@ export const entryRoutes =
 
     // A returning visitor's phone asks what it need not ask again (decision
     // 0035). A POST, so the token never sits in a URL or a log line.
+    const perPhone = app.createRateLimit({
+      max: RETURNING_PER_PHONE,
+      timeWindow: '1 minute',
+      keyGenerator: (request) =>
+        `returning:${clientAddress(request, options.trustProxy === true)}:${hashToken(
+          (request.body as { token: string }).token,
+        )}`,
+    });
     app.post(
       '/api/entry/:entryToken/returning',
       {
-        config: { access: 'entry', ...limit(30) },
+        config: { access: 'entry', ...limit(RETURNING_PER_ADDRESS) },
         schema: {
           params: EntryParams,
           body: ReturningRequest,
           response: { 200: ReturningResponse },
         },
       },
-      async (request) => {
+      async (request, reply) => {
+        const phone = await perPhone(request);
+        if (!phone.isAllowed && phone.isExceeded) {
+          void reply.header('retry-after', String(phone.ttlInSeconds));
+          throw new HttpError(
+            429,
+            'rate_limited',
+            'Too many requests. Wait a moment and try again.',
+          );
+        }
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) => returningCover(tx, entry, request.body));
       },

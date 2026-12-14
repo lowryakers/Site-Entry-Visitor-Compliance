@@ -38,7 +38,7 @@ import { siteTime } from '../exports/labels.ts';
 import { detectDocumentType, enforceUploadCap, siteToday } from './documents.ts';
 import { logoPath, logoVersion } from './logo.ts';
 import { getBranding } from './branding.ts';
-import { siteDate, slotDays, isOffered, type Held, type SlotRules } from './slots.ts';
+import { siteDate, slotDays, refusal, type Held, type Refusal, type SlotRules } from './slots.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { DOCUMENT_MAX_BYTES } from '@app/shared';
 
@@ -54,7 +54,19 @@ export const COMPANY_WINDOW_AFTER_MS = 3 * 3_600_000;
 const OPEN = ['requested', 'booked'] as const;
 const HOLDING = ['requested', 'booked', 'arrived'] as const;
 
-const slotTaken = () => new HttpError(409, 'slot_taken', 'That time was just taken. Pick another.');
+/** A start that cannot be booked, with the reason the booker is told (decision 0047). */
+const REFUSED: Record<Refusal, () => HttpError> = {
+  started: () =>
+    new HttpError(409, 'slot_started', 'That time has already started. Please pick a later time.'),
+  unavailable: () =>
+    new HttpError(409, 'slot_unavailable', 'That time is no longer available. Pick another.'),
+  taken: () => new HttpError(409, 'slot_taken', 'That time was just taken. Pick another.'),
+};
+/** Throws when a start cannot be booked: begun, outside the rules, or every door held. */
+function requireOffered(...args: Parameters<typeof refusal>) {
+  const why = refusal(...args);
+  if (why) throw REFUSED[why]();
+}
 const tooMany = () =>
   new HttpError(429, 'rate_limited', 'Too many requests. Wait a moment and try again.');
 
@@ -447,8 +459,7 @@ export async function book(
   const rules = await rulesFor(tx, row, input.kind);
   const start = new Date(input.startsAt);
   const end = new Date(start.getTime() + rules.minutes * 60_000);
-  if (!isOffered(input.kind, start, rules, await held(tx, ids.locationId, start, end), now))
-    throw slotTaken();
+  requireOffered(input.kind, start, rules, await held(tx, ids.locationId, start, end), now);
 
   // Codes are unique per site; checked here under the lock, so no insert can fail on it.
   let code = confirmationCode();
@@ -623,7 +634,7 @@ export async function reschedule(
   const start = new Date(startsAt);
   const end = new Date(start.getTime() + rules.minutes * 60_000);
   const others = await held(tx, current.location_id, start, end, bookingId);
-  if (!isOffered(current.kind as BookingKind, start, rules, others, now)) throw slotTaken();
+  requireOffered(current.kind as BookingKind, start, rules, others, now);
   const status: BookingStatus = row.require_approval
     ? 'requested'
     : (current.status as BookingStatus);

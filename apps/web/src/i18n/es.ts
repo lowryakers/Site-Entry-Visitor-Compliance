@@ -92,6 +92,10 @@ export const es: Messages = {
   'agreement.alreadySigned': 'Ya firmó {title} (el {date}).',
   'agreement.view': 'Ver',
   'agreement.changed': 'Un acuerdo se acaba de actualizar. Por favor léalo de nuevo.',
+  'returning.checking': 'Revisando sus registros…',
+  'returning.failedTitle': 'Sus acuerdos firmados',
+  'returning.failed':
+    'No pudimos revisar sus acuerdos firmados en este momento. Espere un momento e inténtelo de nuevo.',
   'signIn.submitting': 'Registrando su entrada…',
   'signIn.failed': 'No se pudo completar el registro. Por favor intente de nuevo.',
   'signIn.tooManyUploads':
