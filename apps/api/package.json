@@ -17,6 +17,7 @@
     "leads:report": "node --env-file-if-exists=../../.env scripts/leads-report.ts",
     "restore:check": "node --env-file-if-exists=../../.env scripts/restore-check.ts",
     "restore:job": "node --env-file-if-exists=../../.env scripts/restore-job.ts",
+    "screening:check": "node --env-file-if-exists=../../.env scripts/screening-check.ts",
     "storage:backfill": "node --env-file-if-exists=../../.env scripts/storage-backfill.ts",
     "storage:cors": "node --env-file-if-exists=../../.env scripts/storage-cors.ts",
     "loadtest:checkin": "node --env-file-if-exists=../../.env scripts/loadtest-checkin.ts"
