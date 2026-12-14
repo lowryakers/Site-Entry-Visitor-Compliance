@@ -133,6 +133,12 @@ test('two wardens with no signal end up on one roll call, the earlier one', asyn
   // The later one reaches the server first, then the earlier one: they join into the earlier.
   await theirs.setOffline(false);
   await expect(fromSaved(other)).toBeHidden();
+  // Its start, then its tap: both on the server before the first phone is back.
+  await marksOnServer(other).toEqual([
+    ['Ana Muster', null],
+    ['Bo Muster', 'Pat Lee'],
+    ['Cy Muster', null],
+  ]);
   await context.setOffline(false);
   await expect(fromSaved(page)).toBeHidden();
   await expect(tally(page)).toHaveText(counted(2, 3));
