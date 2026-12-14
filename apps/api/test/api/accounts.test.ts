@@ -274,6 +274,8 @@ describe('sign-up', () => {
       scheduling: { available: false, enabled: false },
       // No file bucket on this server: late documents are sent inline (decision 0058).
       uploads: 'inline',
+      // Off by default (decision 0076): no "Start from your current form".
+      paperFormDrafts: false,
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });
