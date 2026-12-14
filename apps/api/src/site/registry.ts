@@ -79,6 +79,13 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     summary: 'how to get help, in English and Spanish',
   },
   {
+    path: '/plain-terms',
+    title: 'Plain terms',
+    group: 'help',
+    footer: true,
+    summary: 'the Terms of Service in plain words, each line linked to its section',
+  },
+  {
     path: '/quickstart',
     title: 'Quickstart',
     group: 'product',

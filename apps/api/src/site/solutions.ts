@@ -654,7 +654,7 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Los otros visitantes pueden ver quién se registró?',
         },
         a: {
-          en: 'No. Each visitor sees only their own sign-in. Only your staff see the list.',
+          en: 'No. Each visitor sees their own sign-in and no one else’s. The list is for your staff.',
           es: 'No. Cada visitante ve solo su propio registro. Solo su personal ve la lista.',
         },
       },
@@ -759,7 +759,7 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Un conductor necesita cita para entrar?',
         },
         a: {
-          en: 'No. Check-in never requires a booking. A booking only makes it shorter and tells your staff who is coming.',
+          en: 'No. Check-in never requires a booking. A booking just makes it shorter and tells your staff who is coming.',
           es: 'No. El registro nunca requiere cita. Una cita solo lo hace más corto y le dice a su personal quién viene.',
         },
       },
@@ -870,7 +870,7 @@ export const PAPER_TABLE = {
         es: 'En la página abierta, para que los lea cada visitante.',
       },
       app: {
-        en: 'Each visitor sees only their own. Only staff see the list.',
+        en: 'Each visitor sees their own and no one else’s. The list is for staff.',
         es: 'Cada visitante ve solo el suyo. Solo el personal ve la lista.',
       },
     },

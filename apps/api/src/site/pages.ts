@@ -239,6 +239,18 @@ export function legalSource(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): 
   return readFileSync(`${LEGAL_DIR}${doc}/${version}.md`, 'utf8');
 }
 
+/** The ids of a legal document's numbered sections ("## 4. Refunds… {#refunds}"),
+ * as its page renders them, by number, so another page can link to a section. */
+export function legalSectionIds(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): Map<number, string> {
+  const ids = new Map<number, string>();
+  for (const m of legalSource(doc, version).matchAll(/^## (\d+)\.\s+(.+)$/gm)) {
+    const raw = `${m[1] ?? ''}. ${m[2] ?? ''}`;
+    const explicit = /\s*\{#([a-z0-9-]+)\}\s*$/.exec(raw);
+    ids.set(Number(m[1]), explicit?.[1] ?? slug(raw));
+  }
+  return ids;
+}
+
 /** What each document covers, for search results and share cards. */
 const DESCRIPTIONS: Record<LegalDocument, string> = {
   terms: `${COMPANY.product}'s Terms of Service: your account, price, free trial and billing, refunds and cancellation, your data, and acceptable use.`,

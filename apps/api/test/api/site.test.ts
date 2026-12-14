@@ -128,8 +128,12 @@ describe('the front page', () => {
   it('works out the yearly saving and monthly equivalent from the prices', async () => {
     const html = (await get('/')).body;
     const saving = PRICES.monthly * 12 - PRICES.yearly;
-    expect(html).toContain(`Save $${String(saving)} a year (two months free)`);
-    expect(html).toContain(`That's $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly`);
+    expect(html).toContain(`Save $${String(saving)}, two months free`);
+    expect(html).toContain(
+      `$${String(PRICES.yearly)} a year, which is $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly.`,
+    );
+    // The yearly plan comes first (decision 0069).
+    expect(html.indexOf('<div class="plan rec">')).toBeLessThan(html.indexOf('<div class="plan">'));
     // "Two months free" has to be true of the prices.
     expect(saving).toBe(PRICES.monthly * 2);
   });
@@ -361,9 +365,9 @@ describe('the legal documents', () => {
     expect(html).not.toContain('optionally email and phone number');
   });
 
-  it('says what appointment scheduling holds, and the demo (Privacy Policy 2026-12-6)', async () => {
+  it('says what appointment scheduling holds, and the demo (since Privacy Policy 2026-12-6)', async () => {
     const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-6.');
+    expect(html).toContain(`Version ${LEGAL_VERSIONS.privacy}.`);
     expect(html).toContain(
       'appointment scheduling: the name, company and email address of the person who books',
     );
@@ -374,6 +378,35 @@ describe('the legal documents', () => {
     expect(html).toContain('reminders, appointment confirmations)');
     expect(html).toContain('Our live demo.');
     expect(html).toContain('Demo check-ins');
+  });
+
+  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0069)', async () => {
+    const text = (await get('/terms')).body.replace(/\s+/g, ' ');
+    expect(text).toContain(
+      'We fix it within 5 business days or refund what you paid in the last 12 months.',
+    );
+    expect(text).toContain('<strong>Records promise:</strong>');
+    expect(text).toContain('On request we set up one location from the forms you send us.');
+    expect(text).toContain('delete our copies within 30 days.');
+    expect(text).toContain('It takes three taps and you can skip the question.');
+    // Section 1 is unchanged from 2026-12-3.
+    const section1 = (v: string) => /## 1\.[\s\S]*?## 2\./.exec(legalSource('terms', v))?.[0];
+    expect(section1(LEGAL_VERSIONS.terms)).toBe(section1('2026-12-3'));
+  });
+
+  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0069)', async () => {
+    const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
+    for (const words of [
+      '<strong>Auditor links.</strong>',
+      '<strong>Webhooks.</strong>',
+      'Screening answers are never sent.',
+      'Published totals contain no personal data.',
+      '<strong>Setup files:</strong>',
+      'delete our copies within 30 days.',
+      'Screening answers are never kept on the device.',
+      'our support staff can see that customer',
+    ])
+      expect(text, words).toContain(words);
   });
 
   it('names every subprocessor in the privacy policy', async () => {
@@ -423,6 +456,7 @@ describe('for search engines', () => {
       'https://entrisa.com/',
       ...LEGAL_DOCUMENTS.map((doc) => `https://entrisa.com/${doc}`),
       'https://entrisa.com/support',
+      'https://entrisa.com/plain-terms',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),

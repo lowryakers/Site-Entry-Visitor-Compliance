@@ -130,7 +130,7 @@ export const MATRIX = {
   },
   status_help: {
     included: {
-      en: "In the vendor's lowest-priced plan (a free plan counts), per its public pages.",
+      en: "In the vendor's first plan by price (a free plan counts), per its public pages.",
       // es: needs a native read
       es: 'En el plan de menor precio del proveedor (un plan gratuito cuenta), según sus páginas públicas.',
     },
@@ -140,7 +140,7 @@ export const MATRIX = {
       es: 'Se vende por separado, o aparece como complemento opcional o módulo aparte.',
     },
     higher_tier: {
-      en: "Only on a plan above the vendor's lowest-priced plan.",
+      en: "Not in the vendor's first plan by price; on a plan above it.",
       // es: needs a native read
       es: 'Solo en un plan superior al de menor precio del proveedor.',
     },
@@ -215,7 +215,7 @@ export const MATRIX = {
   pending_rows: [
     {
       id: 'scheduling',
-      note: 'Appointment scheduling for deliveries and visits (decision 0047) is built but off by default. Add this row only after SCHEDULING_ENABLED is on in production and the privacy policy line is published.',
+      note: 'Appointment scheduling for deliveries and visits (decision 0047) is built but off by default. Add this row once SCHEDULING_ENABLED is on in production and the privacy policy line is published, not before.',
     },
   ],
   competitors: [
@@ -689,7 +689,7 @@ export const MATRIX = {
           plan: null,
           source_url: 'https://www.facilityos.com/visitoros/visitor-nda-document-signing',
           checked_on: '2026-12-13',
-          note: "Document signing at sign-in is described on a feature page; the pricing page lists only 'Store legal and compliance documents' for Corporate.",
+          note: "Document signing at sign-in is described on a feature page; the pricing page lists 'Store legal and compliance documents' for Corporate and says no more.",
           match_status: 'plan_not_stated',
         },
         vizito: {
@@ -1283,7 +1283,7 @@ export const MATRIX = {
           plan: 'Pro',
           source_url: 'https://www.greetly.com/pricing',
           checked_on: '2026-12-13',
-          note: "'Print visitor badges' is Pro only.",
+          note: "'Print visitor badges' is listed for Pro and not below it.",
           match_status: 'extra',
         },
         facilityos: {
@@ -1315,7 +1315,7 @@ export const MATRIX = {
       entrisa: {
         status: 'not_offered',
         note: {
-          en: 'Not offered today. Email only.',
+          en: 'Not offered today. Alerts go by email.',
           // es: needs a native read
           es: 'No se ofrece hoy. Solo correo.',
         },
@@ -1403,7 +1403,7 @@ export const MATRIX = {
           plan: 'Pro',
           source_url: 'https://www.greetly.com/pricing',
           checked_on: '2026-12-13',
-          note: "'Government-issued ID scanning' is Pro only.",
+          note: "'Government-issued ID scanning' is listed for Pro and not below it.",
           match_status: 'extra',
         },
         facilityos: {

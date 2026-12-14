@@ -55,7 +55,7 @@ ${pdf('entrisa-quickstart.pdf')}
 <p>Open <strong>QR code</strong> and choose <strong>Print poster</strong>. The poster says “Sign in here” in English and Spanish. Put it up where visitors arrive.</p></li>
 </ol>
 ${figure('quickstart-qr-code.png', 900, 534, 'The QR code screen for Salt Lake Plant, main entrance: the code, its sign-in link, and the buttons Copy link, Print poster and Open sign-in page.', '<strong>QR code</strong>: your sign-in link, <strong>Copy link</strong> and <strong>Print poster</strong>.')}
-<p class="note"><strong>Who can do what.</strong> Staff see who is on site, the visit log and roll call. Admins also edit Setup and download exports. Only an owner manages billing.</p>
+<p class="note"><strong>Who can do what.</strong> Staff see who is on site, the visit log and roll call. Admins also edit Setup and download exports. Billing is managed by an owner; admins and staff cannot change it.</p>
 ${figure('quickstart-poster.png', 840, 935, 'The entrance poster: “Sign in here” and “Regístrese aquí” above a large QR code.', 'The entrance poster, in English and Spanish.')}
 <p class="note"><strong>Records.</strong> In <strong>Setup → Records</strong>, choose how long visit records are kept: 1 to 7 years (2 by default).</p>
 <h2 id="try-it">Try it end to end</h2>
@@ -95,15 +95,15 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="data">What data ${product} keeps and why</h2>
 <ul>
 <li><strong>Visitors:</strong> what your site asks for (name, an email or phone, and optionally company), who they came to see, and arrival and departure times.</li>
-<li><strong>Screening:</strong> kept only as “passed”, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
+<li><strong>Screening:</strong> kept as “passed” and nothing more, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
 <li><strong>Agreements:</strong> the exact wording and language signed, the typed name and any drawn signature.</li>
 <li><strong>Documents</strong> visitors upload, such as a certificate of insurance. No ID photos.</li>
 <li><strong>Your account:</strong> your team’s names, work emails and roles; company and site names; billing status.</li>
 </ul>
-<p>Used only to run ${product} for you. Never sold, used for ads or used to train AI models.</p>
+<p>Used to run ${product} for you, and for nothing else. Never sold, used for ads or used to train AI models.</p>
 <h2 id="roles">Who can see it (roles)</h2>
 <ul>
-<li>Each customer’s data is kept apart <strong>in the database itself</strong> (row-level security), not only in the app.</li>
+<li>Each customer’s data is kept apart <strong>in the database itself</strong> (row-level security), as well as in the app.</li>
 <li><strong>Staff:</strong> who is on site, the visit log, signing visitors out, the QR code, roll call.</li>
 <li><strong>Admin:</strong> all of that, plus Setup and exports.</li>
 <li><strong>Owner:</strong> all of that, plus billing and managing owners.</li>
@@ -113,7 +113,7 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="sign-in">Sign-in: emailed links, no passwords</h2>
 <ul>
 <li>Owners, admins and staff sign in with an emailed link that works <strong>once, for 15 minutes</strong>.</li>
-<li>Sessions last up to 30 days. The session token is stored only as a hash, in a secure, HttpOnly cookie.</li>
+<li>Sessions last up to 30 days. The session token is stored as a hash, never as itself, in a secure, HttpOnly cookie.</li>
 <li>Asking for a link gets the same reply whether or not the address has an account.</li>
 <li>Anyone who can open a team member’s email can sign in as them, so protect those mailboxes.</li>
 </ul>
@@ -145,7 +145,7 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="payments">Payments (Stripe)</h2>
 <ul>
 <li>Subscriptions are paid through <strong>Stripe</strong>’s own checkout page and customer portal. Card numbers never reach ${product}’s servers.</li>
-<li>Only an owner can change billing.</li>
+<li>Owners can change billing; no one else can.</li>
 </ul>
 <h2 id="subprocessors">Sub-processors</h2>
 <table>
