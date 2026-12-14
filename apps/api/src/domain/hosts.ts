@@ -1,11 +1,12 @@
 // The people visitors ask for, and the email each gets when someone arrives for
 // them (decision 0017). An alert is queued in the same transaction as the visit,
 // so a host is never told about a sign-in that did not happen.
-import type { Host, HostInput, Language, LocalizedText } from '@app/shared';
+import type { Host, HostInput, Language, LocalizedText, PeopleList } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import type { TenantTx } from '../db/tenant.ts';
 import { siteTime } from '../exports/labels.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
+import { applyPeopleList } from './people-list.ts';
 
 type Actor = { orgId: string; userId: string };
 
@@ -68,6 +69,39 @@ export async function updateHost(
     .executeTakeFirst();
   if (!updated) throw notFound('Host not found');
   await audit(tx, actor, 'host.updated', id, host);
+}
+
+/**
+ * Hosts from a list (decision 0069): checked row by row, and with `add`,
+ * every good row added, each with its own audit entry, in one transaction.
+ */
+export async function addHostList(
+  tx: TenantTx,
+  actor: Actor,
+  request: { csv: string; language: Language; add: boolean },
+): Promise<PeopleList> {
+  return applyPeopleList(request.csv, {
+    add: request.add,
+    defaultLanguage: request.language,
+    taken: async (emails) => {
+      if (!emails.length) return new Set();
+      const rows = await tx
+        .selectFrom('hosts')
+        .select('email')
+        .where('active', '=', true)
+        .where('email', 'in', emails)
+        .execute();
+      return new Set(rows.map((r) => r.email.toLowerCase()));
+    },
+    addOne: async (host) => {
+      const row = await tx
+        .insertInto('hosts')
+        .values({ org_id: actor.orgId, ...host })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await audit(tx, actor, 'host.added', row.id, { ...host, from: 'list' });
+    },
+  });
 }
 
 /** Taken off the list. Kept, so past visits still say who was visited. */

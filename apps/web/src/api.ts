@@ -239,16 +239,6 @@ export const api = {
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
-  uploadPreviousRecord: (file: File, dates: { from: string; to: string } | null) =>
-    send<PreviousRecord>(
-      'POST',
-      `/api/staff/previous-records?${new URLSearchParams({
-        filename: file.name,
-        ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-      }).toString()}`,
-      // Sent as plain bytes: the server decides what the file is from its content.
-      { file: new Blob([file], { type: 'application/octet-stream' }) },
-    ),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,

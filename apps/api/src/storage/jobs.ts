@@ -166,15 +166,28 @@ export async function verifyPendingUploads(
   return result;
 }
 
+/**
+ * The tables whose rows hold a bucket object for good: a key one of them holds
+ * is never deleted. Every table with a storage_key column is here, or is
+ * pending_uploads (checked in test/invariants/storage-keys.test.ts), so a
+ * table added later cannot have its objects swept away.
+ */
+export const RECORD_KEY_TABLES = ['documents', 'booking_files', 'setup_forms'] as const;
+
 /** Whether a row still points at the key: then it must never be deleted. */
 async function stillReferenced(db: Database, key: string): Promise<boolean> {
   const orgId = orgOfKey(key);
   if (!orgId) return false;
   return withTenant(db, orgId, async (tx) => {
-    const { rows } = await sql<{ n: number }>`
-      SELECT (SELECT count(*) FROM documents WHERE storage_key = ${key})
-           + (SELECT count(*) FROM booking_files WHERE storage_key = ${key}) AS n`.execute(tx);
-    return (rows[0]?.n ?? 0) > 0;
+    // count(*) is a bigint: pg hands it over as text.
+    const { rows } = await sql<{ n: string }>`
+      SELECT ${sql.join(
+        RECORD_KEY_TABLES.map(
+          (t) => sql`(SELECT count(*) FROM ${sql.table(t)} WHERE storage_key = ${key})`,
+        ),
+        sql` + `,
+      )} AS n`.execute(tx);
+    return Number(rows[0]?.n ?? 0) > 0;
   });
 }
 
@@ -252,7 +265,7 @@ export interface SweepResult {
 
 /**
  * Nightly (02:30 America/Denver): objects older than a day with no row in
- * documents, booking_files or pending_uploads are deleted, a page of 1000 keys
+ * RECORD_KEY_TABLES or pending_uploads are deleted, a page of 1000 keys
  * at a time, at most 5000 a run. Each key names its organization, so the check
  * runs as that organization, under its own row-level security.
  */
@@ -283,12 +296,12 @@ export async function sweepOrphans(
     }
     for (const [orgId, keys] of byOrg) {
       const known = await withTenant(db, orgId, async (tx) => {
-        const { rows } = await sql<{ storage_key: string }>`
-          SELECT storage_key FROM documents WHERE storage_key = ANY (${keys})
-          UNION SELECT storage_key FROM booking_files WHERE storage_key = ANY (${keys})
-          UNION SELECT storage_key FROM pending_uploads WHERE storage_key = ANY (${keys})`.execute(
-          tx,
-        );
+        const { rows } = await sql<{ storage_key: string }>`${sql.join(
+          [...RECORD_KEY_TABLES, 'pending_uploads'].map(
+            (t) => sql`SELECT storage_key FROM ${sql.table(t)} WHERE storage_key = ANY (${keys})`,
+          ),
+          sql` UNION `,
+        )}`.execute(tx);
         return new Set(rows.map((r) => r.storage_key));
       });
       for (const key of keys) {

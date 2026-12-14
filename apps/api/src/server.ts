@@ -26,6 +26,7 @@ import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
 import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
+import { setupHelpRoutes } from './routes/setup-help.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { clientAddress } from './http/client-address.ts';
@@ -101,7 +102,7 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
-  /** The clock the review banner's rules read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules and a helper's end read (tests move it). Absent: the real one. */
   now?: () => Date;
 }
 
@@ -111,7 +112,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
   const authenticators: Authenticators = deps.authenticators ?? {
     entry: entryAuthenticator(deps.db, Boolean(deps.billing), deps.demoEnabled === true),
-    user: userAuthenticator(deps.db),
+    user: userAuthenticator(deps.db, deps.now),
   };
   const storage = deps.storage ?? postgresStorage();
   const allPacks = loadPacks(deps.packsDir);
@@ -212,7 +213,20 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(previousRecordRoutes(deps.db));
   await app.register(procedureRoutes(deps.db));
   await app.register(
-    teamRoutes({ db: deps.db, publicUrl, emailQueued: deps.onEmailQueued ?? (() => undefined) }),
+    teamRoutes({
+      db: deps.db,
+      publicUrl,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      now: deps.now ?? (() => new Date()),
+    }),
+  );
+  await app.register(
+    setupHelpRoutes({
+      db: deps.db,
+      publicUrl,
+      storage,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
   );
   await app.register(
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {

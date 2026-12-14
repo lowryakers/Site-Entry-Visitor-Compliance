@@ -24,6 +24,10 @@ const REVIEWED = [
   // The live demo (decision 0049): its one site, its daily count, its marking, its wipe.
   'app.demo_organization()',
   'app.demo_visits_today()',
+  // Setup help (decision 0069): ends helpers past their 7 days, deletes forms
+  // 30 days old (listing their bucket objects), and the helper's audit entries
+  // past the site's period. Returns two counts, never a row.
+  'app.end_setup_help()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
   // Lead follow-up (decision 0023): per site, only getting-started milestones.

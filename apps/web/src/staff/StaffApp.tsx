@@ -204,6 +204,7 @@ export default function StaffApp() {
               billingFailed={billingFailed}
               onRefreshBilling={refreshBilling}
               organizationName={session.organization.name}
+              uploads={session.uploads}
             />
           </Route>
           {session.scheduling.available && (
