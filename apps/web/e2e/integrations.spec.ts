@@ -1,4 +1,4 @@
-// Setup, Integrations (decision 0074): an owner saves a webhook address, sees
+// Setup, Integrations (decision 0077): an owner saves a webhook address, sees
 // its signing secret once, and stops sending. Refusals are explained. Checked
 // in English and Spanish for WCAG 2.2 AA, sideways scrolling and field edges;
 // screenshots are saved for review (apps/web/.e2e/screenshots/).

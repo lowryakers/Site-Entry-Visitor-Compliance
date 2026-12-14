@@ -1,4 +1,4 @@
-// The webhook's signature and its secret at rest (decision 0074).
+// The webhook's signature and its secret at rest (decision 0077).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {

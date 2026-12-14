@@ -240,6 +240,7 @@ export default function StaffApp() {
               billingFailed={billingFailed}
               onRefreshBilling={refreshBilling}
               organizationName={session.organization.name}
+              uploads={session.uploads}
               userId={session.user.id}
             />
           </Route>

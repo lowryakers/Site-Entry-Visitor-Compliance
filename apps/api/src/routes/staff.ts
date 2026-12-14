@@ -13,6 +13,8 @@ import {
   RollCallStart,
   RollCallSummaries,
   VisitDetail,
+  RefusalQuery,
+  RefusedSignIns,
   VisitLogQuery,
   VisitSummaries,
 } from '@app/shared';
@@ -55,6 +57,7 @@ import {
   ensureKioskEntryPoint,
   entryPoints,
   onSite,
+  refusals,
   signOutByStaff,
   visitDetail,
   visitLog,
@@ -117,6 +120,17 @@ export const staffRoutes =
         schema: { querystring: VisitLogQuery, response: { 200: VisitSummaries } },
       },
       async (request) => asUser(request, (tx) => visitLog(tx, request.query)),
+    );
+
+    // Refused sign-ins, for the log's "Refused" view (decision 0076). Any staff
+    // member, like the log itself.
+    app.get(
+      '/api/staff/refusals',
+      {
+        config: { access: 'user' },
+        schema: { querystring: RefusalQuery, response: { 200: RefusedSignIns } },
+      },
+      async (request) => asUser(request, (tx) => refusals(tx, request.query)),
     );
 
     app.get(

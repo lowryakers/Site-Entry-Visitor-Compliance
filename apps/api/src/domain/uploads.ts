@@ -91,7 +91,7 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking';
+  scope: 'entry' | 'late' | 'booking' | 'setup';
   kind: string;
   contentType: UploadContentType;
   size: number;
@@ -437,7 +437,7 @@ export async function lockOpenUpload(
 export async function markAttached(
   tx: TenantTx,
   uploadId: string,
-  to: { documentId?: string; bookingFileId?: string; visitId?: string },
+  to: { documentId?: string; bookingFileId?: string; setupFormId?: string; visitId?: string },
 ): Promise<boolean> {
   const r = await tx
     .updateTable('pending_uploads')
@@ -446,6 +446,7 @@ export async function markAttached(
       settled_at: new Date(),
       document_id: to.documentId ?? null,
       booking_file_id: to.bookingFileId ?? null,
+      setup_form_id: to.setupFormId ?? null,
       ...(to.visitId ? { visit_id: to.visitId } : {}),
     })
     .where('id', '=', uploadId)

@@ -122,6 +122,16 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CheckInCounts {
+  day: Timestamp;
+  errors: Generated<number>;
+  finished: Generated<number>;
+  location_id: string;
+  org_id: string;
+  started: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface DocumentNotices {
   document_id: string;
   notice: string;
@@ -304,6 +314,7 @@ export interface PendingUploads {
   retry_window_started_at: Timestamp | null;
   scope: string;
   settled_at: Timestamp | null;
+  setup_form_id: string | null;
   sha256: string;
   size_bytes: number;
   state: Generated<string>;
@@ -395,6 +406,19 @@ export interface Sessions {
   user_id: string;
 }
 
+export interface SetupForms {
+  content_type: string;
+  data: Buffer | null;
+  id: Generated<string>;
+  org_id: string;
+  original_filename: string;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
+}
+
 export interface SignatureReuses {
   agreement_revision_id: string;
   created_at: Generated<Timestamp>;
@@ -470,6 +494,7 @@ export interface Users {
   created_at: Generated<Timestamp>;
   deactivated_at: Timestamp | null;
   email: string;
+  helper_until: Timestamp | null;
   id: Generated<string>;
   name: string;
   org_id: string;
@@ -561,6 +586,7 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
@@ -585,6 +611,7 @@ export interface DB {
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;
+  setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
   "storage.backfill_state": StorageBackfillState;

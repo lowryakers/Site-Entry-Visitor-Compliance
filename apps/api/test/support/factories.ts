@@ -59,9 +59,11 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   bookings: 'org_id',
   booking_files: 'org_id',
   previous_records: 'org_id',
+  setup_forms: 'org_id',
   review_asks: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
+  check_in_counts: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -307,6 +309,21 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute();
   },
+  setup_forms: async (tx, orgId) => {
+    const data = Buffer.from('%PDF-1.4 sign-in form');
+    return tx
+      .insertInto('setup_forms')
+      .values({
+        org_id: orgId,
+        original_filename: 'our-form.pdf',
+        content_type: 'application/pdf',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
   // The org row already exists for the scoped org; a second one is inserted only
   // in the cross-tenant case, where it must be refused.
   organizations: (tx, orgId) =>
@@ -498,6 +515,17 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         org_id: orgId,
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
+      })
+      .execute(),
+  check_in_counts: async (tx, orgId) =>
+    tx
+      .insertInto('check_in_counts')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        day: '2026-12-01',
+        started: 3,
+        finished: 2,
       })
       .execute(),
   review_asks: (tx, orgId) =>

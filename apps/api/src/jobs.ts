@@ -35,7 +35,7 @@ export function startJobs(
     storage?: Storage;
     /** The orphan sweep only counts (STORAGE_SWEEP_DRY_RUN). */
     sweepDryRun?: boolean;
-    /** The sign-in webhook (decision 0074); its job does nothing without it. */
+    /** The sign-in webhook (decision 0077); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
   },
 ): Jobs {
@@ -142,6 +142,25 @@ export function startJobs(
       log.error({ err, fn: 'app.wipe_demo_data' }, 'demo: app.wipe_demo_data() failed');
     }
   };
+  // Setup help (decision 0074): a helper past its 7 days leaves the team (the
+  // session lookup already refuses it), and a form sent for setup help goes,
+  // row and bucket object, 30 days after upload.
+  const endSetupHelp = async () => {
+    try {
+      const r = await sql<{
+        helpers_ended: number;
+        forms_deleted: number;
+      }>`SELECT * FROM app.end_setup_help()`.execute(db);
+      const row = r.rows[0];
+      if (row && (row.helpers_ended || row.forms_deleted))
+        log.info(
+          { helpersEnded: row.helpers_ended, formsDeleted: row.forms_deleted },
+          'setup help ended',
+        );
+    } catch (err) {
+      log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
+    }
+  };
   // The file bucket (decision 0058): confirm uploads a visit or booking waits
   // on, delete what the purge listed, and once a night remove objects nothing
   // refers to. Each one at a time per instance; several instances share the
@@ -172,7 +191,7 @@ export function startJobs(
       ? nightlySweep(db, storage, log, { dryRun: options.sweepDryRun === true })
       : Promise.resolve(),
   );
-  // The sign-in webhook (decision 0074): every 10 seconds, one run at a time
+  // The sign-in webhook (decision 0077): every 10 seconds, one run at a time
   // per instance; several instances share the work through row locks.
   let sendingWebhooks = false;
   const webhookSettings = options.webhooks;
@@ -197,11 +216,13 @@ export function startJobs(
     setInterval(() => void remindDocuments(), 60 * 60_000),
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
     setInterval(() => void wipeDemo(), 60 * 60_000),
+    setInterval(() => void endSetupHelp(), 60 * 60_000),
   ];
   void closeStale();
   void remindDocuments();
   void applyRetention();
   void wipeDemo();
+  void endSetupHelp();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads
     ? startLeadJobs({ ...options.leads, db, log })

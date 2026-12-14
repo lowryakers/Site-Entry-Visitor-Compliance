@@ -1,4 +1,4 @@
-// Where a webhook may go (decision 0074): a public https address, never this
+// Where a webhook may go (decision 0077): a public https address, never this
 // server's own network. Checked when the address is saved and again, against
 // a fresh DNS answer, at every delivery, so a name that later points inside
 // (DNS rebinding) is refused at the moment it would be used.

@@ -24,7 +24,12 @@ declare module 'fastify' {
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 const signInRequired = () => new HttpError(401, 'unauthorized', 'Sign in required');
 
-export function userAuthenticator(db: Database): Authenticator {
+/**
+ * `now` is the clock a helper's end is checked against (decision 0074); tests
+ * move it. The session lookup also refuses a helper past its end by the
+ * database's own clock, so either one ending it is enough.
+ */
+export function userAuthenticator(db: Database, now: () => Date = () => new Date()): Authenticator {
   return async (request) => {
     const token = request.cookies[SESSION_COOKIE];
     if (!token || !TOKEN.test(token)) throw signInRequired();
@@ -33,10 +38,12 @@ export function userAuthenticator(db: Database): Authenticator {
       user_id: string;
       session_id: string;
       role: UserRole;
+      helper_until: Date | null;
     }>`
       SELECT * FROM app.resolve_session(${hashToken(token)})`.execute(db);
     const row = rows[0];
     if (!row) throw signInRequired();
+    if (row.helper_until && row.helper_until.getTime() <= now().getTime()) throw signInRequired();
     request.user = {
       orgId: row.org_id,
       userId: row.user_id,

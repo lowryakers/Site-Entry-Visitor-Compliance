@@ -42,7 +42,7 @@ export function SetupPage({
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
-  /** The server can send sign-ins to a webhook (decision 0074). */
+  /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
 }) {
   const { t, language } = useStaffI18n();
@@ -100,7 +100,7 @@ export function SetupPage({
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
     { id: 'previous', label: t('setup.nav.previous') },
-    // Only where the server has the webhook's key (decision 0074).
+    // Only where the server has the webhook's key (decision 0077).
     ...(webhooks ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
@@ -235,7 +235,7 @@ export function SetupPage({
             <PreviousRecordsSection />
           </div>
 
-          {/* A signed webhook for sign-ins and sign-outs (decision 0074); optional. */}
+          {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
           {webhooks && (
             <div id="integrations" className={CARD}>
               <IntegrationsSection onLoaded={webhooksLoaded} />

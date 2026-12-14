@@ -1,4 +1,4 @@
-// Where a webhook may go (decision 0074): public addresses only, checked when
+// Where a webhook may go (decision 0077): public addresses only, checked when
 // saved and again at every delivery. Nothing here leaves this machine: DNS is
 // stubbed, and the only server is the local receiver.
 import { randomBytes } from 'node:crypto';
