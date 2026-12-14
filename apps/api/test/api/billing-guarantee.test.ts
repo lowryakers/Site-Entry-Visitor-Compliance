@@ -1,4 +1,4 @@
-// The 60-day full refund (decision 0070), against the billing double: who may
+// The 60-day full refund (decision 0071), against the billing double: who may
 // ask, when, for how much, what Stripe is asked, and what is written down.
 // Stripe itself is never called here.
 import { randomUUID } from 'node:crypto';

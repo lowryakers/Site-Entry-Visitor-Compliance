@@ -258,7 +258,7 @@ export default function StaffApp() {
             )}
           </Route>
           <Route path="/billing/refund">
-            {/* The 60-day full refund (decision 0070): the owner's alone. The
+            {/* The 60-day full refund (decision 0071): the owner's alone. The
                 page asks the server whether it can be had, and for how much. */}
             {billing === null && !billingFailed ? (
               <p>{t('common.loading')}</p>

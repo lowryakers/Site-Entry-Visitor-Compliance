@@ -1,4 +1,4 @@
-# 0070 A full refund within 60 days, issued from Billing
+# 0071 A full refund within 60 days, issued from Billing
 
 **Status: Accepted (owner, December 14, 2026).**
 

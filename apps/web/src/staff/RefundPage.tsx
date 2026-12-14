@@ -1,4 +1,4 @@
-// The 60-day full refund (decision 0070): one screen to confirm, then what was
+// The 60-day full refund (decision 0071): one screen to confirm, then what was
 // done. The amount and the dates come from the server, which works them out
 // from Stripe; the browser sends only the language for the owner's email.
 import type { GuaranteeRefunded, GuaranteeState } from '@app/shared';

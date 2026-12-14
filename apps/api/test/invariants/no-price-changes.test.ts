@@ -4,7 +4,7 @@
 // or create a price, or create a subscription outside Checkout. The
 // subscription writes are "Keep my plan", which may touch only the scheduled
 // cancellation, and the 60-day refund's immediate cancellation (decision
-// 0070), which ends the subscription without proration or a final invoice.
+// 0071), which ends the subscription without proration or a final invoice.
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { cancelNowWith } from '../../src/billing/guarantee-stripe.ts';

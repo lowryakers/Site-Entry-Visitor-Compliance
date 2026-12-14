@@ -1,4 +1,4 @@
--- The 60-day full refund (decision 0070): what happened, step by step, as
+-- The 60-day full refund (decision 0071): what happened, step by step, as
 -- evidence. Rows are added, never edited (CLAUDE.md rule 2):
 --
 --   requested  the owner asked, inside the window. One per organization, ever:

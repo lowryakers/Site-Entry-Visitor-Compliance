@@ -468,7 +468,7 @@ export const staffEs: StaffMessages = {
   'cancel.download.failed':
     'No pudimos mostrar sus registros. Vuelva a cargar la página o descárguelos desde el registro de visitas.',
   'cancel.keep': 'Conservar mi plan',
-  // El reembolso completo de 60 días (decisión 0070). es: needs a native read
+  // El reembolso completo de 60 días (decisión 0071). es: needs a native read
   'billing.refundLine':
     'Reembolso completo si lo pide a más tardar el {date} (60 días después de su primer cobro)', // es: needs a native read
   'billing.refundButton': 'Obtener un reembolso completo', // es: needs a native read

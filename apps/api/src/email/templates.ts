@@ -78,7 +78,7 @@ const PLAN_NAME = {
   yearly: { en: 'yearly', es: 'anual' },
 } as const;
 
-// The 60-day refund (decision 0070): the amount and the dates, never card details.
+// The 60-day refund (decision 0071): the amount and the dates, never card details.
 const GuaranteeData = z.object({
   organizationName: z.string(),
   amountCents: z.int().nonnegative(),
@@ -363,7 +363,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owner who asked for the 60-day refund (decision 0070), in their language.
+  // To the owner who asked for the 60-day refund (decision 0071), in their language.
   guarantee_refunded: {
     data: GuaranteeData,
     render: (d: GuaranteeData, language: Language): RenderedEmail => {
@@ -382,7 +382,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the company's own inbox: a site took the 60-day refund (decision 0070).
+  // To the company's own inbox: a site took the 60-day refund (decision 0071).
   guarantee_refund_notice: {
     data: GuaranteeNoticeData,
     render: (d: z.infer<typeof GuaranteeNoticeData>, language: Language): RenderedEmail => {

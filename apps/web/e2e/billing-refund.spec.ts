@@ -1,4 +1,4 @@
-// The 60-day full refund (decision 0070): the line and button on Billing while
+// The 60-day full refund (decision 0071): the line and button on Billing while
 // the refund can be had, the confirm screen, and the done screen, in English
 // and Spanish, on a phone and a desk. The browser suite's server has billing
 // off, so billing and the refund routes are stubbed with what the API answers.

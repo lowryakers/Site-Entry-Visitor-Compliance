@@ -232,7 +232,7 @@ export interface BillingProvider {
    */
   couponFacts(id: string): Promise<CouponFacts | null>;
   /**
-   * The 60-day refund (decision 0070), read only: every paid invoice with money
+   * The 60-day refund (decision 0071), read only: every paid invoice with money
    * on it across these subscriptions, oldest first. The trial's zero invoice
    * is left out.
    */

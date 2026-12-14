@@ -447,7 +447,7 @@ export const staffEn = {
     'We couldn’t list your records. Reload the page, or download them from the visit log.',
   'cancel.keep': 'Keep my plan',
   'cancel.next': 'Next you’ll confirm in Stripe.',
-  // The 60-day full refund (decision 0070).
+  // The 60-day full refund (decision 0071).
   'billing.refundLine': 'Full refund if you ask by {date} (60 days after your first charge)',
   'billing.refundButton': 'Get a full refund',
   'refund.question': 'Refund {amount} and end your plan now?',
