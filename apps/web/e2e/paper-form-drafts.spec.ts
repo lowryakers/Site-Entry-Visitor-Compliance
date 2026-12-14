@@ -135,7 +135,8 @@ test('switch off: no link on Setup, and the screens are not there', async ({ pag
   // The session as a server with PAPER_FORM_DRAFTS off answers it.
   await page.route('**/api/me', async (route) => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, json: { ...(await res.json()), paperFormDrafts: false } });
+    const session = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({ response: res, json: { ...session, paperFormDrafts: false } });
   });
   await page.goto('/app/setup');
   await expect(page.locator('#types')).toBeVisible();
