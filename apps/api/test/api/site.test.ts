@@ -417,8 +417,22 @@ describe('the legal documents', () => {
 
   it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0069)', async () => {
     const security = (await get('/security')).body;
-    expect(security).toContain('a private file bucket for uploaded documents and bills of lading');
-    expect(security).toContain('<strong>Uploaded files are private:</strong>');
+    // Each file-storage line says what the Privacy Policy says, and no more (owner, December 14).
+    const privacy = (await get('/privacy')).body.replace(/\s+/g, ' ');
+    for (const words of [
+      'separate private file store at Railway',
+      'Database backups do not include those files, and the file store keeps no backup copies of its own, so a file deleted from it is gone.',
+      'encrypted at rest by Railway by default',
+      'made after Entrisa has checked that the person asking may see',
+    ]) {
+      expect(security, words).toContain(words);
+      expect(privacy, words).toContain(words);
+    }
+    // Nothing beyond the Privacy Policy: no bucket details, link lifetimes or snapshot claims.
+    const storage = /<h2 id="backups">[\s\S]*?<h2 id="retention">/.exec(security)?.[0] ?? '';
+    expect(storage).not.toBe('');
+    for (const further of ['bucket', 'about a minute', 'versioning', 'snapshot'])
+      expect(storage, further).not.toContain(further);
     // The Railway row reads the same on /security and in the Privacy Policy.
     const railway = 'Runs the application, its database and its file storage';
     expect(security).toContain(railway);

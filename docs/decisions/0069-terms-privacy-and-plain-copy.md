@@ -97,10 +97,15 @@ commit, so it can be dropped if the owner prefers the note public.
 
 ## /security matches the Privacy Policy and DPA on uploaded files
 
-Recommended, not yet approved by the owner; its own commit so it can be
-dropped. /security applies the draft in `docs/drafts/security-page-bucket-wording.md`
-(uploads in a private file bucket outside the database backups, encrypted at
-rest, opened through short-lived links after an access check, and the Railway
-row as in the Privacy Policy), with "opens only through" reworded. The
-downloadable `entrisa-security.pdf` is the owner's file and still has the
+Approved by the owner (December 14, 2026) on one condition: /security says
+what Privacy 2026-12-8 says about uploaded files and nothing production does
+not do. Its file-storage lines use the Privacy Policy's own words (a separate
+private file store at Railway; not in the database backups and no backup copies
+of its own; encrypted at rest by Railway by default; opened through a
+short-lived link after an access check). The draft's extra details (bucket,
+no versioning or snapshots, a link that works for about a minute, the bucket
+reached over HTTPS) are left out: the Privacy Policy does not say them, and
+nothing in the configuration requires an https bucket address. A test checks
+each line against the Privacy Policy and that none of those details return.
+The downloadable `entrisa-security.pdf` is the owner's file and still has the
 earlier wording; it needs a new PDF from him.
