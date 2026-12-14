@@ -1,6 +1,6 @@
 // What a new site needs to go live, on the first screen after sign-up: no
 // menus to find. Shown to owners and admins until the first visitor signs in.
-import type { BillingState, EntryPointInfo, Plan } from '@app/shared';
+import type { BillingState, EntryPointInfo, Plan, UploadMode } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -15,6 +15,7 @@ import {
 } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
 import { LogoControl, useBranding } from './setup/BrandingSection.tsx';
+import { SetupHelpOffer } from './SetupHelp.tsx';
 
 function Step({
   n,
@@ -63,6 +64,7 @@ export function GettingStarted({
   billingFailed = false,
   onRefreshBilling,
   onLoaded,
+  uploads = 'inline',
 }: {
   billing: BillingState | null;
   /** Billing could not load: count it as in, so the page is not waited on forever. */
@@ -74,6 +76,8 @@ export function GettingStarted({
   onRefreshBilling?: (() => Promise<unknown>) | undefined;
   /** Called once everything the panel shows has loaded, so the page knows its height. */
   onLoaded?: () => void;
+  /** How a file is sent: to the bucket, or inside the request (decision 0058). */
+  uploads?: UploadMode;
 }) {
   const { t, language } = useStaffI18n();
   const [point, setPoint] = useState<EntryPointInfo | null>(null);
@@ -250,6 +254,9 @@ export function GettingStarted({
           {t('start.procedureAction')}
         </Link>
       </div>
+      {/* Below the steps, not one of them (decision 0074): the ten-minute
+          setup never opens it. */}
+      <SetupHelpOffer uploads={uploads} />
     </section>
   );
 }

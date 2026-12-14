@@ -221,7 +221,8 @@ export const staffEs: StaffMessages = {
   'previous.to': 'Último día',
   'previous.datesInvalid':
     'Indique los dos días, con el primero igual o anterior al último, o deje ambos vacíos.',
-  'previous.choose': 'Subir un CSV o PDF',
+  // es: needs a native read
+  'previous.choose': 'Subir archivos CSV o PDF',
   'previous.uploading': 'Subiendo…',
   'previous.uploaded': 'Se subió {name}.',
   'previous.empty': 'Todavía no hay archivos de un sistema anterior.',
@@ -671,4 +672,94 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // Setup help (decision 0074).
+  // es: needs a native read
+  'list.open': 'Agregar una lista',
+  // es: needs a native read
+  'list.hint':
+    'Pegue filas de una hoja de cálculo o elija un archivo CSV. Columnas: nombre, correo, idioma (en o es). Hasta {max} a la vez.',
+  // es: needs a native read
+  'list.paste': 'Pegue la lista',
+  // es: needs a native read
+  'list.file': 'Elegir un archivo CSV',
+  // es: needs a native read
+  'list.checking': 'Revisando la lista…',
+  // es: needs a native read
+  'list.caption': 'Lo que se agregará',
+  // es: needs a native read
+  'list.row': 'Fila',
+  // es: needs a native read
+  'list.person': 'Persona',
+  // es: needs a native read
+  'list.status': 'Estado',
+  // es: needs a native read
+  'list.ok': 'Lista',
+  // es: needs a native read
+  'list.problem.name_missing': 'Sin nombre',
+  // es: needs a native read
+  'list.problem.name_too_long': 'El nombre tiene más de 120 caracteres',
+  // es: needs a native read
+  'list.problem.name_has_link': 'El nombre tiene una dirección web',
+  // es: needs a native read
+  'list.problem.email_invalid': 'El correo no es válido',
+  // es: needs a native read
+  'list.problem.language_invalid': 'El idioma debe ser en o es',
+  // es: needs a native read
+  'list.problem.duplicate_in_list': 'Mismo correo que una fila anterior',
+  // es: needs a native read
+  'list.problem.already_added': 'Ya está agregada',
+  // es: needs a native read
+  'list.summary': '{good} listas para agregar, {bad} con un problema (no se agregan)',
+  // es: needs a native read
+  'list.tooMany': 'Esta lista tiene {n} filas. Agregue hasta {max} a la vez.',
+  // es: needs a native read
+  'list.add': 'Agregar {n} de esta lista',
+  // es: needs a native read
+  'list.added': 'Se agregaron {n} de la lista.',
+  // es: needs a native read
+  'list.teamNote':
+    'Cada persona recibe una invitación como Personal y un correo. Puede cambiar los roles después.',
+  // es: needs a native read
+  'list.close': 'Cerrar',
+  // es: needs a native read
+  'helper.title': 'Ayuda de Entrisa',
+  // es: needs a native read
+  'helper.hint':
+    'Entrisa puede configurar su sitio por usted. Entra como administrador y su acceso termina solo después de {days} días. Puede quitarlo antes.',
+  // es: needs a native read
+  'helper.invite': 'Invitar a Entrisa como ayudante',
+  // es: needs a native read
+  'helper.until': 'Ayudante de Entrisa · su acceso termina el {date}',
+  // es: needs a native read
+  'helper.sent': 'Se invitó a Entrisa. Su acceso termina el {date}.',
+  // es: needs a native read
+  'setupHelp.title': '¿Quiere que lo configuremos nosotros?',
+  // es: needs a native read
+  'setupHelp.hint':
+    'Envíe una foto o un PDF del formulario de registro que usa hoy, y Entrisa configurará sus preguntas y acuerdos a partir de él. El archivo se borra después de {days} días.',
+  // es: needs a native read
+  'setupHelp.choose': 'Enviar una foto o un PDF',
+  // es: needs a native read
+  'setupHelp.sending': 'Enviando…',
+  // es: needs a native read
+  'setupHelp.sent':
+    'Enviado a Entrisa. Ahora invite a Entrisa como ayudante en Configuración, Su equipo, para que pueda hacer los cambios.',
+  // es: needs a native read
+  'setupHelp.team': 'Ir a Su equipo',
+  // es: needs a native read
+  'setupHelp.formsTitle': 'Formularios enviados para recibir ayuda',
+  // es: needs a native read
+  'setupHelp.form': 'Enviado el {date} por {name} · se borra el {deletes}',
+  // es: needs a native read
+  'setupHelp.download': 'Descargar {name}',
+  // es: needs a native read
+  'setupHelp.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'setupHelp.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'previous.progress': 'Subiendo {n} de {total}',
+  // es: needs a native read
+  'previous.uploadedMany': 'Se subieron {n} archivos.',
+  // es: needs a native read
+  'previous.oneFailed': '{name} no se subió: {reason}',
 };

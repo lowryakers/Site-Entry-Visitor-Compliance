@@ -4,6 +4,8 @@ import {
   AgreementRevisionCreate,
   AgreementSettings,
   HostInput,
+  PeopleList,
+  PeopleListRequest,
   SiteContent,
   SiteSettings,
   VisitorTypeCreate,
@@ -23,12 +25,13 @@ import {
   updateSettings,
   updateVisitorType,
 } from '../domain/content.ts';
-import { addHost, removeHost, updateHost } from '../domain/hosts.ts';
+import { addHost, addHostList, removeHost, updateHost } from '../domain/hosts.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const editors = { access: 'user', roles: ['owner', 'admin'] } as const;
 const TypeParams = z.object({ visitorTypeId: z.uuid() });
 const HostParams = z.object({ hostId: z.uuid() });
+const HostList = z.object({ list: PeopleList, content: SiteContent });
 const AgreementParams = z.object({ agreementId: z.uuid() });
 
 export const contentRoutes =
@@ -64,6 +67,21 @@ export const contentRoutes =
           await addHost(tx, actor, request.body);
           return loadContent(tx);
         }),
+    );
+
+    // "Add a list" (decision 0074): a preview with each bad row named, or,
+    // with `add`, every good row added in one go.
+    app.post(
+      '/api/staff/hosts/list',
+      {
+        config: { ...editors, rateLimit: { max: 20, timeWindow: '1 minute' } },
+        schema: { body: PeopleListRequest, response: { 200: HostList } },
+      },
+      async (request) =>
+        asEditor(request, async (tx, actor) => ({
+          list: await addHostList(tx, actor, request.body),
+          content: await loadContent(tx),
+        })),
     );
 
     app.put(

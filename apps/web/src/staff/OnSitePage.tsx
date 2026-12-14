@@ -1,7 +1,7 @@
 // Everyone on site right now: the list a supervisor reads out at the muster
 // point. Refreshes itself, prints cleanly, and lets staff close a visit for
 // someone who left without signing out.
-import type { BillingState, VisitSummary } from '@app/shared';
+import type { BillingState, UploadMode, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -24,6 +24,7 @@ export function OnSitePage({
   billingFailed = false,
   onRefreshBilling,
   organizationName,
+  uploads = 'inline',
   userId,
 }: {
   canEdit: boolean;
@@ -34,6 +35,8 @@ export function OnSitePage({
   /** Reads billing again (after Stripe's Checkout, until the trial shows). */
   onRefreshBilling?: () => Promise<unknown>;
   organizationName: string;
+  /** How a file is sent: to the bucket, or inside the request (decision 0058). */
+  uploads?: UploadMode;
   /** Whose phone this is: the list is kept for them alone (decision 0071). */
   userId: string;
 }) {
@@ -119,6 +122,7 @@ export function OnSitePage({
           billingFailed={billingFailed}
           onRefreshBilling={onRefreshBilling}
           onLoaded={startLoaded}
+          uploads={uploads}
         />
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
