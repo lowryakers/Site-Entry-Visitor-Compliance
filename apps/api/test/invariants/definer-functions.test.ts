@@ -18,6 +18,9 @@ const REVIEWED = [
   'app.move_to_storage(p_table text, p_id uuid, p_key text, p_sha256 text)',
   'app.storage_backfill_candidates(p_table text, p_after_at timestamp with time zone, p_after_id uuid, p_limit integer)',
   'app.storage_upload_counts()',
+  // Our own check-in record (decision 0069): sums across every site but the
+  // demo for 30 days, and how many sites are behind them. No row, no site.
+  'app.check_in_record(p_through date)',
   'app.close_stale_visits()',
   'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',

@@ -60,6 +60,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   booking_files: 'org_id',
   previous_records: 'org_id',
   review_asks: 'org_id',
+  check_in_counts: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -468,6 +469,17 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         org_id: orgId,
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
+      })
+      .execute(),
+  check_in_counts: async (tx, orgId) =>
+    tx
+      .insertInto('check_in_counts')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        day: '2026-12-01',
+        started: 3,
+        finished: 2,
       })
       .execute(),
   review_asks: (tx, orgId) =>

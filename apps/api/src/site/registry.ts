@@ -92,6 +92,16 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'what is kept, who can see it, how it is protected',
   },
+  // Our own check-in record (decision 0069): totals across every site, daily.
+  // Not in the footer until it publishes numbers.
+  {
+    path: '/record',
+    title: 'Check-in record',
+    group: 'help',
+    footer: false,
+    summary:
+      'check-ins started, finished and ended on a server error, across all sites, last 30 days',
+  },
   // The solution pages (decision 0051): one per problem a buyer searches for.
   {
     path: '/food-plant-visitor-sign-in',

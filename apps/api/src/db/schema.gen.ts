@@ -122,6 +122,16 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CheckInCounts {
+  day: Timestamp;
+  errors: Generated<number>;
+  finished: Generated<number>;
+  location_id: string;
+  org_id: string;
+  started: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface DocumentNotices {
   document_id: string;
   notice: string;
@@ -532,6 +542,7 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;

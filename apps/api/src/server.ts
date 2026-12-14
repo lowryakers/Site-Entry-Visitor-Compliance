@@ -28,6 +28,8 @@ import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
+import { checkInCounter, type CheckInCounter } from './domain/check-in-counts.ts';
+import { recordRoutes } from './routes/record.ts';
 import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
 import { reviewAskRoutes } from './routes/review-ask.ts';
@@ -57,6 +59,8 @@ export interface RouteRecord {
 declare module 'fastify' {
   interface FastifyInstance {
     routeTable: readonly RouteRecord[];
+    /** Our own check-in record's counts (decision 0069). */
+    checkIns: CheckInCounter;
   }
 }
 
@@ -103,6 +107,8 @@ export interface ServerDeps {
   reviewAsk?: ReviewAskSettings | null;
   /** The clock the review banner's rules read (tests move it). Absent: the real one. */
   now?: () => Date;
+  /** How often the check-in counts are written (decision 0069). Absent: once a minute. */
+  checkInFlushEveryMs?: number;
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
@@ -155,6 +161,18 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
   });
   registerErrorHandling(app);
+  // Our own check-in record (decision 0069): each answer adds to a sum in
+  // memory as it goes out (no I/O), and the sums are written about once a minute.
+  const checkIns = checkInCounter(deps.db, app.log, {
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.checkInFlushEveryMs ? { flushEveryMs: deps.checkInFlushEveryMs } : {}),
+  });
+  app.decorate('checkIns', checkIns);
+  app.addHook('onSend', async (request, reply, payload) => {
+    checkIns.count(request, reply);
+    return payload;
+  });
+  app.addHook('onClose', async () => checkIns.close());
   // The browser sends files to the bucket: its origin, and only it, joins connect-src.
   securityHeaders(app, publicUrl, storage.browserOrigins);
   redirectWww(app);
@@ -244,6 +262,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
   await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
+  await app.register(
+    recordRoutes(deps.db, publicUrl, {
+      demoEnabled: deps.demoEnabled === true,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
   await webRoutes(app, deps.webRoot ?? DEFAULT_WEB_ROOT, publicUrl, {
     schedulingEnabled,
     demoEnabled: deps.demoEnabled === true,

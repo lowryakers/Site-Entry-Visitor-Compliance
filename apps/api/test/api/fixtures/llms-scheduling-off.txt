@@ -16,6 +16,7 @@
 - [Support](https://entrisa.com/support): how to get help, in English and Spanish
 - [Quickstart](https://entrisa.com/quickstart): from sign-up to the first visitor
 - [Security & privacy](https://entrisa.com/security): what is kept, who can see it, how it is protected
+- [Check-in record](https://entrisa.com/record): check-ins started, finished and ended on a server error, across all sites, last 30 days
 - [Food plant visitor sign-in](https://entrisa.com/food-plant-visitor-sign-in): illness screening that stops entry, signed food safety rules, audit records
 - [Visitor management for manufacturing](https://entrisa.com/visitor-management-for-manufacturing): safety rules signed on the phone, who is on site, roll call
 - [Contractor sign-in](https://entrisa.com/contractor-sign-in): contractor rules and certificates of insurance before work starts
