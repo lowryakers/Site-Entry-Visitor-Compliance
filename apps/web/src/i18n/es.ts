@@ -17,6 +17,14 @@ export const es: Messages = {
   'entry.notFound.title': 'Este código QR no está activo',
   'entry.notFound.body': 'Pida ayuda al personal del sitio para registrarse.',
   'entry.loadFailed': 'No pudimos cargar el formulario. Revise su conexión e intente de nuevo.',
+  // When this page cannot load or send within 8 seconds (decision 0072).
+  // es: needs a native read
+  'fallback.default':
+    'Por favor escriba su nombre en la hoja de papel de la recepción. Nosotros lo agregaremos.',
+  // es: needs a native read
+  'fallback.call': 'Llamar al {phone}',
+  // es: needs a native read
+  'fallback.slowSend': 'Todavía se está enviando. Está tardando más de lo normal.',
   'entry.alreadySignedIn': 'Ya está registrado aquí.',
   'entry.viewPass': 'Ver mi pase',
   'entry.someoneElse': 'Registrar a otra persona',
