@@ -159,22 +159,28 @@ export function TeamSection({
           <label htmlFor="invite-role" className="text-sm font-medium">
             {t('team.newRole')}
           </label>
+          {/* The options are the role names; what the chosen one may do is said
+              below it. WebKit (iPhone) sizes a select to its longest option, and
+              with the hints inside, the Spanish ones made Setup wider than the
+              screen. */}
           <select
             id="invite-role"
             value={role}
             onChange={(e) => {
               setRole(e.target.value as Role);
             }}
-            // As wide as its column and no wider: WebKit sizes a select to its
-            // longest option, and the Spanish role hints are wider than an iPhone.
-            className={`${SELECT} w-full min-w-0 max-w-full`}
+            aria-describedby="invite-role-hint"
+            className={`${SELECT} w-full`}
           >
             {roles.map((r) => (
               <option key={r} value={r}>
-                {t(`team.role.${r}`)} · {t(`team.roleHint.${r}`)}
+                {t(`team.role.${r}`)}
               </option>
             ))}
           </select>
+          <p id="invite-role-hint" className="text-sm text-ink-muted">
+            {t(`team.role.${role}`)} · {t(`team.roleHint.${role}`)}
+          </p>
         </div>
         <Button type="submit" variant="secondary" disabled={busy || !name.trim() || !email.trim()}>
           {t('team.invite')}
