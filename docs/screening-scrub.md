@@ -12,37 +12,22 @@ before 0011 was applied there. The check below answers that, read-only.
 
 ## 1. Count, read-only (before merging 0031)
 
-`pnpm --filter @app/api screening:check` opens one `READ ONLY` transaction,
-prints counts and the first and last sign-in time of affected visits, rolls
-back and exits. It never prints a URL, a password, an id, a name or an answer.
-It refuses a login that RLS applies to, rather than print a reassuring 0.
+PR #101 added the count to `release`, the pre-deploy, before migrations,
+until 2026-12-31. Production's deploy log shows it as lines starting
+`screening check`, then `SCREENING CHECK: NONE STORED | STORED | REFUSED |
+ERROR …`. `src/db/screening-check.ts` runs it in one `READ ONLY` transaction
+and rolls back. It prints counts and first/last sign-in times only: never an
+id, name, email, answer or URL.
 
-It runs as a one-off job inside Railway, the same way the restore job does
-(docs/restore-test.md). Nothing is opened to the internet and nobody copies a
-connection URL.
+Release connects as the owner role. That role is NOBYPASSRLS under forced
+RLS, so the check runs `SET LOCAL ROLE app_resolver` (BYPASSRLS, NOLOGIN;
+it already has SELECT on visits and visitor types) for that transaction only.
+A login that can do neither is refused rather than shown a false 0.
 
-1. In the Railway project: **New** → **GitHub repo** → this repo, branch
-   `fix/rls-noop-migrations` (the script is not on `main` until the PR merges).
-   Rename the service `screening-check`. **No domain, no TCP proxy.**
-2. In its **Settings**:
-   - **Config-as-code → Railway Config File:** `/railway.screening-check.json`, if offered.
-   - Check each, and set by hand any that differ:
-     - Build command `node --version`
-     - **Pre-deploy command empty** (if it shows `pnpm --filter @app/api release`, clear it: that would run migrations)
-     - Start command `pnpm --filter @app/api screening:check`
-     - **Healthcheck path empty**
-     - Restart policy **Never**
-3. **Variables, as a reference only.** Never paste a value.
-   - `SCREENING_CHECK_URL` = `${{Postgres.DATABASE_URL}}`
-
-   The job switches the database name to `site_entry` itself
-   (`SCREENING_CHECK_DATABASE` overrides it).
-
-4. **Deploy and read the logs** of `screening-check`. The last line is
-   `SCREENING CHECK: NONE STORED` or `SCREENING CHECK: STORED`. Send the lines
-   above it; they hold counts and dates only.
-5. **Delete `screening-check`** the same day. Until then it redeploys on every
-   push to its branch.
+This PR (#98) removes that release hook along with adding the scrub, so the
+deploy that applies 0031 no longer prints it. Running `runScreeningCheck`
+by hand afterwards, as the owner or a superuser, must print
+`visits still holding a screening answer: 0`.
 
 What the lines mean:
 
@@ -52,9 +37,6 @@ What the lines mean:
 | `visits: N (M signed in before 0011 was applied)`            | M = 0 means 0011 had nothing to change; the no-op cost nothing.                                                                                            |
 | `visits still holding a screening answer: N`                 | What 0031 will rewrite, with the first and last sign-in. **PASS** when 0.                                                                                  |
 | `… an answer to a question no longer on its visitor type: N` | Old visits answering a question since edited or removed. The key match cannot tell if it was a screening question, so 0031 leaves these; a person decides. |
-
-After 0031 is deployed, running the job again must print
-`visits still holding a screening answer: 0`.
 
 ## 2. Audit of every migration (0001–0030)
 

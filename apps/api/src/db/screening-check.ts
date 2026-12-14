@@ -1,9 +1,12 @@
 // A read-only count of visits that still hold a screening answer (decision
-// 0021 says only "passed" is kept; docs/screening-scrub.md). Prints counts and
-// timestamps only: it never selects an answer, a name, an id or anything a
-// visitor wrote. Everything runs in one READ ONLY transaction, rolled back.
+// 0021 says only "passed" is kept; migration 0011 meant to rewrite the rest but
+// changed nothing under forced RLS, PR #98). Returns counts and timestamps
+// only: no answer, name, email or id ever leaves the database. Everything runs
+// in one READ ONLY transaction, rolled back.
 import type pg from 'pg';
-import { BYPASS_MESSAGE } from './restore-check.ts';
+
+const REFUSED =
+  'this login cannot bypass row-level security or switch to app_resolver, so every count would read 0; none are printed';
 
 export type ScreeningCheckStatus = 'PASS' | 'FAIL' | 'INFO';
 export interface ScreeningCheckLine {
@@ -24,7 +27,7 @@ export interface ScreeningCheckResult {
  * The screening questions (yes/no with a required answer) of each visitor
  * type, and each visit's answer elements matched to them that are not in the
  * stored form {"answer": null, "screening": "passed"}. The same match 0011
- * and 0031 rewrite.
+ * and the scrub (PR #98) rewrite.
  */
 const STORED_SCREENING = `
   WITH screening AS (
@@ -45,7 +48,7 @@ const STORED_SCREENING = `
  * Visits signed in before 0011's code (no questions fingerprint) with an answer
  * to a question that is no longer on the visitor type: edited away or removed,
  * so the key match cannot tell whether it was a screening question. Counted
- * for a person to decide; never changed by 0031.
+ * for a person to decide; never changed by the scrub.
  */
 const UNMATCHED_OLD = `
   SELECT v.id AS visit_id, v.signed_in_at
@@ -78,25 +81,56 @@ export async function runScreeningCheck(client: pg.Client): Promise<ScreeningChe
 
   await client.query('BEGIN READ ONLY');
   try {
-    // Under FORCE row-level security an ordinary login reads every table as
-    // empty, which would print a reassuring 0. Refuse instead.
-    const role = await client.query<{ bypass: boolean | null }>(
-      'SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user',
+    await client.query("SET LOCAL statement_timeout = '30s'");
+    const login = await client.query<{ bypass: boolean | null; meta: boolean | null }>(
+      `SELECT r.rolsuper OR r.rolbypassrls AS bypass,
+              CASE WHEN NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'meta') THEN false
+                   WHEN NOT has_schema_privilege('meta', 'USAGE') THEN false
+                   WHEN to_regclass('meta.schema_migrations') IS NULL THEN false
+                   ELSE has_table_privilege('meta.schema_migrations', 'SELECT') END AS meta
+         FROM pg_roles r WHERE r.rolname = current_user`,
     );
-    if (role.rows[0]?.bypass !== true) {
-      add('FAIL', BYPASS_MESSAGE);
-      return { lines, ok: false, stored: null, unmatched: null };
-    }
 
     const db = await client.query<{ name: string }>('SELECT current_database() AS name');
     add('INFO', `database ${db.rows[0]?.name ?? '?'}`);
 
-    const applied = await client.query<{ name: string; applied_at: Date }>(
-      `SELECT name, applied_at FROM meta.schema_migrations
-        WHERE name LIKE '0011\\_%' OR name LIKE '%\\_screening\\_scrub.sql' ORDER BY name`,
-    );
-    const migration0011 = applied.rows.find((r) => r.name.startsWith('0011_'));
-    const scrub = applied.rows.find((r) => r.name.endsWith('_screening_scrub.sql'));
+    // When each migration ran, read as the login (the owner owns meta).
+    const applied = login.rows[0]?.meta
+      ? (
+          await client.query<{ name: string; applied_at: Date }>(
+            `SELECT name, applied_at FROM meta.schema_migrations
+              WHERE name LIKE '0011\\_%' OR name LIKE '%\\_screening\\_scrub.sql' ORDER BY name`,
+          )
+        ).rows
+      : [];
+
+    // Under FORCE row-level security an ordinary login reads every table as
+    // empty, which would print a reassuring 0. The owner role (what release
+    // connects as) is not exempt, but it may switch to app_resolver, which
+    // bypasses RLS and may read visits and visitor types; the switch ends with
+    // this transaction. Any other login is refused.
+    let readAs = 'the login';
+    if (login.rows[0]?.bypass !== true) {
+      await client.query('SAVEPOINT switch_role');
+      try {
+        await client.query('SET LOCAL ROLE app_resolver');
+        readAs = 'app_resolver (SET LOCAL ROLE from the login)';
+      } catch {
+        await client.query('ROLLBACK TO SAVEPOINT switch_role');
+      }
+      const now = await client.query<{ bypass: boolean | null }>(
+        'SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user',
+      );
+      if (now.rows[0]?.bypass !== true) {
+        add('FAIL', REFUSED);
+        return { lines, ok: false, stored: null, unmatched: null };
+      }
+    }
+    const who = await client.query<{ name: string }>('SELECT current_user AS name');
+    add('INFO', `read as ${who.rows[0]?.name ?? '?'}: ${readAs}`);
+
+    const migration0011 = applied.find((r) => r.name.startsWith('0011_'));
+    const scrub = applied.find((r) => r.name.endsWith('_screening_scrub.sql'));
     add('INFO', `0011 applied at ${iso(migration0011?.applied_at ?? null)}`);
     add('INFO', `screening scrub ${scrub ? `applied at ${iso(scrub.applied_at)}` : 'not applied'}`);
 

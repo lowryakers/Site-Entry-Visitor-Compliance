@@ -250,9 +250,26 @@ describe('the scrub', () => {
 });
 
 describe('the screening check', () => {
-  it('refuses a login that row-level security applies to, rather than reporting 0', async () => {
+  it('reads as the owner by switching to app_resolver, and counts what the superuser counts', async () => {
     const result = await runScreeningCheck(owner);
-    expect(result.ok).toBe(false);
-    expect(result.stored).toBeNull();
+    expect(result.lines.map((l) => l.text)).toContain(
+      'read as app_resolver: app_resolver (SET LOCAL ROLE from the login)',
+    );
+    expect({ stored: result.stored, unmatched: result.unmatched }).toEqual({
+      stored: 0,
+      unmatched: 4,
+    });
+  });
+
+  it('refuses a login that can neither bypass RLS nor switch, rather than reporting 0', async () => {
+    const runtime = new pg.Client({ connectionString: TEST_DB.runtimeUrl });
+    await runtime.connect();
+    try {
+      const result = await runScreeningCheck(runtime);
+      expect(result.ok).toBe(false);
+      expect(result.stored).toBeNull();
+    } finally {
+      await runtime.end();
+    }
   });
 });
