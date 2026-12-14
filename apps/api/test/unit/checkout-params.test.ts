@@ -70,6 +70,13 @@ describe('checkoutSessionParams', () => {
     expect(params.subscription_data).not.toHaveProperty('trial_period_days');
   });
 
+  it('turns Managed Payments off on every session, with or without a trial (it refuses custom_text)', () => {
+    for (const withTrial of [true, false])
+      expect(checkoutSessionParams(input({ withTrial }), options).managed_payments).toEqual({
+        enabled: false,
+      });
+  });
+
   it('keeps everything else as before', () => {
     const params = checkoutSessionParams(input({ plan: 'yearly', quantity: 2 }), options);
     expect(params).toMatchObject({
