@@ -8,12 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { dollars, publishedOn } from '../../src/site/compare.ts';
-import { COMPETITORS, type Pair } from '../../src/site/competitors.ts';
+import { type Competitor, COMPETITORS, type Pair } from '../../src/site/competitors.ts';
 import {
   cheapestPaid,
   COST_GUIDE_FROM,
   COST_GUIDE_PATHS,
   COST_TEXT,
+  costGuidePage,
   quoteVendors,
 } from '../../src/site/cost-guide.ts';
 import { PUBLIC_PAGES } from '../../src/site/registry.ts';
@@ -377,5 +378,36 @@ describe('the cost guide, in both languages', () => {
     expect(note).toContain(
       lang === 'en' ? 'Entrisa is not affiliated' : 'Entrisa no está afiliada',
     );
+  });
+});
+
+// No real vendor lacks a verified US-dollar figure today (Sign In App's were
+// verified on 2026-12-13, decision 0066), so a made-up one keeps that branch
+// tested: its row shows the vendor's words and "not verified", and no figure.
+describe('the cost guide with a vendor that has no verified figure (made up for the test)', () => {
+  const unverified: Competitor = {
+    ...(COMPETITORS[1] as Competitor),
+    product: 'Made-up Product',
+    plans: [
+      {
+        name: 'Core',
+        price: {
+          en: 'Per site, billed yearly. See their pricing page for your currency.',
+          es: 'Por sitio, con facturación anual. Consulte su página de precios para ver su moneda.',
+        },
+        perYearForOneSite: null,
+      },
+    ],
+  };
+
+  it.each(LANGS)('%s: the row says the currency is not verified, and shows no figure', (lang) => {
+    const html = main(costGuidePage(lang, APP, false, [...COMPETITORS, unverified]));
+    const rows = priceRows(html);
+    const r = rows[COMPETITORS.length];
+    expect(r?.name).toBe('Made-up Product (SwipedOn)');
+    expect(r?.year).toBe(t('notVerified', lang));
+    expect(numbersIn(text(r?.published ?? ''))).toEqual([]);
+    expect(r?.row).not.toMatch(/£|€|\$/);
+    if (lang === 'es') expect(r?.published).toMatch(/^<span lang="en">/);
   });
 });

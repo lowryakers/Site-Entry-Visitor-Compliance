@@ -7,7 +7,8 @@ import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource, SITE_TEXT } from '../../src/site/pages.ts';
-import { COST_GUIDE_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { COST_GUIDE_PATHS, MATRIX_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import { MATRIX_FEATURES, MATRIX_VENDORS } from '../../src/site/feature-matrix.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
@@ -42,12 +43,16 @@ const SCRIPTS_OF = (url: string) => [
 // Solution and comparison pages tag their sign-up links with their slug (decisions 0051, 0052).
 // The cost guide tags both languages' links cost-guide (decision 0063).
 const COST_GUIDE = Object.values(COST_GUIDE_PATHS) as string[];
+// The feature comparison tags both languages' links compare (decision 0066).
+const MATRIX_PAGES = Object.values(MATRIX_PATHS) as string[];
 const SIGNUP_OF = (url: string) =>
   SOLUTIONS.some((s) => s.path === url) || COMPETITORS.some((c) => `/${c.slug}` === url)
     ? `${APP}/signup?from=${url.slice(1)}`
     : COST_GUIDE.includes(url)
       ? `${APP}/signup?from=cost-guide`
-      : `${APP}/signup`;
+      : MATRIX_PAGES.includes(url)
+        ? `${APP}/signup?from=compare`
+        : `${APP}/signup`;
 /** A page's language, from <html lang>: English, or Spanish where a page is
  * served in Spanish (decision 0063). */
 const langOf = (html: string) => (/<html lang="(en|es)">/.exec(html)?.[1] ?? 'none') as 'en' | 'es';
@@ -250,6 +255,15 @@ describe('every public page', () => {
       const compareSources = compared
         ? [compared.sourceUrl, ...(compared.byQuote ?? []).map((v) => v.sourceUrl), SQF_SOURCE]
         : [];
+      // The feature comparison links every cell's and price's source, and its
+      // two languages name each other's address (decision 0066).
+      const matrixSources = MATRIX_PAGES.includes(url)
+        ? [
+            ...MATRIX_VENDORS.map((c) => c.match.source_url),
+            ...MATRIX_FEATURES.flatMap((f) => Object.values(f.cells).map((c) => c.source_url)),
+            ...MATRIX_PAGES.map((path) => `https://entrisa.com${path}`),
+          ]
+        : [];
       // The cost guide links every competitor's source, and its two languages
       // name each other's address (hreflang, decision 0063).
       const costSources = COST_GUIDE.includes(url)
@@ -265,6 +279,7 @@ describe('every public page', () => {
         ...(toolSources[url] ? [toolSources[url]] : []),
         ...compareSources,
         ...costSources,
+        ...matrixSources,
         canonical,
         ...sources,
       ];
@@ -414,6 +429,7 @@ describe('for search engines', () => {
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
       ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
       ...COST_GUIDE.map((path) => `https://entrisa.com${path}`),
+      ...MATRIX_PAGES.map((path) => `https://entrisa.com${path}`),
     ]);
     for (const loc of locs) expect((await get(new URL(loc).pathname)).statusCode, loc).toBe(200);
   });

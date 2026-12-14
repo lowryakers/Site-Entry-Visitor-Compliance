@@ -31,3 +31,11 @@
 - [iLobby alternative](https://entrisa.com/ilobby-alternative): Entrisa beside FacilityOS VisitorOS: dated, sourced prices for one site
 - [Visitor management software cost](https://entrisa.com/visitor-management-software-cost): what visitor sign-in software costs for one site for a year: dated, sourced prices
 - [Costo del software de gestión de visitantes](https://entrisa.com/es/visitor-management-software-cost): the cost guide in Spanish
+- [Feature comparison](https://entrisa.com/compare): Entrisa beside five visitor sign-in vendors, what each plan costs for one site and what it includes, every cell dated and linked
+- [Comparación de funciones](https://entrisa.com/es/compare): the feature comparison in Spanish
+
+## Comparison data
+
+- [Feature comparison](https://entrisa.com/compare): the page (HTML), Entrisa beside five vendors, every cell dated and linked
+- [Comparison data, Markdown](https://entrisa.com/compare.md): every cell's status, plan, source and the date it was checked, to read or paste into an AI tool
+- [Comparison data, JSON](https://entrisa.com/compare.json): the same data as JSON

@@ -313,8 +313,14 @@ const STYLE = `
 }
 `;
 
-/** The guide in one language. */
-export function costGuidePage(lang: Lang, appUrl: string, demo = false): string {
+/** The guide in one language. `competitors` is the data file; a test passes
+ * its own list to reach a row no real vendor has today (no verified figure). */
+export function costGuidePage(
+  lang: Lang,
+  appUrl: string,
+  demo = false,
+  competitors: readonly Competitor[] = COMPETITORS,
+): string {
   const t = (key: Key, values: Record<string, string> = {}) => fill(COST_TEXT[key][lang], values);
   const pair = (p: Pair, values: Record<string, string> = {}) => fill(p[lang], values);
   // A vendor's own words: English on either page, and marked so on the Spanish one.
@@ -345,7 +351,7 @@ export function costGuidePage(lang: Lang, appUrl: string, demo = false): string 
       dollars(PRICES.monthly * 12),
       entrisaSource,
     ),
-    ...COMPETITORS.map((c) => {
+    ...competitors.map((c) => {
       const product = escapeHtml(c.product);
       const aka = c.name === c.product ? '' : ` (${escapeHtml(c.name)})`;
       const src = source(c.sourceUrl, product, c.checkedOn);
@@ -382,12 +388,13 @@ export function costGuidePage(lang: Lang, appUrl: string, demo = false): string 
     }),
   ];
 
-  const free = COMPETITORS.filter((c) => c.plans.some((p) => p.perYearForOneSite === 0));
+  const free = competitors.filter((c) => c.plans.some((p) => p.perYearForOneSite === 0));
   const freeLines = free.map((c) =>
     t('freePlan', { product: escapeHtml(c.product), text: escapeHtml(pair(c.freePlan)) }),
   );
 
-  const paid = COMPETITORS.map(cheapestPaid)
+  const paid = competitors
+    .map(cheapestPaid)
     .map((p) => p?.perYearForOneSite ?? null)
     .filter((n): n is number => n !== null);
   const values = {

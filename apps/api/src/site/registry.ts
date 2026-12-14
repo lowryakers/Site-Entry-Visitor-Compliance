@@ -15,6 +15,19 @@ export const COST_GUIDE_PATHS = {
   es: '/es/visitor-management-software-cost',
 } as const satisfies Record<'en' | 'es', string>;
 
+/** The feature comparison's address in each language (decision 0066). */
+export const MATRIX_PATHS = {
+  en: '/compare',
+  es: '/es/compare',
+} as const satisfies Record<'en' | 'es', string>;
+
+/** The feature comparison's data, to download (decision 0066). Not HTML, so
+ * not registry rows: /llms.txt lists them in its own section. */
+export const MATRIX_DOWNLOADS = {
+  json: '/compare.json',
+  md: '/compare.md',
+} as const;
+
 /** Where a page sits on the site: the footer groups it under these. */
 export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
 
@@ -167,6 +180,23 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     group: 'compare',
     footer: false,
     summary: 'the cost guide in Spanish',
+  },
+  // The feature comparison (decision 0066), in English and Spanish. The footer
+  // links the English one; the two link each other.
+  {
+    path: MATRIX_PATHS.en,
+    title: 'Feature comparison',
+    group: 'compare',
+    footer: true,
+    summary:
+      'Entrisa beside five visitor sign-in vendors, what each plan costs for one site and what it includes, every cell dated and linked',
+  },
+  {
+    path: MATRIX_PATHS.es,
+    title: 'Comparación de funciones',
+    group: 'compare',
+    footer: false,
+    summary: 'the feature comparison in Spanish',
   },
 ];
 

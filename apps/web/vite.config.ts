@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 // The API's own security headers, CSP included, so the built app runs under
 // exactly the production policy in the browser tests (vite preview serves it).
 import { pageSecurityHeaders } from '../api/src/http/security-headers.ts';
-import { SCHEDULING_PAGES, SITEMAP_PATHS } from '../api/src/site/registry.ts';
+import { MATRIX_DOWNLOADS, SCHEDULING_PAGES, SITEMAP_PATHS } from '../api/src/site/registry.ts';
 
 // The API's address in development and in browser tests (which run their own).
 // The public website (front page, legal pages, help and guides, /health, the
@@ -16,6 +16,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SITE_PATHS = [
   ...SITEMAP_PATHS,
   ...SCHEDULING_PAGES.map((page) => page.path),
+  ...Object.values(MATRIX_DOWNLOADS),
   '/health',
   '/try',
   '/sitemap.xml',
