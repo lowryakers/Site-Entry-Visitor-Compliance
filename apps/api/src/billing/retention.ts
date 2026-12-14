@@ -3,17 +3,64 @@
 import type { Plan, SubscriptionStatus } from '@app/shared';
 import type { RetentionReason } from '@app/shared/retention';
 
-// The coupons themselves live in Stripe, set by STRIPE_COUPON_RETENTION_50 and
-// STRIPE_COUPON_RETENTION_FREE_MONTH. Decision 0038 made them fixed amounts
-// ($19.50 off for three months; $39 off once), sized for the $39 monthly
-// price. Decision 0067 raised the price to $49 and left them as they are: for
-// a site still on $39 they are still half off and a free month; for a site on
-// $49 they are $19.50 and $39 off. Whether to make $24.50 / $49 coupons is
-// Lowry's call (two settings in Stripe and Railway; no code changes).
+/**
+ * The two retention coupons (decision 0038, percentages since 2026-12-14):
+ * 50% off for three months, and 100% off one invoice (a month free). As
+ * percentages they fit every monthly price: $49, and $39 for a site that kept
+ * its earlier price (decision 0067). They live in Stripe under these ids, in
+ * test and live; the app only reads them.
+ */
+export const RETENTION_COUPONS = {
+  fifty: { id: 'entrisa_retention_50_3mo', percentOff: 50, duration: 'repeating', months: 3 },
+  freeMonth: { id: 'entrisa_retention_1mo_free', percentOff: 100, duration: 'once', months: null },
+} as const;
+
+/** What the app needs to know about a coupon in Stripe; null when Stripe has none by that id. */
+export interface CouponFacts {
+  valid: boolean;
+  percentOff: number | null;
+  duration: string;
+  months: number | null;
+}
+
+/**
+ * Looks up both coupons once (at start-up) and keeps only those Stripe has,
+ * valid and exactly as described above. Any other answer hides that offer (it
+ * fails closed) and logs one error naming the coupon and why. Cancelling
+ * always still works.
+ */
+export async function checkRetentionCoupons(
+  lookUp: (id: string) => Promise<CouponFacts | null>,
+  logError: (message: string) => void,
+): Promise<RetentionCoupons> {
+  const checked: RetentionCoupons = { ...NO_COUPONS };
+  for (const key of ['fifty', 'freeMonth'] as const) {
+    const want = RETENTION_COUPONS[key];
+    let problem: string | null;
+    try {
+      const got = await lookUp(want.id);
+      problem = !got
+        ? 'not found'
+        : !got.valid
+          ? 'no longer valid'
+          : got.percentOff !== want.percentOff ||
+              got.duration !== want.duration ||
+              got.months !== want.months
+            ? `not ${String(want.percentOff)}% off ${want.duration === 'once' ? 'once' : `for ${String(want.months)} months`}`
+            : null;
+    } catch (err) {
+      problem = `could not be read (${(err as Error).message.slice(0, 200)})`;
+    }
+    if (problem) logError(`Stripe retention coupon ${want.id}: ${problem}; that offer is not made`);
+    else checked[key] = want.id;
+  }
+  return checked;
+}
+
 export interface RetentionCoupons {
-  /** The three-month coupon, for "it costs too much". */
+  /** 50% off for three months, for "it costs too much". */
   fifty: string | null;
-  /** The once-off coupon on the next invoice, for "not using it enough" and "only part of the year". */
+  /** One month free (100% off the next invoice), for "not using it enough" and "only part of the year". */
   freeMonth: string | null;
 }
 
@@ -35,8 +82,8 @@ export function couponFor(input: {
         : null;
   if (!coupon) return null;
   // Monthly plans only, a trial on the monthly plan included. Never yearly: the
-  // once-off coupon would come off a whole yearly invoice, and the three-month
-  // coupon would run out before a yearly plan's next invoice.
+  // month-free coupon would take a whole yearly invoice, and the three-month
+  // coupon would take half of one.
   if (input.plan !== 'monthly') return null;
   // past_due is a card problem, not a price problem.
   if (input.status !== 'trialing' && input.status !== 'active') return null;

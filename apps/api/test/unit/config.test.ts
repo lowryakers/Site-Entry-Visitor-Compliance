@@ -32,35 +32,22 @@ it('refuses to start with Resend chosen but no key, naming the setting', () => {
   ).toBe('resend');
 });
 
-it('reads the retention coupons as optional, and refuses an empty one', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
-  const absent = parseConfig(ServerConfig, base);
-  expect(absent.STRIPE_COUPON_RETENTION_50).toBeUndefined();
-  expect(absent.STRIPE_COUPON_RETENTION_FREE_MONTH).toBeUndefined();
-  const present = parseConfig(ServerConfig, {
-    ...base,
-    STRIPE_COUPON_RETENTION_50: 'entrisa_retention_50_3mo',
-    STRIPE_COUPON_RETENTION_FREE_MONTH: 'entrisa_retention_1mo_free',
-  });
-  expect(present).toMatchObject({
-    STRIPE_COUPON_RETENTION_50: 'entrisa_retention_50_3mo',
-    STRIPE_COUPON_RETENTION_FREE_MONTH: 'entrisa_retention_1mo_free',
-  });
-  expect(() => parseConfig(ServerConfig, { ...base, STRIPE_COUPON_RETENTION_50: '' })).toThrow(
-    /STRIPE_COUPON_RETENTION_50/,
-  );
-  expect(() =>
-    parseConfig(ServerConfig, { ...base, STRIPE_COUPON_RETENTION_FREE_MONTH: '' }),
-  ).toThrow(/STRIPE_COUPON_RETENTION_FREE_MONTH/);
-  // Billing on without them still starts: the offers are simply not made.
-  expect(
-    parseConfig(ServerConfig, {
+it('the old retention-coupon settings change nothing: the ids are in code and checked against Stripe (decision 0038)', () => {
+  const base = {
+    DATABASE_URL: 'postgres://u:p@h/db',
+    BILLING_PROVIDER: 'stripe',
+    STRIPE_SECRET_KEY: 'sk_test_x',
+    STRIPE_WEBHOOK_SECRET: 'whsec_x',
+  };
+  const without = parseConfig(ServerConfig, base);
+  for (const value of ['entrisa_retention_1950_3mo', '']) {
+    const withThem = parseConfig(ServerConfig, {
       ...base,
-      BILLING_PROVIDER: 'stripe',
-      STRIPE_SECRET_KEY: 'sk_test_x',
-      STRIPE_WEBHOOK_SECRET: 'whsec_x',
-    }).BILLING_PROVIDER,
-  ).toBe('stripe');
+      STRIPE_COUPON_RETENTION_50: value,
+      STRIPE_COUPON_RETENTION_FREE_MONTH: value,
+    });
+    expect(withThem).toEqual(without);
+  }
 });
 
 it('billing needs only the key and the webhook secret; the old price-id settings change nothing (decision 0067)', async () => {
