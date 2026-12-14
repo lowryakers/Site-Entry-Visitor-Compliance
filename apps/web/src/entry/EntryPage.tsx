@@ -50,6 +50,10 @@ const importDocumentStep = retryableImport(
   '__chunk:DocumentStep__',
 );
 const importPassPage = retryableImport(() => import('./PassPage.tsx'), '__chunk:PassPage__');
+const importWelcomeBack = retryableImport(
+  () => import('./WelcomeBack.tsx'),
+  '__chunk:WelcomeBack__',
+);
 import {
   bookedNote,
   demoPass,
@@ -58,7 +62,9 @@ import {
   rememberedDocument,
   rememberedPerson,
   rememberedReturning,
+  rememberedVisit,
   type CoveredNote,
+  type RememberedPerson,
 } from './pass-store.ts';
 import { SignaturePad } from './SignaturePad.tsx';
 import { DemoBanner, useNoIndex } from './Demo.tsx';
@@ -91,8 +97,14 @@ interface Signature {
 const documentStep = onDemand(() => importDocumentStep().then((m) => m.DocumentStep));
 const DocumentStep = documentStep.Component;
 export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage));
+// "Welcome back" (decision 0075): only a returning visitor on their own phone
+// needs it, fetched as soon as the page sees one.
+const welcomeBack = onDemand(() => importWelcomeBack().then((m) => m.WelcomeBack));
+const WelcomeBack = welcomeBack.Component;
 
 type Step =
+  /** A returning visitor on their own phone: last time's details, one Sign in (decision 0075). */
+  | { name: 'welcome' }
   | { name: 'type' }
   | { name: 'about' }
   | { name: 'document'; index: number }
@@ -167,6 +179,37 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   const [existingPass, setExistingPass] = useState(() =>
     preview ? null : passStore.get(entryToken),
   );
+  // A pass kept on this phone may be closed by now (signed out by staff, or at
+  // the end of the day): then it is forgotten, and the visitor signs in again
+  // without first tapping past "You're signed in here" (decision 0075).
+  const [passChecked, setPassChecked] = useState(false);
+  useEffect(() => {
+    if (!existingPass || passChecked) return;
+    let current = true;
+    const forget = () => {
+      if (!current) return;
+      passStore.clear(entryToken);
+      setExistingPass(null);
+    };
+    api.pass(entryToken, existingPass).then(
+      (p) => {
+        if (p.signedOutAt !== null) forget();
+        else if (current) setPassChecked(true);
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && e.code === 'not_found') forget();
+        // No answer: as before, the pass is offered.
+        else if (current) setPassChecked(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [entryToken, existingPass, passChecked]);
+  // A visitor this phone remembers: "Welcome back" is fetched now, with the form.
+  useEffect(() => {
+    if (!preview && rememberedPerson.get()) welcomeBack.prefetch();
+  }, [preview]);
   const [attempt, setAttempt] = useState(0);
   // Each new visitor on a kiosk gets a fresh sign-in, with nothing of the last one.
   const [round, setRound] = useState(0);
@@ -217,6 +260,8 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   // Eight seconds without the form (decision 0072): the site's sentence and
   // number. The load goes on; if it arrives, the form replaces this screen.
   const slow = useTooLong(config === null && loadError === null);
+  // A pass check that takes as long: the pass is offered, as before.
+  const passSlow = useTooLong(existingPass !== null && !passChecked);
 
   if (loadError === 'not_found') {
     return (
@@ -257,6 +302,9 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   // already leaves it off for a kiosk; the check here keeps it off whatever.
   const linkPlace = config.site.entrisaLink && !config.site.kiosk ? 'check-in' : null;
   // A shared tablet never shows anyone's pass: the next person must not reach it.
+  if (existingPass && !config.site.kiosk && !passChecked && !passSlow) {
+    return <Screen title={t('common.loading')} />;
+  }
   if (existingPass && !config.site.kiosk) {
     return (
       <SiteBrandProvider brand={brand}>
@@ -370,8 +418,6 @@ function SignInFlow({
     [],
   );
   const onlyType = config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined;
-  const [typeId, setTypeId] = useState<string | undefined>(onlyType?.id);
-  const [step, setStep] = useState<Step>(onlyType ? { name: 'about' } : { name: 'type' });
   // A returning visitor on their own phone starts with their details filled in.
   // Never on a shared kiosk tablet.
   // The demo (decision 0049) never uses or keeps a real visitor's details: it
@@ -380,14 +426,34 @@ function SignInFlow({
   const [remembered, setRemembered] = useState(() =>
     config.site.kiosk || config.site.demo || preview ? null : rememberedPerson.get(),
   );
+  // "Welcome back" (decision 0075): a remembered visitor whose details still
+  // hold, at a QR code where this phone signed in before. Not from a booking's
+  // link, which brings its own details.
+  const [returning] = useState(() =>
+    remembered && !bookingToken ? welcomeFor(config, entryToken, remembered) : null,
+  );
+  const [typeId, setTypeId] = useState<string | undefined>(returning?.type.id ?? onlyType?.id);
+  const [step, setStep] = useState<Step>(
+    returning ? { name: 'welcome' } : onlyType ? { name: 'about' } : { name: 'type' },
+  );
+  /** Where Back from the documents and agreements leads: "Welcome back" or the details. */
+  const [origin, setOrigin] = useState<'welcome' | 'about'>(returning ? 'welcome' : 'about');
+  const back: Step = origin === 'welcome' ? { name: 'welcome' } : { name: 'about' };
   const [person, setPerson] = useState<Person>(() =>
     config.site.demo
       ? { ...EMPTY_PERSON, firstName: 'Sam', lastName: 'Rivera', phone: '(555) 010-0123' }
-      : { ...EMPTY_PERSON, ...remembered },
+      : {
+          ...EMPTY_PERSON,
+          ...remembered,
+          hostId: returning?.hostId ?? '',
+          hostName: returning?.hostName ?? '',
+        },
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [documents, setDocuments] = useState<Record<string, GivenDocument>>({});
+  // From "Welcome back": only the documents to give again; null is all of them.
+  const [docsToGive, setDocsToGive] = useState<DocumentKind[] | null>(null);
   // Kinds the site would not take today (its daily upload limit, decision 0048).
   const [capKinds, setCapKinds] = useState<DocumentKind[]>([]);
   // False where the site blocks missing documents: the visitor sees staff.
@@ -445,6 +511,36 @@ function SignInFlow({
   // 0035), as the site answered. The site decides again at sign-in.
   const [covered, setCovered] = useState<CoveredAgreement[]>([]);
   const returningToken = config.site.kiosk || preview ? null : rememberedReturning.get(entryToken);
+  // "Welcome back" asks the site what is covered, and which documents on file
+  // are still current, as it opens (WelcomeBack.tsx). Used once, at its Sign in.
+  const [checks] = useState(() =>
+    returning
+      ? importWelcomeBack().then((m) =>
+          m.startChecks(entryToken, returning.type, person.email.trim(), returningToken),
+        )
+      : null,
+  );
+  // Its answer on what is covered, used once: at its own Sign in, or at the
+  // details' Continue after Edit if the type and email are the same. Asking
+  // again would count twice against a crew on one Wi-Fi (decision 0065).
+  const welcomeCovered = useRef<{
+    typeId: string;
+    email: string;
+    covered: Promise<CoveredAgreement[] | null>;
+  } | null>(null);
+  useEffect(() => {
+    if (checks && returning)
+      welcomeCovered.current = {
+        typeId: returning.type.id,
+        email: person.email.trim(),
+        covered: checks.then(
+          (c) => c.covered,
+          () => null,
+        ),
+      };
+    // Once, as "Welcome back" opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A booking (decision 0047): pre-filled from its link, or a code the visitor types.
   const [prefill, setPrefill] = useState<BookingPrefill | null>(null);
   const [bookingCode, setBookingCode] = useState('');
@@ -507,10 +603,14 @@ function SignInFlow({
   // Steps: the type (when there is a choice), details, each document, each
   // agreement. Shown only when there is more than one.
   const typeSteps = onlyType ? 0 : 1;
+  /** The documents to give, in order: from "Welcome back", only those not on file. */
+  const docKinds = (vt: EntryVisitorType) => docsToGive ?? vt.documents;
+  // Steps before the documents: the type and the details, or "Welcome back".
+  const lead = origin === 'welcome' ? 1 : typeSteps + 1;
   const totalFor = (vt: EntryVisitorType) =>
     typeSteps + 1 + vt.documents.length + toSign(vt).length;
   const progress = (n: number) => {
-    const total = type ? totalFor(type) : 0;
+    const total = type ? lead + docKinds(type).length + toSign(type).length : 0;
     return total > 1 ? t('step.of', { n, total }) : undefined;
   };
 
@@ -546,7 +646,14 @@ function SignInFlow({
 
   /** After the details and any documents: the first agreement to sign, or straight to signing in. */
   const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
-    const found = await lookUpCovered(vt);
+    // What "Welcome back" was already told, once; else the site is asked now.
+    const known = welcomeCovered.current;
+    welcomeCovered.current = null;
+    const reused =
+      known && known.typeId === vt.id && known.email === person.email.trim()
+        ? await known.covered
+        : null;
+    const found = reused ?? (await lookUpCovered(vt));
     if (found === 'limited') {
       setStep({ name: 'checkFailed', type: vt, given });
       return;
@@ -670,6 +777,12 @@ function SignInFlow({
       if (config.site.demo) demoPass.set(result.passToken);
       else {
         rememberedPerson.set(person);
+        // The type and host, for "Welcome back" next time. Never the answers.
+        rememberedVisit.set(entryToken, {
+          visitorTypeId: vt.id,
+          hostId: person.hostId,
+          hostName: person.hostName,
+        });
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
@@ -711,11 +824,11 @@ function SignInFlow({
         setNotice(t('upload.storageUnavailable'));
       } else if (e instanceof ApiError && e.code === 'too_many_uploads') {
         // The site is at its daily limit: back to the first new file, to go on without it.
-        const kinds = vt.documents.filter((k) => {
+        const kinds = docKinds(vt).filter((k) => {
           const d = given[k];
           return d !== null && d !== undefined && 'data' in d;
         });
-        const first = vt.documents.findIndex((k) => kinds.includes(k));
+        const first = docKinds(vt).findIndex((k) => kinds.includes(k));
         if (first >= 0) {
           setCapKinds(kinds);
           setCapCanContinue(e.canContinue !== false);
@@ -797,7 +910,7 @@ function SignInFlow({
             <Button
               variant="secondary"
               onClick={() => {
-                setStep({ name: 'about' });
+                setStep(back);
               }}
             >
               {t('common.back')}
@@ -831,7 +944,7 @@ function SignInFlow({
             <Button
               variant="secondary"
               onClick={() => {
-                setStep({ name: 'about' });
+                setStep(back);
               }}
             >
               {t('blocked.back')}
@@ -843,6 +956,63 @@ function SignInFlow({
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
       </Screen>
+    );
+  }
+
+  /** Everything this phone keeps about the visitor goes, and the form starts empty. */
+  const forget = () => {
+    rememberedPerson.clear();
+    rememberedDocument.clearAll();
+    rememberedReturning.clearAll();
+    rememberedVisit.clearAll();
+    setRemembered(null);
+    setPerson(EMPTY_PERSON);
+  };
+  /** From "Welcome back" to the full form: the type choice where there is one. */
+  const leaveWelcome = () => {
+    setOrigin('about');
+    setDocsToGive(null);
+    setStep(onlyType ? { name: 'about' } : { name: 'type' });
+  };
+
+  if (step.name === 'welcome' && type) {
+    const hostLabel = person.hostId
+      ? (config.site.hosts.find((h) => h.id === person.hostId)?.name ?? '')
+      : person.hostName.trim();
+    return (
+      <WelcomeBack
+        eyebrow={eyebrow}
+        logo={logo}
+        welcome={welcome}
+        firstName={person.firstName.trim()}
+        company={person.company.trim()}
+        host={hostLabel}
+        typeName={onlyType ? null : localize(type.name, language)}
+        type={type}
+        answers={answers}
+        onAnswersChange={setAnswers}
+        checks={checks}
+        onSignIn={(onFile) => {
+          void (async () => {
+            // Documents still current are given as they are; the others are asked for.
+            const given = { ...documents, ...onFile };
+            const needed = type.documents.filter((k) => !onFile[k]);
+            setDocuments(given);
+            setDocsToGive(needed);
+            if (needed.length) setStep({ name: 'document', index: 0 });
+            else await toAgreements(type, given);
+          })();
+        }}
+        onChange={leaveWelcome}
+        forgetLabel={t('details.notYou', { name: fullName })}
+        onForget={() => {
+          forget();
+          leaveWelcome();
+        }}
+        submitting={submitting}
+        notice={notice}
+        trouble={trouble}
+      />
     );
   }
 
@@ -878,7 +1048,7 @@ function SignInFlow({
         logo={logo}
         // With one visitor type the flow starts here: this is the first screen.
         welcome={onlyType ? welcome : undefined}
-        progress={progress(typeSteps + 1)}
+        progress={progress(lead)}
         type={type}
         person={person}
         onPersonChange={setPerson}
@@ -889,13 +1059,7 @@ function SignInFlow({
         booking={prefill}
         bookingCode={config.site.bookings && !prefill ? bookingCode : null}
         onBookingCode={setBookingCode}
-        onForget={() => {
-          rememberedPerson.clear();
-          rememberedDocument.clearAll();
-          rememberedReturning.clearAll();
-          setRemembered(null);
-          setPerson(EMPTY_PERSON);
-        }}
+        onForget={forget}
         onBack={
           onlyType
             ? undefined
@@ -904,7 +1068,7 @@ function SignInFlow({
               }
         }
         onNext={() => {
-          if (type.documents.length) setStep({ name: 'document', index: 0 });
+          if (docKinds(type).length) setStep({ name: 'document', index: 0 });
           else void toAgreements(type, documents);
         }}
         submitting={submitting}
@@ -914,15 +1078,16 @@ function SignInFlow({
     );
   }
 
+  const kinds = docKinds(type);
   if (step.name === 'document') {
-    const kind = type.documents[step.index];
+    const kind = kinds[step.index];
     if (!kind) return null;
     return (
       <DocumentStep
         key={kind}
         eyebrow={eyebrow}
         logo={logo}
-        progress={progress(typeSteps + 2 + step.index)}
+        progress={progress(lead + 1 + step.index)}
         kind={kind}
         entryToken={entryToken}
         remember={!config.site.kiosk && !preview}
@@ -935,7 +1100,7 @@ function SignInFlow({
         onCapReached={onCapReached}
         noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
-          setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : { name: 'about' });
+          setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : back);
         }}
         onNext={(given) => {
           const next = { ...documents, [kind]: given };
@@ -943,31 +1108,29 @@ function SignInFlow({
           if (capKinds.includes(kind) && !capAtIssue) {
             // Going on without a file the site would not take: the next such
             // file, else straight back to signing in, signatures kept.
-            const after = type.documents.findIndex(
-              (k, i) => i > step.index && capKinds.includes(k),
-            );
+            const after = kinds.findIndex((k, i) => i > step.index && capKinds.includes(k));
             if (after >= 0) setStep({ name: 'document', index: after });
             else void submit(type, signatures, next, capKinds);
             return;
           }
-          if (step.index + 1 < type.documents.length)
-            setStep({ name: 'document', index: step.index + 1 });
+          if (step.index + 1 < kinds.length) setStep({ name: 'document', index: step.index + 1 });
           else void toAgreements(type, next);
         }}
       />
     );
   }
 
+  if (step.name !== 'agreement') return null;
   const pending = toSign(type);
   const agreement = pending[step.index];
   if (!agreement) return null;
-  const lastDocument = type.documents.length - 1;
+  const lastDocument = kinds.length - 1;
   return (
     <AgreementStep
       key={agreement.revisionId}
       eyebrow={eyebrow}
       logo={logo}
-      progress={progress(typeSteps + 2 + type.documents.length + step.index)}
+      progress={progress(lead + 1 + kinds.length + step.index)}
       agreement={agreement}
       // What this phone already signed, said once, above the first agreement left.
       alreadySigned={step.index === 0 ? coveredNotesFor(type, covered, language) : []}
@@ -983,7 +1146,7 @@ function SignInFlow({
             ? { name: 'agreement', index: step.index - 1 }
             : lastDocument >= 0
               ? { name: 'document', index: lastDocument }
-              : { name: 'about' },
+              : back,
         );
       }}
       onSign={(signature) => {
@@ -1141,9 +1304,6 @@ function AboutStep({
   const setPerson = (field: keyof Person) => (value: string) => {
     onPersonChange({ ...person, [field]: value });
   };
-  const setAnswer = (key: string) => (value: string) => {
-    onAnswersChange({ ...answers, [key]: value });
-  };
   const asked = shownQuestions(type.questions, answers);
   // At least one way to reach them, and each one typed must look right
   // (decision 0044): the same rules the API applies.
@@ -1156,7 +1316,6 @@ function AboutStep({
     email: !email || looksLikeEmail(email) ? undefined : t('details.emailInvalid'),
     phone: !phone || looksLikePhone(phone) ? undefined : t('details.phoneInvalid'),
   };
-  const unanswered = (key: string, required: boolean) => required && !answers[key]?.trim();
   const shown = (e: string | undefined) => (showErrors ? e : undefined);
 
   const submit = (e: SyntheticEvent) => {
@@ -1167,7 +1326,7 @@ function AboutStep({
       errors.contact ||
       errors.email ||
       errors.phone ||
-      asked.some((q) => unanswered(q.key, q.required))
+      unanswered(asked, answers)
     ) {
       setShowErrors(true);
       setAttempts((n) => n + 1);
@@ -1274,56 +1433,12 @@ function AboutStep({
             describedBy={shown(errors.contact) ? contactErrorId : undefined}
           />
         </fieldset>
-        {asked.length > 0 && <h2 className="pt-2 text-lg font-semibold">{t('questions.title')}</h2>}
-        {asked.map((q) => {
-          const label = localize(q.label, language);
-          const error =
-            showErrors && unanswered(q.key, q.required) ? t('questions.answerThis') : undefined;
-          switch (q.type) {
-            case 'text':
-              return (
-                <TextField
-                  key={q.key}
-                  label={label}
-                  value={answers[q.key] ?? ''}
-                  onChange={setAnswer(q.key)}
-                  maxLength={q.maxLength}
-                  optional={!q.required}
-                  enterKeyHint="next"
-                  error={error}
-                />
-              );
-            case 'yes_no':
-              return (
-                <ChoiceGroup
-                  key={q.key}
-                  legend={label}
-                  layout="row"
-                  value={answers[q.key]}
-                  onChange={setAnswer(q.key)}
-                  error={error}
-                  options={[
-                    { value: 'yes', label: t('questions.yes') },
-                    { value: 'no', label: t('questions.no') },
-                  ]}
-                />
-              );
-            case 'choice':
-              return (
-                <ChoiceGroup
-                  key={q.key}
-                  legend={label}
-                  value={answers[q.key]}
-                  onChange={setAnswer(q.key)}
-                  error={error}
-                  options={q.options.map((o) => ({
-                    value: o.value,
-                    label: localize(o.label, language),
-                  }))}
-                />
-              );
-          }
-        })}
+        <Questions
+          type={type}
+          answers={answers}
+          onAnswersChange={onAnswersChange}
+          showErrors={showErrors}
+        />
         {/* Required first: name, a way to reach them, the site's questions. Optional last. */}
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
@@ -1379,6 +1494,88 @@ function AboutStep({
         )}
       </form>
     </Screen>
+  );
+}
+
+/** A question the visitor must still answer. */
+export const unanswered = (asked: EntryVisitorType['questions'], answers: Record<string, string>) =>
+  asked.some((q) => q.required && !answers[q.key]?.trim());
+
+/**
+ * The site's questions for a visitor type, asked fresh every visit: answers
+ * are never kept on the phone (decision 0021).
+ */
+export function Questions({
+  type,
+  answers,
+  onAnswersChange,
+  showErrors,
+}: {
+  type: EntryVisitorType;
+  answers: Record<string, string>;
+  onAnswersChange: (a: Record<string, string>) => void;
+  showErrors: boolean;
+}) {
+  const { t, language } = useI18n();
+  const setAnswer = (key: string) => (value: string) => {
+    onAnswersChange({ ...answers, [key]: value });
+  };
+  const asked = shownQuestions(type.questions, answers);
+  return (
+    <>
+      {asked.length > 0 && <h2 className="pt-2 text-lg font-semibold">{t('questions.title')}</h2>}
+      {asked.map((q) => {
+        const label = localize(q.label, language);
+        const error =
+          showErrors && q.required && !answers[q.key]?.trim()
+            ? t('questions.answerThis')
+            : undefined;
+        switch (q.type) {
+          case 'text':
+            return (
+              <TextField
+                key={q.key}
+                label={label}
+                value={answers[q.key] ?? ''}
+                onChange={setAnswer(q.key)}
+                maxLength={q.maxLength}
+                optional={!q.required}
+                enterKeyHint="next"
+                error={error}
+              />
+            );
+          case 'yes_no':
+            return (
+              <ChoiceGroup
+                key={q.key}
+                legend={label}
+                layout="row"
+                value={answers[q.key]}
+                onChange={setAnswer(q.key)}
+                error={error}
+                options={[
+                  { value: 'yes', label: t('questions.yes') },
+                  { value: 'no', label: t('questions.no') },
+                ]}
+              />
+            );
+          case 'choice':
+            return (
+              <ChoiceGroup
+                key={q.key}
+                legend={label}
+                value={answers[q.key]}
+                onChange={setAnswer(q.key)}
+                error={error}
+                options={q.options.map((o) => ({
+                  value: o.value,
+                  label: localize(o.label, language),
+                }))}
+              />
+            );
+        }
+      })}
+    </>
   );
 }
 
@@ -1611,4 +1808,28 @@ function WaitingUpload({ upload }: { upload: DirectUpload }) {
       }}
     />
   );
+}
+
+/**
+ * Whether a remembered visitor gets "Welcome back" at this QR code (decision
+ * 0075), and with which type and host: their details must still be complete
+ * by today's rules, and the type they chose last time still offered (or the
+ * site's only one). A host no longer on the site's list is left out.
+ */
+function welcomeFor(config: EntryConfig, entryToken: string, person: RememberedPerson) {
+  const email = person.email.trim();
+  const phone = person.phone.trim();
+  if (!person.firstName.trim() || !person.lastName.trim() || (!email && !phone)) return null;
+  if ((email && !looksLikeEmail(email)) || (phone && !looksLikePhone(phone))) return null;
+  const last = rememberedVisit.get(entryToken);
+  const type =
+    config.visitorTypes.find((v) => v.id === last?.visitorTypeId) ??
+    (config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined);
+  if (!type) return null;
+  const hosts = config.site.hosts;
+  return {
+    type,
+    hostId: last && hosts.some((h) => h.id === last.hostId) ? last.hostId : '',
+    hostName: hosts.length === 0 ? (last?.hostName ?? '') : '',
+  };
 }

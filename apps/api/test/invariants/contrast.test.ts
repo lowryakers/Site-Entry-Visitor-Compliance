@@ -12,6 +12,7 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 const PUBLIC = read('../../src/site/pages.ts');
 const HOME = read('../../src/site/home.ts');
 const APP = read('../../../web/src/styles/app.css');
+const DAY = read('../../../web/src/entry/day-badge.ts');
 
 /** The public site's :root tokens, by name: --ink → #0B1F2A. */
 function publicTokens(): Map<string, string> {
@@ -196,6 +197,18 @@ const PAIRS: Pair[] = [
   { kind: 'focus ring', what: 'staff: ring on warm page', fg: STAFF_RING, bg: t('surface') },
   { kind: 'focus ring', what: 'staff: ring on white cards', fg: STAFF_RING, bg: t('paper') },
 ];
+
+// ── The pass's colors of the day (decision 0075): white text, every one ──
+// Read from day-badge.ts, so a color added there is checked here.
+const dayColors = [...DAY.matchAll(/key: '([a-z]+)', background: '(#[0-9a-fA-F]{6})'/g)];
+if (dayColors.length < 2) throw new Error('no day colors found in day-badge.ts');
+for (const m of dayColors)
+  PAIRS.push({
+    kind: 'text',
+    what: `pass: white on the day's ${m[1] ?? ''}`,
+    fg: WHITE,
+    bg: m[2] ?? '',
+  });
 
 const rows: string[] = [];
 afterAll(() => {

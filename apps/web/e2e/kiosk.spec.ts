@@ -74,6 +74,8 @@ test('on someone’s own phone, starting over is a button, not a small link', as
   await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
   await page.goto(entryUrl('starter'));
   await page.getByRole('button', { name: m['entry.someoneElse'] }).click();
+  // "Welcome back" (decision 0075) has it too; here, the full form's.
+  await page.getByRole('button', { name: m['welcome.change'] }).click();
   await page.getByRole('button', { name: guest?.name.en ?? '' }).click();
   const startOver = page.getByRole('button', {
     name: m['details.notYou'].replace('{name}', 'Cy Kiosk'),

@@ -97,6 +97,10 @@ test('the pass shows it in both languages; switched off in Setup, it goes from e
   await expect(page.getByRole('button', { name: m['entry.someoneElse'] })).toBeVisible();
   await expect(anyLink(page)).toHaveCount(0);
   await page.getByRole('button', { name: m['entry.someoneElse'] }).click();
+  // "Welcome back" (decision 0075), the visitor this phone remembers.
+  await expect(page.getByRole('button', { name: m['welcome.change'] })).toBeVisible();
+  await expect(anyLink(page)).toHaveCount(0);
+  await page.getByRole('button', { name: m['welcome.change'] }).click();
   await expect(page.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
   await expect(anyLink(page)).toHaveCount(0);
 

@@ -1,6 +1,6 @@
 // Steps shared by the browser suites: setting the language, checking a screen,
 // answering a pack's question, drawing a signature.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { localize, type Language } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import type { DocumentKind, Pack } from '@app/shared';
@@ -200,6 +200,25 @@ export async function giveDocuments(
   }
 }
 
+/**
+ * From the QR link to the full form, whatever this phone holds from before:
+ * past "You're signed in here" and, for a visitor it remembers, past "Welcome
+ * back" (decision 0075) with its Edit. Waits for `next`, the first thing of
+ * the full form (the type choice, or the details where there is one type).
+ */
+export async function toFullForm(page: Page, language: Language, next: Locator) {
+  const m = CATALOG[language];
+  const again = page.getByRole('button', { name: m['entry.someoneElse'] });
+  const edit = page.getByRole('button', { name: m['welcome.change'] });
+  await expect(again.or(edit).or(next).first()).toBeVisible();
+  if (await again.isVisible()) {
+    await again.click();
+    await expect(edit.or(next).first()).toBeVisible();
+  }
+  if (await edit.isVisible()) await edit.click();
+  await expect(next).toBeVisible();
+}
+
 /** A driver signs in at the site's QR code, start to pass, in English. */
 export async function driverArrives(page: Page, qrPath: string, first: string) {
   const m = CATALOG.en;
@@ -208,10 +227,8 @@ export async function driverArrives(page: Page, qrPath: string, first: string) {
   );
   if (!driver) throw new Error('starter pack has no driver');
   await page.goto(qrPath);
-  const another = page.getByRole('button', { name: m['entry.someoneElse'] });
   const type = page.getByRole('button', { name: driver.name.en });
-  await expect(another.or(type).first()).toBeVisible();
-  if (await another.isVisible()) await another.click();
+  await toFullForm(page, 'en', type);
   await type.click();
   await page.getByLabel(m['details.firstName']).fill(first);
   await page.getByLabel(m['details.lastName']).fill('Muster');

@@ -46,6 +46,25 @@ export const es: Messages = {
   'details.host': '¿A quién viene a ver?',
   'details.hostNotListed': 'No aparece, o no estoy seguro',
   'details.notYou': '¿No es {name}? Empezar de nuevo',
+  // A returning visitor on their own phone (decision 0075).
+  // es: needs a native read
+  'welcome.title': 'Hola de nuevo, {name}',
+  // es: needs a native read
+  'welcome.same': '¿La misma empresa y la misma persona a quien visita que la última vez?',
+  // es: needs a native read
+  'welcome.sameDetails': '¿Los mismos datos que la última vez?',
+  // es: needs a native read
+  'welcome.as': 'Viene como',
+  // es: needs a native read
+  'welcome.change': '¿Algo cambió? Editar',
+  // es: needs a native read
+  'welcome.signIn': 'Registrar entrada',
+  // es: needs a native read
+  'welcome.newTitle': 'También esta vez',
+  // es: needs a native read
+  'welcome.sign': 'Lea y firme: {title}',
+  // es: needs a native read
+  'welcome.document': 'Agregue una copia vigente: {document}',
   'questions.title': 'Algunas preguntas',
   'questions.yes': 'Sí',
   'questions.no': 'No',
@@ -144,6 +163,23 @@ export const es: Messages = {
   'entrisaLink.text': 'Registro de visitantes con Entrisa',
   'entrisaLink.newTab': '(se abre en una pestaña nueva)',
   'pass.invalid': 'Este pase no es válido.',
+  // The pass's color and word, which change each day (decision 0075).
+  // es: needs a native read
+  'pass.dayColor': 'Color del día',
+  // es: needs a native read
+  'pass.color.blue': 'Azul',
+  // es: needs a native read
+  'pass.color.green': 'Verde',
+  // es: needs a native read
+  'pass.color.purple': 'Morado',
+  // es: needs a native read
+  'pass.color.red': 'Rojo',
+  // es: needs a native read
+  'pass.color.orange': 'Naranja',
+  // es: needs a native read
+  'pass.color.teal': 'Turquesa',
+  // es: needs a native read
+  'pass.color.brown': 'Café',
   'notFound.title': 'Página no encontrada',
   'names.noLinks': 'Los nombres no pueden contener direcciones web.',
   'entry.booking': 'Reserva {code} · {time} {kind}',

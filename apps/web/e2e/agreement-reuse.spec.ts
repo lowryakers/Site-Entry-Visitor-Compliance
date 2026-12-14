@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, toFullForm, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 import {
   alreadySigned,
@@ -53,7 +53,7 @@ test.describe('on a visitor’s own phone', () => {
 
     // "Not you?" forgets this phone's token: Ana is asked again.
     await visitor.goto(site.qrPath);
-    await visitor.getByRole('button', { name: m['entry.someoneElse'] }).click();
+    await toFullForm(visitor, 'en', visitor.getByRole('button', { name: driver?.name.en ?? '' }));
     await visitor.getByRole('button', { name: driver?.name.en ?? '' }).click();
     await visitor
       // The phone remembers the last person who signed in on it: Bea.
@@ -158,10 +158,8 @@ for (const language of ['en', 'es'] as const) {
     async function guestUpToAgreements() {
       if (!guest) return;
       await visitor.goto(site.qrPath);
-      const again = visitor.getByRole('button', { name: l['entry.someoneElse'] });
       const type = visitor.getByRole('button', { name: guest.name[language] });
-      await expect(again.or(type).first()).toBeVisible();
-      if (await again.isVisible()) await again.click();
+      await toFullForm(visitor, language, type);
       await type.click();
       const first = visitor.getByLabel(l['details.firstName']);
       if (!(await first.inputValue())) {
