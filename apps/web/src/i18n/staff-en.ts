@@ -374,6 +374,9 @@ export const staffEn = {
   'poster.otherLanguage':
     'Abra la cámara de su teléfono, apunte al código y siga los pasos. No necesita ninguna aplicación.',
   'poster.orVisit': 'Or open:',
+  // Back from Stripe's Checkout started on "Your site is ready" (decision 0073).
+  'poster.trialStarted': 'Your trial has started',
+  'poster.trialNext': 'Print this poster and put it up at the entrance.',
   'nav.billing': 'Billing',
   'billing.title': 'Billing',
   'billing.qrOff': 'Your QR code is not live yet: visitors can’t sign in until your trial starts.',

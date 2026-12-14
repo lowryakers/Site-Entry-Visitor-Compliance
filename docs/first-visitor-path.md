@@ -62,7 +62,24 @@ homepage tap). This is the budget of the eval's billing-on test,
 `BILLING_BUDGET` in `ten-minute.spec.ts`. The billing-off budgets are
 unchanged.
 
-## What each change saves
+## After decision 0073
+
+Checkout started on "Your site is ready" lands on the poster, with "Your
+trial has started" at the top. Step 5 above, and its tap, are gone.
+
+| #   | Screen (h1)               | Actions                                                                       |
+| --- | ------------------------- | ----------------------------------------------------------------------------- |
+| 0   | entrisa.com               | 1                                                                             |
+| 1   | Set up your site          | 5                                                                             |
+| 2   | Check your email          | 2 (for a Gmail or Outlook address, "Open Gmail"/"Open Outlook" is the switch) |
+| 3   | On site now               | 1: "Start free trial" opens Checkout for the monthly plan                     |
+| 4   | Stripe Checkout           | 6                                                                             |
+| 5   | Sign in here (the poster) | –, "Your trial has started" at the top                                        |
+
+**Owner, from /signup to the poster: 14 actions, 5 screens** (15 with the
+homepage tap): `BILLING_BUDGET` is `8 + CHECKOUT_ACTIONS` and 5.
+
+## What each change saves (decision 0056)
 
 | Change                                                                                                      | Actions saved | Screens saved     |
 | ----------------------------------------------------------------------------------------------------------- | ------------- | ----------------- |
