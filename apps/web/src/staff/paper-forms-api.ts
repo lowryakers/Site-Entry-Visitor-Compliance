@@ -1,4 +1,4 @@
-// Draft a setup from the paper form (decision 0078): staff screens only, so
+// Draft a setup from the paper form (decision 0080): staff screens only, so
 // none of it is in the visitor's initial JavaScript.
 import type { PaperFormDraft, PaperFormUploadRequest, UploadTicket } from '@app/shared';
 import { call, send } from '../api.ts';

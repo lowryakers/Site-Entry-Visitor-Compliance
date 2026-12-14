@@ -15,6 +15,7 @@ import { requireSameOrigin } from './http/same-origin.ts';
 import { securityHeaders } from './http/security-headers.ts';
 import { userAuthenticator } from './http/user-auth.ts';
 import { loadPacks, offeredAtSignUp } from './packs/catalog.ts';
+import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
@@ -112,7 +113,7 @@ export interface ServerDeps {
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
   /**
-   * "Start from your current form" (on with ANTHROPIC_API_KEY, decision 0078): the
+   * "Start from your current form" (on with ANTHROPIC_API_KEY, decision 0080): the
    * reader that drafts a setup. Absent or null: off, every route a 404.
    */
   paperFormReader?: PaperFormReader | null;
@@ -241,6 +242,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   );
   await app.register(staffRoutes(deps.db, publicUrl, storage));
   await app.register(previewRoutes(deps.db));
+  await app.register(packRoutes(deps.db, allPacks, offeredPacks));
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));

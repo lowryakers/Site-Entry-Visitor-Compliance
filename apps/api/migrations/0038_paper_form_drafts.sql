@@ -1,6 +1,6 @@
 -- Forward only, like every migration here.
 --
--- Draft a setup from the paper form (decision 0078). On wherever the server has
+-- Draft a setup from the paper form (decision 0080). On wherever the server has
 -- the model's key. The blank form an owner or admin sends (a photo, a PDF or
 -- pasted text) is held only while it is read: the moment the draft is made, or
 -- the reading fails, its bytes, text or bucket key are cleared in the same

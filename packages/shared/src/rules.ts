@@ -78,7 +78,7 @@ export const HELPER_DAYS = 7;
 /** How long a form sent for setup help is kept. */
 export const SETUP_FORM_DAYS = 30;
 
-// ── Draft a setup from the paper form (decision 0078) ───────────────────────
+// ── Draft a setup from the paper form (decision 0080) ───────────────────────
 
 /** A draft is deleted this many hours after its form was sent (the form itself, once read). */
 export const PAPER_FORM_HOURS = 24;

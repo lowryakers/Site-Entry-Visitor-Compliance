@@ -68,6 +68,10 @@ const UNAUTHENTICATED_ROUTES = {
     // A plain-text summary of the site for language-model tools (decision 0043).
     'GET /llms.txt',
     'GET /api/packs',
+    // A pack's visitor screens from sign-up's "See what visitors will see"
+    // (decision 0078): built from the pack file, no database, rate-limited.
+    'GET /api/packs/:packId/preview',
+    'POST /api/packs/:packId/preview/visits',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',
     // The unsubscribe link in every follow-up email, and its one-click POST.

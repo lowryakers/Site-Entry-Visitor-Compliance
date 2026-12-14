@@ -22,6 +22,7 @@ import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { PaperFormReview, PaperFormStart } from './setup/PaperFormPages.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
+import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
@@ -316,7 +317,7 @@ export default function StaffApp() {
                   webhooks={session.webhooks}
                 />
               </Route>
-              {/* Only while the server has the model key (decision 0078); off, no such page. */}
+              {/* Only while the server has the model key (decision 0080); off, no such page. */}
               {session.paperFormDrafts && (
                 <>
                   <Route path="/setup/from-form">
@@ -329,6 +330,9 @@ export default function StaffApp() {
               )}
               <Route path="/setup/procedure">
                 <ProcedurePage />
+              </Route>
+              <Route path="/setup/pack-update">
+                <PackUpdatePage />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

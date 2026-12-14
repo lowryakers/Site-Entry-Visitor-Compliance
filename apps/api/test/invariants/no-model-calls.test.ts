@@ -1,5 +1,5 @@
 // INVARIANT: no test sends a form, real or made up, to a model provider
-// (decision 0078). Every test file runs with test/support/no-model-calls.ts,
+// (decision 0080). Every test file runs with test/support/no-model-calls.ts,
 // the browser suites run the fake reader, and the one adapter test hands the
 // SDK its own fetch. Customer files (fixtures/private) are never read by a test.
 import { readdirSync, readFileSync, statSync } from 'node:fs';

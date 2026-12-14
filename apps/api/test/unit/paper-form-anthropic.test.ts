@@ -1,4 +1,4 @@
-// The Anthropic adapter (decision 0078), with the SDK handed a fetch that
+// The Anthropic adapter (decision 0080), with the SDK handed a fetch that
 // answers here: nothing reaches the network, and the "form" is made-up text
 // and bytes, never a customer's file.
 import { describe, expect, it } from 'vitest';

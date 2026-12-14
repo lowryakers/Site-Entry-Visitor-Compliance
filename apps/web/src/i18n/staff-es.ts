@@ -693,6 +693,99 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // Paquetes después de elegir en el registro (decisión 0078).
+  // es: needs a native read
+  'signup.packPreview': 'Ver lo que verán los visitantes',
+  // es: needs a native read
+  'signup.packPreviewNewTab': '(se abre en una pestaña nueva)',
+  // es: needs a native read
+  'packPreview.banner': 'Vista previa: {pack}. No se guarda nada.',
+  // es: needs a native read
+  'packPreview.exit': 'Volver al registro',
+  // es: needs a native read
+  'packPreview.passEnd':
+    'Este es el pase que reciben sus visitantes. No se guardó nada. Después de registrarse puede cambiar cualquier pregunta o acuerdo.',
+  // es: needs a native read
+  'packUpdate.title': 'Hay una actualización del paquete',
+  // es: needs a native read
+  'packUpdate.summary':
+    'El paquete {pack} cambió desde que su sitio empezó con él (versión {from}, ahora {to}). Nada cambia en su sitio hasta que la aplique.',
+  // es: needs a native read
+  'packUpdate.see': 'Ver qué cambió',
+  // es: needs a native read
+  'packUpdate.pageTitle': 'Actualización del paquete',
+  // es: needs a native read
+  'packUpdate.intro':
+    'Al aplicarla se hacen los cambios de "Cambiará". El texto nuevo se publica como una nueva versión del acuerdo, así que las firmas anteriores conservan el texto que se firmó.',
+  // es: needs a native read
+  'packUpdate.willChange': 'Cambiará',
+  // es: needs a native read
+  'packUpdate.staysYours': 'Queda como está en su sitio',
+  // es: needs a native read
+  'packUpdate.apply': 'Aplicar actualización',
+  // es: needs a native read
+  'packUpdate.applied':
+    'Actualización aplicada: {applied} hechos, {kept} se quedaron como estaban.',
+  // es: needs a native read
+  'packUpdate.current': 'Su sitio está al día con el paquete {pack} (versión {version}).',
+  // es: needs a native read
+  'packUpdate.unknown':
+    'Su sitio se configuró antes de que Entrisa guardara la versión del paquete con la que empezó, así que no se pueden comparar las actualizaciones. Puede cambiar cualquier cosa en Configuración.',
+  // es: needs a native read
+  'packUpdate.changed':
+    'La actualización cambió mientras esta página estaba abierta. Esta es la actual.',
+  // es: needs a native read
+  'packUpdate.kind.type_added': 'Nuevo tipo de visitante: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.type_renamed': 'Tipo de visitante con nombre nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.type_documents': '{subject}: documentos que se piden',
+  // es: needs a native read
+  'packUpdate.kind.type_agreement_added': '{type}: también firma {subject}',
+  // es: needs a native read
+  'packUpdate.kind.question_added': '{type}: pregunta nueva "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.question_changed': '{type}: pregunta cambiada "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.agreement_added': 'Acuerdo nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.agreement_reworded': 'Texto nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.agreement_settings': '{subject}: cuándo los visitantes lo firman de nuevo',
+  // es: needs a native read
+  'packUpdate.kind.type_removed': 'Ya no está en el paquete: tipo de visitante {subject}',
+  // es: needs a native read
+  'packUpdate.kind.question_removed': '{type}: ya no está en el paquete: "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.agreement_removed': 'Ya no está en el paquete: {subject}',
+  // es: needs a native read
+  'packUpdate.outcome.yours': 'Usted cambió esto, así que se conserva su versión.',
+  // es: needs a native read
+  'packUpdate.outcome.exists': 'Su sitio ya tiene uno con este nombre.',
+  // es: needs a native read
+  'packUpdate.outcome.retired': 'Usted retiró este acuerdo.',
+  // es: needs a native read
+  'packUpdate.outcome.kept': 'Se conserva en su sitio: una actualización nunca quita nada.',
+  // es: needs a native read
+  'packUpdate.outcome.cannot': 'Depende de algo que su sitio ya no tiene.',
+  // es: needs a native read
+  'type.duplicate': 'Hacer una copia',
+  // es: needs a native read
+  'type.duplicateUnsaved': 'Guarde sus cambios primero y luego haga una copia.',
+  // es: needs a native read
+  'type.copyNotice':
+    'Esto es una copia. Los visitantes no la ven hasta que marque "Mostrar este tipo de visitante en la pantalla de registro" y guarde.',
+  // es: needs a native read
+  'fieldLabels.title': 'Nombres de los campos en la pantalla de datos del visitante',
+  // es: needs a native read
+  'fieldLabels.hint':
+    'Cambie el nombre de un campo para que se ajuste a su sitio, como "Transportista" para conductores. Deje un campo vacío para conservar su nombre habitual.',
+  // es: needs a native read
+  'fieldLabels.company': 'En lugar de "{default}"',
+  // es: needs a native read
+  'fieldLabels.host': 'En lugar de "{default}"',
+  // es: needs a native read
+  'fieldLabels.saved': 'Guardado. Los visitantes ven los nombres nuevos desde su próximo registro.',
   // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0077).
   // es: needs a native read
   'setup.nav.integrations': 'Integraciones',

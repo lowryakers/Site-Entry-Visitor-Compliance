@@ -80,7 +80,7 @@ export const SessionInfo = z.object({
   scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
   /** How a late document's file is sent: to the bucket, or inside the request (decision 0058). */
   uploads: UploadMode,
-  /** "Start from your current form" is offered here (on with ANTHROPIC_API_KEY, decision 0078). */
+  /** "Start from your current form" is offered here (on with ANTHROPIC_API_KEY, decision 0080). */
   paperFormDrafts: z.boolean(),
   /** Whether this server can send a site's sign-ins to a webhook (decision 0077). */
   webhooks: z.boolean(),

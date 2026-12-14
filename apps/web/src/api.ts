@@ -40,7 +40,12 @@ import type {
   RefusedSignIn,
   VisitPass,
   VisitorTypeCreate,
+  VisitorTypeDuplicated,
   VisitorTypeUpdate,
+  FieldLabels,
+  PackUpdate,
+  PackUpdateApplied,
+  PackUpdateApply,
   VisitSummary,
   ReturningRequest,
   ReturningResponse,
@@ -250,6 +255,17 @@ export const api = {
   updateSettings: (input: SiteSettings) => call<SiteContent>('PUT', '/api/staff/settings', input),
   updateVisitorType: (id: string, input: VisitorTypeUpdate) =>
     call<SiteContent>('PUT', `/api/staff/visitor-types/${encodeURIComponent(id)}`, input),
+  duplicateVisitorType: (id: string) =>
+    call<VisitorTypeDuplicated>(
+      'POST',
+      `/api/staff/visitor-types/${encodeURIComponent(id)}/duplicate`,
+      {},
+    ),
+  updateFieldLabels: (labels: FieldLabels) =>
+    call<SiteContent>('PUT', '/api/staff/field-labels', labels),
+  packUpdate: () => call<PackUpdate>('GET', '/api/staff/pack-update'),
+  applyPackUpdate: (request: PackUpdateApply) =>
+    call<PackUpdateApplied>('POST', '/api/staff/pack-update', request),
   createAgreement: (input: AgreementCreate) =>
     call<SiteContent>('POST', '/api/staff/agreements', input),
   reviseAgreement: (id: string, input: AgreementRevisionCreate) =>
