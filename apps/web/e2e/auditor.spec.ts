@@ -8,7 +8,13 @@ import { auditorEn } from '../src/i18n/auditor-en.ts';
 import { auditorEs } from '../src/i18n/auditor-es.ts';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, fillContact, screenIsSound, targetsFitTheDevice, useLanguage } from './flows.ts';
+import {
+  answerAll,
+  fillContact,
+  screenIsSound,
+  targetsFitTheDevice,
+  useLanguage,
+} from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const AUDITOR = { en: auditorEn, es: auditorEs } as const;

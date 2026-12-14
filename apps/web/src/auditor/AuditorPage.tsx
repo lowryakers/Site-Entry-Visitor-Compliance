@@ -172,7 +172,8 @@ function CheckResult({ result, t }: { result: AuditorCheck; t: AuditorTranslate 
                 .join(' ')}
       </li>
       <li className={seals.broken.length ? 'font-semibold text-danger' : ''}>
-        {mark(seals.broken.length === 0)}
+        {/* Nothing sealed is nothing checked: no mark either way. */}
+        {(seals.checked > 0 || seals.broken.length > 0) && mark(seals.broken.length === 0)}
         {seals.broken.length
           ? t('auditor.check.sealsBroken', { n: seals.broken.length, day: seals.broken[0] ?? '' })
           : seals.checked
