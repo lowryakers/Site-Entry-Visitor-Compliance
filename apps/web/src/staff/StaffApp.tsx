@@ -285,7 +285,7 @@ export default function StaffApp() {
               billing.status !== null &&
               ['trialing', 'active', 'past_due'].includes(billing.status) &&
               !billing.cancelAtPeriodEnd ? (
-              <CancelPage />
+              <CancelPage billing={billing} />
             ) : (
               <Redirect to="/billing" replace />
             )}

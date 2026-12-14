@@ -1,7 +1,7 @@
 // Subscription state, checkout, and applying Stripe's webhook events.
 import type { BillingState, Language, Plan, SubscriptionStatus } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
-import { REASONS_WITH_NOTE, type RetentionReason } from '@app/shared/retention';
+import { EXPORT_WINDOW_DAYS, REASONS_WITH_NOTE, type RetentionReason } from '@app/shared/retention';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -145,7 +145,8 @@ export async function resumePlan(
 export interface CancelContext {
   orgId: string;
   userId: string;
-  reason: RetentionReason;
+  /** None when the owner chose "Skip and cancel" (decision 0069). */
+  reason?: RetentionReason | undefined;
   note?: string | undefined;
   coupons: RetentionCoupons;
   log: { warn: (data: object, message: string) => void };
@@ -157,7 +158,9 @@ export interface CancelContext {
  * subscription is live and not already set to end. Saves the owner's reason,
  * and asks Stripe's cancel page to offer the coupon that fits it, if any
  * (decision 0038). Cancelling always works: if Stripe refuses the coupon, the
- * page is asked for again without it.
+ * page is asked for again without it. With no reason ("Skip and cancel",
+ * decision 0069) there is no offer and no retention row; the audit log still
+ * records that cancelling started.
  */
 export async function cancelPortalUrl(
   tx: TenantTx,
@@ -193,16 +196,17 @@ export async function cancelPortalUrl(
     .where('coupon', 'is not', null)
     .where('created_at', '>', sql<Date>`now() - interval '12 months'`)
     .executeTakeFirst();
-  const facts = {
-    reason: ctx.reason,
+  const reason = ctx.reason;
+  const facts = reason && {
+    reason,
     plan,
     status,
     shownInLast12Months: shown !== undefined,
     coupons: ctx.coupons,
   };
   // Stripe is read only when a coupon could be offered at all.
-  let coupon = couponFor({ ...facts, hasDiscount: false });
-  if (coupon) {
+  let coupon = facts ? couponFor({ ...facts, hasDiscount: false }) : null;
+  if (facts && coupon) {
     const hasDiscount = await provider
       .subscriptionHasDiscount(sub.stripe_subscription_id)
       .catch(() => true);
@@ -228,7 +232,7 @@ export async function cancelPortalUrl(
     // An unknown or retired coupon: cancel without the offer. The reason and
     // Stripe's message only; never keys, customer ids or the response body.
     ctx.log.warn(
-      { reason: ctx.reason, error: (err as Error).message.slice(0, 200) },
+      { reason, error: (err as Error).message.slice(0, 200) },
       'retention coupon refused; cancelling without it',
     );
     coupon = null;
@@ -236,20 +240,21 @@ export async function cancelPortalUrl(
   }
 
   const note =
-    REASONS_WITH_NOTE.includes(ctx.reason) && ctx.note && ctx.note.trim() !== ''
+    reason && REASONS_WITH_NOTE.includes(reason) && ctx.note && ctx.note.trim() !== ''
       ? ctx.note.trim()
       : null;
-  await tx
-    .insertInto('retention_events')
-    .values({
-      org_id: ctx.orgId,
-      reason: ctx.reason,
-      note,
-      plan,
-      trialing: status === 'trialing',
-      coupon,
-    })
-    .execute();
+  if (reason)
+    await tx
+      .insertInto('retention_events')
+      .values({
+        org_id: ctx.orgId,
+        reason,
+        note,
+        plan,
+        trialing: status === 'trialing',
+        coupon,
+      })
+      .execute();
   await tx
     .insertInto('audit_log')
     .values({
@@ -260,7 +265,7 @@ export async function cancelPortalUrl(
       subject_type: 'subscription',
       subject_id: sub.stripe_subscription_id,
       // No free text in the audit log.
-      data: JSON.stringify({ reason: ctx.reason, couponOffered: coupon !== null }),
+      data: JSON.stringify({ reason: reason ?? null, couponOffered: coupon !== null }),
     })
     .execute();
 
@@ -284,7 +289,7 @@ export async function cancelPortalUrl(
           ownerName: owner.name,
           ownerEmail: owner.email,
           plan,
-          reason: ctx.reason,
+          reason,
           text: note,
         }),
       })
@@ -299,7 +304,7 @@ export async function cancelPortalUrl(
  */
 const ENDED = new Set(['canceled', 'incomplete_expired']);
 /** Days a cancelled site can still sign in and export before its data is deleted. */
-export const EXPORT_WINDOW_DAYS = 30;
+export { EXPORT_WINDOW_DAYS };
 
 export async function applyBillingEvent(
   db: Database,
