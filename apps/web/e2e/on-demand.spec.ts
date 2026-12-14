@@ -141,6 +141,9 @@ test('a step that cannot be fetched says so, Try again brings it, and nothing ty
   await page.route(
     (url) => isChunk('DocumentStep')(url.href),
     async (route) => {
+      console.log(
+        `DIAG chunk ${signal ? 'continue' : 'abort'} ${String(Date.now())} ${route.request().url()}`,
+      );
       if (signal) await route.fallback();
       else {
         failed += 1;
@@ -149,6 +152,19 @@ test('a step that cannot be fetched says so, Try again brings it, and nothing ty
     },
   );
 
+  // DIAG (temporary): what the page does around the retry, in the CI log.
+  page.on('console', (m) => {
+    console.log(`DIAG console ${m.type()} ${m.text()}`);
+  });
+  page.on('pageerror', (e) => {
+    console.log(`DIAG pageerror ${e.message}`);
+  });
+  page.on('requestfailed', (r) => {
+    console.log(`DIAG requestfailed ${r.url()} ${r.failure()?.errorText ?? ''}`);
+  });
+  page.on('request', (r) => {
+    if (r.url().includes('/assets/')) console.log(`DIAG request ${String(Date.now())} ${r.url()}`);
+  });
   await page.goto(site.qrPath);
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(en['details.firstName']).fill('Rita');
@@ -166,7 +182,14 @@ test('a step that cannot be fetched says so, Try again brings it, and nothing ty
 
   // The signal is back: Try again brings the step.
   signal = true;
+  console.log(`DIAG retry click ${String(Date.now())}`);
   await page.getByRole('button', { name: en['common.retry'] }).click();
+  await page
+    .getByRole('heading', { name: en['document.insurance.title'] })
+    .waitFor({ timeout: 4000 })
+    .catch(async () => {
+      console.log(`DIAG after retry: ${await page.locator('#root').innerText()}`);
+    });
   await expect(page.getByRole('heading', { name: en['document.insurance.title'] })).toBeVisible();
 
   // Back on the details: everything typed is still there.
