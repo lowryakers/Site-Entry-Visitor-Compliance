@@ -1,4 +1,4 @@
-// The Stripe side of the 60-day refund (decision 0069), against a stand-in
+// The Stripe side of the 60-day refund (decision 0070), against a stand-in
 // shaped like the SDK's list and create calls: invoices with money on them,
 // their payments through the invoice payments list, what is already refunded,
 // and the refund Stripe is asked for.

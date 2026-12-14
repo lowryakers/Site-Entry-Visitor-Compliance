@@ -143,7 +143,7 @@ export const billingRoutes =
       },
     );
 
-    // The 60-day full refund (decision 0069): whether it can be asked for, and
+    // The 60-day full refund (decision 0070): whether it can be asked for, and
     // for how much, worked out from Stripe. Each read asks Stripe.
     const now = options.now ?? (() => new Date());
     app.get(

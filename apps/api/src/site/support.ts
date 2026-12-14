@@ -21,7 +21,7 @@ function status(statusUrl: string | null, language: 'en' | 'es'): string {
     : '<p>Pronto habrá una página pública de estado.</p>';
 }
 
-// es: needs a native read (the 60-day refund sentence under "Facturación y cancelación", decision 0069)
+// es: needs a native read (the 60-day refund sentence under "Facturación y cancelación", decision 0070)
 export function supportPage(
   appUrl: string,
   statusUrl: string | null = STATUS_URL,

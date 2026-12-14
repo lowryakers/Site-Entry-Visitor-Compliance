@@ -105,7 +105,7 @@ export class FakeBilling implements BillingProvider {
     return Promise.resolve(this.pricesUsable);
   }
 
-  // ── The 60-day refund (decision 0069) ─────────────────────────────────────
+  // ── The 60-day refund (decision 0070) ─────────────────────────────────────
   /** Paid invoices "in Stripe", by subscription id. */
   readonly invoices = new Map<string, FakeInvoice[]>();
   /** Every guarantee call made to "Stripe", in order: read, refund or cancel. */

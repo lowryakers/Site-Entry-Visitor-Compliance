@@ -67,7 +67,7 @@ export const RedirectTo = z.object({ url: z.url() });
 export type RedirectTo = z.infer<typeof RedirectTo>;
 
 /**
- * The 60-day full refund (decision 0069), for the site's owner. Worked out on
+ * The 60-day full refund (decision 0070), for the site's owner. Worked out on
  * the server from Stripe: the browser never sends an amount or a date.
  * - none: nothing to offer (no paid charge, the 60 days have passed, or the
  *   refund has been given).

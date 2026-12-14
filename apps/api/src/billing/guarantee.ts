@@ -1,4 +1,4 @@
-// The 60-day full refund (decision 0069): an owner asks from Billing, and
+// The 60-day full refund (decision 0070): an owner asks from Billing, and
 // everything the organization has paid is refunded at once and the
 // subscription ends. All of it is decided here, from Stripe and the
 // organization's own rows: the browser sends no amount and no date.

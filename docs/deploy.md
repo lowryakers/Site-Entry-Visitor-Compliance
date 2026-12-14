@@ -155,11 +155,11 @@ Billing is off until these are set; QR codes stay live meanwhile.
      the manage configuration).
    - Subscriptions: **Write**. "Keep my plan" calls `subscriptions.update` to
      take a scheduled cancellation off, and the 60-day refund cancels at once
-     (decision 0069). Without it, the button answers with an error and the
+     (decision 0070). Without it, the button answers with an error and the
      owner is asked to try again or email us.
    - Checkout Sessions: **Write** (starting a subscription).
    - Invoices: **Read** (the 60-day refund reads paid invoices and their
-     invoice payments, decision 0069). Without it Billing shows no refund
+     invoice payments, decision 0070). Without it Billing shows no refund
      offer and a request answers "try again or email us"; no money moves.
    - Charges and Refunds: **Write** (Stripe has no refunds-only permission;
      the 60-day refund reads earlier refunds and issues new ones). Without it the refund answers "try again or email us", and
