@@ -4,7 +4,7 @@
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { deliveryLlmsLine } from './delivery.ts';
-import { publicPagesFor } from './registry.ts';
+import { MATRIX_DOWNLOADS, MATRIX_PATHS, publicPagesFor } from './registry.ts';
 
 // With scheduling on (SCHEDULING_ENABLED), one more line says what it does, and
 // the page list is the registry with its switched pages, as the sitemap is.
@@ -25,5 +25,11 @@ ${scheduling ? `${deliveryLlmsLine()}\n` : ''}- Made by ${COMPANY.legalName}. Co
 ${publicPagesFor({ scheduling })
   .map((page) => `- [${page.title}](${site}${page.path})${page.summary ? `: ${page.summary}` : ''}`)
   .join('\n')}
+
+## Comparison data
+
+- [Feature comparison](${site}${MATRIX_PATHS.en}): the page (HTML), ${COMPANY.product} beside five vendors, every cell dated and linked
+- [Comparison data, Markdown](${site}${MATRIX_DOWNLOADS.md}): every cell's status, plan, source and the date it was checked, to read or paste into an AI tool
+- [Comparison data, JSON](${site}${MATRIX_DOWNLOADS.json}): the same data as JSON
 `;
 }

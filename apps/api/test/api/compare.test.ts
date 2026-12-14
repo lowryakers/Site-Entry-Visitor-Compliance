@@ -7,8 +7,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
-import { COMPARE_TEXT, dollars, publishedOn } from '../../src/site/compare.ts';
-import { COMPETITORS, type Pair } from '../../src/site/competitors.ts';
+import { COMPARE_TEXT, comparePage, dollars, publishedOn } from '../../src/site/compare.ts';
+import { type Competitor, COMPETITORS, type Pair } from '../../src/site/competitors.ts';
 import { PUBLIC_PAGES } from '../../src/site/registry.ts';
 import { runtimeDatabase } from '../support/db.ts';
 
@@ -57,13 +57,16 @@ describe('the competitor data', () => {
         expect(day.getTime()).toBeLessThanOrEqual(Date.now());
       }
       expect(c.plans.length).toBeGreaterThan(0);
-      // A yearly figure agrees with the published monthly price it comes from.
+      // A yearly figure agrees with the published price it comes from: 12 times
+      // a monthly price, or a yearly price as it is (Sign In App's, decision 0066).
       for (const plan of c.plans) {
-        const monthly = /\$([\d,]+)(?: per location)?\/month/.exec(plan.price.en)?.[1];
         if (plan.perYearForOneSite === null || plan.perYearForOneSite === 0) continue;
-        expect(monthly, `${c.name} ${plan.name}`).toBeDefined();
+        const monthly = /\$([\d,]+)(?: per location)?\/month/.exec(plan.price.en)?.[1];
+        const yearly = /^\$([\d,]+) per site \/ year$/.exec(plan.price.en)?.[1];
+        expect(monthly ?? yearly, `${c.name} ${plan.name}`).toBeDefined();
+        const figure = Number((monthly ?? yearly ?? '').replace(/,/g, ''));
         expect(plan.perYearForOneSite, `${c.name} ${plan.name}`).toBe(
-          Number((monthly ?? '').replace(/,/g, '')) * 12,
+          monthly ? figure * 12 : figure,
         );
       }
       expect(c.betterFit.length).toBeGreaterThanOrEqual(2);
@@ -227,7 +230,7 @@ describe('every comparison page', () => {
     async (path, { c }) => {
       const html = main(await get(path));
       const date = publishedOn(c.checkedOn);
-      expect(date).toBe('December 12, 2026');
+      expect(date).toMatch(/^[A-Z][a-z]+ \d{1,2}, \d{4}$/);
       expect(html).toContain(`<caption>One site for one year, as published on ${date}</caption>`);
       expect(html).toContain(`as published on ${date}.`);
       for (const v of [c, ...(c.byQuote ?? [])])
@@ -333,4 +336,32 @@ describe('every comparison page', () => {
       expect(c.trademarkNote.en).toBe(note);
     },
   );
+});
+
+// No real vendor lacks a verified figure today (Sign In App's were verified on
+// 2026-12-13, decision 0066), so a made-up one keeps that branch tested: its
+// page shows "See their pricing page" and no figure, in no currency.
+const UNVERIFIED: Competitor = {
+  ...(COMPETITORS[1] as Competitor),
+  plans: ['Core', 'Pro'].map((name) => ({
+    name,
+    price: {
+      en: 'Per site, billed yearly. See their pricing page for your currency.',
+      es: 'Por sitio, con facturación anual. Consulte su página de precios para ver su moneda.',
+    },
+    perYearForOneSite: null,
+  })),
+};
+
+describe('a competitor with no verified figure (made up for the test)', () => {
+  it('shows "See their pricing page" in every row, and no figure in any currency', () => {
+    const html = main(comparePage(UNVERIFIED, APP));
+    const planRows = rows(html);
+    expect(planRows).toHaveLength(UNVERIFIED.plans.length);
+    for (const row of planRows) {
+      expect(/<td class="n">([\s\S]*?)<\/td>/.exec(row)?.[1]).toBe('See their pricing page');
+      expect(numbersIn(text(row))).toEqual([]);
+      expect(row).not.toMatch(/£|€|\$/);
+    }
+  });
 });

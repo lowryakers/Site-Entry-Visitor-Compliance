@@ -36,6 +36,12 @@ const UNAUTHENTICATED_ROUTES = {
     // The cost guide (decision 0063), English and Spanish, rate-limited.
     'GET /visitor-management-software-cost',
     'GET /es/visitor-management-software-cost',
+    // The feature comparison (decision 0066), English and Spanish, and its data
+    // to download; all rate-limited.
+    'GET /compare',
+    'GET /es/compare',
+    'GET /compare.json',
+    'GET /compare.md',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',

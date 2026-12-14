@@ -6,7 +6,11 @@
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { COMPETITORS, type Competitor, type Pair } from './competitors.ts';
+import { dollars, publishedOn } from './format.ts';
+import { MATRIX_TABLE_STYLE, vendorFeatureTable } from './matrix-table.ts';
 import { escapeHtml, layout } from './pages.ts';
+
+export { dollars, publishedOn };
 
 /** The pages' own words, English and Spanish. Served in English (decision
  * 0043); a test keeps every pair whole. `{name}`, `{product}` and the like are
@@ -200,18 +204,6 @@ type Key = keyof typeof COMPARE_TEXT;
 /** Where the SQF statement points: the standard's owner, not a reading of it. */
 export const SQF_SOURCE = 'https://www.sqfi.com/';
 
-/** Dollars as the pages show them: "$4,344". */
-export const dollars = (n: number) => `$${n.toLocaleString('en-US')}`;
-
-/** "2026-12-12" as "December 12, 2026" (or in Spanish, "12 de diciembre de 2026"). */
-export const publishedOn = (iso: string, lang: 'en' | 'es' = 'en') =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-
 /** One string in English, its placeholders filled. Values are HTML already. */
 const t = (key: Key, values: Record<string, string> = {}) =>
   COMPARE_TEXT[key].en.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
@@ -318,6 +310,7 @@ ${(['inc1', 'inc2', 'inc3', 'inc4', 'inc5', 'inc6', 'inc7', 'inc8'] as const)
   .join('\n')}
 </ul>
 <p>${t('extras', { entrisa })}</p>
+${vendorFeatureTable(`/${c.slug}`, name)}
 <h2 id="better-fit">${t('betterFitHeading', { name })}</h2>
 <ul>
 ${c.betterFit.map((line) => `<li>${escapeHtml(line.en)}</li>`).join('\n')}
@@ -345,7 +338,7 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
       .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
       .replace(/&amp;/g, '&');
-  return layout(c.title, c.description.en, appUrl, body, COMPARE_STYLE, {
+  return layout(c.title, c.description.en, appUrl, body, COMPARE_STYLE + MATRIX_TABLE_STYLE, {
     path,
     demo,
     signupFrom: c.slug,
