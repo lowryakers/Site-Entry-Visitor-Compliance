@@ -53,6 +53,8 @@ const NOT_PUBLIC = [
   '2002:7f00:1::', // 6to4 wrapping loopback
   '2001:0:4136:e378:8000:63bf:3fff:fdd2', // Teredo
   '2001:db8::1',
+  'fe80::1%eth0', // a zone id
+  '::1%lo',
   'not an address',
   '',
 ];

@@ -66,6 +66,8 @@ for (const [net, bits] of [
 
 /** True for an address on the public internet, false for anything else, unparseable included. */
 export function isPublicAddress(address: string): boolean {
+  // A zone id ('fe80::1%eth0') names an interface on this machine: never public.
+  if (address.includes('%')) return false;
   const family = isIP(address);
   if (family === 0) return false;
   return family === 6
