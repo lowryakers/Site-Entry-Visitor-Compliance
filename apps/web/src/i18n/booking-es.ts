@@ -13,7 +13,7 @@ export const bookingEs: Record<BookingMessageKey, string> = {
   'booking.time.none':
     'No hay horas disponibles en las próximas dos semanas. Comuníquese con el sitio.',
   'booking.time.taken': 'Esa hora acaba de ocuparse. Elija otra.',
-  'booking.time.started': 'Ese horario ya comenzó. Elige un horario más tarde.',
+  'booking.time.started': 'Esa hora ya comenzó. Elija una hora más tarde.',
   'booking.time.unavailable': 'Esa hora ya no está disponible. Elija otra.',
   'booking.details.title': 'Sus datos',
   'booking.details.name': 'Nombre',

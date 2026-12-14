@@ -58,9 +58,16 @@ const DetailsPage = lazy(() =>
 );
 
 /** Shown at once while a screen's code downloads, so a slow connection never looks like a blank page. */
+/** While a screen's own code downloads (staff, account, booking): said, not only shown. */
 function Loading() {
   const { t } = useI18n();
-  return <Screen title={t('common.loading')} />;
+  return (
+    <Screen title={t('common.loading')}>
+      <p role="status" className="sr-only">
+        {t('common.loading')}
+      </p>
+    </Screen>
+  );
 }
 
 function NotFound() {
