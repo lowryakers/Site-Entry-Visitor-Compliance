@@ -23,15 +23,39 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
     const out = [...document.body.querySelectorAll('*')].filter(
       (el) => el.getBoundingClientRect().right > width + 0.5 && !clipped(el),
     );
+    const describe = (el: Element, extra: string) =>
+      `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 80)}"> ` +
+      `"${el.textContent.trim().slice(0, 60)}" ${extra}`;
     // The innermost ones: what actually sticks out, not every box around it.
-    const culprits = out
+    const boxes = out
       .filter((el) => !out.some((other) => other !== el && el.contains(other)))
       .slice(0, 5)
-      .map(
-        (el) =>
-          `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 80)}"> ` +
-          `"${el.textContent.trim().slice(0, 60)}" right=${String(Math.round(el.getBoundingClientRect().right))}`,
+      .map((el) => describe(el, `right=${String(Math.round(el.getBoundingClientRect().right))}`));
+    // Text or a marker wider than its own box shows only in the box's scroll width.
+    const spill = [...document.body.querySelectorAll('*')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return el.scrollWidth > el.clientWidth + 0.5 && r.left + el.scrollWidth > width + 0.5;
+      })
+      .filter((el) => getComputedStyle(el).overflowX === 'visible')
+      .slice(-5)
+      .map((el) =>
+        describe(el, `scrollWidth=${String(el.scrollWidth)} clientWidth=${String(el.clientWidth)}`),
       );
+    // Past the edge inside a box that clips or scrolls: named last, as a lead.
+    const past = [...document.body.querySelectorAll('*')].filter(
+      (el) => el.getBoundingClientRect().right > width + 0.5 && clipped(el),
+    );
+    const inClip = past
+      .filter((el) => !past.some((other) => other !== el && el.contains(other)))
+      .slice(0, 3)
+      .map((el) =>
+        describe(
+          el,
+          `right=${String(Math.round(el.getBoundingClientRect().right))} (in a clipping box)`,
+        ),
+      );
+    const culprits = [...boxes, ...spill, ...inClip];
     return { overflow: document.documentElement.scrollWidth - width, width, culprits };
   });
   // On failure, the message names what sticks out past the screen's edge.
