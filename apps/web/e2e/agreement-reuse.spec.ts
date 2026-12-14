@@ -21,9 +21,10 @@ async function everyTwelveMonths(owner: Page) {
   await owner.getByRole('radio', { name: m['agreement.reuse.months'] }).check();
   await expect(owner.getByLabel(m['agreement.reuse.monthsField'])).toHaveValue('12');
   await screenIsSound(owner);
-  const save = owner.getByRole('button', { name: m['agreement.save'], exact: true });
-  await save.click();
-  await expect(save).toBeDisabled();
+  await owner.getByRole('button', { name: m['agreement.save'], exact: true }).click();
+  // "Saved" shows only once the site has answered. (The button is disabled the
+  // moment it is pressed, while the request is still on its way.)
+  await expect(owner.getByRole('status').filter({ hasText: m['setup.saved'] })).toBeVisible();
 }
 
 /** A visitor's own phone: its own storage, kept between visits. */
@@ -127,8 +128,11 @@ test.describe('on a visitor’s own phone', () => {
       .first();
     await wording.fill(`${await wording.inputValue()}\n\nKeep the loading dock clear.`);
     await page.getByRole('button', { name: /^Publish/ }).click();
+    // Revision 2 shows only once the site has answered. Until then the visitor
+    // could load revision 1, be told it is not covered, sign it, and be asked
+    // again for the new wording ("An agreement was just updated").
     await expect(
-      page.getByText(m['setup.revisionCount'].split('{n}')[0] ?? '').first(),
+      page.getByText(m['setup.revisionCount'].split('{count}')[0]?.replace('{n}', '2') ?? ''),
     ).toBeVisible();
     await driverVisit(visitor, site.qrPath, 'en', ana, true);
   });

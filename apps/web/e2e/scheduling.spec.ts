@@ -55,6 +55,19 @@ async function turnOnBooking(page: Page): Promise<string> {
   return new URL(url).pathname;
 }
 
+/**
+ * Today's second open time, never the first. The first starts at the next half
+ * hour, so a booking made a few seconds before it (CI: 20:29:59) reaches the
+ * site after it has begun and is rightly refused as no longer offered. The
+ * second is always at least 30 minutes away. Hours run to 23:30 and the zone is
+ * one where it is not past 20:59, so today always has a second time.
+ */
+const bookableTime = (page: Page, language: Language) =>
+  page
+    .getByRole('region', { name: BOOKING[language]['booking.time.today'] })
+    .getByRole('button')
+    .nth(1);
+
 interface Booked {
   code: string;
   managePath: string;
@@ -62,7 +75,7 @@ interface Booked {
   email: string;
 }
 
-/** A carrier books today's first open time. */
+/** A carrier books one of today's open times. */
 async function book(
   page: Page,
   bookingPath: string,
@@ -78,8 +91,7 @@ async function book(
   await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
   await expect(page.getByRole('heading', { name: b['booking.time.title'] })).toBeVisible();
   if (check) await screenIsGood(page);
-  const today = page.getByRole('region', { name: b['booking.time.today'] });
-  await today.getByRole('button').first().click();
+  await bookableTime(page, language).click();
   await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeVisible();
   await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
   await page.getByLabel(b['booking.details.company']).fill(company);
@@ -324,11 +336,7 @@ test('keyboard only: a booking from start to confirmation', async ({ page }, inf
   await page.keyboard.press('Enter');
   const heading = page.getByRole('heading', { name: b['booking.time.title'] });
   await expect(heading).toBeFocused();
-  const first = page
-    .getByRole('region', { name: b['booking.time.today'] })
-    .getByRole('button')
-    .first();
-  await tabTo(page, first);
+  await tabTo(page, bookableTime(page, 'en'));
   await page.keyboard.press('Space');
   await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeFocused();
   await tabTo(page, page.getByLabel(b['booking.details.name']));
