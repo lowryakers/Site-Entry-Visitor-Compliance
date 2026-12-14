@@ -1,6 +1,7 @@
-// The audit packet: a PDF an auditor can read without our software. A cover
-// page, each visit with its answers and signatures, then the full wording of
-// every agreement signed, each with the fingerprint its signatures carry.
+// The audit packet: a PDF an auditor can read without our software. A one-page
+// cover with the period's counts (decision 0070), each visit with its answers
+// and signatures, the roll calls held, then the full wording of every
+// agreement signed, each with the fingerprint its signatures carry.
 //
 // Each visit is laid out as blocks that are measured before they are drawn, so
 // a visit that fits on a page is never split across two.
@@ -9,7 +10,13 @@ import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
 import { drawEntrisaMark } from './brand-mark.ts';
-import type { ExportRecords, ExportSignature, ExportVisit } from './records.ts';
+import {
+  coverCounts,
+  type ExportRecords,
+  type ExportRollCall,
+  type ExportSignature,
+  type ExportVisit,
+} from './records.ts';
 import {
   answerText,
   documentText,
@@ -148,6 +155,8 @@ export async function visitsPdf(
   /** Files from the site's previous system (decision 0060): listed in their own
    * section, never as visits and never in the counts. */
   previousRecords: readonly PreviousRecord[] = [],
+  /** The public sample (decision 0070): says so on its cover. */
+  options: { sample?: boolean; createdAt?: Date } = {},
 ): Promise<Buffer> {
   const t = translator(language);
   const doc = new PDFDocument({
@@ -157,6 +166,7 @@ export async function visitsPdf(
     info: {
       Title: `${records.organizationName} — ${t('title')} ${records.from} – ${records.to}`,
       Author: records.organizationName,
+      ...(options.createdAt ? { CreationDate: options.createdAt } : {}),
     },
   });
   doc.registerFont('regular', PDF_FONT.regular);
@@ -171,13 +181,17 @@ export async function visitsPdf(
   });
   const p = new Packet(doc);
 
-  // ── Cover ────────────────────────────────────────────────────────────────
-  const signatureCount = records.visits.reduce((n, v) => n + v.signatures.length, 0);
+  // ── Cover: one page, the period at a glance (decisions 0015, 0070) ───────
+  const counts = coverCounts(records, language);
   p.text(records.organizationName, { font: 'bold', size: 20 });
   p.text(t('title'), { size: 14, color: MUTED });
+  if (options.sample) {
+    doc.moveDown(0.5);
+    p.text(t('cover.sample'), { font: 'bold' });
+  }
   doc.moveDown();
   p.text(t('range', { from: records.from, to: records.to }));
-  p.text(countsText(t, language, records.visits.length, signatureCount));
+  p.text(countsText(t, language, records.visits.length, counts.signatures));
   p.text(
     t('generated', {
       at: siteTime(language, records.timezone, records.generatedAt),
@@ -186,16 +200,35 @@ export async function visitsPdf(
     { color: MUTED },
   );
   doc.moveDown();
+  p.text(t('cover.summary'), { font: 'bold', size: 12 });
+  doc.moveDown(0.25);
+  if (counts.byType.length) {
+    p.text(t('cover.byType'), { size: 9, color: MUTED });
+    for (const { name, visits } of counts.byType) p.text(`${name}: ${visits}`);
+    doc.moveDown(0.5);
+  }
+  p.text(t('cover.documents', { n: counts.documentsNotCurrent }));
+  p.text(t('cover.refused', { n: records.refusals }));
+  p.text(t('cover.refusedNote'), { size: 9, color: MUTED });
+  p.text(t('cover.rollCalls', { n: records.rollCalls.length }));
+  doc.moveDown();
   p.text(t('timesIn'), { size: 9, color: MUTED });
   p.text(t('howToVerify'), { size: 9, color: MUTED });
   if (records.visits.length === 0) {
     doc.moveDown();
     p.text(t('none'));
   }
-  doc.moveDown();
 
   // ── Visits ───────────────────────────────────────────────────────────────
+  if (records.visits.length) doc.addPage();
   for (const visit of records.visits) p.keepTogether(visitBlocks(p, visit, language, t));
+
+  // ── Roll calls (decision 0018), when at least one was held ───────────────
+  if (records.rollCalls.length) {
+    doc.addPage();
+    p.text(t('rollCalls.title'), { font: 'bold', size: 16 });
+    for (const call of records.rollCalls) rollCallSection(p, call, records.timezone, language, t);
+  }
 
   // ── Records from the site's previous system (decision 0060) ──────────────
   if (previousRecords.length) {
@@ -274,6 +307,54 @@ export async function visitsPdf(
 
   doc.end();
   return finished;
+}
+
+/**
+ * One roll call: when and by whom it was started and finished, how many of
+ * the list were accounted for, then each person with who marked them and when.
+ */
+function rollCallSection(
+  p: Packet,
+  call: ExportRollCall,
+  timezone: string,
+  language: Language,
+  t: Translate,
+): void {
+  const at = (d: Date) => siteTime(language, timezone, d);
+  const accounted = call.people.filter((x) => x.accountedAt).length;
+  const head: Block[] = [
+    p.rule(),
+    p.textBlock(t('rollCall.started', { at: at(call.startedAt), name: call.startedBy }), {
+      font: 'bold',
+      size: 12,
+    }),
+    p.textBlock(t('rollCall.accounted', { n: accounted, total: call.people.length }), {}),
+    p.textBlock(
+      call.finishedAt && call.finishedBy
+        ? t('rollCall.finished', { at: at(call.finishedAt), name: call.finishedBy })
+        : t('rollCall.open'),
+      { color: MUTED },
+      6,
+    ),
+  ];
+  if (!call.people.length) head.push(p.textBlock(t('rollCall.nobody'), {}, 4));
+  // The heading stays with the first person; a long list flows on.
+  const rows = call.people.map((x) =>
+    p.textBlock(
+      [
+        [`${x.firstName} ${x.lastName}`, x.company, localize(x.visitorTypeName, language)]
+          .filter(Boolean)
+          .join(' · '),
+        x.accountedAt && x.accountedBy
+          ? t('rollCall.markedBy', { at: at(x.accountedAt), name: x.accountedBy })
+          : t('rollCall.notMarked'),
+      ].join(' — '),
+      x.accountedAt ? {} : { font: 'bold' },
+      3,
+    ),
+  );
+  p.keepTogether([...head, ...rows.slice(0, 1)]);
+  for (const row of rows.slice(1)) p.keepTogether([row]);
 }
 
 function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Translate): Block[] {

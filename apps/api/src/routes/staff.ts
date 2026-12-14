@@ -10,6 +10,7 @@ import {
   UploadTicket,
   RollCall,
   RollCallMark,
+  RollCallStart,
   RollCallSummaries,
   VisitDetail,
   VisitLogQuery,
@@ -345,8 +346,13 @@ export const staffRoutes =
 
     app.post(
       '/api/staff/roll-calls',
-      { config: { access: 'user' }, schema: { response: { 200: RollCall } } },
-      async (request) => asUser(request, (tx) => startRollCall(tx, actor(request))),
+      {
+        config: { access: 'user' },
+        // No body from a phone that started it online and made no id.
+        schema: { body: RollCallStart.nullish(), response: { 200: RollCall } },
+      },
+      async (request) =>
+        asUser(request, (tx) => startRollCall(tx, actor(request), request.body ?? {})),
     );
 
     app.get(

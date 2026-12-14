@@ -144,7 +144,7 @@ const DOWNLOAD =
   'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-4 text-center font-semibold';
 
 /**
- * The records an auditor asks for, as two plain downloads: no page to wait on,
+ * The records an auditor asks for, as three plain downloads: no page to wait on,
  * nothing to configure. The last twelve months are chosen already.
  */
 function ExportPanel() {
@@ -153,8 +153,8 @@ function ExportPanel() {
   const [from, setFrom] = useState(() => localDay(new Date(Date.now() - 364 * 86_400_000)));
   const valid =
     Boolean(from && to) && from <= to && Date.parse(to) - Date.parse(from) <= 366 * 86_400_000;
-  const href = (format: 'pdf' | 'csv') =>
-    `/api/staff/exports/visits.${format}?${new URLSearchParams({ from, to, language }).toString()}`;
+  const href = (file: 'visits.pdf' | 'visits.csv' | 'roll-calls.csv') =>
+    `/api/staff/exports/${file}?${new URLSearchParams({ from, to, language }).toString()}`;
 
   return (
     <section
@@ -198,18 +198,25 @@ function ExportPanel() {
       {valid ? (
         <div className="grid gap-2 sm:grid-cols-2">
           <a
-            href={href('pdf')}
+            href={href('visits.pdf')}
             download
             className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]`}
           >
             {t('export.pdf')}
           </a>
           <a
-            href={href('csv')}
+            href={href('visits.csv')}
             download
             className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line`}
           >
             {t('export.csv')}
+          </a>
+          <a
+            href={href('roll-calls.csv')}
+            download
+            className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line sm:col-span-2`}
+          >
+            {t('export.rollCalls')}
           </a>
         </div>
       ) : (

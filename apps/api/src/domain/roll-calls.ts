@@ -1,10 +1,12 @@
 // Evacuation roll call (decision 0018): a snapshot of who is on site, marked
 // off person by person, by any number of staff at once. Marks are idempotent,
-// so a phone that lost signal can resend them in any order.
-import type { LocalizedText, RollCall, RollCallSummary } from '@app/shared';
+// so a phone that lost signal can resend them in any order. A phone with no
+// signal can start one too (decision 0071): it makes the id and the start time,
+// and the list is built from who was signed in at that time.
+import type { LocalizedText, RollCall, RollCallStart, RollCallSummary } from '@app/shared';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
-import { HttpError, notFound } from '../http/http-error.ts';
+import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 
 type Actor = { orgId: string; userId: string };
 
@@ -23,7 +25,22 @@ async function audit(tx: TenantTx, actor: Actor, action: string, id: string, dat
     .execute();
 }
 
-export async function readRollCall(tx: TenantTx, id: string): Promise<RollCall> {
+/**
+ * The roll call an id stands for: itself, or the one it joined (decision 0071),
+ * so a phone still holding the id it started with reaches the shared list.
+ */
+async function resolve(tx: TenantTx, id: string): Promise<string | null> {
+  const row = await tx
+    .selectFrom('roll_calls')
+    .select(sql<string>`coalesce(merged_into, id)`.as('id'))
+    .where('id', '=', id)
+    .executeTakeFirst();
+  return row?.id ?? null;
+}
+
+export async function readRollCall(tx: TenantTx, requested: string): Promise<RollCall> {
+  const id = await resolve(tx, requested);
+  if (!id) throw notFound('Roll call not found');
   const head = await tx
     .selectFrom('roll_calls as r')
     .innerJoin('users as s', 's.id', 'r.started_by')
@@ -79,39 +96,150 @@ export async function currentRollCall(tx: TenantTx): Promise<RollCall | null> {
     .selectFrom('roll_calls')
     .select('id')
     .where('finished_at', 'is', null)
+    .where('merged_into', 'is', null)
     .executeTakeFirst();
   return open ? readRollCall(tx, open.id) : null;
 }
 
+/** How far a phone's clock may run ahead of the server's: a start "in the future" within it is now. */
+export const START_CLOCK_SLACK_MS = 2 * 60_000;
+/** How long ago a start sent from a phone may be: one shift. Older is refused (decision 0071). */
+export const START_MAX_AGE_MS = 12 * 3_600_000;
+
+/** Everyone signed in at that moment: in by then, and not yet out. */
+const signedInAt = (at: Date) => sql<boolean>`
+  signed_in_at <= ${at}::timestamptz
+  AND (signed_out_at IS NULL OR signed_out_at > ${at}::timestamptz)`;
+
 /**
- * Starts a roll call of everyone on site now, or joins the one already running:
+ * Starts a roll call of everyone on site, or joins the one already running:
  * a second warden's phone must not start a second list.
+ *
+ * With an id from the phone, a start received twice is one roll call. With a
+ * start time (a phone that had no signal), the list is who was signed in at
+ * that time, and if another roll call is running the two join into whichever
+ * began earlier (decision 0071).
  */
-export async function startRollCall(tx: TenantTx, actor: Actor): Promise<RollCall> {
-  const running = await currentRollCall(tx);
-  if (running) return running;
+export async function startRollCall(
+  tx: TenantTx,
+  actor: Actor,
+  request: RollCallStart = {},
+): Promise<RollCall> {
+  // One start at a time per site: two phones back from no signal at the same
+  // moment must not each decide they are first.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended('roll_call:' || ${actor.orgId}, 0))`.execute(
+    tx,
+  );
+  if (request.id) {
+    const known = await resolve(tx, request.id);
+    if (known) return readRollCall(tx, known);
+  }
+
+  const { now } = await sql<{ now: Date }>`SELECT now() AS now`
+    .execute(tx)
+    .then((r) => r.rows[0] ?? { now: new Date() });
+  let at = now;
+  if (request.startedAt) {
+    const claimed = new Date(request.startedAt);
+    if (claimed.getTime() > now.getTime() + START_CLOCK_SLACK_MS)
+      throw badRequest('That start time is in the future. Check the clock on this phone.');
+    if (claimed.getTime() < now.getTime() - START_MAX_AGE_MS)
+      throw badRequest('That roll call was started more than 12 hours ago.');
+    // A phone a little ahead of the server starts now: never after the finish.
+    if (claimed < now) at = claimed;
+  }
+  const offline = Boolean(request.startedAt);
+
+  const running = await tx
+    .selectFrom('roll_calls')
+    .select(['id', 'started_at'])
+    .where('finished_at', 'is', null)
+    .where('merged_into', 'is', null)
+    .executeTakeFirst();
+
+  // The id is the phone's: unique across every site, so one already taken
+  // elsewhere (never by chance; a random id) is refused rather than shared.
+  const taken = () => new HttpError(409, 'invalid_request', 'That roll call id is taken');
+
+  if (running && running.started_at <= at) {
+    // Another warden's began first: this one joins it. Its own start is kept
+    // as a record (who, when), with no list of its own: its people move over.
+    if (request.id) {
+      const kept = await tx
+        .insertInto('roll_calls')
+        .values({
+          id: request.id,
+          org_id: actor.orgId,
+          started_at: at,
+          started_by: actor.userId,
+          merged_into: running.id,
+        })
+        .onConflict((oc) => oc.column('id').doNothing())
+        .returning('id')
+        .executeTakeFirst();
+      if (!kept) throw taken();
+      await audit(tx, actor, 'roll_call.joined', request.id, { into: running.id, offline });
+    }
+    // A phone with no signal already had its own list in hand, and its warden
+    // may be looking for someone on it: who was signed in at its start joins
+    // the list. An online phone had no list of its own, so nobody is added
+    // (decision 0018: who arrived after the alarm is not on it).
+    if (offline) {
+      await sql`
+        INSERT INTO roll_call_people (org_id, roll_call_id, visit_id)
+        SELECT org_id, ${running.id}::uuid, id FROM visits WHERE ${signedInAt(at)}
+        ON CONFLICT (roll_call_id, visit_id) DO NOTHING`.execute(tx);
+    }
+    return readRollCall(tx, running.id);
+  }
+
+  // This one is first: a new roll call. A running one that began later joins
+  // into it, bringing its list (someone a warden is already looking for never
+  // drops off a screen) and its marks. Written pointing at the running one, so
+  // two are never open at once, then turned around.
   const created = await tx
     .insertInto('roll_calls')
-    .values({ org_id: actor.orgId, started_by: actor.userId })
-    .onConflict((oc) => oc.doNothing())
+    .values({
+      ...(request.id ? { id: request.id } : {}),
+      org_id: actor.orgId,
+      started_at: at,
+      started_by: actor.userId,
+      merged_into: running?.id ?? null,
+    })
+    .onConflict((oc) => oc.column('id').doNothing())
     .returning('id')
     .executeTakeFirst();
-  // Another phone started one at the same moment: join it.
-  if (!created) {
-    const joined = await currentRollCall(tx);
-    if (!joined) throw new Error('roll call vanished');
-    return joined;
+  if (!created) throw taken();
+  const id = created.id;
+  if (running) {
+    await tx
+      .updateTable('roll_calls')
+      .set({ merged_into: id })
+      .where('id', '!=', id)
+      .where((w) => w.or([w('id', '=', running.id), w('merged_into', '=', running.id)]))
+      .execute();
+    await tx.updateTable('roll_calls').set({ merged_into: null }).where('id', '=', id).execute();
   }
   await sql`
     INSERT INTO roll_call_people (org_id, roll_call_id, visit_id)
-    SELECT org_id, ${created.id}::uuid, id FROM visits WHERE signed_out_at IS NULL`.execute(tx);
+    SELECT org_id, ${id}::uuid, id FROM visits WHERE ${signedInAt(at)}`.execute(tx);
+  if (running) {
+    await sql`
+      INSERT INTO roll_call_people (org_id, roll_call_id, visit_id, accounted_at, accounted_by)
+      SELECT org_id, ${id}::uuid, visit_id, accounted_at, accounted_by
+        FROM roll_call_people WHERE roll_call_id = ${running.id}::uuid
+      ON CONFLICT (roll_call_id, visit_id) DO UPDATE
+        SET accounted_at = excluded.accounted_at, accounted_by = excluded.accounted_by`.execute(tx);
+    await tx.deleteFrom('roll_call_people').where('roll_call_id', '=', running.id).execute();
+    await audit(tx, actor, 'roll_call.joined', running.id, { into: id, offline: false });
+  }
   const total = await tx
     .selectFrom('roll_call_people')
     .select(sql<number>`count(*)::int`.as('n'))
-    .where('roll_call_id', '=', created.id)
+    .where('roll_call_id', '=', id)
     .executeTakeFirstOrThrow();
-  await audit(tx, actor, 'roll_call.started', created.id, { total: total.n });
-  return readRollCall(tx, created.id);
+  await audit(tx, actor, 'roll_call.started', id, { total: total.n, offline });
+  return readRollCall(tx, id);
 }
 
 const closed = () => new HttpError(409, 'invalid_request', 'This roll call has finished');
@@ -119,9 +247,12 @@ const closed = () => new HttpError(409, 'invalid_request', 'This roll call has f
 export async function markPerson(
   tx: TenantTx,
   actor: Actor,
-  id: string,
+  requested: string,
   mark: { visitId: string; accounted: boolean },
 ): Promise<RollCall> {
+  // Marks sent to the id a phone started with land on the roll call it joined.
+  const id = await resolve(tx, requested);
+  if (!id) throw notFound('Roll call not found');
   const call = await tx
     .selectFrom('roll_calls')
     .select('finished_at')
@@ -148,7 +279,13 @@ export async function markPerson(
   return readRollCall(tx, id);
 }
 
-export async function finishRollCall(tx: TenantTx, actor: Actor, id: string): Promise<RollCall> {
+export async function finishRollCall(
+  tx: TenantTx,
+  actor: Actor,
+  requested: string,
+): Promise<RollCall> {
+  const id = await resolve(tx, requested);
+  if (!id) throw notFound('Roll call not found');
   const done = await tx
     .updateTable('roll_calls')
     // The database's clock, like started_at: never the app server's, which can differ.
@@ -185,6 +322,8 @@ export async function rollCallHistory(tx: TenantTx): Promise<RollCallSummary[]> 
         'accounted',
       ),
     ])
+    // A start that joined another roll call is not a roll call of its own.
+    .where('r.merged_into', 'is', null)
     .orderBy('r.started_at', 'desc')
     .limit(50)
     .execute();

@@ -151,9 +151,18 @@ describe('every public page, for search results', () => {
     const served = files(WEB_PUBLIC).map((full) => full.slice(WEB_PUBLIC.length));
     const pdfs = served.filter((f) => f.endsWith('.pdf'));
     expect(pdfs.length).toBeGreaterThanOrEqual(2);
-    for (const file of pdfs) {
+    // And every PDF a public route makes, such as the sample audit packet (decision 0070).
+    const made = app.routeTable
+      .filter((r) => r.access === 'public' && r.method === 'GET' && r.url.endsWith('.pdf'))
+      .map((r) => r.url);
+    expect(made.length).toBeGreaterThanOrEqual(2);
+    const bytes = new Map<string, Buffer>(
+      pdfs.map((file) => [file, readFileSync(join(WEB_PUBLIC, file))]),
+    );
+    for (const url of made) bytes.set(url, (await get(url)).rawPayload);
+    for (const [file, data] of bytes) {
       const pdf = await getDocument({
-        data: new Uint8Array(readFileSync(join(WEB_PUBLIC, file))),
+        data: new Uint8Array(data),
         useSystemFonts: false,
       }).promise;
       let words = '';
