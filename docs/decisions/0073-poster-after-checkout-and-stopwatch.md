@@ -1,4 +1,4 @@
-# 0069 Checkout lands on the poster, and a stopwatch on the setup evals
+# 0073 Checkout lands on the poster, and a stopwatch on the setup evals
 
 **Status: Accepted (owner, December 14, 2026).**
 

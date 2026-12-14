@@ -62,7 +62,7 @@ homepage tap). This is the budget of the eval's billing-on test,
 `BILLING_BUDGET` in `ten-minute.spec.ts`. The billing-off budgets are
 unchanged.
 
-## After decision 0069
+## After decision 0073
 
 Checkout started on "Your site is ready" lands on the poster, with "Your
 trial has started" at the top. Step 5 above, and its tap, are gone.

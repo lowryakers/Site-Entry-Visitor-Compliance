@@ -1,4 +1,4 @@
-// The stopwatch for the ten-minute evals (decision 0069). The budgets count a
+// The stopwatch for the ten-minute evals (decision 0073). The budgets count a
 // person's actions and screens; this times what the app makes them wait for.
 //
 // Every step is timed, and each is one of:

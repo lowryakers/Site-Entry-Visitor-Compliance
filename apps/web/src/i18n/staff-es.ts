@@ -388,7 +388,7 @@ export const staffEs: StaffMessages = {
   'poster.otherLanguage':
     'Open your phone’s camera, point it at the code, and follow the steps. No app needed.',
   'poster.orVisit': 'O abra:',
-  // De vuelta del pago de Stripe iniciado en "Su sitio está listo" (decisión 0069).
+  // De vuelta del pago de Stripe iniciado en "Su sitio está listo" (decisión 0073).
   // es: needs a native read
   'poster.trialStarted': 'Su prueba gratuita ha comenzado',
   // es: needs a native read

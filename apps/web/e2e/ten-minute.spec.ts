@@ -5,7 +5,7 @@
 // as a deliberate decision to raise a budget, never by drift.
 //
 // The two first-visitor evals (billing off, billing on) also run a stopwatch
-// (stopwatch.ts, decision 0069): each step's wall time, per device, printed as
+// (stopwatch.ts, decision 0073): each step's wall time, per device, printed as
 // a table; the waits the app causes may add up to APP_WAIT_LIMIT_MS at most.
 import { PNG } from 'pngjs';
 import type { Page, TestInfo } from '@playwright/test';
@@ -383,7 +383,7 @@ test('a returning visitor on their own phone does less than on the first visit',
 // opened Billing, where the plan was chosen, and Checkout came back to Billing,
 // one more tap from the poster. docs/first-visitor-path.md walks both. Decision
 // 0056 made it 9 + CHECKOUT_ACTIONS and 6: Checkout came back to "Your site is
-// ready", one tap from the poster. Decision 0069: Checkout lands on the poster.
+// ready", one tap from the poster. Decision 0073: Checkout lands on the poster.
 const BILLING_BUDGET = { owner: { actions: 8 + CHECKOUT_ACTIONS, screens: 5 } };
 
 test('with billing on, the owner reaches the poster within the budget', async ({ page }, info) => {
@@ -443,7 +443,7 @@ test('with billing on, the owner reaches the poster within the budget', async ({
   if (!subscribe) throw new Error('Checkout stand-in has no Subscribe');
   for (const [i, field] of fields.entries())
     await owner.act(field, typing(`Checkout: ${CHECKOUT_FIELDS[i] ?? 'field'}`));
-  // Checkout comes back to Billing's address and goes on to the poster (decision 0069).
+  // Checkout comes back to Billing's address and goes on to the poster (decision 0073).
   const trialStarted = page.getByRole('status').filter({ hasText: m['poster.trialStarted'] });
   await owner.act(subscribe, {
     step: 'Subscribe, back to the poster',

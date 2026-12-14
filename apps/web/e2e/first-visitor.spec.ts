@@ -1,7 +1,7 @@
 // The real path from sign-up to the first visitor, with billing on (decision
 // 0056): "Check your email" says what to look for and opens the owner's
 // webmail, "Start free trial" goes straight to Stripe's Checkout, and Checkout
-// comes back to the next step, the poster (decision 0069). Billing and Checkout are stood in
+// comes back to the next step, the poster (decision 0073). Billing and Checkout are stood in
 // for (billing-double.ts); Stripe is never called.
 import { fileURLToPath } from 'node:url';
 import { COMPANY } from '@app/shared/legal';
@@ -68,7 +68,7 @@ for (const language of ['en', 'es'] as const)
     await page.getByRole('button', { name: l['start.trialAction'], exact: true }).click();
     for (const step of checkoutSteps(page)) await step();
 
-    // On the poster (decision 0069), not Billing or "Your site is ready".
+    // On the poster (decision 0073), not Billing or "Your site is ready".
     const poster = page.getByRole('article', { name: l['poster.open'] });
     await expect(poster).toBeVisible();
     await expect(page).toHaveURL(/\/app\/qr\/[^/]+\/poster$/);

@@ -1,6 +1,6 @@
 // Stripe's Checkout always comes back to Billing (its success address is set on
 // the server and stays as it is). Checkout started from "Your site is ready"
-// should come back to the next step instead: the poster (decision 0069), or
+// should come back to the next step instead: the poster (decision 0073), or
 // "Your site is ready" when the site has no QR code to print (decision 0056).
 // The tab remembers where it started. Without storage it comes back to
 // Billing, as before.

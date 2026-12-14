@@ -26,7 +26,7 @@ export function PosterPage({
 }) {
   const { t, language } = useStaffI18n();
   // Back from Stripe's Checkout started on "Your site is ready" (decision
-  // 0069): Stripe sends the owner back once the subscription is made, not before, so
+  // 0073): Stripe sends the owner back once the subscription is made, not before, so
   // the trial has started, and the poster is the next step. Read once, then
   // forgotten, so a reload shows the poster alone.
   const [backFromCheckout] = useState(arrivedBackFromCheckout);

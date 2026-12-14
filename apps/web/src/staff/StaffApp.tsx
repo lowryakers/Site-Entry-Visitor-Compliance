@@ -63,7 +63,7 @@ export default function StaffApp() {
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
 
   // Back from a Checkout started on "Your site is ready": on to the next step,
-  // the poster (decision 0069), not Billing.
+  // the poster (decision 0073), not Billing.
   useEffect(() => {
     const to = returnFromCheckoutStartedOnStart();
     if (!to) return;

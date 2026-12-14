@@ -1,7 +1,7 @@
 # Timing real people: homepage to the first visitor signed in
 
 The ten-minute evals (`apps/web/e2e/ten-minute.spec.ts`) count actions and
-screens and time the app's own waits (decision 0069). They cannot time a
+screens and time the app's own waits (decision 0073). They cannot time a
 person: reading, typing, finding the email, fetching a card, walking to the
 printer. This is how Lowry times five real people doing the whole thing.
 

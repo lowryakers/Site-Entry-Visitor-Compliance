@@ -77,7 +77,7 @@ describe('checkoutSessionParams', () => {
       });
   });
 
-  // Decision 0069: which payment methods Checkout offers is set in the Stripe
+  // Decision 0073: which payment methods Checkout offers is set in the Stripe
   // Dashboard (Settings, Payment methods), so Link, Apple Pay and Google Pay
   // show once they are turned on there. Pinning a list here, card alone
   // included, would hide them.
