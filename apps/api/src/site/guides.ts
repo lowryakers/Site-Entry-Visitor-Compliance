@@ -119,7 +119,7 @@ ${pdf('entrisa-security.pdf')}
 </ul>
 <h2 id="backups">Backups</h2>
 <ul>
-<li>The database is backed up through Railway, encrypted at rest: daily, kept about a week; weekly, kept about a month. Backups expire on a rolling schedule, so deleted data leaves them as they expire.</li>
+<li>The database is backed up through Railway. Backups of the database are kept for up to 27 days, so deleted data can remain in a backup for up to that long before it expires.</li>
 <li><strong>Uploaded files</strong> (such as certificates of insurance and shipping documents) are kept in a separate private file store at Railway. Database backups do not include those files, and the file store keeps no backup copies of its own, so a file deleted from it is gone.</li>
 </ul>
 <h2 id="hosting">Hosting and encryption</h2>
@@ -127,7 +127,7 @@ ${pdf('entrisa-security.pdf')}
 <li>${product} runs on <strong>Railway</strong>: one application, one managed Postgres database (which also holds logos), and a private file store for uploaded files.</li>
 <li><strong>Location:</strong> customer data is hosted in the United States, on Railway’s US West region.</li>
 <li><strong>In transit:</strong> served over HTTPS. The app reaches its database over Railway’s private network.</li>
-<li><strong>At rest:</strong> Railway encrypts stored data, including database volumes and backups (AES-256, keys managed by Railway), as Railway documents. Uploaded files in the private file store are encrypted at rest by Railway by default.</li>
+<li><strong>At rest:</strong> uploaded files in the private file store are encrypted at rest by Railway by default.</li>
 <li><strong>Uploaded files are private:</strong> a file opens through a short-lived link made after ${product} has checked that the person asking may see it, and no other way.</li>
 <li><strong>Signed records can’t be edited:</strong> the database refuses changes to agreement revisions, signatures and the activity log, except the scheduled retention deletion.</li>
 </ul>

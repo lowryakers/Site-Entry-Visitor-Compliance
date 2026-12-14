@@ -423,6 +423,7 @@ describe('the legal documents', () => {
       'separate private file store at Railway',
       'Database backups do not include those files, and the file store keeps no backup copies of its own, so a file deleted from it is gone.',
       'encrypted at rest by Railway by default',
+      'Backups of the database are kept for up to 27 days, so deleted data can remain in a backup for up to that long before it expires.',
       'made after Entrisa has checked that the person asking may see',
     ]) {
       expect(security, words).toContain(words);
@@ -431,7 +432,15 @@ describe('the legal documents', () => {
     // Nothing beyond the Privacy Policy: no bucket details, link lifetimes or snapshot claims.
     const storage = /<h2 id="backups">[\s\S]*?<h2 id="retention">/.exec(security)?.[0] ?? '';
     expect(storage).not.toBe('');
-    for (const further of ['bucket', 'about a minute', 'versioning', 'snapshot'])
+    for (const further of [
+      'bucket',
+      'about a minute',
+      'versioning',
+      'snapshot',
+      'AES-256',
+      'about a month',
+      'about a week',
+    ])
       expect(storage, further).not.toContain(further);
     // The Railway row reads the same on /security and in the Privacy Policy.
     const railway = 'Runs the application, its database and its file storage';
