@@ -61,7 +61,8 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         PORT: String(API_PORT),
-        LOG_LEVEL: 'info',
+        // debug adds each refused request's field paths (never values) to api.log.
+        LOG_LEVEL: process.env.E2E_API_LOG_LEVEL ?? 'info',
         EMAIL_TRANSPORT: 'log',
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
         // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.

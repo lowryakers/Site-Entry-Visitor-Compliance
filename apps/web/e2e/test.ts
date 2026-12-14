@@ -9,7 +9,7 @@
 // it happened in, so a page added later is checked without anyone listing it.
 //
 // A failing test lists the API's error answers it got (status, route and
-// code), so a flake says what the server said: a 409 or a 429 is not a guess.
+// code and message), so a flake says what the server said: a 409 or a 429 is not a guess.
 import { test as base, expect, type BrowserContext } from '@playwright/test';
 
 let counter = 0;
@@ -25,11 +25,14 @@ function recordErrorAnswers(context: BrowserContext) {
     const url = new URL(response.url());
     if (!url.pathname.startsWith('/api/') || response.status() < 400) return;
     const line = `${response.status()} ${response.request().method()} ${url.pathname}`;
-    // The API answers { error: { code } }; the code says which refusal it was.
+    // The API answers { error: { code, message } }: the code says which refusal
+    // it was, the message which of the route's reasons (one code, many reasons).
     errorAnswers.push(
       response.json().then(
-        (body: { error?: { code?: unknown } } | null) =>
-          typeof body?.error?.code === 'string' ? `${line} ${body.error.code}` : line,
+        (body: { error?: { code?: unknown; message?: unknown } } | null) =>
+          typeof body?.error?.code === 'string'
+            ? `${line} ${body.error.code}${typeof body.error.message === 'string' ? `: ${body.error.message}` : ''}`
+            : line,
         () => line,
       ),
     );
