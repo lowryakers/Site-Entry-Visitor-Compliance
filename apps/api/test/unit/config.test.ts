@@ -59,10 +59,41 @@ it('reads the retention coupons as optional, and refuses an empty one', () => {
       BILLING_PROVIDER: 'stripe',
       STRIPE_SECRET_KEY: 'sk_test_x',
       STRIPE_WEBHOOK_SECRET: 'whsec_x',
-      STRIPE_PRICE_MONTHLY: 'price_m',
-      STRIPE_PRICE_YEARLY: 'price_y',
     }).BILLING_PROVIDER,
   ).toBe('stripe');
+});
+
+it('billing needs only the key and the webhook secret; the old price-id settings change nothing (decision 0067)', async () => {
+  const base = {
+    DATABASE_URL: 'postgres://u:p@h/db',
+    BILLING_PROVIDER: 'stripe',
+    STRIPE_SECRET_KEY: 'sk_test_x',
+    STRIPE_WEBHOOK_SECRET: 'whsec_x',
+  };
+  expect(() => parseConfig(ServerConfig, { ...base, STRIPE_WEBHOOK_SECRET: undefined })).toThrow(
+    /STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET/,
+  );
+  const without = parseConfig(ServerConfig, base);
+  for (const value of ['price_anything', 'not even a price id', '']) {
+    const withThem = parseConfig(ServerConfig, {
+      ...base,
+      STRIPE_PRICE_MONTHLY: value,
+      STRIPE_PRICE_YEARLY: value,
+    });
+    // Starts either way, and the parsed settings are the same: nothing can read them.
+    expect(withThem).toEqual(without);
+    expect(withThem).not.toHaveProperty('STRIPE_PRICE_MONTHLY');
+    expect(withThem).not.toHaveProperty('STRIPE_PRICE_YEARLY');
+  }
+  // And no code reads them from the environment directly.
+  const { readdir, readFile } = await import('node:fs/promises');
+  const src = new URL('../../src/', import.meta.url);
+  const files = (await readdir(src, { recursive: true })).filter((f) => f.endsWith('.ts'));
+  for (const file of files) {
+    const text = await readFile(new URL(file, src), 'utf8');
+    const code = text.replace(/\/\/.*$/gm, '');
+    expect(code, file).not.toMatch(/STRIPE_PRICE_(MONTHLY|YEARLY)/);
+  }
 });
 
 it('reads the manage portal configuration as an optional bpc_ id', () => {

@@ -1,6 +1,7 @@
 // The "manage" portal configuration (decision 0041): found by its metadata, or
 // created once from the account's default with Cancel off; an override wins;
-// a Stripe error falls back to the default. And "Keep my plan" against Stripe:
+// a Stripe error falls back to the default. Its plans are exactly the two
+// current prices (decision 0067): one listing the earlier prices is skipped. And "Keep my plan" against Stripe:
 // an ended subscription is refused, and nothing is written when nothing is set.
 import { readFile } from 'node:fs/promises';
 import type Stripe from 'stripe';
@@ -13,8 +14,31 @@ import {
   type PortalConfigurationsClient,
 } from '../../src/billing/portal-config.ts';
 import { PlanEndedError, portalSessionParams, resumeWith } from '../../src/billing/provider.ts';
+import type { CurrentPrices } from '../../src/billing/prices.ts';
 
 const DEFAULT_ID = 'bpc_default';
+
+/** Today's prices, as the price resolver answers them (decision 0067). */
+const CURRENT: CurrentPrices = {
+  monthly: { id: 'price_new_monthly', product: 'prod_entrisa', unitAmountCents: 4900 },
+  yearly: { id: 'price_new_yearly', product: 'prod_entrisa', unitAmountCents: 49000 },
+};
+/** The plans block of a configuration that lists the given prices. */
+const listing = (prices: string[]) => ({
+  features: {
+    ...defaultConfiguration.features,
+    subscription_update: {
+      ...defaultConfiguration.features.subscription_update,
+      products: [
+        {
+          product: 'prod_entrisa',
+          prices,
+          adjustable_quantity: { enabled: true, maximum: null, minimum: 1 },
+        },
+      ],
+    },
+  },
+});
 
 /** The account's default configuration, as Stripe returns it. */
 const defaultConfiguration = {
@@ -40,7 +64,8 @@ const defaultConfiguration = {
       products: [
         {
           product: 'prod_entrisa',
-          prices: ['price_monthly', 'price_yearly'],
+          // The default still lists the earlier $39 / $390 prices.
+          prices: ['price_old_monthly', 'price_old_yearly'],
           adjustable_quantity: { enabled: true, maximum: null, minimum: 1 },
         },
       ],
@@ -102,12 +127,19 @@ function fakeConfigurations(
 
 const quiet = () => {
   const errors: string[] = [];
-  return { errors, logError: (m: string) => errors.push(m) };
+  return {
+    errors,
+    logError: (m: string) => errors.push(m),
+    currentPrices: () => Promise.resolve(CURRENT),
+  };
 };
 
 describe('the manage portal configuration', () => {
   it('a) uses an existing configuration marked purpose=manage_no_cancel, without creating one', async () => {
-    const mine = configuration('bpc_mine', { metadata: { purpose: MANAGE_PURPOSE } });
+    const mine = configuration('bpc_mine', {
+      metadata: { purpose: MANAGE_PURPOSE },
+      ...listing(['price_new_yearly', 'price_new_monthly']),
+    });
     const { client, calls } = fakeConfigurations([defaultConfiguration, mine]);
     const id = manageConfigurationResolver(client, quiet());
     expect(await id()).toBe('bpc_mine');
@@ -138,7 +170,7 @@ describe('the manage portal configuration', () => {
           products: [
             {
               product: 'prod_entrisa',
-              prices: ['price_monthly', 'price_yearly'],
+              prices: ['price_new_monthly', 'price_new_yearly'],
               adjustable_quantity: { enabled: true, minimum: 1 },
             },
           ],
@@ -171,7 +203,7 @@ describe('the manage portal configuration', () => {
         },
       }) as Stripe.BillingPortal.Configuration;
     const switching = (template: Stripe.BillingPortal.Configuration) => {
-      const features = manageConfigurationParams(template).features;
+      const features = manageConfigurationParams(template, CURRENT).features;
       return { update: features.subscription_update, cancel: features.subscription_cancel };
     };
 
@@ -215,7 +247,7 @@ describe('the manage portal configuration', () => {
     });
   });
 
-  it('lists with the plans expanded, and makes no copy of a default without plans', async () => {
+  it('lists with the plans expanded; a default without plans still gives the two current prices', async () => {
     expect(LIST_PARAMS).toEqual({
       active: true,
       limit: 100,
@@ -229,10 +261,100 @@ describe('the manage portal configuration', () => {
       },
     } as Stripe.BillingPortal.Configuration;
     const { client, calls } = fakeConfigurations([noPlans]);
-    const log = quiet();
-    expect(await manageConfigurationResolver(client, log)()).toBeNull();
-    expect(calls.create).toEqual([]);
-    expect(log.errors[0]).toMatch(/lists no plans/);
+    expect(await manageConfigurationResolver(client, quiet())()).toBe('bpc_created_1');
+    expect(calls.create[0]?.features.subscription_update?.products).toEqual([
+      {
+        product: 'prod_entrisa',
+        prices: ['price_new_monthly', 'price_new_yearly'],
+        adjustable_quantity: { enabled: false },
+      },
+    ]);
+  });
+
+  describe('the plans are exactly the two current prices (decision 0067)', () => {
+    it('skips a manage configuration that lists the old prices, creates one with the current two, and never changes the default', async () => {
+      const stale = configuration('bpc_stale', {
+        metadata: { purpose: MANAGE_PURPOSE },
+        ...listing(['price_old_monthly', 'price_old_yearly']),
+      });
+      const before = structuredClone(defaultConfiguration);
+      const { client, calls } = fakeConfigurations([defaultConfiguration, stale]);
+      const id = manageConfigurationResolver(client, quiet());
+      expect(await id()).toBe('bpc_created_1');
+      expect(calls.create).toHaveLength(1);
+      expect(calls.create[0]?.features.subscription_update?.products).toEqual([
+        {
+          product: 'prod_entrisa',
+          prices: ['price_new_monthly', 'price_new_yearly'],
+          adjustable_quantity: { enabled: true, minimum: 1 },
+        },
+      ]);
+      expect(calls.create[0]?.metadata).toEqual({ purpose: MANAGE_PURPOSE });
+      // The client can only list and create; the default is read, never written.
+      expect(Object.keys(client).sort()).toEqual(['create', 'list']);
+      expect(defaultConfiguration).toEqual(before);
+    });
+
+    it('skips one that lists the current prices and an old one too, or a third price', async () => {
+      for (const prices of [
+        ['price_new_monthly', 'price_new_yearly', 'price_old_yearly'],
+        ['price_new_monthly'],
+        ['price_new_monthly', 'price_old_yearly'],
+      ]) {
+        const near = configuration('bpc_near', {
+          metadata: { purpose: MANAGE_PURPOSE },
+          ...listing(prices),
+        });
+        const { client, calls } = fakeConfigurations([defaultConfiguration, near]);
+        expect(await manageConfigurationResolver(client, quiet())(), prices.join()).toBe(
+          'bpc_created_1',
+        );
+        expect(calls.create).toHaveLength(1);
+      }
+    });
+
+    it('never reuses the default, even if it lists exactly the current prices', async () => {
+      const current = {
+        ...defaultConfiguration,
+        metadata: { purpose: MANAGE_PURPOSE },
+        ...listing(['price_new_monthly', 'price_new_yearly']),
+      } as Stripe.BillingPortal.Configuration;
+      const { client } = fakeConfigurations([current]);
+      expect(await manageConfigurationResolver(client, quiet())()).toBe('bpc_created_1');
+    });
+
+    it('looks again when the current prices change', async () => {
+      let prices = CURRENT;
+      const { client, calls } = fakeConfigurations([defaultConfiguration]);
+      const id = manageConfigurationResolver(client, {
+        ...quiet(),
+        currentPrices: () => Promise.resolve(prices),
+      });
+      expect(await id()).toBe('bpc_created_1');
+      expect(await id()).toBe('bpc_created_1');
+      expect(calls.list).toHaveLength(1);
+      prices = { ...CURRENT, yearly: { ...CURRENT.yearly, id: 'price_newer_yearly' } };
+      expect(await id()).toBe('bpc_created_2');
+      expect(calls.list).toHaveLength(2);
+      const products = calls.create[1]?.features.subscription_update?.products;
+      expect(Array.isArray(products) ? products[0]?.prices : null).toEqual([
+        'price_new_monthly',
+        'price_newer_yearly',
+      ]);
+    });
+
+    it('when the current prices cannot be had, opens the default and creates nothing', async () => {
+      const { client, calls } = fakeConfigurations([defaultConfiguration]);
+      const log = quiet();
+      const id = manageConfigurationResolver(client, {
+        ...log,
+        currentPrices: () => Promise.reject(new Error('no active price has the lookup key x')),
+      });
+      expect(await id()).toBeNull();
+      expect(calls.list).toEqual([]);
+      expect(calls.create).toEqual([]);
+      expect(log.errors[0]).toMatch(/using the default/);
+    });
   });
 
   it('c) two calls at once create one configuration; a later call asks Stripe nothing', async () => {

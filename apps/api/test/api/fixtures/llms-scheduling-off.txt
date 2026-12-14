@@ -3,7 +3,7 @@
 > Visitor, contractor and driver sign-in for small plants, warehouses and job sites. Visitors scan a QR code at the entrance and sign in on their own phone, in English or Spanish: screening questions, signed site rules and certificates of insurance, with a visit log and evacuation roll call for the site.
 
 - Who it is for: owners and managers of small plants, warehouses, 3PLs and job sites.
-- Price: $39 per location per month, or $390 per location per year. 14-day free trial; a card is required to start it.
+- Price: $49 per location per month, or $490 per location per year. 14-day free trial; a card is required to start it.
 - Languages: English and Spanish, for visitors and staff.
 - Made by Clinker Software LLC. Contact: hello@entrisa.com.
 

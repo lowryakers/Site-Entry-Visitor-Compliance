@@ -8,13 +8,19 @@
 // checkoutSessionParams, so the price id and the trial are the real ones.
 import type { Page, Route } from '@playwright/test';
 import type { Language, Plan } from '@app/shared';
-import { TRIAL_DAYS } from '@app/shared/plans';
+import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import type { CurrentPrices } from '../../api/src/billing/prices.ts';
 import { checkoutSessionParams } from '../../api/src/billing/provider.ts';
 
 /** Stand-in Stripe price ids, one per plan. */
 export const PRICE_IDS: Record<Plan, string> = {
   monthly: 'price_e2e_monthly',
   yearly: 'price_e2e_yearly',
+};
+/** The stand-in prices as the price resolver answers them: at PRICES (decision 0067). */
+const CURRENT: CurrentPrices = {
+  monthly: { id: PRICE_IDS.monthly, product: 'prod_e2e', unitAmountCents: PRICES.monthly * 100 },
+  yearly: { id: PRICE_IDS.yearly, product: 'prod_e2e', unitAmountCents: PRICES.yearly * 100 },
 };
 
 /** Where Stripe sends the owner back after Subscribe: the server's success address. */
@@ -49,6 +55,7 @@ const newSite = {
   enabled: true,
   status: null,
   plan: null,
+  priceCents: null,
   trialEnd: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
@@ -62,6 +69,7 @@ const trialing = (plan: Plan) => ({
   ...newSite,
   status: 'trialing',
   plan,
+  priceCents: PRICES[plan] * 100,
   trialEnd: new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString(),
   qrActive: true,
   trialAvailable: false,
@@ -101,7 +109,7 @@ export async function billingOn(page: Page, options: { webhookLate?: boolean } =
         cancelUrl: new URL('/app/billing', route.request().url()).toString(),
         language: body.language,
       },
-      { prices: PRICE_IDS, trialDays: TRIAL_DAYS },
+      { prices: CURRENT, trialDays: TRIAL_DAYS },
     );
     seen.push({
       plan: body.plan,

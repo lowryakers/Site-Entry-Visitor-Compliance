@@ -459,6 +459,7 @@ export interface Subscriptions {
   stripe_customer_id: string;
   stripe_subscription_id: string;
   trial_end: Timestamp | null;
+  unit_amount_cents: number | null;
   updated_at: Generated<Timestamp>;
 }
 

@@ -142,7 +142,6 @@ describe('a trial cancelled in the portal', () => {
     const stripe = stripeProvider({
       secretKey: 'sk_test_offline',
       webhookSecret: secret,
-      prices: { monthly: 'price_monthly', yearly: 'price_yearly' },
       trialDays: 14,
       logError: () => undefined,
     });
@@ -164,7 +163,17 @@ describe('a trial cancelled in the portal', () => {
             cancel_at: cancelAt,
             cancel_at_period_end: false,
             items: {
-              data: [{ price: { id: 'price_monthly' }, quantity: 1, current_period_end: trialEnd }],
+              data: [
+                {
+                  price: {
+                    id: 'price_monthly',
+                    unit_amount: 4900,
+                    recurring: { interval: 'month', interval_count: 1 },
+                  },
+                  quantity: 1,
+                  current_period_end: trialEnd,
+                },
+              ],
             },
           },
         },

@@ -117,7 +117,8 @@ Same Stripe login is fine.
 1. Dashboard → **Test mode** toggle on → Developers → API keys → reveal the
    **secret key** (`sk_test_...`).
 2. Tell me, and I open the secure credential form. Never paste it in chat.
-3. I create the product, the $39/month and $390/year prices, the webhook and
+3. I create the product, the $49/month and $490/year prices (found by lookup
+   key, decision 0067), the webhook and
    the customer portal through the API, and run a checkout with test cards
    (trial start, renewal, failed payment, cancel).
 4. You put the Railway variables I give you into Railway (they are listed in

@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
+import { LEGACY_PRICES, PRICES } from '@app/shared/plans';
 import { encode } from 'uqr';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
@@ -128,7 +129,9 @@ describe('every free tool page', () => {
     const source = ['pages.ts', 'text.ts']
       .map((f) => readFileSync(new URL(`../../src/site/tools/${f}`, import.meta.url), 'utf8'))
       .join('\n');
-    expect(source).not.toMatch(/\$39|\$390|\b14\b/);
+    for (const typed of [...Object.values(PRICES), ...Object.values(LEGACY_PRICES)])
+      expect(source).not.toContain(`$${String(typed)}`);
+    expect(source).not.toMatch(/\b14\b/);
     const result = await post({ link: 'https://example.com/sign-in', languages: 'en-es' });
     for (const html of [
       ...(await Promise.all(TOOL_PAGES.map(async (p) => (await get(p)).body))),
