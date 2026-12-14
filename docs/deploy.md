@@ -11,6 +11,9 @@ What happens on each deploy:
    the first deploy only, with `DATABASE_ADMIN_URL` set, it first creates the
    `site_entry` database and its two roles (see `apps/api/src/db/provision.ts`).
    If this step fails, the deploy stops and the previous version keeps running.
+   Until Dec 31, 2026 it first prints a read-only count of visits still holding a
+   screening answer (lines starting `screening check`, then `SCREENING CHECK: …`;
+   PR #98). Counts and dates only, and it never fails the deploy.
 3. **Start:** `pnpm --filter @app/api start`; Railway waits for `/api/health` to
    answer before sending traffic.
 
@@ -112,19 +115,15 @@ Billing is off until these are set; QR codes stay live meanwhile.
    (decision 0067): the prices are found by lookup key. Set or not, they change
    nothing, and they may be deleted from Railway.
 
-   Optional, for the cancel page's retention offer (decision 0038). Each is a
-   coupon id; a missing one means that offer is not made:
+   The cancel page's retention offers (decision 0038) use two coupons that
+   must exist in Stripe, in test and live: `entrisa_retention_50_3mo` (50%
+   off, repeating, 3 months) and `entrisa_retention_1mo_free` (100% off,
+   once). The ids are in code; nothing is set in Railway, and
+   `STRIPE_COUPON_RETENTION_50` / `STRIPE_COUPON_RETENTION_FREE_MONTH` are no
+   longer read. At start-up the app reads each one; a coupon that is missing
+   or different is logged at error level and that offer is not made.
 
-   ```
-   STRIPE_COUPON_RETENTION_50=<coupon: $19.50 off, repeating, 3 months>
-   STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: $39 off, once>
-   ```
-
-   These fixed amounts were sized for the $39 monthly price (decision 0038).
-   On the $49 price they are $19.50 and $39 off, not half off and a free
-   month; see decision 0067.
-
-   With these, in Settings → Billing → Customer portal → Cancellations, turn
+   In Settings → Billing → Customer portal → Cancellations, turn
    off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
    "Retention coupons" off (Entrisa picks the coupon per session).
 
@@ -152,6 +151,8 @@ Billing is off until these are set; QR codes stay live meanwhile.
    **What a restricted key needs:**
    - Prices: **Read** (finding the two prices by lookup key, decision 0067).
      Without it no checkout can start.
+   - Coupons: **Read** (the start-up check of the retention coupons). Without
+     it no retention offer is made.
    - Billing portal sessions: **Write** (opening the portal).
    - Customer portal configuration: **Read and Write** (finding and creating
      the manage configuration).

@@ -56,10 +56,9 @@ export const ServerConfig = z
     // STRIPE_PRICE_MONTHLY and STRIPE_PRICE_YEARLY are no longer read: checkout
     // finds each price by its lookup key and checks it against PRICES
     // (decision 0067). Set or not, they change nothing.
-    // Retention coupons offered on Stripe's cancel page (decision 0038). Optional:
-    // a missing one only means that offer is not made.
-    STRIPE_COUPON_RETENTION_50: z.string().min(1).optional(),
-    STRIPE_COUPON_RETENTION_FREE_MONTH: z.string().min(1).optional(),
+    // STRIPE_COUPON_RETENTION_50 and STRIPE_COUPON_RETENTION_FREE_MONTH are no
+    // longer read: the retention coupons' ids are in billing/retention.ts and
+    // checked against Stripe at start-up (decision 0038).
     // The "manage" portal configuration, without Stripe's own Cancel (decision 0041).
     // Optional override: missing means the app finds or creates its own.
     STRIPE_PORTAL_CONFIGURATION_MANAGE: z.string().startsWith('bpc_').optional(),

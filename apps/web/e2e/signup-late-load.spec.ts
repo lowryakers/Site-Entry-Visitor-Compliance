@@ -96,3 +96,48 @@ test('one industry offered, arriving after the typing: it is chosen, and nothing
   await page.getByRole('button', { name: m['signup.submit'] }).click();
   await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
 });
+
+/**
+ * Puts a value in a field the way autofill can: in the input, with an input
+ * event, but through the value setter React watches, so React does not count
+ * it as a change. Typing that React missed looks exactly like this.
+ */
+async function fillUnnoticed(page: Page, label: string, value: string) {
+  await page.getByLabel(label).evaluate((input: HTMLInputElement, v) => {
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+test('a value React did not see change survives the page’s data arriving, and is what is sent', async ({
+  page,
+}) => {
+  await useLanguage(page, 'en');
+  const startup = await holdStartup(page);
+  const email = `late-load-unnoticed-${Date.now()}@example.com`;
+  // The order of the iPhone failure: the form is up, the fields are filled,
+  // and only then do the industries and settings arrive and redraw it.
+  await page.goto('/signup');
+  await expect(page.getByLabel(m['signup.company'])).toBeVisible();
+  await fillUnnoticed(page, m['signup.company'], 'Late Load Foods');
+  await fillUnnoticed(page, m['signup.location'], 'Plant 7');
+  await fillUnnoticed(page, m['signup.name'], 'Sam Lee');
+  await fillUnnoticed(page, m['signup.email'], email);
+  await expect.poll(startup.count).toBe(STARTUP.length);
+
+  await startup.release();
+  await expect(page.getByRole('radio').first()).toBeVisible();
+  // The redraw never writes into what was typed.
+  await expectTyped(page, email);
+
+  await page.getByRole('radio', { name: 'Other site (general rules)' }).check();
+  const sent = page.waitForRequest('**/api/signup');
+  await page.getByRole('button', { name: m['signup.submit'] }).click();
+  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
+  expect((await sent).postDataJSON()).toMatchObject({
+    organizationName: 'Late Load Foods',
+    locationName: 'Plant 7',
+    name: 'Sam Lee',
+    email,
+  });
+});

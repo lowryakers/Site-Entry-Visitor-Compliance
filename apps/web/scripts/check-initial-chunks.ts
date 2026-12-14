@@ -1,10 +1,11 @@
 // The visitor's first download holds the visitor's code and nothing else: the
-// staff screens and the booking pages load only when opened (App.tsx, lazy).
+// staff screens and the booking pages load only when opened (App.tsx, lazy),
+// and Spanish, the document step and the pass page only when needed.
 // check-bundle-size.ts counts the kilobytes; this says what must never be in
 // them. Each lazy part brings its own text catalog, whose keys survive
 // minification as plain strings, so a key found in the initial JavaScript means
 // that part was pulled in eagerly. New keys are covered without listing them.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { en } from '../src/i18n/en.ts';
@@ -31,5 +32,23 @@ for (const [part, keys] of Object.entries(parts)) {
     );
   } else
     console.log(`No ${part} code in the initial JavaScript (${String(keys.length)} keys checked).`);
+}
+
+// The visitor's own on-demand parts (fetched when needed, prefetched when idle):
+// each must be its own file, and not one the page loads first. Imported eagerly,
+// a part would be folded into the first file and its own file would be gone.
+// English stays in the first file: it is the language a page falls back to.
+const files = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js'));
+const ON_DEMAND = ['es', 'DocumentStep', 'PassPage'];
+for (const part of ON_DEMAND) {
+  const own = files.find((f) => f.startsWith(`${part}-`));
+  if (!own || initial.includes(`assets/${own}`)) {
+    failed = true;
+    console.error(`${part} is not fetched on demand: load it with import() where it is needed.`);
+  } else console.log(`${part} is fetched on demand (${own}).`);
+}
+if (files.some((f) => f.startsWith('en-'))) {
+  failed = true;
+  console.error('English is not in the initial JavaScript: import it statically (i18n.tsx).');
 }
 if (failed) process.exit(1);

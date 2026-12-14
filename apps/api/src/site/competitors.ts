@@ -3,8 +3,8 @@
 // page and the day. Every figure a comparison page shows comes from here or
 // from PRICES (packages/shared/src/plans.ts); a test refuses any other number.
 //
-// A price nobody has verified in US dollars is null, and the page says "see
-// their pricing page" instead of guessing. Prices are re-checked every 90 days
+// A price nobody has verified in US dollars (or one not published) is null,
+// and the page says "see their pricing page" instead of guessing. Prices are re-checked every 90 days
 // (decision 0052): change the figures and checkedOn together.
 //
 // Words are kept as { en, es } pairs (decision 0043: the site is English
@@ -58,6 +58,8 @@ export interface Competitor {
 }
 
 const CHECKED_ON = '2026-12-12';
+/** Sign In App's US-dollar prices, verified by Lowry (decision 0066). */
+const SIGN_IN_APP_CHECKED_ON = '2026-12-13';
 
 const trademark = (names: string[]): Pair => {
   const and = (list: string[], word: string) =>
@@ -166,17 +168,43 @@ export const COMPETITORS: readonly Competitor[] = [
     slug: 'swipedon-alternative',
     name: 'SwipedOn',
     product: 'Sign In App',
-    // The page showed pounds to our checker; the dollar figures are not
-    // verified, so none is shown (Lowry fills them in later).
-    plans: ['Core', 'Enhanced', 'Pro', 'Executive'].map((name) => ({
-      name,
-      price: {
-        en: 'Per site, billed yearly. See their pricing page for your currency.',
-        // es: needs a native read
-        es: 'Por sitio, con facturación anual. Consulte su página de precios para ver su moneda.',
+    // Read by Lowry in a US browser on 2026-12-13, in US dollars (decision
+    // 0066). The page's currency depends on where the reader is.
+    plans: [
+      {
+        name: 'Core',
+        price: {
+          en: '$630 per site / year',
+          // es: needs a native read
+          es: '$630 per site / year',
+        },
+        perYearForOneSite: 630,
       },
-      perYearForOneSite: null,
-    })),
+      {
+        name: 'Enhanced',
+        price: {
+          en: '$1,260 per site / year',
+          // es: needs a native read
+          es: '$1,260 per site / year',
+        },
+        perYearForOneSite: 1260,
+      },
+      {
+        name: 'Pro',
+        price: {
+          en: '$1,890 per site / year',
+          // es: needs a native read
+          es: '$1,890 per site / year',
+        },
+        perYearForOneSite: 1890,
+      },
+      {
+        name: 'Enterprise',
+        // es: needs a native read
+        price: { en: 'Contact sales', es: 'Contact sales' },
+        perYearForOneSite: null,
+      },
+    ],
     freePlan: {
       en: 'No free plan is listed.',
       // es: needs a native read
@@ -193,9 +221,14 @@ export const COMPETITORS: readonly Competitor[] = [
         // es: needs a native read
         es: 'Los planes tienen precio por sitio, por año.',
       },
+      {
+        en: 'Prices are in US dollars as the page shows them in the US; it shows other currencies elsewhere.',
+        // es: needs a native read
+        es: 'Los precios están en dólares estadounidenses, como la página los muestra en EE. UU.; en otros lugares muestra otras monedas.',
+      },
     ],
     sourceUrl: 'https://signinapp.com/pricing',
-    checkedOn: CHECKED_ON,
+    checkedOn: SIGN_IN_APP_CHECKED_ON,
     trademarkNote: trademark(['SwipedOn', 'Sign In App']),
     title: 'SwipedOn Alternative After the Sign In App Merger | Entrisa',
     description: {

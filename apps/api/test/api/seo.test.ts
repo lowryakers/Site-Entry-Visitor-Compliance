@@ -406,8 +406,8 @@ describe('the footer', () => {
       );
     }
     // Today: Quickstart, Security, Support; then the solution pages (decision 0051),
-    // the comparison pages (decision 0052) and the cost guide (0063), and the
-    // free tools (decision 0053).
+    // the comparison pages (decision 0052), the cost guide (0063) and the
+    // feature comparison (0066), and the free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
@@ -422,6 +422,7 @@ describe('the footer', () => {
       '/greetly-alternative',
       '/ilobby-alternative',
       '/visitor-management-software-cost',
+      '/compare',
       '/visitor-sign-in-sheet',
       '/visitor-policy-template',
       '/visitor-health-questionnaire',
