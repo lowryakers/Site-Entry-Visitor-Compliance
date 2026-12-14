@@ -588,7 +588,7 @@ describe('the downloads', () => {
         entrisa: { status: string; note: Pair };
         vendors: Record<string, Record<string, unknown>>;
       }[];
-      pending_rows: { id: string }[];
+      pending_rows?: unknown;
     };
     expect(data.url).toBe(`${SITE}/compare`);
     expect(data.last_checked).toBe(MATRIX.checked_on);
@@ -619,7 +619,12 @@ describe('the downloads', () => {
         expect(String(cell?.source_url)).toMatch(/^https:\/\//);
         expect(String(cell?.checked_on)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       }
-    expect(data.pending_rows.map((p) => p.id)).toEqual(['scheduling']);
+    // Rows not shown yet are our note, not the reader's (decision 0069).
+    expect(data.pending_rows).toBeUndefined();
+    for (const p of MATRIX.pending_rows) expect(res.body).not.toContain(p.note);
+    const md = (await fetch(MATRIX_DOWNLOADS.md)).body;
+    expect(md).not.toContain('Not shown yet');
+    for (const p of MATRIX.pending_rows) expect(md).not.toContain(p.note);
   });
 
   it('/compare.md: Markdown with the headers asked for, the caveat near the top, all three tables and every source', async () => {

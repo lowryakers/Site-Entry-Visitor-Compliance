@@ -239,9 +239,10 @@ const vendorRow = (c: MatrixCompetitor) => ({
  *   features [ { id, group, group_label { en, es }, label { en, es },
  *                entrisa { status, note { en, es } },
  *                vendors { <vendor id>: { status, plan, status_at_priced_plan, source_url,
- *                                         checked_on, note } } } ],
- *   pending_rows [ { id, note } ]
+ *                                         checked_on, note } } } ]
  * }
+ * Rows not shown yet (MATRIX.pending_rows) are a note for us, not for readers:
+ * they stay out of both downloads (decision 0069).
  */
 export function matrixJson() {
   return {
@@ -295,7 +296,6 @@ export function matrixJson() {
         }),
       ),
     })),
-    pending_rows: MATRIX.pending_rows,
   };
 }
 
@@ -378,10 +378,6 @@ ${groups.join('\n')}
 ## Every cell, with its source
 
 ${notes.join('\n\n')}
-
-## Not shown yet
-
-${MATRIX.pending_rows.map((p) => `- ${p.id}: ${p.note}`).join('\n')}
 
 ## Names
 

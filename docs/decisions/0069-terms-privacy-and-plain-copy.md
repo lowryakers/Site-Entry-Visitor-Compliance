@@ -86,3 +86,11 @@ text are not claims, and the legal wording stays as it is.
 
 The site copy that said "only" or "lowest" is reworded with the same meaning.
 The comparison data is left as it was.
+
+## Rows not shown yet stay out of the downloads
+
+`/compare.json` and `/compare.md` no longer carry `pending_rows` (the "Not
+shown yet" section). It read as a note for us ("Add this row only after
+SCHEDULING_ENABLED is on in production…"), not for readers. The data keeps the
+row in `feature-matrix.ts`, as decision 0066 describes. This part is its own
+commit, so it can be dropped if the owner prefers the note public.
