@@ -102,11 +102,6 @@ export const test = base.extend<{ errorAnswers: undefined }>({
       open = new Map();
       testStart = Date.now();
       await use(undefined);
-      // TEMPORARY (fix/returning-check-webkit): timings for passing runs too.
-      if (process.env.E2E_DIAG_ALWAYS)
-        console.log(
-          `[diag] ${info.title} ${info.status}: slow=${JSON.stringify(slow)} unanswered=${JSON.stringify(unanswered)} open=${JSON.stringify([...open.values()])}`,
-        );
       if (info.status === info.expectedStatus) return;
       if (errorAnswers.length)
         await info.attach('API answers of 400 and above', {
