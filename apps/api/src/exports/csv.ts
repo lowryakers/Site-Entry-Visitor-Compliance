@@ -79,3 +79,58 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
   // The byte-order mark makes Excel read the file as UTF-8 (accents, ñ).
   return `${BOM}${lines.join('\r\n')}\r\n`;
 }
+
+/** The roll calls' spreadsheet's columns: one row per person per roll call. */
+export const ROLL_CALL_COLUMNS: ExportLabel[] = [
+  'rollCallCsv.started',
+  'rollCallCsv.startedBy',
+  'rollCallCsv.finished',
+  'rollCallCsv.finishedBy',
+  'rollCallCsv.accounted',
+  'rollCallCsv.total',
+  'rollCallCsv.timezone',
+  'rollCallCsv.firstName',
+  'rollCallCsv.lastName',
+  'rollCallCsv.company',
+  'rollCallCsv.type',
+  'rollCallCsv.markedAt',
+  'rollCallCsv.markedBy',
+  'rollCallCsv.rollCallId',
+  'rollCallCsv.visitId',
+];
+
+/**
+ * Every roll call in the range (decision 0018), one row per person on its
+ * list, with who marked them accounted for and when. A roll call with nobody
+ * on the list still has one row, so every roll call held appears.
+ */
+export function rollCallsCsv(records: ExportRecords, language: Language): string {
+  const t = translator(language);
+  const zone = records.timezone;
+  const rows = records.rollCalls.flatMap((c) => {
+    const accounted = c.people.filter((p) => p.accountedAt).length;
+    const head = [
+      sheetTime(zone, c.startedAt),
+      c.startedBy,
+      c.finishedAt ? sheetTime(zone, c.finishedAt) : '',
+      c.finishedBy,
+      String(accounted),
+      String(c.people.length),
+      zone,
+    ];
+    if (!c.people.length) return [[...head, '', '', '', '', '', '', c.id, '']];
+    return c.people.map((p) => [
+      ...head,
+      p.firstName,
+      p.lastName,
+      p.company,
+      localize(p.visitorTypeName, language),
+      p.accountedAt ? sheetTime(zone, p.accountedAt) : '',
+      p.accountedBy,
+      c.id,
+      p.visitId,
+    ]);
+  });
+  const lines = [ROLL_CALL_COLUMNS.map((c) => t(c)), ...rows].map((r) => r.map(csvCell).join(','));
+  return `${BOM}${lines.join('\r\n')}\r\n`;
+}

@@ -21,3 +21,9 @@ export const REASONS_WITH_NOTE: readonly RetentionReason[] = [
 ];
 
 export const NOTE_MAX = 1000;
+
+/**
+ * Days a site whose plan has ended can still sign in and download its records,
+ * before every row is deleted (decision 0021). The cancel page shows the date.
+ */
+export const EXPORT_WINDOW_DAYS = 30;
