@@ -22,15 +22,36 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
       }
       return false;
     };
+    const past = (right: number) => right > width + 0.5;
+    const name = (el: Element | null) =>
+      el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}` : '?';
+    const elements = [...document.querySelectorAll('body *')]
+      .filter((el) => past(el.getBoundingClientRect().right) && !clipped(el))
+      .map((el) => `${name(el)} right=${String(Math.round(el.getBoundingClientRect().right))}`);
+    // Text can run past its own box (a word too long to wrap) while the box fits.
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const right = Math.max(0, ...[...range.getClientRects()].map((r) => r.right));
+      if (past(right) && n.parentElement && !clipped(n.parentElement))
+        texts.push(
+          `text in ${name(n.parentElement)} right=${String(Math.round(right))} "${(n.textContent ?? '').trim().slice(0, 60)}"`,
+        );
+    }
     return {
       overflow: document.documentElement.scrollWidth - width,
-      wide: [...document.querySelectorAll('body *')]
-        .filter((el) => el.getBoundingClientRect().right > width + 0.5 && !clipped(el))
-        .slice(0, 8)
-        .map(
-          (el) =>
-            `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''} right=${String(Math.round(el.getBoundingClientRect().right))} "${el.textContent.trim().slice(0, 60)}"`,
-        ),
+      // Nothing outside a scroller: list what is inside one, as the next lead.
+      wide: (elements.length + texts.length
+        ? [...elements, ...texts]
+        : [...document.querySelectorAll('body *')]
+            .filter((el) => past(el.getBoundingClientRect().right))
+            .map(
+              (el) =>
+                `in a scroller: ${name(el)} right=${String(Math.round(el.getBoundingClientRect().right))}`,
+            )
+      ).slice(0, 10),
     };
   });
   expect(
