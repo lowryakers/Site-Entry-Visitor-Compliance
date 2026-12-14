@@ -1,6 +1,6 @@
 # TEMPORARY (fix/bol-upload-webkit): measures the iPhone bill-of-lading
-# upload failure seen on main after #111. Runs the failing test 20 times in
-# each language on WebKit and prints the API's log. Removed before merge.
+# upload failure seen on main after #111. Runs scheduling.spec.ts 20 times on
+# WebKit and prints the API's log. Removed before merge.
 name: Repeat BOL upload
 
 on:
@@ -36,6 +36,8 @@ jobs:
       # localhost on purpose: the seed's database reset refuses any other host
       # (apps/api/src/db/reset.ts). The test step forwards it to the service.
       E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      # Refused requests' field paths (never values) in the API's log.
+      E2E_API_LOG_LEVEL: debug
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,7 +75,14 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=phone-iphone e2e/scheduling.spec.ts -g "phone: book -> add details -> check in" --repeat-each=20
+          pnpm --filter @app/web exec playwright test e2e/scheduling.spec.ts --project=phone-iphone --repeat-each=20 --trace off
       - name: The API's log around bill-of-lading uploads
         if: always()
-        run: grep -aE '/bol|upload|"statusCode":4' apps/web/.e2e/api.log | grep -v health | tail -200 || true
+        run: |
+          log=apps/web/.e2e/api.log
+          echo "=== refused by the schema (paths and kinds only) ==="
+          grep -a '"request refused' "$log" | grep -o '"refused":{.*}' | sort | uniq -c || true
+          echo "=== verifier runs that recorded an upload ==="
+          grep -a '"storage verifier ran"' "$log" | grep -v '"attached":0' | grep -o '"claimed":[0-9]*,"attached":[0-9]*' || true
+          echo "=== 4xx answers ==="
+          grep -a '"statusCode":4' "$log" | grep -o '"statusCode":4[0-9]*' | sort | uniq -c || true

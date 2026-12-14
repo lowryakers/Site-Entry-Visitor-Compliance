@@ -32,7 +32,7 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
-import { withTenant, type TenantTx } from '../db/tenant.ts';
+import { withTenant } from '../db/tenant.ts';
 import { getLogo } from '../domain/logo.ts';
 import {
   act,
@@ -61,7 +61,6 @@ import { enforceUploadCap } from '../domain/documents.ts';
 import {
   confirmUpload,
   insertPending,
-  attachedToBooking,
   lockOpenUpload,
   markAttached,
   openPending,
@@ -313,22 +312,11 @@ export const schedulingRoutes =
         const attach = AttachUploadRequest.safeParse(request.body);
         if (attach.success) {
           requireDirect(storage);
-          // The verifier may have attached it already (it checks a booking's
-          // uploads every minute): then the carrier gets the file, not an error.
-          const alreadyAttached = (tx: TenantTx) =>
-            attachedToBooking(tx, attach.data.uploadId, found.bookingId);
-          const view = (tx: TenantTx) =>
-            detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
           const [row] = await withTenant(db, found.orgId, (tx) =>
             openPending(tx, [attach.data.uploadId]),
           );
-          if (!row || row.scope !== 'booking' || row.booking_id !== found.bookingId) {
-            const done = await withTenant(db, found.orgId, async (tx) =>
-              (await alreadyAttached(tx)) ? view(tx) : null,
-            );
-            if (done) return done;
+          if (!row || row.scope !== 'booking' || row.booking_id !== found.bookingId)
             throw UPLOAD_USED();
-          }
           const confirmation = await confirmUpload(storage, row);
           if (confirmation.result === 'refused') {
             await refuse(db, storage, [row], request.log);
@@ -336,20 +324,11 @@ export const schedulingRoutes =
           }
           return withTenant(db, found.orgId, async (tx) => {
             // Only the key that was checked, and only if it is still the slot's newest.
-            try {
-              await lockOpenUpload(
-                tx,
-                row.id,
-                confirmation.result === 'verified' ? row.storage_key : undefined,
-              );
-            } catch (err) {
-              // The verifier attached it while this request checked it: its
-              // record stands, and this request's own copy is not needed.
-              if (!(await alreadyAttached(tx))) throw err;
-              if (confirmation.result === 'verified')
-                await retireUploadedObject(tx, confirmation.stored.key);
-              return view(tx);
-            }
+            await lockOpenUpload(
+              tx,
+              row.id,
+              confirmation.result === 'verified' ? row.storage_key : undefined,
+            );
             if (confirmation.result === 'verified') {
               const bookingFileId = await insertBillOfLading(
                 tx,
@@ -367,7 +346,7 @@ export const schedulingRoutes =
               if (!(await markAttached(tx, row.id, { bookingFileId }))) throw UPLOAD_USED();
               await retireUploadedObject(tx, row.storage_key);
             }
-            return view(tx);
+            return detailsView(tx, found.bookingId, request.params.token, publicUrl, storage.mode);
           });
         }
         const file = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);

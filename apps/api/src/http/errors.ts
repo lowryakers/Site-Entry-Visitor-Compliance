@@ -31,6 +31,16 @@ const languageOf = (request: FastifyRequest): 'en' | 'es' =>
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
+      // Which fields were refused, never what they held (debug: a 400's cause in a CI log).
+      request.log.debug(
+        {
+          refused: {
+            in: error.validationContext,
+            issues: error.validation.map((v) => ({ path: v.instancePath, code: v.keyword })),
+          },
+        },
+        'request refused: invalid fields',
+      );
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
       return reply.code(400).send(body);
     }

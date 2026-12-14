@@ -455,26 +455,5 @@ export async function markAttached(
   return Number(r.numUpdatedRows) === 1;
 }
 
-/**
- * Whether this upload is already this booking's bill of lading: the
- * background verifier, which checks a booking's uploads every minute, can
- * attach one between the carrier's PUT and the page's own attach.
- */
-export async function attachedToBooking(
-  tx: TenantTx,
-  uploadId: string,
-  bookingId: string,
-): Promise<boolean> {
-  const row = await tx
-    .selectFrom('pending_uploads')
-    .select('id')
-    .where('id', '=', uploadId)
-    .where('state', '=', 'attached')
-    .where('booking_id', '=', bookingId)
-    .where('booking_file_id', 'is not', null)
-    .executeTakeFirst();
-  return row !== undefined;
-}
-
 export const UPLOAD_USED = () =>
   badRequest('That upload was already used or has expired. Choose the file again.');
