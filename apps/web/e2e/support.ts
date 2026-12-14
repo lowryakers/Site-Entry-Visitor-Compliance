@@ -38,12 +38,28 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
           `text "${String(node.textContent).trim().slice(0, 40)}" in ${name(node.parentElement)} right ${String(Math.round(box.right))}`,
         );
     }
-    const spilling = [...document.querySelectorAll('body *')]
-      .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
-      .map((el) => `${name(el)} content ${String(el.scrollWidth)} in ${String(el.clientWidth)}`);
+    // Boxes whose content is wider than they are, innermost first: the ones
+    // with no such box inside them are where the extra width starts. A field's
+    // own text (an input scrolls its value) is left out.
+    const spills = (el: Element) =>
+      el.scrollWidth > el.clientWidth + 1 &&
+      el.clientWidth > 0 &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+    const spilling = [...document.querySelectorAll('body *')].filter(spills);
+    const innermost = spilling
+      .filter((el) => !spilling.some((other) => other !== el && el.contains(other)))
+      .map((el) => {
+        const children = [...el.children]
+          .map((c) => {
+            const box = c.getBoundingClientRect();
+            return `${c.tagName.toLowerCase()} ${String(Math.round(box.width))} wide`;
+          })
+          .join(', ');
+        return `innermost ${name(el)} content ${String(el.scrollWidth)} in ${String(el.clientWidth)}; children: ${children.slice(0, 160)}; text "${el.textContent.trim().slice(0, 60)}"`;
+      });
     return {
       overflow: document.documentElement.scrollWidth - width,
-      wide: [...elements, ...texts, ...spilling].slice(0, 12),
+      wide: [...innermost, ...elements, ...texts].slice(0, 12),
     };
   });
   expect(overflow, `scrolls sideways; past the edge:\n${wide.join('\n')}`).toBeLessThanOrEqual(0);
