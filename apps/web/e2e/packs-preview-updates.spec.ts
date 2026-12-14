@@ -135,7 +135,8 @@ for (const language of ['en', 'es'] as const) {
   test(`${language}: a type is copied, questions reordered, field names changed`, async ({
     page,
   }, info) => {
-    phonesOnly(info.project.name);
+    // Also on the tablet: the details screen is the kiosk's too.
+
     const driver = starter?.visitorTypes.find((t) => t.key === 'driver');
     if (!driver) throw new Error('starter pack changed');
     const m = CATALOG[language];
