@@ -34,12 +34,12 @@ const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
 // Built from PRICES: today "$49 per location every month" and "$490 per location every year".
 const EXPECTED = {
   en: {
-    monthly: `After your 14-day free trial, your card is charged $${m} per location every month until you cancel. You can cancel any time on the Billing page in Entrisa.`,
-    yearly: `After your 14-day free trial, your card is charged $${y} per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    monthly: `After your 14-day free trial, your card is charged $${m} per location every month, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    yearly: `After your 14-day free trial, your card is charged $${y} per location every year, plus applicable tax, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   },
   es: {
-    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${m} por ubicación cada mes hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
-    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${y} por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${m} por ubicación cada mes, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${y} por ubicación cada año, más los impuestos aplicables, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
   },
 } as const;
 
@@ -103,6 +103,15 @@ describe('checkoutSessionParams', () => {
       metadata: { orgId: '00000000-0000-4000-8000-000000000001' },
       success_url: 'https://app.example/app/billing?started=1',
       cancel_url: 'https://app.example/app/billing',
+      automatic_tax: { enabled: true },
+      billing_address_collection: 'required',
+      managed_payments: { enabled: false },
+    });
+    // Sales tax applies whether or not a trial comes first.
+    expect(checkoutSessionParams(input({ withTrial: false }), options)).toMatchObject({
+      automatic_tax: { enabled: true },
+      billing_address_collection: 'required',
+      managed_payments: { enabled: false },
     });
   });
 });

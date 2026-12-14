@@ -72,6 +72,11 @@ export function checkoutSessionParams(
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     locale: input.language,
+    // Sales tax by Stripe Tax, from the billing address Checkout always asks
+    // for. Not Managed Payments, which does not allow automatic_tax. No
+    // customer_update: the session sends customer_email, not a customer.
+    automatic_tax: { enabled: true },
+    billing_address_collection: 'required',
     // Stripe's Managed Payments refuses custom_text (the charge line below).
     // Live has it off by default; test mode has it on, so it is turned off per
     // session. Harmless where it is already off.
