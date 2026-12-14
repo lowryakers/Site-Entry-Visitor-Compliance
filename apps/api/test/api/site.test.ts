@@ -517,7 +517,9 @@ describe('the legal documents', () => {
     );
     const text = html.replace(/\s+/g, ' ');
     expect(text).toContain('The owner reviews and approves the draft before anything is published');
-    expect(text).toContain('Entrisa does not keep the image after the draft is made.');
+    expect(text).toContain(
+      'and Entrisa does not keep the image after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
+    );
   });
 
   it('names every subprocessor in the privacy policy', async () => {
