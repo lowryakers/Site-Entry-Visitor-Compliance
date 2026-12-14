@@ -130,9 +130,9 @@ export const MATRIX = {
   },
   status_help: {
     included: {
-      en: "In the vendor's lowest-priced plan (a free plan counts), per its public pages.",
+      en: "In the vendor's first plan by price (a free plan counts), per its public pages.",
       // es: needs a native read
-      es: 'En el plan de menor precio del proveedor (un plan gratuito cuenta), según sus páginas públicas.',
+      es: 'En el primer plan del proveedor por precio (un plan gratuito cuenta), según sus páginas públicas.',
     },
     addon: {
       en: 'Sold separately, or listed as an optional add-on or separate module.',
@@ -140,9 +140,9 @@ export const MATRIX = {
       es: 'Se vende por separado, o aparece como complemento opcional o módulo aparte.',
     },
     higher_tier: {
-      en: "Only on a plan above the vendor's lowest-priced plan.",
+      en: "Available on a plan above the vendor's first plan by price.",
       // es: needs a native read
-      es: 'Solo en un plan superior al de menor precio del proveedor.',
+      es: 'Disponible en un plan superior al primer plan del proveedor por precio.',
     },
     listed_plan_unknown: {
       en: "The vendor's public pages describe it but do not say which plan includes it.",
@@ -528,7 +528,7 @@ export const MATRIX = {
       label: {
         en: 'Your own screening questions at sign-in',
         // es: needs a native read
-        es: 'Sus propias preguntas de control al registrarse',
+        es: 'Sus propias preguntas de salud al registrarse',
       },
       entrisa: {
         status: 'included',
@@ -586,9 +586,9 @@ export const MATRIX = {
       id: 'stop_entry',
       group: 'agreements',
       label: {
-        en: 'A failed screening answer (such as illness) stops sign-in and is recorded',
+        en: 'A failed screening answer (such as illness) stops sign-in, and the stop is recorded',
         // es: needs a native read
-        es: 'Una respuesta de control fallida (por ejemplo, enfermedad) detiene el registro y queda anotada',
+        es: 'Una respuesta que no pasa las preguntas de salud (por ejemplo, enfermedad) detiene el registro, y queda anotado que se detuvo',
       },
       entrisa: {
         status: 'included',

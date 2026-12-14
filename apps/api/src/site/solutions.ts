@@ -98,7 +98,7 @@ export const SOLUTIONS: readonly Solution[] = [
     },
     title: {
       en: `Food Plant Visitor Sign-In & Illness Screening | ${P}`,
-      es: `Registro de visitantes y revisión de salud para plantas de alimentos | ${P}`,
+      es: `Registro de visitantes y preguntas de salud para plantas de alimentos | ${P}`,
     },
     description: {
       en: 'QR visitor sign-in for food, beverage and supplement plants: illness questions that stop entry, signed GMP rules, and one-PDF audit records.',
@@ -182,8 +182,8 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Esto nos hace pasar una auditoría de SQF?',
         },
         a: {
-          en: `No software can promise that. ${P} keeps the visitor and contractor records, signed rules and screening answers that auditors usually ask to see. Your program and your auditor decide the rest.`,
-          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y las respuestas de la revisión que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
+          en: `No software can promise that. ${P} keeps the visitor and contractor records, signed rules and screening results (passed or stopped, never the answers) that auditors usually ask to see. Your program and your auditor decide the rest.`,
+          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y los resultados de las preguntas de salud que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
         },
       },
       {
@@ -729,7 +729,7 @@ export const SOLUTIONS: readonly Solution[] = [
     get: [
       {
         en: 'One booking link for deliveries, pickups and visits, with no account for the person booking.',
-        es: 'Un enlace de citas para entregas, recolecciones y visitas, sin cuenta para quien reserva.',
+        es: 'Un enlace de citas para entregas, recolecciones y visitas, sin cuenta para quien programa la cita.',
       },
       {
         en: 'No double booking: each delivery or pickup holds a dock door for its whole length.',

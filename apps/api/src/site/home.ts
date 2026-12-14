@@ -540,14 +540,14 @@ const success = `<section class="sec counts" aria-labelledby="counts-h">
           ${roll('Luis Ortega', 'Contractor', false)}
         </ul>
       </div>
-      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening answers, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
+      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening results, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
         <div class="head"><p class="title">Audit packet</p><span class="badge-offline plain">One tap</span></div>
         <div class="doc-card">
           <p class="name">Visit records</p>
           <small>Riverside Plant · sample data</small>
           <ul>
             ${packetLine('Every visit, in order', 'who and when')}
-            ${packetLine('Screening answers', 'per visit')}
+            ${packetLine('Screening results', 'per visit')}
             ${packetLine('Signed site rules', 'exact wording kept')}
             ${packetLine('Certificates of insurance', 'current and expired')}
           </ul>

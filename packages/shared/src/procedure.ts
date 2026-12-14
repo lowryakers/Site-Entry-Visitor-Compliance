@@ -108,7 +108,7 @@ Contractors sign in as contractors, with the questions and agreements in section
 ## 6. Records
 
 - Kept for each visit: name and contact details, company, visitor type, the host named, arrival time, and how and when the visit ended.
-- Screening answers are kept only as "passed", never the answer, with a fingerprint of the questions as they were asked.
+- Screening answers are kept as "passed" and nothing more, never the answer, with a fingerprint of the questions as they were asked.
 - Each agreement signed is kept with its exact wording, language, the signed name, the drawn mark when there is one, the time, and a fingerprint of the wording. Changing an agreement creates a new version; earlier signatures keep the words actually signed.
 - Any certificate of insurance given is kept with its expiry date and whether it was current that day.
 - Retention: {{retentionYears}}. Older records are deleted automatically every night. [Confirm this matches your own record retention rules, and say who downloads records first if they are needed for longer.]

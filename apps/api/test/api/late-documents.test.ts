@@ -544,7 +544,7 @@ describe('what a late file records', () => {
       url: `/api/staff/exports/visits.csv?from=${day(-1)}&to=${day(1)}&language=es`,
       headers: { cookie: site.cookie },
     });
-    expect(es.body).toContain('(no se entregó al registrarse)');
+    expect(es.body).toContain('(no se indicó al registrarse)');
   });
 });
 
