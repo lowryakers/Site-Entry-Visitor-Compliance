@@ -77,10 +77,7 @@ export function BillingPage({
   const [refundOffer, setRefundOffer] = useState<GuaranteeState | null>(null);
   const mayAskRefund = canManage && billing.status !== null && billing.status !== 'trialing';
   useEffect(() => {
-    if (!mayAskRefund) {
-      setRefundOffer(null);
-      return;
-    }
+    if (!mayAskRefund) return;
     let current = true;
     api.billingGuarantee().then(
       (offer) => {
@@ -210,7 +207,7 @@ export function BillingPage({
         </section>
       )}
 
-      {refundOffer?.state === 'eligible' && (
+      {mayAskRefund && refundOffer?.state === 'eligible' && (
         <section className="flex flex-col gap-2">
           <p>
             {t('billing.refundLine', {

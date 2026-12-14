@@ -238,8 +238,10 @@ describe('POST /api/billing/guarantee/refund', () => {
       expect(a.actor_type).toBe('user');
       expect(a.subject_id).toBe(subId);
     }
-    for (const a of rows.filter((r) => r.action.endsWith('.issued')))
-      expect(a.data).toMatchObject({ amountCents: 4900, refundId: expect.stringMatching(/^re_/) });
+    for (const a of rows.filter((r) => r.action.endsWith('.issued'))) {
+      expect(a.data).toMatchObject({ amountCents: 4900 });
+      expect((a.data as { refundId: string }).refundId).toMatch(/^re_/);
+    }
 
     // Two emails through the outbox: the owner's in their language, and the company's.
     const sent = await emails(orgId);
@@ -299,8 +301,8 @@ describe('POST /api/billing/guarantee/refund', () => {
     const { site, orgId } = await paying(new Date(clock.getTime() - 5 * DAY));
     billing.refundDelayMs = 50;
     const [a, b] = await Promise.all([ask(site.cookie), ask(site.cookie)]);
-    expect([a?.statusCode, b?.statusCode]).toEqual([200, 200]);
-    expect(a?.json()).toEqual(b?.json());
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    expect(a.json()).toEqual(b.json());
     expect(refundsFor(orgId)).toHaveLength(1);
     expect((await events(orgId)).map((e) => e.kind)).toEqual([
       'requested',

@@ -474,7 +474,8 @@ export const FACTORIES: Record<TenantTable, Factory> = {
   guarantee_refund_events: (tx, orgId) =>
     tx
       .insertInto('guarantee_refund_events')
-      .values({ org_id: orgId, kind: 'requested', amount_cents: 4900 })
+      // 'failed' may repeat; 'requested' and 'completed' are once per organization.
+      .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
       .execute(),
   review_asks: (tx, orgId) =>
     tx
