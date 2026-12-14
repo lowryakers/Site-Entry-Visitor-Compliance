@@ -11,10 +11,34 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  const found = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // Inside a box that scrolls or clips sideways, sticking out is that box's business.
+    const clipped = (el: Element) => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (getComputedStyle(a).overflowX !== 'visible') return true;
+      }
+      return false;
+    };
+    const out = [...document.body.querySelectorAll('*')].filter(
+      (el) => el.getBoundingClientRect().right > width + 0.5 && !clipped(el),
+    );
+    // The innermost ones: what actually sticks out, not every box around it.
+    const culprits = out
+      .filter((el) => !out.some((other) => other !== el && el.contains(other)))
+      .slice(0, 5)
+      .map(
+        (el) =>
+          `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class')).slice(0, 80)}"> ` +
+          `"${el.textContent.trim().slice(0, 60)}" right=${String(Math.round(el.getBoundingClientRect().right))}`,
+      );
+    return { overflow: document.documentElement.scrollWidth - width, width, culprits };
+  });
+  // On failure, the message names what sticks out past the screen's edge.
+  expect(
+    found.overflow,
+    `sideways scroll at ${String(found.width)}px: ${found.culprits.join(' | ')}`,
+  ).toBeLessThanOrEqual(0);
 }
 
 /**

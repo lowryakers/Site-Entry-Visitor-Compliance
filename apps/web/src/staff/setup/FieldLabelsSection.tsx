@@ -56,7 +56,9 @@ export function FieldLabelsSection({
       className="border-t border-line pt-2"
       open={Boolean(content.fieldLabels.company ?? content.fieldLabels.host)}
     >
-      <summary className="flex min-h-(--spacing-touch) cursor-pointer items-center font-semibold text-accent">
+      {/* A plain block, not flex: on the iPhone, the Spanish Setup page scrolled
+          sideways by 43px with a flex summary here, whose title wraps. */}
+      <summary className="min-h-(--spacing-touch) cursor-pointer py-3 font-semibold break-words text-accent">
         {t('fieldLabels.title')}
       </summary>
       <div className="flex flex-col gap-4 pt-2">
