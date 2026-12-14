@@ -50,7 +50,8 @@ interface Ledger {
   completed: { amountCents: number; at: Date } | null;
   /** Stripe refund ids already written down. */
   recorded: Set<string>;
-  subscription: { id: string; status: string } | null;
+  /** endedAt: when the plan ended (the webhook's record), if it has. */
+  subscription: { id: string; status: string; endedAt: Date | null } | null;
   subscriptionIds: string[];
   timeZone: string;
 }
@@ -63,7 +64,7 @@ async function ledgerOf(tx: TenantTx): Promise<Ledger> {
   const completed = events.find((e) => e.kind === 'completed');
   const sub = await tx
     .selectFrom('subscriptions')
-    .select(['stripe_subscription_id', 'status'])
+    .select(['stripe_subscription_id', 'status', 'ended_at'])
     .executeTakeFirst();
   // Every subscription the organization has had: a site that cancelled and
   // subscribed again has paid on more than one, and "first paid charge" and
@@ -92,7 +93,9 @@ async function ledgerOf(tx: TenantTx): Promise<Ledger> {
     recorded: new Set(
       events.filter((e) => e.kind === 'refunded').flatMap((e) => e.stripe_refund_id ?? []),
     ),
-    subscription: sub ? { id: sub.stripe_subscription_id, status: sub.status } : null,
+    subscription: sub
+      ? { id: sub.stripe_subscription_id, status: sub.status, endedAt: sub.ended_at }
+      : null,
     subscriptionIds: [
       ...new Set([
         ...(sub ? [sub.stripe_subscription_id] : []),
@@ -103,7 +106,13 @@ async function ledgerOf(tx: TenantTx): Promise<Ledger> {
   };
 }
 
-const recordsUntil = (from: Date) => new Date(from.getTime() + EXPORT_WINDOW_DAYS * DAY);
+/**
+ * How long records stay downloadable: 30 days after the plan ends (decision
+ * 0021). A plan that has already ended keeps its own date; otherwise it ends
+ * now, with the refund.
+ */
+const recordsUntil = (ledger: Pick<Ledger, 'subscription'>, endsAt: Date) =>
+  new Date((ledger.subscription?.endedAt ?? endsAt).getTime() + EXPORT_WINDOW_DAYS * DAY);
 
 /** Whether the window is open: at or before the deadline, to the millisecond. */
 const inWindow = (invoices: readonly PaidInvoice[], now: Date) => {
@@ -138,7 +147,7 @@ export async function guaranteeState(
     state: 'eligible',
     refundBy: refundDeadline(first.paidAt).toISOString(),
     amountCents,
-    recordsUntil: recordsUntil(now).toISOString(),
+    recordsUntil: recordsUntil(ledger, now).toISOString(),
     timeZone: ledger.timeZone,
   };
 }
@@ -197,7 +206,7 @@ async function refundHoldingLock(
     return {
       amountCents: ledger.completed.amountCents,
       refundedAt: ledger.completed.at.toISOString(),
-      recordsUntil: recordsUntil(ledger.completed.at).toISOString(),
+      recordsUntil: recordsUntil(ledger, ledger.completed.at).toISOString(),
       timeZone: ledger.timeZone,
     };
   const sub = ledger.subscription;
@@ -345,7 +354,7 @@ async function refundHoldingLock(
       .where('id', '=', userId)
       .executeTakeFirstOrThrow();
     const org = await tx.selectFrom('organizations').select('name').executeTakeFirstOrThrow();
-    const until = recordsUntil(done.created_at);
+    const until = recordsUntil(ledger, done.created_at);
     // The amount and the dates; never card details.
     const data = {
       organizationName: org.name,

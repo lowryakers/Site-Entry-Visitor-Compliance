@@ -479,6 +479,29 @@ describe('POST /api/billing/guarantee/refund', () => {
     expect(billing.cancelledNow).toContain(subId);
   });
 
+  it('refunds a plan that already ended inside the window, and keeps its own records date', async () => {
+    const { site, orgId, subId } = await paying(new Date(clock.getTime() - 30 * DAY));
+    // The plan ended 20 days ago: records go 10 days from now, not 30.
+    const endedAt = new Date(clock.getTime() - 20 * DAY);
+    await withTenant(db, orgId, (tx) =>
+      tx.updateTable('subscriptions').set({ status: 'canceled', ended_at: endedAt }).execute(),
+    );
+    const until = new Date(endedAt.getTime() + 30 * DAY).toISOString();
+    expect((await getState(site.cookie)).json()).toMatchObject({
+      state: 'eligible',
+      amountCents: 4900,
+      recordsUntil: until,
+    });
+    const res = await ask(site.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ amountCents: 4900, recordsUntil: until });
+    expect(refundsFor(orgId)).toHaveLength(1);
+    // Stripe is still asked to end it; one already ended is left alone there (cancelNowWith).
+    expect(billing.cancelledNow).toContain(subId);
+    const owner = (await emails(orgId)).find((e) => e.template === 'guarantee_refunded');
+    expect(owner?.data).toMatchObject({ recordsUntil: until });
+  });
+
   it('refuses a site with nothing paid, without writing anything', async () => {
     const site = await signUpAndSignIn(app);
     const orgId = await orgOf(site);
