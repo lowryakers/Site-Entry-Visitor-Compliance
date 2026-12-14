@@ -6,7 +6,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { MODEL_HOSTS } from '../support/no-model-calls.ts';
+
+// Not imported from the guard: importing it would install it, and this test
+// must see whether vitest.config.ts installs it for every file.
+const MODEL_HOSTS = ['api.anthropic.com'];
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -21,6 +24,8 @@ function filesUnder(dir: string, out: string[] = []): string[] {
 }
 
 it('a request to a model provider fails inside every test', async () => {
+  const config = readFileSync(join(repo, 'apps/api/vitest.config.ts'), 'utf8');
+  expect(config).toMatch(/setupFiles: \['test\/support\/no-model-calls\.ts'\]/);
   for (const host of MODEL_HOSTS)
     await expect(fetch(`https://${host}/v1/messages`, { method: 'POST' })).rejects.toThrow(
       /use the fake reader/,
