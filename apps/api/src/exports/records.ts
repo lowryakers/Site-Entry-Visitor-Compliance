@@ -8,6 +8,7 @@ import type {
   VisitDetail,
   VisitDocument,
 } from '@app/shared';
+import { localize } from '@app/shared/locale';
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
@@ -74,6 +75,27 @@ export interface ExportWording {
   contentSha256: string;
 }
 
+/** One person on a roll call's list, and who marked them accounted for, when. */
+export interface ExportRollCallPerson {
+  visitId: string;
+  firstName: string;
+  lastName: string;
+  company: string | null;
+  visitorTypeName: LocalizedText;
+  accountedAt: Date | null;
+  accountedBy: string | null;
+}
+
+/** An evacuation roll call (decision 0018) started in the range. */
+export interface ExportRollCall {
+  id: string;
+  startedAt: Date;
+  startedBy: string;
+  finishedAt: Date | null;
+  finishedBy: string | null;
+  people: ExportRollCallPerson[];
+}
+
 export interface ExportRecords {
   organizationName: string;
   /** The first location's zone: the time the packet itself was made is shown in it. */
@@ -88,6 +110,13 @@ export interface ExportRecords {
    * each wording a visit in the range was covered by, even if signed before it.
    */
   wordings: ExportWording[];
+  /** Roll calls started in the range, in the site's own time (the first location's zone). */
+  rollCalls: ExportRollCall[];
+  /**
+   * Check-ins refused at the door in the range (audit_log 'visit.blocked'):
+   * a count, never who or why (decision 0021).
+   */
+  refusals: number;
 }
 
 export class TooManyVisits extends Error {}
@@ -265,6 +294,10 @@ export async function loadExport(
     coveredByVisit.set(c.visit_id, list);
   }
 
+  const homeZone = home?.timezone ?? 'UTC';
+  const rollCalls = await loadRollCalls(tx, range, homeZone);
+  const refusals = await countRefusals(tx, range, homeZone);
+
   const documents = await visitDocuments(
     tx,
     visits.map((v) => ({ id: v.id, documentsRequired: v.documents_required })),
@@ -272,12 +305,14 @@ export async function loadExport(
 
   return {
     organizationName: org.name,
-    timezone: home?.timezone ?? 'UTC',
+    timezone: homeZone,
     generatedBy: staff.name,
     generatedAt: new Date(),
     from: range.from,
     to: range.to,
     wordings: [...wordings.values()],
+    rollCalls,
+    refusals,
     visits: visits.map((v) => ({
       id: v.id,
       firstName: v.first_name,
@@ -299,5 +334,139 @@ export async function loadExport(
       covered: coveredByVisit.get(v.id) ?? [],
       documents: documents.get(v.id) ?? [],
     })),
+  };
+}
+
+/**
+ * Roll calls started in the range. A roll call is called across the whole
+ * site, so its day is the site's own (the first location's zone).
+ */
+async function loadRollCalls(
+  tx: TenantTx,
+  range: { from: string; to: string },
+  timezone: string,
+): Promise<ExportRollCall[]> {
+  const day = sql<string>`((r.started_at AT TIME ZONE ${timezone})::date)`;
+  const heads = await tx
+    .selectFrom('roll_calls as r')
+    .innerJoin('users as s', 's.id', 'r.started_by')
+    .leftJoin('users as f', 'f.id', 'r.finished_by')
+    .where(day, '>=', sql<string>`${range.from}::date`)
+    .where(day, '<=', sql<string>`${range.to}::date`)
+    .select([
+      'r.id',
+      'r.started_at',
+      's.name as started_by',
+      'r.finished_at',
+      'f.name as finished_by',
+    ])
+    .orderBy('r.started_at')
+    .orderBy('r.id')
+    .execute();
+  if (!heads.length) return [];
+  const people = await tx
+    .selectFrom('roll_call_people as rp')
+    .innerJoin('visits as v', 'v.id', 'rp.visit_id')
+    .innerJoin('people as p', 'p.id', 'v.person_id')
+    .innerJoin('visitor_types as t', 't.id', 'v.visitor_type_id')
+    .leftJoin('users as u', 'u.id', 'rp.accounted_by')
+    .where(
+      'rp.roll_call_id',
+      'in',
+      heads.map((h) => h.id),
+    )
+    .select([
+      'rp.roll_call_id',
+      'rp.visit_id',
+      'p.first_name',
+      'p.last_name',
+      'p.company',
+      't.name as type_name',
+      'rp.accounted_at',
+      'u.name as accounted_by',
+    ])
+    .orderBy(sql`lower(p.last_name)`)
+    .orderBy(sql`lower(p.first_name)`)
+    .orderBy('rp.visit_id')
+    .execute();
+  const byCall = new Map<string, ExportRollCallPerson[]>();
+  for (const p of people) {
+    const list = byCall.get(p.roll_call_id) ?? [];
+    list.push({
+      visitId: p.visit_id,
+      firstName: p.first_name,
+      lastName: p.last_name,
+      company: p.company,
+      visitorTypeName: p.type_name as LocalizedText,
+      accountedAt: p.accounted_at,
+      accountedBy: p.accounted_by,
+    });
+    byCall.set(p.roll_call_id, list);
+  }
+  return heads.map((h) => ({
+    id: h.id,
+    startedAt: h.started_at,
+    startedBy: h.started_by,
+    finishedAt: h.finished_at,
+    finishedBy: h.finished_by,
+    people: byCall.get(h.id) ?? [],
+  }));
+}
+
+/**
+ * How many check-ins were refused in the range: screening stops and missing
+ * documents at a site that requires them. Counted by the day at the location
+ * the visitor tried to enter. The count is all that is read: never the row's data
+ * beyond where it happened, so never who or why.
+ */
+async function countRefusals(
+  tx: TenantTx,
+  range: { from: string; to: string },
+  homeZone: string,
+): Promise<number> {
+  const zone = sql<string>`coalesce(l.timezone, ${homeZone})`;
+  const day = sql<string>`((a.occurred_at AT TIME ZONE ${zone})::date)`;
+  const row = await tx
+    .selectFrom('audit_log as a')
+    .leftJoin('entry_points as e', (j) =>
+      j.on('e.id', '=', sql<string>`(a.data ->> 'entryPointId')::uuid`),
+    )
+    .leftJoin('locations as l', 'l.id', 'e.location_id')
+    .where('a.action', '=', 'visit.blocked')
+    // A day either side, for any zone, so the index on time is used.
+    .where('a.occurred_at', '>=', sql<Date>`${range.from}::date - interval '1 day'`)
+    .where('a.occurred_at', '<', sql<Date>`${range.to}::date + interval '2 days'`)
+    .where(day, '>=', sql<string>`${range.from}::date`)
+    .where(day, '<=', sql<string>`${range.to}::date`)
+    .select(sql<number>`count(*)::int`.as('n'))
+    .executeTakeFirstOrThrow();
+  return row.n;
+}
+
+/** The cover's counts (decision 0069): numbers, from records already loaded. */
+export function coverCounts(
+  records: ExportRecords,
+  language: Language,
+): {
+  signatures: number;
+  byType: { name: string; visits: number }[];
+  documentsNotCurrent: number;
+} {
+  const byType = new Map<string, number>();
+  let signatures = 0;
+  let documentsNotCurrent = 0;
+  for (const v of records.visits) {
+    signatures += v.signatures.length;
+    const name = localize(v.visitorTypeName, language);
+    byType.set(name, (byType.get(name) ?? 0) + 1);
+    // How it stood at sign-in: a certificate staff added later does not change it.
+    documentsNotCurrent += v.documents.filter((d) => d.atSignIn !== 'current').length;
+  }
+  return {
+    signatures,
+    byType: [...byType]
+      .map(([name, visits]) => ({ name, visits }))
+      .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name, language)),
+    documentsNotCurrent,
   };
 }
