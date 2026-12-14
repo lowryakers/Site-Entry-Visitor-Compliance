@@ -79,6 +79,8 @@ export const staffEs: StaffMessages = {
   'export.to': 'Último día',
   'export.pdf': 'Descargar paquete de auditoría (PDF)',
   'export.csv': 'Descargar hoja de cálculo (CSV)',
+  // es: needs a native read
+  'export.rollCalls': 'Descargar pases de lista (CSV)',
   'export.invalid':
     'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
   'documents.title': 'Documentos',

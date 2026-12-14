@@ -28,6 +28,13 @@ export const MATRIX_DOWNLOADS = {
   md: '/compare.md',
 } as const;
 
+/** The sample audit packet's address in each language (decision 0070). A PDF,
+ * not a registry row: linked from pricing, noindex. */
+export const SAMPLE_PACKET_PATHS = {
+  en: '/sample-audit-packet.pdf',
+  es: '/es/sample-audit-packet.pdf',
+} as const satisfies Record<'en' | 'es', string>;
+
 /** Where a page sits on the site: the footer groups it under these. */
 export type PageGroup = 'product' | 'solutions' | 'compare' | 'tools' | 'legal' | 'help';
 

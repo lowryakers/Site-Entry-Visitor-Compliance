@@ -77,6 +77,7 @@ export const staffEn = {
   'export.to': 'Last day',
   'export.pdf': 'Download audit packet (PDF)',
   'export.csv': 'Download spreadsheet (CSV)',
+  'export.rollCalls': 'Download roll calls (CSV)',
   'export.invalid': 'Choose a start date before the end date, at most a year apart.',
   'documents.title': 'Documents',
   'documents.kind.insurance': 'Certificate of insurance',
