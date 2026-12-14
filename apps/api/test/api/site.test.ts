@@ -343,20 +343,37 @@ describe('every public page', () => {
   });
 });
 
+/** How a legal document marks itself unfinished: see the test below. */
+const DRAFT_MARKING = /Version[^.\n]*\bdraft\b|attorney|lawyer|pending (?:\w+ )?review|not final/i;
+
 describe('the legal documents', () => {
   it.each(LEGAL_DOCUMENTS)(
     '%s has a file for its current version, with no draft marking',
     (doc) => {
       const source = legalSource(doc, LEGAL_VERSIONS[doc]);
       expect(source).toContain(`**Version ${LEGAL_VERSIONS[doc]}.** Effective date:`);
-      expect(source).not.toMatch(/draft|attorney/i);
+      expect(source).not.toMatch(DRAFT_MARKING);
     },
   );
+
+  // A draft marking is the version line calling itself a draft, or any word of
+  // review by an attorney ("Version 2026-12 draft, pending attorney review.").
+  // The word "draft" elsewhere is ordinary text: Privacy 2026-12-8 says the
+  // AI feature drafts a site's questions (decision 0071).
+  it('the draft-marking check finds the marking the first versions carried', () => {
+    for (const doc of ['terms', 'privacy'] as const)
+      expect(legalSource(doc, '2026-12')).toMatch(DRAFT_MARKING);
+    expect('**Version 2027-01 DRAFT.** Effective date: soon.').toMatch(DRAFT_MARKING);
+    expect("Drafts a site's questions from an image of the site's blank form").not.toMatch(
+      DRAFT_MARKING,
+    );
+  });
 
   it.each(LEGAL_DOCUMENTS)('/%s is published', async (doc) => {
     const res = await get(`/${doc}`);
     expect(res.statusCode).toBe(200);
-    expect(res.body).not.toMatch(/class="draft"|attorney|draft/i);
+    expect(res.body).not.toMatch(/class="draft"/i);
+    expect(res.body.replace(/\s+/g, ' ')).not.toMatch(DRAFT_MARKING);
     expect(res.body).toContain('Effective date');
   });
 
@@ -491,6 +508,16 @@ describe('the legal documents', () => {
     for (const doc of LEGAL_DOCUMENTS)
       for (const file of files(doc))
         expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
+  });
+
+  it('lists Anthropic for drafts from a paper form, and says what happens to the image (Privacy 2026-12-8)', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain(
+      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from an image of the site&#39;s blank form, when the owner asks</td>\n<td>An image of the customer&#39;s blank form</td>\n</tr>',
+    );
+    const text = html.replace(/\s+/g, ' ');
+    expect(text).toContain('The owner reviews and approves the draft before anything is published');
+    expect(text).toContain('Entrisa does not keep the image after the draft is made.');
   });
 
   it('names every subprocessor in the privacy policy', async () => {

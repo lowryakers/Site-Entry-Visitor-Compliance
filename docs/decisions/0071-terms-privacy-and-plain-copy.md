@@ -34,8 +34,14 @@ plan. The refund wording, including the 60-day refund line, is held for PR-L.
 
   It also takes in the private-file-store wording from the 2026-12-7 draft
   (decision 0058). That draft was never published and is retired: the file is
-  removed, so the version number 2026-12-7 was never in force. The AI drafting
-  feature is not described, and it stays off until a version describes it.
+  removed, so the version number 2026-12-7 was never in force. PR-O's drafts
+  from a paper form are described (owner, December 14): Anthropic is a
+  subprocessor in section 5 ("Drafts a site's questions from an image of the
+  site's blank form, when the owner asks | An image of the customer's blank
+  form"), and section 4 says the image is used to draft the questions, the
+  owner approves the draft before anything is published, and Entrisa does not
+  keep the image after the draft is made. The DPA is unchanged: its clause 4
+  points to the Privacy Policy's list.
 
 - **DPA 2026-12-4.** The 2026-12-3 draft differed from 2026-12-2 (in force) by
   the file-store clause alone. It is published as 2026-12-4 with an effective
@@ -109,3 +115,12 @@ nothing in the configuration requires an https bucket address. A test checks
 each line against the Privacy Policy and that none of those details return.
 The downloadable `entrisa-security.pdf` is the owner's file and still has the
 earlier wording; it needs a new PDF from him.
+
+## The draft-marking check reads the marking, not the word
+
+`site.test.ts` refused the word "draft" anywhere in a legal document in force,
+to catch the first versions' marking ("Version 2026-12 draft, pending attorney
+review."). Privacy 2026-12-8 now says the AI feature drafts questions, so the
+check is narrowed to the marking itself: the version line calling itself a
+draft, "attorney", "lawyer", "pending … review" or "not final". A test shows it
+still catches the 2026-12 Terms and Privacy markings.
