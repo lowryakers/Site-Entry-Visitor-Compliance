@@ -7,7 +7,12 @@ import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource, SITE_TEXT } from '../../src/site/pages.ts';
-import { COST_GUIDE_PATHS, MATRIX_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import {
+  COST_GUIDE_PATHS,
+  MATRIX_PATHS,
+  SAMPLE_PACKET_PATHS,
+  SITEMAP_PATHS,
+} from '../../src/site/registry.ts';
 import { MATRIX_FEATURES, MATRIX_VENDORS } from '../../src/site/feature-matrix.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
@@ -132,8 +137,11 @@ describe('the front page', () => {
     expect(html).toContain(
       `$${String(PRICES.yearly)} a year, which is $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly.`,
     );
-    // The yearly plan comes first (decision 0069).
+    // The yearly plan comes first (decision 0071).
     expect(html.indexOf('<div class="plan rec">')).toBeLessThan(html.indexOf('<div class="plan">'));
+    // The pricing links the sample audit packet (decision 0070), and it is served.
+    expect(html).toContain(`<a href="${SAMPLE_PACKET_PATHS.en}">See a sample audit packet</a>`);
+    expect((await get(SAMPLE_PACKET_PATHS.en)).statusCode).toBe(200);
     // "Two months free" has to be true of the prices.
     expect(saving).toBe(PRICES.monthly * 2);
   });
@@ -380,7 +388,7 @@ describe('the legal documents', () => {
     expect(html).toContain('Demo check-ins');
   });
 
-  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0069)', async () => {
+  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0071)', async () => {
     const text = (await get('/terms')).body.replace(/\s+/g, ' ');
     expect(text).toContain(
       'We fix it within 5 business days or refund what you paid in the last 12 months.',
@@ -394,7 +402,7 @@ describe('the legal documents', () => {
     expect(section1(LEGAL_VERSIONS.terms)).toBe(section1('2026-12-3'));
   });
 
-  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0069)', async () => {
+  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0071)', async () => {
     const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
     for (const words of [
       '<strong>Auditor links.</strong>',
@@ -415,7 +423,7 @@ describe('the legal documents', () => {
       expect(text, words).toContain(words);
   });
 
-  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0069)', async () => {
+  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0071)', async () => {
     const security = (await get('/security')).body;
     // Each file-storage line says what the Privacy Policy says, and no more (owner, December 14).
     const privacy = (await get('/privacy')).body.replace(/\s+/g, ' ');
@@ -448,7 +456,7 @@ describe('the legal documents', () => {
     expect((await get('/privacy')).body).toContain(railway);
   });
 
-  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0069)', async () => {
+  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0071)', async () => {
     const text = (await get('/dpa')).body.replace(/\s+/g, ' ');
     expect(text).toContain(`Version ${LEGAL_VERSIONS.dpa}.`);
     expect(text).toContain(

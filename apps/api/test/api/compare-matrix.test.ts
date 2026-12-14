@@ -619,7 +619,7 @@ describe('the downloads', () => {
         expect(String(cell?.source_url)).toMatch(/^https:\/\//);
         expect(String(cell?.checked_on)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       }
-    // Rows not shown yet are our note, not the reader's (decision 0069).
+    // Rows not shown yet are our note, not the reader's (decision 0071).
     expect(data.pending_rows).toBeUndefined();
     for (const p of MATRIX.pending_rows) expect(res.body).not.toContain(p.note);
     const md = (await fetch(MATRIX_DOWNLOADS.md)).body;

@@ -1,4 +1,4 @@
-// The front page's pricing words (decision 0069): the yearly plan first, the
+// The front page's pricing words (decision 0071): the yearly plan first, the
 // clock (free trial, then the refund window), what is included and what is
 // not. Every figure is worked out from PRICES and TRIAL_DAYS, never typed.
 //
@@ -7,6 +7,7 @@
 // the banned words (test/api/banned-words.test.ts).
 // es: needs a native read
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { SAMPLE_PACKET_PATHS } from './registry.ts';
 
 const n = String;
 
@@ -20,11 +21,8 @@ export const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
  */
 export const REFUND_DAYS_AFTER_FIRST_CHARGE = 14;
 
-/**
- * The sample audit packet (PR-B). TODO(PR-B): set this from the registry or
- * route constant PR-B adds; never a typed path. While null, no link is shown.
- */
-export const SAMPLE_PACKET_PATH: string | null = null;
+/** The sample audit packet the pricing links to (decision 0070), English. */
+export const SAMPLE_PACKET_PATH: string = SAMPLE_PACKET_PATHS.en;
 
 export const PRICING_TEXT = {
   yearlyBadge: {

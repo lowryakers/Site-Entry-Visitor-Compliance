@@ -1,4 +1,4 @@
-# 0069 Terms 2026-12-4, Privacy 2026-12-8, DPA 2026-12-4, pricing copy and Plain terms
+# 0071 Terms 2026-12-4, Privacy 2026-12-8, DPA 2026-12-4, pricing copy and Plain terms
 
 **Status:** Accepted (owner, December 14, 2026). PR-K of the December 14 build
 plan. The refund wording, including the 60-day refund line, is held for PR-L.
@@ -53,7 +53,7 @@ plan. The refund wording, including the 60-day refund line, is held for PR-L.
   `src/site/pricing.ts`. The payment processor's paragraph changes in one
   sentence, on purpose, with `stripe-reviewed.html`: "…are the only extras."
   becomes "…are priced separately; nothing else is." The sample audit packet
-  link waits for PR-B's registry constant (`SAMPLE_PACKET_PATH`, TODO).
+  link uses `SAMPLE_PACKET_PATHS.en` from the registry (decision 0070).
 
 - **Plain terms** (`/plain-terms`, with a registry row and a footer link): the
   Terms in short lines, each linked to the section it comes from. The section

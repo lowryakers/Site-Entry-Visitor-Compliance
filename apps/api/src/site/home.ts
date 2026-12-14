@@ -304,6 +304,8 @@ const CSS_PRICING = `
 .price-facts ul{list-style:none;padding:0}
 .price-facts li{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
 .price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#1BB37B;border-radius:50%;padding:3px}
+.price-facts .sample-packet{margin:4px 0 0}
+.price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
 @media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
@@ -593,7 +595,7 @@ const pricing = (
       <div>
         <h3>${P.includedHeading.en}</h3>
         <ul class="incl">${P.included.en.map((item) => `<li>${tick}${item}</li>`).join('')}</ul>
-        ${SAMPLE_PACKET_PATH ? `<p><a href="${SAMPLE_PACKET_PATH}">${P.samplePacket.en}</a></p>` : ''}
+        <p class="sample-packet"><a href="${SAMPLE_PACKET_PATH}">${P.samplePacket.en}</a></p>
       </div>
       <div>
         <h3>${P.notIncludedHeading.en}</h3>

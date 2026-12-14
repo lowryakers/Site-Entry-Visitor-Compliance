@@ -1,4 +1,4 @@
-// "Plain terms" (decision 0069): the Terms of Service on one page, in plain
+// "Plain terms" (decision 0071): the Terms of Service on one page, in plain
 // words, each line pointing at the section it comes from. The Terms are what
 // count; this page says so. Server-rendered like the legal pages, no script.
 //

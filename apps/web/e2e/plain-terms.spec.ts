@@ -1,4 +1,4 @@
-// Pricing, Plain terms and the new legal versions (decision 0069). Axe and
+// Pricing, Plain terms and the new legal versions (decision 0071). Axe and
 // sideways scrolling at 390 and 320 run on every public page in shell.spec.ts;
 // this file checks what is new here: the yearly plan comes first, the clock
 // and the included / not-included lists are there and readable, the Plain
