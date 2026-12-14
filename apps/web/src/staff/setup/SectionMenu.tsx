@@ -48,20 +48,6 @@ export function currentSection(ids: readonly string[]): string | undefined {
   return current;
 }
 
-/**
- * Scrolls the page down to a section, and never sideways. scrollIntoView also
- * moves any scrollable box around the page; on an iPhone in Spanish, where the
- * header's tabs are wider than the screen, it shifted the page sideways.
- */
-function scrollToSection(section: HTMLElement, behavior: ScrollBehavior) {
-  const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-  window.scrollTo({
-    top: section.getBoundingClientRect().top + window.scrollY - margin,
-    left: 0,
-    behavior,
-  });
-}
-
 /** Moves focus to a section's heading without scrolling again. */
 function focusHeading(section: HTMLElement) {
   const heading = section.querySelector<HTMLElement>('h2');
@@ -139,7 +125,7 @@ export function SectionMenu({
     const target = key.split(' ').includes(hash) ? document.getElementById(hash) : null;
     if (!target || reloaded()) return;
     holding.current = true;
-    scrollToSection(target, 'instant');
+    target.scrollIntoView({ block: 'start' });
     requestAnimationFrame(() => {
       holding.current = false;
       landed.current = window.scrollY;
@@ -163,7 +149,7 @@ export function SectionMenu({
     };
     window.addEventListener('scrollend', release);
     window.setTimeout(release, HOLD_MS);
-    scrollToSection(target, reducedMotion() ? 'instant' : 'smooth');
+    target.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth', block: 'start' });
     focusHeading(target);
     window.history.replaceState(window.history.state, '', `#${id}`);
   };
