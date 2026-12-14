@@ -27,6 +27,32 @@ for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
     // Setup as a whole first, then opened straight at the section.
     await page.goto('/app/setup');
     await expect(page.locator('#integrations h2')).toBeVisible();
+    // TEMPORARY diagnosis (iPhone, Spanish): which part, hidden, ends the overflow.
+    const culprits = await page.evaluate(() => {
+      const over = () =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      const base = over();
+      if (base <= 0) return 'none';
+      const parts = [
+        ...document.querySelectorAll(
+          'header, header nav, header nav > *, main > *, main > * > * > *, main [id] , main section, main details, main form',
+        ),
+      ];
+      const found: string[] = [];
+      for (const el of parts) {
+        const h = el as HTMLElement;
+        const before = h.style.display;
+        h.style.display = 'none';
+        const now = over();
+        h.style.display = before;
+        if (now < base)
+          found.push(
+            `${h.tagName.toLowerCase()}#${h.id}.${h.className.slice(0, 40)} "${h.textContent.trim().slice(0, 40)}" -> ${String(now)}`,
+          );
+      }
+      return `base=${String(base)} :: ${found.join(' || ')}`;
+    });
+    console.log(`OVERFLOW-DIAG ${language} ${culprits}`);
     await expectNoHorizontalScroll(page);
     await page.goto('/app/setup#integrations');
     const section = page.locator('#integrations');
