@@ -164,11 +164,13 @@ export default function StaffApp() {
           <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
             {session.organization.name}
           </p>
-          {/* Narrower tabs on a phone; tabs that still do not fit (in Spanish,
-              say) go to a second row, so every tab is in sight and the page never
-              scrolls sideways. A row that scrolled on its own pushed the page
-              sideways in Safari's engine (decision 0072). */}
-          <nav aria-label={session.organization.name} className="-mx-1 flex flex-wrap gap-1">
+          {/* One row on a phone: narrower tabs, and if they still do not fit (in
+              Spanish, say), the row scrolls sideways on its own; the page never does.
+              The padding keeps the focus ring inside the scrolling row. */}
+          <nav
+            aria-label={session.organization.name}
+            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
+          >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>

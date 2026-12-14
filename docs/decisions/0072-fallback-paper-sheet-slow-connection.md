@@ -72,13 +72,14 @@ every run. It adds one test of about 8 seconds to one of the three device jobs.
 Measured locally: 2,536 to 2,736 ms before the early request (over budget),
 1,872 to 1,968 ms after.
 
-**The staff menu wraps on a phone.** Setup in Spanish on an iPhone scrolled
-sideways by 43 px: the staff menu's tabs scrolled in a row of their own, and in
-Safari's engine that row pushed the page sideways (Chromium kept it inside).
-The menu now wraps to a second row when its tabs do not fit, as it already did
-on wider screens, so every tab is in sight. This was on main before this
-change; the Spanish Setup check here is the first to open a staff screen in
-Spanish on an iPhone.
+**The Team section's role list fits a phone.** Setup in Spanish on an iPhone
+scrolled sideways by 43 px: Safari's engine sizes a `<select>` to its longest
+option, and the role list's options carry their hints ("todo, incluida la
+facturación y administrar propietarios"), about 400 px in a 324 px column. The
+lists are now never wider than their column (`max-w-full`), and the invite
+list takes the column's width. This was on main before
+this change; the Spanish Setup check here is the first to open a staff screen
+in Spanish on an iPhone.
 
 ## Rejected
 
