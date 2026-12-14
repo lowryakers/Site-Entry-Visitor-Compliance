@@ -1,5 +1,5 @@
 // What the staff app keeps on this phone so a roll call can start with no
-// signal (decision 0069). All of it is in localStorage, under keys that name the
+// signal (decision 0071). All of it is in localStorage, under keys that name the
 // signed-in staff member, and all of it is removed at sign-out:
 //
 // - entrisa:session:<user>   who is signed in, so the app opens with no signal;

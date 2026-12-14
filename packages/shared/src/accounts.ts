@@ -69,7 +69,7 @@ export type Role = z.infer<typeof Role>;
 
 export const SessionInfo = z.object({
   user: z.object({
-    /** Scopes what the staff app keeps on the phone to who is signed in (decision 0069). */
+    /** Scopes what the staff app keeps on the phone to who is signed in (decision 0071). */
     id: z.uuid(),
     name: z.string(),
     email: z.string(),

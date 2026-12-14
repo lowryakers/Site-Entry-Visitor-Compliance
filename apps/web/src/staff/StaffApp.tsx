@@ -87,7 +87,7 @@ export default function StaffApp() {
           if (saved) forget(saved.user.id);
           navigate('~/login', { replace: true });
         } else if (e instanceof ApiError && e.code === 'network') {
-          // No signal: open with who was signed in last, so the roll call works (decision 0069).
+          // No signal: open with who was signed in last, so the roll call works (decision 0071).
           const saved = savedSession();
           if (saved) {
             setSession(saved);
@@ -98,7 +98,7 @@ export default function StaffApp() {
     );
   }, [navigate]);
 
-  // Keeps the app's own files on this phone, so it opens with no signal (decision 0069).
+  // Keeps the app's own files on this phone, so it opens with no signal (decision 0071).
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     navigator.serviceWorker

@@ -162,7 +162,7 @@ export const staffEn = {
   'rollCall.history': 'Past roll calls',
   'rollCall.historyItem': '{date} · {n} of {total} · started by {name}',
   'rollCall.back': 'Back to who is on site',
-  // Roll call with no signal (decision 0069).
+  // Roll call with no signal (decision 0071).
   'onSite.saved': 'No signal. This is the list saved on this phone at {time}: {n} on site then.',
   'rollCall.fromSaved':
     'No signal. This roll call uses the list saved on this phone at {time}. Anyone who signed in on another phone since then may be missing. Your taps are kept on this phone and sent when the signal is back.',

@@ -1,6 +1,7 @@
 // The audit packet's cover counts, its roll calls and their spreadsheet, and
 // the public sample packet (decision 0070).
 import { SignInResponse, type EntryConfig, type Language, type Pack } from '@app/shared';
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -134,6 +135,40 @@ describe('roll calls in the audit packet', () => {
     expect(text).toContain('Roll calls held: 0');
     expect(text).not.toMatch(/Roll calls(?! held)/);
     expect(text).not.toContain('Roll call started');
+  });
+
+  it("counts two wardens' starts that joined into one as one roll call (decision 0071)", async () => {
+    const site = await signUpAndSignIn(app, 'Joined Foods');
+    await checkIn(site, 'guest', { firstName: 'Ana', lastName: 'Marked' });
+    await checkIn(site, 'guest', { firstName: 'Bo', lastName: 'Unmarked' });
+    const warden = await staffMemberOf(db, site);
+    // One warden starts with signal; another's phone, back from no signal,
+    // started a moment earlier: the running one joins into the earlier one.
+    const online = (
+      await staff(warden, 'POST', '/api/staff/roll-calls', { id: randomUUID() })
+    ).json<{ id: string }>();
+    const joined = (
+      await staff(site.cookie, 'POST', '/api/staff/roll-calls', {
+        id: randomUUID(),
+        startedAt: new Date(Date.now() - 1000).toISOString(),
+      })
+    ).json<{ id: string; people: { visitId: string }[] }>();
+    expect(joined.id).not.toBe(online.id);
+    await staff(site.cookie, 'POST', `/api/staff/roll-calls/${joined.id}/marks`, {
+      visitId: joined.people[0]?.visitId,
+      accounted: true,
+    });
+    await staff(site.cookie, 'POST', `/api/staff/roll-calls/${joined.id}/finish`);
+
+    const text = await pdfText((await exportOf(site, 'visits.pdf')).rawPayload);
+    expect(text).toContain('Roll calls held: 1');
+    expect(text.match(/Roll call started/g)).toHaveLength(1);
+    expect(text).toContain('1 of 2 accounted for');
+    const rows = csvLines((await exportOf(site, 'roll-calls.csv')).body)
+      .slice(1)
+      .map((l) => l.split(','));
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((r) => r[13]))).toEqual(new Set([joined.id]));
   });
 
   it('leaves out a roll call outside the dates asked for', async () => {

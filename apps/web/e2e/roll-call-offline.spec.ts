@@ -1,4 +1,4 @@
-// A roll call started with no signal (decision 0069): from the "On site now"
+// A roll call started with no signal (decision 0071): from the "On site now"
 // list saved on the phone, marked with no signal, sent when the signal is back,
 // and kept on the server as the same record.
 import { randomUUID } from 'node:crypto';

@@ -1,4 +1,4 @@
--- A roll call started on a phone with no signal (decision 0069). The phone makes
+-- A roll call started on a phone with no signal (decision 0071). The phone makes
 -- the roll call's id and start time and sends them when signal returns, so the
 -- id must be safe to receive twice, and two wardens who each started one while
 -- offline must end up on one list (one roll call at a time per site, 0018).

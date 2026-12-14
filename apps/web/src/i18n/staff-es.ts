@@ -169,7 +169,7 @@ export const staffEs: StaffMessages = {
   'rollCall.history': 'Pases de lista anteriores',
   'rollCall.historyItem': '{date} · {n} de {total} · iniciado por {name}',
   'rollCall.back': 'Volver a quién está en el sitio',
-  // Roll call with no signal (decision 0069).
+  // Roll call with no signal (decision 0071).
   // es: needs a native read
   'onSite.saved':
     'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',

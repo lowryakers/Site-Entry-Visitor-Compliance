@@ -126,7 +126,7 @@ describe('an evacuation roll call', () => {
   });
 });
 
-// Decision 0069: a phone with no signal starts the roll call itself, with its
+// Decision 0071: a phone with no signal starts the roll call itself, with its
 // own id and start time, and sends it when signal returns.
 const orgOf = async (site: SignedUp) => {
   const token = site.cookie.split('=')[1] ?? '';

@@ -223,7 +223,7 @@ export const RollCallSummaries = z.array(RollCallSummary);
 export type RollCallSummary = z.infer<typeof RollCallSummary>;
 
 /**
- * Starting a roll call (decision 0069). The phone makes the id, so a start sent
+ * Starting a roll call (decision 0071). The phone makes the id, so a start sent
  * twice (a lost answer, a phone back from no signal) is one roll call. A start
  * time is sent only by a phone that started it with no signal; otherwise the
  * server's clock is the start.

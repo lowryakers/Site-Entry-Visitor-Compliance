@@ -1,4 +1,4 @@
-// The staff app opens with no signal (decision 0069): a warden whose phone
+// The staff app opens with no signal (decision 0071): a warden whose phone
 // dropped the page, or who reloads it in the parking lot, still gets the roll
 // call. Registered by the staff app only, for /app; a visitor's phone never
 // installs it.

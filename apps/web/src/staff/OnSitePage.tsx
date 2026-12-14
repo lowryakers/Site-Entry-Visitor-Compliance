@@ -34,7 +34,7 @@ export function OnSitePage({
   /** Reads billing again (after Stripe's Checkout, until the trial shows). */
   onRefreshBilling?: () => Promise<unknown>;
   organizationName: string;
-  /** Whose phone this is: the list is kept for them alone (decision 0069). */
+  /** Whose phone this is: the list is kept for them alone (decision 0071). */
   userId: string;
 }) {
   const { t, language } = useStaffI18n();
@@ -77,7 +77,7 @@ export function OnSitePage({
         setUpdatedAt(now);
         setFailed(false);
         setSaved(null);
-        // Kept for a roll call started with no signal (decision 0069).
+        // Kept for a roll call started with no signal (decision 0071).
         saveOnSite(userId, v, now);
       },
       () => {

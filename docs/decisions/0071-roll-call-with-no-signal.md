@@ -1,4 +1,4 @@
-# 0069 Start a roll call with no signal
+# 0071 Start a roll call with no signal
 
 **Status: Accepted (owner, December 14, 2026).** Amends decision 0018 (evacuation
 roll call). It does not replace it.
@@ -80,9 +80,10 @@ Start, the snapshot and the app itself needed signal.
 **Changed in the schema (migration 0032):** `roll_calls.merged_into` (nullable,
 `(org_id, merged_into) REFERENCES roll_calls (org_id, id) ON DELETE CASCADE`),
 and the one-open-roll-call index now counts rows with `merged_into IS NULL`.
-`RollCall` and `RollCallSummary` are unchanged. A reader of `roll_calls` (the
-audit packet, say) skips rows with `merged_into` set; their people are on the
-roll call they point at. The cascade lets the retention purge delete a roll call
+`RollCall` and `RollCallSummary` are unchanged. A reader of `roll_calls` skips
+rows with `merged_into` set; their people are on the roll call they point at.
+The audit packet (decision 0070) does: its cover count, its roll-call section
+and the roll-calls spreadsheet list the joined roll call once. The cascade lets the retention purge delete a roll call
 and the starts that joined it in one statement. `POST /api/staff/roll-calls`
 takes an optional `{ id, startedAt }`; `/api/me` returns the user's id.
 

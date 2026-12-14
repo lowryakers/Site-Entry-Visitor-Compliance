@@ -1,7 +1,7 @@
 // Evacuation roll call (decision 0018). Built for a parking lot with one bar of
 // signal: every tap shows at once and is kept on the phone until the server
 // has it; other wardens' taps arrive every few seconds. With no signal at all,
-// it starts from the "On site now" list saved on the phone (decision 0069) and
+// it starts from the "On site now" list saved on the phone (decision 0071) and
 // is sent, with its taps, when the signal is back.
 import type { RollCall, RollCallSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
@@ -212,7 +212,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
       const saved = noAnswer(e) ? savedOnSite(userId) : null;
       if (noAnswer(e) && !saved) setNotice('noSaved');
       if (saved) {
-        // No signal: start from the list saved on this phone (decision 0069).
+        // No signal: start from the list saved on this phone (decision 0071).
         const local = {
           id,
           startedAt,

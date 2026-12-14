@@ -1,7 +1,7 @@
 // Evacuation roll call (decision 0018): a snapshot of who is on site, marked
 // off person by person, by any number of staff at once. Marks are idempotent,
 // so a phone that lost signal can resend them in any order. A phone with no
-// signal can start one too (decision 0069): it makes the id and the start time,
+// signal can start one too (decision 0071): it makes the id and the start time,
 // and the list is built from who was signed in at that time.
 import type { LocalizedText, RollCall, RollCallStart, RollCallSummary } from '@app/shared';
 import { sql } from 'kysely';
@@ -26,7 +26,7 @@ async function audit(tx: TenantTx, actor: Actor, action: string, id: string, dat
 }
 
 /**
- * The roll call an id stands for: itself, or the one it joined (decision 0069),
+ * The roll call an id stands for: itself, or the one it joined (decision 0071),
  * so a phone still holding the id it started with reaches the shared list.
  */
 async function resolve(tx: TenantTx, id: string): Promise<string | null> {
@@ -103,7 +103,7 @@ export async function currentRollCall(tx: TenantTx): Promise<RollCall | null> {
 
 /** How far a phone's clock may run ahead of the server's: a start "in the future" within it is now. */
 export const START_CLOCK_SLACK_MS = 2 * 60_000;
-/** How long ago a start sent from a phone may be: one shift. Older is refused (decision 0069). */
+/** How long ago a start sent from a phone may be: one shift. Older is refused (decision 0071). */
 export const START_MAX_AGE_MS = 12 * 3_600_000;
 
 /** Everyone signed in at that moment: in by then, and not yet out. */
@@ -118,7 +118,7 @@ const signedInAt = (at: Date) => sql<boolean>`
  * With an id from the phone, a start received twice is one roll call. With a
  * start time (a phone that had no signal), the list is who was signed in at
  * that time, and if another roll call is running the two join into whichever
- * began earlier (decision 0069).
+ * began earlier (decision 0071).
  */
 export async function startRollCall(
   tx: TenantTx,
