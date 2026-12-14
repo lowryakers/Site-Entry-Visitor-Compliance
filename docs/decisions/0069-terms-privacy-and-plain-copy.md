@@ -94,3 +94,13 @@ shown yet" section). It read as a note for us ("Add this row only after
 SCHEDULING_ENABLED is on in production…"), not for readers. The data keeps the
 row in `feature-matrix.ts`, as decision 0066 describes. This part is its own
 commit, so it can be dropped if the owner prefers the note public.
+
+## /security matches the Privacy Policy and DPA on uploaded files
+
+Recommended, not yet approved by the owner; its own commit so it can be
+dropped. /security applies the draft in `docs/drafts/security-page-bucket-wording.md`
+(uploads in a private file bucket outside the database backups, encrypted at
+rest, opened through short-lived links after an access check, and the Railway
+row as in the Privacy Policy), with "opens only through" reworded. The
+downloadable `entrisa-security.pdf` is the owner's file and still has the
+earlier wording; it needs a new PDF from him.

@@ -1,7 +1,10 @@
 # Draft: /security page wording once uploads are in the bucket (decision 0058)
 
-Not published. The public /security page stays as it is on main until the
-bucket is live in production and the owner approves this wording. Apply it to
+Applied in PR-K (decision 0069) in its own commit, pending the owner's OK,
+with one change: "A file opens only through a link…" reads "A file opens
+through a link… there is no other way in" (copy rules, decision 0069). The
+downloadable PDF (`entrisa-security.pdf`) is the owner's file and is not
+regenerated here. Apply it to
 `apps/api/src/site/guides.ts` (securityPage) then, in one change with the PDF.
 
 ```diff

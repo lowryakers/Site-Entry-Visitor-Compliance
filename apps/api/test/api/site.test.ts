@@ -413,6 +413,16 @@ describe('the legal documents', () => {
       expect(text, words).toContain(words);
   });
 
+  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0069)', async () => {
+    const security = (await get('/security')).body;
+    expect(security).toContain('a private file bucket for uploaded documents and bills of lading');
+    expect(security).toContain('<strong>Uploaded files are private:</strong>');
+    // The Railway row reads the same on /security and in the Privacy Policy.
+    const railway = 'Runs the application, its database and its file storage';
+    expect(security).toContain(railway);
+    expect((await get('/privacy')).body).toContain(railway);
+  });
+
   it('serves the DPA with the private file store (DPA 2026-12-4, decision 0069)', async () => {
     const text = (await get('/dpa')).body.replace(/\s+/g, ' ');
     expect(text).toContain(`Version ${LEGAL_VERSIONS.dpa}.`);
