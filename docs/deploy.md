@@ -11,6 +11,9 @@ What happens on each deploy:
    the first deploy only, with `DATABASE_ADMIN_URL` set, it first creates the
    `site_entry` database and its two roles (see `apps/api/src/db/provision.ts`).
    If this step fails, the deploy stops and the previous version keeps running.
+   Until Dec 31, 2026 it first prints a read-only count of visits still holding a
+   screening answer (lines starting `screening check`, then `SCREENING CHECK: …`;
+   PR #98). Counts and dates only, and it never fails the deploy.
 3. **Start:** `pnpm --filter @app/api start`; Railway waits for `/api/health` to
    answer before sending traffic.
 
