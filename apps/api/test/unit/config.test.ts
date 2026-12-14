@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseConfig, ServerConfig } from '../../src/config.ts';
+import { paperFormSettings, parseConfig, ServerConfig } from '../../src/config.ts';
 
 it('refuses to start without a database URL, naming the setting', () => {
   expect(() => parseConfig(ServerConfig, {})).toThrow(/DATABASE_URL/);
@@ -93,4 +93,48 @@ it('reads the manage portal configuration as an optional bpc_ id', () => {
   expect(() =>
     parseConfig(ServerConfig, { ...base, STRIPE_PORTAL_CONFIGURATION_MANAGE: 'cus_123' }),
   ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
+});
+
+it('the paper-form drafts switch (decision 0076): off by default, needs a key and model, never the fake in production', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  expect(paperFormSettings(parseConfig(ServerConfig, base))).toBeNull();
+  // A key alone does not switch it on.
+  expect(
+    paperFormSettings(
+      parseConfig(ServerConfig, { ...base, ANTHROPIC_API_KEY: 'k', PAPER_FORM_MODEL: 'm' }),
+    ),
+  ).toBeNull();
+  expect(() => parseConfig(ServerConfig, { ...base, PAPER_FORM_DRAFTS: 'true' })).toThrow(
+    /ANTHROPIC_API_KEY and PAPER_FORM_MODEL/,
+  );
+  expect(() =>
+    parseConfig(ServerConfig, { ...base, PAPER_FORM_DRAFTS: 'true', ANTHROPIC_API_KEY: 'k' }),
+  ).toThrow(/PAPER_FORM_MODEL/);
+  expect(
+    paperFormSettings(
+      parseConfig(ServerConfig, {
+        ...base,
+        PAPER_FORM_DRAFTS: 'true',
+        ANTHROPIC_API_KEY: 'k',
+        PAPER_FORM_MODEL: 'm',
+      }),
+    ),
+  ).toEqual({ provider: 'anthropic', apiKey: 'k', model: 'm' });
+  expect(
+    paperFormSettings(
+      parseConfig(ServerConfig, {
+        ...base,
+        PAPER_FORM_DRAFTS: 'true',
+        PAPER_FORM_PROVIDER: 'fake',
+      }),
+    ),
+  ).toEqual({ provider: 'fake' });
+  expect(() =>
+    parseConfig(ServerConfig, {
+      ...base,
+      NODE_ENV: 'production',
+      PAPER_FORM_DRAFTS: 'true',
+      PAPER_FORM_PROVIDER: 'fake',
+    }),
+  ).toThrow(/never production/);
 });

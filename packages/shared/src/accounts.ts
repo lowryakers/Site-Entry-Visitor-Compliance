@@ -80,6 +80,8 @@ export const SessionInfo = z.object({
   scheduling: z.object({ available: z.boolean(), enabled: z.boolean() }),
   /** How a late document's file is sent: to the bucket, or inside the request (decision 0058). */
   uploads: UploadMode,
+  /** "Start from your current form" is offered here (PAPER_FORM_DRAFTS, decision 0076). */
+  paperFormDrafts: z.boolean(),
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 

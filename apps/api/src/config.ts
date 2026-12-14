@@ -116,6 +116,16 @@ export const ServerConfig = z
     STORAGE_SWEEP_DRY_RUN: flag,
     /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
     CORS_EXTRA_ORIGINS: z.string().optional(),
+    // ── Draft a setup from the paper form (decision 0076). Off by default and
+    // off in production until switched on. ──
+    /** "Start from your current form" on Setup. Off: every route and screen is a 404. */
+    PAPER_FORM_DRAFTS: flag,
+    /** Who reads the form: Anthropic's Messages API, or the fake (development and tests only). */
+    PAPER_FORM_PROVIDER: z.enum(['anthropic', 'fake']).default('anthropic'),
+    /** The model that reads it, e.g. a current Claude model ID. Never written in code. */
+    PAPER_FORM_MODEL: z.string().trim().min(1).optional(),
+    /** Anthropic's API key. Never logged; never in the repository. */
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     // ── The in-app request for a G2 review (decision 0064). Off unless both are set. ──
     /** Show the owner's review banner. Off: nothing renders, and its routes answer 404. */
     REVIEW_ASK_ENABLED: flag,
@@ -134,6 +144,20 @@ export const ServerConfig = z
         path: [missing[0] ?? 'S3_BUCKET'],
         message: `The file bucket needs all of ${S3_NAMES.join(', ')} or none of them. Missing: ${missing.join(', ')}`,
       });
+  })
+  .refine(
+    (c) =>
+      !c.PAPER_FORM_DRAFTS ||
+      c.PAPER_FORM_PROVIDER !== 'anthropic' ||
+      (c.ANTHROPIC_API_KEY && c.PAPER_FORM_MODEL),
+    {
+      error: 'PAPER_FORM_DRAFTS=true needs ANTHROPIC_API_KEY and PAPER_FORM_MODEL',
+      path: ['PAPER_FORM_DRAFTS'],
+    },
+  )
+  .refine((c) => !(c.PAPER_FORM_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
+    error: 'PAPER_FORM_PROVIDER=fake is for development and tests, never production',
+    path: ['PAPER_FORM_PROVIDER'],
   })
   .refine(
     (c) => c.BILLING_PROVIDER !== 'stripe' || (c.STRIPE_SECRET_KEY && c.STRIPE_WEBHOOK_SECRET),
@@ -219,6 +243,19 @@ export function s3Settings(c: ServerConfig) {
  */
 export function reviewAskSettings(c: ServerConfig): { url: string } | null {
   return c.REVIEW_ASK_ENABLED && c.REVIEW_ASK_URL ? { url: c.REVIEW_ASK_URL } : null;
+}
+
+/**
+ * The paper-form reader's settings (decision 0076): null when the switch is
+ * off, and then every route and screen for it is a 404.
+ */
+export function paperFormSettings(
+  c: ServerConfig,
+): { provider: 'fake' } | { provider: 'anthropic'; apiKey: string; model: string } | null {
+  if (!c.PAPER_FORM_DRAFTS) return null;
+  if (c.PAPER_FORM_PROVIDER === 'fake') return { provider: 'fake' };
+  if (!c.ANTHROPIC_API_KEY || !c.PAPER_FORM_MODEL) return null;
+  return { provider: 'anthropic', apiKey: c.ANTHROPIC_API_KEY, model: c.PAPER_FORM_MODEL };
 }
 
 export const MigrationConfig = z.object({

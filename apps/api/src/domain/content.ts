@@ -45,7 +45,7 @@ async function audit(
 }
 
 /** A key from a name, unique among `taken`: "Truck driver" → "truck_driver", then "truck_driver_2". */
-function keyFrom(name: string, taken: ReadonlySet<string>): string {
+export function keyFrom(name: string, taken: ReadonlySet<string>): string {
   const base =
     name
       .toLowerCase()

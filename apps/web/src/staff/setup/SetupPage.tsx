@@ -36,10 +36,13 @@ export function SetupPage({
   organizationName,
   myRole,
   scheduling = false,
+  paperForms = false,
 }: {
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
+  /** "Start from your current form" is offered (PAPER_FORM_DRAFTS, decision 0076). */
+  paperForms?: boolean;
 }) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
@@ -166,6 +169,17 @@ export function SetupPage({
                 {t('setup.addType')}
               </button>
             </form>
+            {paperForms && (
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <Link
+                  href="/setup/from-form"
+                  className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+                >
+                  {t('paperForm.open')}
+                </Link>
+                <p className="text-sm text-ink-muted">{t('paperForm.openHint')}</p>
+              </div>
+            )}
             <DocumentSettings content={content} onSaved={setContent} />
           </Card>
 

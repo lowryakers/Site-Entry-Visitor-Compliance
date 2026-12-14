@@ -77,3 +77,12 @@ export const PEOPLE_LIST_MAX = 50;
 export const HELPER_DAYS = 7;
 /** How long a form sent for setup help is kept. */
 export const SETUP_FORM_DAYS = 30;
+
+// ── Draft a setup from the paper form (decision 0076) ───────────────────────
+
+/** A form sent to be drafted, and its draft, are deleted this many hours after it was sent. */
+export const PAPER_FORM_HOURS = 24;
+/** The longest pasted form, in characters. */
+export const PAPER_FORM_TEXT_MAX = 20_000;
+/** Forms one site may have read in a day: each reading is a paid call to the model. */
+export const PAPER_FORMS_PER_DAY = 10;

@@ -46,6 +46,8 @@ import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 import { postgresStorage } from './storage/postgres.ts';
 import type { ReviewAskSettings } from './domain/review-ask.ts';
 import type { Storage } from './storage/index.ts';
+import type { PaperFormReader } from './paper-forms/reader.ts';
+import { paperFormRoutes } from './routes/paper-forms.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -107,6 +109,13 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
+  /**
+   * "Start from your current form" (PAPER_FORM_DRAFTS, decision 0076): the
+   * reader that drafts a setup. Absent or null: off, every route a 404.
+   */
+  paperFormReader?: PaperFormReader | null;
+  /** Tests only: told of each paper-form reading started, to wait for it. */
+  onPaperFormReading?: (reading: Promise<void>) => void;
   /** The clock the review banner's rules and a helper's end read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** How often the check-in counts are written (decision 0075). Absent: once a minute. */
@@ -210,6 +219,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         emailQueued: deps.onEmailQueued ?? (() => undefined),
         schedulingEnabled,
         uploads: storage.mode,
+        paperFormDrafts: Boolean(deps.paperFormReader),
       },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
@@ -245,6 +255,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       publicUrl,
       storage,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(
+    paperFormRoutes({
+      db: deps.db,
+      storage,
+      reader: deps.paperFormReader ?? null,
+      ...(deps.onPaperFormReading ? { onReading: deps.onPaperFormReading } : {}),
     }),
   );
   await app.register(
