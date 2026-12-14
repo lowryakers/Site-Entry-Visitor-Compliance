@@ -1,6 +1,7 @@
 // The reason step before Stripe's cancel page (decision 0038): one screen,
-// nothing preselected, an optional note for three reasons, "Continue" and
-// "Keep my plan" side by side, and the body the API is sent. The browser
+// nothing preselected, the reason optional ("Skip and cancel", decision 0069),
+// an optional note for three reasons, "Continue" and "Keep my plan" side by
+// side, and the body the API is sent. The browser
 // suite's server has billing off, so billing and the cancel route are stubbed.
 import type { Page, Route } from '@playwright/test';
 import { NOTE_MAX, REASONS_WITH_NOTE, RETENTION_REASONS } from '@app/shared/retention';
@@ -48,7 +49,8 @@ test('each reason’s Continue sends the right body; the note shows for three re
   for (const reason of RETENTION_REASONS) {
     await page.goto('/app/billing/cancel');
     await expect(page.getByRole('heading', { name: m['cancel.title'] })).toBeFocused();
-    await expect(continueButton(page)).toBeDisabled();
+    // The reason is optional (decision 0069): Continue works with none picked.
+    await expect(continueButton(page)).toBeEnabled();
     await page.getByRole('radio', { name: m[`cancel.reason.${reason}`] }).check();
     const note = page.getByRole('textbox');
     const withNote = REASONS_WITH_NOTE.includes(reason);
@@ -87,6 +89,8 @@ test('keyboard only: from the heading to Continue, and Keep my plan goes back', 
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('radio', { name: m['cancel.reason.not_using'] })).toBeChecked();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: m['cancel.skip'] })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(continueButton(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: m['cancel.keep'] })).toBeFocused();
@@ -95,10 +99,14 @@ test('keyboard only: from the heading to Continue, and Keep my plan goes back', 
   await expect(page).toHaveURL(/\/app\/visits$/);
   expect(bodies).toEqual([{ reason: 'not_using' }]);
 
-  // With no reason picked, Continue is disabled and skipped: the radios, then Keep my plan.
+  // With no reason picked: the radios, Skip and cancel, Continue, then Keep my plan.
   await page.goto('/app/billing/cancel');
   await expect(page.getByRole('heading', { name: m['cancel.title'] })).toBeFocused();
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: m['cancel.skip'] })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(continueButton(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: m['cancel.keep'] })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -116,6 +124,7 @@ test('every control is at least 44 by 44, and the page is sound', async ({ page 
   const controls = [
     ...(await page.locator('fieldset label').all()),
     page.getByRole('textbox'),
+    page.getByRole('button', { name: m['cancel.skip'] }),
     continueButton(page),
     page.getByRole('link', { name: m['cancel.keep'] }),
   ];

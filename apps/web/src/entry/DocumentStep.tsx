@@ -2,7 +2,7 @@
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
 // before is offered again instead, while it is current (decision 0016).
 import type { DocumentKind, EntryDocument, ExpiredDocuments, UploadMode } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -72,7 +72,7 @@ export function DocumentStep({
   /** How the file is sent: to the file store as soon as it is chosen, or with the sign-in. */
   uploads?: UploadMode;
   /** A sign-in problem to show here (it may be sent from this step). */
-  notice?: string | null;
+  notice?: ReactNode;
   /** direct only: the site would not take the file today (decision 0048). */
   onCapReached?: (canContinue: boolean) => void;
   /**

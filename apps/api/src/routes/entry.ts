@@ -117,7 +117,8 @@ export const entryRoutes =
     app.post(
       '/api/entry/:entryToken/visits',
       {
-        config: { access: 'entry', ...limit(30) },
+        // Each answer from here is one check-in started (decision 0075).
+        config: { access: 'entry', checkInStart: true, ...limit(30) },
         bodyLimit: SIGN_IN_BODY_LIMIT,
         schema: { params: EntryParams, body: SignInRequest, response: { 200: SignInResponse } },
       },
@@ -186,6 +187,8 @@ export const entryRoutes =
             uploads,
           ),
         );
+        // The visit is saved: this check-in finished (decision 0075).
+        if (result.outcome === 'signed_in') request.checkInFinished = true;
         // A host may be waiting on this; send now rather than at the next tick.
         if (request.body.hostId) emailQueued();
         return result;

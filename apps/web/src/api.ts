@@ -15,6 +15,7 @@ import type {
   EntryConfig,
   EntryPointInfo,
   ErrorCode,
+  ExportHistory,
   ErrorResponse,
   LoginRequest,
   PackChoice,
@@ -26,6 +27,7 @@ import type {
   HostInput,
   RollCall,
   RollCallMark,
+  RollCallStart,
   RollCallSummary,
   SiteContent,
   TeamInvite,
@@ -86,16 +88,23 @@ export async function call<T>(method: Method, path: string, body?: unknown): Pro
 }
 
 export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
+  return answer<T>(
+    fetch(path, {
       method,
       ...(body && 'json' in body
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body.json) }
         : body && 'file' in body
           ? { headers: { 'content-type': body.file.type }, body: body.file }
           : {}),
-    });
+    }),
+  );
+}
+
+/** A response read as the API's JSON, or its error as an ApiError. */
+async function answer<T>(response: Promise<Response>): Promise<T> {
+  let res: Response;
+  try {
+    res = await response;
   } catch {
     throw new ApiError(0, 'network', 'No connection');
   }
@@ -134,7 +143,17 @@ export const api = {
   bookingPrefill: (entryToken: string, bookingToken: string) =>
     call<BookingPrefill>('GET', `${entry(entryToken)}/bookings/${enc(bookingToken)}`),
 
-  entryConfig: (token: string) => call<EntryConfig>('GET', entry(token)),
+  entryConfig: (token: string) => {
+    // The request public/entry-early-v1.js started while the app downloaded,
+    // taken once (decision 0072). A retry asks again.
+    const early = (window as { __entryConfig?: { token: string; response: Promise<Response> } })
+      .__entryConfig;
+    if (early?.token === encodeURIComponent(token)) {
+      delete (window as { __entryConfig?: unknown }).__entryConfig;
+      return answer<EntryConfig>(early.response);
+    }
+    return call<EntryConfig>('GET', entry(token));
+  },
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
   // Files straight to the private file store (decision 0058).
@@ -201,7 +220,10 @@ export const api = {
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),
   currentRollCall: () => call<RollCall | null>('GET', '/api/staff/roll-calls/current'),
-  startRollCall: () => call<RollCall>('POST', '/api/staff/roll-calls'),
+  startRollCall: (start: RollCallStart) => call<RollCall>('POST', '/api/staff/roll-calls', start),
+  /** A roll call by the id this phone holds: the one it joined, if it joined another. */
+  rollCall: (id: string) =>
+    call<RollCall>('GET', `/api/staff/roll-calls/${encodeURIComponent(id)}`),
   markRollCall: (id: string, mark: RollCallMark) =>
     call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/marks`, mark),
   finishRollCall: (id: string) =>
@@ -236,6 +258,8 @@ export const api = {
   billingPortal: () => call<RedirectTo>('POST', '/api/billing/portal', {}),
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
+  // "Download everything now" on the cancel page (decision 0069).
+  exportHistory: () => call<ExportHistory>('GET', '/api/staff/exports/history'),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
@@ -244,16 +268,6 @@ export const api = {
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
-  uploadPreviousRecord: (file: File, dates: { from: string; to: string } | null) =>
-    send<PreviousRecord>(
-      'POST',
-      `/api/staff/previous-records?${new URLSearchParams({
-        filename: file.name,
-        ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-      }).toString()}`,
-      // Sent as plain bytes: the server decides what the file is from its content.
-      { file: new Blob([file], { type: 'application/octet-stream' }) },
-    ),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,
