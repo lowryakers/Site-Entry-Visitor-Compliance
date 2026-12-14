@@ -1,8 +1,15 @@
 // The "manage" portal configuration (decision 0041): Stripe's portal without its
 // own Cancel, so cancelling always goes through Entrisa's reason step. The app
-// finds its own configuration by metadata, or creates it once from the
-// account's default; nobody has to create it by hand.
+// finds its own configuration by metadata, or creates it from the account's
+// default; nobody has to create it by hand.
+//
+// The plans a customer may switch to in it are exactly the two current prices
+// (decision 0067). A manage configuration listing anything else (the earlier
+// $39 / $390 prices, say) is never reused, so nobody can switch onto an old
+// price; a new one is created instead. List and create only: an existing
+// configuration, the default included, is never changed.
 import type Stripe from 'stripe';
+import type { CurrentPrices } from './prices.ts';
 
 /** Marks the configuration this app created; how it finds it again. */
 export const MANAGE_PURPOSE = 'manage_no_cancel';
@@ -32,22 +39,49 @@ export interface PortalConfigurationsClient {
   ): PromiseLike<Stripe.BillingPortal.Configuration>;
 }
 
-/** The new configuration: the default's settings, with Cancel switched off. */
+/** Whether a configuration's switchable plans are exactly the two current prices. */
+export function listsExactly(
+  configuration: Stripe.BillingPortal.Configuration,
+  prices: CurrentPrices,
+): boolean {
+  const products = configuration.features.subscription_update.products ?? [];
+  const [only] = products;
+  if (products.length !== 1 || !only || only.product !== prices.monthly.product) return false;
+  const want = [prices.monthly.id, prices.yearly.id].sort();
+  const have = [...only.prices].sort();
+  return have.length === want.length && have.every((id, i) => id === want[i]);
+}
+
+/**
+ * The new configuration: the default's settings, with Cancel switched off, and
+ * the two current prices as the only plans to switch between.
+ */
 export function manageConfigurationParams(
   template: Stripe.BillingPortal.Configuration,
+  prices: CurrentPrices,
 ): Stripe.BillingPortal.ConfigurationCreateParams {
   const profile = template.business_profile;
   const features = template.features;
   const update = features.subscription_update;
-  const products = (update.products ?? []).map((p) => ({
-    product: p.product,
-    prices: p.prices,
-    adjustable_quantity: {
-      enabled: p.adjustable_quantity.enabled,
-      ...(p.adjustable_quantity.maximum !== null ? { maximum: p.adjustable_quantity.maximum } : {}),
-      minimum: p.adjustable_quantity.minimum,
+  // The quantity rule (a price per location) as the default has it for this
+  // product, or for its first product, or fixed when it lists none.
+  const templateProducts = update.products ?? [];
+  const quantity = (
+    templateProducts.find((p) => p.product === prices.monthly.product) ?? templateProducts[0]
+  )?.adjustable_quantity;
+  const products = [
+    {
+      product: prices.monthly.product,
+      prices: [prices.monthly.id, prices.yearly.id],
+      adjustable_quantity: quantity
+        ? {
+            enabled: quantity.enabled,
+            ...(quantity.maximum !== null ? { maximum: quantity.maximum } : {}),
+            minimum: quantity.minimum,
+          }
+        : { enabled: false },
     },
-  }));
+  ];
   // The default's own list, or price alone when it has none. Stripe refuses a
   // configuration whose plans have an adjustable quantity (a price per
   // location) unless quantity is among the allowed updates, so it is added then.
@@ -72,8 +106,9 @@ export function manageConfigurationParams(
       invoice_history: { enabled: true },
       payment_method_update: { enabled: true },
       subscription_cancel: { enabled: false },
-      // Plan switching as the default has it: the same plans, proration and
-      // trial behaviour (a switch during a trial ends it only if the default does).
+      // Plan switching between the current prices only, with the default's
+      // proration and trial behaviour (a switch during a trial ends it only if
+      // the default does).
       subscription_update: {
         enabled: true,
         default_allowed_updates: allowedUpdates,
@@ -91,13 +126,16 @@ export interface ManageConfigurationOptions {
   override?: string | null;
   /** Called when finding or creating fails; the portal then opens with the default. */
   logError: (message: string) => void;
+  /** The two prices new checkouts use (decision 0067); throws when they cannot be had. */
+  currentPrices: () => Promise<CurrentPrices>;
 }
 
 /**
  * Returns a function answering the manage configuration's id, or null for the
  * account's default when it cannot be found or made (card and invoices still
- * work). Remembers the id after the first success, shares one lookup between
- * concurrent callers, and forgets a failure so the next call tries again.
+ * work). Remembers the id for the current pair of prices, shares one lookup
+ * between concurrent callers, looks again when the prices change, and forgets
+ * a failure so the next call tries again.
  */
 export function manageConfigurationResolver(
   configurations: PortalConfigurationsClient,
@@ -107,25 +145,27 @@ export function manageConfigurationResolver(
     const override = options.override;
     return () => Promise.resolve(override);
   }
-  let found: Promise<string> | null = null;
+  let found: { key: string; id: Promise<string> } | null = null;
 
-  const findOrCreate = async (): Promise<string> => {
+  const findOrCreate = async (prices: CurrentPrices): Promise<string> => {
     const { data } = await configurations.list(LIST_PARAMS);
-    const mine = data.find((c) => c.metadata?.purpose === MANAGE_PURPOSE);
+    // Only one of the app's own that lists exactly today's two prices.
+    const mine = data.find(
+      (c) => c.metadata?.purpose === MANAGE_PURPOSE && !c.is_default && listsExactly(c, prices),
+    );
     if (mine) return mine.id;
     const template = data.find((c) => c.is_default);
     if (!template) throw new Error('no default portal configuration to copy');
-    // A copy without plans would let nobody switch plans: better the default.
-    if (!template.features.subscription_update.products?.length)
-      throw new Error('the default portal configuration lists no plans to copy');
-    const created = await configurations.create(manageConfigurationParams(template));
+    const created = await configurations.create(manageConfigurationParams(template, prices));
     return created.id;
   };
 
   return async () => {
-    found ??= findOrCreate();
     try {
-      return await found;
+      const prices = await options.currentPrices();
+      const key = `${prices.monthly.id} ${prices.yearly.id}`;
+      if (found?.key !== key) found = { key, id: findOrCreate(prices) };
+      return await found.id;
     } catch (err) {
       found = null;
       options.logError(

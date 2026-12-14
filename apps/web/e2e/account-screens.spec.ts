@@ -1,6 +1,7 @@
 // The sign-in and sign-up screens: the way back to the public site, what
 // signing up starts, and on a tablet or desktop the button right under the
 // form rather than at the bottom of a tall window.
+import { PRICES } from '@app/shared/plans';
 import { expect, test } from './test.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
@@ -44,8 +45,8 @@ for (const language of ['en', 'es'] as const) {
     await page.goto('/signup');
     const sentence = CATALOG[language]['signup.charge']
       .replace('{days}', '14')
-      .replace('{monthly}', '39')
-      .replace('{yearly}', '390');
+      .replace('{monthly}', String(PRICES.monthly))
+      .replace('{yearly}', String(PRICES.yearly));
     await expect(page.getByText(sentence)).toBeVisible();
     await screenIsSound(page);
     await page.screenshot({ path: testInfo.outputPath(`signup-charge-${language}.png`) });

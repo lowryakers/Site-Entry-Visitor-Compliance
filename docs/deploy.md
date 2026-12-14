@@ -72,13 +72,28 @@ What happens on each deploy:
 
 Billing is off until these are set; QR codes stay live meanwhile.
 
-1. In Stripe (test mode first): create one product (the product's name, e.g.
-   "Entrisa"), with two recurring prices: $39 per month and $390 per year.
+1. In Stripe (test mode first, then live): create one product (the
+   product's name, e.g. "Entrisa"), with two recurring US-dollar prices, tax
+   behavior exclusive, each found by its **lookup key** (decision 0067):
+   - monthly: 4900 cents every month, lookup key `entrisa_location_monthly`;
+   - yearly: 49000 cents every year, lookup key `entrisa_location_yearly`.
+
+   Checkout asks Stripe for the active price under each key and starts only
+   when it is exactly the published price (`PRICES` in
+   `packages/shared/src/plans.ts`): recurring, USD, the plan's interval, that
+   amount. Anything else, or a missing price, and checkout answers "billing
+   unavailable" (502) and logs why, at most once a minute; start-up logs
+   whether both prices resolve. To change a price later: create the new price
+   with the same lookup key and "transfer lookup key" on, change `PRICES` in
+   the same release, and keep the old price active: subscriptions on it keep
+   it. Never archive a price a subscription still uses.
+
    Give the product the tax code `txcd_10103001` (software as a service,
    business use). A new Stripe account has Managed Payments on by default
    (Stripe as merchant of record, handling sales tax), and checkout fails
    without a tax code. Whether to keep Managed Payments is a business decision
    (`docs/launch-checklist.md`); the tax code is right either way.
+
 2. Developers → Webhooks → add endpoint `https://<domain>/api/billing/webhook`,
    listening for `customer.subscription.created`, `.updated`, `.deleted`,
    `.paused` and `.resumed`.
@@ -91,9 +106,11 @@ Billing is off until these are set; QR codes stay live meanwhile.
    BILLING_PROVIDER=stripe
    STRIPE_SECRET_KEY=<sk_test_... from Developers → API keys>
    STRIPE_WEBHOOK_SECRET=<whsec_... from the webhook endpoint>
-   STRIPE_PRICE_MONTHLY=<price_... of the monthly price>
-   STRIPE_PRICE_YEARLY=<price_... of the yearly price>
    ```
+
+   `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY` are no longer read
+   (decision 0067): the prices are found by lookup key. Set or not, they change
+   nothing, and they may be deleted from Railway.
 
    Optional, for the cancel page's retention offer (decision 0038). Each is a
    coupon id; a missing one means that offer is not made:
@@ -102,6 +119,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
    STRIPE_COUPON_RETENTION_50=<coupon: $19.50 off, repeating, 3 months>
    STRIPE_COUPON_RETENTION_FREE_MONTH=<coupon: $39 off, once>
    ```
+
+   These fixed amounts were sized for the $39 monthly price (decision 0038).
+   On the $49 price they are $19.50 and $39 off, not half off and a free
+   month; see decision 0067.
 
    With these, in Settings → Billing → Customer portal → Cancellations, turn
    off "Cancellation reasons" (Entrisa asks) and leave Stripe's own
@@ -114,7 +135,10 @@ Billing is off until these are set; QR codes stay live meanwhile.
    account's **default configuration as the template**: the same business
    profile, return address, customer details, card and invoice settings and
    plan-switch settings (allowed updates, proration, trial behaviour), with
-   cancelling **off**. Quantity is always allowed when a plan's quantity is
+   cancelling **off**. The plans a customer may switch between are exactly the
+   two current prices (the ones under the lookup keys), whatever the default
+   lists; a manage configuration that lists anything else (an earlier price)
+   is not reused, and a new one is created (decision 0067). Quantity is always allowed when a plan's quantity is
    adjustable (a price per location); Stripe refuses the copy otherwise. The
    default itself is never edited or deleted;
    the cancel flow keeps using it, where cancelling is on. If Stripe refuses
@@ -122,9 +146,12 @@ Billing is off until these are set; QR codes stay live meanwhile.
    portal opens on the default, so card and invoices keep working.
 
    `STRIPE_PORTAL_CONFIGURATION_MANAGE=bpc_…` is an optional override: set it
-   only to force a particular configuration.
+   only to force a particular configuration. It is used as it is, so it must
+   list only the current prices.
 
    **What a restricted key needs:**
+   - Prices: **Read** (finding the two prices by lookup key, decision 0067).
+     Without it no checkout can start.
    - Billing portal sessions: **Write** (opening the portal).
    - Customer portal configuration: **Read and Write** (finding and creating
      the manage configuration).
