@@ -44,6 +44,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
+  guarantee_refund_events: 'org_id',
   documents: 'org_id',
   pending_uploads: 'org_id',
   visit_documents: 'org_id',
@@ -469,6 +470,11 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
       })
+      .execute(),
+  guarantee_refund_events: (tx, orgId) =>
+    tx
+      .insertInto('guarantee_refund_events')
+      .values({ org_id: orgId, kind: 'requested', amount_cents: 4900 })
       .execute(),
   review_asks: (tx, orgId) =>
     tx

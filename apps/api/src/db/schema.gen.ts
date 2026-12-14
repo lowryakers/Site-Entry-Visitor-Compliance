@@ -205,6 +205,17 @@ export interface GrowthTouches {
   status: Generated<string>;
 }
 
+export interface GuaranteeRefundEvents {
+  amount_cents: number | null;
+  created_at: Generated<Timestamp>;
+  error_code: string | null;
+  id: Generated<string>;
+  invoice_id: string | null;
+  kind: string;
+  org_id: string;
+  stripe_refund_id: string | null;
+}
+
 export interface Hosts {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -539,6 +550,7 @@ export interface DB {
   "growth.leads": GrowthLeads;
   "growth.suppressions": GrowthSuppressions;
   "growth.touches": GrowthTouches;
+  guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
   legal_acceptances: LegalAcceptances;
   locations: Locations;

@@ -62,3 +62,37 @@ export type CancelRequest = z.input<typeof CancelRequest>;
 
 export const RedirectTo = z.object({ url: z.url() });
 export type RedirectTo = z.infer<typeof RedirectTo>;
+
+/**
+ * The 60-day full refund (decision 0069), for the site's owner. Worked out on
+ * the server from Stripe: the browser never sends an amount or a date.
+ * - none: nothing to offer (no paid charge, the 60 days have passed, or the
+ *   refund has been given).
+ * - eligible: everything paid can be refunded until `refundBy` (60 days after
+ *   the first paid charge, in UTC). `timeZone` is the site's, for showing it.
+ *   `recordsUntil`: how long records stay downloadable if refunded now.
+ */
+export const GuaranteeState = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('none') }),
+  z.object({
+    state: z.literal('eligible'),
+    refundBy: instant,
+    amountCents: z.int().positive(),
+    recordsUntil: instant,
+    timeZone: z.string(),
+  }),
+]);
+export type GuaranteeState = z.infer<typeof GuaranteeState>;
+
+/** Asking for it: the language the owner's email is written in. Nothing else. */
+export const GuaranteeRefundRequest = z.strictObject({ language: Language.default('en') });
+export type GuaranteeRefundRequest = z.input<typeof GuaranteeRefundRequest>;
+
+/** Done: what was refunded in total, when, and how long records stay downloadable. */
+export const GuaranteeRefunded = z.object({
+  amountCents: z.int().nonnegative(),
+  refundedAt: instant,
+  recordsUntil: instant,
+  timeZone: z.string(),
+});
+export type GuaranteeRefunded = z.infer<typeof GuaranteeRefunded>;

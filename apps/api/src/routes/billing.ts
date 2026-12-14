@@ -1,6 +1,14 @@
 // Billing: the site's subscription state, starting the trial through Stripe
 // Checkout, managing it through Stripe's portal, and Stripe's webhook.
-import { BillingState, CancelRequest, CheckoutRequest, RedirectTo } from '@app/shared';
+import {
+  BillingState,
+  CancelRequest,
+  CheckoutRequest,
+  GuaranteeRefunded,
+  GuaranteeRefundRequest,
+  GuaranteeState,
+  RedirectTo,
+} from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
@@ -11,6 +19,7 @@ import {
   resumePlan,
   startCheckout,
 } from '../billing/billing.ts';
+import { guaranteeState, requestGuaranteeRefund } from '../billing/guarantee.ts';
 import { WebhookSignatureError, type BillingProvider } from '../billing/provider.ts';
 import { NO_COUPONS, type RetentionCoupons } from '../billing/retention.ts';
 import type { Database } from '../db/database.ts';
@@ -39,6 +48,8 @@ export const billingRoutes =
     options: {
       coupons: RetentionCoupons;
       emailQueued: () => void;
+      /** The clock the 60-day refund window is judged by (tests move it). */
+      now?: () => Date;
     } = {
       coupons: NO_COUPONS,
       emailQueued: () => undefined,
@@ -129,6 +140,42 @@ export const billingRoutes =
         );
         if (feedbackQueued) options.emailQueued();
         return { url };
+      },
+    );
+
+    // The 60-day full refund (decision 0069): whether it can be asked for, and
+    // for how much, worked out from Stripe. Each read asks Stripe.
+    const now = options.now ?? (() => new Date());
+    app.get(
+      '/api/billing/guarantee',
+      {
+        config: { ...owners, rateLimit: { max: 30, timeWindow: '1 minute' } },
+        schema: { response: { 200: GuaranteeState } },
+      },
+      async (request) => {
+        if (!provider) return { state: 'none' as const };
+        return guaranteeState(db, provider, userOf(request).orgId, now());
+      },
+    );
+
+    // Refunds everything paid and ends the plan now. A repeat gets the first answer.
+    app.post(
+      '/api/billing/guarantee/refund',
+      {
+        config: { ...owners, rateLimit: { max: 10, timeWindow: '1 minute' } },
+        schema: { body: GuaranteeRefundRequest, response: { 200: GuaranteeRefunded } },
+      },
+      async (request) => {
+        if (!provider) throw notEnabled();
+        const { orgId, userId } = userOf(request);
+        const result = await requestGuaranteeRefund(
+          db,
+          provider,
+          { orgId, userId, language: request.body.language },
+          now(),
+        );
+        options.emailQueued();
+        return result;
       },
     );
 

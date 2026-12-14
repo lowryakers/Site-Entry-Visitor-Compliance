@@ -657,7 +657,7 @@ const finePrint = `<div class="fine-print">
   <ul>
     <li><strong>Cancel any time</strong> from the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</li>
     <li><strong>Paid subscriptions</strong> stay active until the end of the period already paid for, then stop renewing.</li>
-    <li><strong>Refunds:</strong> cancel within 14 days after your first paid charge and we refund it in full on request. After that, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
+    <li><strong>Refunds:</strong> ask within 60 days after your first paid charge and we refund everything you have paid, in full, for any reason, and your plan ends. Ask from the Billing page, where the refund is issued at once, or by email. After 60 days, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
     <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>

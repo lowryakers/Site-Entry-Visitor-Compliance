@@ -438,6 +438,21 @@ export const staffEs: StaffMessages = {
   'cancel.noteLeft': 'Quedan {n} caracteres',
   'cancel.continue': 'Continuar',
   'cancel.keep': 'Conservar mi plan',
+  // El reembolso completo de 60 días (decisión 0069). es: needs a native read
+  'billing.refundLine':
+    'Reembolso completo si lo pide a más tardar el {date} (60 días después de su primer cobro)', // es: needs a native read
+  'billing.refundButton': 'Obtener un reembolso completo', // es: needs a native read
+  'refund.question': '¿Reembolsar {amount} y terminar su plan ahora?', // es: needs a native read
+  'refund.records': 'Podrá descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.confirm': 'Reembolsar y terminar mi plan', // es: needs a native read
+  'refund.done': 'Reembolsamos {amount}.', // es: needs a native read
+  'refund.doneCard': 'Suele aparecer en su tarjeta en 5 a 10 días hábiles.', // es: needs a native read
+  'refund.doneRecords': 'Su plan terminó. Puede descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.back': 'Volver a Facturación', // es: needs a native read
+  'refund.failed':
+    'El reembolso no terminó. No se cobra nada dos veces: inténtelo de nuevo en un momento o escriba a {email}.', // es: needs a native read
+  'refund.closed':
+    'Ya pasaron los 60 días para el reembolso completo. Escriba a {email} si tiene preguntas.', // es: needs a native read
   'cancel.next': 'Después confirmará en Stripe.',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',

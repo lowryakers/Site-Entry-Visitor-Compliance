@@ -10,6 +10,9 @@ import type {
   AgreementRevisionCreate,
   AgreementSettings,
   BillingState,
+  GuaranteeRefunded,
+  GuaranteeRefundRequest,
+  GuaranteeState,
   Branding,
   CheckoutRequest,
   EntryConfig,
@@ -232,6 +235,10 @@ export const api = {
   billingCancel: (request: CancelRequest) =>
     call<RedirectTo>('POST', '/api/billing/portal/cancel', request),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
+  // The 60-day full refund (decision 0069): the server works out the amount and the window.
+  billingGuarantee: () => call<GuaranteeState>('GET', '/api/billing/guarantee'),
+  billingRefund: (request: GuaranteeRefundRequest) =>
+    call<GuaranteeRefunded>('POST', '/api/billing/guarantee/refund', request),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>

@@ -101,7 +101,7 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
-  /** The clock the review banner's rules read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules and the 60-day refund window read (tests move it). Absent: the real one. */
   now?: () => Date;
 }
 
@@ -218,6 +218,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
       coupons: deps.retentionCoupons ?? NO_COUPONS,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
+      ...(deps.now ? { now: deps.now } : {}),
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));

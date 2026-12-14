@@ -431,6 +431,20 @@ export const staffEn = {
   'cancel.continue': 'Continue',
   'cancel.keep': 'Keep my plan',
   'cancel.next': 'Next you’ll confirm in Stripe.',
+  // The 60-day full refund (decision 0069).
+  'billing.refundLine': 'Full refund if you ask by {date} (60 days after your first charge)',
+  'billing.refundButton': 'Get a full refund',
+  'refund.question': 'Refund {amount} and end your plan now?',
+  'refund.records': 'Your records stay downloadable until {date}.',
+  'refund.confirm': 'Refund and end my plan',
+  'refund.done': 'Refunded {amount}.',
+  'refund.doneCard': 'It usually shows on your card in 5 to 10 business days.',
+  'refund.doneRecords': 'Your plan has ended. You can download your records until {date}.',
+  'refund.back': 'Back to Billing',
+  'refund.failed':
+    'The refund didn’t finish. Nothing is charged twice: try again in a moment, or write to {email}.',
+  'refund.closed':
+    'The 60 days for a full refund have passed. Write to {email} with any questions.',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
   'start.title': 'Your site is ready',
   'start.intro': 'A few steps and visitors can sign in.',

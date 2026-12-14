@@ -1,7 +1,7 @@
 // The site's subscription: start the free trial (card in Stripe's own checkout),
 // see where it stands, manage card, invoices and plan in Stripe's portal, keep a
 // plan set to end, and cancel through the reason step (decisions 0038, 0041).
-import type { BillingState } from '@app/shared';
+import type { BillingState, GuaranteeState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { planPrice, PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState } from 'react';
@@ -9,7 +9,7 @@ import { Link } from 'wouter';
 import { api } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
-import { formatDateTime } from './format.ts';
+import { formatDateTime, siteDay } from './format.ts';
 import { Badge, PageTitle } from './parts.tsx';
 import { forgetCheckoutFrom } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
@@ -72,6 +72,26 @@ export function BillingPage({
   const keeping = useRechecks(kept, !billing.cancelAtPeriodEnd, onRefresh);
   // From the portal, whatever changed there: read again a few times, saying what billing shows.
   useRechecks(backFromPortal, false, onRefresh);
+  // The 60-day full refund (decision 0069): the server says whether it can be
+  // asked for, and until when. Never during a trial: nothing has been paid.
+  const [refundOffer, setRefundOffer] = useState<GuaranteeState | null>(null);
+  const mayAskRefund = canManage && billing.status !== null && billing.status !== 'trialing';
+  useEffect(() => {
+    if (!mayAskRefund) {
+      setRefundOffer(null);
+      return;
+    }
+    let current = true;
+    api.billingGuarantee().then(
+      (offer) => {
+        if (current) setRefundOffer(offer);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [mayAskRefund, billing.status]);
   const date = (iso: string) => formatDateTime(language, iso).replace(/,? \d{1,2}:\d{2}.*$/, '');
 
   // A payment step that fails says so in its own words, with where to get help.
@@ -187,6 +207,22 @@ export function BillingPage({
                     {t('billing.renews', { date: date(billing.currentPeriodEnd) })}
                   </p>
                 )}
+        </section>
+      )}
+
+      {refundOffer?.state === 'eligible' && (
+        <section className="flex flex-col gap-2">
+          <p>
+            {t('billing.refundLine', {
+              date: siteDay(language, refundOffer.refundBy, refundOffer.timeZone),
+            })}
+          </p>
+          <Link
+            href="/billing/refund"
+            className="flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) border border-field bg-paper px-5 text-base font-semibold text-ink hover:bg-surface active:bg-line"
+          >
+            {t('billing.refundButton')}
+          </Link>
         </section>
       )}
 

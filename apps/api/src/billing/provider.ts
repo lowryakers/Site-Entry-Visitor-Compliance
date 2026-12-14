@@ -6,6 +6,15 @@ import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
 import { priceResolver, type CurrentPrices, type PricesClient } from './prices.ts';
 import type { CouponFacts } from './retention.ts';
+import {
+  cancelNowWith,
+  paidInvoicesFrom,
+  paidPaymentsFrom,
+  refundWith,
+  type GuaranteeRefundInput,
+  type PaidInvoice,
+  type PaidPayment,
+} from './guarantee-stripe.ts';
 
 export interface SubscriptionSnapshot {
   orgId: string;
@@ -222,6 +231,18 @@ export interface BillingProvider {
    * no coupon by that id. Throws on any other failure.
    */
   couponFacts(id: string): Promise<CouponFacts | null>;
+  /**
+   * The 60-day refund (decision 0069), read only: every paid invoice with money
+   * on it across these subscriptions, oldest first. The trial's zero invoice
+   * is left out.
+   */
+  paidInvoices(subscriptionIds: readonly string[]): Promise<PaidInvoice[]>;
+  /** Each invoice's paid payments and what has been refunded of each (read only). */
+  paidPayments(orgId: string, invoiceIds: readonly string[]): Promise<PaidPayment[]>;
+  /** One refund, under the given idempotency key. */
+  refundPayment(input: GuaranteeRefundInput): Promise<{ refundId: string; amountCents: number }>;
+  /** Ends the subscription now, without proration; one already ended is left alone. */
+  cancelSubscriptionNow(subscriptionId: string): Promise<void>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -328,6 +349,22 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
         if ((err as { code?: string }).code === 'resource_missing') return null;
         throw err;
       }
+    },
+
+    paidInvoices(subscriptionIds) {
+      return paidInvoicesFrom(stripe, subscriptionIds);
+    },
+
+    paidPayments(orgId, invoiceIds) {
+      return paidPaymentsFrom(stripe, orgId, invoiceIds);
+    },
+
+    refundPayment(input) {
+      return refundWith(stripe, input);
+    },
+
+    cancelSubscriptionNow(subscriptionId) {
+      return cancelNowWith(stripe, subscriptionId);
     },
 
     parseWebhook(rawBody, signature) {
