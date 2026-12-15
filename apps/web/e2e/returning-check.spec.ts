@@ -53,7 +53,8 @@ for (const language of ['en', 'es'] as const) {
     const person = { first: 'Ana', email: `ana-${language}-${String(Date.now())}@example.com` };
     await driverVisit(visitor, site.qrPath, language, person, true);
 
-    // Every check answers 429: the first ask and three more after waiting.
+    // Every check answers 429: the one "Welcome back" makes as it opens
+    // (decision 0081), then, at Continue, the first ask and three more after waiting.
     let asked = 0;
     await visitor.route('**/api/entry/*/returning', async (route) => {
       asked += 1;
@@ -64,7 +65,7 @@ for (const language of ['en', 'es'] as const) {
     await shot(visitor, `${info.project.name}-returning-checking-${language}`);
     await expect(visitor.getByRole('heading', { name: l['returning.failedTitle'] })).toBeVisible();
     await expect(visitor.getByText(l['returning.failed'])).toBeVisible();
-    expect(asked).toBe(4);
+    expect(asked).toBe(1 + 4);
     await expect(visitor.getByRole('heading', { name: rules.title[language] })).toHaveCount(0);
     await screenIsSound(visitor);
     await shot(visitor, `${info.project.name}-returning-failed-${language}`);
