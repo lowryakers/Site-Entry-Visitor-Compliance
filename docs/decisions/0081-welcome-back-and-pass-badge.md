@@ -4,6 +4,9 @@
 build plan. No migration: everything here is on the visitor's own phone and in
 the web app.
 
+Wording clarified (owner, December 15, 2026): all of a type's questions are on
+one screen; each is answered on its own.
+
 **Problem:** a returning visitor on their own phone did nearly the first visit
 again: choose the type, scroll past their own details, answer the questions,
 Continue. And if they left without signing out, they first met "You're signed
@@ -93,8 +96,9 @@ Already skips the type choice (since the first visitor path). Nothing changed.
 
 - **One tap for "none of these apply".** It would reach 2 actions for every
   type, but it changes how screening is asked. The owner decided (December
-  14, 2026): screening stays one question at a time, asked fresh each visit,
-  answers never stored.
+  14, 2026): screening stays as it is, each question answered on its own,
+  with no pre-filled answers and no single tap for all of them, asked fresh
+  each visit, answers never stored.
 - **Remembering the answers** from last time, even as a suggestion: decision 0021.
 - **Today's color on every open pass.** An old pass left open would then look
   current.
