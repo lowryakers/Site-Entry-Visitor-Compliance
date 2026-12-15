@@ -81,7 +81,7 @@ for (const language of ['en', 'es'] as const) {
     const banner = page.getByRole('status').filter({ hasText: m['demo.banner'] });
     await expect(banner).toHaveCount(1);
     await expect(page).toHaveTitle(/.+/);
-    expect(await page.locator('meta[name="robots"][content="noindex"]').count()).toBe(1);
+    await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
     await expectAccessible(page);
 
     // A made-up visitor is filled in.
