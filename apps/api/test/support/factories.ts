@@ -62,6 +62,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   previous_records: 'org_id',
   setup_forms: 'org_id',
   paper_form_drafts: 'org_id',
+  paper_sheets: 'org_id',
   review_asks: 'org_id',
   staff_email_settings: 'org_id',
   staff_email_runs: 'org_id',
@@ -73,6 +74,10 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   check_in_counts: 'org_id',
   invites: 'org_id',
   invite_signatures: 'org_id',
+  safety_videos: 'org_id',
+  invite_video_watches: 'org_id',
+  visit_video_watches: 'org_id',
+  video_watch_tickets: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -235,6 +240,24 @@ async function makeInvite(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+async function makeSafetyVideo(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('safety_videos')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      version: 1,
+      content_type: 'video/mp4',
+      size_bytes: 4,
+      sha256: hex64(),
+      data: Buffer.from('test'),
+      uploaded_by: await makeUser(tx, orgId),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('webhook_endpoints')
@@ -322,6 +345,42 @@ export const FACTORIES: Record<TenantTable, Factory> = {
   },
   bookings: makeBooking,
   invites: makeInvite,
+  safety_videos: makeSafetyVideo,
+  invite_video_watches: async (tx, orgId) =>
+    tx
+      .insertInto('invite_video_watches')
+      .values({
+        org_id: orgId,
+        invite_id: await makeInvite(tx, orgId),
+        video_id: await makeSafetyVideo(tx, orgId),
+        video_version: 1,
+      })
+      .execute(),
+  video_watch_tickets: async (tx, orgId) => {
+    const entry = await makeEntryPoint(tx, orgId);
+    return tx
+      .insertInto('video_watch_tickets')
+      .values({
+        org_id: orgId,
+        location_id: entry.location_id,
+        entry_point_id: entry.id,
+        video_id: await makeSafetyVideo(tx, orgId),
+        token_hash: hex64(),
+      })
+      .execute();
+  },
+  visit_video_watches: async (tx, orgId) =>
+    tx
+      .insertInto('visit_video_watches')
+      .values({
+        org_id: orgId,
+        visit_id: await makeVisit(tx, orgId),
+        video_id: await makeSafetyVideo(tx, orgId),
+        video_version: 1,
+        watched_at: sql<Date>`now()`,
+        place: 'gate',
+      })
+      .execute(),
   invite_signatures: async (tx, orgId) =>
     tx
       .insertInto('invite_signatures')
@@ -412,6 +471,25 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         size_bytes: Buffer.byteLength(text),
         sha256: createHash('sha256').update(text).digest('hex'),
         source_text: text,
+      })
+      .execute();
+  },
+  paper_sheets: async (tx, orgId) => {
+    const data = Buffer.from('%PDF-1.4 a paper sign-in sheet');
+    return tx
+      .insertInto('paper_sheets')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        original_filename: 'sheet.pdf',
+        content_type: 'application/pdf',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        covered_from: '2026-12-01',
+        covered_to: '2026-12-01',
+        names: ['Ana Ruiz'],
+        uploaded_by: await makeUser(tx, orgId),
       })
       .execute();
   },

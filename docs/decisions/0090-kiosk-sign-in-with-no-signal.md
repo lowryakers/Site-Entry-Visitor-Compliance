@@ -119,6 +119,13 @@ recorded on D are received today, and D's digest is unchanged while today's
 grows by exactly their rows; with the tablet's time on the signatures, the
 check fails.
 
+**A site's safety video (decision 0089) is skipped by a tablet that knows it
+has no signal:** it cannot play the video or check a phone's ticket, and the
+person is already at the gate. The kept sign-in carries no video fields (the
+API refuses them), so the visit shows the video as not watched, as it would
+for anyone who did not watch it. Checked in the browser on every device;
+without the skip, the tablet stops at the video screen and the test fails.
+
 **The host is not emailed** for a kept sign-in: "has arrived" or "is waiting at
 the gate" would be untrue hours later. The done screen says so plainly: "There
 is no signal right now. Your sign-in is kept on this tablet and will be sent
@@ -180,7 +187,7 @@ send function. `entry-sw.js` is scoped to `/e/` and keeps no API answer.
 `claimClientId` on the server serves any entry point. A phone that registers
 the worker from its own on-demand file adds nothing to the first download.
 
-**Changed in the schema (migration 0045):** `visits.client_id`,
+**Changed in the schema (migration 0051):** `visits.client_id`,
 `offline_recorded_at`, `offline_sent_at` (written once with the row; the times
 only for a kept sign-in), unique `(org_id, client_id)`, and a unique index on
 the refusal audit entries' `clientId`. No new table. `SignInRequest` takes an

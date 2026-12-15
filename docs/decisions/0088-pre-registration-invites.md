@@ -3,6 +3,9 @@
 **Status: Accepted (owner, December 14, 2026)**, as PR-Q of the December 14
 build plan. Migration `0043_invites.sql`.
 
+Wording clarified (owner, December 15, 2026): all of a type's questions are on
+one screen; each is answered on its own.
+
 **Problem:** a contractor or visitor the site expects still does the whole
 first visit at the gate: details, a certificate photo, every agreement read
 and signed on a phone at the door. The host knew they were coming days ahead.
@@ -65,8 +68,9 @@ and signed on a phone at the door. The host knew they were coming days ahead.
   open, and which agreements it covers. Ended, the phone forgets it. Another
   customer's invite is invisible here, and the phone keeps it for that poster.
   Nothing is looked up by name or email at the gate.
-- **The questions are asked fresh, one at a time, every visit** (decisions
-  0021, 0081). A screening answer that stops entry stops it. The invite stays
+- **The questions are asked fresh every visit, each question answered on its
+  own, with no pre-filled answers and no single tap for all of them**
+  (decisions 0021, 0081). A screening answer that stops entry stops it. The invite stays
   open, and the visit stores only "passed".
 - **The visit takes the invite's signatures as its own.** At Sign in, for each
   current agreement the visitor did not sign now, the invite's signature
@@ -91,8 +95,9 @@ and signed on a phone at the door. The host knew they were coming days ahead.
 `INVITED_BUDGET`: an invited visitor at the gate takes **at most 3 actions on
 at most 2 screens, and at most 1 action beyond the screening questions**.
 The owner accepted this rule (December 14, 2026) as what "at the gate within 3
-actions" means while screening is asked one question at a time. The eval uses
-the starter guest (one screening question): 2 actions. A type with more
+actions" means while screening has each question answered on its own, with
+no pre-filled answers and no single tap for all of them. The eval uses the
+starter guest (one screening question): 2 actions. A type with more
 questions takes one more action per question (as `RETURNING_BUDGET`, decision
 0081). No other budget changes.
 

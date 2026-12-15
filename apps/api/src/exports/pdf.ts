@@ -5,7 +5,7 @@
 //
 // Each visit is laid out as blocks that are measured before they are drawn, so
 // a visit that fits on a page is never split across two.
-import { SignatureDrawing, type Language, type PreviousRecord } from '@app/shared';
+import { SignatureDrawing, type Language, type PaperSheet, type PreviousRecord } from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
@@ -152,9 +152,10 @@ class Packet {
 export async function visitsPdf(
   records: ExportRecords,
   language: Language,
-  /** Files from the site's previous system (decision 0060): listed in their own
-   * section, never as visits and never in the counts. */
-  previousRecords: readonly PreviousRecord[] = [],
+  /** Kept apart from what Entrisa captured, each in its own section, never as
+   * visits and never in the counts: files from the site's previous system
+   * (decision 0060) and paper sheets added after a paper day (decision 0087). */
+  apart: { previous?: readonly PreviousRecord[]; paper?: readonly PaperSheet[] } = {},
   /** The public sample (decision 0070): says so on its cover. */
   options: { sample?: boolean; createdAt?: Date } = {},
 ): Promise<Buffer> {
@@ -183,6 +184,8 @@ export async function visitsPdf(
 
   // ── Cover: one page, the period at a glance (decisions 0015, 0070) ───────
   const counts = coverCounts(records, language);
+  const previousRecords = apart.previous ?? [];
+  const paperSheets = apart.paper ?? [];
   p.text(records.organizationName, { font: 'bold', size: 20 });
   p.text(t('title'), { size: 14, color: MUTED });
   if (options.sample) {
@@ -211,6 +214,7 @@ export async function visitsPdf(
   p.text(t('cover.refused', { n: records.refusals }));
   p.text(t('cover.refusedNote'), { size: 9, color: MUTED });
   p.text(t('cover.rollCalls', { n: records.rollCalls.length }));
+  if (paperSheets.length) p.text(t('cover.paper', { n: paperSheets.length }));
   // The newest seal (decision 0082): it covers every day up to its own.
   doc.moveDown();
   p.text(t('seal.title'), { font: 'bold', size: 12 });
@@ -239,6 +243,39 @@ export async function visitsPdf(
     doc.addPage();
     p.text(t('rollCalls.title'), { font: 'bold', size: 16 });
     for (const call of records.rollCalls) rollCallSection(p, call, records.timezone, language, t);
+  }
+
+  // ── Paper backup, not signed evidence (decision 0087) ───────────────────
+  if (paperSheets.length) {
+    doc.addPage();
+    p.text(t('paper.title'), { font: 'bold', size: 16 });
+    p.text(t('paper.note'));
+    doc.moveDown(0.5);
+    for (const sheet of paperSheets) {
+      p.keepTogether([
+        p.rule(),
+        p.textBlock(
+          sheet.coveredFrom === sheet.coveredTo
+            ? t('paper.coversDay', { from: sheet.coveredFrom })
+            : t('paper.covers', { from: sheet.coveredFrom, to: sheet.coveredTo }),
+          { font: 'bold', size: 12 },
+        ),
+        p.textBlock(
+          t('paper.added', {
+            date: siteTime(language, records.timezone, new Date(sheet.uploadedAt)),
+            name: sheet.uploadedBy,
+          }),
+          { size: 9, color: MUTED },
+        ),
+        p.textBlock(
+          sheet.names.length
+            ? t('paper.names', { n: sheet.names.length, names: sheet.names.join(', ') })
+            : t('paper.noNames'),
+          { size: 10 },
+        ),
+        p.textBlock(`${t('paper.fingerprint')}: ${sheet.sha256}`, { size: 7, color: MUTED }, 6),
+      ]);
+    }
   }
 
   // ── Records from the site's previous system (decision 0060) ──────────────
@@ -415,6 +452,17 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
           4,
         ),
       ),
+    );
+  }
+  if (visit.safetyVideo) {
+    // The site's safety video (decision 0089): which version, when, and where.
+    const w = visit.safetyVideo;
+    blocks.push(
+      p.textBlock(t('videoWatched', { n: w.version, at: at(new Date(w.watchedAt)) }), {}, 1),
+      p.textBlock(t(w.earlierVisit ? 'video.earlier' : `video.${w.place}`), {
+        size: 9,
+        color: MUTED,
+      }),
     );
   }
   if (visit.answers.length) {

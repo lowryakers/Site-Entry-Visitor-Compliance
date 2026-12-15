@@ -202,11 +202,14 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
     const tick = () => void sync(call);
     const timer = setInterval(tick, SYNC_MS);
     window.addEventListener('online', tick);
+    // The signal can come back before this listener is here (a reloaded app is
+    // still opening): whatever is waiting on this phone goes now, not a tick later.
+    if (localRollCall(userId)?.id === call.id || Object.keys(readPending(call.id)).length) tick();
     return () => {
       clearInterval(timer);
       window.removeEventListener('online', tick);
     };
-  }, [call, sync]);
+  }, [call, sync, userId]);
 
   const start = async () => {
     setBusy(true);

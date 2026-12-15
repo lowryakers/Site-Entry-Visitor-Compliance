@@ -29,7 +29,7 @@ import {
   revokeAuditorLink,
   type OpenLink,
 } from '../domain/auditor.ts';
-import { previousRecordsForPacket } from '../domain/previous-records.ts';
+import { apartForPacket } from '../domain/paper-sheets.ts';
 import { translator } from '../exports/labels.ts';
 import { visitsPdf } from '../exports/pdf.ts';
 import { loadExport, TooManyVisits } from '../exports/records.ts';
@@ -155,7 +155,7 @@ export const auditorRoutes =
       async (request, reply) => {
         const { language } = request.query;
         const t = translator(language);
-        const { records, previous } = await asAuditor(
+        const { records, apart } = await asAuditor(
           request.params.token,
           async (tx, link, orgId) => {
             await recordOpening(tx, orgId, link.id, 'packet');
@@ -164,7 +164,7 @@ export const auditorRoutes =
                 records: await loadExport(tx, link, {
                   name: t('generatedByAuditor', { name: link.createdBy }),
                 }),
-                previous: await previousRecordsForPacket(tx, link),
+                apart: await apartForPacket(tx, link),
               };
             } catch (e) {
               if (e instanceof TooManyVisits)
@@ -175,7 +175,7 @@ export const auditorRoutes =
             }
           },
         );
-        const pdf = await visitsPdf(records, language, previous);
+        const pdf = await visitsPdf(records, language, apart);
         return reply
           .type('application/pdf')
           .header(

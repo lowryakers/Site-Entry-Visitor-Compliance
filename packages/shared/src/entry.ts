@@ -12,6 +12,7 @@ import {
 } from './content.ts';
 import { looksLikePhone } from './rules.ts';
 import { SignInBooking } from './scheduling.ts';
+import { SiteSafetyVideo } from './safety-video.ts';
 import { UploadMode } from './uploads.ts';
 import { ErrorCode } from './errors.ts';
 
@@ -112,6 +113,8 @@ export const EntryConfig = z.object({
      * when the network is not. sentence null: the default.
      */
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
+    /** The site's safety video (decision 0089); null when it has none. */
+    safetyVideo: SiteSafetyVideo.nullable(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -233,6 +236,21 @@ export const SignInRequest = z.strictObject({
    * ever be one visit.
    */
   clientId: z.uuid().optional(),
+  /**
+   * The site's safety video, played to the end at the gate just now without
+   * skipping ahead (decision 0089): its id. Left out when it was watched
+   * before (the invite or an earlier visit, which the site checks itself).
+   */
+  safetyVideoWatched: z.uuid().optional(),
+  /**
+   * Watched on the visitor's own phone from the gate's code (decision 0089):
+   * the ticket's token. The site checks it was watched to the end, for the
+   * current version, at this site, and takes it once.
+   */
+  safetyVideoTicket: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -310,6 +328,8 @@ export const PreviewSignInRequest = SignInRequest.omit({
   returningToken: true,
   booking: true,
   inviteToken: true,
+  safetyVideoWatched: true,
+  safetyVideoTicket: true,
 });
 export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
 export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;
@@ -333,6 +353,10 @@ export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
  */
 export const OfflineSignInRequest = SignInRequest.omit({
   clientId: true,
+  // A kept sign-in records no safety video (decision 0089): the tablet with no
+  // signal could not have checked it, and the visit shows it as not watched.
+  safetyVideoWatched: true,
+  safetyVideoTicket: true,
   documents: true,
   uploadsRefused: true,
   returningToken: true,

@@ -1,0 +1,424 @@
+// The site's safety video (decision 0089), in its own file: fetched only when
+// the step opens (or a sign-in at a site with a video starts), never in the
+// first download. One player for the gate, the invite page and the staff
+// preview: native controls, plays inline, captions in English and Spanish
+// when the site added them. A watch counts only when it plays to the end
+// without skipping ahead (watch-tracker.ts). The link works for a short while;
+// when it stops, the player asks for a new one and goes on from where it was.
+import type {
+  SafetyVideoPlayback,
+  SiteSafetyVideo,
+  VideoTicket,
+  VideoTicketPage,
+  VideoTicketStatus,
+} from '@app/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { call } from '../api.ts';
+import { useVideoI18n } from '../i18n/video.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
+import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
+import { WatchTracker } from './watch-tracker.ts';
+
+export type VideoSource =
+  | { kind: 'entry'; token: string }
+  | { kind: 'invite'; token: string }
+  /** The visitor's own phone, from the gate's code (a watch ticket). */
+  | { kind: 'ticket'; token: string }
+  | { kind: 'staff' };
+
+const playbackPath = (s: VideoSource) =>
+  s.kind === 'entry'
+    ? `/api/entry/${encodeURIComponent(s.token)}/safety-video`
+    : s.kind === 'invite'
+      ? `/api/invites/${encodeURIComponent(s.token)}/safety-video`
+      : s.kind === 'ticket'
+        ? `/api/video-tickets/${encodeURIComponent(s.token)}/safety-video`
+        : '/api/staff/safety-video/playback';
+
+/** A new link this many times in a row, then Try again. */
+const MAX_RELOADS = 3;
+
+// ── What this phone remembers ────────────────────────────────────────────────
+// The id of the site's video this phone watched at its last sign-in there,
+// under the returning token's prefix so "Not you?" forgets it with the token
+// (pass-store.ts). The site checks it again at sign-in; this only skips the step.
+const rememberedKey = (entryToken: string) => `returning:video:${entryToken}`;
+
+export function rememberWatch(entryToken: string, videoId: string): void {
+  try {
+    localStorage.setItem(rememberedKey(entryToken), videoId);
+  } catch {
+    // Storage blocked: the step is shown next time; nothing else changes.
+  }
+}
+
+/** Whether this phone already watched this version, here or through its invite. */
+export function watchedBefore(
+  entryToken: string,
+  videoId: string,
+  returningToken: string | null,
+): boolean {
+  try {
+    if (returningToken && localStorage.getItem(rememberedKey(entryToken)) === videoId) return true;
+    const invite = JSON.parse(localStorage.getItem('invite') ?? 'null') as {
+      videoWatched?: unknown;
+    } | null;
+    return invite?.videoWatched === videoId;
+  } catch {
+    return false;
+  }
+}
+
+interface Chrome {
+  eyebrow?: string | undefined;
+  logo?: { src: string; alt: string } | undefined;
+  progress?: string | undefined;
+  onBack?: (() => void) | undefined;
+}
+
+export function SafetyVideoStep({
+  source,
+  video,
+  eyebrow,
+  logo,
+  progress,
+  onBack,
+  onWatched,
+  onLater,
+  busy = false,
+  notice,
+}: Chrome & {
+  source: VideoSource;
+  video: SiteSafetyVideo;
+  /** Played to the end: the version's id. A rejection is shown as not saved. */
+  onWatched: (videoId: string) => void | Promise<void>;
+  /** The invite page, where the site also shows it at the gate. */
+  onLater?: (() => void) | undefined;
+  busy?: boolean;
+  /** A message from the page (a sign-in that failed after the video). */
+  notice?: string | null | undefined;
+}) {
+  const { t, language } = useVideoI18n();
+  const player = useRef<HTMLVideoElement>(null);
+  const tracker = useRef(new WatchTracker());
+  const resumeAt = useRef(0);
+  const reloads = useRef(0);
+  const [playback, setPlayback] = useState<SafetyVideoPlayback | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState(false);
+  const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const path = playbackPath(source);
+
+  const fetchLink = useCallback(() => {
+    call<SafetyVideoPlayback>('GET', path).then(setPlayback, () => {
+      setFailed(true);
+    });
+  }, [path]);
+  useEffect(fetchLink, [fetchLink]);
+  const load = () => {
+    setFailed(false);
+    fetchLink();
+  };
+
+  const finish = async () => {
+    setNote(null);
+    setSaving(true);
+    try {
+      await onWatched(playback?.videoId ?? video.id);
+    } catch {
+      setNote('saveFailed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const status = failed
+    ? null
+    : note
+      ? t(note === 'noSkip' ? 'video.noSkip' : 'video.saveFailed')
+      : done
+        ? t('video.done')
+        : t('video.locked');
+
+  return (
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      progress={progress}
+      title={t('video.title')}
+      footer={
+        <>
+          <Button
+            onClick={() => void finish()}
+            disabled={!done || saving || busy}
+            testId="video-continue"
+          >
+            {t('video.continue')}
+          </Button>
+          {onLater && (
+            <Button variant="secondary" onClick={onLater}>
+              {t('video.later')}
+            </Button>
+          )}
+          {onBack && (
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p>{t('video.intro')}</p>
+      {!video.atGate && source.kind === 'invite' && <p>{t('video.beforeArrival')}</p>}
+      {failed ? (
+        <Notice tone="warning">
+          <span className="flex flex-col gap-3">
+            <span>{t('video.failed')}</span>
+            <Button variant="secondary" onClick={load}>
+              {t('video.retry')}
+            </Button>
+          </span>
+        </Notice>
+      ) : playback ? (
+        <video
+          ref={player}
+          key={playback.url}
+          src={playback.url}
+          controls
+          playsInline
+          preload="metadata"
+          controlsList="nodownload noplaybackrate"
+          disablePictureInPicture
+          data-watched={done ? 'true' : 'false'}
+          className="aspect-video max-h-[60vh] w-full rounded-(--radius-control) bg-black"
+          onLoadedMetadata={(e) => {
+            if (resumeAt.current > 0) e.currentTarget.currentTime = resumeAt.current;
+          }}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            if (!v.seeking) tracker.current.played(v.currentTime);
+            reloads.current = 0;
+          }}
+          onSeeking={(e) => {
+            const v = e.currentTarget;
+            const back = tracker.current.seekTarget(v.currentTime);
+            if (back !== null) {
+              v.currentTime = back;
+              setNote('noSkip');
+            }
+          }}
+          onRateChange={(e) => {
+            if (e.currentTarget.playbackRate > 1) e.currentTarget.playbackRate = 1;
+          }}
+          onEnded={(e) => {
+            const v = e.currentTarget;
+            tracker.current.played(v.currentTime);
+            if (tracker.current.complete(v.duration)) {
+              setDone(true);
+              setNote(null);
+            }
+          }}
+          onError={() => {
+            // Most often the link ran out: a new one, from where it was.
+            resumeAt.current = tracker.current.furthest;
+            if (++reloads.current > MAX_RELOADS) setFailed(true);
+            else load();
+          }}
+        >
+          {playback.captions.map((c) => (
+            <track
+              key={c.language}
+              kind="captions"
+              src={c.url}
+              srcLang={c.language}
+              label={t(c.language === 'es' ? 'video.track.es' : 'video.track.en')}
+              default={c.language === language}
+            />
+          ))}
+        </video>
+      ) : (
+        <p>{t('video.loading')}</p>
+      )}
+      <p role="status" className="text-sm text-ink-muted" data-testid="video-status">
+        {status}
+      </p>
+      {notice && <Notice tone="warning">{notice}</Notice>}
+    </Screen>
+  );
+}
+
+/** How often the gate asks whether the phone has watched it. */
+const POLL_MS = 3_000;
+
+/**
+ * At a site that does not show it at the gate, for a visitor who has not
+ * watched it: a code and a short link that open it on their own phone. The
+ * gate asks every few seconds (and as soon as this tab is looked at again)
+ * whether it was watched; then Continue goes on to sign in.
+ */
+export function VideoFirst({
+  eyebrow,
+  logo,
+  onBack,
+  entryToken,
+  onWatched,
+  busy = false,
+  notice,
+}: Chrome & {
+  entryToken: string;
+  /** Watched on the phone: the ticket's token, for the sign-in. */
+  onWatched: (ticket: string) => void;
+  busy?: boolean;
+  notice?: string | null | undefined;
+}) {
+  const { t } = useVideoI18n();
+  const [ticket, setTicket] = useState<VideoTicket | null>(null);
+  const [state, setState] = useState<VideoTicketStatus['state'] | 'failed'>('waiting');
+  const base = `/api/entry/${encodeURIComponent(entryToken)}/safety-video/tickets`;
+
+  const fetchTicket = useCallback(() => {
+    call<VideoTicket>('POST', base, {}).then(setTicket, () => {
+      setState('failed');
+    });
+  }, [base]);
+  useEffect(fetchTicket, [fetchTicket]);
+  const again = () => {
+    setTicket(null);
+    setState('waiting');
+    fetchTicket();
+  };
+
+  useEffect(() => {
+    if (!ticket || state !== 'waiting') return;
+    const ask = () => {
+      call<VideoTicketStatus>('POST', `${base}/status`, { token: ticket.token }).then(
+        (s) => {
+          setState(s.state);
+        },
+        () => undefined,
+      );
+    };
+    const timer = setInterval(ask, POLL_MS);
+    const onShow = () => {
+      if (document.visibilityState === 'visible') ask();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [ticket, state, base]);
+
+  const url = ticket ? `${window.location.origin}/w/${ticket.token}` : null;
+  return (
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      title={t('video.first.title')}
+      footer={
+        <>
+          {state === 'watched' && ticket && (
+            <Button
+              onClick={() => {
+                onWatched(ticket.token);
+              }}
+              disabled={busy}
+              testId="video-continue"
+            >
+              {t('video.continue')}
+            </Button>
+          )}
+          {(state === 'ended' || state === 'failed') && (
+            <Button variant="secondary" onClick={again}>
+              {t('video.first.newCode')}
+            </Button>
+          )}
+          {onBack && (
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="text-lg">{t('video.first.body')}</p>
+      {url && state !== 'watched' && state !== 'ended' && (
+        <div className="flex flex-col items-center gap-3">
+          <QrCode text={url} label={t('video.first.qrLabel')} className="w-full max-w-60" />
+          <p className="self-stretch">{t('video.first.link')}</p>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener"
+            data-testid="video-link"
+            className="flex min-h-(--spacing-touch) items-center self-stretch font-semibold break-all text-accent underline underline-offset-4"
+          >
+            {url.replace(/^https?:\/\//, '')}
+          </a>
+        </div>
+      )}
+      <p role="status" className="text-sm text-ink-muted" data-testid="video-status">
+        {state === 'watched'
+          ? t('video.first.watched')
+          : state === 'ended'
+            ? t('video.first.ended')
+            : state === 'failed'
+              ? t('video.failed')
+              : ticket
+                ? t('video.first.waiting')
+                : t('video.loading')}
+      </p>
+      {notice && <Notice tone="warning">{notice}</Notice>}
+    </Screen>
+  );
+}
+
+/** The page the gate's code opens on the visitor's own phone (/w/<token>). */
+export function TicketWatchPage({ token }: { token: string }) {
+  const { t } = useVideoI18n();
+  const [page, setPage] = useState<VideoTicketPage | 'gone' | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    call<VideoTicketPage>('GET', `/api/video-tickets/${encodeURIComponent(token)}`).then(
+      setPage,
+      () => {
+        setPage('gone');
+      },
+    );
+  }, [token]);
+  if (!page) return <Screen title={t('common.loading')} />;
+  const eyebrow =
+    page === 'gone' ? undefined : [page.site.organizationName, page.site.locationName].join(' · ');
+  const brand = page === 'gone' ? null : siteBrandOf(page.site.brandColor);
+  let screen;
+  if (page === 'gone' || page.state === 'ended' || !page.safetyVideo)
+    screen = (
+      <Screen eyebrow={eyebrow} title={t('video.phone.endedTitle')}>
+        <p className="text-lg">{t('video.phone.ended')}</p>
+      </Screen>
+    );
+  else if (done || page.state === 'watched')
+    screen = (
+      <Screen eyebrow={eyebrow} title={t('video.phone.doneTitle')}>
+        <p className="text-lg">{t('video.phone.done')}</p>
+      </Screen>
+    );
+  else
+    screen = (
+      <SafetyVideoStep
+        eyebrow={eyebrow}
+        source={{ kind: 'ticket', token }}
+        video={page.safetyVideo}
+        onWatched={async (videoId) => {
+          await call<VideoTicketStatus>(
+            'POST',
+            `/api/video-tickets/${encodeURIComponent(token)}/watched`,
+            { videoId },
+          );
+          setDone(true);
+        }}
+      />
+    );
+  return <SiteBrandProvider brand={brand}>{screen}</SiteBrandProvider>;
+}

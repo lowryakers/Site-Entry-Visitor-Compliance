@@ -336,8 +336,8 @@ export function s3Storage(
       });
     },
 
-    async copy(fromKey, toKey) {
-      await call('copy', { retry: true, budgetMs: limits.requestTimeoutMs }, async (signal) => {
+    async copy(fromKey, toKey, budgetMs = limits.requestTimeoutMs) {
+      await call('copy', { retry: true, budgetMs }, async (signal) => {
         await send(
           signal,
           new CopyObjectCommand({
@@ -350,10 +350,10 @@ export function s3Storage(
       });
     },
 
-    async sha256(key) {
+    async sha256(key, budgetMs = limits.requestTimeoutMs) {
       // The read and the hash are one call: the whole stream inside its budget,
       // the breaker and the cap, and retried from the start if it fails.
-      return call('hash', { retry: true, budgetMs: limits.requestTimeoutMs }, async (signal) => {
+      return call('hash', { retry: true, budgetMs }, async (signal) => {
         const r = await send<{ Body?: AsyncIterable<Uint8Array> }>(
           signal,
           new GetObjectCommand({ Bucket, Key: key }),

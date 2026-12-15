@@ -327,15 +327,20 @@ export async function startS3Mock(
         res.end();
         return;
       }
-      const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+      // "bytes=a-b", or "bytes=a-" as a video player asks (decision 0089).
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
       if (range) {
         const start = Number(range[1]);
-        const end = Math.min(Number(range[2]), obj.body.length - 1);
+        const end = Math.min(
+          range[2] ? Number(range[2]) : obj.body.length - 1,
+          obj.body.length - 1,
+        );
         const part = obj.body.subarray(start, end + 1);
         record(206);
         res.writeHead(206, {
           ...headers,
           'content-range': `bytes ${String(start)}-${String(end)}/${String(obj.body.length)}`,
+          'accept-ranges': 'bytes',
           'content-length': String(part.length),
         });
         res.end(part);
