@@ -44,6 +44,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
+  guarantee_refund_events: 'org_id',
   documents: 'org_id',
   pending_uploads: 'org_id',
   visit_documents: 'org_id',
@@ -60,11 +61,18 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   booking_files: 'org_id',
   previous_records: 'org_id',
   setup_forms: 'org_id',
+  paper_form_drafts: 'org_id',
   review_asks: 'org_id',
+  staff_email_settings: 'org_id',
+  staff_email_runs: 'org_id',
+  auditor_links: 'org_id',
+  record_seals: 'org_id',
   pack_baselines: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
+  invites: 'org_id',
+  invite_signatures: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -207,6 +215,26 @@ async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
 }
 
 // Made already switched off, so a site can have any number (only one may be on).
+async function makeInvite(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('invites')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      visitor_type_id: await makeVisitorType(tx, orgId),
+      first_name: 'Ana',
+      last_name: 'Ruiz',
+      email: 'ana@example.com',
+      visit_on: '2030-01-01',
+      language: 'en',
+      token_hash: hex64(),
+      invited_by: await makeUser(tx, orgId),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('webhook_endpoints')
@@ -244,6 +272,31 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  auditor_links: async (tx, orgId) =>
+    tx
+      .insertInto('auditor_links')
+      .values({
+        org_id: orgId,
+        token_hash: createHash('sha256').update(randomBytes(24)).digest('hex'),
+        from_date: '2026-01-01',
+        to_date: '2026-01-31',
+        expires_at: sql<Date>`now() + interval '7 days'`,
+        created_by: await makeUser(tx, orgId),
+      })
+      .execute(),
+  // A first seal (no previous) on a far-off random day: a site has one seal a day.
+  record_seals: (tx, orgId) =>
+    tx
+      .insertInto('record_seals')
+      .values({
+        org_id: orgId,
+        day: sql<string>`date '2000-01-01' + floor(random() * 3000000)::int`,
+        timezone: 'UTC',
+        evidence_rows: 0,
+        digest: 'a'.repeat(64),
+        hash: 'b'.repeat(64),
+      })
+      .execute(),
   webhook_endpoints: makeWebhookEndpoint,
   webhook_deliveries: async (tx, orgId) =>
     tx
@@ -268,6 +321,19 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .execute();
   },
   bookings: makeBooking,
+  invites: makeInvite,
+  invite_signatures: async (tx, orgId) =>
+    tx
+      .insertInto('invite_signatures')
+      .values({
+        org_id: orgId,
+        invite_id: await makeInvite(tx, orgId),
+        agreement_revision_id: await makeRevision(tx, orgId),
+        language: 'en',
+        signed_name: 'Ana Ruiz',
+        method: 'typed',
+      })
+      .execute(),
   pending_uploads: async (tx, orgId) =>
     tx
       .insertInto('pending_uploads')
@@ -310,6 +376,16 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute();
   },
+  staff_email_settings: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_settings')
+      .values({ org_id: orgId, weekly_summary: false, daily_log_to: 'gate@example.com' })
+      .execute(),
+  staff_email_runs: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_runs')
+      .values({ org_id: orgId, kind: 'weekly', key: '2026-12-07' })
+      .execute(),
   setup_forms: async (tx, orgId) => {
     const data = Buffer.from('%PDF-1.4 sign-in form');
     return tx
@@ -322,6 +398,20 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         sha256: createHash('sha256').update(data).digest('hex'),
         data,
         uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
+  paper_form_drafts: async (tx, orgId) => {
+    const text = 'Visitor sign-in. Wear safety glasses.';
+    return tx
+      .insertInto('paper_form_drafts')
+      .values({
+        org_id: orgId,
+        created_by: await makeUser(tx, orgId),
+        content_type: 'text/plain',
+        size_bytes: Buffer.byteLength(text),
+        sha256: createHash('sha256').update(text).digest('hex'),
+        source_text: text,
       })
       .execute();
   },
@@ -517,6 +607,12 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         stripe_event_id: `evt_${randomUUID()}`,
         type: 'customer.subscription.created',
       })
+      .execute(),
+  guarantee_refund_events: (tx, orgId) =>
+    tx
+      .insertInto('guarantee_refund_events')
+      // 'failed' may repeat; 'requested' and 'completed' are once per organization.
+      .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
       .execute(),
   check_in_counts: async (tx, orgId) =>
     tx

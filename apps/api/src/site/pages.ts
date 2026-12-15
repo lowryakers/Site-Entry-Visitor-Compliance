@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { type PlanName, PLANS, PRICES } from '@app/shared/plans';
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import {
   LEGAL_TITLES,
   type PageGroup,
@@ -223,13 +223,24 @@ const slug = (s: string) =>
 
 // Headings get ids, so a section can be linked to: "{#refunds}" names one
 // explicitly; otherwise the id comes from the heading's words.
+// A table sits in its own scrolling box, named by the heading above it, so on
+// the narrowest phones the table scrolls sideways and the page does not; cells
+// break only between words (Lowry, Dec 14). The box can be focused, so it can
+// be scrolled from a keyboard (WCAG 2.1.1).
+let lastHeadingId = '';
 const markdown = new Marked({
   renderer: {
     heading({ text: raw, depth }) {
       const explicit = /\s*\{#([a-z0-9-]+)\}\s*$/.exec(raw);
       const text = explicit ? raw.slice(0, explicit.index) : raw;
       const id = explicit?.[1] ?? slug(text);
+      lastHeadingId = id;
       return `<h${String(depth)} id="${id}">${escapeHtml(text)}</h${String(depth)}>\n`;
+    },
+    table(token) {
+      const table = new Renderer().table.call(this, token);
+      const name = lastHeadingId ? `aria-labelledby="${lastHeadingId}"` : 'aria-label="Table"';
+      return `<div class="table-scroll" role="region" ${name} tabindex="0">\n${table}</div>\n`;
     },
   },
 });
@@ -237,6 +248,21 @@ const markdown = new Marked({
 /** The words of a legal document at a version. Throws if the file is missing. */
 export function legalSource(doc: LegalDocument, version = LEGAL_VERSIONS[doc]): string {
   return readFileSync(`${LEGAL_DIR}${doc}/${version}.md`, 'utf8');
+}
+
+/** The ids of a legal document's numbered sections ("## 4. Refunds… {#refunds}"),
+ * as its page renders them, by number, so another page can link to a section. */
+export function legalSectionIds(
+  doc: LegalDocument,
+  version = LEGAL_VERSIONS[doc],
+): Map<number, string> {
+  const ids = new Map<number, string>();
+  for (const m of legalSource(doc, version).matchAll(/^## (\d+)\.\s+(.+)$/gm)) {
+    const raw = `${m[1] ?? ''}. ${m[2] ?? ''}`;
+    const explicit = /\s*\{#([a-z0-9-]+)\}\s*$/.exec(raw);
+    ids.set(Number(m[1]), explicit?.[1] ?? slug(raw));
+  }
+  return ids;
 }
 
 /** What each document covers, for search results and share cards. */
@@ -283,7 +309,8 @@ main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
-th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.table-scroll{overflow-x:auto;margin:1rem 0}
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
@@ -340,6 +367,21 @@ details.menu,header.top a.cta-m{display:none}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+`;
+
+/** The Spanish header's rules, sent only on Spanish pages, so English pages are
+ * exactly as before. "Comenzar prueba gratis" is about 70px wider than "Start
+ * free trial": on phones the logo shows only its mark (as with the demo link),
+ * cropped from the same image so the markup is the English header's, and the
+ * button still fits beside the menu button with room to spare in wider fonts.
+ * Measured at every phone width in e2e/header-fit.spec.ts. */
+const ES_HEADER_STYLE = `
+@media (max-width:480px){
+  header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
+}
+/* With the demo link too, the three fit only from about 426px in a wide font:
+   up to 440px the button is left out, as every header does under 360px. */
+@media (max-width:440px){header.top.has-demo a.cta-m{display:none}}
 `;
 
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
@@ -459,7 +501,7 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${s
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
@@ -510,6 +552,7 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 }
 
 export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
+  lastHeadingId = '';
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
   return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {

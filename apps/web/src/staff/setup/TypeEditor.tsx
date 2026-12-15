@@ -8,6 +8,7 @@ import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
+import { trackSave, useSave } from '../pending-saves.ts';
 import { Checkbox, cleanText, LocalizedFields, SmallButton } from './fields.tsx';
 import { newQuestion, QuestionEditor } from './QuestionEditor.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
@@ -63,7 +64,7 @@ function TypeForm({
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [justSaved, setJustSaved] = useState(false);
+  const justSaved = useSave();
   const [, navigate] = useLocation();
   // Arrived here from "Make a copy" (decision 0078): say what the copy is.
   const [isCopy] = useState(() => new URLSearchParams(window.location.search).has('copy'));
@@ -72,7 +73,7 @@ function TypeForm({
     setBusy(true);
     setStatus(null);
     try {
-      const { id, content: next } = await api.duplicateVisitorType(typeId);
+      const { id, content: next } = await trackSave(() => api.duplicateVisitorType(typeId));
       setContent(next);
       navigate(`/setup/types/${id}?copy`);
     } catch (err) {
@@ -108,14 +109,13 @@ function TypeForm({
       documents: draft.documents,
     };
     try {
-      const next = await api.updateVisitorType(typeId, update);
+      const next = await justSaved.run(() => api.updateVisitorType(typeId, update));
       setContent(next);
       const fresh = next.visitorTypes.find((v) => v.id === typeId);
       if (fresh) {
         setDraft(fresh);
         setSaved(fresh);
       }
-      setJustSaved(true);
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
     } finally {
@@ -327,7 +327,7 @@ function TypeForm({
             {t('setup.unsaved')}
           </p>
         )}
-        <SaveRow changed={unsaved} saved={justSaved}>
+        <SaveRow changed={unsaved} save={justSaved.state}>
           <Button onClick={() => void save()} disabled={busy || !unsaved}>
             {t('setup.save')}
           </Button>

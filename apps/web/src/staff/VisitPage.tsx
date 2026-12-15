@@ -176,6 +176,7 @@ export function VisitPage({
               <p className="text-sm text-ink-muted tabular-nums">
                 {formatDateTime(language, s.signedAt)}
               </p>
+              {s.beforeArrival && <p className="text-sm font-medium">{t('visit.beforeArrival')}</p>}
               <p className="text-xs break-all text-ink-muted">
                 {t('visit.wordingHash')}: <code>{s.contentSha256}</code>
               </p>

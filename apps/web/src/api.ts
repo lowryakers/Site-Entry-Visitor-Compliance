@@ -10,6 +10,9 @@ import type {
   AgreementRevisionCreate,
   AgreementSettings,
   BillingState,
+  GuaranteeRefunded,
+  GuaranteeRefundRequest,
+  GuaranteeState,
   Branding,
   CheckoutRequest,
   EntryConfig,
@@ -108,6 +111,10 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
   );
 }
 
+let lastError: string | null = null;
+/** The id of the last error the API answered with: Help sends it (decision 0085). */
+export const lastErrorId = () => lastError;
+
 /** A response read as the API's JSON, or its error as an ApiError. */
 async function answer<T>(response: Promise<Response>): Promise<T> {
   let res: Response;
@@ -119,6 +126,7 @@ async function answer<T>(response: Promise<Response>): Promise<T> {
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (json as Partial<ErrorResponse> | null)?.error;
+    lastError = error?.id ?? lastError;
     const wait = Number(res.headers.get('retry-after'));
     throw new ApiError(
       res.status,
@@ -280,6 +288,10 @@ export const api = {
   // "Download everything now" on the cancel page (decision 0069).
   exportHistory: () => call<ExportHistory>('GET', '/api/staff/exports/history'),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
+  // The 60-day full refund (decision 0080): the server works out the amount and the window.
+  billingGuarantee: () => call<GuaranteeState>('GET', '/api/billing/guarantee'),
+  billingRefund: (request: GuaranteeRefundRequest) =>
+    call<GuaranteeRefunded>('POST', '/api/billing/guarantee/refund', request),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>

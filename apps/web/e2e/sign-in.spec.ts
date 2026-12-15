@@ -250,9 +250,11 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await page.getByRole('button', { name: m['common.back'] }).click();
   await signIn();
 
-  // Next visit, same phone: everything is filled in already.
+  // Next visit, same phone: everything is filled in already, behind Edit on
+  // "Welcome back" (decision 0081).
   await page.goto(entryUrl(pack.id));
   await page.getByRole('button', { name: m['entry.someoneElse'] }).click();
+  await page.getByRole('button', { name: m['welcome.change'] }).click();
   await page.getByRole('button', { name: type.name.en }).click();
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Rosa');
   await expect(page.getByLabel(m['details.company'])).toHaveValue('Diaz Electric');

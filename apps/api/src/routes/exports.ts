@@ -31,7 +31,7 @@ export const exportRoutes =
       const { orgId, userId } = userOf(request);
       try {
         return await withTenant(db, orgId, async (tx) => {
-          const records = await loadExport(tx, query, { id: userId });
+          const records = await loadExport(tx, query, { userId });
           await tx
             .insertInto('audit_log')
             .values({

@@ -21,8 +21,13 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'document_notices',
   'documents',
   'booking_files',
+  'guarantee_refund_events',
+  // What a visitor signed on their invite page, before arriving (decision 0088).
+  'invite_signatures',
   'legal_acceptances',
   'pack_baselines',
+  // The nightly records seal (decision 0082).
+  'record_seals',
   'signature_reuses',
   'signatures',
   'visit_documents',

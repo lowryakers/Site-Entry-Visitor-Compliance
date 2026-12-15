@@ -9,6 +9,7 @@ import {
   fillContact,
   giveDocuments,
   screenIsSound,
+  toFullForm,
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
@@ -23,6 +24,8 @@ async function upToDocuments(page: Page, qrPath: string, last: string, returning
   await page.goto(qrPath);
   // Still signed in from the last visit on this phone: start a new sign-in.
   if (returning) await page.getByRole('button', { name: m['entry.someoneElse'] }).click();
+  // A visitor this phone remembers takes Edit on "Welcome back": a new name here.
+  await toFullForm(page, 'en', page.getByRole('button', { name: contractor.name.en }));
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill(last);
@@ -48,7 +51,7 @@ test('a contractor gives their insurance once, and the site sees it', async ({ p
   await upToDocuments(page, site.qrPath, last);
   // Continuing without a file says what is missing.
   await page.getByRole('button', { name: m['common.continue'] }).click();
-  await expect(page.getByText(m['document.fileRequired'])).toBeVisible();
+  await expect(page.getByText(m['document.fileRequired'], { exact: true })).toBeVisible();
   await giveDocuments(page, contractor.documents, 'en', { check: true });
   await signAll(page);
 

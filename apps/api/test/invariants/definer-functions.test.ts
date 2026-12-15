@@ -33,6 +33,9 @@ const REVIEWED = [
   // 30 days old (listing their bucket objects), and the helper's audit entries
   // past the site's period. Returns two counts, never a row.
   'app.end_setup_help()',
+  // Draft a setup from the paper form (decision 0083): deletes every form sent,
+  // and its draft, 23 hours after sending (listing bucket objects). Returns a count.
+  'app.delete_paper_form_drafts()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
   // Lead follow-up (decision 0023): per site, only getting-started milestones.
@@ -44,11 +47,21 @@ const REVIEWED = [
   'app.purge_expired_previous_records()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
+  // An auditor's link (decision 0082), opened before the org is known; and
+  // the nightly seal of each site's evidence, which emails its owners.
+  'app.resolve_auditor_link(p_token_hash text)',
+  'app.seal_records()',
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
+  // An invite link, opened before the org is known (decision 0088).
+  'app.resolve_invite_token(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
+  // Staff emails (decision 0085): which site has a weekly line, a daily log or
+  // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
+  // a name or an address; also drops its own bookkeeping after 90 days.
+  'app.staff_emails_due(p_now timestamp with time zone)',
   'app.wipe_demo_data()',
 ];
 

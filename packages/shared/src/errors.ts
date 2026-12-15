@@ -32,6 +32,8 @@ export const ErrorCode = z.enum([
   'upload_received',
   // A pack update that is no longer the one shown: applied already, or newer (decision 0078).
   'pack_update_changed',
+  // An invite link that was canceled, used, or is past the day after its date (decision 0088).
+  'invite_ended',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -45,6 +47,11 @@ export const ErrorResponse = z.object({
      * without the file. False where the site blocks missing documents.
      */
     canContinue: z.boolean().optional(),
+    /**
+     * The request's id, as the server's log has it (decision 0085): the staff
+     * app's Help email carries the last one, so support can find what failed.
+     */
+    id: z.string().max(40).optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;

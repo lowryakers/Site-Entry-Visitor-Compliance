@@ -226,3 +226,40 @@ Forward only, like every migration here. Unsetting the five `S3_*` variables
 switches new uploads back to Postgres at once; files already in the bucket stay
 readable only while the variables are set, so do not unset them once files have
 moved.
+
+## Addendum (December 14, 2026): an upload the verifier recorded first
+
+A bill of lading's upload names its booking, and a late document's its visit,
+from the moment it is issued, so the verifier (every minute) may check and
+record it between the browser's PUT and the page's own attach, or while the
+page is checking it. The page's attach then found the upload no longer open
+and answered 400 "already used": the carrier (or staff member) saw an error
+and no file, though it was on record (seen once on the iPhone job, after #111).
+Now both attaches answer with the file on record when that same upload is
+already this booking's or this visit's (`recordedAlready`, `lockForPageAttach`
+in `domain/uploads.ts`); the request's own checked copy is then listed for
+deletion. One upload still becomes one record: whichever takes the row lock
+first records it, and the other records nothing. Another booking's or visit's
+upload, or one never sent, is refused as before
+(`test/api/bol-verifier-race.test.ts`, `test/api/direct-uploads.test.ts`).
+A sign-in's upload is not affected: it names its visit only in the sign-in's
+own transaction.
+
+## Addendum (December 15, 2026): the verifier's tests have databases of their own
+
+The verifier claims due uploads across every organization, and each test file
+runs it against its own in-process bucket. In the shared test database another
+file's verifier could claim this file's upload between its ticket and its PUT,
+find no object in its own bucket, and put the next check off a minute
+(`next_check_at`); this file's run then skipped it (Checks failed once on
+d0a061f, run 49463263236, "a late document ... the page attaches after the
+verifier recorded it"). Not a product fault: with one bucket the upload is
+checked again the next minute, and the page's own attach records it at once.
+`direct-uploads` and `storage-swap` now use `isolatedDatabase()`, and the
+purge-isolation invariant became `cross-tenant-job-isolation`: a test file that
+runs a job taking the whole database from a source file whose SQL claims or
+purges across organizations or works the storage schema (read from the source:
+the storage jobs, the email outbox, webhook deliveries, the job runner), or
+calls an `app.claim_*` or `app.purge_*` function itself, must have its own
+database. It also moved `paper-forms`, `webhooks` and `account-functions`
+(which claimed up to 1000 of every file's queued email) to their own.

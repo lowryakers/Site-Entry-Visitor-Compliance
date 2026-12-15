@@ -239,9 +239,10 @@ const vendorRow = (c: MatrixCompetitor) => ({
  *   features [ { id, group, group_label { en, es }, label { en, es },
  *                entrisa { status, note { en, es } },
  *                vendors { <vendor id>: { status, plan, status_at_priced_plan, source_url,
- *                                         checked_on, note } } } ],
- *   pending_rows [ { id, note } ]
+ *                                         checked_on, note } } } ]
  * }
+ * Rows not shown yet (MATRIX.pending_rows) are a note for us, not for readers:
+ * they stay out of both downloads (decision 0079).
  */
 export function matrixJson() {
   return {
@@ -269,7 +270,7 @@ export function matrixJson() {
       price_per_location_per_year: PRICES.yearly,
       trial_days: TRIAL_DAYS,
       notes:
-        'One price per location covers every feature marked included: no tiers, no add-ons today and no cap on sign-ins. A card is required to start the free trial.',
+        'One price per location covers every feature marked included: no tiers, no add-ons today and no cap on sign-ins. A payment method is required to start the free trial.',
     },
     vendors: MATRIX.competitors.map(vendorRow),
     features: MATRIX.features.map((f) => ({
@@ -295,7 +296,6 @@ export function matrixJson() {
         }),
       ),
     })),
-    pending_rows: MATRIX.pending_rows,
   };
 }
 
@@ -378,10 +378,6 @@ ${groups.join('\n')}
 ## Every cell, with its source
 
 ${notes.join('\n\n')}
-
-## Not shown yet
-
-${MATRIX.pending_rows.map((p) => `- ${p.id}: ${p.note}`).join('\n')}
 
 ## Names
 

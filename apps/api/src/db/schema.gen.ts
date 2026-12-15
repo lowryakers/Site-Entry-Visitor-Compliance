@@ -58,6 +58,19 @@ export interface AuditLog {
   subject_type: string | null;
 }
 
+export interface AuditorLinks {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  expires_at: Timestamp;
+  from_date: Timestamp;
+  id: Generated<string>;
+  org_id: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  to_date: Timestamp;
+  token_hash: string;
+}
+
 export interface BillingEvents {
   org_id: string;
   received_at: Generated<Timestamp>;
@@ -215,6 +228,17 @@ export interface GrowthTouches {
   status: Generated<string>;
 }
 
+export interface GuaranteeRefundEvents {
+  amount_cents: number | null;
+  created_at: Generated<Timestamp>;
+  error_code: string | null;
+  id: Generated<string>;
+  invoice_id: string | null;
+  kind: string;
+  org_id: string;
+  stripe_refund_id: string | null;
+}
+
 export interface Hosts {
   active: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -223,6 +247,42 @@ export interface Hosts {
   language: Generated<string>;
   name: string;
   org_id: string;
+}
+
+export interface Invites {
+  arrived_at: Timestamp | null;
+  canceled_at: Timestamp | null;
+  company: string | null;
+  created_at: Generated<Timestamp>;
+  email: string;
+  first_name: string;
+  host_id: string | null;
+  host_name: string | null;
+  id: Generated<string>;
+  invited_by: string;
+  language: string;
+  last_name: string;
+  location_id: string;
+  org_id: string;
+  phone: string | null;
+  ready_at: Timestamp | null;
+  token_hash: string;
+  visit_id: string | null;
+  visit_on: Timestamp;
+  visitor_type_id: string;
+}
+
+export interface InviteSignatures {
+  agreement_revision_id: string;
+  content_sha256: Generated<string>;
+  drawing_svg_path: string | null;
+  id: Generated<string>;
+  invite_id: string;
+  language: string;
+  method: string;
+  org_id: string;
+  signed_at: Generated<Timestamp>;
+  signed_name: string;
 }
 
 export interface LegalAcceptances {
@@ -294,6 +354,7 @@ export interface OutboundEmails {
   sent_at: Timestamp | null;
   template: string;
   to_address: string;
+  visit_id: string | null;
 }
 
 export interface PackBaselines {
@@ -305,6 +366,26 @@ export interface PackBaselines {
   pack_version: number | null;
   reason: string;
   setup: string | null;
+}
+
+export interface PaperFormDrafts {
+  added_agreements: Generated<Json>;
+  approved: Generated<Json>;
+  content: Json | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  data: Buffer | null;
+  failure: string | null;
+  id: Generated<string>;
+  org_id: string;
+  previewed: Generated<string[]>;
+  read_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  source_text: string | null;
+  state: Generated<string>;
+  storage_key: string | null;
 }
 
 export interface PendingUploads {
@@ -322,6 +403,7 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  paper_form_draft_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
   scope: string;
@@ -361,6 +443,19 @@ export interface PreviousRecords {
   size_bytes: number;
   uploaded_at: Generated<Timestamp>;
   uploaded_by: string;
+}
+
+export interface RecordSeals {
+  day: Timestamp;
+  digest: string;
+  evidence_rows: number;
+  hash: string;
+  id: Generated<string>;
+  org_id: string;
+  previous_hash: string | null;
+  previous_seal_id: string | null;
+  sealed_at: Generated<Timestamp>;
+  timezone: string;
 }
 
 export interface RetentionEvents {
@@ -450,8 +545,24 @@ export interface Signatures {
   method: string;
   org_id: string;
   signed_at: Generated<Timestamp>;
+  signed_before_arrival: Generated<boolean>;
   signed_name: string;
   visit_id: string;
+}
+
+export interface StaffEmailRuns {
+  created_at: Generated<Timestamp>;
+  key: string;
+  kind: string;
+  org_id: string;
+}
+
+export interface StaffEmailSettings {
+  daily_log_to: string | null;
+  language: Generated<string>;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  weekly_summary: Generated<boolean>;
 }
 
 export interface StorageBackfillState {
@@ -594,6 +705,7 @@ export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
   audit_log: AuditLog;
+  auditor_links: AuditorLinks;
   billing_events: BillingEvents;
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
@@ -606,7 +718,10 @@ export interface DB {
   "growth.leads": GrowthLeads;
   "growth.suppressions": GrowthSuppressions;
   "growth.touches": GrowthTouches;
+  guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
+  invite_signatures: InviteSignatures;
+  invites: Invites;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;
@@ -615,9 +730,11 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
+  paper_form_drafts: PaperFormDrafts;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
+  record_seals: RecordSeals;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
   review_asks: ReviewAsks;
@@ -627,6 +744,8 @@ export interface DB {
   setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  staff_email_runs: StaffEmailRuns;
+  staff_email_settings: StaffEmailSettings;
   "storage.backfill_state": StorageBackfillState;
   "storage.deletions": StorageDeletions;
   "storage.sweeps": StorageSweeps;

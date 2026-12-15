@@ -268,12 +268,12 @@ export const TOOLS_TEXT = {
     es: 'La regla de la FDA sobre higiene del personal',
   },
   healthRule: {
-    en: 'Illness and hygiene in human food plants are covered by the FDA’s rule at 21 CFR 117.10. Read it to decide what your plant asks and does. This form only records a visitor’s answers to the questions above.',
+    en: 'Illness and hygiene in human food plants are covered by the FDA’s rule at 21 CFR 117.10. Read it to decide what your plant asks and does. This form records a visitor’s answers to the questions above, and nothing more.',
     es: 'La enfermedad y la higiene en plantas de alimentos para humanos están cubiertas por la regla de la FDA en 21 CFR 117.10. Léala para decidir qué pregunta y qué hace su planta. Este formulario solo anota las respuestas del visitante a las preguntas de arriba.',
   },
   healthRuleLink: { en: 'Read 21 CFR 117.10 (ecfr.gov)', es: 'Leer 21 CFR 117.10 (ecfr.gov)' },
   healthPhone: {
-    en: 'Entrisa asks the same questions on the visitor’s phone and stops sign-in on a “yes”, with your site’s own message. It keeps only that the visitor passed, never the answer.',
+    en: 'Entrisa asks the same questions on the visitor’s phone and stops sign-in on a “yes”, with your site’s own message. It keeps that the visitor passed, never the answer.',
     es: 'Entrisa hace las mismas preguntas en el teléfono del visitante y detiene el registro con un “sí”, con el mensaje de su propio sitio. Solo guarda que el visitante pasó, nunca la respuesta.',
   },
   healthHow1: {

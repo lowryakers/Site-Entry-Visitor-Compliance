@@ -406,6 +406,7 @@ describe('slots and capacity', () => {
       error: {
         code: 'slot_started',
         message: 'That time has already started. Please pick a later time.',
+        id: expect.any(String) as string,
       },
     });
     const [later] = await slotList(page);
@@ -980,7 +981,11 @@ describe('rate limits', () => {
     const fourth = await bookAt(page, booking(start ?? '', { email }));
     expect(fourth.statusCode).toBe(429);
     expect(fourth.json()).toEqual({
-      error: { code: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' },
+      error: {
+        code: 'rate_limited',
+        message: 'Too many requests. Wait a moment and try again.',
+        id: expect.any(String) as string,
+      },
     });
     // Per IP on the details routes too.
     const r = await booked(page, booking(start ?? ''));

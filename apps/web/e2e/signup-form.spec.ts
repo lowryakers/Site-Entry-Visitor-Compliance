@@ -15,7 +15,7 @@ test('the time zone is a list, set to the browser’s own zone', async ({ page }
   const zone = page.getByLabel(m['signup.timezone']);
   await expect(zone).toHaveJSProperty('tagName', 'SELECT');
   await expect(zone).toHaveValue('America/Chicago');
-  expect(await zone.locator('option').count()).toBeGreaterThan(100);
+  await expect.poll(() => zone.locator('option').count()).toBeGreaterThan(100);
   await zone.selectOption('Europe/Madrid');
   await expect(zone).toHaveValue('Europe/Madrid');
   await screenIsSound(page);

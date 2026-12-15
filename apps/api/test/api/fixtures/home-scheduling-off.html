@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="Entrisa: visitor sign-in for plants and warehouses">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://entrisa.com/#organization","name":"Clinker Software LLC","brand":{"@type":"Brand","name":"Entrisa"},"url":"https://entrisa.com","logo":"https://entrisa.com/brand/entrisa-logo-horizontal-light.png","email":"hello@entrisa.com"},{"@type":"SoftwareApplication","name":"Entrisa","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":["en","es"],"url":"https://entrisa.com","publisher":{"@id":"https://entrisa.com/#organization"},"offers":[{"@type":"Offer","name":"Monthly, per location","price":"49","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"49","priceCurrency":"USD","unitCode":"MON","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitText":"location"}}},{"@type":"Offer","name":"Yearly, per location","price":"490","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"490","priceCurrency":"USD","unitCode":"ANN","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitText":"location"}}}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I need a card for the trial?","acceptedAnswer":{"@type":"Answer","text":"Yes. A card is required to start the 14-day free trial."}},{"@type":"Question","name":"When am I charged?","acceptedAnswer":{"@type":"Answer","text":"Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel."}},{"@type":"Question","name":"How do I cancel?","acceptedAnswer":{"@type":"Answer","text":"From the Billing page in Entrisa, or by emailing hello@entrisa.com. Cancel during the free trial and you are never charged."}},{"@type":"Question","name":"Does it work in Spanish?","acceptedAnswer":{"@type":"Answer","text":"Yes. Entrisa works in English and Spanish, and your rules can be signed in either."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://entrisa.com/#organization","name":"Clinker Software LLC","brand":{"@type":"Brand","name":"Entrisa"},"url":"https://entrisa.com","logo":"https://entrisa.com/brand/entrisa-logo-horizontal-light.png","email":"hello@entrisa.com"},{"@type":"SoftwareApplication","name":"Entrisa","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":["en","es"],"url":"https://entrisa.com","publisher":{"@id":"https://entrisa.com/#organization"},"offers":[{"@type":"Offer","name":"Monthly, per location","price":"49","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"49","priceCurrency":"USD","unitCode":"MON","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitText":"location"}}},{"@type":"Offer","name":"Yearly, per location","price":"490","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"490","priceCurrency":"USD","unitCode":"ANN","referenceQuantity":{"@type":"QuantitativeValue","value":1,"unitText":"location"}}}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Do I need a payment method for the trial?","acceptedAnswer":{"@type":"Answer","text":"Yes. A payment method is required to start the 14-day free trial."}},{"@type":"Question","name":"When am I charged?","acceptedAnswer":{"@type":"Answer","text":"Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel."}},{"@type":"Question","name":"How do I cancel?","acceptedAnswer":{"@type":"Answer","text":"From the Billing page in Entrisa, or by emailing hello@entrisa.com. Cancel during the free trial and you are never charged."}},{"@type":"Question","name":"Does it work in Spanish?","acceptedAnswer":{"@type":"Answer","text":"Yes. Entrisa works in English and Spanish, and your rules can be signed in either."}}]}]}</script>
 
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -59,7 +59,8 @@ main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
-th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.table-scroll{overflow-x:auto;margin:1rem 0}
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
@@ -424,7 +425,17 @@ main p,main li,.lead{text-wrap:pretty}
 .price-note strong{color:var(--ink)}
 .price-note .cmp-link{margin:12px 0 0}
 .price-note .cmp-link a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
-@media (max-width:1100px){.price-grid{grid-template-columns:1fr}}
+.price-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:32px 0 0}
+.price-facts h3{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.price-facts p,.price-facts ul{margin:0}
+.price-facts .clock{font-weight:700;font-size:18px}
+.price-facts ul{list-style:none;padding:0}
+.price-facts li{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
+.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#1BB37B;border-radius:50%;padding:3px}
+.price-facts .sample-packet{margin:4px 0 0}
+.price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
+@media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 
 section[aria-labelledby="faq"]{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:64px;align-items:start}
@@ -769,14 +780,14 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
           <li class="open"><span class="cb"></span>Luis Ortega<span class="m">Contractor</span></li>
         </ul>
       </div>
-      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening answers, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
+      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening results, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
         <div class="head"><p class="title">Audit packet</p><span class="badge-offline plain">One tap</span></div>
         <div class="doc-card">
           <p class="name">Visit records</p>
           <small>Riverside Plant · sample data</small>
           <ul>
             <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Every visit, in order<span>who and when</span></li>
-            <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Screening answers<span>per visit</span></li>
+            <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Screening results<span>per visit</span></li>
             <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Signed site rules<span>exact wording kept</span></li>
             <li><svg aria-hidden="true"><use href="#i-doc"/></svg>Certificates of insurance<span>current and expired</span></li>
           </ul>
@@ -792,20 +803,35 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
       <h2 id="pricing" class="display">One price per location. <em>Everything included.</em></h2>
     </div>
     <div class="price-grid">
+      <div class="plan rec">
+        <p class="badge">Save $98, two months free</p>
+        <p class="tier">Yearly</p>
+        <p class="price">$490<small>per location per year</small></p>
+        <p class="sub">$490 a year, which is $40.83 a month, billed yearly.</p>
+      </div>
       <div class="plan">
         <p class="tier">Monthly</p>
         <p class="price">$49<small>per location per month</small></p>
       </div>
-      <div class="plan rec">
-        <p class="badge">Save $98 a year (two months free)</p>
-        <p class="tier">Yearly</p>
-        <p class="price">$490<small>per location per year</small></p>
-        <p class="sub">That's $40.83 a month, billed yearly</p>
+    </div>
+    <div class="price-facts">
+      <div>
+        <h3>The clock</h3>
+        <p class="clock">14-day free trial, then 60 days to ask for a full refund.</p>
+      </div>
+      <div>
+        <h3>Included</h3>
+        <ul class="incl"><li><svg aria-hidden="true"><use href="#i-check"/></svg>Setup by us for your first location</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Packs in English and Spanish</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Your written entry procedure</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>The audit packet</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>30 days of access to your records after you cancel</li></ul>
+        <p class="sample-packet"><a href="/sample-audit-packet.pdf">See a sample audit packet</a></p>
+      </div>
+      <div>
+        <h3>Not included</h3>
+        <ul class="not-incl"><li>Printed badges</li><li>Visitor photos</li><li>ID scans</li><li>Text-message alerts</li><li>Single sign-on (SSO)</li><li>Pre-registration</li></ul>
       </div>
     </div>
     <div class="price-note">
-<p><strong>14-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
-<p class="cmp-link"><a href="/compare">How Entrisa compares</a></p>
+<p><strong>14-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
+<p class="cmp-link"><a href="/compare">How Entrisa compares</a> · <a href="/plain-terms">Plain terms</a></p>
     </div>
     <div class="actions"><a class="btn primary" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
   </div>
@@ -817,7 +843,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
       <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
     </div>
     <div>
-  <details class="faq"><summary>Do I need a card for the trial?</summary><p>Yes. A card is required to start the 14-day free trial.</p></details>
+  <details class="faq"><summary>Do I need a payment method for the trial?</summary><p>Yes. A payment method is required to start the 14-day free trial.</p></details>
   <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
   <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in Entrisa, or by emailing <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>. Cancel during the free trial and you are never charged.</p></details>
   <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. Entrisa works in English and Spanish, and your rules can be signed in either.</p></details>
@@ -832,7 +858,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
   <ul>
     <li><strong>Cancel any time</strong> from the Billing page in Entrisa, or by emailing <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>. Cancel during the free trial and you are never charged.</li>
     <li><strong>Paid subscriptions</strong> stay active until the end of the period already paid for, then stop renewing.</li>
-    <li><strong>Refunds:</strong> cancel within 14 days after your first paid charge and we refund it in full on request. After that, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
+    <li><strong>Refunds:</strong> ask within 60 days after your first paid charge and we refund everything you have paid, in full, for any reason, and your plan ends. Ask from the Billing page, where the refund is issued at once, or by email. After 60 days, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
     <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
@@ -869,7 +895,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
 </section>
 </main>
 <div class="foot"><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
-<div class="footnav"><nav aria-label="Product"><p class="foot-h" aria-hidden="true">Product</p><ul><li><a href="/quickstart">Quickstart</a></li><li><a href="/security">Security &amp; privacy</a></li><li><a href="/support">Support</a></li></ul></nav><nav aria-label="Solutions"><p class="foot-h" aria-hidden="true">Solutions</p><ul><li><a href="/food-plant-visitor-sign-in">Food plant visitor sign-in</a></li><li><a href="/visitor-management-for-manufacturing">Visitor management for manufacturing</a></li><li><a href="/contractor-sign-in">Contractor sign-in</a></li><li><a href="/warehouse-driver-check-in">Warehouse driver check-in</a></li><li><a href="/digital-visitor-log">Digital visitor log</a></li></ul></nav><nav aria-label="Compare"><p class="foot-h" aria-hidden="true">Compare</p><ul><li><a href="/envoy-alternative">Envoy Visitors alternative</a></li><li><a href="/swipedon-alternative">SwipedOn alternative</a></li><li><a href="/greetly-alternative">Greetly alternative</a></li><li><a href="/ilobby-alternative">iLobby alternative</a></li><li><a href="/visitor-management-software-cost">Visitor management software cost</a></li><li><a href="/compare">Feature comparison</a></li></ul></nav><nav aria-label="Free tools"><p class="foot-h" aria-hidden="true">Free tools</p><ul><li><a href="/visitor-sign-in-sheet">Visitor sign-in sheets</a></li><li><a href="/visitor-policy-template">Entry procedure template</a></li><li><a href="/visitor-health-questionnaire">Visitor health questionnaire</a></li><li><a href="/qr-sign-in-poster">QR sign-in poster maker</a></li></ul></nav></div>
+<div class="footnav"><nav aria-label="Product"><p class="foot-h" aria-hidden="true">Product</p><ul><li><a href="/quickstart">Quickstart</a></li><li><a href="/security">Security &amp; privacy</a></li><li><a href="/support">Support</a></li><li><a href="/plain-terms">Plain terms</a></li></ul></nav><nav aria-label="Solutions"><p class="foot-h" aria-hidden="true">Solutions</p><ul><li><a href="/food-plant-visitor-sign-in">Food plant visitor sign-in</a></li><li><a href="/visitor-management-for-manufacturing">Visitor management for manufacturing</a></li><li><a href="/contractor-sign-in">Contractor sign-in</a></li><li><a href="/warehouse-driver-check-in">Warehouse driver check-in</a></li><li><a href="/digital-visitor-log">Digital visitor log</a></li></ul></nav><nav aria-label="Compare"><p class="foot-h" aria-hidden="true">Compare</p><ul><li><a href="/envoy-alternative">Envoy Visitors alternative</a></li><li><a href="/swipedon-alternative">SwipedOn alternative</a></li><li><a href="/greetly-alternative">Greetly alternative</a></li><li><a href="/ilobby-alternative">iLobby alternative</a></li><li><a href="/visitor-management-software-cost">Visitor management software cost</a></li><li><a href="/compare">Feature comparison</a></li></ul></nav><nav aria-label="Free tools"><p class="foot-h" aria-hidden="true">Free tools</p><ul><li><a href="/visitor-sign-in-sheet">Visitor sign-in sheets</a></li><li><a href="/visitor-policy-template">Entry procedure template</a></li><li><a href="/visitor-health-questionnaire">Visitor health questionnaire</a></li><li><a href="/qr-sign-in-poster">QR sign-in poster maker</a></li></ul></nav></div>
 <footer class="bottom">
   <p>Entrisa is a product of Clinker Software LLC, Vineyard, Utah.
   Support: <a href="mailto:hello@entrisa.com">hello@entrisa.com</a></p>
