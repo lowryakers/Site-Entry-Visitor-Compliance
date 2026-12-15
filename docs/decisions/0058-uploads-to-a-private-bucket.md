@@ -257,5 +257,9 @@ verifier recorded it"). Not a product fault: with one bucket the upload is
 checked again the next minute, and the page's own attach records it at once.
 `direct-uploads` and `storage-swap` now use `isolatedDatabase()`, and the
 purge-isolation invariant became `cross-tenant-job-isolation`: a test file that
-calls any job in `src/storage/jobs.ts` or `src/jobs.ts` taking the whole
-database (read from the source), or the purge, must have its own database.
+runs a job taking the whole database from a source file whose SQL claims or
+purges across organizations or works the storage schema (read from the source:
+the storage jobs, the email outbox, webhook deliveries, the job runner), or
+calls an `app.claim_*` or `app.purge_*` function itself, must have its own
+database. It also moved `paper-forms`, `webhooks` and `account-functions`
+(which claimed up to 1000 of every file's queued email) to their own.
