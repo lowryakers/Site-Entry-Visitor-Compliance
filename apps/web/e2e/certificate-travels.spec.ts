@@ -56,7 +56,9 @@ async function upToDocument(page: Page, path: string, language: Language) {
   await type.click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill('Diaz');
-  await fillContact(page, language);
+  // With an email, the site issues a returning token (decision 0035): the
+  // means of reusing agreements, which must never go to another site.
+  await fillContact(page, language, { email: 'rosa.diaz@example.com' });
   await answerAll(page, contractor?.questions ?? [], language);
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await expect(page.getByRole('heading', { name: m['document.insurance.title'] })).toBeVisible();
@@ -172,6 +174,7 @@ for (const language of ['en', 'es'] as const) {
     };
     const passA = new URL(page.url()).pathname.split('/').pop() ?? '';
     const local = await page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
+    expect(local[`returning:${tokenOf(a)}`], 'A issued a returning token').toBeTruthy();
     const fromA = [
       tokenOf(a),
       passA,
