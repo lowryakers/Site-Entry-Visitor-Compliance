@@ -128,7 +128,7 @@ describe('when a visitor names their host', () => {
     expect(alert?.template).toBe('visitor_arrived');
     expect(alert?.language).toBe('es');
     const email = renderEmail(alert?.template ?? '', alert?.data, 'es');
-    expect(email.subject).toBe('Rosa Diaz (Diaz Electric) llegó a Plant 1 para verle');
+    expect(email.subject).toBe('Rosa Diaz (Diaz Electric) llegó a Plant 1 y pregunta por usted');
     // No certificate given: the host is told.
     expect(email.text).toContain('No entregó un certificado de seguro.');
     // Nobody else was told.

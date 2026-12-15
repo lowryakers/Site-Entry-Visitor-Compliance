@@ -55,7 +55,7 @@ ${status(statusUrl, 'en')}
 <h3>Qué incluir</h3>
 <ul>
 <li>El nombre de su sitio.</li>
-<li>Qué estaba haciendo cuando falló.</li>
+<li>Qué estaba haciendo usted cuando ocurrió el error.</li>
 <li>Una captura de pantalla, si puede.</li>
 </ul>
 <p>Nunca envíe una contraseña ni un enlace de acceso de su correo.</p>
@@ -63,7 +63,7 @@ ${status(statusUrl, 'en')}
 <p>El dueño de su sitio administra o cancela el plan desde la página Facturación en ${escapeHtml(COMPANY.product)}. Dentro de los 60 días después de su primer cobro, el dueño puede obtener un reembolso completo desde la misma página; se emite al momento y el plan termina. Las condiciones de reembolso están en los <a href="/terms#refunds">Términos de servicio</a> (en inglés).</p>
 <h3>Guías (en inglés)</h3>
 <ul>
-<li><a href="/quickstart">Guía de inicio rápido</a></li>
+<li><a href="/quickstart">Guía de inicio rápido: del registro a su primer visitante</a></li>
 <li><a href="/security">Seguridad y privacidad</a></li>
 </ul>
 <h3>Estado del sistema</h3>

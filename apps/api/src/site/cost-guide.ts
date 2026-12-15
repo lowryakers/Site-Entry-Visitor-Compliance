@@ -31,7 +31,7 @@ export const COST_TEXT = {
   description: {
     en: 'What visitor management software costs for one site for a year: published prices from the main vendors, each dated and linked, and what drives the cost.',
     // es: needs a native read
-    es: 'Cuánto cuesta un software de gestión de visitantes para un sitio por un año: precios publicados de los principales proveedores, con fecha y fuente.',
+    es: 'Cuánto cuesta al año un software de gestión de visitantes para un sitio: precios publicados de los proveedores, con fecha y enlace, y qué hace subir el costo.',
   },
   h1: {
     en: 'How much does visitor management software cost?',
@@ -191,7 +191,7 @@ export const COST_TEXT = {
   a1: {
     en: 'For one site for a year, the first paid plan by price that each other vendor in the table publishes runs from {low} to {high}; {quote} price by quote. {entrisa} is {yearly} a year, or {monthly} a month, per location. The dates and sources are in the table.',
     // es: needs a native read
-    es: 'Para un sitio por un año, los planes de pago más económicos publicados por los demás proveedores de la tabla van de {low} a {high}; {quote} tienen precio por cotización. {entrisa} cuesta {yearly} al año, o {monthly} al mes, por ubicación. Las fechas y las fuentes están en la tabla.',
+    es: 'Para un sitio por un año, el primer plan de pago por precio que publica cada uno de los demás proveedores de la tabla va de {low} a {high}; {quote} tienen precio por cotización. {entrisa} cuesta {yearly} al año, o {monthly} al mes, por ubicación. Las fechas y las fuentes están en la tabla.',
   },
   q2: {
     en: 'Is there a free plan?',

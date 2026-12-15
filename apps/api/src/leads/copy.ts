@@ -40,7 +40,7 @@ Just hit reply. I read every answer.${SIGNATURE}`,
 
 Soy Lowry, el creador de Entrisa. Gracias por configurar {org}.
 
-Una pregunta rápida: ¿qué necesita que hagan sus visitantes al llegar? ¿Firmar sus reglas, responder preguntas de evaluación, entregar un certificado de seguro, u otra cosa?
+Una pregunta rápida: ¿qué necesita que hagan sus visitantes al llegar? ¿Firmar sus reglas, responder preguntas de salud, entregar un certificado de seguro, u otra cosa?
 
 Solo responda a este correo. Leo todas las respuestas.${SIGNATURE}`,
     },
