@@ -17,4 +17,5 @@ export * from './pack-updates.ts';
 export * from './webhooks.ts';
 export * from './setup-help.ts';
 export * from './staff-emails.ts';
+export * from './paper-forms.ts';
 export * from './auditor.ts';

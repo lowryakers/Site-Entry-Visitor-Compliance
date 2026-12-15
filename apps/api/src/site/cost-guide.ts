@@ -199,9 +199,9 @@ export const COST_TEXT = {
     es: '¿Hay un plan gratuito?',
   },
   a2: {
-    en: '{free}{entrisa} has no free plan; it has a {days}-day free trial. A card is needed to start it; you are not charged until it ends, and not at all if you cancel before then.',
+    en: '{free}{entrisa} has no free plan; it has a {days}-day free trial. A payment method is needed to start it; you are not charged until it ends, and not at all if you cancel before then.',
     // es: needs a native read
-    es: '{free}{entrisa} no tiene plan gratuito; tiene una prueba gratis de {days} días. Se necesita una tarjeta para empezarla; no se cobra hasta que termina, y nada si cancela antes.',
+    es: '{free}{entrisa} no tiene plan gratuito; tiene una prueba gratis de {days} días. Se necesita un método de pago para empezarla; no se cobra hasta que termina, y nada si cancela antes.',
   },
   q3: {
     en: 'Do I need an iPad or other hardware?',

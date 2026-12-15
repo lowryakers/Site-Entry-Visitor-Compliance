@@ -38,7 +38,7 @@ for (const screen of [
 }
 
 for (const language of ['en', 'es'] as const) {
-  test(`/signup in ${language}: says the card is charged automatically after the trial`, async ({
+  test(`/signup in ${language}: says the payment method is charged automatically after the trial`, async ({
     page,
   }, testInfo) => {
     await useLanguage(page, language);

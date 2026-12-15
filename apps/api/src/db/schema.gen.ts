@@ -332,6 +332,26 @@ export interface PackBaselines {
   setup: string | null;
 }
 
+export interface PaperFormDrafts {
+  added_agreements: Generated<Json>;
+  approved: Generated<Json>;
+  content: Json | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  data: Buffer | null;
+  failure: string | null;
+  id: Generated<string>;
+  org_id: string;
+  previewed: Generated<string[]>;
+  read_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  source_text: string | null;
+  state: Generated<string>;
+  storage_key: string | null;
+}
+
 export interface PendingUploads {
   added_by: string | null;
   attempts: Generated<number>;
@@ -347,6 +367,7 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  paper_form_draft_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
   scope: string;
@@ -670,6 +691,7 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
+  paper_form_drafts: PaperFormDrafts;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;

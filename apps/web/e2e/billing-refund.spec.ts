@@ -115,7 +115,7 @@ for (const language of ['en', 'es'] as const) {
       await expect(
         page.getByRole('heading', { name: fill(l['refund.done'], { amount: '$147.00' }) }),
       ).toBeVisible();
-      await expect(page.getByText(l['refund.doneCard'])).toBeVisible();
+      await expect(page.getByText(l['refund.doneStatement'])).toBeVisible();
       await expect(
         page.getByText(fill(l['refund.doneRecords'], { date: DATES[language].until })),
       ).toBeVisible();

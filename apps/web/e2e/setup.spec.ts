@@ -35,7 +35,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await expect(page.getByText(m['setup.unsaved'])).toBeVisible();
   await screenIsSound(page);
   await page.getByRole('button', { name: m['setup.save'] }).click();
-  await expect(page.getByText(m['setup.saved'])).toBeVisible();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
   await expect(page.getByText(m['setup.unsaved'])).toHaveCount(0);
 
   // Publish new wording for the site rules.
@@ -46,7 +46,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await wording.getByLabel(m['setup.spanish']).fill('Casco puesto en todo momento.');
   await screenIsSound(page);
   await page.getByRole('button', { name: m['agreement.publish'].replace('{n}', '2') }).click();
-  await expect(page.getByText(m['setup.saved'])).toBeVisible();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
 
   // The next driver is asked the new question and signs the new wording.
   await page.goto(site.qrPath);
@@ -67,4 +67,43 @@ test('the setup screens are not offered to a visitor’s QR link, and need a ses
   await useLanguage(page, 'en');
   await page.goto('/app/setup');
   await expect(page.getByRole('heading', { name: m['login.title'] })).toBeVisible();
+});
+
+// "Saved" is a promise to the owner that leaving now loses nothing, so it
+// waits for the server. The PUT is held open here, not slowed: while it is
+// held the screen still says the change is unsaved, and only the answer
+// turns it into "Saved".
+test('a type editor says "Saved" only once the server has the change', async ({ page }, info) => {
+  const driver = starter?.visitorTypes.find((t) => t.key === 'driver');
+  const [first, second] = driver?.questions ?? [];
+  if (!driver || !first || !second) throw new Error('starter pack changed');
+  await useLanguage(page, 'en');
+  await signUpSite(page, `saved-waits-${info.project.name}`);
+  await page.goto('/app/setup');
+  await page.getByRole('link', { name: new RegExp(driver.name.en) }).click();
+
+  let sent!: () => void;
+  const putSent = new Promise<void>((resolve) => (sent = resolve));
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/staff/visitor-types/*', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    sent();
+    await released;
+    await route.fallback();
+  });
+
+  const rows = page.locator('section').filter({ hasText: m['type.questions'] });
+  await rows.getByRole('button', { name: m['question.moveUp'] }).nth(1).click();
+  await page.getByRole('button', { name: m['setup.save'] }).click();
+  await putSent;
+  await expect(page.getByText(m['setup.unsaved'], { exact: true })).toBeVisible();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toHaveCount(0);
+
+  release();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
+  await expect(page.getByText(m['setup.unsaved'], { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(`1. ${second.label.en}`)).toBeVisible();
+  await expect(page.getByText(`2. ${first.label.en}`)).toBeVisible();
 });

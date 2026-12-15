@@ -58,7 +58,7 @@ for (const language of ['en', 'es'] as const) {
     await emails.getByRole('button', { name: m['emails.dailyStart'] }).click();
     // The address is shown in full while the log is on.
     await expect(emails.getByText(outside, { exact: true })).toBeVisible();
-    await expect(emails.getByText(m['settings.saved'])).toBeVisible();
+    await expect(emails.getByText(m['settings.saved'], { exact: true })).toBeVisible();
     await screenIsSound(page);
     await shoot(page, emails, `setup-on-${language}-${device}`);
     await emails.getByRole('switch', { name: m['emails.weekly'] }).click();

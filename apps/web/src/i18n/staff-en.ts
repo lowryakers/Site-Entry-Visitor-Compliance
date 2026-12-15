@@ -30,7 +30,7 @@ export const staffEn = {
   'login.submit': 'Email me a sign-in link',
   'login.noAccount': 'New here? Set up your site',
   'signup.charge':
-    'After your {days}-day free trial, your card is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
+    'After your {days}-day free trial, your payment method is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
   'signup.legal.before': 'By starting your trial you agree to the',
   'signup.legal.terms': 'Terms of Service',
   'signup.legal.and': 'and',
@@ -413,7 +413,7 @@ export const staffEn = {
   'billing.askOwner': 'Ask your site’s owner to switch it back on.',
   'billing.ownerOnly': 'Only the owner can change billing.',
   'billing.trialHint':
-    'Your QR code goes live as soon as your {days}-day free trial starts. Add a card now: nothing is charged until the trial ends, and you can cancel any time before.',
+    'Your QR code goes live as soon as your {days}-day free trial starts. Add a payment method now: nothing is charged until the trial ends, and you can cancel any time before.',
   'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
   'billing.monthly': '${price} per location per month',
   'billing.yearly': '${price} per location per year',
@@ -421,7 +421,7 @@ export const staffEn = {
   'billing.startMonthly': 'Start free trial, ${price} a month',
   'billing.startYearly': 'Start free trial, ${price} a year',
   'billing.cardOnStripe':
-    'You’ll enter your card on Stripe’s page. Nothing is charged until the trial ends.',
+    'You’ll enter your payment method on Stripe’s page. Nothing is charged until the trial ends.',
   'billing.checkoutFailed': 'We couldn’t open checkout. Please try again, or write to {email}.',
   'billing.portalFailed':
     'We couldn’t open the billing portal. Please try again, or write to {email}.',
@@ -432,7 +432,7 @@ export const staffEn = {
   'billing.status.trialing': 'Free trial until {date}',
   'billing.status.active': 'Active',
   'billing.status.past_due':
-    'Payment failed. Stripe is retrying; update your card to avoid interruption. Sign-in keeps working meanwhile.',
+    'Payment failed. Stripe is retrying; update your payment method to avoid interruption. Sign-in keeps working meanwhile.',
   'billing.status.canceled': 'Canceled. QR sign-in is off.',
   'billing.status.unpaid': 'Unpaid. QR sign-in is off.',
   'billing.status.incomplete': 'Waiting for the first payment.',
@@ -442,14 +442,15 @@ export const staffEn = {
   'billing.plan.yearly': 'Yearly plan',
   'billing.renews': 'Renews {date}',
   'billing.endsNoCharge': 'Your plan ends {date}. You won’t be charged.',
-  'billing.firstCharge': 'Your card is charged ${price} on {date}, unless you cancel before then.',
+  'billing.firstCharge':
+    'Your payment method is charged ${price} on {date}, unless you cancel before then.',
   'billing.manageHint':
-    'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
+    'Your payment method, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
   'billing.deletesOn':
     'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
   'billing.downloadRecords': 'Download records',
-  'billing.manage': 'Manage card, invoices and plan',
+  'billing.manage': 'Manage payment method, invoices and plan',
   'billing.keep': 'Keep my plan',
   'billing.kept': 'Your plan is active again. You won’t lose access.',
   'billing.keepFailed': 'We couldn’t keep your plan. Please try again, or write to {email}.',
@@ -496,7 +497,7 @@ export const staffEn = {
   'refund.records': 'Your records stay downloadable until {date}.',
   'refund.confirm': 'Refund and end my plan',
   'refund.done': 'Refunded {amount}.',
-  'refund.doneCard': 'It usually shows on your card in 5 to 10 business days.',
+  'refund.doneStatement': 'It usually shows on your statement in 5 to 10 business days.',
   'refund.doneRecords': 'Your plan has ended. You can download your records until {date}.',
   'refund.back': 'Back to Billing',
   'refund.failed':
@@ -513,7 +514,7 @@ export const staffEn = {
   'start.done': 'done',
   'start.trialAction': 'Start free trial',
   'start.trialThen':
-    'Then ${price} per location per month. You’ll enter your card on Stripe’s page; nothing is charged until the trial ends.',
+    'Then ${price} per location per month. You’ll enter your payment method on Stripe’s page; nothing is charged until the trial ends.',
   'start.trialYearly': 'Prefer yearly (${price}, two months free)?',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.procedure':
@@ -835,6 +836,81 @@ export const staffEn = {
   'emails.dailyStart': 'Start the daily log',
   'emails.dailyOn': 'Each morning, yesterday’s log goes to',
   'emails.dailyStop': 'Stop the daily log',
+  'paperForm.open': 'Start from your current form',
+  'paperForm.openHint':
+    'Send a photo, PDF or the text of a blank copy of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',
+  'paperForm.back': 'Back to Setup',
+  'paperForm.backToStart': 'Start from your current form',
+  'paperForm.title': 'Start from your current form',
+  'paperForm.sendTitle': 'Send your form',
+  'paperForm.intro':
+    'Send a blank copy of the sign-in form you use today: a photo, a PDF or its text. We draft your visitor types, yes or no questions and agreements from it, in your words, with a Spanish version. Nothing changes on your site until you preview and add each visitor type.',
+  'paperForm.privacy':
+    'Your form is read by an AI model from Anthropic to make the draft. We delete the form as soon as the draft is made, or if it cannot be made. The draft is deleted {hours} hours after you send the form.',
+  'paperForm.blankTitle': 'Send a blank form only',
+  'paperForm.blankBody':
+    'Use a copy no visitor has filled in: no names, signatures, phone numbers, dates or answers. Never send a filled-in copy or anyone’s answers to health or screening questions. If the form shows a visitor’s details, we delete it without making a draft.',
+  'paperForm.onlyHere':
+    'We deleted this form as soon as the draft was made. It shows here only until you leave this page. The draft is kept until {date}.',
+  'paperForm.formDeleted':
+    'We deleted your form as soon as the draft was made. The draft is kept until {date}.',
+  'paperForm.choose': 'Send a photo or PDF',
+  'paperForm.sending': 'Sending…',
+  'paperForm.paste': 'Or paste the text of your form',
+  'paperForm.draftText': 'Draft from this text',
+  'paperForm.tooLarge': 'That file is over 8 MB. Try a smaller photo or PDF.',
+  'paperForm.unreadableFile': 'That file could not be read. Try a photo or a PDF.',
+  'paperForm.drafts': 'Your drafts',
+  'paperForm.source.photo': 'Photo',
+  'paperForm.source.pdf': 'PDF',
+  'paperForm.source.text': 'Pasted text',
+  'paperForm.state.reading': 'Reading…',
+  'paperForm.state.ready': 'Ready to check',
+  'paperForm.state.failed': 'No draft',
+  'paperForm.deletes': 'Deleted {date}',
+  'paperForm.gone':
+    'This draft is no longer here. Drafts are deleted a day after the form is sent.',
+  'paperForm.draftTitle': 'Your draft',
+  'paperForm.reading': 'Reading your form. This can take a minute.',
+  'paperForm.failure.unreadable':
+    'We could not find a sign-in form in what you sent. Try a clearer photo, or paste the text.',
+  'paperForm.failure.filled_in':
+    'This form has a visitor’s details on it, so we deleted it without making a draft. Send a blank copy instead.',
+  'paperForm.failure.invalid':
+    'We could not make a draft that fits Entrisa from this form. Try again, or paste the text.',
+  'paperForm.failure.unavailable':
+    'Drafting is not available right now. Try again in a few minutes.',
+  'paperForm.tryAgain': 'Try again',
+  'paperForm.check':
+    'Check each part against your form. The Spanish was translated for you: have a Spanish speaker read it before your visitors do.',
+  'paperForm.nativeRead': 'Needs a native read',
+  'paperForm.unsure': 'Not sure:',
+  'paperForm.original': 'Your form',
+  'paperForm.photoAlt': 'The photo of your form',
+  'paperForm.openPdf': 'Open your PDF',
+  'paperForm.questions': 'Questions',
+  'paperForm.noQuestions': 'No questions.',
+  'paperForm.stops': 'Anyone who answers {answer} is stopped and sees: “{message}”',
+  'paperForm.yes': 'Yes',
+  'paperForm.no': 'No',
+  'paperForm.agreements': 'Agreements',
+  'paperForm.noAgreements': 'No agreements.',
+  'paperForm.spanish': 'Spanish version',
+  'paperForm.insurance': 'Asks for a certificate of insurance.',
+  'paperForm.preview': 'Preview as a visitor',
+  'paperForm.previewTitle': 'What a visitor sees',
+  'paperForm.previewLanguage': 'Language of the preview',
+  'paperForm.previewIn.en': 'English',
+  'paperForm.previewIn.es': 'Español',
+  'paperForm.previewYes.en': 'Yes',
+  'paperForm.previewYes.es': 'Sí',
+  'paperForm.previewNo.en': 'No',
+  'paperForm.previewNo.es': 'No',
+  'paperForm.previewFirst': 'Preview it before you add it.',
+  'paperForm.approve': 'Add {name} to your site',
+  'paperForm.added': '{name} is on your site.',
+  'paperForm.edit': 'Change it',
+  'paperForm.discard': 'Delete this draft now',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;
