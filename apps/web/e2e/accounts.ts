@@ -9,12 +9,15 @@
 // keeps on the element.
 import {
   expect,
+  test,
   type ConsoleMessage,
   type Locator,
   type Page,
   type Request,
   type Response,
 } from '@playwright/test';
+import type { EntryPointInfo, SignUpRequest } from '@app/shared';
+import { LEGAL_VERSIONS } from '@app/shared/legal';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
@@ -350,6 +353,50 @@ export async function signUpSite(
   await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
   await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
   const url = await page.locator('code').first().textContent();
+  if (!url) throw new Error('no QR link');
+  return { email, qrPath: new URL(url).pathname };
+}
+
+/**
+ * A site signed up through the API, for tests whose subject begins after
+ * sign-up. The same request the form sends (POST /api/signup, from the test's
+ * own address with the site's Origin, the browser's time zone, the current
+ * Terms and Privacy versions), then the emailed link used as the app uses it
+ * (POST /api/auth/consume), which leaves this page's browser signed in as the
+ * owner. Returns what `signUpSite` returns. The sign-up form itself is the
+ * subject of `signUpSite` and the signup-*.spec.ts suites, so it is still
+ * driven in a browser on every device.
+ */
+export async function signUpSiteByRequest(
+  page: Page,
+  label: string,
+  packId = 'starter',
+  company = `Site ${label}`,
+): Promise<Site> {
+  const pack = PACKS.find((p) => p.id === packId);
+  if (!pack) throw new Error(`no pack ${packId}`);
+  const email = `owner-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
+  const timezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const headers = { origin: new URL(test.info().project.use.baseURL ?? '').origin };
+  const request: SignUpRequest = {
+    organizationName: company,
+    locationName: 'Plant 1',
+    timezone,
+    packId,
+    setup: 'full',
+    name: 'Sam Lee',
+    email,
+    language: 'en',
+    acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
+  };
+  const sent = await page.request.post('/api/signup', { data: request, headers });
+  expect(sent.status(), `sign-up answered ${await sent.text()}`).toBe(200);
+  const token = (await latestLinkTo(email)).split('/').pop() ?? '';
+  const used = await page.request.post('/api/auth/consume', { data: { token }, headers });
+  expect(used.status(), `the emailed link answered ${await used.text()}`).toBe(200);
+  const points = await page.request.get('/api/staff/entry-points');
+  expect(points.status()).toBe(200);
+  const url = ((await points.json()) as EntryPointInfo[]).find((p) => p.kind === 'qr')?.url;
   if (!url) throw new Error('no QR link');
   return { email, qrPath: new URL(url).pathname };
 }

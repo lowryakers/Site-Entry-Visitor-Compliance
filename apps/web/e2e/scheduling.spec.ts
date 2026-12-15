@@ -3,11 +3,12 @@
 // checks in with the booking attached. Every new screen passes axe.
 import { mkdirSync } from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
+import type { ScheduleSettings, ScheduleSettingsUpdate } from '@app/shared';
 import type { Language } from '@app/shared/locale';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { bookingEs } from '../src/i18n/booking-es.ts';
 import { expect, test } from './test.ts';
-import { signUpSite, type Site } from './accounts.ts';
+import { signUpSite, signUpSiteByRequest, type Site } from './accounts.ts';
 import { textsTo } from './mailbox.ts';
 import { answerAll, certificatePhoto, fillContact, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
@@ -54,6 +55,27 @@ async function turnOnBooking(page: Page): Promise<string> {
   const url = await section.locator('code').textContent();
   if (!url) throw new Error('no booking link');
   return new URL(url).pathname;
+}
+
+/**
+ * The same as `turnOnBooking`, through the API (GET, then PUT the schedule
+ * settings, as Setup's Save does), for a test whose subject is the booking and
+ * not the Setup screen; `turnOnBooking` keeps that screen checked elsewhere here.
+ */
+async function turnOnBookingByRequest(page: Page): Promise<string> {
+  const headers = { origin: new URL(test.info().project.use.baseURL ?? '').origin };
+  const current = await page.request.get('/api/staff/schedule/settings');
+  expect(current.status()).toBe(200);
+  const { bookingUrl: _, ...settings } = (await current.json()) as ScheduleSettings;
+  const update: ScheduleSettingsUpdate = {
+    ...settings,
+    enabled: true,
+    hours: Array.from({ length: 7 }, () => ({ open: '00:00', close: '23:30' })),
+    minNoticeMinutes: 0,
+  };
+  const saved = await page.request.put('/api/staff/schedule/settings', { data: update, headers });
+  expect(saved.status(), `saving the schedule answered ${await saved.text()}`).toBe(200);
+  return new URL(((await saved.json()) as ScheduleSettings).bookingUrl).pathname;
 }
 
 /**
@@ -160,8 +182,10 @@ for (const language of ['en', 'es'] as const) {
       const b = BOOKING[language];
       const m = CATALOG[language];
       await useLanguage(page, 'en');
-      const site = await signUpSite(page, `book-${language}-${size}-${info.workerIndex}`);
-      const bookingPath = await turnOnBooking(page);
+      // Sign-up and Setup's booking switch are not this test's subject (the rest
+      // of this file drives them in the browser): the same requests they send.
+      const site = await signUpSiteByRequest(page, `book-${language}-${size}-${info.workerIndex}`);
+      const bookingPath = await turnOnBookingByRequest(page);
 
       await useLanguage(page, language);
       const company = `Ruta ${language} ${size} ${info.workerIndex}`;
