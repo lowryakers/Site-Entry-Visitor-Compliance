@@ -99,6 +99,9 @@ SELECT app.make_append_only('visit_video_watches');
 ALTER TABLE visit_video_watches ADD COLUMN recorded_at timestamptz;
 CREATE TRIGGER visit_video_watches_recorded_at BEFORE INSERT ON visit_video_watches
   FOR EACH ROW EXECUTE FUNCTION app.stamp_recorded_at();
+-- Sealed, so the app's role can only read and add (0048): no UPDATE or DELETE.
+-- Retention removes rows through app_resolver's own grants.
+REVOKE UPDATE, DELETE ON visit_video_watches FROM app_runtime;
 
 -- ── Watching it on one's own phone, from the gate ───────────────────────────
 -- Where the site does not show the video at the gate, the gate (a visitor's
