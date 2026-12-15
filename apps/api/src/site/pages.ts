@@ -378,6 +378,9 @@ details.menu,header.top a.cta-m{display:none}
 const ES_HEADER_STYLE = `
 @media (max-width:480px){
   header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
+  /* Its link is 44x44 like the demo mark's, grown left into the page's margin so
+     nothing else in the row moves. */
+  header.top .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
 }
 /* With the demo link too, the three fit only from about 426px in a wide font:
    up to 440px the button is left out, as every header does under 360px. */
