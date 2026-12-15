@@ -65,7 +65,7 @@ for (const language of ['en', 'es'] as const) {
       );
     const table = hosts.getByRole('table', { name: m['list.caption'] });
     await expect(table).toBeVisible();
-    await expect(table.getByText(m['list.problem.name_missing'])).toBeVisible();
+    await expect(table.getByText(m['list.problem.name_missing'], { exact: true })).toBeVisible();
     await expect(table.getByText(m['list.problem.language_invalid'])).toBeVisible();
     await expect(hosts.getByText(fill(m['list.summary'], { good: 2, bad: 2 }))).toBeVisible();
     await screenIsSound(page);
