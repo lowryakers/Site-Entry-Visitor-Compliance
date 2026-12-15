@@ -3,8 +3,8 @@
 // and kept on the server as the same record.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import type { RollCall, VisitSummary } from '@app/shared';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { RollCall, RollCallSummary, VisitSummary } from '@app/shared';
+import type { BrowserContext, Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
@@ -44,6 +44,76 @@ const current = async (page: Page) =>
 /** Who the server has marked, and by whom, once the phone has sent its taps. */
 const marksOnServer = (page: Page) =>
   expect.poll(async () => (await current(page))?.people.map((p) => [p.visitorName, p.accountedBy]));
+
+/**
+ * Every tap the server took from this page, as "<visitId> true|false": counted,
+ * so a tap sent twice (or never) shows. Starts are not counted: one sent just
+ * as the signal goes can reach the server with its answer lost, and is sent
+ * again (the same id, so the same roll call; the history below counts those).
+ */
+function takenFrom(page: Page) {
+  const taken: string[] = [];
+  page.on('response', (response) => {
+    const request = response.request();
+    const path = new URL(response.url()).pathname;
+    if (request.method() !== 'POST' || response.status() !== 200) return;
+    if (!/^\/api\/staff\/roll-calls\/[^/]+\/marks$/.test(path)) return;
+    const mark = request.postDataJSON() as { visitId: string; accounted: boolean };
+    taken.push(`${mark.visitId} ${String(mark.accounted)}`);
+  });
+  return taken;
+}
+
+/**
+ * Finishes the roll call, then checks the record: one roll call, both people
+ * on it and both accounted for (the server's own row counts), and each tap
+ * sent once.
+ */
+async function finishedOnce(page: Page, taken: string[]) {
+  const people = (await current(page))?.people ?? [];
+  await page.getByRole('button', { name: m['rollCall.finish'] }).click();
+  await expect(page.getByText(/· 2 of 2 · started by Sam Lee$/)).toBeVisible();
+  const history = (await (
+    await page.request.get('/api/staff/roll-calls')
+  ).json()) as RollCallSummary[];
+  expect(history.map((h) => [h.total, h.accounted, h.startedBy])).toEqual([[2, 2, 'Sam Lee']]);
+  expect(taken.toSorted()).toEqual(people.map((p) => `${p.visitId} true`).toSorted());
+}
+
+/**
+ * Two on site, the list and the app kept on the phone; a roll call begun with
+ * no signal, Ana marked, the page reloaded with no signal, then Bo marked.
+ */
+async function markedAcrossReload(page: Page, info: TestInfo) {
+  await useLanguage(page, 'en');
+  const site = await signUpSite(page, `rcreload-${info.project.name}`);
+  await driverArrives(page, site.qrPath, 'Ana');
+  await driverArrives(page, site.qrPath, 'Bo');
+  await onSiteLoaded(page, 2);
+  // The app's own files are kept on the phone, so it opens with no signal.
+  await page.waitForFunction(async () => {
+    if (!navigator.serviceWorker.controller) return false;
+    const shell = await (await caches.open('entrisa-app-shell')).match('/app');
+    const kept = (await (await caches.open('entrisa-app-files')).keys()).map((r) => r.url);
+    const loaded = performance
+      .getEntriesByType('resource')
+      .map((e) => e.name)
+      .filter((n) => n.startsWith(`${location.origin}/assets/`));
+    return Boolean(shell) && loaded.every((u) => kept.includes(u));
+  });
+  await openRollCall(page);
+
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: m['rollCall.begin'] }).click();
+  await person(page, 'Ana Muster').click();
+  await expect(tally(page)).toHaveText(counted(1, 2));
+
+  await page.reload();
+  await expect(fromSaved(page)).toBeVisible();
+  await expect(person(page, 'Ana Muster')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tally(page)).toHaveText(counted(1, 2));
+  await person(page, 'Bo Muster').click();
+}
 
 test('a roll call starts with no signal and the server keeps the same record', async ({
   page,
@@ -171,47 +241,21 @@ test('two wardens with no signal end up on one roll call, the earlier one', asyn
 test.describe('with the service worker', () => {
   test.use({ serviceWorkers: 'allow' });
 
+  // Playwright's WebKit cannot load a page while offline, even one a service
+  // worker answers from its cache ("WebKit encountered an internal error" at
+  // reload, with the worker in control and its cache filled). Safari itself
+  // does; this is the harness. Chromium checks the worker on every run.
+  test.skip(
+    ({ browserName }) => browserName === 'webkit',
+    'Playwright WebKit cannot reload offline through a service worker',
+  );
+
   test('nothing is lost when the page is reloaded with no signal', async ({
     page,
     context,
-    browserName,
   }, info) => {
-    // Playwright's WebKit cannot load a page while offline, even one a service
-    // worker answers from its cache ("WebKit encountered an internal error" at
-    // reload, with the worker in control and its cache filled). Safari itself
-    // does; this is the harness. Chromium checks the worker on every run.
-    test.skip(
-      browserName === 'webkit',
-      'Playwright WebKit cannot reload offline through a service worker',
-    );
-    await useLanguage(page, 'en');
-    const site = await signUpSite(page, `rcreload-${info.project.name}`);
-    await driverArrives(page, site.qrPath, 'Ana');
-    await driverArrives(page, site.qrPath, 'Bo');
-    await onSiteLoaded(page, 2);
-    // The app's own files are kept on the phone, so it opens with no signal.
-    await page.waitForFunction(async () => {
-      if (!navigator.serviceWorker.controller) return false;
-      const shell = await (await caches.open('entrisa-app-shell')).match('/app');
-      const kept = (await (await caches.open('entrisa-app-files')).keys()).map((r) => r.url);
-      const loaded = performance
-        .getEntriesByType('resource')
-        .map((e) => e.name)
-        .filter((n) => n.startsWith(`${location.origin}/assets/`));
-      return Boolean(shell) && loaded.every((u) => kept.includes(u));
-    });
-    await openRollCall(page);
-
-    await context.setOffline(true);
-    await page.getByRole('button', { name: m['rollCall.begin'] }).click();
-    await person(page, 'Ana Muster').click();
-    await expect(tally(page)).toHaveText(counted(1, 2));
-
-    await page.reload();
-    await expect(fromSaved(page)).toBeVisible();
-    await expect(person(page, 'Ana Muster')).toHaveAttribute('aria-pressed', 'true');
-    await expect(tally(page)).toHaveText(counted(1, 2));
-    await person(page, 'Bo Muster').click();
+    const taken = takenFrom(page);
+    await markedAcrossReload(page, info);
 
     // On site now, with no signal: the saved list, dated.
     await page.goto('/app');
@@ -227,6 +271,42 @@ test.describe('with the service worker', () => {
       ['Ana Muster', 'Sam Lee'],
       ['Bo Muster', 'Sam Lee'],
     ]);
+    await finishedOnce(page, taken);
+  });
+
+  // The order that lost the race: the signal is back while the app is still
+  // opening, so its "online" event has gone before the roll call is on screen
+  // to hear it. The page's clock stands still, so the regular sync never comes
+  // to the rescue: what was waiting must go the moment the roll call opens.
+  test('what was marked with no signal goes as soon as the roll call opens, signal already back', async ({
+    page,
+    context,
+  }, info) => {
+    if (!process.env.FAKETIME) await page.clock.install();
+    const taken = takenFrom(page);
+    await markedAcrossReload(page, info);
+
+    await page.goto('/app');
+    await expect(page.getByText(m['onSite.saved'].split('{time}')[0] ?? '')).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 1_000);
+    await page.evaluate(() => {
+      window.addEventListener('online', () => {
+        document.documentElement.dataset.backOnline = 'yes';
+      });
+    });
+    await context.setOffline(false);
+    await expect(page.locator('html')).toHaveAttribute('data-back-online', 'yes');
+
+    // A still clock has no animation frames for a click to wait for.
+    await page.getByRole('link', { name: m['rollCall.start'] }).click({ force: true });
+    await expect(tally(page)).toHaveText(counted(2, 2));
+    await marksOnServer(page).toEqual([
+      ['Ana Muster', 'Sam Lee'],
+      ['Bo Muster', 'Sam Lee'],
+    ]);
+    await expect(fromSaved(page)).toBeHidden();
+    await page.clock.resume();
+    await finishedOnce(page, taken);
   });
 });
 
