@@ -10,7 +10,7 @@
 // is still open. Fetched on demand, early: as soon as the page sees a
 // remembered visitor or a kept pass.
 //
-// An invited visitor (decision 0083) arrives here too: the invite page left
+// An invited visitor (decision 0088) arrives here too: the invite page left
 // their details, the invite's type and host, and its certificates on the
 // phone. The greeting says they are expected; the agreements they signed
 // before arriving are covered, as the site confirms; the questions are asked
@@ -100,7 +100,7 @@ function welcomeFor(
   const phone = person.phone.trim();
   if (!person.firstName.trim() || !person.lastName.trim() || (!email && !phone)) return null;
   if ((email && !looksLikeEmail(email)) || (phone && !looksLikePhone(phone))) return null;
-  // An invite this phone holds (decision 0083) names the type and host; the
+  // An invite this phone holds (decision 0088) names the type and host; the
   // site says at the check whether it is this site's.
   const invite = heldInvite.get();
   const invitedType = config.visitorTypes.find((v) => v.id === invite?.visitorTypeId);
@@ -135,7 +135,7 @@ let checks: {
   key: string;
   covered: Promise<CoveredAgreement[] | null>;
   onFile: Promise<Record<string, GivenDocument>>;
-  /** The invite's token, when the site said it is open here for this type (decision 0083). */
+  /** The invite's token, when the site said it is open here for this type (decision 0088). */
   invite: Promise<string | null>;
   /** The covered answer has been used for a sign-in. */
   used: boolean;
@@ -158,7 +158,7 @@ function checksFor(
           () => null,
         )
       : Promise.resolve([]);
-  // An invite for this type (decision 0083): is it this site's and still
+  // An invite for this type (decision 0088): is it this site's and still
   // open, and what was signed through it? Ended: the phone forgets it.
   const held = heldInvite.get();
   const invited =
@@ -215,7 +215,7 @@ export function takeCovered(entryToken: string, typeId: string, email: string) {
 
 /**
  * The invite's token for the sign-in that used the covered answer above, once
- * (decision 0083): only when the site said the invite is open here, for this
+ * (decision 0088): only when the site said the invite is open here, for this
  * type and email. A sign-in sent again (after "ended", or changed wording)
  * goes without it, so the phone never repeats a refused invite.
  */
@@ -292,7 +292,7 @@ export function WelcomeBack({
   const { t, language } = useInviteI18n();
   // Worked out once, from the details as they were when it opened.
   const [found] = useState(() => welcomeFor(config, entryToken, person));
-  // Expected today (decision 0083): until the site says the invite is not open here.
+  // Expected today (decision 0088): until the site says the invite is not open here.
   const [invited, setInvited] = useState(found?.invited === true);
   const [showErrors, setShowErrors] = useState(false);
   // What is new: null until the site has answered.

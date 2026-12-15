@@ -1,4 +1,4 @@
-// What the invite page (decision 0083) leaves on the visitor's phone for the
+// What the invite page (decision 0088) leaves on the visitor's phone for the
 // gate: the invite's link token, the visitor type and host it is for, its
 // day, and the token of each certificate added. Never an answer to a
 // screening question: the invite asks none. Read by "Welcome back"; written by

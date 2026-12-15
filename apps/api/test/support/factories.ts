@@ -61,7 +61,10 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   booking_files: 'org_id',
   previous_records: 'org_id',
   setup_forms: 'org_id',
+  paper_form_drafts: 'org_id',
   review_asks: 'org_id',
+  staff_email_settings: 'org_id',
+  staff_email_runs: 'org_id',
   auditor_links: 'org_id',
   record_seals: 'org_id',
   pack_baselines: 'org_id',
@@ -373,6 +376,16 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute();
   },
+  staff_email_settings: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_settings')
+      .values({ org_id: orgId, weekly_summary: false, daily_log_to: 'gate@example.com' })
+      .execute(),
+  staff_email_runs: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_runs')
+      .values({ org_id: orgId, kind: 'weekly', key: '2026-12-07' })
+      .execute(),
   setup_forms: async (tx, orgId) => {
     const data = Buffer.from('%PDF-1.4 sign-in form');
     return tx
@@ -385,6 +398,20 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         sha256: createHash('sha256').update(data).digest('hex'),
         data,
         uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
+  paper_form_drafts: async (tx, orgId) => {
+    const text = 'Visitor sign-in. Wear safety glasses.';
+    return tx
+      .insertInto('paper_form_drafts')
+      .values({
+        org_id: orgId,
+        created_by: await makeUser(tx, orgId),
+        content_type: 'text/plain',
+        size_bytes: Buffer.byteLength(text),
+        sha256: createHash('sha256').update(text).digest('hex'),
+        source_text: text,
       })
       .execute();
   },

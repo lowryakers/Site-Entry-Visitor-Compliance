@@ -1,4 +1,4 @@
-// Pre-registration invites (decision 0083): staff invite a visitor; the visitor
+// Pre-registration invites (decision 0088): staff invite a visitor; the visitor
 // gives details, signs and adds a certificate on the invite page; at the gate
 // the screening questions are asked fresh and the visit takes the invite's
 // signatures as its own, marked as signed before arrival. The invite ends the

@@ -284,7 +284,7 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   booking_files: 'removed after 90 days by design',
   // Which reminder emails were sent: Entrisa's bookkeeping, not evidence.
   document_notices: 'reminder bookkeeping',
-  // What a visitor signed on an invite page (decision 0083): an unused invite's
+  // What a visitor signed on an invite page (decision 0088): an unused invite's
   // go after 90 days, inside the record period, so sealing them would break
   // the chain. A used invite's are copied into the visit's own signatures,
   // which are sealed.

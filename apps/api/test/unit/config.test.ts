@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseConfig, ServerConfig } from '../../src/config.ts';
+import { paperFormSettings, parseConfig, ServerConfig } from '../../src/config.ts';
 
 it('refuses to start without a database URL, naming the setting', () => {
   expect(() => parseConfig(ServerConfig, {})).toThrow(/DATABASE_URL/);
@@ -93,4 +93,37 @@ it('reads the manage portal configuration as an optional bpc_ id', () => {
   expect(() =>
     parseConfig(ServerConfig, { ...base, STRIPE_PORTAL_CONFIGURATION_MANAGE: 'cus_123' }),
   ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
+});
+
+it('paper-form drafts (decision 0083): on exactly when ANTHROPIC_API_KEY is set; PAPER_FORM_DRAFTS can only turn it off; never the fake in production', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  const settings = (env: Record<string, string>) =>
+    paperFormSettings(parseConfig(ServerConfig, { ...base, ...env }));
+  // No key: off, whatever else is set.
+  expect(settings({})).toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: '' })).toBeNull();
+  expect(settings({ PAPER_FORM_DRAFTS: 'true', PAPER_FORM_MODEL: 'm' })).toBeNull();
+  expect(settings({ PAPER_FORM_PROVIDER: 'fake' })).toBeNull();
+  // The key alone turns it on, with the default model, in production too.
+  expect(settings({ ANTHROPIC_API_KEY: 'k' })).toEqual({
+    provider: 'anthropic',
+    apiKey: 'k',
+    model: 'claude-opus-5-5',
+  });
+  expect(settings({ ANTHROPIC_API_KEY: 'k', NODE_ENV: 'production' })).not.toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: 'k', PAPER_FORM_MODEL: 'm' })).toMatchObject({ model: 'm' });
+  // The override only turns it off.
+  expect(settings({ ANTHROPIC_API_KEY: 'k', PAPER_FORM_DRAFTS: 'false' })).toBeNull();
+  // The fake needs a stand-in key too, and never runs in production.
+  expect(settings({ ANTHROPIC_API_KEY: 'fake-key', PAPER_FORM_PROVIDER: 'fake' })).toEqual({
+    provider: 'fake',
+  });
+  expect(() =>
+    parseConfig(ServerConfig, {
+      ...base,
+      NODE_ENV: 'production',
+      ANTHROPIC_API_KEY: 'fake-key',
+      PAPER_FORM_PROVIDER: 'fake',
+    }),
+  ).toThrow(/never production/);
 });

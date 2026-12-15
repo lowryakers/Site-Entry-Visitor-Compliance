@@ -1,7 +1,15 @@
 import { TRIAL_DAYS } from '@app/shared';
 import { stripeProvider } from './billing/provider.ts';
 import { checkRetentionCoupons, NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
-import { parseConfig, reviewAskSettings, s3Settings, ServerConfig } from './config.ts';
+import {
+  paperFormSettings,
+  parseConfig,
+  reviewAskSettings,
+  s3Settings,
+  ServerConfig,
+} from './config.ts';
+import { anthropicReader } from './paper-forms/anthropic.ts';
+import { fakeReader } from './paper-forms/reader.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
 import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
@@ -88,6 +96,14 @@ const webhooks = config.WEBHOOK_SECRET_KEY
 // The retention coupons (decision 0038). The cancel route reads this object on
 // each request, so the start-up check below fills it in place.
 const retentionCoupons: RetentionCoupons = { ...NO_COUPONS };
+// "Start from your current form" (decision 0083): on wherever ANTHROPIC_API_KEY is set.
+const paperForms = paperFormSettings(config);
+const paperFormReader =
+  paperForms?.provider === 'anthropic'
+    ? anthropicReader({ apiKey: paperForms.apiKey, model: paperForms.model })
+    : paperForms?.provider === 'fake'
+      ? fakeReader()
+      : null;
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -99,6 +115,7 @@ const app = await buildServer({
   schedulingEnabled: config.SCHEDULING_ENABLED,
   demoEnabled: config.DEMO_ENABLED,
   reviewAsk: reviewAskSettings(config),
+  paperFormReader,
   webhooks,
   storage,
   billing,
@@ -123,6 +140,7 @@ storageLog.warn = (obj, msg) => {
   app.log.warn(obj, msg);
 };
 app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage');
+app.log.info({ paperFormDrafts: paperFormReader?.provider ?? 'off' }, 'paper form drafts');
 // Whether new checkouts can start (decision 0067): both prices found by lookup
 // key and equal to PRICES. A problem is logged at error level by the resolver;
 // the app starts either way, and checkout answers 502 until it is fixed.
@@ -180,6 +198,7 @@ const leadEmail =
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  publicUrl: config.PUBLIC_URL,
   storage,
   sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   webhooks,

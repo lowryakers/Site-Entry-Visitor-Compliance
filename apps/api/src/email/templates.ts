@@ -36,7 +36,7 @@ const cta = (language: Language, label: { en: string; es: string }): Cta => ({
 
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 const InviteData = LinkData.extend({ invitedBy: z.string() });
-// A visitor's invite (decision 0083): the link is cleared from the row once sent.
+// A visitor's invite (decision 0088): the link is cleared from the row once sent.
 const VisitorInviteData = z.strictObject({
   link: z.url(),
   name: z.string(),
@@ -107,6 +107,86 @@ const day = (iso: string, timeZone: string, language: Language) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone }).format(new Date(iso));
 
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
+
+// ── Staff emails (decision 0085) ────────────────────────────────────────────
+// Names, counts and times only. Never a screening answer, a phone number or a
+// visitor's email: the daily log can go to an address outside the account.
+const AlertFailedData = z.strictObject({
+  organizationName: z.string(),
+  hosts: z.array(z.strictObject({ name: z.string(), email: z.string() })).min(1),
+  link: z.url(),
+});
+const WeeklyData = z.strictObject({
+  organizationName: z.string(),
+  /** The week's Monday, written out in the email's language. */
+  weekOf: z.string(),
+  signIns: z.number().int().min(0),
+  alertsSent: z.number().int().min(0),
+  alertsFailed: z.number().int().min(0),
+  /** The week's records seals, oldest first; a day not sealed is absent (decision 0082). */
+  seals: z
+    .array(z.strictObject({ day: z.iso.date(), hash: z.string().regex(/^[0-9a-f]{64}$/) }))
+    .max(7),
+  link: z.url(),
+});
+const DailyLogData = z.strictObject({
+  organizationName: z.string(),
+  /** The day, written out in the email's language. */
+  day: z.string(),
+  visits: z
+    .array(
+      z.strictObject({
+        in: z.string(),
+        out: z.string().nullable(),
+        outMethod: z.enum(['self', 'host', 'replaced', 'auto']).nullable(),
+        name: z.string(),
+        company: z.string().nullable(),
+        type: z.string(),
+        host: z.string().nullable(),
+        location: z.string().nullable(),
+      }),
+    )
+    .min(1),
+});
+type DailyLogData = z.infer<typeof DailyLogData>;
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The week's seals, one per line: the day, then its whole SHA-256. */
+function sealLines(seals: z.infer<typeof WeeklyData>['seals'], language: Language): string {
+  const es = language === 'es';
+  if (!seals.length)
+    return es
+      ? 'Sellos de los registros: ningún día de esta semana tiene sello todavía.'
+      : 'Records seals: no day of this week is sealed yet.';
+  const day = new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const lines = seals.map((x) => `- ${day.format(new Date(`${x.day}T00:00:00Z`))}: ${x.hash}`);
+  return `${es ? 'Sellos de los registros de la semana' : 'The week’s records seals'}:\n${lines.join('\n')}`;
+}
+
+function logLine(v: DailyLogData['visits'][number], language: Language): string {
+  const es = language === 'es';
+  const out =
+    v.out === null
+      ? es
+        ? 'sigue registrado'
+        : 'still signed in'
+      : v.outMethod === 'auto'
+        ? es
+          ? `cerrado automáticamente ${v.out}`
+          : `closed automatically ${v.out}`
+        : v.out;
+  const who = v.company ? `${v.name} (${v.company})` : v.name;
+  const parts = [`${v.in} – ${out}`, who, v.type];
+  if (v.host) parts.push(`${es ? 'anfitrión' : 'host'}: ${v.host}`);
+  if (v.location) parts.push(v.location);
+  return `- ${parts.join(', ')}`;
+}
 
 // ── Bookings (decision 0047) ────────────────────────────────────────────────
 const BookingEmailData = z.object({
@@ -390,6 +470,57 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the owners (decision 0085): host alerts the outbox gave up on.
+  host_alert_failed: {
+    data: AlertFailedData,
+    render: (d: z.infer<typeof AlertFailedData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const lines = d.hosts.map((h) => `- ${h.name} (${h.email})`).join('\n');
+      return language === 'es'
+        ? {
+            subject: `${site}: un aviso a un anfitrión no llegó`,
+            text: `Estos avisos de ${d.organizationName} no se pudieron enviar, así que el anfitrión no supo que llegó su visitante:\n\n${lines}\n\nRevise cada correo en Configuración, Anfitriones, y corríjalo si está mal. Anfitriones y En el sitio muestran una nota roja hasta que un aviso llegue.\n\n${d.link}\n\nRecibe este correo porque es dueño de ${d.organizationName} en Entrisa. Para dejar de recibirlo, corrija o quite el anfitrión en Configuración, Anfitriones.`,
+          }
+        : {
+            subject: `${site}: an alert to a host didn't go through`,
+            text: `These alerts at ${d.organizationName} could not be sent, so the host was not told their visitor arrived:\n\n${lines}\n\nCheck each address in Setup, Hosts, and fix it if it is wrong. Hosts and On site show a red note until an alert goes through.\n\n${d.link}\n\nYou get this email because you own ${d.organizationName} on Entrisa. To stop it, fix or remove the host in Setup, Hosts.`,
+          };
+    },
+  },
+  // To the owners (decision 0085): last week in one line.
+  weekly_summary: {
+    data: WeeklyData,
+    render: (d: z.infer<typeof WeeklyData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            subject: `${site}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}`,
+            text: `${d.organizationName}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}, ${count(d.alertsSent, 'aviso enviado', 'avisos enviados')} a anfitriones, ${count(d.alertsFailed, 'fallido', 'fallidos')}.\n\n${sealLines(d.seals, 'es')}\n\nPuede desactivar este correo semanal en Configuración, Correos:\n\n${d.link}`,
+          }
+        : {
+            subject: `${site}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}`,
+            text: `${d.organizationName}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}, ${count(d.alertsSent, 'host alert', 'host alerts')} sent, ${d.alertsFailed} failed.\n\n${sealLines(d.seals, 'en')}\n\nTurn this weekly email off in Setup, Emails:\n\n${d.link}`,
+          };
+    },
+  },
+  // To the address an owner chose (decision 0085), which may be outside the
+  // site's team: yesterday's sign-ins, nothing a visitor answered.
+  daily_log: {
+    data: DailyLogData,
+    render: (d: DailyLogData, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const lines = d.visits.map((v) => logLine(v, language)).join('\n');
+      return language === 'es'
+        ? {
+            subject: `${site}, registros del ${d.day}: ${count(d.visits.length, 'visita', 'visitas')}`,
+            text: `${d.organizationName}, ${d.day}: ${count(d.visits.length, 'visita', 'visitas')}.\n\n${lines}\n\nUn dueño de ${d.organizationName} pidió en Entrisa que este registro llegue a este correo cada mañana. Para dejar de recibirlo, pídale que lo cambie en Configuración, Correos.`,
+          }
+        : {
+            subject: `${site}, sign-ins on ${d.day}: ${count(d.visits.length, 'visit', 'visits')}`,
+            text: `${d.organizationName}, ${d.day}: ${count(d.visits.length, 'visit', 'visits')}.\n\n${lines}\n\nAn owner of ${d.organizationName} asked Entrisa to send this log to this address each morning. To stop it, ask them to change it in Setup, Emails.`,
+          };
+    },
+  },
   // To the company's own inbox: why an owner is cancelling, so it can be answered (decision 0038).
   cancel_feedback: {
     data: CancelFeedbackData,
@@ -474,6 +605,11 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.booking_canceled.render(TEMPLATES.booking_canceled.data.parse(d), l),
   booking_request_staff: (d, l) =>
     TEMPLATES.booking_request_staff.render(TEMPLATES.booking_request_staff.data.parse(d), l),
+  host_alert_failed: (d, l) =>
+    TEMPLATES.host_alert_failed.render(TEMPLATES.host_alert_failed.data.parse(d), l),
+  weekly_summary: (d, l) =>
+    TEMPLATES.weekly_summary.render(TEMPLATES.weekly_summary.data.parse(d), l),
+  daily_log: (d, l) => TEMPLATES.daily_log.render(TEMPLATES.daily_log.data.parse(d), l),
   guarantee_refunded: (d, l) =>
     TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
   guarantee_refund_notice: (d, l) =>

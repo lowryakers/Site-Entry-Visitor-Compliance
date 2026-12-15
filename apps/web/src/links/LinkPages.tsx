@@ -1,6 +1,6 @@
 // The pages a link in an email or on a poster opens, other than the visitor
 // check-in: the booking pages (decision 0047), the auditor's page (decision
-// 0082) and the invite page (decision 0083). The first download only knows these paths exist; this small file
+// 0082) and the invite page (decision 0088). The first download only knows these paths exist; this small file
 // routes them, and each page is its own download, fetched when opened.
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Switch } from 'wouter';

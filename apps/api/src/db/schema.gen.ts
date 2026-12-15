@@ -354,6 +354,7 @@ export interface OutboundEmails {
   sent_at: Timestamp | null;
   template: string;
   to_address: string;
+  visit_id: string | null;
 }
 
 export interface PackBaselines {
@@ -365,6 +366,26 @@ export interface PackBaselines {
   pack_version: number | null;
   reason: string;
   setup: string | null;
+}
+
+export interface PaperFormDrafts {
+  added_agreements: Generated<Json>;
+  approved: Generated<Json>;
+  content: Json | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  data: Buffer | null;
+  failure: string | null;
+  id: Generated<string>;
+  org_id: string;
+  previewed: Generated<string[]>;
+  read_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  source_text: string | null;
+  state: Generated<string>;
+  storage_key: string | null;
 }
 
 export interface PendingUploads {
@@ -382,6 +403,7 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  paper_form_draft_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
   scope: string;
@@ -526,6 +548,21 @@ export interface Signatures {
   signed_before_arrival: Generated<boolean>;
   signed_name: string;
   visit_id: string;
+}
+
+export interface StaffEmailRuns {
+  created_at: Generated<Timestamp>;
+  key: string;
+  kind: string;
+  org_id: string;
+}
+
+export interface StaffEmailSettings {
+  daily_log_to: string | null;
+  language: Generated<string>;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  weekly_summary: Generated<boolean>;
 }
 
 export interface StorageBackfillState {
@@ -693,6 +730,7 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
+  paper_form_drafts: PaperFormDrafts;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
@@ -706,6 +744,8 @@ export interface DB {
   setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  staff_email_runs: StaffEmailRuns;
+  staff_email_settings: StaffEmailSettings;
   "storage.backfill_state": StorageBackfillState;
   "storage.deletions": StorageDeletions;
   "storage.sweeps": StorageSweeps;

@@ -1,5 +1,5 @@
 // Translation for the invite page and the invited visitor's greeting: their own catalog, plus every visitor-flow
-// key. Imported only by the lazily loaded invite and "Welcome back" chunks (decision 0083).
+// key. Imported only by the lazily loaded invite and "Welcome back" chunks (decision 0088).
 import { useI18n } from './i18n.tsx';
 import type { MessageKey } from './en.ts';
 import { inviteEn, type InviteMessageKey } from './invite-en.ts';

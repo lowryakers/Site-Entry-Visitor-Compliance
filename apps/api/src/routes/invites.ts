@@ -1,4 +1,4 @@
-// Pre-registration invites (decision 0083): staff send one; the visitor's
+// Pre-registration invites (decision 0088): staff send one; the visitor's
 // invite page (public, by the emailed link); and the gate's check, from the
 // poster's QR code, of an invite the phone holds.
 import {

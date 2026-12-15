@@ -111,6 +111,10 @@ export async function send<T>(method: Method, path: string, body: Body): Promise
   );
 }
 
+let lastError: string | null = null;
+/** The id of the last error the API answered with: Help sends it (decision 0085). */
+export const lastErrorId = () => lastError;
+
 /** A response read as the API's JSON, or its error as an ApiError. */
 async function answer<T>(response: Promise<Response>): Promise<T> {
   let res: Response;
@@ -122,6 +126,7 @@ async function answer<T>(response: Promise<Response>): Promise<T> {
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const error = (json as Partial<ErrorResponse> | null)?.error;
+    lastError = error?.id ?? lastError;
     const wait = Number(res.headers.get('retry-after'));
     throw new ApiError(
       res.status,

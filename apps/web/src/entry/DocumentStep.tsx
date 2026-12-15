@@ -90,7 +90,7 @@ export function DocumentStep({
   noUpload?: string | undefined;
   /**
    * Where a file is sent, when not to the QR code's own upload route: the
-   * invite page's (decision 0083). Its own slot, so the two never mix.
+   * invite page's (decision 0088). Its own slot, so the two never mix.
    */
   files?: {
     slot: string;

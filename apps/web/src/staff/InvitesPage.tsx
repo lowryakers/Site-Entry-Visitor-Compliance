@@ -1,4 +1,4 @@
-// Invite a visitor before they arrive (decision 0083): their name, email,
+// Invite a visitor before they arrive (decision 0088): their name, email,
 // visitor type and day, and the list of who is invited, with where each
 // stands. Any staff member can invite, as a host would. The day is today and
 // a site with one visitor type has it chosen: name, email, Send.
@@ -12,6 +12,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { inviteApi } from '../invite-api.ts';
 import { Button, ChoiceGroup, Notice, TextField } from '../ui/ui.tsx';
 import { Card, PageTitle } from './parts.tsx';
+import { trackSave } from './pending-saves.ts';
 
 const showDay = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, {
@@ -69,13 +70,16 @@ export function InvitesPage() {
     setBusy(true);
     setNotice(null);
     try {
-      const sent = await inviteApi.create({
-        name: form.name,
-        email: form.email,
-        visitorTypeId: form.visitorTypeId,
-        visitOn: form.visitOn,
-        language: emailLanguage,
-      });
+      // Counted while on its way: leaving mid-send asks first (decision 0086).
+      const sent = await trackSave(() =>
+        inviteApi.create({
+          name: form.name,
+          email: form.email,
+          visitorTypeId: form.visitorTypeId,
+          visitOn: form.visitOn,
+          language: emailLanguage,
+        }),
+      );
       setNotice({ tone: 'info', text: t('invites.sent', { email: sent.email }) });
       setForm((f) => ({ ...f, name: '', email: '' }));
       setShowErrors(false);
@@ -91,7 +95,7 @@ export function InvitesPage() {
   };
 
   const cancel = async (invite: InviteSummary) => {
-    await inviteApi.cancel(invite.id).catch(() => undefined);
+    await trackSave(() => inviteApi.cancel(invite.id)).catch(() => undefined);
     await load();
   };
 

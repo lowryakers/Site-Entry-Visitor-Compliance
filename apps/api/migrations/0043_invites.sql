@@ -1,4 +1,4 @@
--- Pre-registration invites (decision 0083). Staff invite a visitor by name,
+-- Pre-registration invites (decision 0088). Staff invite a visitor by name,
 -- email, visitor type and date. The visitor opens the emailed link, gives
 -- their details, signs the agreements and adds a certificate before arriving.
 -- At the gate they scan the poster, answer the screening questions fresh, and
@@ -6,7 +6,7 @@
 --
 -- Forward only. To undo it, a later migration would drop the two tables, the
 -- column on signatures and the resolver, put back the upload scopes from
--- 0034, and restore purge_expired_records from 0028.
+-- 0040, and restore purge_expired_records from 0028.
 
 -- ── Invites ─────────────────────────────────────────────────────────────────
 -- Not evidence: its state moves (details given, canceled, arrived). What the
@@ -89,7 +89,7 @@ ALTER TABLE signatures
 -- the gate (decision 0058): a pending upload, then a document of the person.
 ALTER TABLE pending_uploads DROP CONSTRAINT pending_uploads_scope_check;
 ALTER TABLE pending_uploads ADD CONSTRAINT pending_uploads_scope_check
-  CHECK (scope IN ('entry', 'late', 'booking', 'setup', 'invite'));
+  CHECK (scope IN ('entry', 'late', 'booking', 'setup', 'paper_form', 'invite'));
 
 -- ── Opening an invite link ──────────────────────────────────────────────────
 -- Before any org is known, like a QR code. Answers one narrow question: which
@@ -116,7 +116,7 @@ REVOKE EXECUTE ON FUNCTION app.resolve_invite_token(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.resolve_invite_token(text) TO app_runtime;
 ALTER FUNCTION app.resolve_invite_token(text) OWNER TO app_resolver;
 
--- ── Retention (decisions 0021, 0083) ────────────────────────────────────────
+-- ── Retention (decisions 0021, 0088) ────────────────────────────────────────
 -- The body from 0028, unchanged, plus the invites after the visits.
 SET ROLE app_resolver;
 
@@ -200,7 +200,7 @@ BEGIN
    WHERE v.id = ANY (expired);
   GET DIAGNOSTICS removed = ROW_COUNT;
 
-  -- Invites (decision 0083), after the visits: one that never became a visit
+  -- Invites (decision 0088), after the visits: one that never became a visit
   -- (canceled, or nobody came), or whose visit is gone, goes 90 days after its
   -- date. What was signed through it goes first. A certificate added through
   -- it is a document of the person, kept and purged like any other.

@@ -1,5 +1,5 @@
 // The invite page and the gate's greeting for an invited visitor (decision
-// 0083). Their own catalog, loaded only with those on-demand files, so the
+// 0088). Their own catalog, loaded only with those on-demand files, so the
 // visitor check-in's first download does not grow. The Spanish has every key.
 export const inviteEn = {
   'invite.notFound': "This invite link isn't valid. Ask the person who invited you for a new one.",

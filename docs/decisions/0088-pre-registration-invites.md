@@ -1,7 +1,7 @@
-# 0083 Pre-registration invites
+# 0088 Pre-registration invites
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-Q of the December 14
-build plan. Migration `0040_invites.sql`.
+build plan. Migration `0043_invites.sql`.
 
 **Problem:** a contractor or visitor the site expects still does the whole
 first visit at the gate: details, a certificate photo, every agreement read

@@ -1,4 +1,4 @@
-// Pre-registration invites (decision 0083). A host or staff member invites a
+// Pre-registration invites (decision 0088). A host or staff member invites a
 // visitor by name, email, visitor type and day. The visitor opens the emailed
 // link, gives their details, signs the agreements and adds a certificate. At
 // the gate they scan the poster, their phone is recognised ("Welcome back",

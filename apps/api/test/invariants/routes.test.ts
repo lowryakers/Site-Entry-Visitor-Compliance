@@ -114,7 +114,7 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/bookings/details/:token/bol/uploads/retry',
     // The file bucket's state for the uptime monitor: counts only (decision 0058).
     'GET /api/health/storage',
-    // A visitor's invite link (decision 0083): the page and its logo, the
+    // A visitor's invite link (decision 0088): the page and its logo, the
     // details and signatures, and a certificate sent straight to the bucket.
     // 410 once canceled, used, or past the day after its date.
     'GET /api/invites/:token',
@@ -140,7 +140,7 @@ const UNAUTHENTICATED_ROUTES = {
     // signed PUT for it, and a new one for the same file after a failed send.
     'POST /api/entry/:entryToken/uploads',
     'POST /api/entry/:entryToken/uploads/retry',
-    // A phone holding an invite asking whether it is for this site (decision 0083).
+    // A phone holding an invite asking whether it is for this site (decision 0088).
     'POST /api/entry/:entryToken/invite',
   ],
 };

@@ -1,4 +1,4 @@
-// Pre-registration invites (decision 0083), in a browser, in English and
+// Pre-registration invites (decision 0088), in a browser, in English and
 // Spanish: staff invite a contractor; the contractor opens the emailed link on
 // their phone, gives details, adds the certificate and signs before arriving;
 // at the gate the poster recognises the phone, the screening questions are

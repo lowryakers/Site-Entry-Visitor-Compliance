@@ -52,7 +52,7 @@ const AuthPage = lazy(() =>
 );
 
 // The pages a link opens (bookings, decision 0047; the auditor's, decision 0082;
-// invites, decision 0083), and "Page not found": one small router, fetched only on those paths;
+// invites, decision 0088), and "Page not found": one small router, fetched only on those paths;
 // each page its own download.
 const LinkPages = lazy(() => import('./links/LinkPages.tsx'));
 

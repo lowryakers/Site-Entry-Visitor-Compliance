@@ -1,4 +1,4 @@
-// es: needs a native read (every string in this file is new, decision 0083).
+// es: needs a native read (every string in this file is new, decision 0088).
 import type { InviteMessageKey } from './invite-en.ts';
 
 export const inviteEs: Record<InviteMessageKey, string> = {

@@ -75,6 +75,11 @@ export const Host = z.object({
   name: z.string(),
   email: z.string(),
   language: Language,
+  /**
+   * The newest alert to this host's address did not go through (decision
+   * 0085). Staff screens only: the visitor's list carries names alone.
+   */
+  alertFailed: z.boolean(),
 });
 export type Host = z.infer<typeof Host>;
 

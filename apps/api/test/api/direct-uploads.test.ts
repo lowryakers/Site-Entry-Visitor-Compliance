@@ -322,6 +322,7 @@ describe('a visitor document', () => {
         code: 'storage_unavailable',
         message:
           'No pudimos guardar su documento. Inténtelo de nuevo o pida a su anfitrión que le deje entrar.',
+        id: expect.any(String) as string,
       },
     });
     // Sent, it signs in.

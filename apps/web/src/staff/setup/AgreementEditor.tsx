@@ -10,6 +10,7 @@ import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
+import { trackSave, useSave } from '../pending-saves.ts';
 import { Checkbox, cleanText, LocalizedFields } from './fields.tsx';
 import { failureReason, useSiteContent } from './SetupPage.tsx';
 
@@ -51,7 +52,7 @@ function AgreementForm({
         : { reuse, reuseMonths: null };
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [justSaved, setJustSaved] = useState(false);
+  const saved = useSave();
   // A new revision only when the words changed: the same text again would be
   // a revision nobody needed to sign. Settings alone are saved, never published.
   const wordingChanged =
@@ -79,49 +80,56 @@ function AgreementForm({
 
   const create = () =>
     run(async () => {
-      const next = await api.createAgreement({
-        title: cleanText(title),
-        body: cleanText(body),
-        requireSignature,
-        ...rule(),
-      });
+      const next = await saved.run(() =>
+        api.createAgreement({
+          title: cleanText(title),
+          body: cleanText(body),
+          requireSignature,
+          ...rule(),
+        }),
+      );
       setContent(next);
+      // After the save is answered, so leaving does not ask.
       navigate('/setup');
     });
 
   const publish = () =>
     run(async () => {
       if (!existing) return;
-      let next: SiteContent | null = null;
-      if (wordingChanged) {
-        next = await api.reviseAgreement(existing.id, {
-          title: cleanText(title),
-          body: cleanText(body),
-        });
-      }
-      if (settingsChanged) {
-        next = await api.agreementSettings(existing.id, {
-          requireSignature,
-          retired: existing.retired,
-          ...rule(),
-        });
-      }
-      if (!next) return;
-      setContent(next);
-      setJustSaved(true);
+      // One save, though it may be two requests: "Saving…" until both are answered.
+      const next = await saved.run(async () => {
+        let latest: SiteContent | null = null;
+        if (wordingChanged) {
+          latest = await api.reviseAgreement(existing.id, {
+            title: cleanText(title),
+            body: cleanText(body),
+          });
+        }
+        if (settingsChanged) {
+          latest = await api.agreementSettings(existing.id, {
+            requireSignature,
+            retired: existing.retired,
+            ...rule(),
+          });
+        }
+        return latest;
+      });
+      if (next) setContent(next);
     });
 
   const setRetired = (retired: boolean) =>
     run(async () => {
       if (!existing) return;
       setContent(
-        await api.agreementSettings(existing.id, {
-          requireSignature: existing.requireSignature,
-          retired,
-          // Retiring keeps the rule as it is.
-          reuse: existing.reuse,
-          reuseMonths: existing.reuseMonths,
-        }),
+        await trackSave(() =>
+          api.agreementSettings(existing.id, {
+            requireSignature: existing.requireSignature,
+            retired,
+            // Retiring keeps the rule as it is.
+            reuse: existing.reuse,
+            reuseMonths: existing.reuseMonths,
+          }),
+        ),
       );
     });
 
@@ -177,7 +185,7 @@ function AgreementForm({
           <p className="text-sm text-ink-muted">
             {t('agreement.publishHint', { count: existing.signatureCount })}
           </p>
-          <SaveRow changed={changed} saved={justSaved}>
+          <SaveRow changed={changed} save={saved.state}>
             <Button
               onClick={() => void publish()}
               disabled={

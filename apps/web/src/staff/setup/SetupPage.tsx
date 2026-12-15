@@ -6,9 +6,11 @@ import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
-import { Card, PageTitle } from '../parts.tsx';
+import { Card, PageTitle, SaveStatus } from '../parts.tsx';
+import { trackSave, useSave } from '../pending-saves.ts';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
+import { EmailsSection } from './EmailsSection.tsx';
 import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PackUpdateCard } from './PackUpdatePage.tsx';
@@ -39,11 +41,14 @@ export function SetupPage({
   organizationName,
   myRole,
   scheduling = false,
+  paperForms = false,
   webhooks = false,
 }: {
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
+  paperForms?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
 }) {
@@ -55,6 +60,12 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [schedulingIn, setSchedulingIn] = useState(false);
+  // Emails are the owner's alone (decision 0085): nobody else loads them.
+  const isOwner = myRole === 'owner';
+  const [emailsIn, setEmailsIn] = useState(false);
+  const emailsLoaded = useCallback(() => {
+    setEmailsIn(true);
+  }, []);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
@@ -73,7 +84,12 @@ export function SetupPage({
     setWebhooksIn(true);
   }, []);
   const allIn =
-    lookIn && teamIn && packIn && (!scheduling || schedulingIn) && (!webhooks || webhooksIn);
+    lookIn &&
+    teamIn &&
+    packIn &&
+    (!scheduling || schedulingIn) &&
+    (!webhooks || webhooksIn) &&
+    (!isOwner || emailsIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +98,7 @@ export function SetupPage({
     e.preventDefault();
     if (!newType.trim()) return;
     try {
-      const next = await api.createVisitorType({ name: { en: newType.trim() } });
+      const next = await trackSave(() => api.createVisitorType({ name: { en: newType.trim() } }));
       setContent(next);
       setNewType('');
       const created = next.visitorTypes.at(-1);
@@ -103,6 +119,7 @@ export function SetupPage({
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
+    ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
@@ -185,6 +202,17 @@ export function SetupPage({
                 {t('setup.addType')}
               </button>
             </form>
+            {paperForms && (
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <Link
+                  href="/setup/from-form"
+                  className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+                >
+                  {t('paperForm.open')}
+                </Link>
+                <p className="text-sm text-ink-muted">{t('paperForm.openHint')}</p>
+              </div>
+            )}
             <DocumentSettings content={content} onSaved={setContent} />
             <FieldLabelsSection content={content} onSaved={setContent} />
           </Card>
@@ -230,6 +258,12 @@ export function SetupPage({
           <div id="hosts" className={CARD}>
             <HostsSection content={content} onSaved={setContent} />
           </div>
+
+          {isOwner && (
+            <div id="emails" className={CARD}>
+              <EmailsSection onLoaded={emailsLoaded} />
+            </div>
+          )}
 
           {scheduling && (
             <div id="scheduling" className={CARD}>
@@ -281,16 +315,20 @@ function DocumentSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   if (!content.visitorTypes.some((v) => v.documents.length > 0)) return null;
   const choose = async (value: string) => {
     if (value !== 'warn' && value !== 'block') return;
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, expiredDocuments: value }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() =>
+          api.updateSettings({ ...content.settings, expiredDocuments: value }),
+        ),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -304,7 +342,8 @@ function DocumentSettings({
           { value: 'block', label: t('settings.block') },
         ]}
       />
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }
@@ -318,14 +357,16 @@ function RetentionSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   const choose = async (years: number) => {
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, retentionYears: years }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() => api.updateSettings({ ...content.settings, retentionYears: years })),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -347,7 +388,8 @@ function RetentionSettings({
           </option>
         ))}
       </select>
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }

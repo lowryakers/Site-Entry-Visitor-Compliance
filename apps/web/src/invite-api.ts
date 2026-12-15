@@ -1,4 +1,4 @@
-// Pre-registration invites' calls (decision 0083): the invite page, the
+// Pre-registration invites' calls (decision 0088): the invite page, the
 // gate's check from "Welcome back", and the staff screen. Their own module, so
 // the visitor check-in's first download does not carry them.
 import type {

@@ -49,7 +49,7 @@ export async function latestLinkTo(address: string, after = 0): Promise<string> 
   throw new Error(`no sign-in link emailed to ${address}`);
 }
 
-/** The path of the newest invite link (decision 0083) emailed to this address. */
+/** The path of the newest invite link (decision 0088) emailed to this address. */
 export async function latestInviteTo(address: string): Promise<string> {
   for (let waited = 0; waited < 10_000; waited += 200) {
     const link = emailsTo(address)

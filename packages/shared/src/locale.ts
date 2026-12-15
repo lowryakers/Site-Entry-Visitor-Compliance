@@ -22,5 +22,5 @@ export const SIGNATURE_VIEWBOX = { width: 600, height: 200 } as const;
 export const telHref = (phone: string): string =>
   `tel:${phone.trim().startsWith('+') ? '+' : ''}${phone.replace(/\D/g, '')}`;
 
-/** An invite link works until the end of this many days after its date, at the site (decision 0083). */
+/** An invite link works until the end of this many days after its date, at the site (decision 0088). */
 export const INVITE_DAYS_AFTER = 1;

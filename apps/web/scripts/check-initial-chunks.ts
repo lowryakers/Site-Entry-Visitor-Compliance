@@ -27,7 +27,7 @@ const visitor = new Set(Object.keys(en));
 const parts = {
   auditor: Object.keys(auditorEn),
   booking: Object.keys(bookingEn),
-  // The invite page and the invited visitor's greeting (decision 0083).
+  // The invite page and the invited visitor's greeting (decision 0088).
   invite: Object.keys(inviteEn),
   staff: Object.keys(staffEn),
 };

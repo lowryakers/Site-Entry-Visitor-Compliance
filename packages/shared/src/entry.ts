@@ -219,7 +219,7 @@ export const SignInRequest = z.strictObject({
   /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
   booking: SignInBooking.optional(),
   /**
-   * The invite this phone opened before arriving (decision 0083): the visit
+   * The invite this phone opened before arriving (decision 0088): the visit
    * takes the agreements signed through it. Checked again here; never trusted.
    */
   inviteToken: z

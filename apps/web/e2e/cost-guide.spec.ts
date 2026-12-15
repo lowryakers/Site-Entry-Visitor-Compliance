@@ -30,7 +30,7 @@ for (const { lang, path, h1 } of PAGES) {
     // Entrisa's two rows and one per vendor, each with a source link (Entrisa's
     // is its own pricing section).
     const rows = table.locator('tbody tr');
-    expect(await rows.count()).toBeGreaterThanOrEqual(5);
+    await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);
     for (const row of await rows.all()) {
       await expect(row.locator('td').nth(2)).not.toBeEmpty();
       await expect(row.locator('td.src a')).toHaveCount(1);

@@ -526,7 +526,7 @@ export async function signIn(
   // A returning visitor's earlier signatures, on this phone only (decision
   // 0035). Worked out here from the token; a phone never says what is covered.
   // The demo never vouches (decision 0049): no reuse forms at a made-up site.
-  // An invite opened on this phone before arriving (decision 0083): what was
+  // An invite opened on this phone before arriving (decision 0088): what was
   // signed through it becomes this visit's own signature, for each agreement
   // not signed now. Checked here from the token; the phone never says what is
   // covered. The demo takes no invites.
@@ -724,7 +724,7 @@ export async function signIn(
         })),
         // Kinds the site would not store today (decision 0048).
         ...(refused.length ? { uploadsRefused: refused } : {}),
-        // Signed on the invite page before arriving (decision 0083).
+        // Signed on the invite page before arriving (decision 0088).
         ...(invite
           ? {
               inviteId: invite.inviteId,
@@ -738,7 +738,7 @@ export async function signIn(
     })
     .execute();
 
-  await alertHost({ outcome: 'arrived', notes: documentNotes(documents) });
+  await alertHost({ outcome: 'arrived', notes: documentNotes(documents), visitId: visit.id });
 
   const issued = await recordDocuments(
     tx,

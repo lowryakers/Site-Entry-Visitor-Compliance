@@ -17,7 +17,7 @@ const TokenParams = z.object({ token: z.string().max(120) });
 export const redactPathSecrets = (url: string): string =>
   url
     .replace(/(\/api\/leads\/email\/inbound\/)[^/?#]+/, '$1[redacted]')
-    // An invite link (decision 0083): the page and its API calls.
+    // An invite link (decision 0088): the page and its API calls.
     .replace(/^(\/i\/|\/api\/invites\/)[^/?#]+/, '$1[redacted]');
 
 function unsubscribePage(appUrl: string, action: string | null, done: boolean): string {

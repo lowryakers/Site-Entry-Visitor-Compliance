@@ -1,4 +1,4 @@
-// Pre-registration invites (decision 0083): staff invite a visitor by name,
+// Pre-registration invites (decision 0088): staff invite a visitor by name,
 // email, visitor type and date; the visitor opens the emailed link, gives
 // their details, signs the agreements and adds a certificate before arriving.
 // The screening questions are never part of an invite: they are asked fresh

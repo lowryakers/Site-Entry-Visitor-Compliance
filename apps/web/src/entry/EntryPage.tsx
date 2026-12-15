@@ -664,7 +664,7 @@ function SignInFlow({
     }
     setSending(true);
     try {
-      // An invite opened on this phone (decision 0083): with the covered answer it gave, once.
+      // An invite opened on this phone (decision 0088): with the covered answer it gave, once.
       const inviteToken = remembered && (await importWelcomeBack().then((m) => m.takeInvite()));
       const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
@@ -774,7 +774,7 @@ function SignInFlow({
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
-      // An invite that ended meanwhile (decision 0083) is handled as changed wording: ask again.
+      // An invite that ended meanwhile (decision 0088) is handled as changed wording: ask again.
       if (e instanceof ApiError && (e.code === 'agreement_changed' || e.code === 'invite_ended')) {
         // Show the current wording, ask again what is covered, and ask for
         // the signatures still needed.

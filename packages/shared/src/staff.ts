@@ -57,6 +57,12 @@ export const VisitSummary = z.object({
   documents: z.array(VisitDocument),
   /** The booked time, when the visit came from a booking (decision 0047). */
   bookingStartsAt: instant.nullable(),
+  /**
+   * The email telling the host this visitor arrived did not go through: the
+   * provider refused it, and it is being retried or was given up on
+   * (decision 0085). False when nobody was alerted.
+   */
+  hostAlertFailed: z.boolean(),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
@@ -126,7 +132,7 @@ export const VisitDetail = VisitSummary.extend({
       drawing: z.string().nullable(),
       contentSha256: z.string(),
       signedAt: instant,
-      /** Signed on the visitor's invite page, before they arrived (decision 0083). */
+      /** Signed on the visitor's invite page, before they arrived (decision 0088). */
       beforeArrival: z.boolean().default(false),
     }),
   ),

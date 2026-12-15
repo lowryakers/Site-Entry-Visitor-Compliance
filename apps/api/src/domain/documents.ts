@@ -162,7 +162,7 @@ export async function checkDocuments(
 
 /**
  * Stores new uploads for the person and links every given document to the
- * visit. With no visit (an invite page, decision 0083) the documents are only
+ * visit. With no visit (an invite page, decision 0088) the documents are only
  * stored; the visit links them at the gate, by their tokens.
  */
 export async function recordDocuments(
