@@ -564,27 +564,32 @@ describe('the legal documents', () => {
     ).toBe(flat('2026-12-8'));
   });
 
-  it('says what a kiosk tablet keeps with no signal, and for how long (Privacy 2026-12-10)', async () => {
+  it("says what a kiosk tablet and a visitor's own phone keep with no signal, and for how long (Privacy 2026-12-10)", async () => {
     const tablet =
       "A site's tablet keeps such a sign-in (including the visitor's name, contact details and whether they passed or were stopped, but never their screening answers) until it is sent, or for up to 7 days.";
     const deleted =
       "If it isn't sent within 7 days, the tablet deletes it the next time its sign-in page is open.";
     const file =
       "A file uploaded on a site's tablet is held in Entrisa's file storage for up to 7 days until the sign-in it belongs to is sent, then attached to the visit or deleted.";
+    const phone =
+      'If a visitor signs in or out on their own phone without signal, the phone keeps that sign-in or sign-out (never their screening answers) until it is sent, or for up to 7 days.';
+    const phoneDeleted =
+      "If it isn't sent within 7 days, the phone deletes it the next time the sign-in page is open.";
+    const added = [tablet, deleted, file, phone, phoneDeleted];
     const html = (await get('/privacy')).body;
     expect(html).toContain('Version 2026-12-10.');
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;');
     expect(text).toContain(
-      `is kept on that device until it is sent to Entrisa. ${served(tablet)} ${served(deleted)} ${served(file)} A visitor&#39;s own phone`,
+      `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')} A visitor&#39;s own phone can remember`,
     );
-    // Nothing else changed from 2026-12-9: take the three sentences out and the two read the same.
-    // The changes are the version line and the kiosk sentences (Lowry, Dec 15).
+    // Nothing else changed from 2026-12-9: take the five sentences out and the two read the same.
+    // The changes are the version line and the kiosk and phone sentences (Lowry, Dec 15).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
     expect(
       flat('2026-12-10')
         .replace('Version 2026-12-10.**', 'Version 2026-12-9.**')
-        .replace(` ${tablet} ${deleted} ${file}`, ''),
+        .replace(` ${added.join(' ')}`, ''),
     ).toBe(flat('2026-12-9'));
   });
 
