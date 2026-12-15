@@ -21,8 +21,15 @@ const qualifies = (page: Page) =>
   );
 
 const banner = (page: Page) => page.getByRole('status').filter({ hasText: 'G2' });
+/**
+ * The owner's answer, once the server has answered it. The banner hides at
+ * once, so the screen never shows when that is; loading another page before
+ * then would leave the answer behind (its request never read).
+ */
 const answerSent = (page: Page) =>
-  page.waitForRequest((r: Request) => r.url().endsWith('/api/review-ask') && r.method() === 'POST');
+  page
+    .waitForResponse((r) => r.url().endsWith('/api/review-ask') && r.request().method() === 'POST')
+    .then((r): Request => r.request());
 
 test('a new owner never sees it, from the real server', async ({ page }) => {
   await useLanguage(page, 'en');
