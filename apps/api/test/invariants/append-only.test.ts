@@ -84,7 +84,17 @@ describe.each(APPEND_ONLY)('%s', (table) => {
     const del = await sqlstateOf(() =>
       withTenant(db, orgId, (tx) => sql`DELETE FROM ${sql.table(table)}`.execute(tx)),
     );
-    expect({ update, del }).toEqual({ update: APPEND_ONLY_VIOLATION, del: APPEND_ONLY_VIOLATION });
+    // A sealed table also takes UPDATE and DELETE away from the API's role
+    // (0082, December 15), which refuses first; the others reach the trigger.
+    const { rows } = await sql<{ update: boolean; del: boolean }>`
+      SELECT has_table_privilege(${table}, 'UPDATE') AS update,
+             has_table_privilege(${table}, 'DELETE') AS del`.execute(db);
+    const refusal = (held: boolean | undefined) =>
+      held ? APPEND_ONLY_VIOLATION : INSUFFICIENT_PRIVILEGE;
+    expect({ update, del }).toEqual({
+      update: refusal(rows[0]?.update),
+      del: refusal(rows[0]?.del),
+    });
   });
 
   it('the API cannot truncate it', async () => {

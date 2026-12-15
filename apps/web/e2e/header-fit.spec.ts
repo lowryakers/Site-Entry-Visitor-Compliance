@@ -63,7 +63,7 @@ for (const { lang, demo } of VARIANTS) {
             ...shown.filter((b) => brand && b.left >= brand.right - 1).map((b) => b.left),
           );
           // The controls the row squeezes: every tappable thing beside the logo.
-          // (The logo link itself is its image's size, which no width changes.)
+          // (The logo link's own size is checked in e2e/logo-link.spec.ts.)
           const controls = [
             ...document.querySelectorAll('header.top .wrap > a:not(.brand), header.top summary'),
           ]
