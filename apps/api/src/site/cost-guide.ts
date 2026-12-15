@@ -189,7 +189,7 @@ export const COST_TEXT = {
     es: '¿Cuánto cuesta un software de gestión de visitantes?',
   },
   a1: {
-    en: 'For one site for a year, the lowest paid plans published by the other vendors in the table run from {low} to {high}; {quote} price by quote. {entrisa} is {yearly} a year, or {monthly} a month, per location. The dates and sources are in the table.',
+    en: 'For one site for a year, the first paid plan by price that each other vendor in the table publishes runs from {low} to {high}; {quote} price by quote. {entrisa} is {yearly} a year, or {monthly} a month, per location. The dates and sources are in the table.',
     // es: needs a native read
     es: 'Para un sitio por un año, los planes de pago más económicos publicados por los demás proveedores de la tabla van de {low} a {high}; {quote} tienen precio por cotización. {entrisa} cuesta {yearly} al año, o {monthly} al mes, por ubicación. Las fechas y las fuentes están en la tabla.',
   },
