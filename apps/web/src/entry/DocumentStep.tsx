@@ -35,9 +35,10 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import type { KeptFile } from './kept-files.ts';
+import type * as KeptUi from './KeptFile.tsx';
 import { entrySlot } from './upload-notes.ts';
 
-type KeptModule = typeof import('./KeptFile.tsx');
+type KeptModule = typeof KeptUi;
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =

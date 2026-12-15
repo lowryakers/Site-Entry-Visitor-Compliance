@@ -12,6 +12,7 @@ import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
 import { uploadNotes, type UploadNote } from './upload-notes.ts';
+import type * as KeptUi from './KeptFile.tsx';
 import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { dayColor } from './day-badge.ts';
@@ -68,7 +69,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   useNoIndex(demo);
   // A file this sign-in kept on the phone for another site (decision 0092),
   // said here with "Forget my files". Its code is fetched only here.
-  const [kept, setKept] = useState<typeof import('./KeptFile.tsx') | null>(null);
+  const [kept, setKept] = useState<typeof KeptUi | null>(null);
   useEffect(() => {
     if (demo) return;
     let current = true;

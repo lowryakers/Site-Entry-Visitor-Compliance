@@ -173,7 +173,11 @@ for (const language of ['en', 'es'] as const) {
       signatures?: { revisionId: string; drawing?: string }[];
     };
     const passA = new URL(page.url()).pathname.split('/').pop() ?? '';
-    const local = await page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
+    const local = await page.evaluate(() => {
+      const all: Record<string, string> = {};
+      for (const k of Object.keys(localStorage)) all[k] = localStorage.getItem(k) ?? '';
+      return all;
+    });
     expect(local[`returning:${tokenOf(a)}`], 'A issued a returning token').toBeTruthy();
     const fromA = [
       tokenOf(a),
@@ -222,7 +226,7 @@ for (const language of ['en', 'es'] as const) {
     };
     expect(bodyB.documents?.[0]?.uploadId).toBeTruthy();
     expect(bodyB.returningToken).toBeUndefined();
-    expect(bodyB.signatures?.length).toBe(contractor?.agreements.length);
+    expect(bodyB.signatures?.length).toBe(contractor.agreements.length);
     // Nothing of A's in any request made at B: address or body.
     const leaks = sentAtB.flatMap((r) => {
       const text = `${r.method()} ${r.url()} ${r.method() === 'PUT' ? '' : (r.postData() ?? '')}`;
