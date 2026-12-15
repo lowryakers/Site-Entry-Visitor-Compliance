@@ -138,6 +138,10 @@ for (const language of ['en', 'es'] as const) {
     await expect(
       team.getByText(`eve-${tag}@example.com · ${m['team.invited']}`, { exact: true }),
     ).toBeVisible();
+    // The screen with the list's "added" notice and the invited rows (the
+    // helper test below sets its team up through the server, without the notice).
+    await expect(team.getByText(fill(m['list.added'], { n: 2 }), { exact: true })).toBeVisible();
+    await screenIsSound(page);
   });
 
   test(`${language}: Entrisa as helper, one tap, its row says when access ends`, async ({
