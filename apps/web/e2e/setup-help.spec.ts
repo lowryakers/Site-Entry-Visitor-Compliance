@@ -7,7 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSite, signUpSiteByRequest } from './accounts.ts';
 import { certificatePhoto, screenIsSound, useLanguage } from './flows.ts';
 import { subjectsTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
@@ -32,7 +32,9 @@ for (const language of ['en', 'es'] as const) {
     const m = CATALOG[language];
     const tag = `${language}${String(info.workerIndex)}${Date.now().toString(36)}`;
     await useLanguage(page, 'en');
-    await signUpSite(page, `setup-help-${language}-${info.project.name}`);
+    // Sign-up is not this test's subject (it is signUpSite's): the same request
+    // the form sends, so the browser's work here is the lists and the helper.
+    await signUpSiteByRequest(page, `setup-help-${language}-${info.project.name}`);
     await useLanguage(page, language);
     // Setup opened plainly, then at a section: neither scrolls sideways.
     await page.goto('/app/setup');
