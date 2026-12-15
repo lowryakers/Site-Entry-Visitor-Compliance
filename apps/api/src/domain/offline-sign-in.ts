@@ -5,6 +5,13 @@
 // wording, a document rule, the day's upload limit); only a request that could
 // not have come from the form, or one older than the tablet keeps it, is.
 //
+// Every row it writes takes the database's own time of writing (the column
+// defaults), never the tablet's: the records seal (decision 0082) groups
+// evidence by day, and a sign-in sent days late must land on the day it was
+// received, or it would change a day already sealed. The tablet's time is
+// kept only in visits.offline_recorded_at and offline_sent_at, which the seal
+// does not read.
+//
 // No screening answer ever arrives here (decision 0021): only "passed" or
 // "stopped". A pass is rebuilt as each screening question asked answered with
 // its allowed answer, so the stored record is the same as online.
@@ -106,7 +113,7 @@ export async function signInOffline(
       throw badRequest('A stopped sign-in has nothing signed or given');
     // As a refusal online (visits.ts), with no question and no answer. The
     // host is not emailed: "waiting at the gate" would be long untrue.
-    await tx
+    const refusal = await tx
       .insertInto('audit_log')
       .values({
         org_id: entry.orgId,
@@ -114,7 +121,6 @@ export async function signInOffline(
         action: 'visit.blocked',
         subject_type: 'visitor_type',
         subject_id: type.id,
-        occurred_at: receivedAt,
         data: JSON.stringify({
           name: visitorName,
           email: request.person.email ?? null,
@@ -123,8 +129,13 @@ export async function signInOffline(
           ...offline,
         }),
       })
-      .execute();
-    return { clientId: request.clientId, outcome: 'stopped', receivedAt: receivedAt.toISOString() };
+      .returning('occurred_at')
+      .executeTakeFirstOrThrow();
+    return {
+      clientId: request.clientId,
+      outcome: 'stopped',
+      receivedAt: refusal.occurred_at.toISOString(),
+    };
   }
 
   const { records } = checkAnswers(questions, withPassedScreening(questions, request.answers));
@@ -195,12 +206,11 @@ export async function signInOffline(
       pass_token_hash: hashToken(newToken()),
       documents_required: required,
       uploads_refused: refused,
-      signed_in_at: receivedAt,
       client_id: request.clientId,
       offline_recorded_at: new Date(request.recordedAt),
       offline_sent_at: new Date(request.sentAt),
     })
-    .returning('id')
+    .returning(['id', 'signed_in_at'])
     .executeTakeFirstOrThrow();
 
   if (signatures.length)
@@ -215,7 +225,6 @@ export async function signInOffline(
           signed_name: s.signedName,
           method: s.drawing ? ('drawn' as const) : ('typed' as const),
           drawing_svg_path: s.drawing ?? null,
-          signed_at: receivedAt,
         })),
       )
       .execute();
@@ -229,7 +238,6 @@ export async function signInOffline(
       action: 'visit.signed_in',
       subject_type: 'visit',
       subject_id: visit.id,
-      occurred_at: receivedAt,
       data: JSON.stringify({
         entryPointId: entry.entryPointId,
         signed: signatures.map((s) => ({ revisionId: s.revisionId, language: s.language })),
@@ -240,7 +248,11 @@ export async function signInOffline(
     })
     .execute();
   await recordDocuments(tx, { orgId: entry.orgId, personId, visitId: visit.id }, documents);
-  return { clientId: request.clientId, outcome: 'signed_in', receivedAt: receivedAt.toISOString() };
+  return {
+    clientId: request.clientId,
+    outcome: 'signed_in',
+    receivedAt: visit.signed_in_at.toISOString(),
+  };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   type Pack,
 } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
@@ -366,4 +367,56 @@ it('sent with signal, its answer lost, then kept and sent again: one visit', asy
   expect(visits).toHaveLength(1);
   // Received with signal: not marked as recorded offline.
   expect(visits[0]?.offline_recorded_at).toBeNull();
+});
+
+it('a kept sign-in lands on the day it was received: a day already sealed still verifies', async () => {
+  const k = await newKiosk();
+  const contractor = k.config.visitorTypes.find((t) => t.documents.includes('insurance'));
+  if (!contractor) throw new Error('food_plant has no type that asks for insurance');
+  const zone = 'America/Denver';
+  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at);
+  // Finished on the tablet a day ago (day D), received now (today).
+  const recorded = new Date(Date.now() - 24 * 60 * 60_000);
+  const d = dayIn(recorded);
+  const today = dayIn(new Date());
+  expect(d).not.toBe(today);
+  const digest = (day: string) =>
+    withTenant(db, k.customer.orgId, async (tx) => {
+      const { rows } = await sql<{ digest: string; evidence_rows: number }>`
+        SELECT * FROM app.evidence_digest(${k.customer.orgId}::uuid, ${day}::date, ${zone})`.execute(
+        tx,
+      );
+      return rows[0];
+    });
+  // Day D as the nightly seal would have sealed it.
+  const sealed = await digest(d);
+  const todayBefore = await digest(today);
+
+  const one = kept({ ...k, type: contractor }, 1, {
+    recordedAt: recorded.toISOString(),
+    sentAt: new Date().toISOString(),
+    documents: [
+      {
+        kind: 'insurance',
+        expiresOn: dayIn(new Date(Date.now() + 200 * 86_400_000)),
+        data: Buffer.from('%PDF-1.4\n% a certificate\n').toString('base64'),
+      },
+    ],
+  });
+  expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+  const stopped = kept(k, 2, {
+    recordedAt: recorded.toISOString(),
+    screening: 'stopped',
+    signatures: [],
+    answers: {},
+  });
+  expect(await results(k, [stopped])).toEqual([expect.objectContaining({ outcome: 'stopped' })]);
+
+  // D's evidence is exactly what was sealed; the new rows are all today's.
+  expect(await digest(d)).toEqual(sealed);
+  const todayAfter = await digest(today);
+  // The visit's signatures, its document and its document link, and two audit entries.
+  expect((todayAfter?.evidence_rows ?? 0) - (todayBefore?.evidence_rows ?? 0)).toBe(
+    one.signatures.length + 2 + 2,
+  );
 });

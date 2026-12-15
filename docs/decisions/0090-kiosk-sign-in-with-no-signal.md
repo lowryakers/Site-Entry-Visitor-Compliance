@@ -88,6 +88,17 @@ times, an hour apart. The 7-day limit is checked on the server's clock: the
 tablet's time is moved by the difference between its clock and the server's at
 sending.
 
+**The records seal (decision 0082) places a kept sign-in on the day it was
+received.** Every evidence row it writes (the visit's signatures, its document
+and the document's link to the visit, the audit entries) takes the database's
+own time of writing, never the tablet's, so a sign-in sent days late lands on
+the day the server got it and never changes a day already sealed. The
+tablet's times are only in the two `offline_` columns, which the seal does not
+read. Checked: day D's evidence digest is taken, a sign-in and a refusal
+recorded on D are received today, and D's digest is unchanged while today's
+grows by exactly their rows; with the tablet's time on the signatures, the
+check fails.
+
 **The host is not emailed** for a kept sign-in: "has arrived" or "is waiting at
 the gate" would be untrue hours later. The done screen says so plainly: "There
 is no signal right now. Your sign-in is kept on this tablet and will be sent
