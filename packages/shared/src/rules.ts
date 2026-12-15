@@ -100,7 +100,9 @@ export interface ScreeningQuestion extends ConditionalQuestion {
   allowedAnswer?: 'yes' | 'no' | undefined;
 }
 
-const isScreening = (q: ScreeningQuestion): q is ScreeningQuestion & { allowedAnswer: 'yes' | 'no' } =>
+const isScreening = (
+  q: ScreeningQuestion,
+): q is ScreeningQuestion & { allowedAnswer: 'yes' | 'no' } =>
   q.type === 'yes_no' && q.allowedAnswer !== undefined;
 
 /**
@@ -128,15 +130,18 @@ export const isScreeningQuestion = (q: ScreeningQuestion): boolean => isScreenin
  * allowed answer. An offline kiosk sends only "passed" (decision 0090); the API
  * rebuilds which questions were asked from this, never from a sent answer.
  */
-export function withPassedScreening<Q extends ScreeningQuestion>(
-  questions: readonly Q[],
+export function withPassedScreening(
+  questions: readonly ScreeningQuestion[],
   answers: Readonly<Record<string, string>>,
 ): Record<string, string> {
   const filled: Record<string, string> = { ...answers };
   const asked = new Set<string>();
   for (const q of questions) {
     const condition = q.showIf;
-    if (condition && !(asked.has(condition.question) && filled[condition.question] === condition.equals))
+    if (
+      condition &&
+      !(asked.has(condition.question) && filled[condition.question] === condition.equals)
+    )
       continue;
     asked.add(q.key);
     if (isScreening(q)) filled[q.key] = q.allowedAnswer;

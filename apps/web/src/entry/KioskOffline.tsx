@@ -1,0 +1,275 @@
+// A kiosk tablet with no signal (decision 0090): fetched only on a kiosk, never
+// in a visitor's first download. It
+// - keeps the sign-in form this tablet last loaded, so the tablet opens and
+//   signs people in with none;
+// - registers /entry-sw.js, which keeps the page and its files (never an API
+//   answer), so the tablet's page reloads with none;
+// - keeps finished sign-ins (kiosk-queue.ts) and sends them, in order, when
+//   the signal is back;
+// - shows, on the tablet, how many are waiting, and tells staff once one has
+//   waited more than a day.
+import type {
+  EntryConfig,
+  EntryVisitorType,
+  LocalizedText,
+  OfflineBatchResponse,
+  PreviewSignInRequest,
+} from '@app/shared';
+import { isScreeningQuestion, OFFLINE_ALERT_HOURS, stoppedBy } from '@app/shared/rules';
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+import type { GivenDocument } from './DocumentStep.tsx';
+import { call } from '../api.ts';
+import { loadCatalog } from '../i18n/i18n.tsx';
+import { useKioskI18n } from '../i18n/kiosk.tsx';
+import { KIOSK_CONFIG } from './kiosk-keys.ts';
+import { flush, forget, keep, kept, subscribe, type KeptSignIn, type Send } from './kiosk-queue.ts';
+
+export type { KeptSignIn };
+
+/** How often a tablet with sign-ins waiting tries again. */
+const RETRY_MS = 15_000;
+
+export function keepConfig(token: string, config: EntryConfig) {
+  try {
+    localStorage.setItem(KIOSK_CONFIG + token, JSON.stringify(config));
+  } catch {
+    // Not kept: with no signal the tablet shows the paper-sheet screen (decision 0072).
+  }
+}
+
+export function keptConfig(token: string): EntryConfig | null {
+  try {
+    const text = localStorage.getItem(KIOSK_CONFIG + token);
+    const config = text ? (JSON.parse(text) as EntryConfig) : null;
+    return config?.site.kiosk ? config : null;
+  } catch {
+    return null;
+  }
+}
+
+// Whether the last word from the server was none at all.
+let offline = typeof navigator !== 'undefined' && !navigator.onLine;
+const offlineListeners = new Set<() => void>();
+function setOffline(value: boolean) {
+  if (offline === value) return;
+  offline = value;
+  for (const l of offlineListeners) l();
+}
+/** With no signal (as far as this tablet knows), a sign-in is kept, not sent. */
+export const isOffline = () => offline || !navigator.onLine;
+export const markOffline = () => {
+  setOffline(true);
+};
+export const markOnline = () => {
+  setOffline(false);
+};
+
+const sender =
+  (token: string): Send =>
+  (signIns) =>
+    call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
+      signIns,
+    });
+
+/** Sends what is waiting, now. */
+export function sendNow(token: string): Promise<void> {
+  if (!kept(token).some((k) => !k.refused)) return Promise.resolve();
+  return flush(token, sender(token)).then((result) => {
+    setOffline(result === 'later');
+  });
+}
+
+export async function keepSignIn(
+  token: string,
+  signIn: KeptSignIn,
+  files: Parameters<typeof keep>[2],
+): Promise<void> {
+  await keep(token, signIn, files);
+  void sendNow(token);
+}
+
+/** A kiosk sign-in on its way, as it would be kept if no answer comes. */
+export interface KeptRequest {
+  clientId: string;
+  request: PreviewSignInRequest;
+  given: Record<string, GivenDocument>;
+}
+
+/** Thrown in place of an answer when the tablet stops waiting and keeps the sign-in. */
+export const KEEP = new Error('Kept on the tablet');
+
+/**
+ * Waits for a sign-in's answer until the page calls `stopWaiting` (its 8
+ * seconds, decision 0072), then throws KEEP. An answer that comes after
+ * that means the server has it: the kept copy goes.
+ */
+export function answerOrKeep<T>(
+  token: string,
+  sent: Promise<T>,
+  clientId: string,
+  stopWaiting: RefObject<(() => void) | null>,
+): Promise<T> {
+  let stopped = false;
+  const waiting = new Promise<never>((_, reject) => {
+    stopWaiting.current = () => {
+      stopped = true;
+      reject(KEEP);
+    };
+  });
+  sent.then(
+    () => {
+      if (stopped) void forget(token, clientId);
+    },
+    () => undefined,
+  );
+  return Promise.race([sent, waiting]).finally(() => {
+    stopWaiting.current = null;
+  });
+}
+
+/**
+ * Keeps a finished sign-in on the tablet. Screening is decided here, from the
+ * questions the tablet loaded: only "passed" or "stopped" is kept, never an
+ * answer (decision 0021), and a stopped one keeps no signature or file.
+ * Returns the site's stop message, or null when screening was passed.
+ */
+export async function keepFrom(
+  token: string,
+  vt: EntryVisitorType,
+  { clientId, request, given }: KeptRequest,
+): Promise<LocalizedText | null> {
+  const stop = stoppedBy(vt.questions, request.answers);
+  const screening = new Set(vt.questions.filter(isScreeningQuestion).map((q) => q.key));
+  const files = stop
+    ? []
+    : vt.documents.flatMap((kind) => {
+        const d = given[kind];
+        return d && 'data' in d ? [{ kind, expiresOn: d.expiresOn, data: d.data }] : [];
+      });
+  await keepSignIn(
+    token,
+    {
+      request: {
+        clientId,
+        recordedAt: new Date().toISOString(),
+        visitorTypeId: request.visitorTypeId,
+        language: request.language,
+        person: request.person,
+        ...(request.hostId ? { hostId: request.hostId } : { hostName: request.hostName }),
+        screening: stop ? 'stopped' : 'passed',
+        answers: stop
+          ? {}
+          : Object.fromEntries(
+              Object.entries(request.answers).filter(([key]) => !screening.has(key)),
+            ),
+        signatures: stop ? [] : request.signatures,
+      },
+      files: files.map(({ kind, expiresOn }) => ({ kind, expiresOn })),
+      typeName: vt.name,
+    },
+    files.map(({ kind, data }) => ({ kind, data })),
+  );
+  if (!stop) return null;
+  return stop.type === 'yes_no' && stop.blockedMessage
+    ? stop.blockedMessage
+    : // A screening question always has its message (content.ts); this is never shown.
+      {
+        en: 'Please contact site staff before entering.',
+        es: 'Comuníquese con el personal del sitio antes de entrar.',
+      };
+}
+
+/**
+ * Starts the tablet's offline work for this link. Returns a stop function.
+ * Everything the tablet needs with no signal is fetched now, while it has one.
+ */
+export function startKiosk(token: string): () => void {
+  void sendNow(token);
+  const timer = setInterval(() => void sendNow(token), RETRY_MS);
+  const online = () => void sendNow(token);
+  window.addEventListener('online', online);
+  // A visitor may switch to Spanish with no signal.
+  void loadCatalog('es').catch(() => undefined);
+  if (import.meta.env.PROD && 'serviceWorker' in navigator)
+    navigator.serviceWorker
+      .register('/entry-sw.js', { scope: '/e/' })
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        // The files this page loaded before the worker was there to see them.
+        const keepFiles = performance
+          .getEntriesByType('resource')
+          .map((entry) => entry.name)
+          .filter((name) => name.startsWith(location.origin))
+          .filter((name) => /^\/(assets|brand)\//.test(new URL(name).pathname));
+        registration.active?.postMessage({ keep: keepFiles });
+      })
+      .catch(() => undefined);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener('online', online);
+  };
+}
+
+function useKept(token: string): KeptSignIn[] {
+  const [list, setList] = useState(() => kept(token));
+  useEffect(
+    () =>
+      subscribe(() => {
+        setList(kept(token));
+      }),
+    [token],
+  );
+  return list;
+}
+
+const subscribeOffline = (listener: () => void) => {
+  offlineListeners.add(listener);
+  return () => offlineListeners.delete(listener);
+};
+
+/**
+ * On the tablet, above every screen while anything is waiting: how many, and
+ * once one has waited more than a day, a line for staff. Never a name.
+ */
+export function QueueStatus({ token }: { token: string }) {
+  const t = useKioskI18n();
+  const list = useKept(token);
+  useSyncExternalStore(subscribeOffline, isOffline);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  if (!list.length) return null;
+  const late = list.filter(
+    (k) => now - Date.parse(k.request.recordedAt) > OFFLINE_ALERT_HOURS * 3_600_000,
+  ).length;
+  const n = list.length;
+  return late ? (
+    <p
+      role="alert"
+      data-testid="kiosk-queue"
+      className="border-b border-danger/40 bg-danger/5 px-5 py-2 text-center text-sm font-semibold text-ink"
+    >
+      {t(late === 1 ? 'kiosk.queue.late.one' : 'kiosk.queue.late.other', { n: late })}
+    </p>
+  ) : (
+    <p
+      role="status"
+      data-testid="kiosk-queue"
+      className="border-b border-notice-line bg-notice px-5 py-2 text-center text-sm text-ink"
+    >
+      {t(n === 1 ? 'kiosk.queue.one' : 'kiosk.queue.other', { n })}
+    </p>
+  );
+}
+
+/** On the done screen of a sign-in kept on the tablet. */
+export function SavedNote() {
+  const t = useKioskI18n();
+  return <p className="text-lg">{t('kiosk.saved.body')}</p>;
+}

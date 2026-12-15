@@ -1,0 +1,208 @@
+# 0090 Sign-in with no signal on a kiosk tablet
+
+**Status: Accepted (owner, December 14, 2026)** (PR-S of the December 14 build
+plan). Amends decision 0072 (the paper-sheet fallback) on a kiosk tablet only.
+Builds on decision 0071 (roll call with no signal) and keeps decisions 0021
+(screening answers are never kept) and 0081 (no "Welcome back" on a kiosk).
+
+**Problem:** a kiosk tablet at a gate or dock door loses its signal for minutes
+or hours. Until now every sign-in needed the server: with no answer in 8
+seconds the visitor was sent to the paper sheet (0072), and a tablet that
+reloaded with no signal could not open the form at all. Worse, on a weak
+signal a sign-in could reach the server while its answer was lost; sending it
+again would have made a second visit.
+
+## Decided
+
+**Every kiosk sign-in has an id the tablet makes** (a random UUID, made at the
+final tap). With signal it is sent with the sign-in as before (`clientId` on
+`POST /api/entry/:token/visits`). If no answer comes within 8 seconds, or none
+at all, the tablet keeps the sign-in under that same id and sends it later
+through `POST /api/entry/:token/offline-visits`. The server stores one visit,
+or one refusal, per id per site, whichever way it arrives and however often:
+`visits.client_id` and the refusal's audit entry are unique per site, and the
+server takes a transaction lock on the id before it looks. An online sign-in
+whose id the server already has is answered 409 `already_received`.
+
+**What the tablet keeps, and where.** Everything is in the tablet's own
+storage, by entry token, and none of it is a screening answer:
+
+- `entrisa:kiosk:config:<token>` (localStorage): the sign-in form it last
+  loaded. The site's form only: visitor types, questions, agreements, host
+  names. Kept each time the form loads with signal.
+- `entrisa:kiosk:queue:<token>` (localStorage): each finished sign-in, oldest
+  first: its id, the tablet's time, the visitor type, name, contact, company,
+  host, the answers to questions that are not screening questions, the
+  signatures (typed or drawn), and **"passed" or "stopped"**. Never a
+  screening question's key or answer.
+- IndexedDB `entrisa-kiosk`: a document's file, by sign-in id, until it is sent.
+
+A sign-in leaves the tablet, with its files, as soon as the server has it.
+One not sent after **7 days** (by the tablet's clock) is removed unsent, and
+the server refuses one older than that by its own clock (`offline_expired`,
+410), so a tablet found in a drawer cannot add visits to a closed week.
+
+**Screening runs on the tablet, from the questions it loaded,** with the same
+rule as the server (`stoppedBy` in `@app/shared/rules`). The answers exist only
+in the page's memory while the visitor is on the form, as they always have on
+a phone; what is written to storage is only the outcome. A stopped sign-in is
+kept as "stopped" with the visitor's name and contact and nothing else (no
+signatures, no files), and the visitor sees the site's own stop message as
+online. It is sent as a refusal and recorded as one is online, an audit entry
+`visit.blocked`, without the question or the answer. The API refuses a kept
+sign-in that carries a screening answer (400), so the rule holds even if a
+tablet's code is wrong. For a passed one, the server rebuilds which questions
+were asked from "passed" (each screening question asked answered with its
+allowed answer), so the visit's record reads "Passed screening" exactly as
+online.
+
+**Documents wait for signal.** With no signal, the document step keeps the
+photo or PDF on the tablet (the inline path of decision 0058, never the
+bucket's), and it is sent inside the kept sign-in. A sign-in with files is sent
+alone; others go 25 at a time. One edge is not covered: a file sent straight
+to the bucket while there was signal, when the signal then drops before the
+final tap, is not attached to the kept sign-in; the visit shows the document
+as missing, as any missing document is.
+
+**The person is already inside, so the server records what the tablet
+recorded.** A kept sign-in is not refused for a rule that changed after the
+tablet loaded the form: an agreement re-issued since (the signature is
+recorded against the revision the visitor saw, still checked by its words'
+hash), a visitor type turned off, the site's documents rule (missing or
+expired documents are flagged for staff, never "blocked"), or the day's
+upload limit (the files are not stored and staff see why, decision 0048). It
+is refused only when it could not have come from the form (a screening answer,
+a wording hash that does not match, an agreement of another site) or when it
+is too old. A refused one stays on the tablet, marked, and is not sent again;
+it counts as unsent.
+
+**Both times are stored.** A kept visit's `signed_in_at` is when the server
+received it (the server's clock, so the record and every list stay in order),
+with `offline_recorded_at` (the tablet's clock when the visitor finished) and
+`offline_sent_at` (the tablet's clock when it sent it) beside it. The audit
+packet labels the visit **"Recorded offline 9:02 AM (the tablet’s clock),
+received at 10:14 AM"**, and the visits spreadsheet has a "Recorded offline
+(the tablet’s clock)" column, before the covered-agreements column so the
+others keep their places. A tablet whose clock is an hour off shows both
+times, an hour apart. The 7-day limit is checked on the server's clock: the
+tablet's time is moved by the difference between its clock and the server's at
+sending.
+
+**The host is not emailed** for a kept sign-in: "has arrived" or "is waiting at
+the gate" would be untrue hours later. The done screen says so plainly: "There
+is no signal right now. Your sign-in is kept on this tablet and will be sent
+when the signal is back." in place of "{host} has been told you're here."
+
+**Sent in order when the signal is back:** at once when the browser says it is
+online, after each new sign-in, and every 15 seconds while anything waits. A
+send stops at the first failure and starts again from the oldest.
+
+**On the tablet, while anything waits,** a line above every screen: "3
+sign-ins on this tablet are waiting for signal to be sent." After **24 hours**
+it becomes a line for staff, in the warning style: "Staff: 3 sign-ins on this
+tablet have not been sent for more than a day. Check the tablet's connection."
+That is the alert: a tablet with no signal for a day can reach no one else, so
+it says so where staff pass it. Never a name.
+
+**The tablet's On site now and roll call.** When staff open the staff app on
+the tablet itself (the same browser, so the same storage), On site now lists
+the people the tablet has not sent yet, each tagged **"Not yet sent"** with the
+tablet's time, and counts them. Its roll call warns, by name: "Not on this list
+yet: signed in on this tablet with no signal. Look for them too: Ana Gate." They
+cannot be marked on the server's roll call until the server has them. Signing
+staff out does not remove the queue: it is the tablet's, not the staff member's
+(decision 0071's keys are per staff member; these are per entry token).
+
+**How the kiosk page is kept available with no signal: `/entry-sw.js`.** A
+service worker registered only by the kiosk's own code, for `/e/`. It is the
+staff app's worker (0071) for the check-in page: the page is always fetched
+first and the kept copy used only when that fails (so a deploy reaches every
+tablet that has signal); built files, the brand's files and the early config
+script (0072) are kept; **never an `/api` answer**. Visitors' own phones do
+not register it yet.
+
+**With PR-D's fallback (decision 0072), on a kiosk that has its offline part:**
+
+| What happens                                   | Before (0072)                       | Now, on a kiosk                                                                    |
+| ---------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| The form's config fails or takes 8 s           | The site's sentence and paper sheet | The form the tablet kept, at once. The request goes on; if it arrives, it is used. |
+| A kiosk that never loaded the form             | The site's sentence and paper sheet | The same: there is nothing kept to sign in from.                                   |
+| The sign-in fails (no connection, 5xx)         | Sentence and Call above the button  | Kept on the tablet; the done screen says so.                                       |
+| The sign-in has no answer in 8 s               | "Still sending…", sentence and Call | Kept on the tablet under the same id. A late answer removes the kept copy.         |
+| The tablet cannot keep it (storage refused)    |                                     | Sentence and Call, as before.                                                      |
+| An answer the site gave on purpose (409, 429…) | Its own message                     | Its own message, unchanged.                                                        |
+
+A staff preview (0057) never keeps anything and is unchanged. A visitor's own
+phone is unchanged.
+
+**The visitor's first download grows by 0.7 KB** (88.0 to 88.7 KB gzipped, of
+90): the check for a kept form and the glue in the check-in page. The queue,
+the files store, the worker's registration, screening on the tablet and the
+tablet's words (`kiosk-en.ts`, `kiosk-es.ts`) are in the on-demand file
+`KioskOffline` (3.0 KB gzipped), fetched only when the form says it is a
+kiosk, and `check-initial-chunks.ts` now fails if any of it is in the first
+download.
+
+**Built for the visitor's own phone next (PR-T).** `kiosk-queue.ts` knows
+nothing of kiosks: it keeps, sends in order and forgets, given a token and a
+send function. `entry-sw.js` is scoped to `/e/` and keeps no API answer.
+`claimClientId` on the server serves any entry point. A phone that registers
+the worker from its own on-demand file adds nothing to the first download.
+
+**Changed in the schema (migration 0045):** `visits.client_id`,
+`offline_recorded_at`, `offline_sent_at` (written once with the row; the times
+only for a kept sign-in), unique `(org_id, client_id)`, and a unique index on
+the refusal audit entries' `clientId`. No new table. `SignInRequest` takes an
+optional `clientId`; `OfflineBatchRequest` and `OfflineBatchResponse` are new;
+two error codes, `offline_expired` and `already_received`.
+
+## Checked
+
+- API: 200 kept sign-ins sent in batches, then each again, alone and all at
+  once: 200 visits, 0 doubled. The same sign-in sent 8 times at once: one.
+  Sent with signal, its answer lost, then kept and sent: one visit; online
+  again: 409. A screening answer in a kept sign-in: refused, nothing stored. A
+  refusal sent three times: one entry, no question, no answer. A clock an hour
+  off: both times stored. 8 days old on a fast clock but 7 in truth: stored;
+  7.5 days: refused. A re-issued agreement: the signed revision recorded. A
+  QR poster: refused. The packet and spreadsheet label both clocks, EN and ES.
+- Browser (every device): a sign-in with no signal, the done screen and the
+  waiting line, On site now's "Not yet sent", the roll call's warning, then
+  sent once and nothing left on the tablet (EN and ES, WCAG 2.2 AA, no sideways
+  scroll); a refusal with no signal, with localStorage, sessionStorage and
+  every IndexedDB store read during and after, holding no screening answer and
+  the queue no screening question; a reload with the server unreachable, the
+  kept form and queue still there and a second sign-in from it; a clock an
+  hour behind, the spreadsheet's two times an hour apart; 200 kept sign-ins,
+  a reload, then a signal that drops every third send and loses every third
+  answer: 200 on site, 0 doubled, first sent oldest first. Chromium: the page
+  reloaded with the network off, from the worker, queue intact (WebKit cannot
+  reload offline under Playwright, as in 0071).
+- Broken on purpose: answers kept on a refusal fails the storage test; the
+  server's id check removed fails the 200 test (and the API's at-once test);
+  the screening-answer refusal removed fails its API test; a Spanish
+  placeholder dropped fails the catalog check, which now finds every
+  `x-en.ts`/`x-es.ts` pair by name (the invite and auditor catalogs were not
+  checked before).
+
+## Rejected
+
+- **Sending every kiosk sign-in through the queue, signal or not.** One path,
+  but every kiosk visit would be labelled offline and the host never emailed.
+- **Keeping the screening answers until sending, and screening on the
+  server.** Health answers on a shared tablet for hours (0021).
+- **Using the tablet's time as the visit's sign-in time.** A wrong clock would
+  put visits out of order and into the wrong day; both are shown instead.
+- **Emailing staff from the server when a tablet has not been heard from in a
+  day.** A tablet switched off at night looks the same. Left for later, with a
+  tablet's last contact if customers ask for it.
+- **Caching the form's API answer in the service worker.** The same reason as
+  0071: data in a second place no code clears.
+
+## Later
+
+- The privacy notice should say that a kiosk tablet keeps sign-ins finished
+  with no signal (names, contact, signatures, documents; never screening
+  answers) until they are sent, at most 7 days, and its last form.
+- A file sent to the bucket before the signal dropped, attached to the kept
+  sign-in.

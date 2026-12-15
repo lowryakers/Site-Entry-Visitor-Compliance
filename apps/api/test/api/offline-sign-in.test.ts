@@ -73,7 +73,11 @@ async function newKiosk(): Promise<Kiosk> {
       })
       .execute(),
   );
-  const res = await app.inject({ method: 'GET', url: `/api/entry/${token}`, remoteAddress: nextIp() });
+  const res = await app.inject({
+    method: 'GET',
+    url: `/api/entry/${token}`,
+    remoteAddress: nextIp(),
+  });
   const config = EntryConfig.parse(res.json());
   const type = config.visitorTypes.find((t) => t.questions.some(isScreeningQuestion));
   if (!type) throw new Error('food_plant has no screening question');
@@ -81,11 +85,7 @@ async function newKiosk(): Promise<Kiosk> {
 }
 
 /** What the tablet keeps for one sign-in: the answers without any screening one. */
-function kept(
-  k: Kiosk,
-  n: number,
-  over: Partial<OfflineSignInRequest> = {},
-): OfflineSignInRequest {
+function kept(k: Kiosk, n: number, over: Partial<OfflineSignInRequest> = {}): OfflineSignInRequest {
   const online = validSignIn(k.type, 'en', { firstName: `Ana${String(n)}`, lastName: 'Gate' });
   const screening = new Set(k.type.questions.filter(isScreeningQuestion).map((q) => q.key));
   const answers = Object.fromEntries(
@@ -114,7 +114,7 @@ async function send(k: Kiosk, signIns: OfflineSignInRequest[], token = k.token) 
     payload: { signIns },
     remoteAddress: nextIp(),
   });
-  return { status: res.statusCode, body: res.json() as unknown };
+  return { status: res.statusCode, body: res.json<unknown>() };
 }
 
 const results = async (k: Kiosk, signIns: OfflineSignInRequest[]) => {
@@ -149,9 +149,9 @@ it('200 sign-ins kept with no signal, each sent twice and some at once: 0 lost, 
   // In order, in full batches, as the tablet sends them.
   for (let i = 0; i < all.length; i += OFFLINE_BATCH_MAX) {
     const batch = all.slice(i, i + OFFLINE_BATCH_MAX);
-    expect((await results(k, batch)).map((r) => ('outcome' in r ? r.outcome : r.error.code))).toEqual(
-      batch.map(() => 'signed_in'),
-    );
+    expect(
+      (await results(k, batch)).map((r) => ('outcome' in r ? r.outcome : r.error.code)),
+    ).toEqual(batch.map(() => 'signed_in'));
   }
   // Every one again, each alone and all at once: a tablet that never heard the answer.
   const again = await Promise.all(all.map((s) => results(k, [s])));
@@ -265,7 +265,7 @@ it('an agreement re-issued since the tablet loaded it: the revision signed is re
         revision: r.revision + 1,
         title: JSON.stringify(r.title),
         body: JSON.stringify({ en: 'New words.', es: 'Palabras nuevas.' }),
-      } as never)
+      })
       .execute();
   });
   expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
@@ -361,7 +361,7 @@ it('sent with signal, its answer lost, then kept and sent again: one visit', asy
     remoteAddress: nextIp(),
   });
   expect(again.statusCode).toBe(409);
-  expect((again.json() as { error: { code: string } }).error.code).toBe('already_received');
+  expect(again.json<{ error: { code: string } }>().error.code).toBe('already_received');
   const visits = await visitsOf(k);
   expect(visits).toHaveLength(1);
   // Received with signal: not marked as recorded offline.

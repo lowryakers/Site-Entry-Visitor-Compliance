@@ -229,7 +229,10 @@ export const entryRoutes =
             // Not a kiosk: nothing in the batch can be stored. Anything
             // unexpected is the server's, and the tablet keeps the rest.
             if (!(e instanceof HttpError) || e.statusCode === 403) throw e;
-            results.push({ clientId: signIn.clientId, error: { code: e.code, message: e.message } });
+            results.push({
+              clientId: signIn.clientId,
+              error: { code: e.code, message: e.message },
+            });
           }
         }
         return { results };

@@ -151,7 +151,8 @@ const es: Record<ExportLabel, string> = {
   contact: 'Contacto',
   signedIn: 'Entrada',
   // es: needs a native read
-  recordedOffline: 'Registrado sin conexión {recorded} (reloj de la tableta), recibido a las {received}',
+  recordedOffline:
+    'Registrado sin conexión {recorded} (reloj de la tableta), recibido a las {received}',
   signedOut: 'Salida',
   language: 'Idioma',
   answers: 'Respuestas',

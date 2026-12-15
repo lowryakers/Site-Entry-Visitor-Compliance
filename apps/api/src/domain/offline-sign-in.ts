@@ -140,10 +140,7 @@ export async function signInOffline(
       .where('id', '=', sig.revisionId)
       .executeTakeFirst();
     if (!revision) throw badRequest('That agreement is not this site’s');
-    const language = displayLanguage(
-      { body: revision.body as LocalizedText },
-      request.language,
-    );
+    const language = displayLanguage({ body: revision.body as LocalizedText }, request.language);
     if ((await contentHash(tx, revision.id, language)) !== sig.contentHash)
       throw badRequest('The signed wording does not match the agreement');
     signatures.push({ ...sig, language });

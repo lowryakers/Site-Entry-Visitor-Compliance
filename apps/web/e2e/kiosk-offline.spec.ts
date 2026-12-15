@@ -1,0 +1,431 @@
+// A kiosk tablet with no signal (decision 0090): a sign-in finishes, is kept
+// on the tablet with its own id, and is sent in order when the signal is back,
+// stored once. The tablet's On site now shows who is not yet sent, and its roll
+// call warns about them. A screening answer is never written to the tablet.
+import { mkdirSync } from 'node:fs';
+import type { BrowserContext, Page } from '@playwright/test';
+import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
+import { expect, test } from './test.ts';
+import { signUpSiteByRequest } from './accounts.ts';
+import { answer, fillContact, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
+import { CATALOG, PACKS } from './packs.ts';
+import { kioskEn } from '../src/i18n/kiosk-en.ts';
+import { kioskEs } from '../src/i18n/kiosk-es.ts';
+
+const KIOSK = { en: kioskEn, es: kioskEs } as const;
+const pack = PACKS.find((p) => p.id === 'starter');
+const guest = pack?.visitorTypes.find((t) => t.key === 'guest');
+if (!guest) throw new Error('starter pack has no guest');
+const screening = guest.questions.filter((q) => q.type === 'yes_no' && q.allowedAnswer);
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
+
+async function shot(page: Page, name: string) {
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: new URL(`${name}.png`, SHOTS).pathname, fullPage: true });
+}
+
+/** A site, its owner signed in on this browser, and its tablet link. */
+async function tablet(page: Page, label: string): Promise<string> {
+  await signUpSiteByRequest(page, label);
+  const origin = new URL(test.info().project.use.baseURL ?? '').origin;
+  const made = await page.request.post('/api/staff/entry-points/kiosk', { headers: { origin } });
+  expect(made.status()).toBe(200);
+  const url = ((await made.json()) as EntryPointInfo[]).find((p) => p.kind === 'kiosk')?.url;
+  if (!url) throw new Error('no tablet link');
+  return new URL(url).pathname;
+}
+
+/** The tablet opened with signal: its form is kept, so it can sign people in with none. */
+async function openWithSignal(page: Page, path: string, language: Language = 'en') {
+  await page.goto(path);
+  await expect(
+    page.getByRole('heading', { name: CATALOG[language]['entry.chooseType'] }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(localStorage).some((k) => k.startsWith('entrisa:kiosk:config:')),
+      ),
+    )
+    .toBe(true);
+}
+
+/** One visitor through the tablet: screening passed unless `stop`. */
+async function signIn(
+  page: Page,
+  first: string,
+  { language = 'en', stop = false }: { language?: Language; stop?: boolean } = {},
+) {
+  if (!guest) throw new Error('no guest');
+  const m = CATALOG[language];
+  await page.getByRole('button', { name: guest.name[language] ?? guest.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill(first);
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, language);
+  const answers: Record<string, string> = {};
+  for (const q of guest.questions) {
+    const shown = !q.showIf || answers[q.showIf.question] === q.showIf.equals;
+    if (!shown) continue;
+    if (stop && q.type === 'yes_no' && q.allowedAnswer) {
+      const wrong = q.allowedAnswer === 'yes' ? 'no' : 'yes';
+      const label = q.label[language] ?? q.label.en;
+      await page
+        .getByRole('group', { name: label })
+        .getByRole('radio', { name: wrong === 'yes' ? m['questions.yes'] : m['questions.no'] })
+        .check();
+      answers[q.key] = wrong;
+    } else answers[q.key] = await answer(page, q, language);
+  }
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, guest.documents, language);
+  for (let i = 0; i < guest.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+}
+
+/** Everything the tablet keeps: localStorage, sessionStorage and every IndexedDB store. */
+async function everythingKept(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const parts: string[] = [];
+    for (const s of [localStorage, sessionStorage])
+      for (let i = 0; i < s.length; i++) {
+        const k = s.key(i) ?? '';
+        parts.push(`${k}=${s.getItem(k) ?? ''}`);
+      }
+    for (const info of await indexedDB.databases()) {
+      if (!info.name) continue;
+      const name = info.name;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open(name);
+        r.onsuccess = () => {
+          resolve(r.result);
+        };
+        r.onerror = () => {
+          reject(new Error('open'));
+        };
+      });
+      for (const store of [...db.objectStoreNames]) {
+        const all = await new Promise<unknown[]>((resolve) => {
+          const r = db.transaction(store).objectStore(store).getAll();
+          r.onsuccess = () => {
+            resolve(r.result as unknown[]);
+          };
+        });
+        const keys = await new Promise<unknown[]>((resolve) => {
+          const r = db.transaction(store).objectStore(store).getAllKeys();
+          r.onsuccess = () => {
+            resolve(r.result as unknown[]);
+          };
+        });
+        parts.push(`${name}/${store}:${JSON.stringify(keys)}=${JSON.stringify(all)}`);
+      }
+      db.close();
+    }
+    return parts.join('\n');
+  });
+}
+
+const queued = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('entrisa:kiosk:queue:'))
+      .flatMap((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as unknown[]),
+  );
+
+const onSite = async (page: Page) =>
+  (await (await page.request.get('/api/staff/on-site')).json()) as VisitSummary[];
+
+/** The tablet's sends of kept sign-ins are held back: as if they never reached the server. */
+const holdSends = (context: BrowserContext) =>
+  context.route('**/api/entry/*/offline-visits', (route) => route.abort());
+
+for (const language of ['en', 'es'] as const) {
+  test(`with no signal a sign-in is kept, shown as not yet sent, and stored once when the signal is back (${language})`, async ({
+    page,
+    context,
+  }, info) => {
+    const m = CATALOG[language];
+    const k = KIOSK[language];
+    await useLanguage(page, language);
+    const path = await tablet(page, `kioff-${language}-${info.project.name}`);
+    await openWithSignal(page, path, language);
+
+    await context.setOffline(true);
+    await signIn(page, 'Ana', { language });
+    await expect(
+      page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', 'Ana') }),
+    ).toBeVisible();
+    await expect(page.getByText(k['kiosk.saved.body'])).toBeVisible();
+    await screenIsSound(page);
+    await shot(page, `kiosk-offline-saved-${language}-${info.project.name}`);
+
+    await page.getByRole('button', { name: m['kiosk.done.button'] }).click();
+    await expect(page.getByTestId('kiosk-queue')).toHaveText(k['kiosk.queue.one']);
+    await screenIsSound(page);
+    await shot(page, `kiosk-offline-waiting-${language}-${info.project.name}`);
+
+    // The signal is back, but the sends do not get through yet: the tablet's own
+    // On site now shows Ana, not yet sent; its roll call warns about her.
+    await holdSends(context);
+    await context.setOffline(false);
+    await page.goto('/app');
+    const notSent = page.getByTestId('not-yet-sent');
+    await expect(notSent).toContainText('Ana Gate');
+    await expect(notSent).toContainText(m['onSite.notSent']);
+    await screenIsSound(page);
+    await shot(page, `kiosk-offline-onsite-${language}-${info.project.name}`);
+    await page.getByRole('link', { name: m['rollCall.start'] }).click();
+    await expect(
+      page.getByText(m['rollCall.notSent'].replace('{names}', 'Ana Gate'), { exact: true }),
+    ).toBeVisible();
+    await screenIsSound(page);
+    await shot(page, `kiosk-offline-rollcall-${language}-${info.project.name}`);
+
+    // The sends get through: the tablet sends Ana, once, and forgets her.
+    await context.unrouteAll();
+    await page.goto(path);
+    await expect.poll(() => queued(page)).toEqual([]);
+    await expect(page.getByTestId('kiosk-queue')).toHaveCount(0);
+    expect((await onSite(page)).filter((v) => v.visitorName === 'Ana Gate')).toHaveLength(1);
+    // Nothing of hers is left on the tablet.
+    expect(await everythingKept(page)).not.toContain('Ana');
+  });
+}
+
+test('a refusal with no signal: the answer is never written to the tablet, during or after', async ({
+  page,
+  context,
+}, info) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kirefuse-${info.project.name}`);
+  await openWithSignal(page, path);
+  expect(screening.length).toBeGreaterThan(0);
+  const keys = screening.map((q) => q.key);
+  const noAnswerKept = async () => {
+    // The kept form names its questions; an answer would be "key": value.
+    const kept = await everythingKept(page);
+    for (const key of keys) expect(kept).not.toContain(`"${key}":`);
+    expect(kept).not.toMatch(/"answers":\{"/);
+    // The queue never names a screening question at all.
+    const queue = JSON.stringify(await queued(page));
+    for (const key of keys) expect(queue).not.toContain(key);
+  };
+
+  await context.setOffline(true);
+  await useLanguage(page, 'en');
+  if (!guest) throw new Error('no guest');
+  await page.getByRole('button', { name: guest.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Bo');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  for (const q of guest.questions) {
+    if (q.type === 'yes_no' && q.allowedAnswer) {
+      await page
+        .getByRole('group', { name: q.label.en })
+        .getByRole('radio', {
+          name: q.allowedAnswer === 'yes' ? m['questions.no'] : m['questions.yes'],
+        })
+        .check();
+    } else if (!q.showIf) await answer(page, q, 'en');
+  }
+  await noAnswerKept();
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  // During: between the questions and the end, nothing of the answer is kept.
+  await noAnswerKept();
+  await giveDocuments(page, guest.documents, 'en');
+  for (let i = 0; i < guest.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
+  // After: only "stopped" is kept, with the name, as a refusal online is recorded.
+  await noAnswerKept();
+  const [kept] = (await queued(page)) as {
+    request: { screening: string; answers: object; signatures: unknown[] };
+  }[];
+  expect(kept?.request).toMatchObject({ screening: 'stopped', answers: {}, signatures: [] });
+
+  // Sent when the signal is back: a refusal on the server, with no answer, and no visit.
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => queued(page)).toEqual([]);
+  await noAnswerKept();
+  const refusals = (await (await page.request.get('/api/staff/refusals')).json()) as {
+    visitorName: string;
+  }[];
+  expect(refusals.map((r) => r.visitorName)).toEqual(['Bo Gate']);
+  expect(await onSite(page)).toEqual([]);
+});
+
+test('reloaded with no answer from the server, the tablet keeps its form and its queue', async ({
+  page,
+  context,
+}, info) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kireload-${info.project.name}`);
+  await openWithSignal(page, path);
+  // The server cannot be reached; the page itself still loads.
+  await context.route('**/api/**', (route) => route.abort());
+  await signIn(page, 'Cy');
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  await page.reload();
+  // The kept form, at once: not the paper-sheet screen (decision 0072).
+  await expect(page.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
+  await expect(page.getByTestId('kiosk-queue')).toHaveText(KIOSK.en['kiosk.queue.one']);
+  // And a second visitor signs in from it.
+  await signIn(page, 'Di');
+  await page.getByRole('button', { name: m['kiosk.done.button'] }).click();
+  await expect(page.getByTestId('kiosk-queue')).toHaveText(
+    KIOSK.en['kiosk.queue.other'].replace('{n}', '2'),
+  );
+  await context.unrouteAll();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => queued(page)).toEqual([]);
+  const names = (await onSite(page)).map((v) => v.visitorName).sort();
+  expect(names).toEqual(['Cy Gate', 'Di Gate']);
+});
+
+test.describe('with its page kept by the service worker', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('the tablet reloads with no signal at all and still has its queue', async ({
+    page,
+    context,
+    browserName,
+  }, info) => {
+    // WebKit cannot reload a page with the network off in Playwright (as decision 0071's test).
+    test.skip(browserName === 'webkit', 'WebKit cannot reload offline under Playwright');
+    await useLanguage(page, 'en');
+    const path = await tablet(page, `kisw-${info.project.name}`);
+    await openWithSignal(page, path);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    // Controlled from here on: every file the page needs passes through the worker.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+      .toBe(true);
+
+    await context.setOffline(true);
+    await signIn(page, 'Ed');
+    await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+    await expect(page.getByTestId('kiosk-queue')).toHaveText(KIOSK.en['kiosk.queue.one']);
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => queued(page)).toEqual([]);
+    expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Ed Gate']);
+  });
+});
+
+test('a tablet clock an hour behind: the record shows the tablet’s time and the time received', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kiclock-${info.project.name}`);
+  const hour = 60 * 60_000;
+  await page.clock.setSystemTime(new Date(Date.now() - hour));
+  await openWithSignal(page, path);
+  await context.setOffline(true);
+  await signIn(page, 'Fay');
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => queued(page)).toEqual([]);
+
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const csv = await (
+    await page.request.get(`/api/staff/exports/visits.csv?from=${yesterday}&to=${tomorrow}`)
+  ).text();
+  const [head = '', row = ''] = csv.replace(/^\uFEFF/, '').split('\r\n');
+  expect(head).toContain('Recorded offline (the tablet’s clock)');
+  // A row's times in sheet form: the first is when it was signed in (received),
+  // the only other is the tablet's clock when it was finished.
+  const [signedIn = '', recorded = ''] = row.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g) ?? [];
+  expect(recorded).not.toBe('');
+  const apart = (Date.parse(`${signedIn}Z`) - Date.parse(`${recorded}Z`)) / 60_000;
+  // Both times, an hour apart: what the tablet's clock said, and when the server got it.
+  expect(apart).toBeGreaterThanOrEqual(59);
+  expect(apart).toBeLessThanOrEqual(62);
+});
+
+test('200 sign-ins kept with no signal, a reload, then a flaky signal: 0 lost, 0 doubled, in order', async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(180_000);
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `ki200-${info.project.name}`);
+  await openWithSignal(page, path);
+  await context.route('**/api/**', (route) => route.abort());
+  await signIn(page, 'Gus');
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  // 199 more, as the tablet keeps them: each its own id, name and minute.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:queue:')) ?? '';
+    const [first] = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      request: { clientId: string; recordedAt: string; person: { firstName: string } };
+    }[];
+    if (!first) throw new Error('nothing kept');
+    first.request.recordedAt = new Date(
+      Date.parse(first.request.recordedAt) - 201_000,
+    ).toISOString();
+    const all = [first];
+    for (let n = 1; n < 200; n++)
+      all.push({
+        ...first,
+        request: {
+          ...first.request,
+          clientId: crypto.randomUUID(),
+          // A second apart after the first, the last a moment ago.
+          recordedAt: new Date(Date.parse(first.request.recordedAt) + n * 1000).toISOString(),
+          person: { ...first.request.person, firstName: `Gus${String(n).padStart(3, '0')}` },
+        },
+      });
+    localStorage.setItem(key, JSON.stringify(all));
+  });
+  await page.reload();
+  await expect(page.getByTestId('kiosk-queue')).toHaveText(
+    KIOSK.en['kiosk.queue.other'].replace('{n}', '200'),
+  );
+  await context.unrouteAll();
+
+  // A flaky signal: every third send reaches the server but its answer is lost,
+  // every third never leaves. The tablet sends again; the server keeps one of each.
+  let sends = 0;
+  const order: string[] = [];
+  await context.route('**/api/entry/*/offline-visits', async (route) => {
+    const n = ++sends;
+    const body = route.request().postDataJSON() as { signIns: { person: { firstName: string } }[] };
+    if (n % 3 === 1) return route.abort();
+    const response = await route.fetch();
+    order.push(...body.signIns.map((s) => s.person.firstName));
+    if (n % 3 === 2) return route.abort();
+    return route.fulfill({ response });
+  });
+  // Each poll is a moment the signal comes back (the tablet also tries every 15 seconds).
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        return (await queued(page)).length;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(0);
+
+  const names = (await onSite(page)).map((v) => v.visitorName);
+  expect(names).toHaveLength(200);
+  expect(new Set(names).size).toBe(200);
+  // Sent oldest first: each name reached the server no earlier than the one kept before it.
+  const firstSent = [...new Set(order)];
+  expect(firstSent).toEqual(
+    [...firstSent].sort((a, b) => (a === 'Gus' ? -1 : b === 'Gus' ? 1 : a.localeCompare(b))),
+  );
+});
