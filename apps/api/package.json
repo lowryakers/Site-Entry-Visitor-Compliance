@@ -22,6 +22,7 @@
     "loadtest:checkin": "node --env-file-if-exists=../../.env scripts/loadtest-checkin.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@app/shared": "workspace:*",
     "@aws-sdk/client-s3": "3.1175.0",
     "@aws-sdk/s3-request-presigner": "3.1175.0",

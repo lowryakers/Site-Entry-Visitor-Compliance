@@ -1,6 +1,7 @@
 // What a site's own staff see: who is on site now (the evacuation list), the
 // visit log, and each visit in full with exactly what was signed. Everything
 // runs inside withTenant, so a query can only ever see the staff member's org.
+import { visitWatch } from './safety-video.ts';
 import type {
   EntryPointInfo,
   LocalizedText,
@@ -14,6 +15,7 @@ import type { TenantTx } from '../db/tenant.ts';
 import { notFound } from '../http/http-error.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { visitDocuments } from './documents.ts';
+import { alertNotThrough, HOST_ALERT_TEMPLATES } from './hosts.ts';
 import { matchesAny } from './search.ts';
 
 const summaries = (tx: TenantTx) =>
@@ -39,7 +41,18 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_by',
       'v.documents_required',
       'v.uploads_refused',
-    ]);
+    ])
+    // The alert for this visit, if one was sent (decision 0085).
+    .select((eb) =>
+      eb
+        .selectFrom('outbound_emails as e')
+        .select(alertNotThrough('e').as('failed'))
+        .whereRef('e.visit_id', '=', 'v.id')
+        .where('e.template', 'in', HOST_ALERT_TEMPLATES)
+        .orderBy('e.created_at', 'desc')
+        .limit(1)
+        .as('host_alert_failed'),
+    );
 
 type SummaryRow = Awaited<ReturnType<ReturnType<typeof summaries>['executeTakeFirstOrThrow']>>;
 
@@ -56,6 +69,7 @@ const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSu
   signedOutBy: r.signed_out_by,
   documents,
   bookingStartsAt: r.booking_starts_at ? new Date(r.booking_starts_at).toISOString() : null,
+  hostAlertFailed: r.host_alert_failed === true,
 });
 
 /** Summaries with each visit's documents, read in one query for the whole list. */
@@ -180,6 +194,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       's.drawing_svg_path',
       's.content_sha256',
       's.signed_at',
+      's.signed_before_arrival',
     ])
     .orderBy('s.signed_at')
     .execute();
@@ -218,6 +233,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       drawing: s.drawing_svg_path,
       contentSha256: s.content_sha256,
       signedAt: s.signed_at.toISOString(),
+      beforeArrival: s.signed_before_arrival,
     })),
     covered: covered.map((c) => ({
       agreementTitle: c.title as LocalizedText,
@@ -228,6 +244,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       signedAt: c.signed_at.toISOString(),
       signedInVisitId: c.visit_id,
     })),
+    safetyVideo: await visitWatch(tx, visitId),
   };
 }
 

@@ -70,8 +70,8 @@ export const SOLUTION_TEXT = {
     es: `<strong>${MONTHLY} USD al mes o ${YEARLY} USD al año, por ubicación.</strong> Todo lo de esta página está incluido.`,
   },
   trialLine: {
-    en: `${TRIAL}-day free trial. A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.`,
-    es: `Prueba gratis de ${TRIAL} días. Se requiere una tarjeta para empezar; no se le cobra hasta que termine la prueba, y puede cancelar en cualquier momento antes. Precios en dólares estadounidenses, más los impuestos que apliquen.`,
+    en: `${TRIAL}-day free trial. A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.`,
+    es: `Prueba gratis de ${TRIAL} días. Se requiere un método de pago para empezar; no se le cobra hasta que termine la prueba, y puede cancelar en cualquier momento antes. Precios en dólares estadounidenses, más los impuestos que apliquen.`,
   },
   questions: { en: 'Questions', es: 'Preguntas' },
   start: { en: 'Start free trial', es: 'Empiece la prueba gratis' },

@@ -139,6 +139,26 @@ export function VisitPage({
         </section>
       )}
 
+      {visit.safetyVideo && (
+        // The site's safety video watch it was signed in with (decision 0089).
+        <p data-testid="visit-video">
+          <span className="font-semibold">
+            {t('visit.video', {
+              n: visit.safetyVideo.version,
+              at: formatDateTime(language, visit.safetyVideo.watchedAt),
+            })}
+          </span>
+          <span className="block text-sm text-ink-muted">
+            {t(
+              visit.safetyVideo.earlierVisit
+                ? 'visit.video.earlier'
+                : visit.safetyVideo.place === 'invite'
+                  ? 'visit.video.invite'
+                  : 'visit.video.gate',
+            )}
+          </span>
+        </p>
+      )}
       {visit.signatures.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{t('visit.signatures')}</h2>
@@ -176,6 +196,7 @@ export function VisitPage({
               <p className="text-sm text-ink-muted tabular-nums">
                 {formatDateTime(language, s.signedAt)}
               </p>
+              {s.beforeArrival && <p className="text-sm font-medium">{t('visit.beforeArrival')}</p>}
               <p className="text-xs break-all text-ink-muted">
                 {t('visit.wordingHash')}: <code>{s.contentSha256}</code>
               </p>

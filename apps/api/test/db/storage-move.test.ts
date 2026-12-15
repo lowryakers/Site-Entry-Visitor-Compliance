@@ -127,7 +127,22 @@ describe('every other change is still refused', () => {
         );
       }),
     );
-    expect(code).toBe('SEA01');
+    // documents is sealed: the API's role holds no UPDATE on it (0082, December 15).
+    expect(code).toBe('42501');
+    // booking_files is not: there the trigger refuses the flag from the API.
+    await withTenant(db, orgId, (tx) => FACTORIES.booking_files(tx, orgId));
+    const file = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('booking_files').select('id').executeTakeFirstOrThrow(),
+    );
+    const fileCode = await sqlstateOf(() =>
+      withTenant(db, orgId, async (tx) => {
+        await sql`SELECT set_config('app.storage_move', 'on', true)`.execute(tx);
+        await sql`UPDATE booking_files SET data = NULL, storage_key = ${`${orgId}/${randomUUID()}`}, size_bytes = size_bytes WHERE id = ${file.id}`.execute(
+          tx,
+        );
+      }),
+    );
+    expect(fileCode).toBe('SEA01');
   });
 
   it('nor the owner role, nor a plain UPDATE or DELETE of any column', async () => {

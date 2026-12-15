@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { type PlanName, PLANS, PRICES } from '@app/shared/plans';
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import {
   LEGAL_TITLES,
   type PageGroup,
@@ -223,13 +223,24 @@ const slug = (s: string) =>
 
 // Headings get ids, so a section can be linked to: "{#refunds}" names one
 // explicitly; otherwise the id comes from the heading's words.
+// A table sits in its own scrolling box, named by the heading above it, so on
+// the narrowest phones the table scrolls sideways and the page does not; cells
+// break only between words (Lowry, Dec 14). The box can be focused, so it can
+// be scrolled from a keyboard (WCAG 2.1.1).
+let lastHeadingId = '';
 const markdown = new Marked({
   renderer: {
     heading({ text: raw, depth }) {
       const explicit = /\s*\{#([a-z0-9-]+)\}\s*$/.exec(raw);
       const text = explicit ? raw.slice(0, explicit.index) : raw;
       const id = explicit?.[1] ?? slug(text);
+      lastHeadingId = id;
       return `<h${String(depth)} id="${id}">${escapeHtml(text)}</h${String(depth)}>\n`;
+    },
+    table(token) {
+      const table = new Renderer().table.call(this, token);
+      const name = lastHeadingId ? `aria-labelledby="${lastHeadingId}"` : 'aria-label="Table"';
+      return `<div class="table-scroll" role="region" ${name} tabindex="0">\n${table}</div>\n`;
     },
   },
 });
@@ -279,7 +290,8 @@ img,svg{max-width:100%}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
 header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
-.brand{display:inline-flex;flex:none}
+/* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
+.brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
 .brand img{display:block;height:34px;width:auto}
 nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
@@ -297,7 +309,8 @@ main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
-th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.table-scroll{overflow-x:auto;margin:1rem 0}
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
@@ -356,6 +369,24 @@ details.menu,header.top a.cta-m{display:none}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
+/** The Spanish header's rules, sent only on Spanish pages, so English pages are
+ * exactly as before. "Comenzar prueba gratis" is about 70px wider than "Start
+ * free trial": on phones the logo shows only its mark (as with the demo link),
+ * cropped from the same image so the markup is the English header's, and the
+ * button still fits beside the menu button with room to spare in wider fonts.
+ * Measured at every phone width in e2e/header-fit.spec.ts. */
+const ES_HEADER_STYLE = `
+@media (max-width:480px){
+  header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
+  /* Its link is 44x44 like the demo mark's, grown left into the page's margin so
+     nothing else in the row moves. */
+  header.top .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
+}
+/* With the demo link too, the three fit only from about 426px in a wide font:
+   up to 440px the button is left out, as every header does under 360px. */
+@media (max-width:440px){header.top.has-demo a.cta-m{display:none}}
+`;
+
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
  * with it off every page is exactly as before. */
 const DEMO_HEADER_STYLE = `
@@ -374,6 +405,9 @@ header.top .demo-short{display:none}
 @media (max-width:600px){
   header.top.has-demo .brand img:not(.mark){display:none}
   header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
+  /* The mark's link is 44x44. It grows left into the page's margin, so the mark and
+     the rest of the row stay exactly where they were (no less room beside it). */
+  header.top.has-demo .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
 }
 /* Short where the header is tight, with room to spare in wider fonts too
    (measured in DejaVu Sans, a common fallback). */
@@ -470,7 +504,7 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${s
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
@@ -521,6 +555,7 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 }
 
 export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
+  lastHeadingId = '';
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
   return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {

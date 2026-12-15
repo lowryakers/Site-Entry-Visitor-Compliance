@@ -85,7 +85,7 @@ export const paperSheetRoutes =
           return insertPending(tx, {
             orgId: who.orgId,
             locationId: home.id,
-            scope: 'paper',
+            scope: 'paper_sheet',
             kind: 'paper_sheet',
             contentType: body.contentType,
             size: body.size,
@@ -127,7 +127,7 @@ export const paperSheetRoutes =
             await checkSheetDates(tx, details);
             return openPending(tx, [body.uploadId]);
           });
-          if (!row || row.scope !== 'paper') throw UPLOAD_USED();
+          if (!row || row.scope !== 'paper_sheet') throw UPLOAD_USED();
           // Outside any transaction: the bucket is never waited on holding one.
           const confirmation = await confirmUpload(storage, row);
           if (confirmation.result === 'refused') {

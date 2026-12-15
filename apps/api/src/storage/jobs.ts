@@ -176,6 +176,9 @@ export const RECORD_KEY_TABLES = [
   'documents',
   'booking_files',
   'setup_forms',
+  'paper_form_drafts',
+  // The site's safety video (decision 0089).
+  'safety_videos',
   'paper_sheets',
 ] as const;
 

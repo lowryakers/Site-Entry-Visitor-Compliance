@@ -446,6 +446,17 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
       ),
     );
   }
+  if (visit.safetyVideo) {
+    // The site's safety video (decision 0089): which version, when, and where.
+    const w = visit.safetyVideo;
+    blocks.push(
+      p.textBlock(t('videoWatched', { n: w.version, at: at(new Date(w.watchedAt)) }), {}, 1),
+      p.textBlock(t(w.earlierVisit ? 'video.earlier' : `video.${w.place}`), {
+        size: 9,
+        color: MUTED,
+      }),
+    );
+  }
   if (visit.answers.length) {
     blocks.push(
       p.textBlock(t('answers'), { font: 'bold', size: 11 }, 2),

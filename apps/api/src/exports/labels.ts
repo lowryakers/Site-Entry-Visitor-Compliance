@@ -36,6 +36,11 @@ const en = {
   covered: 'Covered by an earlier signature',
   coveredBy: 'Covered by signature on {date}',
   coveredRecord: 'Signed in visit record {id}',
+  videoWatched: 'Safety video watched, version {n}, {at}',
+  'video.invite': 'On the invite page, before arriving',
+  'video.gate': 'At the gate',
+  'video.phone': 'On their own phone, from the code at the gate',
+  'video.earlier': 'On an earlier visit, with the same phone',
   'csv.covered': 'Agreements covered by an earlier signature',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
@@ -106,7 +111,7 @@ const en = {
   'seal.title': 'Records seal',
   'seal.newest': 'Newest seal, for {day}:',
   'seal.note':
-    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents, paper sheets added and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents, paper sheets added and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident. Unless they turn it off, the site’s owners get the week’s seals by email each Monday: a copy kept outside Entrisa.',
   'seal.after': 'Days after {day} are not sealed yet.',
   'seal.none': 'No seal yet. The first is made the night after the site’s first day.',
   generatedByAuditor: 'an auditor’s link from {name}',
@@ -173,6 +178,16 @@ const es: Record<ExportLabel, string> = {
   covered: 'Cubiertos por una firma anterior',
   coveredBy: 'Cubierto por la firma del {date}',
   coveredRecord: 'Firmado en la visita con registro {id}',
+  // es: needs a native read
+  videoWatched: 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'video.gate': 'En la entrada',
+  // es: needs a native read
+  'video.phone': 'En su propio teléfono, con el código de la entrada',
+  // es: needs a native read
+  'video.earlier': 'En una visita anterior, con el mismo teléfono',
   'csv.covered': 'Acuerdos cubiertos por una firma anterior',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
@@ -240,8 +255,9 @@ const es: Record<ExportLabel, string> = {
   // es: needs a native read (the records seal and the auditor's link)
   'seal.title': 'Sello de los registros',
   'seal.newest': 'Sello más reciente, del {day}:',
+  // es: needs a native read (the last sentence, decision 0085)
   'seal.note':
-    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos, las hojas en papel agregadas y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos, las hojas en papel agregadas y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración. Salvo que lo desactiven, los dueños del sitio reciben cada lunes por correo los sellos de la semana: una copia que queda fuera de Entrisa.',
   'seal.after': 'Los días después del {day} aún no tienen sello.',
   'seal.none': 'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
   generatedByAuditor: 'un enlace para auditor de {name}',

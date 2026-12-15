@@ -5,7 +5,7 @@
 Extends decision 0072 (the paper sheet at the front desk), follows decision
 0060 (records Entrisa did not capture are kept apart) and decision 0058 (files
 go to the private bucket). Sealed under decision 0082. Migration
-`0042_paper_sheets.sql`.
+`0050_paper_sheets.sql`.
 
 **Problem:** when the check-in page cannot load, people sign in on the site's
 paper sheet (0072). That day then has no record in Entrisa: the audit packet
@@ -52,9 +52,12 @@ keep it with its records without pretending it is something it is not.
   most per sheet, so one sheet cannot sit in every packet.
 - **Sealed, so added and never changed.** A sheet is not signed evidence, but
   its fingerprint is worth sealing: `paper_sheets` is append-only (CLAUDE.md
-  rule 2) and on the sealed list. `app.evidence_digest` gains one part: each
-  sheet on the day it was added (not the days it covers, which are sealed by
-  then). No sheet exists before the migration, so no sealed day changes. The
+  rule 2) and on the sealed list. `app.evidence_digest` (main's body after
+  0049, unchanged) gains one part: each sheet on the day the database wrote it,
+  `recorded_at`, set by `app.stamp_recorded_at` like every sealed table
+  (0046), not the days it covers, which are sealed by then. As 0048 does for
+  every sealed table, `app_runtime` has no UPDATE or DELETE on it. No sheet
+  exists before the migration, so no sealed day changes. The
   cover's and the auditor page's words on the seal now name "paper sheets
   added".
 - **No delete.** Because it is sealed, a sheet cannot be removed before its

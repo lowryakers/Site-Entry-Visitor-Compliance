@@ -12,6 +12,7 @@ import {
 } from './content.ts';
 import { looksLikePhone } from './rules.ts';
 import { SignInBooking } from './scheduling.ts';
+import { SiteSafetyVideo } from './safety-video.ts';
 import { UploadMode } from './uploads.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
@@ -111,6 +112,8 @@ export const EntryConfig = z.object({
      * when the network is not. sentence null: the default.
      */
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
+    /** The site's safety video (decision 0089); null when it has none. */
+    safetyVideo: SiteSafetyVideo.nullable(),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -218,6 +221,29 @@ export const SignInRequest = z.strictObject({
   returningToken: ReturningToken.optional(),
   /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
   booking: SignInBooking.optional(),
+  /**
+   * The invite this phone opened before arriving (decision 0088): the visit
+   * takes the agreements signed through it. Checked again here; never trusted.
+   */
+  inviteToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
+  /**
+   * The site's safety video, played to the end at the gate just now without
+   * skipping ahead (decision 0089): its id. Left out when it was watched
+   * before (the invite or an earlier visit, which the site checks itself).
+   */
+  safetyVideoWatched: z.uuid().optional(),
+  /**
+   * Watched on the visitor's own phone from the gate's code (decision 0089):
+   * the ticket's token. The site checks it was watched to the end, for the
+   * current version, at this site, and takes it once.
+   */
+  safetyVideoTicket: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -293,6 +319,9 @@ export const PreviewSignInRequest = SignInRequest.omit({
   uploadsRefused: true,
   returningToken: true,
   booking: true,
+  inviteToken: true,
+  safetyVideoWatched: true,
+  safetyVideoTicket: true,
 });
 export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
 export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;

@@ -7,6 +7,7 @@
 //     a mismatch (the agreement was re-issued meanwhile) refuses the sign-in
 //     rather than recording a signature against words the visitor never saw.
 //  2. How a visit ended is recorded as what happened, never inferred.
+import { recordVisitWatch, siteSafetyVideo, watchForSignIn } from './safety-video.ts';
 import {
   localize,
   Questions,
@@ -42,6 +43,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
+import { recordInviteArrival, takeInvite, type InviteTaken } from './invites.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
 import { readFieldLabels } from './content.ts';
@@ -58,7 +60,7 @@ import {
 
 // ── Reading what a visitor is offered ───────────────────────────────────────
 
-interface CurrentRevision {
+export interface CurrentRevision {
   agreementId: string;
   key: string;
   requireSignature: boolean;
@@ -70,7 +72,7 @@ interface CurrentRevision {
 }
 
 /** The latest revision of every live agreement linked to the given visitor types. */
-async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
+export async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
   if (visitorTypeIds.length === 0) return [];
   return tx
     .selectFrom('visitor_type_agreements as vta')
@@ -115,7 +117,10 @@ const contentHash = async (tx: TenantTx, revisionId: string, language: Language)
 const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
   wanted === 'es' && rev.body.es !== undefined ? 'es' : 'en';
 
-async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<EntryAgreement> {
+export async function toEntryAgreement(
+  tx: TenantTx,
+  rev: CurrentRevision,
+): Promise<EntryAgreement> {
   const languages: Language[] = rev.body.es !== undefined ? ['en', 'es'] : ['en'];
   const contentHashes: Partial<Record<Language, string>> = {};
   for (const language of languages) {
@@ -196,6 +201,8 @@ export async function loadEntryConfig(
       entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
       fieldLabels: await readFieldLabels(tx),
       fallback: { sentence: fallback, phone: fallbackPhone },
+      // The demo never has one: the API refuses a video there (decision 0089).
+      safetyVideo: entry.demo ? null : await siteSafetyVideo(tx, entry.locationId),
     },
     visitorTypes,
   };
@@ -350,7 +357,7 @@ interface SignatureToRecord {
  * Every signature must be for a current revision of an agreement this type
  * requires, against the exact words the phone showed. Reads only.
  */
-async function checkSignatures(
+export async function checkSignatures(
   tx: TenantTx,
   typeId: string,
   request: Pick<SignInData, 'signatures' | 'language'>,
@@ -387,7 +394,7 @@ async function checkSignatures(
   return { revisions, toRecord, signedIds };
 }
 
-async function findOrCreatePerson(
+export async function findOrCreatePerson(
   tx: TenantTx,
   orgId: string,
   p: SignInData['person'],
@@ -522,6 +529,22 @@ export async function signIn(
   // A returning visitor's earlier signatures, on this phone only (decision
   // 0035). Worked out here from the token; a phone never says what is covered.
   // The demo never vouches (decision 0049): no reuse forms at a made-up site.
+  // An invite opened on this phone before arriving (decision 0088): what was
+  // signed through it becomes this visit's own signature, for each agreement
+  // not signed now. Checked here from the token; the phone never says what is
+  // covered. The demo takes no invites.
+  const invite: InviteTaken | null =
+    request.inviteToken && !entry.demo
+      ? await takeInvite(
+          tx,
+          entry,
+          request.inviteToken,
+          type.id,
+          request.person.email,
+          revisions.filter((r) => !signedIds.has(r.revisionId)).map((r) => r.revisionId),
+        )
+      : null;
+  const fromInvite = new Set(invite?.signatures.map((s) => s.agreement_revision_id) ?? []);
   const presented = entry.demo
     ? null
     : await vouchingToken(tx, entry, request.returningToken, request.person.email);
@@ -530,13 +553,26 @@ export async function signIn(
         tx,
         entry,
         presented.id,
-        revisions.filter((r) => !signedIds.has(r.revisionId)),
+        revisions.filter((r) => !signedIds.has(r.revisionId) && !fromInvite.has(r.revisionId)),
       )
     : new Map<string, Cover>();
   const missing = revisions.find(
-    (r) => r.requireSignature && !signedIds.has(r.revisionId) && !covers.has(r.revisionId),
+    (r) =>
+      r.requireSignature &&
+      !signedIds.has(r.revisionId) &&
+      !fromInvite.has(r.revisionId) &&
+      !covers.has(r.revisionId),
   );
   if (missing) {
+    // Signed through the invite, but the wording has changed since: as with
+    // changed wording anywhere, the phone shows it again.
+    if (invite) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
     // The phone may have expected it to be covered (it had expired, or the
     // rule changed): the same answer as changed wording, so it asks again.
     if (isReusable(missing)) {
@@ -548,6 +584,18 @@ export async function signIn(
     }
     throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
   }
+
+  // The site's safety video (decision 0089): played to the end at the gate
+  // just now, or watched through the invite, or on an earlier visit signed in
+  // with this phone. Only the current version counts. The demo never has one.
+  const watch = entry.demo
+    ? null
+    : await watchForSignIn(tx, entry.locationId, {
+        watchedNow: request.safetyVideoWatched,
+        inviteId: invite?.inviteId ?? null,
+        ticket: request.safetyVideoTicket,
+        returningTokenId: presented?.id ?? null,
+      });
 
   // Documents: an expired or missing one is flagged for staff, or stops entry
   // if the site has chosen that (decision 0016).
@@ -655,6 +703,8 @@ export async function signIn(
       )
       .execute();
   }
+  if (invite) await recordInviteArrival(tx, entry, visit.id, invite);
+  if (watch) await recordVisitWatch(tx, entry.orgId, visit.id, watch);
   if (covers.size) {
     await tx
       .insertInto('signature_reuses')
@@ -688,13 +738,34 @@ export async function signIn(
           signatureId: c.signatureId,
           signedAt: c.signedAt.toISOString(),
         })),
+        // The safety video watch it was signed in with (decision 0089).
+        ...(watch
+          ? {
+              safetyVideo: {
+                version: watch.version,
+                place: watch.place,
+                watchedAt: watch.watchedAt.toISOString(),
+                earlierVisit: watch.earlierVisit,
+              },
+            }
+          : {}),
         // Kinds the site would not store today (decision 0048).
         ...(refused.length ? { uploadsRefused: refused } : {}),
+        // Signed on the invite page before arriving (decision 0088).
+        ...(invite
+          ? {
+              inviteId: invite.inviteId,
+              signedBeforeArrival: invite.signatures.map((s) => ({
+                revisionId: s.agreement_revision_id,
+                signedAt: s.signed_at.toISOString(),
+              })),
+            }
+          : {}),
       }),
     })
     .execute();
 
-  await alertHost({ outcome: 'arrived', notes: documentNotes(documents) });
+  await alertHost({ outcome: 'arrived', notes: documentNotes(documents), visitId: visit.id });
 
   const issued = await recordDocuments(
     tx,

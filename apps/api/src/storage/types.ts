@@ -67,9 +67,13 @@ export interface Storage {
    * passes through the API). Safe to repeat, so retried within its budget.
    * StorageNotFound when the source is gone.
    */
-  copy(fromKey: string, toKey: string): Promise<void>;
-  /** The SHA-256 of the whole object, streamed through the hash, as hex. */
-  sha256(key: string): Promise<string>;
+  copy(fromKey: string, toKey: string, budgetMs?: number): Promise<void>;
+  /**
+   * The SHA-256 of the whole object, streamed through the hash, as hex.
+   * budgetMs: a larger object's own budget (the safety video, decision 0089);
+   * otherwise the request timeout.
+   */
+  sha256(key: string, budgetMs?: number): Promise<string>;
   /** Backfill only (scripts/storage-backfill.ts): one whole object up. Not retried. */
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   /** Backfill only: the whole object as a stream, to hash it on the way through. */

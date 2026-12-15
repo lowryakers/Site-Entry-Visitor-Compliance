@@ -301,7 +301,8 @@ describe('retention', () => {
     await admin.query('SET LOCAL session_replication_role = replica');
     await admin.query(
       `UPDATE paper_sheets SET covered_from = covered_from - $2::int, covered_to = covered_to - $2::int,
-              uploaded_at = uploaded_at - make_interval(days => $2) WHERE id = $1`,
+              uploaded_at = uploaded_at - make_interval(days => $2),
+              recorded_at = recorded_at - make_interval(days => $2) WHERE id = $1`,
       [id, days],
     );
     await admin.query('COMMIT');
@@ -310,7 +311,7 @@ describe('retention', () => {
     (await sql<{ n: number }>`SELECT app.purge_expired_paper_sheets() AS n`.execute(db)).rows[0]
       ?.n ?? 0;
 
-  it('removes a sheet once its site’s period has passed since it was added, with its bucket object and upload', async () => {
+  it('removes a sheet once its site’s period has passed since it was recorded, with its bucket object and upload', async () => {
     const site = await newSite();
     await admin.query('UPDATE organizations SET retention_years = 2 WHERE id = $1', [site.orgId]);
     const expired = await added(site, JPEG, { filename: 'old.jpg' });
@@ -337,7 +338,7 @@ describe('retention', () => {
     const upload = await admin.query<{ id: string }>(
       `INSERT INTO pending_uploads (org_id, location_id, scope, kind, storage_key, content_type,
          size_bytes, sha256, added_by, state, paper_sheet_id)
-       VALUES ($1, $2, 'paper', 'paper_sheet', $3, 'image/jpeg', 10, $4, $5, 'attached', $6)
+       VALUES ($1, $2, 'paper_sheet', 'paper_sheet', $3, 'image/jpeg', 10, $4, $5, 'attached', $6)
        RETURNING id`,
       [
         site.orgId,
@@ -374,7 +375,8 @@ describe('retention', () => {
     await admin.query('SET LOCAL session_replication_role = replica');
     await admin.query(
       `UPDATE paper_sheets SET covered_from = covered_from - 21, covered_to = covered_to - 21,
-              uploaded_at = uploaded_at - interval '21 days' WHERE id = $1`,
+              uploaded_at = uploaded_at - interval '21 days',
+              recorded_at = recorded_at - interval '21 days' WHERE id = $1`,
       [late.id],
     );
     await admin.query('COMMIT');

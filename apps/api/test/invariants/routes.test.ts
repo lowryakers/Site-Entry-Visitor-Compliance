@@ -114,12 +114,37 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/bookings/details/:token/bol/uploads/retry',
     // The file bucket's state for the uptime monitor: counts only (decision 0058).
     'GET /api/health/storage',
+    // A visitor's invite link (decision 0088): the page and its logo, the
+    // details and signatures, and a certificate sent straight to the bucket.
+    // 410 once canceled, used, or past the day after its date.
+    'GET /api/invites/:token',
+    'GET /api/invites/:token/logo',
+    'POST /api/invites/:token',
+    'POST /api/invites/:token/uploads',
+    'POST /api/invites/:token/uploads/retry',
+    // The site's safety video before arriving (decision 0089): only for an open invite.
+    'GET /api/invites/:token/safety-video',
+    'GET /api/invites/:token/safety-video/captions/:language',
+    'GET /api/invites/:token/safety-video/file',
+    'POST /api/invites/:token/safety-video/watched',
+    // The safety video on the visitor's own phone, from the gate's code (decision 0089).
+    'GET /api/video-tickets/:token',
+    'GET /api/video-tickets/:token/safety-video',
+    'GET /api/video-tickets/:token/safety-video/captions/:language',
+    'GET /api/video-tickets/:token/safety-video/file',
+    'POST /api/video-tickets/:token/watched',
   ],
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/logo',
     'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
+    // The site's safety video at the gate (decision 0089).
+    'GET /api/entry/:entryToken/safety-video',
+    'GET /api/entry/:entryToken/safety-video/captions/:language',
+    'GET /api/entry/:entryToken/safety-video/file',
+    'POST /api/entry/:entryToken/safety-video/tickets',
+    'POST /api/entry/:entryToken/safety-video/tickets/status',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     // A pending document's retry from the visitor's own pass (decision 0058).
     'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',
@@ -132,6 +157,8 @@ const UNAUTHENTICATED_ROUTES = {
     // signed PUT for it, and a new one for the same file after a failed send.
     'POST /api/entry/:entryToken/uploads',
     'POST /api/entry/:entryToken/uploads/retry',
+    // A phone holding an invite asking whether it is for this site (decision 0088).
+    'POST /api/entry/:entryToken/invite',
   ],
 };
 
