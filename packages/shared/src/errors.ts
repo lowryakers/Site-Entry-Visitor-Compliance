@@ -32,6 +32,8 @@ export const ErrorCode = z.enum([
   'upload_received',
   // A pack update that is no longer the one shown: applied already, or newer (decision 0078).
   'pack_update_changed',
+  // An invite link that was canceled, used, or is past the day after its date (decision 0083).
+  'invite_ended',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

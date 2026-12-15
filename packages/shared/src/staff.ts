@@ -126,6 +126,8 @@ export const VisitDetail = VisitSummary.extend({
       drawing: z.string().nullable(),
       contentSha256: z.string(),
       signedAt: instant,
+      /** Signed on the visitor's invite page, before they arrived (decision 0083). */
+      beforeArrival: z.boolean().default(false),
     }),
   ),
   /**

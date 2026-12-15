@@ -49,6 +49,18 @@ export async function latestLinkTo(address: string, after = 0): Promise<string> 
   throw new Error(`no sign-in link emailed to ${address}`);
 }
 
+/** The path of the newest invite link (decision 0083) emailed to this address. */
+export async function latestInviteTo(address: string): Promise<string> {
+  for (let waited = 0; waited < 10_000; waited += 200) {
+    const link = emailsTo(address)
+      .at(-1)
+      ?.text.match(/https?:\/\/\S+\/i\/[A-Za-z0-9_-]+/)?.[0];
+    if (link) return new URL(link).pathname;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`no invite link emailed to ${address}`);
+}
+
 export const emailCount = (address: string) => emailsTo(address).length;
 
 /** The text of every email sent to this address so far, oldest first. */

@@ -72,7 +72,7 @@ const tooMany = () =>
 
 // ── Who a link belongs to ───────────────────────────────────────────────────
 
-async function requireLive(db: Database, orgId: string, billingEnabled: boolean) {
+export async function requireLive(db: Database, orgId: string, billingEnabled: boolean) {
   if (!billingEnabled) return;
   const sub = await withTenant(db, orgId, (tx) =>
     tx.selectFrom('subscriptions').select('status').executeTakeFirst(),

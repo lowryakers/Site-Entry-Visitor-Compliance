@@ -218,6 +218,14 @@ export const SignInRequest = z.strictObject({
   returningToken: ReturningToken.optional(),
   /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
   booking: SignInBooking.optional(),
+  /**
+   * The invite this phone opened before arriving (decision 0083): the visit
+   * takes the agreements signed through it. Checked again here; never trusted.
+   */
+  inviteToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -293,6 +301,7 @@ export const PreviewSignInRequest = SignInRequest.omit({
   uploadsRefused: true,
   returningToken: true,
   booking: true,
+  inviteToken: true,
 });
 export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
 export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;

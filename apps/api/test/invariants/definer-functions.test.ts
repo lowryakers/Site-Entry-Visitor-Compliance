@@ -47,6 +47,8 @@ const REVIEWED = [
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
+  // An invite link, opened before the org is known (decision 0083).
+  'app.resolve_invite_token(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
   'app.wipe_demo_data()',

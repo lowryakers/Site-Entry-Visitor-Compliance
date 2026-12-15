@@ -1,7 +1,14 @@
 // A document the site asks for, such as a certificate of insurance: a photo or
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
 // before is offered again instead, while it is current (decision 0016).
-import type { DocumentKind, EntryDocument, ExpiredDocuments, UploadMode } from '@app/shared';
+import type {
+  DocumentKind,
+  EntryDocument,
+  EntryUploadRequest,
+  ExpiredDocuments,
+  UploadMode,
+  UploadTicket,
+} from '@app/shared';
 import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
@@ -50,6 +57,7 @@ export function DocumentStep({
   notice,
   onCapReached,
   noUpload,
+  files,
   onBack,
   onNext,
 }: {
@@ -80,6 +88,15 @@ export function DocumentStep({
    * (decision 0049) and a staff preview (decision 0057) take no files.
    */
   noUpload?: string | undefined;
+  /**
+   * Where a file is sent, when not to the QR code's own upload route: the
+   * invite page's (decision 0083). Its own slot, so the two never mix.
+   */
+  files?: {
+    slot: string;
+    issue: (request: EntryUploadRequest) => Promise<UploadTicket>;
+    reissue: (uploadId: string) => Promise<UploadTicket>;
+  };
   onBack: () => void;
   onNext: (given: GivenDocument) => void;
 }) {
@@ -98,7 +115,7 @@ export function DocumentStep({
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
   const direct = uploads === 'direct';
-  const slot = entrySlot(entryToken, kind);
+  const slot = files?.slot ?? entrySlot(entryToken, kind);
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
   const [sendFailed, setSendFailed] = useState(false);
@@ -110,11 +127,14 @@ export function DocumentStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const source = useMemo<UploadSource>(
-    () => ({
-      issue: (f) => api.entryUpload(entryToken, { kind, expiresOn, ...f }),
-      reissue: (uploadId) => api.entryUploadRetry(entryToken, uploadId),
-    }),
-    [entryToken, kind, expiresOn],
+    () =>
+      files
+        ? { issue: (f) => files.issue({ kind, expiresOn, ...f }), reissue: files.reissue }
+        : {
+            issue: (f) => api.entryUpload(entryToken, { kind, expiresOn, ...f }),
+            reissue: (uploadId) => api.entryUploadRetry(entryToken, uploadId),
+          },
+    [entryToken, kind, expiresOn, files],
   );
   // Issued once there is a file and a full date; again if the date changes
   // (the expiry is given with the upload). Briefly delayed while it is typed.

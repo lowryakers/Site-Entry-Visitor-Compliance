@@ -27,6 +27,7 @@ const BUTTON = {
   signIn: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   confirm: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite: { en: 'Accept invite', es: 'Aceptar invitación' },
+  visitorInvite: { en: 'Get ready for your visit', es: 'Prepare su visita' },
 } as const;
 const cta = (language: Language, label: { en: string; es: string }): Cta => ({
   label: label[language],
@@ -35,6 +36,15 @@ const cta = (language: Language, label: { en: string; es: string }): Cta => ({
 
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 const InviteData = LinkData.extend({ invitedBy: z.string() });
+// A visitor's invite (decision 0083): the link is cleared from the row once sent.
+const VisitorInviteData = z.strictObject({
+  link: z.url(),
+  name: z.string(),
+  organizationName: z.string(),
+  locationName: z.string(),
+  day: z.string(),
+  invitedBy: z.string(),
+});
 
 // To Entrisa (decision 0074): the site's name and where to look, nothing else.
 const SetupHelpData = z.strictObject({ organizationName: z.string(), link: z.url() });
@@ -214,6 +224,25 @@ export const TEMPLATES = {
             subject: `${d.invitedBy} invited you to ${d.organizationName} on Entrisa`,
             text: `Hi ${d.name},\n\n${d.invitedBy} invited you to see who is on site at ${d.organizationName} and its visit records, on Entrisa. Use this link to sign in. It works once, for 7 days.\n\n${d.link}\n\nAfter that, to sign in again, ask for a new link with this same email.`,
           },
+  },
+  visitor_invite: {
+    data: VisitorInviteData,
+    render: (d: z.infer<typeof VisitorInviteData>, language: Language): RenderedEmail => {
+      // A name may hold line breaks; a subject is one line.
+      const site = `${d.organizationName}, ${d.locationName}`.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            cta: cta('es', BUTTON.visitorInvite),
+            subject: `Su visita a ${site}: ${d.day}`,
+            text: `Hola ${d.name}:\n\n${d.invitedBy} le espera en ${site} el ${d.day}.\n\nAntes de llegar, use este enlace para dar sus datos, firmar los acuerdos del sitio y agregar los documentos que se pidan. Al llegar, escanee el código QR de la entrada con este mismo teléfono y conteste las preguntas de salud allí.\n\n${d.link}\n\nEl enlace funciona hasta el final del día siguiente a su visita.`,
+          }
+        : {
+            cta: cta('en', BUTTON.visitorInvite),
+            subject: `Your visit to ${site}: ${d.day}`,
+            text: `Hi ${d.name},\n\n${d.invitedBy} is expecting you at ${site} on ${d.day}.\n\nBefore you arrive, use this link to give your details, sign the site's agreements and add any documents it asks for. When you arrive, scan the QR code at the entrance with this same phone and answer the screening questions there.\n\n${d.link}\n\nThe link works until the end of the day after your visit.`,
+          };
+    },
   },
   setup_help_request: {
     data: SetupHelpData,
@@ -429,6 +458,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   visitor_stopped: (d, l) =>
     TEMPLATES.visitor_stopped.render(TEMPLATES.visitor_stopped.data.parse(d), l),
   invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
+  visitor_invite: (d, l) =>
+    TEMPLATES.visitor_invite.render(TEMPLATES.visitor_invite.data.parse(d), l),
   setup_help_request: (d, l) =>
     TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
   documents_expiring: (d, l) =>

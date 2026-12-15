@@ -84,7 +84,7 @@ interface Person {
   hostId: string;
 }
 
-interface Signature {
+export interface Signature {
   signedName: string;
   drawing: string;
   typedOnly: boolean;
@@ -664,6 +664,8 @@ function SignInFlow({
     }
     setSending(true);
     try {
+      // An invite opened on this phone (decision 0083): with the covered answer it gave, once.
+      const inviteToken = remembered && (await importWelcomeBack().then((m) => m.takeInvite()));
       const request: PreviewSignInRequest = {
         visitorTypeId: vt.id,
         language,
@@ -717,6 +719,7 @@ function SignInFlow({
         ...(refused.length ? { uploadsRefused: refused } : {}),
         // Only the token: what it covers, the site works out itself.
         ...(returningToken ? { returningToken } : {}),
+        ...(inviteToken && { inviteToken }),
         // The booking: the link's token, else a typed code; the site may also match the company.
         ...(prefill && bookingToken
           ? { booking: { token: bookingToken } }
@@ -745,7 +748,7 @@ function SignInFlow({
         const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
         importWelcomeBack().then(
           (m) => {
-            m.lastVisit.set(entryToken, last);
+            m.signedIn(entryToken, last);
           },
           () => undefined,
         );
@@ -771,7 +774,8 @@ function SignInFlow({
       passStore.set(entryToken, result.passToken);
       navigate(`/e/${entryToken}/pass/${result.passToken}`);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'agreement_changed') {
+      // An invite that ended meanwhile (decision 0083) is handled as changed wording: ask again.
+      if (e instanceof ApiError && (e.code === 'agreement_changed' || e.code === 'invite_ended')) {
         // Show the current wording, ask again what is covered, and ask for
         // the signatures still needed.
         const fresh = await (preview ? preview.load() : api.entryConfig(entryToken));
@@ -1554,7 +1558,7 @@ export function Questions({
   );
 }
 
-function AgreementStep({
+export function AgreementStep({
   eyebrow,
   logo,
   progress,

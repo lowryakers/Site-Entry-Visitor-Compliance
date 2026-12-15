@@ -66,6 +66,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
+  invites: 'org_id',
+  invite_signatures: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -208,6 +210,26 @@ async function makeUser(tx: TenantTx, orgId: string): Promise<string> {
 }
 
 // Made already switched off, so a site can have any number (only one may be on).
+async function makeInvite(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('invites')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      visitor_type_id: await makeVisitorType(tx, orgId),
+      first_name: 'Ana',
+      last_name: 'Ruiz',
+      email: 'ana@example.com',
+      visit_on: '2030-01-01',
+      language: 'en',
+      token_hash: hex64(),
+      invited_by: await makeUser(tx, orgId),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('webhook_endpoints')
@@ -269,6 +291,19 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .execute();
   },
   bookings: makeBooking,
+  invites: makeInvite,
+  invite_signatures: async (tx, orgId) =>
+    tx
+      .insertInto('invite_signatures')
+      .values({
+        org_id: orgId,
+        invite_id: await makeInvite(tx, orgId),
+        agreement_revision_id: await makeRevision(tx, orgId),
+        language: 'en',
+        signed_name: 'Ana Ruiz',
+        method: 'typed',
+      })
+      .execute(),
   pending_uploads: async (tx, orgId) =>
     tx
       .insertInto('pending_uploads')

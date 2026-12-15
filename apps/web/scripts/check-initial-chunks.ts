@@ -8,6 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bookingEn } from '../src/i18n/booking-en.ts';
+import { inviteEn } from '../src/i18n/invite-en.ts';
 import { en } from '../src/i18n/en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 
@@ -22,7 +23,12 @@ const code = initial.map((file) => readFileSync(join(dist, file), 'utf8')).join(
 
 // Keys the visitor's own catalog also has are not evidence of anything.
 const visitor = new Set(Object.keys(en));
-const parts = { booking: Object.keys(bookingEn), staff: Object.keys(staffEn) };
+const parts = {
+  booking: Object.keys(bookingEn),
+  // The invite page and the invited visitor's greeting (decision 0083).
+  invite: Object.keys(inviteEn),
+  staff: Object.keys(staffEn),
+};
 let failed = false;
 for (const [part, keys] of Object.entries(parts)) {
   const found = keys.filter((k) => !visitor.has(k) && code.includes(`"${k}"`));
