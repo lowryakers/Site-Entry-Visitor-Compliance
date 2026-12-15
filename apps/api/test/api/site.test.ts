@@ -575,7 +575,9 @@ describe('the legal documents', () => {
       'If a visitor signs in or out on their own phone without signal, the phone keeps that sign-in or sign-out (never their screening answers) until it is sent, or for up to 7 days.';
     const phoneDeleted =
       "If it isn't sent within 7 days, the phone deletes it the next time the sign-in page is open.";
-    const added = [tablet, deleted, file, phone, phoneDeleted];
+    const pass =
+      "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
+    const added = [tablet, deleted, file, phone, phoneDeleted, pass];
     const html = (await get('/privacy')).body;
     expect(html).toContain('Version 2026-12-10.');
     const text = html.replace(/\s+/g, ' ');
@@ -583,7 +585,7 @@ describe('the legal documents', () => {
     expect(text).toContain(
       `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')} A visitor&#39;s own phone can remember`,
     );
-    // Nothing else changed from 2026-12-9: take the five sentences out and the two read the same.
+    // Nothing else changed from 2026-12-9: take the six sentences out and the two read the same.
     // The changes are the version line and the kiosk and phone sentences (Lowry, Dec 15).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
     expect(
