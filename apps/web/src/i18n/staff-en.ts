@@ -30,7 +30,7 @@ export const staffEn = {
   'login.submit': 'Email me a sign-in link',
   'login.noAccount': 'New here? Set up your site',
   'signup.charge':
-    'After your {days}-day free trial, your card is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
+    'After your {days}-day free trial, your payment method is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
   'signup.legal.before': 'By starting your trial you agree to the',
   'signup.legal.terms': 'Terms of Service',
   'signup.legal.and': 'and',
@@ -425,7 +425,8 @@ export const staffEn = {
   'billing.plan.yearly': 'Yearly plan',
   'billing.renews': 'Renews {date}',
   'billing.endsNoCharge': 'Your plan ends {date}. You won’t be charged.',
-  'billing.firstCharge': 'Your card is charged ${price} on {date}, unless you cancel before then.',
+  'billing.firstCharge':
+    'Your payment method is charged ${price} on {date}, unless you cancel before then.',
   'billing.manageHint':
     'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
@@ -479,7 +480,7 @@ export const staffEn = {
   'refund.records': 'Your records stay downloadable until {date}.',
   'refund.confirm': 'Refund and end my plan',
   'refund.done': 'Refunded {amount}.',
-  'refund.doneCard': 'It usually shows on your card in 5 to 10 business days.',
+  'refund.doneStatement': 'It usually shows on your statement in 5 to 10 business days.',
   'refund.doneRecords': 'Your plan has ended. You can download your records until {date}.',
   'refund.back': 'Back to Billing',
   'refund.failed':

@@ -65,7 +65,7 @@ test('a site on a $39 monthly trial sees $39 as its plan and its first charge', 
   );
   await page.goto('/app/billing');
   await expect(page.getByText('$39 per location per month')).toBeVisible();
-  await expect(page.getByText(/Your card is charged \$39 on /)).toBeVisible();
+  await expect(page.getByText(/Your payment method is charged \$39 on /)).toBeVisible();
   await expect(page.getByText(`$${String(PRICES.monthly)}`)).toHaveCount(0);
   await screenIsSound(page);
   await page.screenshot({ path: testInfo.outputPath('billing-grandfathered-monthly.png') });

@@ -32,7 +32,7 @@ export const staffEs: StaffMessages = {
   'login.submit': 'Enviarme un enlace para entrar',
   'login.noAccount': '¿Es nuevo? Configure su sitio',
   'signup.charge':
-    'Después de su prueba gratuita de {days} días, se cobrará a su tarjeta ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
+    'Después de su prueba gratuita de {days} días, se cobrará a su método de pago ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
   'signup.legal.before': 'Al empezar su prueba acepta los',
   'signup.legal.terms': 'Términos del servicio (en inglés)',
   'signup.legal.and': 'y la',
@@ -456,7 +456,8 @@ export const staffEs: StaffMessages = {
   'billing.plan.yearly': 'Plan anual',
   'billing.renews': 'Se renueva el {date}',
   'billing.endsNoCharge': 'Su plan termina el {date}. No se le cobrará.',
-  'billing.firstCharge': 'Se cobrarán ${price} a su tarjeta el {date}, a menos que cancele antes.',
+  'billing.firstCharge':
+    'Se cobrarán ${price} a su método de pago el {date}, a menos que cancele antes.',
   'billing.manageHint':
     'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
   'billing.off': 'La facturación no está activada para este sitio.',
@@ -523,7 +524,7 @@ export const staffEs: StaffMessages = {
   'refund.records': 'Podrá descargar sus registros hasta el {date}.', // es: needs a native read
   'refund.confirm': 'Reembolsar y terminar mi plan', // es: needs a native read
   'refund.done': 'Reembolsamos {amount}.', // es: needs a native read
-  'refund.doneCard': 'Suele aparecer en su tarjeta en 5 a 10 días hábiles.', // es: needs a native read
+  'refund.doneStatement': 'Suele aparecer en su estado de cuenta en 5 a 10 días hábiles.', // es: needs a native read
   'refund.doneRecords': 'Su plan terminó. Puede descargar sus registros hasta el {date}.', // es: needs a native read
   'refund.back': 'Volver a Facturación', // es: needs a native read
   'refund.failed':
