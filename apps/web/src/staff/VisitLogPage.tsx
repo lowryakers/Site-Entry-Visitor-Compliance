@@ -6,6 +6,7 @@ import { api } from '../api.ts';
 import { useStaffI18n, type StaffTranslate } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
+import { AuditorShare } from './AuditorShare.tsx';
 import { documentFlags, documentsOk, formatDateTime, visitStatus } from './format.ts';
 import { Badge, PageTitle } from './parts.tsx';
 
@@ -250,7 +251,8 @@ const DOWNLOAD =
 
 /**
  * The records an auditor asks for, as three plain downloads: no page to wait on,
- * nothing to configure. The last twelve months are chosen already.
+ * nothing to configure. The last twelve months are chosen already. Below them,
+ * the same dates as a link the auditor opens themselves (decision 0082).
  */
 function ExportPanel() {
   const { t, language } = useStaffI18n();
@@ -329,6 +331,7 @@ function ExportPanel() {
           {t('export.invalid')}
         </p>
       )}
+      <AuditorShare from={from} to={to} valid={valid} />
     </section>
   );
 }

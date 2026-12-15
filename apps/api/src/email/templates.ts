@@ -390,11 +390,11 @@ export const TEMPLATES = {
         ? {
             // es: needs a native read
             subject: `Reembolsamos ${amount} y su plan de Entrisa terminó`,
-            text: `Reembolsamos ${amount} el ${on}. Suele aparecer en su tarjeta en 5 a 10 días hábiles.\n\nEl plan de ${d.organizationName} terminó. Puede entrar y descargar sus registros hasta el ${until}.\n\n¿Preguntas? Responda a este correo o escriba a ${COMPANY.email}.`,
+            text: `Reembolsamos ${amount} el ${on}. Suele aparecer en su estado de cuenta en 5 a 10 días hábiles.\n\nEl plan de ${d.organizationName} terminó. Puede entrar y descargar sus registros hasta el ${until}.\n\n¿Preguntas? Responda a este correo o escriba a ${COMPANY.email}.`,
           }
         : {
             subject: `We refunded ${amount} and your Entrisa plan has ended`,
-            text: `We refunded ${amount} on ${on}. It usually shows on your card in 5 to 10 business days.\n\nThe plan for ${d.organizationName} has ended. You can sign in and download your records until ${until}.\n\nQuestions? Reply to this email or write to ${COMPANY.email}.`,
+            text: `We refunded ${amount} on ${on}. It usually shows on your statement in 5 to 10 business days.\n\nThe plan for ${d.organizationName} has ended. You can sign in and download your records until ${until}.\n\nQuestions? Reply to this email or write to ${COMPANY.email}.`,
           };
     },
   },

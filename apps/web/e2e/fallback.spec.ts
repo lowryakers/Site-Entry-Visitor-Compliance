@@ -225,7 +225,7 @@ for (const language of ['en', 'es'] as const) {
       (route) => route.abort('internetdisconnected'),
     );
     await first.goto(site.qrPath);
-    await expect(first.getByText(t['fallback.default'])).toBeVisible();
+    await expect(first.getByText(t['fallback.default'], { exact: true })).toBeVisible();
     await expect(first.getByRole('link', { name: /tel:|555/ })).toHaveCount(0);
     await expect(first.getByRole('button', { name: t['common.retry'] })).toBeVisible();
     await screenChecks(first);
@@ -390,7 +390,7 @@ test.describe('8 seconds from opening the link', () => {
     for (const route of app) await route.continue();
     // The clock does not move again: the fallback is the app's first screen.
     await expect(visitor.getByRole('heading', { name: m['entry.loadFailed'] })).toBeVisible();
-    await expect(visitor.getByText(m['fallback.default'])).toBeVisible();
+    await expect(visitor.getByText(m['fallback.default'], { exact: true })).toBeVisible();
     await context.close();
   });
 });

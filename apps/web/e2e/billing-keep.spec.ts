@@ -141,8 +141,8 @@ for (const language of ['en', 'es'] as const) {
       page.getByRole('button', {
         name:
           language === 'en'
-            ? 'Manage card, invoices and plan'
-            : 'Administrar tarjeta, facturas y plan',
+            ? 'Manage payment method, invoices and plan'
+            : 'Administrar método de pago, facturas y plan',
       }),
     ).toBeVisible();
   });

@@ -161,6 +161,18 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
+  // The records seal (decision 0082): hourly, sealing each site's whole days
+  // not yet sealed, so "nightly" holds through restarts. It sends no email:
+  // the owners' weekly email carries the week's seals (sealsForWeek).
+  const sealRecords = async () => {
+    try {
+      const r = await sql<{ n: number }>`SELECT app.seal_records() AS n`.execute(db);
+      const n = r.rows[0]?.n ?? 0;
+      if (n) log.info({ seals: n }, 'records sealed');
+    } catch (err) {
+      log.error({ err, fn: 'app.seal_records' }, 'seal: app.seal_records() failed');
+    }
+  };
   // The file bucket (decision 0058): confirm uploads a visit or booking waits
   // on, delete what the purge listed, and once a night remove objects nothing
   // refers to. Each one at a time per instance; several instances share the
@@ -217,12 +229,14 @@ export function startJobs(
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
     setInterval(() => void wipeDemo(), 60 * 60_000),
     setInterval(() => void endSetupHelp(), 60 * 60_000),
+    setInterval(() => void sealRecords(), 60 * 60_000),
   ];
   void closeStale();
   void remindDocuments();
   void applyRetention();
   void wipeDemo();
   void endSetupHelp();
+  void sealRecords();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads
     ? startLeadJobs({ ...options.leads, db, log })
