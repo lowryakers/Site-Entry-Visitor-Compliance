@@ -31,6 +31,7 @@ export interface AgreementRevisions {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   org_id: string;
+  recorded_at: Timestamp | null;
   revision: number;
   title: Json;
 }
@@ -54,6 +55,7 @@ export interface AuditLog {
   id: Generated<Int8>;
   occurred_at: Generated<Timestamp>;
   org_id: string;
+  recorded_at: Timestamp | null;
   subject_id: string | null;
   subject_type: string | null;
 }
@@ -160,6 +162,7 @@ export interface Documents {
   kind: string;
   org_id: string;
   person_id: string;
+  recorded_at: Timestamp | null;
   sha256: string;
   size_bytes: number | null;
   storage_key: string | null;
@@ -558,6 +561,7 @@ export interface SignatureReuses {
   agreement_revision_id: string;
   created_at: Generated<Timestamp>;
   org_id: string;
+  recorded_at: Timestamp | null;
   reuse_months: number | null;
   reuse_rule: string;
   signature_id: string;
@@ -572,6 +576,7 @@ export interface Signatures {
   language: string;
   method: string;
   org_id: string;
+  recorded_at: Timestamp | null;
   signed_at: Generated<Timestamp>;
   signed_before_arrival: Generated<boolean>;
   signed_name: string;
@@ -671,6 +676,7 @@ export interface VisitDocuments {
   current: boolean;
   document_id: string;
   org_id: string;
+  recorded_at: Timestamp | null;
   source: Generated<string>;
   visit_id: string;
 }
