@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, LEGAL_VERSIONS, type LegalDocument } from '@app/shared/legal';
 import { type PlanName, PLANS, PRICES } from '@app/shared/plans';
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import {
   LEGAL_TITLES,
   type PageGroup,
@@ -223,13 +223,24 @@ const slug = (s: string) =>
 
 // Headings get ids, so a section can be linked to: "{#refunds}" names one
 // explicitly; otherwise the id comes from the heading's words.
+// A table sits in its own scrolling box, named by the heading above it, so on
+// the narrowest phones the table scrolls sideways and the page does not; cells
+// break only between words (Lowry, Dec 14). The box can be focused, so it can
+// be scrolled from a keyboard (WCAG 2.1.1).
+let lastHeadingId = '';
 const markdown = new Marked({
   renderer: {
     heading({ text: raw, depth }) {
       const explicit = /\s*\{#([a-z0-9-]+)\}\s*$/.exec(raw);
       const text = explicit ? raw.slice(0, explicit.index) : raw;
       const id = explicit?.[1] ?? slug(text);
+      lastHeadingId = id;
       return `<h${String(depth)} id="${id}">${escapeHtml(text)}</h${String(depth)}>\n`;
+    },
+    table(token) {
+      const table = new Renderer().table.call(this, token);
+      const name = lastHeadingId ? `aria-labelledby="${lastHeadingId}"` : 'aria-label="Table"';
+      return `<div class="table-scroll" role="region" ${name} tabindex="0">\n${table}</div>\n`;
     },
   },
 });
@@ -297,7 +308,8 @@ main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
 main.doc h3{font-size:1.15rem;margin:1.5rem 0 .25rem}
 main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
-th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.table-scroll{overflow-x:auto;margin:1rem 0}
 .foot{background:var(--ink)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
@@ -521,6 +533,7 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 }
 
 export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
+  lastHeadingId = '';
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
   return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {

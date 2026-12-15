@@ -21,6 +21,7 @@ import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { PaperFormReview, PaperFormStart } from './setup/PaperFormPages.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
@@ -31,6 +32,7 @@ import { SchedulePage } from './SchedulePage.tsx';
 import { SchedulePosterPage } from './SchedulePosterPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
+import { LeaveGuard } from './leave-guard.tsx';
 import { PageTitle } from './parts.tsx';
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
@@ -50,7 +52,16 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 // About 1040px on a desktop; the full width, less a margin, on a phone.
 const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 
+// Asks before leaving while a save is on its way, for every screen below.
 export default function StaffApp() {
+  return (
+    <LeaveGuard>
+      <StaffShell />
+    </LeaveGuard>
+  );
+}
+
+function StaffShell() {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   // The QR screen says a lapsed site's QR code is off itself; the banner would repeat it.
@@ -324,9 +335,21 @@ export default function StaffApp() {
                   organizationName={session.organization.name}
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
+                  paperForms={session.paperFormDrafts}
                   webhooks={session.webhooks}
                 />
               </Route>
+              {/* Only while the server has the model key (decision 0083); off, no such page. */}
+              {session.paperFormDrafts && (
+                <>
+                  <Route path="/setup/from-form">
+                    <PaperFormStart uploads={session.uploads} />
+                  </Route>
+                  <Route path="/setup/from-form/:draftId">
+                    {(p) => <PaperFormReview key={p.draftId} draftId={p.draftId} />}
+                  </Route>
+                </>
+              )}
               <Route path="/setup/procedure">
                 <ProcedurePage />
               </Route>
