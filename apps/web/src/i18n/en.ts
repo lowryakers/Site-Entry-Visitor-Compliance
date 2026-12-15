@@ -45,7 +45,7 @@ export const en = {
   'details.host': 'Who are you here to see?',
   'details.hostNotListed': 'Not listed, or not sure',
   'details.notYou': 'Not {name}? Start over',
-  // A returning visitor on their own phone (decision 0075).
+  // A returning visitor on their own phone (decision 0081).
   'welcome.title': 'Welcome back, {name}',
   'welcome.same': 'Same company and host as last time?',
   'welcome.sameDetails': 'Same details as last time?',
@@ -149,7 +149,7 @@ export const en = {
   'entrisaLink.text': 'Visitor sign-in by Entrisa',
   'entrisaLink.newTab': '(opens in a new tab)',
   'pass.invalid': 'This pass isn’t valid.',
-  // The pass's color and word, which change each day (decision 0075).
+  // The pass's color and word, which change each day (decision 0081).
   'pass.dayColor': 'Color of the day',
   'pass.color.blue': 'Blue',
   'pass.color.green': 'Green',

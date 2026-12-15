@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { LEGAL_DOCUMENTS, LEGAL_VERSIONS } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +7,12 @@ import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { INDUSTRY_TEXT } from '../../src/site/industries.ts';
 import { legalSource, SITE_TEXT } from '../../src/site/pages.ts';
-import { COST_GUIDE_PATHS, MATRIX_PATHS, SITEMAP_PATHS } from '../../src/site/registry.ts';
+import {
+  COST_GUIDE_PATHS,
+  MATRIX_PATHS,
+  SAMPLE_PACKET_PATHS,
+  SITEMAP_PATHS,
+} from '../../src/site/registry.ts';
 import { MATRIX_FEATURES, MATRIX_VENDORS } from '../../src/site/feature-matrix.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
@@ -128,8 +133,15 @@ describe('the front page', () => {
   it('works out the yearly saving and monthly equivalent from the prices', async () => {
     const html = (await get('/')).body;
     const saving = PRICES.monthly * 12 - PRICES.yearly;
-    expect(html).toContain(`Save $${String(saving)} a year (two months free)`);
-    expect(html).toContain(`That's $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly`);
+    expect(html).toContain(`Save $${String(saving)}, two months free`);
+    expect(html).toContain(
+      `$${String(PRICES.yearly)} a year, which is $${(PRICES.yearly / 12).toFixed(2)} a month, billed yearly.`,
+    );
+    // The yearly plan comes first (decision 0079).
+    expect(html.indexOf('<div class="plan rec">')).toBeLessThan(html.indexOf('<div class="plan">'));
+    // The pricing links the sample audit packet (decision 0070), and it is served.
+    expect(html).toContain(`<a href="${SAMPLE_PACKET_PATHS.en}">See a sample audit packet</a>`);
+    expect((await get(SAMPLE_PACKET_PATHS.en)).statusCode).toBe(200);
     // "Two months free" has to be true of the prices.
     expect(saving).toBe(PRICES.monthly * 2);
   });
@@ -331,20 +343,37 @@ describe('every public page', () => {
   });
 });
 
+/** How a legal document marks itself unfinished: see the test below. */
+const DRAFT_MARKING = /Version[^.\n]*\bdraft\b|attorney|lawyer|pending (?:\w+ )?review|not final/i;
+
 describe('the legal documents', () => {
   it.each(LEGAL_DOCUMENTS)(
     '%s has a file for its current version, with no draft marking',
     (doc) => {
       const source = legalSource(doc, LEGAL_VERSIONS[doc]);
       expect(source).toContain(`**Version ${LEGAL_VERSIONS[doc]}.** Effective date:`);
-      expect(source).not.toMatch(/draft|attorney/i);
+      expect(source).not.toMatch(DRAFT_MARKING);
     },
   );
+
+  // A draft marking is the version line calling itself a draft, or any word of
+  // review by an attorney ("Version 2026-12 draft, pending attorney review.").
+  // The word "draft" elsewhere is ordinary text: Privacy 2026-12-8 says the
+  // AI feature drafts a site's questions (decision 0079).
+  it('the draft-marking check finds the marking the first versions carried', () => {
+    for (const doc of ['terms', 'privacy'] as const)
+      expect(legalSource(doc, '2026-12')).toMatch(DRAFT_MARKING);
+    expect('**Version 2027-01 DRAFT.** Effective date: soon.').toMatch(DRAFT_MARKING);
+    expect("Drafts a site's questions from an image of the site's blank form").not.toMatch(
+      DRAFT_MARKING,
+    );
+  });
 
   it.each(LEGAL_DOCUMENTS)('/%s is published', async (doc) => {
     const res = await get(`/${doc}`);
     expect(res.statusCode).toBe(200);
-    expect(res.body).not.toMatch(/class="draft"|attorney|draft/i);
+    expect(res.body).not.toMatch(/class="draft"/i);
+    expect(res.body.replace(/\s+/g, ' ')).not.toMatch(DRAFT_MARKING);
     expect(res.body).toContain('Effective date');
   });
 
@@ -361,9 +390,9 @@ describe('the legal documents', () => {
     expect(html).not.toContain('optionally email and phone number');
   });
 
-  it('says what appointment scheduling holds, and the demo (Privacy Policy 2026-12-6)', async () => {
+  it('says what appointment scheduling holds, and the demo (since Privacy Policy 2026-12-6)', async () => {
     const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-6.');
+    expect(html).toContain(`Version ${LEGAL_VERSIONS.privacy}.`);
     expect(html).toContain(
       'appointment scheduling: the name, company and email address of the person who books',
     );
@@ -374,6 +403,129 @@ describe('the legal documents', () => {
     expect(html).toContain('reminders, appointment confirmations)');
     expect(html).toContain('Our live demo.');
     expect(html).toContain('Demo check-ins');
+  });
+
+  it('serves the records promise, setup help and cancelling (Terms 2026-12-4, decision 0079)', async () => {
+    const text = (await get('/terms')).body.replace(/\s+/g, ' ');
+    expect(text).toContain(
+      'We fix it within 5 business days or refund what you paid in the last 12 months.',
+    );
+    expect(text).toContain('<strong>Records promise:</strong>');
+    expect(text).toContain('On request we set up one location from the forms you send us.');
+    expect(text).toContain('delete our copies within 30 days.');
+    expect(text).toContain('It takes three taps and you can skip the question.');
+    // Section 1 is unchanged from 2026-12-3.
+    const section1 = (v: string) => /## 1\.[\s\S]*?## 2\./.exec(legalSource('terms', v))?.[0];
+    expect(section1(LEGAL_VERSIONS.terms)).toBe(section1('2026-12-3'));
+  });
+
+  it('serves setup help, auditor links, webhooks, device storage and published totals (Privacy 2026-12-8, decision 0079)', async () => {
+    const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
+    for (const words of [
+      '<strong>Auditor links.</strong>',
+      '<strong>Webhooks.</strong>',
+      'Screening answers are never sent.',
+      'Published totals contain no personal data.',
+      '<strong>Setup files:</strong>',
+      'delete our copies within 30 days.',
+      'Screening answers are never kept on any of these devices.',
+      'a roll call taken offline, for that staff member alone',
+      'when someone else signs in on that phone.',
+      'our support staff can see that customer',
+      // The private file store, folded in from the retired 2026-12-7 draft.
+      'separate private file store at Railway',
+      'Runs the application, its database and its file storage',
+      'open only through short-lived links',
+    ])
+      expect(text, words).toContain(words);
+  });
+
+  it('/security says what the Privacy Policy and DPA say about uploaded files (decision 0079)', async () => {
+    const security = (await get('/security')).body;
+    // Each file-storage line says what the Privacy Policy says, and no more (owner, December 14).
+    const privacy = (await get('/privacy')).body.replace(/\s+/g, ' ');
+    for (const words of [
+      'separate private file store at Railway',
+      'Database backups do not include those files, and the file store keeps no backup copies of its own, so a file deleted from it is gone.',
+      'encrypted at rest by Railway by default',
+      'Backups of the database are kept for up to 27 days, so deleted data can remain in a backup for up to that long before it expires.',
+      'made after Entrisa has checked that the person asking may see',
+    ]) {
+      expect(security, words).toContain(words);
+      expect(privacy, words).toContain(words);
+    }
+    // Nothing beyond the Privacy Policy: no bucket details, link lifetimes or snapshot claims.
+    const storage = /<h2 id="backups">[\s\S]*?<h2 id="retention">/.exec(security)?.[0] ?? '';
+    expect(storage).not.toBe('');
+    for (const further of [
+      'bucket',
+      'about a minute',
+      'versioning',
+      'snapshot',
+      'AES-256',
+      'about a month',
+      'about a week',
+    ])
+      expect(storage, further).not.toContain(further);
+    // The Railway row reads the same on /security and in the Privacy Policy.
+    const railway = 'Runs the application, its database and its file storage';
+    expect(security).toContain(railway);
+    expect((await get('/privacy')).body).toContain(railway);
+  });
+
+  it('serves the DPA with the private file store (DPA 2026-12-4, decision 0079)', async () => {
+    const text = (await get('/dpa')).body.replace(/\s+/g, ' ');
+    expect(text).toContain(`Version ${LEGAL_VERSIONS.dpa}.`);
+    expect(text).toContain(
+      'keeping uploaded files in a private file store reached only through short-lived links made after an access check',
+    );
+    // The rest is word for word the DPA it replaces.
+    const rest = (v: string) =>
+      legalSource('dpa', v)
+        .replace(/\*\*Version[^\n]*\n/, '')
+        .replace(/\s+/g, ' ')
+        .replace(
+          ' keeping uploaded files in a private file store reached only through short-lived links made after an access check,',
+          '',
+        );
+    expect(rest(LEGAL_VERSIONS.dpa)).toBe(rest('2026-12-2'));
+  });
+
+  it('keeps every earlier version on file, and no unpublished draft', () => {
+    const files = (doc: string) =>
+      readdirSync(new URL(`../../../../legal/${doc}/`, import.meta.url)).sort();
+    expect(files('terms')).toEqual([
+      '2026-12-2.md',
+      '2026-12-3.md',
+      '2026-12-4.md',
+      '2026-12-5.md',
+      '2026-12.md',
+    ]);
+    expect(files('privacy')).toEqual([
+      '2026-12-2.md',
+      '2026-12-3.md',
+      '2026-12-4.md',
+      '2026-12-5.md',
+      '2026-12-6.md',
+      '2026-12-8.md',
+      '2026-12.md',
+    ]);
+    expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12.md']);
+    for (const doc of LEGAL_DOCUMENTS)
+      for (const file of files(doc))
+        expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
+  });
+
+  it('lists Anthropic for drafts from a paper form, and says what happens to the image (Privacy 2026-12-8)', async () => {
+    const html = (await get('/privacy')).body;
+    expect(html).toContain(
+      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from an image of the site&#39;s blank form, when the owner asks</td>\n<td>An image of the customer&#39;s blank form</td>\n</tr>',
+    );
+    const text = html.replace(/\s+/g, ' ');
+    expect(text).toContain('The owner reviews and approves the draft before anything is published');
+    expect(text).toContain(
+      'and Entrisa does not keep the image after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
+    );
   });
 
   it('names every subprocessor in the privacy policy', async () => {
@@ -423,8 +575,10 @@ describe('for search engines', () => {
       'https://entrisa.com/',
       ...LEGAL_DOCUMENTS.map((doc) => `https://entrisa.com/${doc}`),
       'https://entrisa.com/support',
+      'https://entrisa.com/plain-terms',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      'https://entrisa.com/record',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
       ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),

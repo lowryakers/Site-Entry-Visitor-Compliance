@@ -16,6 +16,7 @@ import { publicPagesFor } from '../site/registry.ts';
 import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { supportPage } from '../site/support.ts';
+import { plainTermsPage } from '../site/plain-terms.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
 export const siteRoutes =
@@ -78,6 +79,7 @@ export const siteRoutes =
       ['/support', supportPage(appUrl, undefined, demo)],
       ['/quickstart', quickstartPage(appUrl, demo)],
       ['/security', securityPage(appUrl, demo)],
+      ['/plain-terms', plainTermsPage(appUrl, demo)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>

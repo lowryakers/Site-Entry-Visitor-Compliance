@@ -142,7 +142,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
 }
 
 /**
- * The pass itself, a badge on the phone (decision 0075): the color of the day
+ * The pass itself, a badge on the phone (decision 0081): the color of the day
  * with its name, the visitor's type and a live clock on top, then who they are
  * and their company, large, whom they are seeing and when they arrived. A
  * staff preview (decision 0057) marks it.

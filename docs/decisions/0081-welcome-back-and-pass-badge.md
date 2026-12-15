@@ -1,4 +1,4 @@
-# 0075 "Welcome back" for a returning visitor, and the pass as a badge
+# 0081 "Welcome back" for a returning visitor, and the pass as a badge
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-M of the December 14
 build plan. No migration: everything here is on the visitor's own phone and in
@@ -92,7 +92,9 @@ Already skips the type choice (since the first visitor path). Nothing changed.
 ## Rejected
 
 - **One tap for "none of these apply".** It would reach 2 actions for every
-  type, but it changes how screening is asked, which is a separate decision.
+  type, but it changes how screening is asked. The owner decided (December
+  14, 2026): screening stays one question at a time, asked fresh each visit,
+  answers never stored.
 - **Remembering the answers** from last time, even as a suggestion: decision 0021.
 - **Today's color on every open pass.** An old pass left open would then look
   current.

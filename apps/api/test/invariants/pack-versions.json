@@ -1,0 +1,14 @@
+{
+  "food_plant": {
+    "version": 4,
+    "sha256": "595aa0af5c65a5aa25eb45f38db51cb8f5584544cc0da467e9e864cb5338f746"
+  },
+  "starter": {
+    "version": 1,
+    "sha256": "f0d119a57a6ade7bad6cd77d81f5dc9974e94078da2195e264c0c754056c1ed0"
+  },
+  "warehouse_manufacturing": {
+    "version": 2,
+    "sha256": "a3c02b1a1f0b8ee8835d48bf417dff9c0c46be805d8050bf18f5483be69ce790"
+  }
+}

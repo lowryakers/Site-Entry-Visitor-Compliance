@@ -9,6 +9,7 @@ import {
   type AgreementSettings,
   type DocumentKind,
   type EditableAgreement,
+  FieldLabels,
   type LocalizedText,
   type SiteContent,
   type SiteSettings,
@@ -130,7 +131,34 @@ export async function loadContent(tx: TenantTx): Promise<SiteContent> {
     })),
     settings: await readSettings(tx),
     hosts: await listHosts(tx),
+    fieldLabels: await readFieldLabels(tx),
   };
+}
+
+/** The site's own words for some visitor details fields (decision 0078). */
+export async function readFieldLabels(tx: TenantTx): Promise<FieldLabels> {
+  const org = await tx.selectFrom('organizations').select('field_labels').executeTakeFirstOrThrow();
+  // Stored by this code alone; anything that no longer parses falls back to the app's words.
+  const parsed = FieldLabels.safeParse(org.field_labels);
+  return parsed.success ? parsed.data : {};
+}
+
+export async function updateFieldLabels(
+  tx: TenantTx,
+  actor: Actor,
+  input: FieldLabels,
+): Promise<SiteContent> {
+  const before = await readFieldLabels(tx);
+  await tx
+    .updateTable('organizations')
+    .set({ field_labels: JSON.stringify(input) })
+    .where('id', '=', actor.orgId)
+    .execute();
+  await audit(tx, actor, 'field_labels.updated', 'organization', actor.orgId, {
+    before,
+    after: input,
+  });
+  return loadContent(tx);
 }
 
 export async function createVisitorType(
@@ -157,6 +185,77 @@ export async function createVisitorType(
     .executeTakeFirstOrThrow();
   await audit(tx, actor, 'visitor_type.created', 'visitor_type', created.id, { name: input.name });
   return loadContent(tx);
+}
+
+/** "Guest" → "Guest (copy)", within the 80 characters a name may have. */
+function copyName(name: string, suffix: string): string {
+  return `${name.slice(0, 80 - suffix.length).trimEnd()}${suffix}`;
+}
+
+/**
+ * A copy of a visitor type (decision 0078): its questions, documents and the
+ * same agreements in the same order (linked, not copied, so one wording
+ * change still reaches both). The copy is not offered to visitors until it is
+ * turned on, so two types with the same questions never appear on the phone
+ * while the copy is being changed.
+ */
+export async function duplicateVisitorType(
+  tx: TenantTx,
+  actor: Actor,
+  id: string,
+): Promise<{ id: string; content: SiteContent }> {
+  const source = await tx
+    .selectFrom('visitor_types')
+    .select(['name', 'questions', 'documents'])
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!source) throw notFound('Visitor type not found');
+  const name = source.name as LocalizedText;
+  const copy: LocalizedText = {
+    en: copyName(name.en, ' (copy)'),
+    ...(name.es !== undefined ? { es: copyName(name.es, ' (copia)') } : {}),
+  };
+  const taken = new Set(
+    (await tx.selectFrom('visitor_types').select('key').execute()).map((r) => r.key),
+  );
+  const last = await tx
+    .selectFrom('visitor_types')
+    .select(sql<number>`coalesce(max(sort_order), -1)`.as('n'))
+    .executeTakeFirstOrThrow();
+  const created = await tx
+    .insertInto('visitor_types')
+    .values({
+      org_id: actor.orgId,
+      key: keyFrom(copy.en, taken),
+      name: JSON.stringify(copy),
+      active: false,
+      questions: JSON.stringify(source.questions),
+      documents: source.documents,
+      sort_order: last.n + 1,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const links = await tx
+    .selectFrom('visitor_type_agreements')
+    .select(['agreement_id', 'position'])
+    .where('visitor_type_id', '=', id)
+    .orderBy('position')
+    .execute();
+  if (links.length) {
+    await tx
+      .insertInto('visitor_type_agreements')
+      .values(
+        links.map((l) => ({
+          org_id: actor.orgId,
+          visitor_type_id: created.id,
+          agreement_id: l.agreement_id,
+          position: l.position,
+        })),
+      )
+      .execute();
+  }
+  await audit(tx, actor, 'visitor_type.duplicated', 'visitor_type', created.id, { from: id });
+  return { id: created.id, content: await loadContent(tx) };
 }
 
 export async function updateVisitorType(

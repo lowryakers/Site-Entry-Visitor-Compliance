@@ -1,4 +1,4 @@
-// The pass as a badge, and "Welcome back" (decision 0075), on a visitor's own
+// The pass as a badge, and "Welcome back" (decision 0081), on a visitor's own
 // phone in English and Spanish: the color of the day with its name (so color
 // is never the only cue, WCAG 1.4.1), and a return that asks the site's
 // questions again, fresh.

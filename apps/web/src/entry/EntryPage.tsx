@@ -95,13 +95,13 @@ interface Signature {
 const documentStep = onDemand(() => importDocumentStep().then((m) => m.DocumentStep));
 const DocumentStep = documentStep.Component;
 export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage));
-// "Welcome back" (decision 0075): only a returning visitor on their own phone
+// "Welcome back" (decision 0081): only a returning visitor on their own phone
 // needs it, fetched as soon as the page sees one.
 const welcomeBack = onDemand(() => importWelcomeBack().then((m) => m.WelcomeBack));
 const WelcomeBack = welcomeBack.Component;
 
 type Step =
-  /** A returning visitor on their own phone: last time's details, one Sign in (decision 0075). */
+  /** A returning visitor on their own phone: last time's details, one Sign in (decision 0081). */
   | { name: 'welcome' }
   | { name: 'type' }
   | { name: 'about' }
@@ -179,7 +179,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   );
   // A pass kept on this phone may be closed by now (signed out by staff, or at
   // the end of the day): then it is forgotten, and the visitor signs in again
-  // without first tapping past "You're signed in here" (decision 0075).
+  // without first tapping past "You're signed in here" (decision 0081).
   const [passChecked, setPassChecked] = useState(false);
   useEffect(() => {
     if (!existingPass || passChecked) return;
@@ -255,11 +255,12 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     setLoadError(null);
     setAttempt((n) => n + 1);
   };
-  // Eight seconds without the form (decision 0072): the site's sentence and
+  // Eight seconds from opening the link without the form (decision 0072): the site's sentence and
   // number. The load goes on; if it arrives, the form replaces this screen.
-  const slow = useTooLong(config === null && loadError === null);
-  // A pass check that takes as long: the pass is offered, as before.
-  const passSlow = useTooLong(existingPass !== null && !passChecked);
+  const slow = useTooLong(config === null && loadError === null, 'opened');
+  // A pass check that takes as long, also counted from opening the link: the
+  // pass is offered, as before.
+  const passSlow = useTooLong(existingPass !== null && !passChecked, 'opened');
 
   if (loadError === 'not_found') {
     return (
@@ -424,7 +425,7 @@ function SignInFlow({
   const [remembered, setRemembered] = useState(() =>
     config.site.kiosk || config.site.demo || preview ? null : rememberedPerson.get(),
   );
-  // "Welcome back" (decision 0075) for a visitor this phone remembers; not
+  // "Welcome back" (decision 0081) for a visitor this phone remembers; not
   // from a booking's link, which brings its own details. Whether it applies
   // here (details still complete, a type to offer) it works out itself, in its
   // own file: a first visit never downloads it.
@@ -484,7 +485,7 @@ function SignInFlow({
   // Eight seconds, or a failure: the site's sentence and number, above the
   // button that sends again. A sign-in still on its way is never sent twice:
   // its button stays "Signing in…" until it answers.
-  const sendSlow = useTooLong(sending);
+  const sendSlow = useTooLong(sending, 'now');
   const trouble =
     sendSlow || sendFailed ? (
       <Notice tone="warning">
@@ -1023,6 +1024,7 @@ function SignInFlow({
         onAnswersChange={setAnswers}
         rememberedName={remembered ? `${remembered.firstName} ${remembered.lastName}` : null}
         hosts={config.site.hosts}
+        fieldLabels={config.site.fieldLabels}
         booking={prefill}
         bookingCode={config.site.bookings && !prefill ? bookingCode : null}
         onBookingCode={setBookingCode}
@@ -1225,6 +1227,7 @@ function AboutStep({
   notice,
   trouble,
   hosts,
+  fieldLabels,
   booking,
   bookingCode,
   onBookingCode,
@@ -1239,6 +1242,8 @@ function AboutStep({
   welcome: string | undefined;
   progress: string | undefined;
   hosts: EntryConfig['site']['hosts'];
+  /** The site's own words for these fields (decision 0078); a field left out keeps ours. */
+  fieldLabels: EntryConfig['site']['fieldLabels'];
   type: EntryVisitorType;
   person: Person;
   onPersonChange: (p: Person) => void;
@@ -1254,6 +1259,10 @@ function AboutStep({
   trouble?: ReactNode;
 }) {
   const { t, language } = useI18n();
+  // A site's own name for a field, in the visitor's language; with no Spanish
+  // name, a Spanish visitor sees ours in Spanish rather than the English one.
+  const hostLabel = fieldLabels.host?.[language] ?? t('details.host');
+  const companyLabel = fieldLabels.company?.[language] ?? t('details.company');
   const [showErrors, setShowErrors] = useState(false);
   // Each failed Continue moves focus to the first field to fix.
   const [attempts, setAttempts] = useState(0);
@@ -1409,7 +1418,7 @@ function AboutStep({
         {hosts.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="host" className="text-sm font-medium">
-              {t('details.host')}
+              {hostLabel}
               <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>
             </label>
             <select
@@ -1430,7 +1439,7 @@ function AboutStep({
           </div>
         ) : (
           <TextField
-            label={t('details.host')}
+            label={hostLabel}
             value={person.hostName}
             onChange={setPerson('hostName')}
             maxLength={120}
@@ -1439,7 +1448,7 @@ function AboutStep({
           />
         )}
         <TextField
-          label={t('details.company')}
+          label={companyLabel}
           value={person.company}
           onChange={setPerson('company')}
           autoComplete="organization"

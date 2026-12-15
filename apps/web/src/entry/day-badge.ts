@@ -1,4 +1,4 @@
-// The pass's color of the day (decision 0075): a guard at the door sees at a
+// The pass's color of the day (decision 0081): a guard at the door sees at a
 // glance that a pass is from today, because every pass signed in today shares
 // one color, and yesterday's had another. The color is never the only cue
 // (WCAG 1.4.1): its name is written on it, large.
