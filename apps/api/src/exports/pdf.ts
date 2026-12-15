@@ -371,7 +371,15 @@ function rollCallSection(
 function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Translate): Block[] {
   const at = (d: Date) => siteTime(language, visit.timezone, d);
   const signedOut = [
-    visit.signedOutAt && visit.signedOutMethod !== 'auto' ? at(visit.signedOutAt) : null,
+    visit.signedOutAt && visit.signedOutMethod !== 'auto'
+      ? // A sign-out a phone kept with no signal (decision 0091): both clocks.
+        visit.signedOutOfflineAt
+        ? t('signedOutOffline', {
+            recorded: at(visit.signedOutOfflineAt),
+            received: at(visit.signedOutAt),
+          })
+        : at(visit.signedOutAt)
+      : null,
     statusText(t, visit),
   ]
     .filter(Boolean)

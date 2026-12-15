@@ -16,6 +16,7 @@ import {
   type EntryConfig,
   type Language,
   type LocalizedText,
+  type OfflineSignOutRequest,
   type PreviewSignInData,
   type PreviewSignInResponse,
   type ReturningRequest,
@@ -42,7 +43,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
-import { claimClientId } from './offline-sign-in.ts';
+import { checkKeptTimes, claimClientId, passTaken } from './offline-sign-in.ts';
 import { recordInviteArrival, takeInvite, type InviteTaken } from './invites.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
@@ -480,6 +481,8 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
+  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0091).
+  if (request.passToken && !request.clientId) throw badRequest('A pass is sent with its sign-in id');
   // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
   if (request.clientId && (await claimClientId(tx, entry, request.clientId)))
     throw new HttpError(409, 'already_received', 'This sign-in was already received.');
@@ -657,7 +660,8 @@ export async function signIn(
   // Which phone this visit was signed in on: the token it showed, or a new one.
   const returning = await tokenForVisit(tx, entry, personId, presented, request.person.email);
 
-  const passToken = newToken();
+  // A phone's own pass, made with its id (decision 0091), else a new one.
+  const passToken = request.passToken ?? newToken();
   const visit = await tx
     .insertInto('visits')
     .values({
@@ -678,7 +682,8 @@ export async function signIn(
       client_id: request.clientId ?? null,
     })
     .returning('id')
-    .executeTakeFirstOrThrow();
+    .executeTakeFirstOrThrow()
+    .catch(passTaken);
 
   if (toRecord.length) {
     await tx
@@ -915,5 +920,52 @@ export async function signOutSelf(
       })
       .execute();
   }
+  return getPass(tx, entry, passToken);
+}
+
+/**
+ * A sign-out the visitor's own phone kept with no signal (decision 0091),
+ * arriving later. The visit closes when the server receives it, as any
+ * sign-out, so On site now and every list stay on one clock; the phone's
+ * time is kept beside it. A visit already closed (by staff, at the end of the
+ * day, or by this same sign-out sent before) is left as it is: sent again, it
+ * changes nothing.
+ */
+export async function signOutOffline(
+  tx: TenantTx,
+  entry: EntryContext,
+  passToken: string,
+  kept: OfflineSignOutRequest,
+  receivedAt = new Date(),
+): Promise<VisitPass> {
+  checkKeptTimes(kept, receivedAt);
+  const closed = await tx
+    .updateTable('visits')
+    .set({
+      signed_out_at: receivedAt,
+      signed_out_method: 'self',
+      offline_signed_out_at: new Date(kept.recordedAt),
+    })
+    .where('pass_token_hash', '=', hashToken(passToken))
+    .where('signed_out_at', 'is', null)
+    .returning(['id', 'person_id'])
+    .executeTakeFirst();
+  if (closed)
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        actor_id: closed.person_id,
+        action: 'visit.signed_out',
+        subject_type: 'visit',
+        subject_id: closed.id,
+        data: JSON.stringify({
+          method: 'self',
+          entryPointId: entry.entryPointId,
+          offline: { recordedAt: kept.recordedAt, sentAt: kept.sentAt },
+        }),
+      })
+      .execute();
   return getPass(tx, entry, passToken);
 }

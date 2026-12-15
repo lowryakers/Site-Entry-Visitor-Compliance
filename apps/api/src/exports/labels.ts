@@ -21,8 +21,10 @@ const en = {
   host: 'Visiting',
   contact: 'Contact',
   signedIn: 'Signed in',
-  // A kiosk sign-in kept with no signal (decision 0090): both clocks.
-  recordedOffline: 'Recorded offline {recorded} (the tablet’s clock), received at {received}',
+  // A sign-in kept with no signal on a kiosk tablet or a visitor's phone (decisions 0090, 0091): both clocks.
+  recordedOffline: 'Recorded offline {recorded} (the device’s clock), received at {received}',
+  // A sign-out kept with no signal on a visitor's phone (decision 0091): both clocks.
+  signedOutOffline: 'Signed out offline {recorded} (the phone’s clock), received at {received}',
   signedOut: 'Signed out',
   language: 'Language',
   answers: 'Answers',
@@ -39,7 +41,8 @@ const en = {
   coveredBy: 'Covered by signature on {date}',
   coveredRecord: 'Signed in visit record {id}',
   'csv.covered': 'Agreements covered by an earlier signature',
-  'csv.recordedOffline': 'Recorded offline (the tablet’s clock)',
+  'csv.recordedOffline': 'Recorded offline (the device’s clock)',
+  'csv.signedOutOffline': 'Signed out offline (the phone’s clock)',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
   visitId: 'Record',
@@ -152,7 +155,10 @@ const es: Record<ExportLabel, string> = {
   signedIn: 'Entrada',
   // es: needs a native read
   recordedOffline:
-    'Registrado sin conexión {recorded} (reloj de la tableta), recibido a las {received}',
+    'Registrado sin conexión {recorded} (reloj del dispositivo), recibido a las {received}',
+  // es: needs a native read
+  signedOutOffline:
+    'Salida registrada sin conexión {recorded} (reloj del teléfono), recibida a las {received}',
   signedOut: 'Salida',
   language: 'Idioma',
   answers: 'Respuestas',
@@ -170,7 +176,9 @@ const es: Record<ExportLabel, string> = {
   coveredRecord: 'Firmado en la visita con registro {id}',
   'csv.covered': 'Acuerdos cubiertos por una firma anterior',
   // es: needs a native read
-  'csv.recordedOffline': 'Registrado sin conexión (reloj de la tableta)',
+  'csv.recordedOffline': 'Registrado sin conexión (reloj del dispositivo)',
+  // es: needs a native read
+  'csv.signedOutOffline': 'Salida registrada sin conexión (reloj del teléfono)',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
   visitId: 'Registro',

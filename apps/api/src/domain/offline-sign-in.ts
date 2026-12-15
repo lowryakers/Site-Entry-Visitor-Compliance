@@ -1,5 +1,5 @@
-// A sign-in a kiosk tablet finished with no signal, arriving when the signal
-// is back (decision 0090). The person is already inside: what the tablet
+// A sign-in a kiosk tablet (decision 0090) or a visitor's own phone (decision
+// 0091) finished with no signal, arriving when the signal is back. The person is already inside: what the tablet
 // recorded is recorded, with the tablet's clock beside the server's. It is
 // never refused for a rule that changed after the tablet loaded the form (new
 // wording, a document rule, the day's upload limit); only a request that could
@@ -45,8 +45,23 @@ import { checkAnswers, contentHash, displayLanguage, findOrCreatePerson } from '
 /** A tablet's clock may run this far ahead of the server's (as for a roll call, decision 0071). */
 const AHEAD_MS = 2 * 60_000;
 
-export const NOT_A_KIOSK = () =>
-  new HttpError(403, 'forbidden', 'Only a kiosk tablet keeps sign-ins with no signal.');
+export const NOT_KEPT = () =>
+  new HttpError(403, 'forbidden', 'The demo keeps nothing with no signal.');
+
+/**
+ * A pass the phone made itself (decision 0091) that another visit already
+ * has: never by chance (192 random bits), so a request that could not have
+ * come from the phone's own code.
+ */
+export const passTaken = (e: unknown): never => {
+  if (
+    e instanceof Error &&
+    'constraint' in e &&
+    (e as { constraint?: string }).constraint === 'visits_pass_token_hash_key'
+  )
+    throw badRequest('That pass is already in use');
+  throw e;
+};
 
 /**
  * When the visitor finished, on the server's clock: the tablet's time, moved
@@ -59,6 +74,26 @@ export function recordedOnServerClock(
 ): Date {
   const skew = receivedAt.getTime() - Date.parse(request.sentAt);
   return new Date(Date.parse(request.recordedAt) + skew);
+}
+
+/**
+ * A kept sign-in or sign-out (decisions 0090, 0091): never sent before it was
+ * made, and refused once older than the device keeps one, by the server's
+ * clock (410 offline_expired).
+ */
+export function checkKeptTimes(
+  request: Pick<OfflineSignInData, 'recordedAt' | 'sentAt'>,
+  receivedAt: Date,
+): void {
+  if (Date.parse(request.recordedAt) > Date.parse(request.sentAt) + AHEAD_MS)
+    throw badRequest('Nothing can be sent before it was made');
+  const recorded = recordedOnServerClock(request, receivedAt);
+  if (recorded.getTime() < receivedAt.getTime() - OFFLINE_EXPIRE_DAYS * 86_400_000)
+    throw new HttpError(
+      410,
+      'offline_expired',
+      `This was kept for more than ${String(OFFLINE_EXPIRE_DAYS)} days`,
+    );
 }
 
 export async function signInOffline(
@@ -75,21 +110,22 @@ export async function signInOffline(
     .select('kind')
     .where('id', '=', entry.entryPointId)
     .executeTakeFirstOrThrow();
-  // The demo keeps nothing (decision 0049), and a visitor's own phone has no queue (yet).
-  if (point.kind !== 'kiosk' || entry.demo) throw NOT_A_KIOSK();
+  // The demo keeps nothing (decision 0049).
+  if (entry.demo) throw NOT_KEPT();
+  // A visitor's own phone made its pass with the sign-in, to show it and sign
+  // out with it before this arrived (decision 0091). A shared tablet is never
+  // given one.
+  if ((point.kind === 'qr') !== (request.passToken !== undefined))
+    throw badRequest(
+      point.kind === 'qr'
+        ? 'A sign-in kept on a phone carries its pass'
+        : 'A kiosk tablet is never given a pass',
+    );
 
   const already = await claimClientId(tx, entry, request.clientId);
   if (already) return already;
 
-  if (Date.parse(request.recordedAt) > Date.parse(request.sentAt) + AHEAD_MS)
-    throw badRequest('A sign-in cannot be sent before it was finished');
-  const recorded = recordedOnServerClock(request, receivedAt);
-  if (recorded.getTime() < receivedAt.getTime() - OFFLINE_EXPIRE_DAYS * 86_400_000)
-    throw new HttpError(
-      410,
-      'offline_expired',
-      `This sign-in is more than ${String(OFFLINE_EXPIRE_DAYS)} days old`,
-    );
+  checkKeptTimes(request, receivedAt);
 
   // A type the site has since turned off is still the one the visitor chose.
   const type = await tx
@@ -209,8 +245,8 @@ export async function signInOffline(
       host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
       questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
-      // A kiosk is never given a pass.
-      pass_token_hash: hashToken(newToken()),
+      // The phone's own pass (decision 0091); a kiosk is never given one.
+      pass_token_hash: hashToken(request.passToken ?? newToken()),
       documents_required: required,
       uploads_refused: refused,
       client_id: request.clientId,
@@ -218,7 +254,8 @@ export async function signInOffline(
       offline_sent_at: new Date(request.sentAt),
     })
     .returning(['id', 'signed_in_at'])
-    .executeTakeFirstOrThrow();
+    .executeTakeFirstOrThrow()
+    .catch(passTaken);
 
   if (signatures.length)
     await tx

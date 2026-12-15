@@ -16,6 +16,8 @@ import { UploadMode } from './uploads.ts';
 import { ErrorCode } from './errors.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+/** A pass token: 24 random bytes, base64url (the server's newToken, or a phone's own). */
+export const PassToken = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
 
 export { SIGNATURE_VIEWBOX } from './locale.ts';
 
@@ -233,6 +235,14 @@ export const SignInRequest = z.strictObject({
    * ever be one visit.
    */
   clientId: z.uuid().optional(),
+  /**
+   * A visitor's own phone's pass for this sign-in, made on the phone with its
+   * id (decision 0091): the same pass whether the sign-in arrives now or is
+   * kept and sent later, so the phone can show it and sign out with it before
+   * the server has answered. 192 random bits, as a pass the server makes.
+   * Only with clientId; never from a kiosk.
+   */
+  passToken: PassToken.optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -305,6 +315,7 @@ export type SignInResponse = z.infer<typeof SignInResponse>;
  */
 export const PreviewSignInRequest = SignInRequest.omit({
   clientId: true,
+  passToken: true,
   documents: true,
   uploadsRefused: true,
   returningToken: true,
@@ -399,3 +410,15 @@ export const OfflineBatchResponse = z.object({
   ),
 });
 export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;
+
+/**
+ * A sign-out a visitor's own phone made with no signal (decision 0091), sent
+ * later to its pass: the phone's clock when they tapped Sign out, and when it
+ * sent it. The visit is closed when the server receives it; the phone's time
+ * is kept beside it.
+ */
+export const OfflineSignOutRequest = z.strictObject({
+  recordedAt: z.iso.datetime({ offset: true }),
+  sentAt: z.iso.datetime({ offset: true }),
+});
+export type OfflineSignOutRequest = z.infer<typeof OfflineSignOutRequest>;
