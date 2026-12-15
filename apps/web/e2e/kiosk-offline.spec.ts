@@ -7,7 +7,14 @@ import type { BrowserContext, Page } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
-import { answer, fillContact, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
+import {
+  answer,
+  answerAll,
+  fillContact,
+  giveDocuments,
+  screenIsSound,
+  useLanguage,
+} from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
 import { kioskEs } from '../src/i18n/kiosk-es.ts';
@@ -50,32 +57,19 @@ async function openWithSignal(page: Page, path: string, language: Language = 'en
     .toBe(true);
 }
 
-/** One visitor through the tablet: screening passed unless `stop`. */
+/** One visitor through the tablet, screening passed. */
 async function signIn(
   page: Page,
   first: string,
-  { language = 'en', stop = false }: { language?: Language; stop?: boolean } = {},
+  { language = 'en' }: { language?: Language } = {},
 ) {
   if (!guest) throw new Error('no guest');
   const m = CATALOG[language];
-  await page.getByRole('button', { name: guest.name[language] ?? guest.name.en }).click();
+  await page.getByRole('button', { name: guest.name[language] }).click();
   await page.getByLabel(m['details.firstName']).fill(first);
   await page.getByLabel(m['details.lastName']).fill('Gate');
   await fillContact(page, language);
-  const answers: Record<string, string> = {};
-  for (const q of guest.questions) {
-    const shown = !q.showIf || answers[q.showIf.question] === q.showIf.equals;
-    if (!shown) continue;
-    if (stop && q.type === 'yes_no' && q.allowedAnswer) {
-      const wrong = q.allowedAnswer === 'yes' ? 'no' : 'yes';
-      const label = q.label[language] ?? q.label.en;
-      await page
-        .getByRole('group', { name: label })
-        .getByRole('radio', { name: wrong === 'yes' ? m['questions.yes'] : m['questions.no'] })
-        .check();
-      answers[q.key] = wrong;
-    } else answers[q.key] = await answer(page, q, language);
-  }
+  await answerAll(page, guest.questions, language);
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, guest.documents, language);
   for (let i = 0; i < guest.agreements.length; i++) {
@@ -115,7 +109,7 @@ async function everythingKept(page: Page): Promise<string> {
         const keys = await new Promise<unknown[]>((resolve) => {
           const r = db.transaction(store).objectStore(store).getAllKeys();
           r.onsuccess = () => {
-            resolve(r.result as unknown[]);
+            resolve(r.result);
           };
         });
         parts.push(`${name}/${store}:${JSON.stringify(keys)}=${JSON.stringify(all)}`);
@@ -214,8 +208,6 @@ test('a refusal with no signal: the answer is never written to the tablet, durin
   };
 
   await context.setOffline(true);
-  await useLanguage(page, 'en');
-  if (!guest) throw new Error('no guest');
   await page.getByRole('button', { name: guest.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Bo');
   await page.getByLabel(m['details.lastName']).fill('Gate');
