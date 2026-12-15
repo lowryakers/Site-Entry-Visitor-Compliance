@@ -393,14 +393,14 @@ test('once expired, a kept certificate is deleted the next time a page opens', a
   // Tomorrow: its last day, still current, still kept.
   await page.clock.install({ time: new Date(Date.now() + 86_400_000) });
   await page.goto(a.qrPath);
-  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await expect(page.getByRole('heading', { name: m['entry.alreadySignedIn'] })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await keptOnPhone(page)).toHaveLength(1);
 
-  // Two days later the page opens (the pass, no document step): it is gone.
+  // Two days later the page opens ("You're signed in here", no document step): it is gone.
   await page.clock.setSystemTime(new Date(Date.now() + 2 * 86_400_000));
   await page.goto(a.qrPath);
-  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await expect(page.getByRole('heading', { name: m['entry.alreadySignedIn'] })).toBeVisible();
   await expect.poll(() => keptOnPhone(page)).toEqual([]);
   // Nothing of the kept file in localStorage either. The site's own on-file
   // token (decision 0016, "document:<site>:<kind>") is the site's record, not
