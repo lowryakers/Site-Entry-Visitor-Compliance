@@ -93,7 +93,8 @@ const sender =
  */
 export async function sendNow(token: string, phone = false): Promise<void> {
   if (phone) {
-    setOffline((await sendWaiting(token)) === 'later');
+    const result = await sendWaiting(token);
+    if (result !== 'idle') setOffline(result === 'later');
     return;
   }
   await expireOld(token);

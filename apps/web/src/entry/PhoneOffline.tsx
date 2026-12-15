@@ -50,21 +50,36 @@ function useWhen() {
  * Above the screens: what waits to be sent, and what was not sent. Each in
  * words a visitor reads at a gate: what, from when, and what to do.
  */
-export function PhoneStatus({ token }: { token: string }) {
+export function PhoneStatus({
+  token,
+  hideUnsent = false,
+}: {
+  token: string;
+  /** The "Not sent" page says it in its own body, under its one heading. */
+  hideUnsent?: boolean;
+}) {
   const t = usePhoneI18n();
   const when = useWhen();
   const { signIns, signOuts, unsent: given } = useKeptOnPhone(token);
   const waitingIn = signIns.some((k) => !k.refused);
   const waitingOut = signOuts.length > 0;
   // A sign-in the site would not take is still on the phone until it expires: said now.
-  const notSent: Unsent[] = [
-    ...given,
-    ...signIns.flatMap((k) =>
-      k.refused
-        ? [{ what: 'signIn' as const, recordedAt: k.request.recordedAt, why: 'refused' as const }]
-        : [],
-    ),
-  ];
+  const notSent: Unsent[] = hideUnsent
+    ? []
+    : [
+        ...given,
+        ...signIns.flatMap((k) =>
+          k.refused
+            ? [
+                {
+                  what: 'signIn' as const,
+                  recordedAt: k.request.recordedAt,
+                  why: 'refused' as const,
+                },
+              ]
+            : [],
+        ),
+      ];
   if (!waitingIn && !waitingOut && !notSent.length) return null;
   return (
     <div className="flex flex-col">
@@ -106,6 +121,25 @@ export function PhoneStatus({ token }: { token: string }) {
           <p>{t('phone.waiting.keep')}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What was given up unsent, said on the "Not sent" page itself: what, from when, and why. */
+export function UnsentList({ token }: { token: string }) {
+  const t = usePhoneI18n();
+  const when = useWhen();
+  const { unsent: given } = useKeptOnPhone(token);
+  return (
+    <div data-testid="phone-not-sent" className="flex flex-col gap-3 text-lg">
+      {given.map((u) => (
+        <p key={`${u.what}${u.recordedAt}`}>
+          {t(`phone.notSent.${u.what}.${u.why}`, {
+            time: when(u.recordedAt),
+            days: OFFLINE_EXPIRE_DAYS,
+          })}
+        </p>
+      ))}
     </div>
   );
 }

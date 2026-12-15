@@ -101,8 +101,9 @@ it), so a visitor signed in with signal in the morning can show it and sign
 out with none in the afternoon. Removed once signed out and sent.
 
 **Nothing is dropped silently.** The phone keeps a short list of what it gave
-up unsent (`entrisa:phone:unsent:<token>`) and says it above the screens until
-the visitor taps OK:
+up unsent (`entrisa:phone:unsent:<token>`: what, when and why only) and says it,
+above the screens or as the pass page's own "Not sent" page, until the visitor
+taps OK or Sign in again:
 
 - waited more than 7 days: "Your sign-in from Dec 7, 2026, 4:46 PM was not
   sent. It waited more than 7 days for signal. Please tell site staff." (the
@@ -144,13 +145,37 @@ from; the waiting line tells the visitor not to clear data until it is sent.
 The fallback suite now runs decision 0072's cases on a phone without its
 offline part (the file blocked), which is where they still apply.
 
-**Amends decision 0081's storage check.** 0081 said the phone stores exactly
-the visitor's details, last type and host, and its tokens, and its browser
-check found no question key in any stored value. The phone now also keeps the
-site's form, which names its questions (`"key":"illness"`). The check
-(`ten-minute.spec.ts`) keeps its full strength for every other stored value,
-and for the kept form fails on any answer shape (`"illness":`). Broken on
-purpose: an answer added to the kept form fails it.
+**Amends decision 0081's storage check, strictly (Lowry, December 15).** 0081
+said the phone stores exactly the visitor's details, last type and host, and its
+tokens, and its browser check found no question key in any stored value. The
+phone now also keeps the site's form, which names its questions. The check
+(`e2e/kept-storage.ts`, used by `ten-minute.spec.ts` and `phone-offline.spec.ts`)
+now requires the kept form to be **exactly the form the server publishes for
+that link** (compared with `GET /api/entry/:token`), so nothing can hide inside
+it; every other stored value still names no question at all. A kept sign-in's
+screening is only "passed" or "stopped": the browser suite checks its fields
+against the list a kept sign-in may have and finds no question key or wording
+in it. The check's own test stores one answer inside the kept form and one
+beside it, and the check reports both.
+
+**At 7 days, everything is deleted, whatever its state (Lowry, December 15;
+the same fixed rule as PR-S's kiosk).** A kept sign-in (waiting or refused by
+the site) and a kept sign-out are deleted 7 days after the phone made them, by
+its clock, with their files, the pass shown for them and the phone's pointer to
+that pass. The cleanup runs once when the page opens, when the signal comes
+back, and on the 15-second timer. What stays is the "Not sent" line (what,
+when, why: no name, no id, no pass) until the visitor taps OK or Sign in
+again. Checked: a sign-in kept, refused by the site, then 7 days and a minute
+later: the phone's localStorage, sessionStorage, IndexedDB and caches hold
+nothing of it (its id, its pass, its name); the same for a kept sign-in still
+waiting (EN, ES) and for a kept sign-out. Broken on purpose: without the
+cleanup all four fail.
+
+**The "Not sent" page** has one heading ("Not sent"), the message itself on the
+page, and Sign in again as its main button (the 7-day and refused cases, and
+the case where the browser's data was cleared). With no signal and nothing left
+on the phone, it says it cannot check and offers no new sign-in, which could be
+a second one.
 
 ## Checked
 

@@ -19,6 +19,7 @@ import { useLocation } from 'wouter';
 import { usePhoneI18n } from '../i18n/phone.tsx';
 import {
   askToKeep,
+  dismissUnsent,
   dropPassCopy,
   keepPassCopy,
   keepSending,
@@ -34,6 +35,7 @@ import {
   NotSentNote,
   PhoneStatus,
   SignInAgain,
+  UnsentList,
   useKeptOnPhone,
   VideoMissedNote,
 } from './PhoneOffline.tsx';
@@ -120,6 +122,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
             setInvalid(true);
           }
         } else if (passCopy(entryToken, passToken)) setOffline(true);
+        // Given up at 7 days, or refused: the phone knows that much with no signal.
+        else if (marker && unsent(entryToken).length) setNotSent('given');
         else if (marker) setNotSent('unknown');
         else setFailed(true);
       },
@@ -128,7 +132,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetched when what waits changes
-  }, [entryToken, passToken, waitingIn, waitingOut]);
+  }, [entryToken, passToken, waitingIn, waitingOut, queued !== undefined]);
 
   // The booking's time as the site keeps it, whatever zone the phone is in.
   const siteTime = (b: { startsAt: string; timezone: string }) =>
@@ -137,16 +141,20 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     );
 
   if (invalid) return <Screen title={t('pass.invalid')} />;
+  // One heading ("Not sent"), the message itself on the page, and Sign in again.
   if (notSent === 'signIn.cleared' || notSent === 'unknown' || notSent === 'given')
     return (
       <>
-        <PhoneStatus token={entryToken} />
+        <PhoneStatus token={entryToken} hideUnsent />
         <Screen
           title={tp('phone.notSent.title')}
           footer={
+            // With no signal the phone cannot tell whether it was sent: a new
+            // sign-in now could be a second one, so none is offered.
             notSent !== 'unknown' ? (
               <SignInAgain
                 onClick={() => {
+                  dismissUnsent(entryToken);
                   passStore.clear(entryToken);
                   navigate(`/e/${entryToken}`);
                 }}
@@ -154,7 +162,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
             ) : undefined
           }
         >
-          {notSent !== 'given' && <NotSentNote what={notSent} />}
+          {notSent === 'given' ? <UnsentList token={entryToken} /> : <NotSentNote what={notSent} />}
         </Screen>
       </>
     );

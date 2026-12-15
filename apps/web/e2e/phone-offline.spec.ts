@@ -19,13 +19,21 @@ import {
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
+import { answerProblems } from './kept-storage.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { phoneEs } from '../src/i18n/phone-es.ts';
 
 const PHONE = { en: phoneEn, es: phoneEs } as const;
 const guest = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find((t) => t.key === 'guest');
 if (!guest) throw new Error('starter pack has no guest');
-const screening = guest.questions.filter((q) => q.type === 'yes_no' && q.allowedAnswer);
+// Every question of the starter pack: none may be kept with an answer.
+const ALL_QUESTIONS = [
+  ...new Set(
+    (PACKS.find((p) => p.id === 'starter')?.visitorTypes ?? []).flatMap((t) =>
+      t.questions.map((q) => q.key),
+    ),
+  ),
+];
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
 async function shot(page: Page, name: string) {
@@ -137,18 +145,44 @@ async function everythingKept(page: Page): Promise<string> {
   });
 }
 
-/** The screening questions' keys never appear with an answer, and the queue never names them. */
+/**
+ * No answer anywhere on the phone: the kept form is exactly the server's and
+ * nothing else in either storage names a question (kept-storage.ts); no
+ * IndexedDB store or cached response holds one; and the queue keeps only
+ * "passed" or "stopped", never which question.
+ */
 async function noAnswerKept(page: Page) {
+  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([]);
   const kept = await everythingKept(page);
-  for (const q of screening) expect(kept).not.toContain(`"${q.key}":`);
-  const queue = await page.evaluate(() =>
+  const elsewhere = kept
+    .split('\n')
+    .filter((line) => line.startsWith('entrisa-kiosk/') || line.startsWith('cache '))
+    .join('\n');
+  for (const q of ALL_QUESTIONS) expect(elsewhere).not.toContain(q);
+  for (const k of await keptSignIns(page)) {
+    expect(['passed', 'stopped']).toContain(k.request.screening);
+    const text = JSON.stringify(k);
+    for (const q of guest?.questions ?? []) {
+      expect(text).not.toContain(q.key);
+      expect(text).not.toContain(q.label.en);
+      expect(text).not.toContain(q.label.es);
+    }
+  }
+}
+
+/** Every sign-in kept on the phone, as stored. */
+const keptSignIns = (page: Page) =>
+  page.evaluate(() =>
     Object.keys(localStorage)
       .filter((k) => k.startsWith('entrisa:kiosk:queue:'))
-      .map((k) => localStorage.getItem(k) ?? '')
-      .join(''),
+      .flatMap(
+        (k) =>
+          JSON.parse(localStorage.getItem(k) ?? '[]') as {
+            request: { screening: string; clientId: string; passToken?: string };
+            refused?: string;
+          }[],
+      ),
   );
-  for (const q of screening) expect(queue).not.toContain(q.key);
-}
 
 const waitingOnPhone = (page: Page) =>
   page.evaluate(() =>
@@ -283,6 +317,21 @@ test('a stop answer with no signal: the stop screen from the kept rules, the ref
     request: { screening: string; answers: object; signatures: unknown[]; passToken: string };
   }[];
   expect(kept?.request).toMatchObject({ screening: 'stopped', answers: {}, signatures: [] });
+  // Only "stopped": never which question, and nothing beyond the name and contact.
+  const allowed = [
+    'answers',
+    'clientId',
+    'hostId',
+    'hostName',
+    'language',
+    'passToken',
+    'person',
+    'recordedAt',
+    'screening',
+    'signatures',
+    'visitorTypeId',
+  ];
+  expect(Object.keys(kept?.request ?? {}).filter((key) => !allowed.includes(key))).toEqual([]);
 
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -369,8 +418,22 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
+const SEVEN_DAYS_AND_A_MINUTE = 7 * 86_400_000 + 60_000;
+
+/** The "Not sent" page: its one heading, the message on the page, Sign in again. */
+async function notSentPage(page: Page, language: Language, message: string) {
+  const p = PHONE[language];
+  await expect(page.getByRole('heading', { name: p['phone.notSent.title'] })).toBeVisible();
+  // One heading: not a banner saying it again above the page.
+  await expect(page.getByText(p['phone.notSent.title'], { exact: true })).toHaveCount(1);
+  const body = page.getByRole('main').getByTestId('phone-not-sent');
+  await expect(body).toContainText(message.split('{time}')[0] ?? '');
+  await expect(body).toContainText((message.split(/\{\w+\}/).at(-1) ?? '').trim());
+  await expect(page.getByRole('button', { name: p['phone.signInAgain'] })).toBeVisible();
+}
+
 for (const language of ['en', 'es'] as const) {
-  test(`${language}: a sign-in that waited more than 7 days is not sent, and the phone says so until OK`, async ({
+  test(`${language}: a sign-in that waited 7 days and a minute is deleted unsent, and the page says so`, async ({
     page,
     context,
   }, info) => {
@@ -382,32 +445,127 @@ for (const language of ['en', 'es'] as const) {
     await noSignal(context);
     await page.goto(site.qrPath);
     await secondVisit(page, language);
-    // Eight days later by the phone's clock.
-    await page.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:queue:')) ?? '';
-      const list = JSON.parse(localStorage.getItem(key) ?? '[]') as {
-        request: { recordedAt: string };
-      }[];
-      for (const k of list)
-        k.request.recordedAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
-      localStorage.setItem(key, JSON.stringify(list));
-    });
+    const [k] = await keptSignIns(page);
+    // Still no signal 7 days and a minute later, by the phone's clock: opened again.
+    await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
     await context.unrouteAll({ behavior: 'ignoreErrors' });
     await page.reload();
-    const notSent = page.getByTestId('phone-not-sent');
-    await expect(notSent).toContainText(p['phone.notSent.signIn.expired'].split('{time}')[0] ?? '');
-    await expect(notSent).toContainText(
-      (p['phone.notSent.signIn.expired'].split('{days}')[1] ?? '').trim(),
-    );
+    await notSentPage(page, language, p['phone.notSent.signIn.expired']);
     await screenIsSound(page);
     await targetsFitTheDevice(page);
     await shot(page, `phone-offline-not-sent-expired-${language}`);
-    // Nothing reached the site; OK takes the line away.
+    // Nothing of it is left, and nothing reached the site.
+    const kept = await everythingKept(page);
+    expect(kept).not.toContain(k?.request.clientId ?? 'none');
+    expect(kept).not.toContain(k?.request.passToken ?? 'none');
+    expect(kept).not.toContain('Ana Phone');
     expect((await visitsSheet(page)).rows).toHaveLength(1);
-    await notSent.getByRole('button', { name: p['phone.ok'] }).click();
-    await expect(notSent).toHaveCount(0);
+    // Sign in again: the form, and the note is gone.
+    await page.getByRole('button', { name: p['phone.signInAgain'] }).click();
+    await expect(
+      page.getByRole('heading', {
+        name: CATALOG[language]['welcome.title'].replace('{name}', 'Ana'),
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId('phone-not-sent')).toHaveCount(0);
   });
 }
+
+test('a sign-in the site refused is deleted at 7 days and a minute all the same, with nothing left of it', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phrefused-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // Signed out too, with no signal: both kept.
+  await signOut(page, 'en');
+  // The kept sign-in's wording hash is wrong (it could not have come from the
+  // form): the site refuses it when the signal is back, and the phone keeps it, marked.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((x) => x.startsWith('entrisa:kiosk:queue:')) ?? '';
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      request: { signatures: { contentHash: string }[] };
+    }[];
+    for (const s of list[0]?.request.signatures ?? []) s.contentHash = '0'.repeat(64);
+    localStorage.setItem(key, JSON.stringify(list));
+  });
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(async () => (await keptSignIns(page))[0]?.refused).toBe('invalid_request');
+  await expect(page.getByTestId('phone-not-sent')).toContainText(
+    p['phone.notSent.signIn.refused'].split('{time}')[1]?.trim().slice(0, 30) ?? '',
+  );
+  const [k] = await keptSignIns(page);
+  // 7 days and a minute later by the phone's clock, opened again.
+  await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
+  await page.reload();
+  await notSentPage(page, 'en', p['phone.notSent.signIn.refused']);
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain(k?.request.clientId ?? 'none');
+  expect(kept).not.toContain(k?.request.passToken ?? 'none');
+  expect(kept).not.toContain('Ana Phone');
+  expect(await waitingOnPhone(page)).toEqual([]);
+  expect((await visitsSheet(page)).rows).toHaveLength(1);
+});
+
+test('a sign-out kept on the phone is deleted at 7 days and a minute, with its pass, and the page says so', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phoutexp-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  const passToken = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  // Leaving with no signal, and none for 7 days and a minute.
+  await noSignal(context);
+  await signOut(page, 'en');
+  await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
+  await page.reload();
+  await expect(page.getByTestId('phone-not-sent')).toContainText(
+    p['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
+  );
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain(passToken);
+  expect(kept).not.toContain('Ana Phone');
+  expect(await waitingOnPhone(page)).toEqual([]);
+});
+
+test('the storage check finds an answer kept inside the kept form and one kept beside it', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phcheck-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([]);
+  // One answer inside the kept form...
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:config:')) ?? '';
+    const form = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+    localStorage.setItem(key, JSON.stringify({ ...form, last: { illness: 'no' } }));
+  });
+  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([
+    expect.stringContaining('is not the form the server publishes'),
+  ]);
+  // ...and one beside it: both found.
+  await page.evaluate(() => {
+    localStorage.setItem('somewhere', JSON.stringify({ illness: 'no' }));
+  });
+  const both = await answerProblems(page, ALL_QUESTIONS);
+  expect(both).toHaveLength(2);
+  expect(both).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining('is not the form the server publishes'),
+      'somewhere names the question illness',
+    ]),
+  );
+});
 
 test.describe('with its pages kept by the service worker', () => {
   test.use({ serviceWorkers: 'allow' });

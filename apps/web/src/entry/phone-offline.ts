@@ -223,10 +223,11 @@ let sendingOuts: Promise<'sent' | 'later'> | null = null;
  * then sign-outs. 'later' when it stopped for want of a connection or a
  * working server. Whatever is given up is kept in the unsent list.
  */
-export async function sendWaiting(token: string): Promise<'sent' | 'later'> {
+export async function sendWaiting(token: string): Promise<'sent' | 'later' | 'idle'> {
   // At 7 days, gone whatever its state, every time this runs (page open, timer, signal back).
   await expireOnPhone(token);
-  if (!waiting(token)) return 'sent';
+  // Nothing to send: nothing learned about the signal either.
+  if (!waiting(token)) return 'idle';
   const signIns = await flush(token, sendSignIns(token));
   if (signIns === 'later') return 'later';
   sendingOuts ??= (async () => {
