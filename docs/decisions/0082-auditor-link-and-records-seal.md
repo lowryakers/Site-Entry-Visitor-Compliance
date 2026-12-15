@@ -142,6 +142,34 @@ wrote them.** Migration `0046_seal_by_write_time.sql`.
   sign-ins, safety video watches) would need the same special case, and the
   gate, the packet and the check would each have to read two tables.
 
+**Addendum (December 15, 2026): the app cannot update or delete a sealed
+table.** Migration `0048_sealed_tables_revoke.sql`.
+**Status: Accepted (owner, December 15, 2026).**
+
+- **Problem.** The append-only trigger was the only thing between the app and
+  sealed evidence: 0001's default privileges give `app_runtime` (and so the
+  API's login, `se_api`) UPDATE and DELETE on every table. A later migration
+  that dropped, disabled or rewrote the trigger would leave the app free to
+  change rows whose days are sealed.
+- **Decided.** `app_runtime` loses UPDATE and DELETE on every sealed table
+  (append-only and not reviewed out in `record-seals.test.ts`):
+  `agreement_revisions`, `audit_log`, `documents`, `signature_reuses`,
+  `signatures`, `visit_documents`. It keeps SELECT and INSERT. Nothing in the
+  API updates or deletes these rows. Retention, the demo wipe and the move of
+  document bytes to storage are SECURITY DEFINER functions owned by
+  `app_resolver`, whose own grants (0011, 0027) are unchanged, so they work as
+  before.
+- **Kept true by.** The every-append-only-table test checks that neither
+  `app_runtime` nor the API's login holds UPDATE (table or any column) or
+  DELETE on any sealed table, so a table sealed later fails until its
+  migration revokes them. A second test drops each sealed table's trigger in a
+  rolled-back transaction and shows the app's UPDATE and DELETE are still
+  refused for lack of privilege.
+
+**Rollback (this addendum):** a new migration with
+`GRANT UPDATE, DELETE ON` the six tables `TO app_runtime`, and the two checks
+removed from `record-seals.test.ts`. The trigger still refuses both.
+
 **Rollback:** remove `auditorRoutes` from `server.ts`, the four public routes
 and two definer functions from their lists, the share panel, the auditor page
 and route, the seal on the cover, and `sealRecords` from `jobs.ts`. The tables
