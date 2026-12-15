@@ -412,6 +412,16 @@ async function appendOnlyTables(): Promise<{ table: TenantTable }[]> {
   return rows;
 }
 
+const INSUFFICIENT_PRIVILEGE = '42501';
+
+/** The app's role and the login the API connects as, which is a member of it. */
+async function runtimeRoles(): Promise<[string, string]> {
+  const { rows } = await sql<{ login: string }>`SELECT current_user AS login`.execute(db);
+  const login = rows[0]?.login;
+  if (!login || login === 'app_runtime') throw new Error('expected the API’s own login');
+  return ['app_runtime', login];
+}
+
 /** The append-only tables the seal covers: the list above, less those reviewed out. */
 const sealedTables = async () =>
   (await appendOnlyTables()).filter(({ table }) => !(table in NOT_SEALED));
@@ -437,6 +447,62 @@ describe('what the seal covers', () => {
         await admin.query('ROLLBACK');
       }
       expect({ table, sealed: changed }).toEqual({ table, sealed: !(table in NOT_SEALED) });
+    }
+    // A sealed table is guarded twice (0082, December 15): its trigger, and
+    // no UPDATE or DELETE privilege for the app's role, nor for its login. A
+    // table sealed later fails here until its migration revokes them too.
+    const roles = await runtimeRoles();
+    const { rows: privileges } = await admin.query<{
+      table: string;
+      role: string;
+      update: boolean;
+      delete: boolean;
+    }>(
+      `SELECT t.name AS table, r.name AS role,
+              has_table_privilege(r.name, t.name, 'UPDATE')
+                OR has_any_column_privilege(r.name, t.name, 'UPDATE') AS update,
+              has_table_privilege(r.name, t.name, 'DELETE') AS delete
+         FROM unnest($1::text[]) AS t(name), unnest($2::text[]) AS r(name)
+        ORDER BY 1, 2`,
+      [(await sealedTables()).map(({ table }) => `public.${table}`), roles],
+    );
+    expect(privileges.length).toBe((await sealedTables()).length * roles.length);
+    for (const row of privileges)
+      expect(row).toEqual({ table: row.table, role: row.role, update: false, delete: false });
+  });
+
+  // The privilege is a guard of its own, not a second name for the trigger:
+  // with the trigger gone, the app is still refused.
+  it('the app’s role cannot update a sealed table even without the trigger', async () => {
+    const tables = await sealedTables();
+    expect(tables.length).toBeGreaterThan(3);
+    const [, login] = await runtimeRoles();
+    for (const { table } of tables) {
+      const orgId = await createOrg(db, `Unguarded ${table}`);
+      await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+      const attempt = async (statement: string) => {
+        await admin.query('SAVEPOINT attempt');
+        const code = await sqlstateOf(() => admin.query(statement, [orgId]));
+        await admin.query('ROLLBACK TO SAVEPOINT attempt');
+        return code;
+      };
+      await admin.query('BEGIN');
+      try {
+        await admin.query(`DROP TRIGGER append_only_rows ON ${table}`);
+        await admin.query(`SET LOCAL ROLE ${login}`);
+        await admin.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+        const update = await attempt(
+          `UPDATE ${table} SET recorded_at = now() - interval '30 days' WHERE org_id = $1`,
+        );
+        const remove = await attempt(`DELETE FROM ${table} WHERE org_id = $1`);
+        expect({ table, update, remove }).toEqual({
+          table,
+          update: INSUFFICIENT_PRIVILEGE,
+          remove: INSUFFICIENT_PRIVILEGE,
+        });
+      } finally {
+        await admin.query('ROLLBACK');
+      }
     }
   });
 
