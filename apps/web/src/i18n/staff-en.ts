@@ -822,7 +822,7 @@ export const staffEn = {
   'paper.covers': '{from} to {to}',
   'paper.by': 'Added {date} by {name}',
   'paper.names': '{n} names typed',
-  'paper.noNames': 'No names typed',
+  'paper.noNames': 'Names not typed',
   'paper.download': 'Download {name}',
   'paper.dates': 'Days this sheet covers',
   'paper.from': 'First day',
