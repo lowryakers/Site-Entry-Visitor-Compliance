@@ -55,7 +55,7 @@ ${pdf('entrisa-quickstart.pdf')}
 <p>Open <strong>QR code</strong> and choose <strong>Print poster</strong>. The poster says “Sign in here” in English and Spanish. Put it up where visitors arrive.</p></li>
 </ol>
 ${figure('quickstart-qr-code.png', 900, 534, 'The QR code screen for Salt Lake Plant, main entrance: the code, its sign-in link, and the buttons Copy link, Print poster and Open sign-in page.', '<strong>QR code</strong>: your sign-in link, <strong>Copy link</strong> and <strong>Print poster</strong>.')}
-<p class="note"><strong>Who can do what.</strong> Staff see who is on site, the visit log and roll call. Admins also edit Setup and download exports. Only an owner manages billing.</p>
+<p class="note"><strong>Who can do what.</strong> Staff see who is on site, the visit log and roll call. Admins also edit Setup and download exports. Billing is managed by an owner; admins and staff cannot change it.</p>
 ${figure('quickstart-poster.png', 840, 935, 'The entrance poster: “Sign in here” and “Regístrese aquí” above a large QR code.', 'The entrance poster, in English and Spanish.')}
 <p class="note"><strong>Records.</strong> In <strong>Setup → Records</strong>, choose how long visit records are kept: 1 to 7 years (2 by default).</p>
 <h2 id="try-it">Try it end to end</h2>
@@ -95,15 +95,15 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="data">What data ${product} keeps and why</h2>
 <ul>
 <li><strong>Visitors:</strong> what your site asks for (name, an email or phone, and optionally company), who they came to see, and arrival and departure times.</li>
-<li><strong>Screening:</strong> kept only as “passed”, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
+<li><strong>Screening:</strong> kept as “passed” and nothing more, with the version of the questions asked, never the answer. A visitor who does not pass is not signed in.</li>
 <li><strong>Agreements:</strong> the exact wording and language signed, the typed name and any drawn signature.</li>
 <li><strong>Documents</strong> visitors upload, such as a certificate of insurance. No ID photos.</li>
 <li><strong>Your account:</strong> your team’s names, work emails and roles; company and site names; billing status.</li>
 </ul>
-<p>Used only to run ${product} for you. Never sold, used for ads or used to train AI models.</p>
+<p>Used to run ${product} for you, and for nothing else. Never sold, used for ads or used to train AI models.</p>
 <h2 id="roles">Who can see it (roles)</h2>
 <ul>
-<li>Each customer’s data is kept apart <strong>in the database itself</strong> (row-level security), not only in the app.</li>
+<li>Each customer’s data is kept apart <strong>in the database itself</strong> (row-level security), as well as in the app.</li>
 <li><strong>Staff:</strong> who is on site, the visit log, signing visitors out, the QR code, roll call.</li>
 <li><strong>Admin:</strong> all of that, plus Setup and exports.</li>
 <li><strong>Owner:</strong> all of that, plus billing and managing owners.</li>
@@ -113,20 +113,22 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="sign-in">Sign-in: emailed links, no passwords</h2>
 <ul>
 <li>Owners, admins and staff sign in with an emailed link that works <strong>once, for 15 minutes</strong>.</li>
-<li>Sessions last up to 30 days. The session token is stored only as a hash, in a secure, HttpOnly cookie.</li>
+<li>Sessions last up to 30 days. The session token is stored as a hash, never as itself, in a secure, HttpOnly cookie.</li>
 <li>Asking for a link gets the same reply whether or not the address has an account.</li>
 <li>Anyone who can open a team member’s email can sign in as them, so protect those mailboxes.</li>
 </ul>
 <h2 id="backups">Backups</h2>
 <ul>
-<li>The database is backed up through Railway, encrypted at rest: daily, kept about a week; weekly, kept about a month. Backups expire on a rolling schedule, so deleted data leaves them as they expire.</li>
+<li>The database is backed up through Railway. Backups of the database are kept for up to 27 days, so deleted data can remain in a backup for up to that long before it expires.</li>
+<li><strong>Uploaded files</strong> (such as certificates of insurance and shipping documents) are kept in a separate private file store at Railway. Database backups do not include those files, and the file store keeps no backup copies of its own, so a file deleted from it is gone.</li>
 </ul>
 <h2 id="hosting">Hosting and encryption</h2>
 <ul>
-<li>${product} runs on <strong>Railway</strong>: one application and one managed Postgres database, which also holds logos and uploaded documents.</li>
+<li>${product} runs on <strong>Railway</strong>: one application, one managed Postgres database (which also holds logos), and a private file store for uploaded files.</li>
 <li><strong>Location:</strong> customer data is hosted in the United States, on Railway’s US West region.</li>
 <li><strong>In transit:</strong> served over HTTPS. The app reaches its database over Railway’s private network.</li>
-<li><strong>At rest:</strong> Railway encrypts stored data, including database volumes and backups (AES-256, keys managed by Railway), as Railway documents.</li>
+<li><strong>At rest:</strong> uploaded files in the private file store are encrypted at rest by Railway by default.</li>
+<li><strong>Uploaded files are private:</strong> a file opens through a short-lived link made after ${product} has checked that the person asking may see it, and no other way.</li>
 <li><strong>Signed records can’t be edited:</strong> the database refuses changes to agreement revisions, signatures and the activity log, except the scheduled retention deletion.</li>
 </ul>
 <h2 id="retention">Retention and deletion</h2>
@@ -145,13 +147,13 @@ ${pdf('entrisa-security.pdf')}
 <h2 id="payments">Payments (Stripe)</h2>
 <ul>
 <li>Subscriptions are paid through <strong>Stripe</strong>’s own checkout page and customer portal. Card numbers never reach ${product}’s servers.</li>
-<li>Only an owner can change billing.</li>
+<li>Owners can change billing; no one else can.</li>
 </ul>
 <h2 id="subprocessors">Sub-processors</h2>
 <table>
 <thead><tr><th scope="col">Sub-processor</th><th scope="col">What it does</th><th scope="col">What it handles</th></tr></thead>
 <tbody>
-<tr><th scope="row">Railway</th><td>Runs the application and its database</td><td>All information ${product} holds</td></tr>
+<tr><th scope="row">Railway</th><td>Runs the application, its database and its file storage</td><td>All information ${product} holds</td></tr>
 <tr><th scope="row">Resend</th><td>Sends email: sign-in links, arrival alerts, reminders</td><td>Email addresses, names, message contents</td></tr>
 <tr><th scope="row">Stripe</th><td>Takes subscription payments</td><td>Billing details (Stripe holds card numbers)</td></tr>
 <tr><th scope="row">Cloudflare</th><td>Domain name service and network protection for entrisa.com</td><td>Network traffic, IP addresses</td></tr>

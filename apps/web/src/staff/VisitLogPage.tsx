@@ -252,7 +252,7 @@ const DOWNLOAD =
 /**
  * The records an auditor asks for, as three plain downloads: no page to wait on,
  * nothing to configure. The last twelve months are chosen already. Below them,
- * the same dates as a link the auditor opens themselves (decision 0078).
+ * the same dates as a link the auditor opens themselves (decision 0082).
  */
 function ExportPanel() {
   const { t, language } = useStaffI18n();

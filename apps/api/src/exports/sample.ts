@@ -32,7 +32,7 @@ export const SAMPLE_STAFF = { manager: 'Sample manager', supervisor: 'Sample sup
 /** Check-ins refused at the door that week: a count, as in every packet. */
 const SAMPLE_REFUSALS = 2;
 /**
- * The seal printed on the sample's cover (decision 0078): the night of the
+ * The seal printed on the sample's cover (decision 0082): the night of the
  * Friday the sample ends. A made-up value, worked out the same way every time
  * so it looks like a real one; the cover already says the packet is a sample.
  */

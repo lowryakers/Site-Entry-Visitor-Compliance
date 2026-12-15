@@ -27,6 +27,13 @@ export const PRICE_LOOKUP_KEYS: Record<PlanName, string> = {
 export const TRIAL_DAYS = 14;
 
 /**
+ * Days after the first paid charge in which a full refund can be asked for
+ * (decision 0080, Terms section 4). The server's window and the pricing clock
+ * both read this.
+ */
+export const REFUND_DAYS = 60;
+
+/**
  * The price a site's Billing page shows for a plan, in dollars: the amount its
  * own subscription is charged when known (an earlier price stays, decision
  * 0067), otherwise the published price of the plan being chosen.

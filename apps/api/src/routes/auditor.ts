@@ -1,4 +1,4 @@
-// Auditor links (decision 0078). Owners and admins make and revoke them; the
+// Auditor links (decision 0082). Owners and admins make and revoke them; the
 // auditor opens one without an account. The auditor's routes are public: the
 // token in the path is the only credential, resolved through one reviewed
 // definer function (decision 0005), each rate-limited and on the reviewed

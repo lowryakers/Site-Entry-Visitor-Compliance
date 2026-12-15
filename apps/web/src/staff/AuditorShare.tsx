@@ -1,4 +1,4 @@
-// "Share with an auditor" (decision 0078): a link to the dates already chosen
+// "Share with an auditor" (decision 0082): a link to the dates already chosen
 // above, working 7 days unless changed (30 at most). One tap makes it; it is
 // shown once. The links still working are listed, each with a way to stop it.
 import type { AuditorLink } from '@app/shared';

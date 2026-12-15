@@ -44,6 +44,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
+  guarantee_refund_events: 'org_id',
   documents: 'org_id',
   pending_uploads: 'org_id',
   visit_documents: 'org_id',
@@ -63,6 +64,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   review_asks: 'org_id',
   auditor_links: 'org_id',
   record_seals: 'org_id',
+  pack_baselines: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
@@ -544,6 +546,12 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         type: 'customer.subscription.created',
       })
       .execute(),
+  guarantee_refund_events: (tx, orgId) =>
+    tx
+      .insertInto('guarantee_refund_events')
+      // 'failed' may repeat; 'requested' and 'completed' are once per organization.
+      .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
+      .execute(),
   check_in_counts: async (tx, orgId) =>
     tx
       .insertInto('check_in_counts')
@@ -559,5 +567,10 @@ export const FACTORIES: Record<TenantTable, Factory> = {
     tx
       .insertInto('review_asks')
       .values({ org_id: orgId, dismissals: 1, hidden_until: new Date(Date.now() + 86_400_000) })
+      .execute(),
+  pack_baselines: (tx, orgId) =>
+    tx
+      .insertInto('pack_baselines')
+      .values({ org_id: orgId, pack_id: 'starter', pack_version: 1, reason: 'backfill' })
       .execute(),
 };

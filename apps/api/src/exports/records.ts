@@ -118,7 +118,7 @@ export interface ExportRecords {
    */
   refusals: number;
   /**
-   * The site's newest records seal (decision 0078), or null before its first
+   * The site's newest records seal (decision 0082), or null before its first
    * night. Printed on the cover: it covers every day up to its own.
    */
   seal: { day: string; hash: string } | null;
@@ -138,7 +138,7 @@ export function wordingHash(title: string, body: string): string {
 export async function loadExport(
   tx: TenantTx,
   range: { from: string; to: string },
-  /** Who the packet is made by: a signed-in user, or a name (an auditor's link, decision 0078). */
+  /** Who the packet is made by: a signed-in user, or a name (an auditor's link, decision 0082). */
   by: { userId: string } | { name: string },
 ): Promise<ExportRecords> {
   const org = await tx.selectFrom('organizations').select('name').executeTakeFirstOrThrow();
@@ -350,7 +350,7 @@ export async function loadExport(
   };
 }
 
-/** The site's newest records seal (decision 0078), or null before its first night. */
+/** The site's newest records seal (decision 0082), or null before its first night. */
 export async function newestSeal(tx: TenantTx): Promise<{ day: string; hash: string } | null> {
   const s = await tx
     .selectFrom('record_seals')

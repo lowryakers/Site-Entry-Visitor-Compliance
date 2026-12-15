@@ -44,7 +44,7 @@ const samples = (['en', 'es'] as const).flatMap((language) =>
 );
 
 const LABELS = {
-  login_link: { en: 'Sign in to Entrisa', es: 'Entrar en Entrisa' },
+  login_link: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   welcome_link: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite_link: { en: 'Accept invite', es: 'Aceptar invitación' },
 } as const;

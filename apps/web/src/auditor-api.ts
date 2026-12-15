@@ -1,4 +1,4 @@
-// Auditor links (decision 0078): the staff's share panel and the auditor's own
+// Auditor links (decision 0082): the staff's share panel and the auditor's own
 // page. Their own module, so the visitor check-in's first download does not
 // carry them.
 import type {

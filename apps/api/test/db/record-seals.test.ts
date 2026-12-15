@@ -1,4 +1,4 @@
-// The nightly records seal (decision 0078): one seal a whole day per site,
+// The nightly records seal (decision 0082): one seal a whole day per site,
 // chained, emailed to the owners; a changed past row breaks the chain from its
 // day on; and every evidence table is in the seal unless reviewed out.
 import { sql } from 'kysely';
@@ -286,6 +286,11 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   document_notices: 'reminder bookkeeping',
   // The account owner's acceptance of Entrisa's terms, not a site record.
   legal_acceptances: 'account terms, not site records',
+  // The 60-day refund's steps (decision 0080): billing, like billing_events.
+  guarantee_refund_events: 'billing, not site records',
+  // Which pack content a site started from (decision 0078): setup history.
+  // The wording visitors sign is sealed as agreement_revisions.
+  pack_baselines: 'setup history; signed wording is sealed as revisions',
   // The seals themselves.
   record_seals: 'the seal itself',
 };

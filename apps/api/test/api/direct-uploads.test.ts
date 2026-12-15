@@ -12,12 +12,13 @@ import {
   type ScheduleSettingsUpdate,
   type SignInRequest,
 } from '@app/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { DEMO_ENTRY_TOKEN } from '../../src/domain/demo.ts';
 import { buildServer } from '../../src/server.ts';
+import { verifyPendingUploads } from '../../src/storage/jobs.ts';
 import { s3Storage } from '../../src/storage/s3.ts';
 import type { Storage } from '../../src/storage/types.ts';
 import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
@@ -34,6 +35,7 @@ let mock: S3Mock;
 let storage: Storage;
 let app: FastifyInstance;
 const quiet = { info: () => undefined, warn: () => undefined };
+const jobLog = { ...quiet, error: () => undefined };
 
 beforeAll(async () => {
   db = runtimeDatabase();
@@ -550,6 +552,137 @@ describe('a bill of lading', () => {
       payload: { uploadId: tickets[0]?.uploadId },
     });
     expect(DetailsView.parse(attached.json()).pendingFiles[0]).toMatchObject({ status: 'waiting' });
+  });
+});
+
+// The background verifier (every minute, decision 0058) may take a booking's or
+// a late document's upload from the moment it is issued: those slots already
+// name their booking or visit. When it records a sent file before the page's
+// own attach, or while the page is checking it, the page's attach must still
+// answer with the file on record, once, not "already used" (an iPhone carrier
+// was told their bill of lading failed; CI run 49400001457).
+interface Slot {
+  name: string;
+  /** Issues a ticket for a new slot; `attach` names the upload as the page does. */
+  open: () => Promise<{
+    ticket: NonNullable<Awaited<ReturnType<typeof ticketFrom>>['ticket']>;
+    attach: (server: FastifyInstance, uploadId: string) => Promise<LightMyRequestResponse>;
+    /** The files on record, as the attach's answer lists them. */
+    recorded: (body: unknown) => number;
+    file: Buffer;
+  }>;
+}
+const SLOTS: Slot[] = [
+  {
+    name: 'a bill of lading',
+    open: async () => {
+      const { details } = await aBooking();
+      const file = pdfOf(30_000);
+      const { ticket, res } = await ticketFrom(
+        app,
+        `/api/bookings/details/${details}/bol/uploads`,
+        fileRequest(file),
+      );
+      if (!ticket) throw new Error(`no ticket ${res.body}`);
+      return {
+        ticket,
+        file,
+        attach: (server, uploadId) =>
+          server.inject({
+            method: 'POST',
+            url: `/api/bookings/details/${details}/bol`,
+            headers: fromOurSite,
+            remoteAddress: nextIp(),
+            payload: { uploadId },
+          }),
+        recorded: (body) => {
+          const view = DetailsView.parse(body);
+          expect(view.pendingFiles).toEqual([]);
+          return view.files.length;
+        },
+      };
+    },
+  },
+  {
+    name: 'a late document',
+    open: async () => {
+      const site = await signUpAndSignIn(app);
+      signedIn(await contractorSignsIn(site, []));
+      const [visit] = await onSite(site);
+      const file = pdfOf(20_000);
+      const base = `/api/staff/visits/${visit?.id ?? ''}/documents/insurance`;
+      const { ticket, res } = await ticketFrom(
+        app,
+        `${base}/uploads`,
+        { expiresOn: day(100), ...fileRequest(file) },
+        { cookie: site.cookie },
+      );
+      if (!ticket) throw new Error(`no ticket ${res.body}`);
+      return {
+        ticket,
+        file,
+        attach: (server, uploadId) =>
+          server.inject({
+            method: 'POST',
+            url: `${base}?expiresOn=${day(100)}`,
+            headers: { ...fromOurSite, cookie: site.cookie },
+            payload: { uploadId },
+          }),
+        recorded: (body) => {
+          const detail = VisitDetail.parse(body);
+          expect(detail.documents.map((d) => d.upload)).toEqual(['received']);
+          return detail.documents.length;
+        },
+      };
+    },
+  },
+];
+
+/** One verifier run that reaches every due upload, however many other tests left. */
+const verifierRuns = (using: Storage) => verifyPendingUploads(db, using, jobLog, 100);
+
+describe.each(SLOTS)('$name the verifier records before the page attaches', ({ open }) => {
+  it('the page attaches after the verifier recorded it: the file, once', async () => {
+    const slot = await open();
+    expect((await putTo(slot.ticket, slot.file)).status).toBe(200);
+    await verifierRuns(storage);
+    expect((await pendingRow(slot.ticket.uploadId))?.state).toBe('attached');
+    const res = await slot.attach(app, slot.ticket.uploadId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(slot.recorded(res.json())).toBe(1);
+  });
+
+  it('the verifier records it while the page is checking it: the file, once', async () => {
+    const slot = await open();
+    expect((await putTo(slot.ticket, slot.file)).status).toBe(200);
+    // The page's check copies the object; just then, the verifier runs and records it.
+    let raced = false;
+    const racing: Storage = {
+      ...storage,
+      copy: async (from, to) => {
+        if (!raced) {
+          raced = true;
+          await verifierRuns(storage);
+        }
+        return storage.copy(from, to);
+      },
+    };
+    const server = await buildServer({
+      db,
+      logLevel: 'silent',
+      allowDraftPacks: true,
+      storage: racing,
+      schedulingEnabled: true,
+      documentsMaxPerDay: 300,
+    });
+    try {
+      const res = await slot.attach(server, slot.ticket.uploadId);
+      expect(raced).toBe(true);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(slot.recorded(res.json())).toBe(1);
+    } finally {
+      await server.close();
+    }
   });
 });
 

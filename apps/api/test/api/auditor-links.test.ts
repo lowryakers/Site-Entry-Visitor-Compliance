@@ -1,4 +1,4 @@
-// Auditor links (decision 0078): owners and admins share a range for at most
+// Auditor links (decision 0082): owners and admins share a range for at most
 // 30 days; the auditor reads, searches, checks and downloads, each opening is
 // an audit entry, and an ended link refuses like an address that never was.
 import {

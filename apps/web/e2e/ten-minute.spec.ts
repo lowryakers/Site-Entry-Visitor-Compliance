@@ -292,10 +292,17 @@ test('a food plant sets up and signs in its first visitor within the budget', as
   await stopwatchHolds(watch, info, 'stopwatch-billing-off');
 });
 
-// A returning visitor on their own phone (decision 0035): their details are
-// remembered and, at a site that allows it, agreements they already signed are
-// not asked again. Measured against their own first visit; it must be less.
-const RETURNING_BUDGET = { actions: 5, screens: 3 };
+// A returning visitor on their own phone (decisions 0035 and 0081): "Welcome
+// back", their details, company and host from last time, and one Sign in. At
+// a site that lets a signature cover a year, nothing is left to sign. The
+// site's questions are asked fresh every visit (decision 0021), so they are
+// the only other actions: with nothing new, a return is the questions and
+// Sign in, on 2 screens. The food plant's visitor has 3 questions, so 4
+// actions; a type with one question takes 2. Measured against their own first
+// visit too; it must be less. It was 5 actions and 3 screens before "Welcome
+// back" (the type, the questions, Continue), with a tap past "You're signed
+// in here" not counted.
+const RETURNING_BUDGET = { actions: 4, screens: 2, beyondQuestions: 1 };
 
 test('a returning visitor on their own phone does less than on the first visit', async ({
   page,
@@ -320,54 +327,104 @@ test('a returning visitor on their own phone does less than on the first visit',
     });
     expect(res.status()).toBe(200);
   }
+  const hostLabel = page.getByLabel(m['details.host']);
 
-  async function visit(first: boolean) {
-    if (!visitorType) throw new Error('no visitor type');
-    const visitor = new Person(page);
-    await page.goto(site.qrPath);
-    const again = page.getByRole('button', { name: m['entry.someoneElse'] });
-    const chooseType = page.getByRole('button', { name: visitorType.name.en });
-    await expect(again.or(chooseType).first()).toBeVisible();
-    if (await again.isVisible()) await again.click();
-    await visitor.look();
-    await visitor.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
-    if (first) {
-      await visitor.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
-      await visitor.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
-      await visitor.act(() =>
-        fillContact(page, 'en', { email: `ana-${info.project.name}-${Date.now()}@example.com` }),
-      );
-    }
-    const given: Record<string, string> = {};
-    for (const q of visitorType.questions) {
-      if (shownQuestions(visitorType.questions, given).includes(q))
-        await visitor.act(async () => {
-          given[q.key] = await answer(page, q, 'en');
-        });
-    }
-    await visitor.act(() => page.getByRole('button', { name: m['common.continue'] }).click());
-    // The first time, each agreement of the full setup; the next time, none.
-    for (const key of first ? visitorType.agreements : []) {
-      const title = food?.agreements.find((a) => a.key === key)?.title.en ?? key;
-      await expect(page.getByRole('heading', { name: title })).toBeVisible();
-      await visitor.act(() => page.getByLabel(m['agreement.typedOnly']).check());
-      await visitor.act(() => page.getByRole('button', { name: m['agreement.sign'] }).click());
-    }
-    await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
-    await visitor.look();
-    return { actions: visitor.actions, screens: visitor.screens.length, seen: visitor.screens };
+  // The first visit: everything, with a company and a host.
+  const first = new Person(page);
+  await page.goto(site.qrPath);
+  await first.look();
+  await first.act(() => page.getByRole('button', { name: visitorType.name.en }).click());
+  await first.act(() => page.getByLabel(m['details.firstName']).fill('Ana'));
+  await first.act(() => page.getByLabel(m['details.lastName']).fill('Ruiz'));
+  await first.act(() =>
+    fillContact(page, 'en', { email: `ana-${info.project.name}-${Date.now()}@example.com` }),
+  );
+  const given: Record<string, string> = {};
+  for (const q of visitorType.questions) {
+    if (shownQuestions(visitorType.questions, given).includes(q))
+      await first.act(async () => {
+        given[q.key] = await answer(page, q, 'en');
+      });
   }
+  // The site's first host, from its list.
+  const host = (await hostLabel.locator('option').nth(1).textContent())?.trim() ?? '';
+  expect(host).not.toBe('');
+  await first.act(() => hostLabel.selectOption({ label: host }));
+  await first.act(() => page.getByLabel(m['details.company']).fill('Ruiz Haulage'));
+  await first.act(() => page.getByRole('button', { name: m['common.continue'] }).click());
+  for (const key of visitorType.agreements) {
+    const title = food.agreements.find((a) => a.key === key)?.title.en ?? key;
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await first.act(() => page.getByLabel(m['agreement.typedOnly']).check());
+    await first.act(() => page.getByRole('button', { name: m['agreement.sign'] }).click());
+  }
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await first.look();
 
-  const firstVisit = await visit(true);
-  const returning = await visit(false);
+  // They leave without signing out; the visit is closed for them (by staff,
+  // or at the end of the day). Their phone still holds the pass.
+  const passToken = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  const entryToken = site.qrPath.split('/').at(-1) ?? '';
+  const closed = await page.request.post(`/api/entry/${entryToken}/passes/${passToken}/sign-out`, {
+    headers: { origin },
+  });
+  expect(closed.status()).toBe(200);
+
+  // Nothing of the answers stays on the phone (decision 0021).
+  const kept = await page.evaluate(() =>
+    [localStorage, sessionStorage]
+      .flatMap((store) => Object.keys(store).map((k) => `${k}=${store.getItem(k) ?? ''}`))
+      .join('\n')
+      .toLowerCase(),
+  );
+  for (const q of visitorType.questions) expect(kept).not.toContain(q.key.toLowerCase());
+
+  // The return: "Welcome back", the questions asked fresh, Sign in.
+  const back = new Person(page);
+  await page.goto(site.qrPath);
+  await expect(
+    page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
+  ).toBeVisible();
+  await back.look();
+  await expect(page.getByText(m['welcome.same'])).toBeVisible();
+  await expect(page.getByText('Ruiz Haulage')).toBeVisible();
+  await expect(page.getByText(host)).toBeVisible();
+  // Nothing new: both agreements are covered for a year.
+  await expect(page.getByRole('heading', { name: m['welcome.newTitle'] })).toHaveCount(0);
+  const again: Record<string, string> = {};
+  let questions = 0;
+  for (const q of visitorType.questions) {
+    if (!shownQuestions(visitorType.questions, again).includes(q)) continue;
+    // Asked fresh: no answer chosen for them.
+    await expect(
+      page.getByRole('group', { name: q.label.en }).getByRole('radio', { checked: true }),
+    ).toHaveCount(0);
+    questions += 1;
+    await back.act(async () => {
+      again[q.key] = await answer(page, q, 'en');
+    });
+  }
+  await back.act(() => page.getByRole('button', { name: m['welcome.signIn'] }).click());
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await back.look();
+  const card = page.getByTestId('pass-card');
+  await expect(card.getByText('Ana Ruiz')).toBeVisible();
+  await expect(card.getByText('Ruiz Haulage')).toBeVisible();
+  await expect(card.getByText(host)).toBeVisible();
+
+  const firstVisit = { actions: first.actions, screens: first.screens.length, seen: first.screens };
+  const returning = { actions: back.actions, screens: back.screens.length, seen: back.screens };
   await info.attach('returning-visitor', {
-    body: JSON.stringify({ firstVisit, returning }, null, 2),
+    body: JSON.stringify({ firstVisit, returning, questions }, null, 2),
     contentType: 'application/json',
   });
   expect(returning.actions, JSON.stringify(returning.seen)).toBeLessThan(firstVisit.actions);
   expect(returning.screens, JSON.stringify(returning.seen)).toBeLessThan(firstVisit.screens);
+  expect(returning.actions - questions).toBeLessThanOrEqual(RETURNING_BUDGET.beyondQuestions);
   expect(returning.actions).toBeLessThanOrEqual(RETURNING_BUDGET.actions);
-  expect(returning.screens).toBeLessThanOrEqual(RETURNING_BUDGET.screens);
+  expect(returning.screens, JSON.stringify(returning.seen)).toBeLessThanOrEqual(
+    RETURNING_BUDGET.screens,
+  );
 });
 
 // The same owner as every real customer meets it: billing on (decision 0011:

@@ -91,7 +91,7 @@ const en = {
   'cover.refusedNote':
     'A count of check-ins stopped at the door. The answers given are never kept.',
   'cover.rollCalls': 'Roll calls held: {n}',
-  // The records seal (decision 0078) and the auditor's link.
+  // The records seal (decision 0082) and the auditor's link.
   'seal.title': 'Records seal',
   'seal.newest': 'Newest seal, for {day}:',
   'seal.note':
@@ -151,7 +151,7 @@ const es: Record<ExportLabel, string> = {
   language: 'Idioma',
   answers: 'Respuestas',
   noAnswer: '(sin respuesta)',
-  screeningPassed: 'Pasó la revisión',
+  screeningPassed: 'Pasó las preguntas de salud',
   yes: 'Sí',
   no: 'No',
   signatures: 'Firmas',
@@ -195,10 +195,10 @@ const es: Record<ExportLabel, string> = {
   'document.insurance': 'Certificado de seguro',
   'document.current': 'vigente, vence el {date}',
   'document.expired': 'vencido el {date}',
-  'document.missing': 'no se entregó',
+  'document.missing': 'no se indicó',
   'document.addedLater': 'agregado después por {name} el {date}, {state}',
   'document.goodUntil': 'vigente hasta el {date}',
-  'document.notGivenAtSignIn': '(no se entregó al registrarse)',
+  'document.notGivenAtSignIn': '(no se indicó al registrarse)',
   'document.expiredAtSignIn': '(vencido al registrarse, {date})',
   'previous.title': 'Registros de su sistema anterior',
   'previous.note':
@@ -251,6 +251,9 @@ const es: Record<ExportLabel, string> = {
 };
 
 const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };
+
+/** Both catalogs, for the placeholder check (test/invariants/placeholders.test.ts). */
+export const EXPORT_LABELS = { en, es } as const;
 
 export type Translate = (key: ExportLabel, values?: Record<string, string | number>) => string;
 

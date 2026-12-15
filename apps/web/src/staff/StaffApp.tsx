@@ -8,6 +8,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
+import { RefundPage } from './RefundPage.tsx';
 import {
   BACK_FROM_CHECKOUT,
   returnFromCheckoutStartedOnStart,
@@ -21,6 +22,7 @@ import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
+import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
 import { TypeEditor } from './setup/TypeEditor.tsx';
 import { QrPage } from './QrPage.tsx';
@@ -294,6 +296,17 @@ export default function StaffApp() {
               <Redirect to="/billing" replace />
             )}
           </Route>
+          <Route path="/billing/refund">
+            {/* The 60-day full refund (decision 0080): the owner's alone. The
+                page asks the server whether it can be had, and for how much. */}
+            {billing === null && !billingFailed ? (
+              <p>{t('common.loading')}</p>
+            ) : isOwner && billing?.enabled ? (
+              <RefundPage onRefresh={refreshBilling} />
+            ) : (
+              <Redirect to="/billing" replace />
+            )}
+          </Route>
           <Route path="/qr/:entryPointId/poster">
             {(p) => (
               <PosterPage
@@ -316,6 +329,9 @@ export default function StaffApp() {
               </Route>
               <Route path="/setup/procedure">
                 <ProcedurePage />
+              </Route>
+              <Route path="/setup/pack-update">
+                <PackUpdatePage />
               </Route>
               <Route path="/setup/types/:typeId">
                 {(p) => <TypeEditor key={p.typeId} typeId={p.typeId} />}

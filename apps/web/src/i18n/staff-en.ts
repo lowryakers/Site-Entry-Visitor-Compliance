@@ -89,7 +89,7 @@ export const staffEn = {
   'export.csv': 'Download spreadsheet (CSV)',
   'export.rollCalls': 'Download roll calls (CSV)',
   'export.invalid': 'Choose a start date before the end date, at most a year apart.',
-  // Auditor links (decision 0078).
+  // Auditor links (decision 0082).
   'share.title': 'Share with an auditor',
   'share.intro':
     'A link to these dates’ records that the auditor can read, search and check, and cannot change. Each opening is recorded.',
@@ -489,6 +489,20 @@ export const staffEn = {
     'We couldn’t list your records. Reload the page, or download them from the visit log.',
   'cancel.keep': 'Keep my plan',
   'cancel.next': 'Next you’ll confirm in Stripe.',
+  // The 60-day full refund (decision 0080).
+  'billing.refundLine': 'Full refund if you ask by {date} (60 days after your first charge)',
+  'billing.refundButton': 'Get a full refund',
+  'refund.question': 'Refund {amount} and end your plan now?',
+  'refund.records': 'Your records stay downloadable until {date}.',
+  'refund.confirm': 'Refund and end my plan',
+  'refund.done': 'Refunded {amount}.',
+  'refund.doneCard': 'It usually shows on your card in 5 to 10 business days.',
+  'refund.doneRecords': 'Your plan has ended. You can download your records until {date}.',
+  'refund.back': 'Back to Billing',
+  'refund.failed':
+    'The refund didn’t finish. Nothing is charged twice: try again in a moment, or write to {email}.',
+  'refund.closed':
+    'The 60 days for a full refund have passed. Write to {email} with any questions.',
   'billing.started': 'Thanks: your trial is starting. It can take a few seconds to show here.',
   'start.title': 'Your site is ready',
   'start.intro': 'A few steps and visitors can sign in.',
@@ -650,6 +664,55 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
+  // Packs after sign-up's choice (decision 0078).
+  'signup.packPreview': 'See what visitors will see',
+  'signup.packPreviewNewTab': '(opens in a new tab)',
+  'packPreview.banner': 'Preview: {pack}. Nothing is saved.',
+  'packPreview.exit': 'Back to sign-up',
+  'packPreview.passEnd':
+    'This is the pass your visitors get. Nothing was saved. After sign-up you can change any question or agreement.',
+  'packUpdate.title': 'Pack update available',
+  'packUpdate.summary':
+    'The {pack} pack has changed since your site started from it (version {from}, now {to}). Nothing on your site changes until you apply it.',
+  'packUpdate.see': 'See what changed',
+  'packUpdate.pageTitle': 'Pack update',
+  'packUpdate.intro':
+    'Applying makes the changes listed under "Will change". New wording is published as a new version of the agreement, so past signatures keep the words that were signed.',
+  'packUpdate.willChange': 'Will change',
+  'packUpdate.staysYours': 'Stays as it is on your site',
+  'packUpdate.apply': 'Apply update',
+  'packUpdate.applied': 'Update applied: {applied} made, {kept} left as they were.',
+  'packUpdate.current': 'Your site is up to date with the {pack} pack (version {version}).',
+  'packUpdate.unknown':
+    'Your site was set up before Entrisa recorded which pack version it started from, so pack updates cannot be compared for it. You can still change anything in Setup.',
+  'packUpdate.changed': 'The update changed while this page was open. Here is the current one.',
+  'packUpdate.kind.type_added': 'New visitor type: {subject}',
+  'packUpdate.kind.type_renamed': 'Visitor type renamed: {subject}',
+  'packUpdate.kind.type_documents': '{subject}: documents asked for',
+  'packUpdate.kind.type_agreement_added': '{type}: also signs {subject}',
+  'packUpdate.kind.question_added': '{type}: new question "{subject}"',
+  'packUpdate.kind.question_changed': '{type}: changed question "{subject}"',
+  'packUpdate.kind.agreement_added': 'New agreement: {subject}',
+  'packUpdate.kind.agreement_reworded': 'New wording: {subject}',
+  'packUpdate.kind.agreement_settings': '{subject}: when visitors sign it again',
+  'packUpdate.kind.type_removed': 'No longer in the pack: visitor type {subject}',
+  'packUpdate.kind.question_removed': '{type}: no longer in the pack: "{subject}"',
+  'packUpdate.kind.agreement_removed': 'No longer in the pack: {subject}',
+  'packUpdate.outcome.yours': 'You changed this, so yours is kept.',
+  'packUpdate.outcome.exists': 'Your site already has one by this name.',
+  'packUpdate.outcome.retired': 'You retired this agreement.',
+  'packUpdate.outcome.kept': 'Kept on your site: an update never removes anything.',
+  'packUpdate.outcome.cannot': 'It depends on something your site no longer has.',
+  'type.duplicate': 'Make a copy',
+  'type.duplicateUnsaved': 'Save your changes first, then make a copy.',
+  'type.copyNotice':
+    'This is a copy. Visitors do not see it until you tick "Show this visitor type on the sign-in screen" and save.',
+  'fieldLabels.title': 'Field names on the visitor details screen',
+  'fieldLabels.hint':
+    'Rename a field to fit your site, such as "Carrier" for drivers. Leave a field empty to keep its usual name.',
+  'fieldLabels.company': 'Instead of "{default}"',
+  'fieldLabels.host': 'Instead of "{default}"',
+  'fieldLabels.saved': 'Saved. Visitors see the new names from their next sign-in.',
   // Setup, Integrations: the signed webhook for sign-ins (decision 0077).
   'setup.nav.integrations': 'Integrations',
   'integrations.title': 'Integrations',

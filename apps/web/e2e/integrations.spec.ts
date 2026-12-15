@@ -9,7 +9,7 @@
 import { mkdirSync } from 'node:fs';
 import type { Language } from '@app/shared/locale';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { expectNoHorizontalScroll } from './support.ts';
 import { CATALOG } from './packs.ts';
@@ -22,7 +22,8 @@ for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
   test(`an owner sets up the sign-in webhook (${language})`, async ({ page }, info) => {
     const m = CATALOG[language];
     await useLanguage(page, 'en');
-    await signUpSite(page, `hook-${language}-${info.project.name}`);
+    // Sign-up is not this test's subject: the same request the form sends.
+    await signUpSiteByRequest(page, `hook-${language}-${info.project.name}`);
     await useLanguage(page, language); // registered last, so it wins on the next page load
     // Setup as a whole first, then opened straight at the section.
     await page.goto('/app/setup');

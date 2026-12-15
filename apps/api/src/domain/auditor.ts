@@ -1,4 +1,4 @@
-// Auditor links and the records seal (decision 0078).
+// Auditor links and the records seal (decision 0082).
 //
 // An owner or admin shares one date range of the site's records with an
 // auditor for at most 30 days. The link's token resolves to its site through
@@ -455,7 +455,7 @@ export async function auditorCheck(tx: TenantTx, link: OpenLink): Promise<Audito
 
 /**
  * One site's seals for the seven days from `weekStart` (YYYY-MM-DD), oldest
- * first: what the owners' weekly email lists (decision 0078, PR-P). A day not
+ * first: what the owners' weekly email lists (decision 0082, PR-P). A day not
  * sealed yet is simply absent. Reads through app.seals_for_week, which a
  * definer function building the email can call with the site's id instead.
  */

@@ -1,6 +1,6 @@
 import type { AuditorMessageKey } from './auditor-en.ts';
 
-// es: needs a native read (the auditor's page, decision 0078)
+// es: needs a native read (the auditor's page, decision 0082)
 export const auditorEs: Record<AuditorMessageKey, string> = {
   'auditor.title': 'Registros compartidos con usted',
   'auditor.intro':

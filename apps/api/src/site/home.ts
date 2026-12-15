@@ -21,14 +21,10 @@ import {
   deliverySection,
 } from './delivery.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
+import { PRICING_TEXT as P, SAMPLE_PACKET_PATH } from './pricing.ts';
 import { publicPagesFor } from './registry.ts';
 import { CSS_TRY, tryBand, tryEn } from './try.ts';
 import { CSS_VIDEO, videoSection } from './video.ts';
-
-// The yearly plan against twelve monthly payments: what it saves, and what it
-// comes to a month. Worked out from the prices, never typed in.
-const YEARLY_SAVING = PRICES.monthly * 12 - PRICES.yearly;
-const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
 
 /* ---------------------------------------------------------------- styles */
 
@@ -301,7 +297,17 @@ const CSS_PRICING = `
 .price-note strong{color:var(--ink)}
 .price-note .cmp-link{margin:12px 0 0}
 .price-note .cmp-link a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
-@media (max-width:1100px){.price-grid{grid-template-columns:1fr}}
+.price-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:32px 0 0}
+.price-facts h3{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.price-facts p,.price-facts ul{margin:0}
+.price-facts .clock{font-weight:700;font-size:18px}
+.price-facts ul{list-style:none;padding:0}
+.price-facts li{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
+.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#1BB37B;border-radius:50%;padding:3px}
+.price-facts .sample-packet{margin:4px 0 0}
+.price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
+@media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 `;
 
@@ -540,14 +546,14 @@ const success = `<section class="sec counts" aria-labelledby="counts-h">
           ${roll('Luis Ortega', 'Contractor', false)}
         </ul>
       </div>
-      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening answers, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
+      <div class="panel" id="audit" role="img" aria-label="Illustration, with sample data: an audit packet listing the visit log, screening results, signed site rules and certificates of insurance, with PDF and spreadsheet downloads.">
         <div class="head"><p class="title">Audit packet</p><span class="badge-offline plain">One tap</span></div>
         <div class="doc-card">
           <p class="name">Visit records</p>
           <small>Riverside Plant · sample data</small>
           <ul>
             ${packetLine('Every visit, in order', 'who and when')}
-            ${packetLine('Screening answers', 'per visit')}
+            ${packetLine('Screening results', 'per visit')}
             ${packetLine('Signed site rules', 'exact wording kept')}
             ${packetLine('Certificates of insurance', 'current and expired')}
           </ul>
@@ -570,20 +576,35 @@ const pricing = (
       <h2 id="pricing" class="display">One price per location. <em>Everything included.</em></h2>
     </div>
     <div class="price-grid">
-      <div class="plan">
-        <p class="tier">Monthly</p>
-        <p class="price">$${String(PRICES.monthly)}<small>per location per month</small></p>
-      </div>
       <div class="plan rec">
-        <p class="badge">Save $${String(YEARLY_SAVING)} a year (two months free)</p>
-        <p class="tier">Yearly</p>
-        <p class="price">$${String(PRICES.yearly)}<small>per location per year</small></p>
-        <p class="sub">That's $${YEARLY_PER_MONTH} a month, billed yearly</p>
+        <p class="badge">${P.yearlyBadge.en}</p>
+        <p class="tier">${P.yearlyTier.en}</p>
+        <p class="price">$${String(PRICES.yearly)}<small>${P.yearlyUnit.en}</small></p>
+        <p class="sub">${P.yearlySub.en}</p>
+      </div>
+      <div class="plan">
+        <p class="tier">${P.monthlyTier.en}</p>
+        <p class="price">$${String(PRICES.monthly)}<small>${P.monthlyUnit.en}</small></p>
+      </div>
+    </div>
+    <div class="price-facts">
+      <div>
+        <h3>${P.clockHeading.en}</h3>
+        <p class="clock">${P.clockTrial.en}, ${P.clockRefund.en}.</p>
+      </div>
+      <div>
+        <h3>${P.includedHeading.en}</h3>
+        <ul class="incl">${P.included.en.map((item) => `<li>${tick}${item}</li>`).join('')}</ul>
+        <p class="sample-packet"><a href="${SAMPLE_PACKET_PATH}">${P.samplePacket.en}</a></p>
+      </div>
+      <div>
+        <h3>${P.notIncludedHeading.en}</h3>
+        <ul class="not-incl">${P.notIncluded.en.map((item) => `<li>${item}</li>`).join('')}</ul>
       </div>
     </div>
 ${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
-<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are the only extras.</p>
-<p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a></p>
+<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
+<p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a> · <a href="/plain-terms">${P.plainTerms.en}</a></p>
     </div>
     <div class="actions">${trialButton(signup)}</div>
   </div>
@@ -657,7 +678,7 @@ const finePrint = `<div class="fine-print">
   <ul>
     <li><strong>Cancel any time</strong> from the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</li>
     <li><strong>Paid subscriptions</strong> stay active until the end of the period already paid for, then stop renewing.</li>
-    <li><strong>Refunds:</strong> cancel within 14 days after your first paid charge and we refund it in full on request. After that, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
+    <li><strong>Refunds:</strong> ask within 60 days after your first paid charge and we refund everything you have paid, in full, for any reason, and your plan ends. Ask from the Billing page, where the refund is issued at once, or by email. After 60 days, partly used periods are not refunded, except where the law requires it or we made a billing mistake.</li>
     <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>

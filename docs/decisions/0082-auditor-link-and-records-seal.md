@@ -1,10 +1,10 @@
-# 0078 Auditor links and the nightly records seal
+# 0082 Auditor links and the nightly records seal
 
 **Status: Accepted (owner, December 14, 2026).**
 
 Extends decision 0005 (finding the customer from a token), 0015 and 0070 (the
 audit packet) and CLAUDE.md rule 2 (evidence is append-only). Migration
-`0037_auditor_links_and_seals.sql`.
+`0039_auditor_links_and_seals.sql`.
 
 **Problem:** an auditor asks for the records, and today the site downloads a
 packet and emails it. The auditor cannot search it, cannot check it themselves,
@@ -81,7 +81,10 @@ start)`, which a definer function building the email can call directly.
 - **What is not sealed**, each reviewed in `test/db/record-seals.test.ts`:
   Stripe's billing events (not the site's records), bills of lading (removed 90
   days after a booking that never arrived, decision 0047, well inside the
-  period), reminder bookkeeping, and the account's acceptance of the terms. A
+  period), reminder bookkeeping, the account's acceptance of the terms, the
+  60-day refund's steps (billing, decision 0080) and the pack content a site
+  started from (setup history, decision 0078; the wording visitors sign is
+  sealed as agreement revisions). A
   test deletes each append-only table's rows and checks the day's digest
   changes, so a table made append-only later fails until it is sealed or listed.
 

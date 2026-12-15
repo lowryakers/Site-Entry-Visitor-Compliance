@@ -44,7 +44,7 @@ const REVIEWED = [
   'app.purge_expired_previous_records()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
-  // An auditor's link (decision 0078), opened before the org is known; and
+  // An auditor's link (decision 0082), opened before the org is known; and
   // the nightly seal of each site's evidence, which emails its owners.
   'app.resolve_auditor_link(p_token_hash text)',
   'app.seal_records()',

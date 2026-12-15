@@ -22,6 +22,7 @@ export interface SignedUp {
 export async function signUpAndSignIn(
   app: FastifyInstance,
   organizationName = 'Acme Foods',
+  packId = 'starter',
 ): Promise<SignedUp> {
   const email = `owner-${randomUUID().slice(0, 8)}@example.com`;
   const res = await app.inject({
@@ -33,7 +34,7 @@ export async function signUpAndSignIn(
       organizationName,
       locationName: 'Plant 1',
       timezone: 'America/Denver',
-      packId: 'starter',
+      packId,
       setup: 'full',
       name: 'Sam Lee',
       email,

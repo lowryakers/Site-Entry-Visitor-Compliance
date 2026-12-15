@@ -161,7 +161,7 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
-  // The records seal (decision 0078): hourly, sealing each site's whole days
+  // The records seal (decision 0082): hourly, sealing each site's whole days
   // not yet sealed, so "nightly" holds through restarts. It sends no email:
   // the owners' weekly email carries the week's seals (sealsForWeek).
   const sealRecords = async () => {

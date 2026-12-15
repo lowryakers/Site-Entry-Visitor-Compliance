@@ -1,6 +1,6 @@
 -- Forward only, like every migration here.
 --
--- Auditor links and the nightly records seal (decision 0078).
+-- Auditor links and the nightly records seal (decision 0082).
 
 -- ── Who an audit entry is from ──────────────────────────────────────────────
 -- An auditor opening a shared link is neither the site's user nor a visitor.

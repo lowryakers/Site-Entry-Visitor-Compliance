@@ -45,7 +45,7 @@ for (const [part, keys] of Object.entries(parts)) {
 // a part would be folded into the first file and its own file would be gone.
 // English stays in the first file: it is the language a page falls back to.
 const files = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js'));
-const ON_DEMAND = ['es', 'DocumentStep', 'PassPage'];
+const ON_DEMAND = ['es', 'DocumentStep', 'PassPage', 'WelcomeBack'];
 for (const part of ON_DEMAND) {
   const own = files.find((f) => f.startsWith(`${part}-`));
   if (!own || initial.includes(`assets/${own}`)) {
