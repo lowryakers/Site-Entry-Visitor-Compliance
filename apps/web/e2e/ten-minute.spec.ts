@@ -432,9 +432,9 @@ test('a returning visitor on their own phone does less than on the first visit',
 
 // An invited visitor at the gate (decision 0088): they gave their details and
 // signed on the invite page before arriving, so at the poster their phone is
-// recognised and only the screening questions (asked fresh, one at a time,
-// every visit) and Sign in are left. At most 3 actions on at most 2 screens
-// (the greeting and the pass), and never more than 1 action beyond the
+// recognised and only the screening questions (asked fresh every visit, each
+// answered on its own) and Sign in are left. At most 3 actions on at most 2
+// screens (the greeting and the pass), and never more than 1 action beyond the
 // questions. The starter guest has one screening question: 2 actions. A type
 // with more questions takes one more action per question (decision 0081).
 // What they do on the invite page, at home, is not counted here: it replaces
