@@ -49,6 +49,9 @@ async function tablet(page: Page, label: string): Promise<string> {
 
 /** The tablet opened with signal: its form is kept, so it can sign people in with none. */
 async function openWithSignal(page: Page, path: string, language: Language = 'en') {
+  // The screens it may need with no signal: the kiosk fetches them at once. Watched on
+  // the network, not in performance entries, which a test's fake clock replaces.
+  const documentStep = page.waitForResponse((r) => /\/DocumentStep-[^/]+\.js$/.test(r.url()));
   await page.goto(path);
   await expect(
     page.getByRole('heading', { name: CATALOG[language]['entry.chooseType'] }),
@@ -60,14 +63,7 @@ async function openWithSignal(page: Page, path: string, language: Language = 'en
       ),
     )
     .toBe(true);
-  // And the screens it may need with no signal have arrived (the kiosk fetches them at once).
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        performance.getEntriesByType('resource').some((e) => /\/DocumentStep-/.test(e.name)),
-      ),
-    )
-    .toBe(true);
+  await documentStep;
   // ...with everything they import: nothing still on its way when the signal goes.
   await page.waitForLoadState('networkidle');
 }
