@@ -28,6 +28,7 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    'GET /plain-terms',
     // Our own check-in record (decision 0075): totals across every site, rate-limited.
     'GET /record',
     // The comparison pages (decision 0052), rate-limited.
