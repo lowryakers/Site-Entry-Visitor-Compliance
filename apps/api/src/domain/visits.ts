@@ -694,7 +694,7 @@ export async function signIn(
     })
     .execute();
 
-  await alertHost({ outcome: 'arrived', notes: documentNotes(documents) });
+  await alertHost({ outcome: 'arrived', notes: documentNotes(documents), visitId: visit.id });
 
   const issued = await recordDocuments(
     tx,

@@ -63,6 +63,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   setup_forms: 'org_id',
   paper_form_drafts: 'org_id',
   review_asks: 'org_id',
+  staff_email_settings: 'org_id',
+  staff_email_runs: 'org_id',
   auditor_links: 'org_id',
   record_seals: 'org_id',
   pack_baselines: 'org_id',
@@ -339,6 +341,16 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute();
   },
+  staff_email_settings: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_settings')
+      .values({ org_id: orgId, weekly_summary: false, daily_log_to: 'gate@example.com' })
+      .execute(),
+  staff_email_runs: (tx, orgId) =>
+    tx
+      .insertInto('staff_email_runs')
+      .values({ org_id: orgId, kind: 'weekly', key: '2026-12-07' })
+      .execute(),
   setup_forms: async (tx, orgId) => {
     const data = Buffer.from('%PDF-1.4 sign-in form');
     return tx

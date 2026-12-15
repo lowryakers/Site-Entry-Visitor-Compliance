@@ -58,6 +58,7 @@ describe('retention job', () => {
     const entries: Entry[] = [];
     const jobs = startJobs(db, new MemoryTransport(), recordingLog(entries), {
       billingEnabled: false,
+      publicUrl: 'http://localhost:5173',
     });
     try {
       for (let i = 0; i < 100 && !entries.some((e) => e.msg === 'retention applied'); i++)

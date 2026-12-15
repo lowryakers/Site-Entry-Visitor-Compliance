@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -41,6 +42,7 @@ import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { staffRoutes } from './routes/staff.ts';
+import { staffEmailRoutes } from './routes/staff-emails.ts';
 import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
@@ -143,6 +145,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
+    // Unique across restarts and instances, unlike Fastify's counter, so an
+    // error id a staff member sends with Help finds one request (decision 0085).
+    genReqId: () => randomBytes(6).toString('base64url'),
     logger: {
       level: deps.logLevel ?? 'info',
       ...(deps.logStream ? { stream: deps.logStream } : {}),
@@ -242,6 +247,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ),
   );
   await app.register(staffRoutes(deps.db, publicUrl, storage));
+  await app.register(staffEmailRoutes(deps.db));
   await app.register(previewRoutes(deps.db));
   await app.register(packRoutes(deps.db, allPacks, offeredPacks));
   await app.register(contentRoutes(deps.db));

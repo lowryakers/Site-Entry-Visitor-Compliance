@@ -1015,6 +1015,52 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
+  // Staff emails and Help (decision 0085).
+  // es: needs a native read
+  'help.button': 'Ayuda',
+  // es: needs a native read
+  'help.title': '¿Necesita ayuda?',
+  // es: needs a native read
+  'help.replies':
+    'Escríbanos. Respondemos en 1 día hábil, hora de Utah. Los fines de semana no hay respuesta.',
+  // es: needs a native read
+  'help.email': 'Escribir a {email}',
+  // es: needs a native read
+  'help.lastError': 'Código del último error: {id}',
+  // es: needs a native read
+  'help.close': 'Cerrar',
+  // es: needs a native read
+  'help.subject': 'Ayuda con {site}',
+  // es: needs a native read
+  'help.mailBody': 'Sitio: {site}\nPágina: {page}\nCódigo del último error: {id}\n\nQué pasó:\n',
+  // es: needs a native read
+  'help.noError': 'ninguno',
+  // es: needs a native read
+  'hosts.alertFailed': 'El último aviso a este correo no llegó. Revise el correo.',
+  // es: needs a native read
+  'onSite.alertFailed': '{host} no recibió el aviso: el correo no se pudo enviar.',
+  // es: needs a native read
+  'setup.nav.emails': 'Correos',
+  // es: needs a native read
+  'emails.title': 'Correos',
+  // es: needs a native read
+  'emails.weekly': 'Resumen semanal para los dueños',
+  // es: needs a native read
+  'emails.weeklyHint':
+    'Cada lunes por la mañana, una línea: los registros de la semana pasada, los avisos a anfitriones enviados y los que fallaron. Debajo, los sellos de los registros de la semana, una copia que queda fuera de Entrisa.',
+  // es: needs a native read
+  'emails.daily': 'Registro diario del sitio',
+  // es: needs a native read
+  'emails.dailyHint':
+    'Cada mañana, los registros de ayer se envían a un correo: nombres, empresas, tipo de visitante, anfitrión y horas. Nunca las respuestas de salud o seguridad. Los días sin registros no se envía nada. Ese correo no necesita una cuenta de Entrisa, así que quien lo lea verá los nombres de los visitantes.',
+  // es: needs a native read
+  'emails.dailyTo': 'Enviar el registro a',
+  // es: needs a native read
+  'emails.dailyStart': 'Empezar el registro diario',
+  // es: needs a native read
+  'emails.dailyOn': 'Cada mañana, el registro de ayer se envía a',
+  // es: needs a native read
+  'emails.dailyStop': 'Detener el registro diario',
   // es: needs a native read
   'paperForm.open': 'Empezar con su formulario actual',
   // es: needs a native read

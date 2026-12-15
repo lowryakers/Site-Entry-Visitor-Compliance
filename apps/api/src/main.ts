@@ -198,6 +198,7 @@ const leadEmail =
 // With billing on, a site that never started a trial is deleted after 90 days (decision 0021).
 const jobs: Jobs = startJobs(db, transport, app.log, {
   billingEnabled: config.BILLING_PROVIDER === 'stripe',
+  publicUrl: config.PUBLIC_URL,
   storage,
   sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   webhooks,

@@ -115,7 +115,7 @@ export async function recordSetupForm(
       language: 'en',
       data: JSON.stringify({
         organizationName: org.name,
-        link: new URL('/setup#team', ctx.publicUrl).toString(),
+        link: new URL('/app/setup#team', ctx.publicUrl).toString(),
       }),
     })
     .execute();

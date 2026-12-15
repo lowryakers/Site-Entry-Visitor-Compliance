@@ -1,7 +1,7 @@
 // The site's own app, loaded only after a staff member opens it, so none of it
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
 import { api, ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
@@ -16,6 +16,7 @@ import {
   noteReturnFromCheckout,
 } from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
+import { HELP_PANEL_ID, HelpPanel } from './HelpPanel.tsx';
 import { forget, rememberSession, savedSession } from './offline.ts';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
@@ -71,6 +72,8 @@ function StaffShell() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpButton = useRef<HTMLButtonElement>(null);
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
   const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
@@ -167,6 +170,18 @@ function StaffShell() {
             <div className="flex shrink-0 items-center">
               <LanguageToggle />
               <button
+                ref={helpButton}
+                type="button"
+                aria-expanded={helpOpen}
+                aria-controls={HELP_PANEL_ID}
+                onClick={() => {
+                  setHelpOpen(!helpOpen);
+                }}
+                className="min-h-(--spacing-touch) rounded-(--radius-control) px-2.5 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink sm:px-3"
+              >
+                {t('help.button')}
+              </button>
+              <button
                 type="button"
                 onClick={() => void signOut()}
                 className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink"
@@ -195,6 +210,15 @@ function StaffShell() {
             {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
             {canEdit && billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
           </nav>
+          {helpOpen && (
+            <HelpPanel
+              site={session.organization.name}
+              onClose={() => {
+                setHelpOpen(false);
+                helpButton.current?.focus();
+              }}
+            />
+          )}
         </div>
       </header>
       <main

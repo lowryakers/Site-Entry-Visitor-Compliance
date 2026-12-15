@@ -5,6 +5,7 @@
 import { sql } from 'kysely';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from './db/database.ts';
+import { queueStaffEmails } from './domain/staff-emails.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
 import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
@@ -30,6 +31,8 @@ export function startJobs(
   log: FastifyBaseLogger,
   options: {
     billingEnabled: boolean;
+    /** Where links in staff emails point (decision 0085). */
+    publicUrl: string;
     leads?: Omit<LeadJobDeps, 'db' | 'log'>;
     /** The file bucket (decision 0058); its jobs do nothing without one. */
     storage?: Storage;
@@ -161,6 +164,21 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
+  // Staff emails (decision 0085): the weekly line, the daily log, and the
+  // owners told of a host alert given up on. Hourly; each is queued once.
+  const staffEmails = async () => {
+    // The weekly email lists the week's seals: seal any day still due first.
+    await sealRecords();
+    try {
+      const n = await queueStaffEmails(db, options.publicUrl, new Date(), log);
+      if (n.weekly || n.daily || n.alertFailed) {
+        log.info(n, 'staff emails queued');
+        void sendEmail();
+      }
+    } catch (err) {
+      log.error({ err, fn: 'app.staff_emails_due' }, 'staff emails: app.staff_emails_due() failed');
+    }
+  };
   // Draft a setup from the paper form (decision 0083): the backstop. A form is
   // deleted the moment its draft is made or fails; this clears one a restart
   // left held (15 minutes after sending), uploads never named, and every draft
@@ -252,6 +270,7 @@ export function startJobs(
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
     setInterval(() => void wipeDemo(), 60 * 60_000),
     setInterval(() => void endSetupHelp(), 60 * 60_000),
+    setInterval(() => void staffEmails(), 60 * 60_000),
     setInterval(() => void deletePaperForms(), 10 * 60_000),
     setInterval(() => void sealRecords(), 60 * 60_000),
   ];
@@ -260,6 +279,7 @@ export function startJobs(
   void applyRetention();
   void wipeDemo();
   void endSetupHelp();
+  void staffEmails();
   void deletePaperForms();
   void sealRecords();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
