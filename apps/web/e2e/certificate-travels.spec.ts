@@ -303,7 +303,6 @@ test('on a kiosk nothing is kept and nothing is offered', async ({ page }, info)
   await signAll(page, 'en');
   await expect(page.getByRole('button', { name: m['kiosk.done.button'] })).toBeVisible();
   await page.waitForLoadState('networkidle');
-  expect(fetched).toEqual([]);
   expect(await keptOnPhone(page)).toEqual([
     {
       fields: ['expiresOn', 'file', 'kind'],
@@ -312,6 +311,7 @@ test('on a kiosk nothing is kept and nothing is offered', async ({ page }, info)
       bytes: expect.any(Number),
     },
   ]);
+  expect(fetched).toEqual([]);
 });
 
 test.describe('expiry by the site’s own date', () => {
