@@ -494,7 +494,13 @@ describe('the legal documents', () => {
   it('keeps every earlier version on file, and no unpublished draft', () => {
     const files = (doc: string) =>
       readdirSync(new URL(`../../../../legal/${doc}/`, import.meta.url)).sort();
-    expect(files('terms')).toEqual(['2026-12-2.md', '2026-12-3.md', '2026-12-4.md', '2026-12.md']);
+    expect(files('terms')).toEqual([
+      '2026-12-2.md',
+      '2026-12-3.md',
+      '2026-12-4.md',
+      '2026-12-5.md',
+      '2026-12.md',
+    ]);
     expect(files('privacy')).toEqual([
       '2026-12-2.md',
       '2026-12-3.md',

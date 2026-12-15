@@ -21,6 +21,7 @@ function status(statusUrl: string | null, language: 'en' | 'es'): string {
     : '<p>Pronto habrá una página pública de estado.</p>';
 }
 
+// es: needs a native read (the 60-day refund sentence under "Facturación y cancelación", decision 0080)
 export function supportPage(
   appUrl: string,
   statusUrl: string | null = STATUS_URL,
@@ -39,7 +40,7 @@ export function supportPage(
 </ul>
 <p>Never send a password or a sign-in link from your email.</p>
 <h3>Billing and cancellation</h3>
-<p>Your site’s owner manages or cancels the plan from the Billing page in ${escapeHtml(COMPANY.product)}. Refund terms are in the <a href="/terms#refunds">Terms of Service</a>.</p>
+<p>Your site’s owner manages or cancels the plan from the Billing page in ${escapeHtml(COMPANY.product)}. Within 60 days after your first paid charge, the owner can get a full refund from the same page; it is issued at once and the plan ends. Refund terms are in the <a href="/terms#refunds">Terms of Service</a>.</p>
 <h3>Guides</h3>
 <ul>
 <li><a href="/quickstart">Quickstart: from sign-up to your first visitor</a></li>
@@ -59,7 +60,7 @@ ${status(statusUrl, 'en')}
 </ul>
 <p>Nunca envíe una contraseña ni un enlace de acceso de su correo.</p>
 <h3>Facturación y cancelación</h3>
-<p>El dueño de su sitio administra o cancela el plan desde la página Facturación en ${escapeHtml(COMPANY.product)}. Las condiciones de reembolso están en los <a href="/terms#refunds">Términos de servicio</a> (en inglés).</p>
+<p>El dueño de su sitio administra o cancela el plan desde la página Facturación en ${escapeHtml(COMPANY.product)}. Dentro de los 60 días después de su primer cobro, el dueño puede obtener un reembolso completo desde la misma página; se emite al momento y el plan termina. Las condiciones de reembolso están en los <a href="/terms#refunds">Términos de servicio</a> (en inglés).</p>
 <h3>Guías (en inglés)</h3>
 <ul>
 <li><a href="/quickstart">Guía de inicio rápido: del registro a su primer visitante</a></li>

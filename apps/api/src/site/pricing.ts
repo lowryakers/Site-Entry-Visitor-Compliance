@@ -6,7 +6,7 @@
 // waiting for a Spanish front page; a test keeps every pair whole and free of
 // the banned words (test/api/banned-words.test.ts).
 // es: needs a native read
-import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { PRICES, REFUND_DAYS, TRIAL_DAYS } from '@app/shared/plans';
 import { SAMPLE_PACKET_PATHS } from './registry.ts';
 
 const n = String;
@@ -15,11 +15,8 @@ const n = String;
 export const YEARLY_SAVING = PRICES.monthly * 12 - PRICES.yearly;
 export const YEARLY_PER_MONTH = (PRICES.yearly / 12).toFixed(2);
 
-/**
- * The refund window as the Terms in force grant it (section 4). PR-L replaces
- * it with its own wording; until then the clock says what the Terms say.
- */
-export const REFUND_DAYS_AFTER_FIRST_CHARGE = 14;
+/** The refund window the Terms grant (section 4, decision 0080). */
+export const REFUND_DAYS_AFTER_FIRST_CHARGE = REFUND_DAYS;
 
 /** The sample audit packet the pricing links to (decision 0070), English. */
 export const SAMPLE_PACKET_PATH: string = SAMPLE_PACKET_PATHS.en;
@@ -43,8 +40,8 @@ export const PRICING_TEXT = {
     es: `${n(TRIAL_DAYS)} días de prueba gratis`,
   },
   clockRefund: {
-    en: `then a full refund on request if you cancel within ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} days after your first paid charge`,
-    es: `luego un reembolso completo si lo pide y cancela dentro de los ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} días posteriores a su primer cobro de pago`,
+    en: `then ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} days to ask for a full refund`,
+    es: `luego un reembolso completo si lo pide dentro de los ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} días posteriores a su primer cobro de pago`,
   },
   includedHeading: { en: 'Included', es: 'Incluido' },
   included: {
