@@ -1005,4 +1005,136 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
+  // es: needs a native read
+  'paperForm.open': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.openHint':
+    'Envíe una foto, un PDF o el texto de una copia en blanco del formulario de registro que usa hoy, y reciba un borrador de sus tipos de visitante, preguntas y acuerdos para revisar.',
+  // es: needs a native read
+  'paperForm.back': 'Volver a Configuración',
+  // es: needs a native read
+  'paperForm.backToStart': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.title': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.sendTitle': 'Envíe su formulario',
+  // es: needs a native read
+  'paperForm.intro':
+    'Envíe una copia en blanco del formulario de registro que usa hoy: una foto, un PDF o su texto. Preparamos a partir de él un borrador de sus tipos de visitante, preguntas de sí o no y acuerdos, con sus palabras, y una versión en español. Nada cambia en su sitio hasta que vea la vista previa y agregue cada tipo de visitante.',
+  // es: needs a native read
+  'paperForm.privacy':
+    'Un modelo de IA de Anthropic lee su formulario para preparar el borrador. Borramos el formulario en cuanto el borrador está listo, o si no se puede preparar. El borrador se borra {hours} horas después de enviar el formulario.',
+  // es: needs a native read
+  'paperForm.blankTitle': 'Envíe solo un formulario en blanco',
+  // es: needs a native read
+  'paperForm.blankBody':
+    'Use una copia que ningún visitante haya llenado: sin nombres, firmas, teléfonos, fechas ni respuestas. Nunca envíe una copia llenada ni las respuestas de nadie a preguntas de salud. Si el formulario muestra los datos de un visitante, lo borramos sin preparar un borrador.',
+  // es: needs a native read
+  'paperForm.onlyHere':
+    'Borramos este formulario en cuanto el borrador estuvo listo. Solo se ve aquí hasta que salga de esta página. El borrador se guarda hasta el {date}.',
+  // es: needs a native read
+  'paperForm.formDeleted':
+    'Borramos su formulario en cuanto el borrador estuvo listo. El borrador se guarda hasta el {date}.',
+  // es: needs a native read
+  'paperForm.choose': 'Enviar una foto o un PDF',
+  // es: needs a native read
+  'paperForm.sending': 'Enviando…',
+  // es: needs a native read
+  'paperForm.paste': 'O pegue el texto de su formulario',
+  // es: needs a native read
+  'paperForm.draftText': 'Preparar con este texto',
+  // es: needs a native read
+  'paperForm.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'paperForm.unreadableFile': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'paperForm.drafts': 'Sus borradores',
+  // es: needs a native read
+  'paperForm.source.photo': 'Foto',
+  // es: needs a native read
+  'paperForm.source.pdf': 'PDF',
+  // es: needs a native read
+  'paperForm.source.text': 'Texto pegado',
+  // es: needs a native read
+  'paperForm.state.reading': 'Leyendo…',
+  // es: needs a native read
+  'paperForm.state.ready': 'Listo para revisar',
+  // es: needs a native read
+  'paperForm.state.failed': 'Sin borrador',
+  // es: needs a native read
+  'paperForm.deletes': 'Se borra el {date}',
+  // es: needs a native read
+  'paperForm.gone':
+    'Este borrador ya no está. Los borradores se borran un día después de enviar el formulario.',
+  // es: needs a native read
+  'paperForm.draftTitle': 'Su borrador',
+  // es: needs a native read
+  'paperForm.reading': 'Leyendo su formulario. Puede tardar un minuto.',
+  // es: needs a native read
+  'paperForm.failure.unreadable':
+    'No encontramos un formulario de registro en lo que envió. Pruebe con una foto más clara o pegue el texto.',
+  // es: needs a native read
+  'paperForm.failure.filled_in':
+    'Este formulario tiene los datos de un visitante, así que lo borramos sin preparar un borrador. Envíe una copia en blanco.',
+  // es: needs a native read
+  'paperForm.failure.invalid':
+    'No pudimos preparar un borrador que sirva para Entrisa con este formulario. Inténtelo de nuevo o pegue el texto.',
+  // es: needs a native read
+  'paperForm.failure.unavailable':
+    'No se pueden preparar borradores en este momento. Inténtelo de nuevo en unos minutos.',
+  // es: needs a native read
+  'paperForm.tryAgain': 'Intentar de nuevo',
+  // es: needs a native read
+  'paperForm.check':
+    'Compare cada parte con su formulario. El español se tradujo por usted: pida a una persona que hable español que lo lea antes que sus visitantes.',
+  // es: needs a native read
+  'paperForm.nativeRead': 'Necesita revisión de un hablante nativo',
+  // es: needs a native read
+  'paperForm.unsure': 'No estamos seguros:',
+  // es: needs a native read
+  'paperForm.original': 'Su formulario',
+  // es: needs a native read
+  'paperForm.photoAlt': 'La foto de su formulario',
+  // es: needs a native read
+  'paperForm.openPdf': 'Abrir su PDF',
+  // es: needs a native read
+  'paperForm.questions': 'Preguntas',
+  // es: needs a native read
+  'paperForm.noQuestions': 'Sin preguntas.',
+  // es: needs a native read
+  'paperForm.stops': 'Quien responda {answer} no puede entrar y ve: “{message}”',
+  // es: needs a native read
+  'paperForm.yes': 'Sí',
+  // es: needs a native read
+  'paperForm.no': 'No',
+  // es: needs a native read
+  'paperForm.agreements': 'Acuerdos',
+  // es: needs a native read
+  'paperForm.noAgreements': 'Sin acuerdos.',
+  // es: needs a native read
+  'paperForm.spanish': 'Versión en español',
+  // es: needs a native read
+  'paperForm.insurance': 'Pide un certificado de seguro.',
+  // es: needs a native read
+  'paperForm.preview': 'Vista previa como visitante',
+  // es: needs a native read
+  'paperForm.previewTitle': 'Lo que ve un visitante',
+  // es: needs a native read
+  'paperForm.previewLanguage': 'Idioma de la vista previa',
+  'paperForm.previewIn.en': 'English',
+  'paperForm.previewIn.es': 'Español',
+  'paperForm.previewYes.en': 'Yes',
+  'paperForm.previewYes.es': 'Sí',
+  'paperForm.previewNo.en': 'No',
+  'paperForm.previewNo.es': 'No',
+  // es: needs a native read
+  'paperForm.previewFirst': 'Véalo en vista previa antes de agregarlo.',
+  // es: needs a native read
+  'paperForm.approve': 'Agregar {name} a su sitio',
+  // es: needs a native read
+  'paperForm.added': '{name} ya está en su sitio.',
+  // es: needs a native read
+  'paperForm.edit': 'Cambiarlo',
+  // es: needs a native read
+  'paperForm.discard': 'Borrar este borrador ahora',
 };

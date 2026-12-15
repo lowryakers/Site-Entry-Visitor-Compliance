@@ -33,6 +33,9 @@ const REVIEWED = [
   // 30 days old (listing their bucket objects), and the helper's audit entries
   // past the site's period. Returns two counts, never a row.
   'app.end_setup_help()',
+  // Draft a setup from the paper form (decision 0083): deletes every form sent,
+  // and its draft, 23 hours after sending (listing bucket objects). Returns a count.
+  'app.delete_paper_form_drafts()',
   'app.find_login_accounts(p_email text)',
   'app.finish_outbound_email(p_id uuid, p_error text)',
   // Lead follow-up (decision 0023): per site, only getting-started milestones.

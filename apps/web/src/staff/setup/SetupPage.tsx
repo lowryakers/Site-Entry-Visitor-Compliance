@@ -39,11 +39,14 @@ export function SetupPage({
   organizationName,
   myRole,
   scheduling = false,
+  paperForms = false,
   webhooks = false,
 }: {
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
+  paperForms?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
 }) {
@@ -185,6 +188,17 @@ export function SetupPage({
                 {t('setup.addType')}
               </button>
             </form>
+            {paperForms && (
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <Link
+                  href="/setup/from-form"
+                  className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+                >
+                  {t('paperForm.open')}
+                </Link>
+                <p className="text-sm text-ink-muted">{t('paperForm.openHint')}</p>
+              </div>
+            )}
             <DocumentSettings content={content} onSaved={setContent} />
             <FieldLabelsSection content={content} onSaved={setContent} />
           </Card>
