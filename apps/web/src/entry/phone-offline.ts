@@ -126,6 +126,12 @@ function keptConfig(token: string): EntryConfig | null {
 }
 
 /**
+ * The site asks for its safety video (decision 0089): a sign-in kept with no
+ * signal skipped it and is recorded as not watched, as on a kiosk (0090).
+ */
+export const keptSiteHasVideo = (token: string) => !!keptConfig(token)?.site.safetyVideo;
+
+/**
  * The pass of a sign-in kept on this phone, from what the phone kept: the
  * visitor's details and the site's form. Signed in at the phone's time; signed
  * out at the phone's time if a sign-out is kept too.

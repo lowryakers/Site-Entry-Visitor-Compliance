@@ -22,6 +22,8 @@ export const phoneEn = {
     'Your sign-out was not sent. It was deleted from this phone before it could be sent, when the browser’s data was cleared. You are still signed in. Please sign out again.',
   'phone.notSent.unknown':
     'This phone no longer has what was waiting to be sent, and with no signal it cannot check whether it was sent. Open this page again when you have signal, or tell site staff.',
+  'phone.video.missed':
+    'This site asks you to watch its safety video. With no signal it could not play, so please see the front desk before you go in.',
   'phone.ok': 'OK',
   'phone.signInAgain': 'Sign in again',
 } as const;

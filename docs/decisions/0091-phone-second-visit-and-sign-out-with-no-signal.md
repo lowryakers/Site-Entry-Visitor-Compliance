@@ -30,9 +30,9 @@ screen is up, and that part:
   from 0090). The CSP needed nothing new: the worker is same-origin under
   `script-src 'self'`.
 
-Nothing of this is in the first download: initial JavaScript is **88.8 KB**
-gzipped of 90 on this branch (88.7 before it, +0.1 KB: the glue in the
-check-in page). `check-initial-chunks.ts` now also fails if the phone's words
+Nothing of this is in the first download: initial JavaScript is **89.3 KB**
+gzipped of 90 on this branch with PR-S and main merged (+0.1 KB for this PR:
+the glue in the check-in page). `check-initial-chunks.ts` now also fails if the phone's words
 (`phone-en.ts`) or its files (`PhoneOffline`, `phone-offline`) are in the first
 download.
 
@@ -70,6 +70,15 @@ with the name and contact only and sent later as an audit entry
 `visit.blocked` with no question and no answer. When PR #145 (stop at the
 questions screen) lands, a phone stops where a kiosk does; both use the same
 `keepFrom`.
+
+**A site's safety video (decision 0089) with no signal** follows the kiosk's
+rule (0090): the phone skips the video, the kept sign-in carries no video
+fields, and the visit is recorded as not watched. While the sign-in waits, its
+pass says plainly: "This site asks you to watch its safety video. With no
+signal it could not play, so please see the front desk before you go in." The
+reason "offline" and the staff flag come with PR-S's change for kiosks, on the
+same server path, and reach a phone's kept sign-in with it. Broken on purpose:
+without the line, its browser test fails (EN and ES).
 
 **A sign-out with no signal** is kept on the phone
 (`entrisa:phone:signouts:<token>`: the pass and the phone's time when Sign out

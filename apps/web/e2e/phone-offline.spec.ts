@@ -5,7 +5,7 @@
 // the phone drops unsent (Safari clearing its data, 7 days without signal) is
 // said on screen, never passed over. A screening answer is never kept: not in
 // localStorage, sessionStorage, IndexedDB or the service worker's caches.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
@@ -520,3 +520,63 @@ test('a sign-in with no answer in 8 seconds is kept on the phone, and a late ans
   await expect(page.getByTestId('phone-waiting')).toHaveCount(0);
   expect((await visitsSheet(page)).rows).toHaveLength(1);
 });
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: a site with a safety video: with no signal the phone skips it and says to see the front desk`, async ({
+    page,
+    context,
+  }, info) => {
+    const p = PHONE[language];
+    await useLanguage(page, language);
+    const site = await signUpSiteByRequest(page, `phvideo-${language}-${info.project.name}`);
+    await firstVisit(page, site.qrPath, language);
+    await signOut(page, language);
+    // The site adds its safety video (decision 0089); the phone opens the link
+    // once with signal, so its kept form has it.
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+    const ticket = await page.request.post('/api/staff/safety-video/uploads', {
+      headers: { origin },
+      data: { contentType: 'video/mp4', size: mp4.length },
+    });
+    expect(ticket.status(), await ticket.text()).toBe(200);
+    const t = (await ticket.json()) as {
+      uploadId: string;
+      url: string;
+      headers: Record<string, string>;
+    };
+    expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
+    const saved = await page.request.post('/api/staff/safety-video', {
+      headers: { origin },
+      data: { uploadId: t.uploadId },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    await page.goto(site.qrPath);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Object.keys(localStorage).some(
+            (k) =>
+              k.startsWith('entrisa:kiosk:config:') &&
+              (localStorage.getItem(k) ?? '').includes('"safetyVideo":{'),
+          ),
+        ),
+      )
+      .toBe(true);
+
+    await noSignal(context);
+    await page.goto(site.qrPath);
+    await secondVisit(page, language);
+    await expect(page.locator('video')).toHaveCount(0);
+    await expect(page.getByTestId('phone-video-missed')).toHaveText(p['phone.video.missed']);
+    await screenIsSound(page);
+    await targetsFitTheDevice(page);
+    await shot(page, `phone-offline-video-${language}`);
+
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+    await expect(page.getByTestId('phone-video-missed')).toHaveCount(0);
+    expect((await visitsSheet(page)).rows).toHaveLength(2);
+  });
+}

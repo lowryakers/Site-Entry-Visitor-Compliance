@@ -129,6 +129,20 @@ export function NotSentNote({ what }: { what: 'signIn.cleared' | 'signOut.cleare
   );
 }
 
+/** A kept sign-in at a site with a safety video: see the front desk (decisions 0089, 0090). */
+export function VideoMissedNote() {
+  const t = usePhoneI18n();
+  return (
+    <div
+      role="alert"
+      data-testid="phone-video-missed"
+      className="rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4 text-base"
+    >
+      {t('phone.video.missed')}
+    </div>
+  );
+}
+
 /** After a sign-in that was not sent: the form again, from the start. */
 export function SignInAgain({ onClick }: { onClick: () => void }) {
   const t = usePhoneI18n();

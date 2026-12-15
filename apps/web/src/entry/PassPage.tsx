@@ -25,11 +25,18 @@ import {
   keepSignOut,
   keptPass,
   keptSignIn,
+  keptSiteHasVideo,
   keptSignOuts,
   passCopy,
   unsent,
 } from './phone-offline.ts';
-import { NotSentNote, PhoneStatus, SignInAgain, useKeptOnPhone } from './PhoneOffline.tsx';
+import {
+  NotSentNote,
+  PhoneStatus,
+  SignInAgain,
+  useKeptOnPhone,
+  VideoMissedNote,
+} from './PhoneOffline.tsx';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -243,6 +250,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         }
       >
         {notSent === 'signOut.cleared' && <NotSentNote what={notSent} />}
+        {waitingIn && !signedOut && keptSiteHasVideo(entryToken) && <VideoMissedNote />}
         {!signedOut && <AlreadySignedNotes notes={notes} />}
         {!signedOut && sent.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>

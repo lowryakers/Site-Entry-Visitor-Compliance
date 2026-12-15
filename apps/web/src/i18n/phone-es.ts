@@ -23,6 +23,8 @@ export const phoneEs: Record<PhoneMessageKey, string> = {
     'Su salida no se envió. Se borró de este teléfono antes de poder enviarse, al borrar los datos del navegador. Sigue registrado. Registre su salida de nuevo.',
   'phone.notSent.unknown':
     'Este teléfono ya no tiene lo que esperaba para enviarse y, sin señal, no puede comprobar si se envió. Abra esta página de nuevo cuando tenga señal, o avise al personal del sitio.',
+  'phone.video.missed':
+    'Este sitio pide ver su video de seguridad. Sin señal no se pudo reproducir; pase a recepción antes de entrar.',
   'phone.ok': 'OK',
   'phone.signInAgain': 'Registrarse de nuevo',
 };
