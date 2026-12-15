@@ -89,7 +89,9 @@ and signed on a phone at the door. The host knew they were coming days ahead.
 ### Budget (decision 0012)
 
 `INVITED_BUDGET`: an invited visitor at the gate takes **at most 3 actions on
-at most 2 screens, and at most 1 action beyond the questions**. The eval uses
+at most 2 screens, and at most 1 action beyond the screening questions**.
+The owner accepted this rule (December 14, 2026) as what "at the gate within 3
+actions" means while screening is asked one question at a time. The eval uses
 the starter guest (one screening question): 2 actions. A type with more
 questions takes one more action per question (as `RETURNING_BUDGET`, decision
 0081). No other budget changes.
@@ -133,7 +135,9 @@ size as before: 87.96 KB gzipped of 90 (564 bytes smaller uncompressed).
 
 - **The site's safety video before arrival** (the owner's item 2 of December
   14). Neither main nor any open PR has a visitor safety-video step to reuse.
-  Its size was sent for a decision before any of it was built.
+  The owner chose (December 14, 2026) to build it in its own PR (PR-Q2) after
+  this one, as a step in the invite page and the gate flow. Those flows are
+  steps in a list, so a video step slots in without rework.
 - **A different phone at the gate.** The visitor opens the email's link on
   that phone first (the page says so). Otherwise they sign in as on any first
   visit.
