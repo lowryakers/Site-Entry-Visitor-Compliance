@@ -244,3 +244,18 @@ upload, or one never sent, is refused as before
 (`test/api/bol-verifier-race.test.ts`, `test/api/direct-uploads.test.ts`).
 A sign-in's upload is not affected: it names its visit only in the sign-in's
 own transaction.
+
+## Addendum (December 15, 2026): the verifier's tests have databases of their own
+
+The verifier claims due uploads across every organization, and each test file
+runs it against its own in-process bucket. In the shared test database another
+file's verifier could claim this file's upload between its ticket and its PUT,
+find no object in its own bucket, and put the next check off a minute
+(`next_check_at`); this file's run then skipped it (Checks failed once on
+d0a061f, run 49463263236, "a late document ... the page attaches after the
+verifier recorded it"). Not a product fault: with one bucket the upload is
+checked again the next minute, and the page's own attach records it at once.
+`direct-uploads` and `storage-swap` now use `isolatedDatabase()`, and the
+purge-isolation invariant became `cross-tenant-job-isolation`: a test file that
+calls any job in `src/storage/jobs.ts` or `src/jobs.ts` taking the whole
+database (read from the source), or the purge, must have its own database.
