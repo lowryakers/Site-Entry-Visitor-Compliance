@@ -509,6 +509,7 @@ describe('the legal documents', () => {
       '2026-12-5.md',
       '2026-12-6.md',
       '2026-12-8.md',
+      '2026-12-9.md',
       '2026-12.md',
     ]);
     expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12.md']);
@@ -517,16 +518,38 @@ describe('the legal documents', () => {
         expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
   });
 
-  it('lists Anthropic for drafts from a paper form, and says what happens to the image (Privacy 2026-12-8)', async () => {
+  it('lists Anthropic for drafts from a paper form: a photo, PDF or text of a blank form (Privacy 2026-12-9)', async () => {
     const html = (await get('/privacy')).body;
     expect(html).toContain(
-      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from an image of the site&#39;s blank form, when the owner asks</td>\n<td>An image of the customer&#39;s blank form</td>\n</tr>',
+      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from an image of the site&#39;s blank form, when the owner asks</td>\n<td>A photo, PDF or text of the customer&#39;s blank form</td>\n</tr>',
     );
     const text = html.replace(/\s+/g, ' ');
+    expect(text).toContain(
+      'if an owner asks Entrisa to draft their questions from a copy (photo, PDF or text) of their blank form, the copy is used to draft the form&#39;s questions (by Anthropic, section 5).',
+    );
     expect(text).toContain('The owner reviews and approves the draft before anything is published');
     expect(text).toContain(
-      'and Entrisa does not keep the image after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
+      'and Entrisa does not keep the copy after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
     );
+    expect(text).not.toContain('image of their blank form');
+    // Nothing else changed from 2026-12-8: put the old words back and the two read the same.
+    const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
+    expect(
+      flat('2026-12-9')
+        .replace(
+          'Version 2026-12-9.** Effective date: December 15, 2026.',
+          'Version 2026-12-8.** Effective date: December 14, 2026.',
+        )
+        .replace(
+          'from a copy (photo, PDF or text) of their blank form, the copy is used',
+          'from an image of their blank form, the image is used',
+        )
+        .replace('does not keep the copy after', 'does not keep the image after')
+        .replace(
+          "| A photo, PDF or text of the customer's blank form |",
+          "| An image of the customer's blank form |",
+        ),
+    ).toBe(flat('2026-12-8'));
   });
 
   it('names every subprocessor in the privacy policy', async () => {
