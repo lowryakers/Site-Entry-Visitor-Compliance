@@ -167,9 +167,9 @@ export const COMPARE_TEXT = {
     es: '¿Cuánto cuesta {entrisa} para un sitio?',
   },
   a1: {
-    en: '{monthly} a month or {yearly} a year per location, with everything above included. The {days}-day free trial needs a card; you are not charged until it ends, and not at all if you cancel before then.',
+    en: '{monthly} a month or {yearly} a year per location, with everything above included. The {days}-day free trial needs a payment method; you are not charged until it ends, and not at all if you cancel before then.',
     // es: needs a native read
-    es: '{monthly} al mes o {yearly} al año por ubicación, con todo lo anterior incluido. La prueba gratuita de {days} días requiere una tarjeta; no se cobra hasta que termina, y nada si cancela antes.',
+    es: '{monthly} al mes o {yearly} al año por ubicación, con todo lo anterior incluido. La prueba gratuita de {days} días requiere un método de pago; no se cobra hasta que termina, y nada si cancela antes.',
   },
   q2: {
     en: 'Do visitors need an app or an iPad?',
