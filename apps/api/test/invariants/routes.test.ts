@@ -28,6 +28,7 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    'GET /plain-terms',
     // Our own check-in record (decision 0075): totals across every site, rate-limited.
     'GET /record',
     // The comparison pages (decision 0052), rate-limited.
@@ -48,6 +49,12 @@ const UNAUTHENTICATED_ROUTES = {
     // records, no database read, rate-limited, noindex.
     'GET /sample-audit-packet.pdf',
     'GET /es/sample-audit-packet.pdf',
+    // A link a site shares with its auditor (decision 0082): the token in the
+    // path resolves through app.resolve_auditor_link; read-only, rate-limited.
+    'GET /api/auditor/:token',
+    'GET /api/auditor/:token/visits',
+    'GET /api/auditor/:token/check',
+    'GET /api/auditor/:token/packet.pdf',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',

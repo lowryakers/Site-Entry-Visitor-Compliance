@@ -1,6 +1,7 @@
 // Every email the product sends, in both languages. Plain text: it reaches
 // every inbox, and a sign-in link needs nothing more.
 import type { Language } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import { z } from 'zod';
 
 export interface RenderedEmail {
@@ -23,7 +24,7 @@ const FALLBACK = {
 } as const;
 /** The button's words for each sign-in email, in both languages. */
 const BUTTON = {
-  signIn: { en: 'Sign in to Entrisa', es: 'Entrar en Entrisa' },
+  signIn: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   confirm: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite: { en: 'Accept invite', es: 'Aceptar invitación' },
 } as const;
@@ -72,7 +73,7 @@ const CANCEL_REASON = {
     en: 'It’s missing something we need',
     es: 'Le falta algo que necesitamos',
   },
-  switching: { en: 'We’re switching to another tool', es: 'Cambiamos a otra herramienta' },
+  switching: { en: 'We’re switching to another tool', es: 'Estamos cambiando a otra herramienta' },
   other: { en: 'Something else', es: 'Otro motivo' },
 } as const;
 const PLAN_NAME = {
@@ -80,9 +81,24 @@ const PLAN_NAME = {
   yearly: { en: 'yearly', es: 'anual' },
 } as const;
 
+// The 60-day refund (decision 0080): the amount and the dates, never card details.
+const GuaranteeData = z.object({
+  organizationName: z.string(),
+  amountCents: z.int().nonnegative(),
+  refundedAt: z.iso.datetime({ offset: true }),
+  recordsUntil: z.iso.datetime({ offset: true }),
+  timeZone: z.string(),
+});
+type GuaranteeData = z.infer<typeof GuaranteeData>;
+const GuaranteeNoticeData = GuaranteeData.extend({ ownerName: z.string(), ownerEmail: z.email() });
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** A day in the site's time zone, in the email's language: "Feb 12, 2027", "12 feb 2027". */
+const day = (iso: string, timeZone: string, language: Language) =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone }).format(new Date(iso));
+
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
 
-// ── Staff emails (decision 0081) ────────────────────────────────────────────
+// ── Staff emails (decision 0085) ────────────────────────────────────────────
 // Names, counts and times only. Never a screening answer, a phone number or a
 // visitor's email: the daily log can go to an address outside the account.
 const AlertFailedData = z.strictObject({
@@ -97,6 +113,10 @@ const WeeklyData = z.strictObject({
   signIns: z.number().int().min(0),
   alertsSent: z.number().int().min(0),
   alertsFailed: z.number().int().min(0),
+  /** The week's records seals, oldest first; a day not sealed is absent (decision 0082). */
+  seals: z
+    .array(z.strictObject({ day: z.iso.date(), hash: z.string().regex(/^[0-9a-f]{64}$/) }))
+    .max(7),
   link: z.url(),
 });
 const DailyLogData = z.strictObject({
@@ -121,6 +141,23 @@ const DailyLogData = z.strictObject({
 type DailyLogData = z.infer<typeof DailyLogData>;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The week's seals, one per line: the day, then its whole SHA-256. */
+function sealLines(seals: z.infer<typeof WeeklyData>['seals'], language: Language): string {
+  const es = language === 'es';
+  if (!seals.length)
+    return es
+      ? 'Sellos de los registros: ningún día de esta semana tiene sello todavía.'
+      : 'Records seals: no day of this week is sealed yet.';
+  const day = new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const lines = seals.map((x) => `- ${day.format(new Date(`${x.day}T00:00:00Z`))}: ${x.hash}`);
+  return `${es ? 'Sellos de los registros de la semana' : 'The week’s records seals'}:\n${lines.join('\n')}`;
+}
 
 function logLine(v: DailyLogData['visits'][number], language: Language): string {
   const es = language === 'es';
@@ -294,8 +331,8 @@ export const TEMPLATES = {
       const notes = d.notes.length ? `\n\n${d.notes.join('\n')}` : '';
       return language === 'es'
         ? {
-            subject: `${who(d)} llegó a ${d.locationName} para verle`,
-            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y viene a verle.${notes}`,
+            subject: `${who(d)} llegó a ${d.locationName} y pregunta por usted`,
+            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y está aquí para reunirse con usted.${notes}`,
           }
         : {
             subject: `${who(d)} is here to see you at ${d.locationName}`,
@@ -309,7 +346,7 @@ export const TEMPLATES = {
       language === 'es'
         ? {
             subject: `${who(d)} no pudo registrarse en ${d.locationName}`,
-            text: `Hola ${d.hostName}:\n\n${who(d)} vino a verle a ${d.locationName}, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
+            text: `Hola ${d.hostName}:\n\n${who(d)} vino a ${d.locationName} para reunirse con usted, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
           }
         : {
             subject: `${who(d)} could not sign in at ${d.locationName}`,
@@ -404,7 +441,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owners (decision 0081): host alerts the outbox gave up on.
+  // To the owners (decision 0085): host alerts the outbox gave up on.
   host_alert_failed: {
     data: AlertFailedData,
     render: (d: z.infer<typeof AlertFailedData>, language: Language): RenderedEmail => {
@@ -421,7 +458,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owners (decision 0081): last week in one line.
+  // To the owners (decision 0085): last week in one line.
   weekly_summary: {
     data: WeeklyData,
     render: (d: z.infer<typeof WeeklyData>, language: Language): RenderedEmail => {
@@ -429,15 +466,15 @@ export const TEMPLATES = {
       return language === 'es'
         ? {
             subject: `${site}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}`,
-            text: `${d.organizationName}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}, ${count(d.alertsSent, 'aviso enviado', 'avisos enviados')} a anfitriones, ${count(d.alertsFailed, 'fallido', 'fallidos')}.\n\nPuede desactivar este correo semanal en Configuración, Correos:\n\n${d.link}`,
+            text: `${d.organizationName}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}, ${count(d.alertsSent, 'aviso enviado', 'avisos enviados')} a anfitriones, ${count(d.alertsFailed, 'fallido', 'fallidos')}.\n\n${sealLines(d.seals, 'es')}\n\nPuede desactivar este correo semanal en Configuración, Correos:\n\n${d.link}`,
           }
         : {
             subject: `${site}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}`,
-            text: `${d.organizationName}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}, ${count(d.alertsSent, 'host alert', 'host alerts')} sent, ${d.alertsFailed} failed.\n\nTurn this weekly email off in Setup, Emails:\n\n${d.link}`,
+            text: `${d.organizationName}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}, ${count(d.alertsSent, 'host alert', 'host alerts')} sent, ${d.alertsFailed} failed.\n\n${sealLines(d.seals, 'en')}\n\nTurn this weekly email off in Setup, Emails:\n\n${d.link}`,
           };
     },
   },
-  // To the address an owner chose (decision 0081), which may be outside the
+  // To the address an owner chose (decision 0085), which may be outside the
   // site's team: yesterday's sign-ins, nothing a visitor answered.
   daily_log: {
     data: DailyLogData,
@@ -473,6 +510,43 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the owner who asked for the 60-day refund (decision 0080), in their language.
+  guarantee_refunded: {
+    data: GuaranteeData,
+    render: (d: GuaranteeData, language: Language): RenderedEmail => {
+      const amount = dollars(d.amountCents);
+      const on = day(d.refundedAt, d.timeZone, language);
+      const until = day(d.recordsUntil, d.timeZone, language);
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `Reembolsamos ${amount} y su plan de Entrisa terminó`,
+            text: `Reembolsamos ${amount} el ${on}. Suele aparecer en su tarjeta en 5 a 10 días hábiles.\n\nEl plan de ${d.organizationName} terminó. Puede entrar y descargar sus registros hasta el ${until}.\n\n¿Preguntas? Responda a este correo o escriba a ${COMPANY.email}.`,
+          }
+        : {
+            subject: `We refunded ${amount} and your Entrisa plan has ended`,
+            text: `We refunded ${amount} on ${on}. It usually shows on your card in 5 to 10 business days.\n\nThe plan for ${d.organizationName} has ended. You can sign in and download your records until ${until}.\n\nQuestions? Reply to this email or write to ${COMPANY.email}.`,
+          };
+    },
+  },
+  // To the company's own inbox: a site took the 60-day refund (decision 0080).
+  guarantee_refund_notice: {
+    data: GuaranteeNoticeData,
+    render: (d: z.infer<typeof GuaranteeNoticeData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const amount = dollars(d.amountCents);
+      const on = day(d.refundedAt, d.timeZone, language);
+      return language === 'es'
+        ? {
+            subject: `${site} pidió el reembolso de 60 días: ${amount}`,
+            text: `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, pidió el reembolso completo desde Facturación. Se reembolsaron ${amount} el ${on} y la suscripción terminó.`,
+          }
+        : {
+            subject: `${site} took the 60-day refund: ${amount}`,
+            text: `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, asked for the full refund from Billing. ${amount} was refunded on ${on} and the subscription has ended.`,
+          };
+    },
+  },
 } as const;
 
 export type TemplateName = keyof typeof TEMPLATES;
@@ -505,6 +579,10 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   weekly_summary: (d, l) =>
     TEMPLATES.weekly_summary.render(TEMPLATES.weekly_summary.data.parse(d), l),
   daily_log: (d, l) => TEMPLATES.daily_log.render(TEMPLATES.daily_log.data.parse(d), l),
+  guarantee_refunded: (d, l) =>
+    TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
+  guarantee_refund_notice: (d, l) =>
+    TEMPLATES.guarantee_refund_notice.render(TEMPLATES.guarantee_refund_notice.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

@@ -44,12 +44,16 @@ const REVIEWED = [
   'app.purge_expired_previous_records()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
+  // An auditor's link (decision 0082), opened before the org is known; and
+  // the nightly seal of each site's evidence, which emails its owners.
+  'app.resolve_auditor_link(p_token_hash text)',
+  'app.seal_records()',
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
-  // Staff emails (decision 0081): which site has a weekly line, a daily log or
+  // Staff emails (decision 0085): which site has a weekly line, a daily log or
   // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
   // a name or an address; also drops its own bookkeeping after 90 days.
   'app.staff_emails_due(p_now timestamp with time zone)',

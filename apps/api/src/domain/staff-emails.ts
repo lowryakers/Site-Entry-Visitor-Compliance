@@ -1,4 +1,5 @@
-// Staff emails (decision 0081): the owners' weekly line, the daily on-site log
+// Staff emails (decision 0085): the owners' weekly line with the week's
+// records seals, the daily on-site log
 // to an address an owner chose, and the owners told when a host alert is given
 // up on. One cross-tenant question (app.staff_emails_due) says what is due;
 // each email is then written inside its own site's tenant transaction, with
@@ -11,6 +12,7 @@ import { localize } from '@app/shared/locale';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
+import { sealsForWeek } from './auditor.ts';
 import { HOST_ALERT_TEMPLATES } from './hosts.ts';
 
 type Actor = { orgId: string; userId: string };
@@ -225,6 +227,8 @@ async function queueForSite(
       const data = {
         organizationName: site.name,
         weekOf: dayLabel(window.firstDay, language, { month: 'long', day: 'numeric' }),
+        // The week's records seals (decision 0082): a copy kept outside Entrisa.
+        seals: await sealsForWeek(tx, orgId, window.firstDay.toISOString().slice(0, 10)),
         signIns: Number(n.sign_ins ?? 0),
         alertsSent: Number(n.sent ?? 0),
         alertsFailed: Number(n.failed ?? 0),

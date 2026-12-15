@@ -16,7 +16,7 @@ export const HOST_ALERT_TEMPLATES = ['visitor_arrived', 'visitor_stopped'] as co
 
 /**
  * Whether an alert did not go through: the provider refused it, and it is
- * being retried or was given up on (decision 0081). The outbox's own result;
+ * being retried or was given up on (decision 0085). The outbox's own result;
  * a bounce reported later by the provider is not received here.
  */
 export const alertNotThrough = (e: string) =>
@@ -193,7 +193,7 @@ export async function queueHostAlert(
     .values({
       org_id: ids.orgId,
       to_address: host.email,
-      // On site now marks the visit whose host was not told (decision 0081).
+      // On site now marks the visit whose host was not told (decision 0085).
       visit_id: arrival.outcome === 'arrived' ? arrival.visitId : null,
       template: arrival.outcome === 'arrived' ? 'visitor_arrived' : 'visitor_stopped',
       language,

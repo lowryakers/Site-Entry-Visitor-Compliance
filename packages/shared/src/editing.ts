@@ -77,7 +77,7 @@ export const Host = z.object({
   language: Language,
   /**
    * The newest alert to this host's address did not go through (decision
-   * 0081). Staff screens only: the visitor's list carries names alone.
+   * 0085). Staff screens only: the visitor's list carries names alone.
    */
   alertFailed: z.boolean(),
 });

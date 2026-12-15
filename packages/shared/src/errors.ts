@@ -46,7 +46,7 @@ export const ErrorResponse = z.object({
      */
     canContinue: z.boolean().optional(),
     /**
-     * The request's id, as the server's log has it (decision 0081): the staff
+     * The request's id, as the server's log has it (decision 0085): the staff
      * app's Help email carries the last one, so support can find what failed.
      */
     id: z.string().max(40).optional(),

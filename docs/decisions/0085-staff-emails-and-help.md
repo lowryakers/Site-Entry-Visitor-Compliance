@@ -1,7 +1,7 @@
-# 0081 Staff emails and Help
+# 0085 Staff emails and Help
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-P of the December 14
-build plan. Migration 0039.
+build plan. Migration 0041.
 
 **Problem:** when the email telling a host their visitor arrived does not go
 through, nobody knows: the visitor waits at the gate and the outbox keeps the
@@ -43,6 +43,13 @@ obvious way to ask for help, and support has nothing to find the failure by.
   sent or given up on. On by default; an owner turns it off on Setup, Emails,
   and the email's last line says so with a link. Not sent for a week before
   the site existed.
+- **The week's records seals in the weekly email** (owner, December 14, 2026;
+  decision 0082 makes them nightly). Under the one line, each sealed day of the
+  week, oldest first: its date and its whole SHA-256, from `sealsForWeek`. A
+  week with no sealed day says so in one line. The hourly job seals any day
+  still due before it writes the weekly email, so Sunday is in it. The packet
+  cover and the auditor's page say again that the owners get the week's seals
+  by email each Monday, unless they turn the weekly email off.
 - **The daily on-site log** (`daily_log`), off until an owner types an address
   on Setup, Emails. Each morning from 06:00 in the site's time zone, the day
   before's visits, in order: time in, time out ("still signed in", or "closed

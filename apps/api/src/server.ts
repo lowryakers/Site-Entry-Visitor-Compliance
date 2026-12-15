@@ -24,6 +24,7 @@ import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
+import { auditorRoutes } from './routes/auditor.ts';
 import { samplePacketRoutes } from './routes/sample-packet.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
@@ -112,7 +113,7 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
-  /** The clock the review banner's rules and a helper's end read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
@@ -136,7 +137,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     // Unique across restarts and instances, unlike Fastify's counter, so an
-    // error id a staff member sends with Help finds one request (decision 0081).
+    // error id a staff member sends with Help finds one request (decision 0085).
     genReqId: () => randomBytes(6).toString('base64url'),
     logger: {
       level: deps.logLevel ?? 'info',
@@ -242,6 +243,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(contentRoutes(deps.db));
   await app.register(brandingRoutes(deps.db));
   await app.register(exportRoutes(deps.db));
+  await app.register(auditorRoutes(deps.db, publicUrl));
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
   await app.register(procedureRoutes(deps.db));
@@ -265,6 +267,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
       coupons: deps.retentionCoupons ?? NO_COUPONS,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
+      ...(deps.now ? { now: deps.now } : {}),
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));

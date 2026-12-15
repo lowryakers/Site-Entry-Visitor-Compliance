@@ -17,7 +17,8 @@ export const staffEs: StaffMessages = {
   'signup.unavailable.before': 'El registro no está disponible por el momento. Escriba a',
   'signup.industry': '¿Qué tipo de sitio es?',
   'signup.setup': '¿Cuánto quiere que configuremos?',
-  'signup.setup.lean': 'Solo lo esencial: revisión, las reglas básicas y un registro firmado',
+  'signup.setup.lean':
+    'Solo lo esencial: preguntas de salud, las reglas básicas y un registro firmado',
   'signup.setup.full': 'El paquete completo: todo lo que incluye',
   'signup.setup.hint':
     'En cualquier caso, después puede agregar, cambiar o quitar cualquier pregunta o acuerdo.',
@@ -104,11 +105,28 @@ export const staffEs: StaffMessages = {
   'export.rollCalls': 'Descargar pases de lista (CSV)',
   'export.invalid':
     'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
+  // es: needs a native read (auditor links, decision 0082)
+  'share.title': 'Compartir con un auditor',
+  'share.intro':
+    'Un enlace a los registros de estas fechas que el auditor puede leer, buscar y comprobar, sin poder cambiarlos. Cada apertura queda registrada.',
+  'share.until': 'El enlace funciona hasta',
+  'share.untilInvalid': 'Elija un día entre hoy y dentro de {max} días.',
+  'share.create': 'Crear enlace para auditor',
+  'share.made': 'Envíe este enlace al auditor. Solo se muestra ahora.',
+  'share.link': 'Enlace para auditor',
+  'share.copy': 'Copiar enlace',
+  'share.copied': 'Copiado',
+  'share.failed': 'No funcionó. Inténtelo de nuevo.',
+  'share.active': 'Enlaces que funcionan ahora',
+  'share.item': 'Del {from} al {to} · hasta el {until}',
+  'share.byOpened': 'Creado por {name} · abierto {n} veces',
+  'share.revoke': 'Detener enlace',
+  'share.revokeLabel': 'Detener enlace, del {from} al {to}',
   'documents.title': 'Documentos',
   'documents.kind.insurance': 'Certificado de seguro',
   'documents.current': 'Registrado, válido hasta el {date}',
   'documents.expiredOn': 'Venció el {date}',
-  'documents.missing': 'No se entregó',
+  'documents.missing': 'No se indicó',
   'documents.open': 'Abrir',
   'documents.add': 'Agregar archivo',
   'documents.addTitle': 'Agregar certificado de seguro',
@@ -118,7 +136,7 @@ export const staffEs: StaffMessages = {
   'documents.addCancel': 'Cancelar',
   'documents.addedLater': 'Agregado después por {name}, {date}. Vigente hasta {expires}.',
   'documents.addedLaterExpired': 'Agregado después por {name}, {date}. Vencido el {expires}.',
-  'documents.notGivenAtSignIn': 'No se entregó al registrarse.',
+  'documents.notGivenAtSignIn': 'No se indicó al registrarse.',
   'documents.notStored':
     'No se guardó: se alcanzó el límite diario de archivos del sitio. Revíselo en persona o agréguelo aquí.',
   'documents.notStoredAtSignIn': 'No se guardó al registrarse (límite diario de archivos).',
@@ -136,7 +154,7 @@ export const staffEs: StaffMessages = {
   // ── Archivos enviados directamente al almacén (decisión 0058) ──
   // Spanish below needs a native speaker's read; it has not had one.
   'documents.upload.received': 'Recibido',
-  'documents.upload.waiting': 'Esperando la subida',
+  'documents.upload.waiting': 'Esperando la carga',
   'documents.upload.notReceived': 'No recibido',
   'documents.upload.preparing': 'Preparando el archivo…',
   'documents.upload.uploading': 'Subiendo… {percent}%',
@@ -145,9 +163,9 @@ export const staffEs: StaffMessages = {
   'documents.upload.retry': 'Reintentar',
   'documents.upload.failedNetwork':
     'El archivo no se envió. Revise la conexión y toque Reintentar.',
-  'documents.flag.waiting': 'Seguro: esperando la subida',
+  'documents.flag.waiting': 'Seguro: esperando la carga',
   'documents.flag.notReceived': 'Seguro no recibido',
-  'schedule.bolWaiting': 'Conocimiento de embarque: esperando la subida',
+  'schedule.bolWaiting': 'Conocimiento de embarque: esperando la carga',
   'schedule.bolNotReceived': 'Conocimiento de embarque no recibido',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',
@@ -227,7 +245,7 @@ export const staffEs: StaffMessages = {
   'team.newRole': 'Rol',
   'team.invite': 'Enviar invitación',
   'team.sent': 'Invitación enviada a {email}. El enlace funciona durante 7 días.',
-  'visit.screeningPassed': 'Pasó la revisión',
+  'visit.screeningPassed': 'Pasó las preguntas de salud',
   'retention.title': 'Cuánto tiempo se guardan los registros',
   'retention.hint':
     'Los registros de visitas y los acuerdos firmados más antiguos se eliminan automáticamente cada noche. Descargue antes lo que necesite guardar por más tiempo.',
@@ -359,7 +377,7 @@ export const staffEs: StaffMessages = {
   'question.kind.yes_no': 'Sí o no',
   'question.kind.choice': 'Elegir una opción',
   'question.required': 'La respuesta es obligatoria',
-  'question.screening': 'Detener el registro con una respuesta (revisión)',
+  'question.screening': 'Detener el registro con una respuesta (preguntas de salud)',
   'question.allowed': 'Respuesta que permite la entrada',
   'question.blockedMessage': 'Mensaje que se muestra al detener el registro',
   'question.options': 'Opciones',
@@ -479,7 +497,7 @@ export const staffEs: StaffMessages = {
   'cancel.reason.not_using': 'No lo usamos lo suficiente',
   'cancel.reason.temporary': 'Solo lo necesitamos parte del año',
   'cancel.reason.missing_feature': 'Le falta algo que necesitamos',
-  'cancel.reason.switching': 'Cambiamos a otra herramienta',
+  'cancel.reason.switching': 'Estamos cambiando a otra herramienta',
   'cancel.reason.other': 'Otro motivo',
   'cancel.noteMissing': 'Cuéntenos qué falta (opcional)',
   'cancel.noteSwitching': '¿Qué herramienta y qué le hizo cambiar? (opcional)',
@@ -514,6 +532,21 @@ export const staffEs: StaffMessages = {
   'cancel.download.failed':
     'No pudimos mostrar sus registros. Vuelva a cargar la página o descárguelos desde el registro de visitas.',
   'cancel.keep': 'Conservar mi plan',
+  // El reembolso completo de 60 días (decisión 0080). es: needs a native read
+  'billing.refundLine':
+    'Reembolso completo si lo pide a más tardar el {date} (60 días después de su primer cobro)', // es: needs a native read
+  'billing.refundButton': 'Obtener un reembolso completo', // es: needs a native read
+  'refund.question': '¿Reembolsar {amount} y terminar su plan ahora?', // es: needs a native read
+  'refund.records': 'Podrá descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.confirm': 'Reembolsar y terminar mi plan', // es: needs a native read
+  'refund.done': 'Reembolsamos {amount}.', // es: needs a native read
+  'refund.doneCard': 'Suele aparecer en su tarjeta en 5 a 10 días hábiles.', // es: needs a native read
+  'refund.doneRecords': 'Su plan terminó. Puede descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.back': 'Volver a Facturación', // es: needs a native read
+  'refund.failed':
+    'El reembolso no terminó. No se cobra nada dos veces: inténtelo de nuevo en un momento o escriba a {email}.', // es: needs a native read
+  'refund.closed':
+    'Ya pasaron los 60 días para el reembolso completo. Escriba a {email} si tiene preguntas.', // es: needs a native read
   'cancel.next': 'Después confirmará en Stripe.',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',
@@ -563,7 +596,7 @@ export const staffEs: StaffMessages = {
   'branding.welcome.hint':
     'Un mensaje corto que aparece debajo del nombre de su sitio en la primera pantalla de registro. Hasta 140 caracteres, solo texto.',
   'branding.welcome.legal':
-    'Esto es solo un saludo. No reemplaza los reconocimientos de seguridad y legales que firman los visitantes.',
+    'Esto es solo un saludo. No reemplaza las declaraciones de seguridad y legales que firman los visitantes.',
   'branding.welcome.englishFirst': 'Escriba primero el mensaje de bienvenida en inglés.',
   'branding.welcome.plain': 'El mensaje de bienvenida es solo texto: sin enlaces ni HTML.',
   'branding.welcome.oneLine': 'Escriba el mensaje de bienvenida en una sola línea.',
@@ -621,8 +654,8 @@ export const staffEs: StaffMessages = {
   'schedule.status.arrived': 'Llegó',
   'schedule.status.no_show': 'No se presentó',
   'schedule.status.canceled': 'Cancelado',
-  'schedule.door': 'Andén',
-  'schedule.doorFor': 'Andén para {company}',
+  'schedule.door': 'Puerta',
+  'schedule.doorFor': 'Puerta para {company}',
   'schedule.noDoor': '—',
   'schedule.doorIs': 'Puerta {door}',
   'schedule.pending': 'Faltan los datos del conductor',
@@ -850,7 +883,7 @@ export const staffEs: StaffMessages = {
     'Rechácelo si la hora está a más de 5 minutos de su reloj. Entrisa-Delivery es igual en cada reintento, así puede omitir uno que ya tiene.',
   // es: needs a native read
   'integrations.fields':
-    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca respuestas de evaluación ni firmas.',
+    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca las respuestas a las preguntas de salud ni las firmas.',
   // es: needs a native read
   'integrations.deliveries': 'Últimos 20 envíos',
   // es: needs a native read
@@ -971,7 +1004,7 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
-  // Staff emails and Help (decision 0081).
+  // Staff emails and Help (decision 0085).
   // es: needs a native read
   'help.button': 'Ayuda',
   // es: needs a native read
@@ -1003,7 +1036,7 @@ export const staffEs: StaffMessages = {
   'emails.weekly': 'Resumen semanal para los dueños',
   // es: needs a native read
   'emails.weeklyHint':
-    'Cada lunes por la mañana, una línea: los registros de la semana pasada, los avisos a anfitriones enviados y los que fallaron.',
+    'Cada lunes por la mañana, una línea: los registros de la semana pasada, los avisos a anfitriones enviados y los que fallaron. Debajo, los sellos de los registros de la semana, una copia que queda fuera de Entrisa.',
   // es: needs a native read
   'emails.daily': 'Registro diario del sitio',
   // es: needs a native read

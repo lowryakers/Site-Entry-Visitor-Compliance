@@ -8,6 +8,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
 import { BillingPage } from './BillingPage.tsx';
+import { RefundPage } from './RefundPage.tsx';
 import {
   BACK_FROM_CHECKOUT,
   returnFromCheckoutStartedOnStart,
@@ -315,6 +316,17 @@ export default function StaffApp() {
               ['trialing', 'active', 'past_due'].includes(billing.status) &&
               !billing.cancelAtPeriodEnd ? (
               <CancelPage billing={billing} />
+            ) : (
+              <Redirect to="/billing" replace />
+            )}
+          </Route>
+          <Route path="/billing/refund">
+            {/* The 60-day full refund (decision 0080): the owner's alone. The
+                page asks the server whether it can be had, and for how much. */}
+            {billing === null && !billingFailed ? (
+              <p>{t('common.loading')}</p>
+            ) : isOwner && billing?.enabled ? (
+              <RefundPage onRefresh={refreshBilling} />
             ) : (
               <Redirect to="/billing" replace />
             )}

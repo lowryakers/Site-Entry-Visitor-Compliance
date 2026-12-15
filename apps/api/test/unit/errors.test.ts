@@ -18,7 +18,7 @@ import { HttpError } from '../../src/http/http-error.ts';
 const LEAKED =
   "Permission denied. The provided key 'rk_live_*****cQ7Z' does not have the required permissions for this endpoint on account 'acct_123'.";
 
-/** Every error names its request (decision 0081). */
+/** Every error names its request (decision 0085). */
 const REQUEST_ID = expect.any(String) as string;
 
 const logged: string[] = [];
@@ -139,7 +139,7 @@ describe('any other unexpected error', () => {
     expect(res.body).not.toContain('secret detail');
   });
 
-  it('carries the id the log line has, so a Help email leads to it (decision 0081)', async () => {
+  it('carries the id the log line has, so a Help email leads to it (decision 0085)', async () => {
     const id = ErrorResponse.parse((await get('/generic')).json()).error.id;
     expect(id).toBeTruthy();
     const line = logged

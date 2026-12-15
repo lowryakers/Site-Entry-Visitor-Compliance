@@ -6,7 +6,7 @@
 // in App.tsx, then, under /app, a route in the staff app, and for /app/setup a
 // #section that Setup really has. Covers links added later without anyone
 // listing them. (PR-F's setup-help email pointed at /setup#team, outside the
-// staff app, and nothing noticed: decision 0081.)
+// staff app, and nothing noticed: decision 0085.)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

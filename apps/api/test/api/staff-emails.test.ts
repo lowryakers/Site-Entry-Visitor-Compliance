@@ -1,4 +1,4 @@
-// Staff emails (decision 0081): a host alert that does not go through shows a
+// Staff emails (decision 0085): a host alert that does not go through shows a
 // red note on Hosts and On site and is emailed to the owners; the owners' weekly
 // line; the opt-in daily on-site log; the owner-only settings, audited. No
 // email carries a visitor's answer, phone or email.
@@ -344,6 +344,12 @@ describe('the weekly line and the daily log', () => {
     expect(renderEmail('weekly_summary', weekly[0]?.data, 'es').text).toContain(
       '2 registros, 1 aviso enviado a anfitriones, 1 fallido.',
     );
+    // No day of the week sealed yet: said plainly, in both languages.
+    expect(weekly[0]?.data.seals).toEqual([]);
+    expect(en.text).toContain('Records seals: no day of this week is sealed yet.');
+    expect(renderEmail('weekly_summary', weekly[0]?.data, 'es').text).toContain(
+      'Sellos de los registros: ningún día de esta semana tiene sello todavía.',
+    );
 
     // Turned off: the next Monday sends nothing.
     await as(site.cookie, 'PUT', '/api/staff/email-settings', {
@@ -366,6 +372,57 @@ describe('the weekly line and the daily log', () => {
     expect(all).not.toContain(VISITOR_DOMAIN);
     // The copy rules hold for every email queued here (decision 0067, rule 4).
     expect(all).not.toMatch(BANNED);
+  });
+
+  it('lists the week’s seven records seals under the line, oldest first, each with its date', async () => {
+    const site = await signUpAndSignIn(app, 'Seal Foods');
+    const { rows: org } = await admin.query<{ org_id: string }>(
+      'SELECT org_id FROM users WHERE email = $1',
+      [site.email],
+    );
+    const orgId = org[0]?.org_id ?? '';
+    // This week's seven days, Monday first, as the nightly seal would chain them.
+    const { rows: days } = await admin.query<{ day: string }>(
+      `SELECT (date_trunc('week', now() AT TIME ZONE 'America/Denver')::date + n)::text AS day
+         FROM generate_series(0, 6) AS n ORDER BY n`,
+    );
+    const hashes: string[] = [];
+    let previous: { id: string; hash: string } | null = null;
+    for (const [i, { day }] of days.entries()) {
+      const hash = (i + 10).toString(16).repeat(64).slice(0, 64);
+      const made: { id: string }[] = (
+        await admin.query<{ id: string }>(
+          `INSERT INTO record_seals (org_id, day, timezone, evidence_rows, digest, previous_seal_id, previous_hash, hash)
+         VALUES ($1, $2, 'America/Denver', 0, $3, $4, $5, $3) RETURNING id`,
+          [orgId, day, hash, previous?.id ?? null, previous?.hash ?? null],
+        )
+      ).rows;
+      previous = { id: made[0]?.id ?? '', hash };
+      hashes.push(hash);
+    }
+
+    await queueStaffEmails(db, PUBLIC_URL, await nextMonday('7 hours 30 minutes'), quiet);
+    const [weekly] = await queued(site.email, 'weekly_summary');
+    expect(weekly?.data.seals).toEqual(days.map(({ day }, i) => ({ day, hash: hashes[i] })));
+    for (const language of ['en', 'es'] as const) {
+      const text = renderEmail('weekly_summary', weekly?.data, language).text;
+      const [line, seals] = text.split('\n\n');
+      // The one line first; the seals under it, a heading and seven dated lines.
+      expect(line).toContain(language === 'es' ? 'semana del' : 'week of');
+      const listed = (seals ?? '').split('\n').slice(1);
+      expect(listed).toHaveLength(7);
+      const label = new Intl.DateTimeFormat(language, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+      listed.forEach((l, i) => {
+        expect(l).toBe(
+          `- ${label.format(new Date(`${days[i]?.day ?? ''}T00:00:00Z`))}: ${hashes[i] ?? ''}`,
+        );
+      });
+    }
   });
 
   it('never reads an answer: the module that writes them does not touch visits.answers', () => {

@@ -28,7 +28,7 @@ const languageOf = (request: FastifyRequest): 'en' | 'es' =>
   /^\s*es\b/i.test(request.headers['accept-language'] ?? '') ? 'es' : 'en';
 
 /**
- * Every error names its request (decision 0081): the id the server's log
+ * Every error names its request (decision 0085): the id the server's log
  * carries as reqId, so a staff member's Help email leads to the failure.
  */
 const withId = (body: ErrorResponse, request: FastifyRequest): ErrorResponse => ({
@@ -39,6 +39,16 @@ const withId = (body: ErrorResponse, request: FastifyRequest): ErrorResponse => 
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
+      // Which fields were refused, never what they held (debug: a 400's cause in a CI log).
+      request.log.debug(
+        {
+          refused: {
+            in: error.validationContext,
+            issues: error.validation.map((v) => ({ path: v.instancePath, code: v.keyword })),
+          },
+        },
+        'request refused: invalid fields',
+      );
       const body: ErrorResponse = { error: { code: 'invalid_request', message: error.message } };
       return reply.code(400).send(withId(body, request));
     }

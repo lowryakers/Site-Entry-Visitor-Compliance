@@ -56,7 +56,7 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [schedulingIn, setSchedulingIn] = useState(false);
-  // Emails are the owner's alone (decision 0081): nobody else loads them.
+  // Emails are the owner's alone (decision 0085): nobody else loads them.
   const isOwner = myRole === 'owner';
   const [emailsIn, setEmailsIn] = useState(false);
   const emailsLoaded = useCallback(() => {
