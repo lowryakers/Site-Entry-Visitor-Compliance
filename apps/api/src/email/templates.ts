@@ -23,7 +23,7 @@ const FALLBACK = {
 } as const;
 /** The button's words for each sign-in email, in both languages. */
 const BUTTON = {
-  signIn: { en: 'Sign in to Entrisa', es: 'Entrar en Entrisa' },
+  signIn: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   confirm: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite: { en: 'Accept invite', es: 'Aceptar invitación' },
 } as const;
@@ -72,7 +72,7 @@ const CANCEL_REASON = {
     en: 'It’s missing something we need',
     es: 'Le falta algo que necesitamos',
   },
-  switching: { en: 'We’re switching to another tool', es: 'Cambiamos a otra herramienta' },
+  switching: { en: 'We’re switching to another tool', es: 'Estamos cambiando a otra herramienta' },
   other: { en: 'Something else', es: 'Otro motivo' },
 } as const;
 const PLAN_NAME = {
@@ -235,8 +235,8 @@ export const TEMPLATES = {
       const notes = d.notes.length ? `\n\n${d.notes.join('\n')}` : '';
       return language === 'es'
         ? {
-            subject: `${who(d)} llegó a ${d.locationName} para verle`,
-            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y viene a verle.${notes}`,
+            subject: `${who(d)} llegó a ${d.locationName} y pregunta por usted`,
+            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y está aquí para reunirse con usted.${notes}`,
           }
         : {
             subject: `${who(d)} is here to see you at ${d.locationName}`,
@@ -250,7 +250,7 @@ export const TEMPLATES = {
       language === 'es'
         ? {
             subject: `${who(d)} no pudo registrarse en ${d.locationName}`,
-            text: `Hola ${d.hostName}:\n\n${who(d)} vino a verle a ${d.locationName}, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
+            text: `Hola ${d.hostName}:\n\n${who(d)} vino a ${d.locationName} para reunirse con usted, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
           }
         : {
             subject: `${who(d)} could not sign in at ${d.locationName}`,

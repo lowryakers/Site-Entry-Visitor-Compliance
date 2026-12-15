@@ -44,7 +44,7 @@ export const PRICING_TEXT = {
   },
   clockRefund: {
     en: `then a full refund on request if you cancel within ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} days after your first paid charge`,
-    es: `luego un reembolso completo si lo pide y cancela dentro de los ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} días posteriores a su primer cargo`,
+    es: `luego un reembolso completo si lo pide y cancela dentro de los ${n(REFUND_DAYS_AFTER_FIRST_CHARGE)} días posteriores a su primer cobro de pago`,
   },
   includedHeading: { en: 'Included', es: 'Incluido' },
   included: {

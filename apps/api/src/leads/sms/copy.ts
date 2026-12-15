@@ -45,5 +45,5 @@ export function renderSms(language: Language, first: string, org: string): strin
 /** The short answer to HELP, unless the provider answers it itself. */
 export const SMS_HELP: Record<Language, string> = {
   en: 'Entrisa: questions about your setup? Email hello@entrisa.com. Reply STOP to opt out.',
-  es: 'Entrisa: preguntas sobre su configuracion? Escriba a hello@entrisa.com. Responda STOP para cancelar.',
+  es: 'Entrisa: preguntas sobre su configuracion? Escriba a hello@entrisa.com. Responda STOP para no recibir mas mensajes.',
 };
