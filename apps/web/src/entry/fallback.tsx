@@ -9,7 +9,7 @@
 // no number.
 import type { LocalizedText } from '@app/shared';
 import { localize, telHref } from '@app/shared/locale';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useI18n } from '../i18n/i18n.tsx';
 
 /** How long a load or a sign-in may take before the visitor is told what else to do. */
@@ -43,10 +43,17 @@ export const fallbackStore = {
   },
 };
 
-/** True once `ms` have passed while `waiting`; false again as soon as it is not. */
+/**
+ * True once `ms` have passed while `waiting`; false again as soon as it is not.
+ *
+ * The timer is set in a layout effect, in the same commit that draws the
+ * waiting screen ("Loading…", "Signing in…"), so that screen is never on view
+ * without its timer running. A passive effect runs after the paint, which on a
+ * slow phone (or a slow WebKit test runner) can be later still.
+ */
 export function useTooLong(waiting: boolean, ms = FALLBACK_MS): boolean {
   const [late, setLate] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!waiting) return;
     const id = setTimeout(() => {
       setLate(true);
