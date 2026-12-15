@@ -146,6 +146,14 @@ export async function keepFrom(
         const d = given[kind];
         return d && 'data' in d ? [{ kind, expiresOn: d.expiresOn, data: d.data }] : [];
       });
+  // Files that reached the bucket while there was signal: their upload id is
+  // enough, and the server attaches the file it already holds.
+  const inBucket = stop
+    ? []
+    : vt.documents.flatMap((kind) => {
+        const d = given[kind];
+        return d && 'uploadId' in d ? [{ kind, uploadId: d.uploadId }] : [];
+      });
   await keepSignIn(
     token,
     {
@@ -164,7 +172,7 @@ export async function keepFrom(
             ),
         signatures: stop ? [] : request.signatures,
       },
-      files: files.map(({ kind, expiresOn }) => ({ kind, expiresOn })),
+      files: [...files.map(({ kind, expiresOn }) => ({ kind, expiresOn })), ...inBucket],
       typeName: vt.name,
     },
     files.map(({ kind, data }) => ({ kind, data })),

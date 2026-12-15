@@ -8,7 +8,8 @@
 //   a lost answer is always safe.
 // - Never a screening answer: only "passed" or "stopped" (decision 0021).
 //   The type below has no field that could hold one.
-// - Sent oldest first; files go one sign-in at a time, others up to 25 at once.
+// - Sent oldest first; files kept here go one sign-in at a time, others up to
+//   25 at once. A file already in the bucket is named by its upload id only.
 // - Removed, with its files, as soon as the server has it. Removed unsent once
 //   it is older than OFFLINE_EXPIRE_DAYS by this device's clock.
 // - One the server refused for good (it could not have come from the form)
@@ -26,8 +27,11 @@ import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
 
 export interface KeptSignIn {
   request: Omit<OfflineSignInRequest, 'sentAt' | 'documents'>;
-  /** Files waiting in IndexedDB, sent with it. */
-  files: { kind: DocumentKind; expiresOn: string }[];
+  /**
+   * Its documents: a file waiting in IndexedDB, sent with it, or one that
+   * reached the bucket before the signal dropped, named by its upload id.
+   */
+  files: ({ kind: DocumentKind; expiresOn: string } | { kind: DocumentKind; uploadId: string })[];
   /** For this device's On site now (staff, decision 0090): the type's name. */
   typeName: LocalizedText;
   /** The server refused it for a reason a resend will not change. */
@@ -118,15 +122,20 @@ export function flush(token: string, send: Send): Promise<'sent' | 'later'> {
         const open = read(token).filter((k) => !k.refused);
         const first = open[0];
         if (!first) return 'sent';
-        // A sign-in with files goes alone; others go together, up to the next one with files.
-        const withFiles = open.findIndex((k) => k.files.length);
-        const sendNow = first.files.length
+        // A sign-in with files kept here goes alone; others go together, up to the next one.
+        const heavy = (k: KeptSignIn) => k.files.some((f) => !('uploadId' in f));
+        const withFiles = open.findIndex(heavy);
+        const sendNow = heavy(first)
           ? [first]
           : open.slice(0, withFiles === -1 ? BATCH : Math.min(BATCH, withFiles));
         const signIns: OfflineSignInRequest[] = [];
         for (const k of sendNow) {
           const documents = [];
           for (const f of k.files) {
+            if ('uploadId' in f) {
+              documents.push(f);
+              continue;
+            }
             const data = await keptFile(k.request.clientId, f.kind);
             if (data) documents.push({ ...f, data });
           }

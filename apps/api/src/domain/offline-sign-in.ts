@@ -35,6 +35,7 @@ import {
   enforceUploadCap,
   recordDocuments,
   siteToday,
+  type CheckedUploads,
   type DocumentCheck,
 } from './documents.ts';
 import { chosenHost } from './hosts.ts';
@@ -66,6 +67,8 @@ export async function signInOffline(
   request: OfflineSignInData,
   limits: { documentsMaxPerDay: number | null },
   receivedAt = new Date(),
+  /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
+  uploads: CheckedUploads = new Map(),
 ): Promise<OfflineSignInResponse> {
   const point = await tx
     .selectFrom('entry_points')
@@ -162,14 +165,17 @@ export async function signInOffline(
   const required = type.documents as DocumentKind[];
   let given = request.documents;
   let refused: DocumentKind[] = [];
-  if (limits.documentsMaxPerDay !== null && given.length) {
+  // A file sent to the bucket was counted when it was issued; one kept on the
+  // tablet is counted now.
+  const inline = given.filter((d) => 'data' in d);
+  if (limits.documentsMaxPerDay !== null && inline.length) {
     // At the day's limit the files are not stored, and staff see why (decision 0048).
     try {
-      await enforceUploadCap(tx, entry.locationId, given.length, limits.documentsMaxPerDay, true);
+      await enforceUploadCap(tx, entry.locationId, inline.length, limits.documentsMaxPerDay, true);
     } catch (e) {
       if (!(e instanceof HttpError) || e.statusCode !== 429) throw e;
-      refused = given.map((d) => d.kind);
-      given = [];
+      refused = inline.map((d) => d.kind);
+      given = given.filter((d) => !('data' in d));
     }
   }
   const documents: DocumentCheck = await checkDocuments(
@@ -177,6 +183,7 @@ export async function signInOffline(
     required,
     given,
     await siteToday(tx, entry.locationId),
+    uploads,
   );
 
   const personId = await findOrCreatePerson(tx, entry.orgId, request.person, false);
@@ -272,6 +279,8 @@ export async function claimClientId(
 }
 
 /** The answer already given for this id, if the server has it. */
+export const alreadyReceived = (tx: TenantTx, clientId: string) => earlier(tx, clientId);
+
 async function earlier(tx: TenantTx, clientId: string): Promise<OfflineSignInResponse | null> {
   const visit = await tx
     .selectFrom('visits')

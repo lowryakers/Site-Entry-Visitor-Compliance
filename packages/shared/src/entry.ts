@@ -345,17 +345,23 @@ export const OfflineSignInRequest = SignInRequest.omit({
   /** The tablet's clock when this was sent. */
   sentAt: z.iso.datetime({ offset: true }),
   screening: z.enum(['passed', 'stopped']),
-  /** Files kept on the tablet until now: always sent inside the request. */
+  /**
+   * Files kept on the tablet until now, sent inside the request, or files that
+   * reached the bucket before the signal dropped, named by their upload id.
+   */
   documents: z
     .array(
-      z.strictObject({
-        kind: DocumentKind,
-        expiresOn: day,
-        data: z
-          .string()
-          .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
-          .regex(/^[A-Za-z0-9+/]+={0,2}$/),
-      }),
+      z.union([
+        z.strictObject({
+          kind: DocumentKind,
+          expiresOn: day,
+          data: z
+            .string()
+            .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
+            .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+        }),
+        z.strictObject({ kind: DocumentKind, uploadId: z.uuid() }),
+      ]),
     )
     .max(DOCUMENT_KINDS_MAX)
     .default([]),

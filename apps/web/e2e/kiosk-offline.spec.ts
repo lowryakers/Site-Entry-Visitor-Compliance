@@ -10,6 +10,7 @@ import { signUpSiteByRequest } from './accounts.ts';
 import {
   answer,
   answerAll,
+  dayFromToday,
   fillContact,
   giveDocuments,
   screenIsSound,
@@ -420,4 +421,71 @@ test('200 sign-ins kept with no signal, a reload, then a flaky signal: 0 lost, 0
   expect(firstSent).toEqual(
     [...firstSent].sort((a, b) => (a === 'Gus' ? -1 : b === 'Gus' ? 1 : a.localeCompare(b))),
   );
+});
+
+test('the signal drops right after the file reached the bucket: sent again, the visit has it once', async ({
+  page,
+  context,
+}, info) => {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kifile-${info.project.name}`);
+  await openWithSignal(page, path);
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await expect(page.getByRole('heading', { name: m['document.insurance.title'] })).toBeVisible();
+  await page.getByLabel(m['document.file']).setInputFiles({
+    name: 'certificate.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(`%PDF-1.4\n% certificate of insurance\n${'0'.repeat(60_000)}\n%%EOF\n`),
+  });
+  await page.getByLabel(m['document.expiresOn']).fill(dayFromToday(365));
+  // The file is in the bucket...
+  await expect(page.getByTestId('upload-status')).toHaveAttribute('data-phase', 'saved', {
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  // ...and then the signal drops, before the last signature.
+  await context.setOffline(true);
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  const [kept] = (await queued(page)) as { files: { kind: string; uploadId?: string }[] }[];
+  expect(kept?.files).toEqual([{ kind: 'insurance', uploadId: expect.any(String) as unknown }]);
+
+  // Back: the first send reaches the server but its answer is lost, so the tablet sends it again.
+  let sends = 0;
+  await context.route('**/api/entry/*/offline-visits', async (route) => {
+    const response = await route.fetch();
+    if (++sends === 1) return route.abort();
+    return route.fulfill({ response });
+  });
+  await context.setOffline(false);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return (await queued(page)).length;
+    })
+    .toBe(0);
+  expect(sends).toBeGreaterThanOrEqual(2);
+
+  const rosa = (await onSite(page)).filter((v) => v.visitorName === 'Rosa Gate');
+  expect(rosa).toHaveLength(1);
+  const detail = (await (
+    await page.request.get(`/api/staff/visits/${rosa[0]?.id ?? ''}`)
+  ).json()) as {
+    documents: { kind: string; documentId: string | null; status: string; source: string }[];
+  };
+  expect(detail.documents).toEqual([
+    expect.objectContaining({ kind: 'insurance', status: 'current', source: 'sign_in' }),
+  ]);
+  expect(detail.documents[0]?.documentId).toEqual(expect.any(String));
 });

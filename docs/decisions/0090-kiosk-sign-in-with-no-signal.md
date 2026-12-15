@@ -58,11 +58,31 @@ online.
 
 **Documents wait for signal.** With no signal, the document step keeps the
 photo or PDF on the tablet (the inline path of decision 0058, never the
-bucket's), and it is sent inside the kept sign-in. A sign-in with files is sent
-alone; others go 25 at a time. One edge is not covered: a file sent straight
-to the bucket while there was signal, when the signal then drops before the
-final tap, is not attached to the kept sign-in; the visit shows the document
-as missing, as any missing document is.
+bucket's), and it is sent inside the kept sign-in. A sign-in with such a file is
+sent alone; others go 25 at a time.
+
+**A file that reached the bucket before the signal dropped is attached when
+the sign-in arrives** (Lowry, December 15). The tablet keeps the file's upload
+id with the sign-in, not the file. When it arrives, the server checks the
+upload is this site's (its location, from a QR or kiosk page), of the kind
+named, and attached to nothing, then asks the bucket as a sign-in with signal
+does (decision 0058): what is stored and sealed is the server's own copy and
+the hash it computed, never what the tablet declared. A file the bucket
+refuses (not a photo or PDF) is left out and the visit shows the document as
+missing; an upload attached elsewhere, or another site's, refuses the
+sign-in. A resend is answered from the visit already stored and never touches
+the file again, so the file is attached once. An upload issued to a kiosk
+page is **held for 7 days** instead of 15 minutes before an unused one is
+swept from the bucket, so it is still there when the kept sign-in arrives; a
+retry never shortens the hold. A QR poster's uploads are unchanged. Checked:
+the file uploaded, the signal dropped before the last signature, the first send
+reaching the server with its answer lost and the tablet sending again: one
+visit, the file on it once, current (browser, every device); in the API, three
+hours of sweeps first, then three sends, two at once: one visit, one document,
+one link, the document's hash the file's own; the same upload named by a
+second sign-in or another site's tablet: refused. Broken on purpose: the
+server leaving the named file out makes the browser test find the document
+missing; a kiosk upload not held makes the API test find it swept.
 
 **The person is already inside, so the server records what the tablet
 recorded.** A kept sign-in is not refused for a rule that changed after the
@@ -214,6 +234,5 @@ two error codes, `offline_expired` and `already_received`.
 
 - The privacy notice should say that a kiosk tablet keeps sign-ins finished
   with no signal (names, contact, signatures, documents; never screening
-  answers) until they are sent, at most 7 days, and its last form.
-- A file sent to the bucket before the signal dropped, attached to the kept
-  sign-in.
+  answers) until they are sent, at most 7 days, and its last form. Queued for
+  the next Privacy version (Lowry, December 15).
