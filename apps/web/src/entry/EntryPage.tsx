@@ -214,9 +214,9 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     setLoadError(null);
     setAttempt((n) => n + 1);
   };
-  // Eight seconds without the form (decision 0072): the site's sentence and
+  // Eight seconds from opening the link without the form (decision 0072): the site's sentence and
   // number. The load goes on; if it arrives, the form replaces this screen.
-  const slow = useTooLong(config === null && loadError === null);
+  const slow = useTooLong(config === null && loadError === null, 'opened');
 
   if (loadError === 'not_found') {
     return (
@@ -426,7 +426,7 @@ function SignInFlow({
   // Eight seconds, or a failure: the site's sentence and number, above the
   // button that sends again. A sign-in still on its way is never sent twice:
   // its button stays "Signing in…" until it answers.
-  const sendSlow = useTooLong(sending);
+  const sendSlow = useTooLong(sending, 'now');
   const trouble =
     sendSlow || sendFailed ? (
       <Notice tone="warning">

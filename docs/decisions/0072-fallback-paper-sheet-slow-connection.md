@@ -11,8 +11,9 @@ check on how long the page takes to appear on a slow phone connection.
 ## Decided
 
 **After 8 seconds, the site's own sentence and phone number.** If the visitor
-check-in page has not loaded its form within 8 seconds, or a sign-in has not
-been answered within 8 seconds, or either fails outright, the visitor is shown
+check-in page has not loaded its form within 8 seconds of the visitor opening
+the link, or a sign-in has not been answered within 8 seconds of the tap, or
+either fails outright, the visitor is shown
 the site's sentence and, when the site gave one, a Call button (a `tel:` link).
 Try again stays, as the second button. The default sentence, used until the
 site writes its own:
@@ -89,16 +90,21 @@ update, not during the key press as Chromium does. The check now measures
 each element two animation frames after the Tab, as the screen shows it; what
 it requires is unchanged. 80 of 80 passed after the change.
 
-**A late fallback on the iPhone project, not yet explained** (December 15,
-after #122). Once, on a slow runner, "es: a check-in page that cannot load"
-did not show the fallback after the test moved the page's clock 8 seconds.
-It did not repeat in CI on the iPhone project (the spec 20 times on main's
-code, 80 passed; the cannot-load tests 20 times each with 3 workers, 40
-passed), and React has already set the timer
-by the time "Loading…" shows. The test now records the page's clock whenever
-an 8-second timer is set, and a failure prints it beside the paused time, so a
-recurrence says whether the timer was set after the pause (a clock restored
-late after the reload) or not at all.
+**The 8 seconds count from opening the link** (Lowry, December 14). A page
+load's 8 seconds start when the visitor opens the link (the page's navigation
+start, which `performance.now()` measures from), so the app's own download on
+a slow phone counts too: the timer fires at 8 seconds less the time already
+passed, and an app that starts after 8 seconds shows the fallback as its first
+screen. A sign-in's 8 seconds still start at the tap. The browser suite checks
+a slow load then a slow sign-in, a fast load (no fallback however long the
+visitor then takes), and an app that arrives after 8 seconds; counting from the
+app's start again fails the first and the last.
+
+This also settles a one-off failure on the iPhone project (December 15, after
+#122) that did not repeat in 120 runs: the load test reloaded the page under a
+still clock and expected the timer at exactly 8 seconds after "Loading…".
+Each scenario now opens the link in a fresh page whose clock starts with it,
+and the 8 seconds are measured by the page's own time since opening.
 
 ## Rejected
 

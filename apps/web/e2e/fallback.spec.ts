@@ -9,7 +9,7 @@ import type { BrowserContextOptions, Page, Route, TestInfo } from '@playwright/t
 import { expect, test } from './test.ts';
 import { signUpSite, type Site } from './accounts.ts';
 import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
-import { CATALOG, PACKS } from './packs.ts';
+import { CATALOG, entryUrl, PACKS } from './packs.ts';
 
 const SENTENCE = {
   en: 'Sign the clipboard at gate 2. We will add you.',
@@ -42,6 +42,35 @@ function phoneOf(info: TestInfo, locale: string): BrowserContextOptions {
 
 /** The entry config's own address: GET /api/entry/<token>, nothing below it. */
 const isConfig = (url: URL) => /^\/api\/entry\/[^/]+$/.test(url.pathname);
+
+/** As the app counts (decision 0072): 8 seconds from opening the link. */
+const FALLBACK_MS = 8_000;
+
+/** The time since the link was opened, by the page's own clock (what the app counts from). */
+const sinceOpened = (page: Page) => page.evaluate(() => performance.now());
+
+/**
+ * Opens the link with the page's clock standing still from the start, so 8
+ * seconds are exactly 8. The clock is installed in this page just before it
+ * opens the link, as a phone's starts when the link is opened.
+ */
+async function openWithStillClock(page: Page, path: string, waitUntil: 'load' | 'commit' = 'load') {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await page.goto(path, { waitUntil });
+}
+
+/** Holds the site's config: the requests wait until the test continues them. */
+async function holdConfig(page: Page): Promise<Route[]> {
+  const held: Route[] = [];
+  await page.route(
+    (url) => isConfig(url),
+    (route) => {
+      held.push(route);
+    },
+  );
+  return held;
+}
 
 /**
  * WCAG 2.4.11 Focus Not Obscured: Tab through the whole screen; every element
@@ -147,47 +176,29 @@ for (const language of ['en', 'es'] as const) {
     });
 
     // A visitor's phone that loaded this link before, then lost the network.
-    const context = await browser.newContext(phoneOf(info, language));
+    const earlier = await browser.newContext(phoneOf(info, language));
+    const before = await earlier.newPage();
+    await useLanguage(before, language);
+    await before.goto(site.qrPath);
+    await expect(before.getByRole('heading', { name: t['entry.chooseType'] })).toBeVisible();
+    const kept = await earlier.storageState();
+    await earlier.close();
+
+    // Later, the link opened again, with what the phone kept: the config does
+    // not answer (held until the test lets it go).
+    const context = await browser.newContext({ ...phoneOf(info, language), storageState: kept });
     const visitor = await context.newPage();
     await useLanguage(visitor, language);
-    await visitor.clock.install();
-    // For a failure's message: the page's own time whenever an 8-second timer is set.
-    await visitor.addInitScript(() => {
-      const w = window as unknown as { fallbackTimers: number[] };
-      w.fallbackTimers = [];
-      const set = window.setTimeout.bind(window);
-      window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
-        if (ms === 8_000) w.fallbackTimers.push(Date.now());
-        return set(handler, ms, ...rest);
-      }) as typeof window.setTimeout;
-    });
-    await visitor.goto(site.qrPath);
-    await expect(visitor.getByRole('heading', { name: t['entry.chooseType'] })).toBeVisible();
-    // The config does not answer: held until the test lets it go.
-    const held: Route[] = [];
-    await visitor.route(
-      (url) => isConfig(url),
-      (route) => {
-        held.push(route);
-      },
-    );
-    // The page's clock stands still from here, so 8 seconds are exactly 8.
-    const pausedAt = Date.now() + 1_000;
-    await visitor.clock.pauseAt(pausedAt);
-    await visitor.reload();
+    const held = await holdConfig(visitor);
+    await openWithStillClock(visitor, site.qrPath);
     await expect(visitor.getByRole('heading', { name: t['common.loading'] })).toBeVisible();
-    const pageTime = () =>
-      visitor.evaluate(() => ({
-        now: Date.now(),
-        timers: (window as unknown as { fallbackTimers: number[] }).fallbackTimers,
-      }));
-    const atLoading = await pageTime();
-    await visitor.clock.runFor(7_900);
+    const waited = await sinceOpened(visitor);
+    await visitor.clock.runFor(Math.floor(FALLBACK_MS - waited) - 100);
     await expect(visitor.getByText(SENTENCE[language])).toHaveCount(0);
-    await visitor.clock.runFor(100);
+    await visitor.clock.runFor(101);
     await expect(
       visitor.getByRole('heading', { name: t['entry.loadFailed'] }),
-      `the page's clock: paused at ${String(pausedAt)}; when Loading showed ${JSON.stringify(atLoading)}; now ${JSON.stringify(await pageTime())}`,
+      `8 s from opening: ${String(Math.round(waited))} ms had passed when Loading showed; now ${String(Math.round(await sinceOpened(visitor)))} ms`,
     ).toBeVisible();
     await visitor.clock.resume();
     await expect(visitor.getByText(SENTENCE[language])).toBeVisible();
@@ -290,3 +301,96 @@ for (const language of ['en', 'es'] as const) {
     await context.close();
   });
 }
+
+// Lowry's rule (decision 0072): a page load gets 8 seconds from when the
+// visitor opened the link, the app's own download included; a sign-in gets 8
+// seconds from the tap.
+test.describe('8 seconds from opening the link', () => {
+  const m = CATALOG.en;
+
+  test('a slow load shows the fallback at 8 s from opening; a slow sign-in then counts from the tap', async ({
+    browser,
+  }, info) => {
+    if (!driver) throw new Error('starter pack has no driver');
+    const context = await browser.newContext(phoneOf(info, 'en'));
+    const visitor = await context.newPage();
+    await useLanguage(visitor, 'en');
+    const held = await holdConfig(visitor);
+    await openWithStillClock(visitor, entryUrl('starter'));
+    await expect(visitor.getByRole('heading', { name: m['common.loading'] })).toBeVisible();
+    const waited = await sinceOpened(visitor);
+    await visitor.clock.runFor(Math.floor(FALLBACK_MS - waited) - 100);
+    await expect(visitor.getByRole('heading', { name: m['entry.loadFailed'] })).toHaveCount(0);
+    await visitor.clock.runFor(101);
+    await expect(visitor.getByRole('heading', { name: m['entry.loadFailed'] })).toBeVisible();
+    // The form arrives late: it replaces the fallback.
+    for (const route of held) await route.continue();
+    await expect(visitor.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
+
+    await visitor.clock.resume();
+    await visitor.getByRole('button', { name: driver.name.en }).click();
+    await visitor.getByLabel(m['details.firstName']).fill('Ana');
+    await visitor.getByLabel(m['details.lastName']).fill('Ruiz');
+    await fillContact(visitor, 'en');
+    await answerAll(visitor, driver.questions, 'en');
+    await visitor.getByRole('button', { name: m['common.continue'] }).click();
+    let sent: Route | null = null;
+    await visitor.route('**/api/entry/*/visits', (route) => {
+      sent = route;
+    });
+    for (let i = 0; i < driver.agreements.length; i++) {
+      await visitor.getByLabel(m['agreement.typedOnly']).check();
+      const last = i === driver.agreements.length - 1;
+      // Still from the last Sign (force: a still clock has no animation frames).
+      if (last) await visitor.clock.pauseAt((await visitor.evaluate(() => Date.now())) + 1_000);
+      await visitor.getByRole('button', { name: m['agreement.sign'] }).click({ force: last });
+    }
+    await expect.poll(() => sent !== null).toBe(true);
+    // Far more than 8 seconds since opening, but the sign-in counts from the tap.
+    const notice = visitor.getByTestId('send-fallback');
+    await visitor.clock.runFor(7_900);
+    await expect(notice).toHaveCount(0);
+    await visitor.clock.runFor(100);
+    await expect(notice.getByText(m['fallback.slowSend'])).toBeVisible();
+    await context.close();
+  });
+
+  test('a fast load keeps the normal flow: no fallback, however long the visitor then takes', async ({
+    browser,
+  }, info) => {
+    const context = await browser.newContext(phoneOf(info, 'en'));
+    const visitor = await context.newPage();
+    await useLanguage(visitor, 'en');
+    await openWithStillClock(visitor, entryUrl('starter'));
+    await expect(visitor.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
+    await visitor.clock.runFor(20_000);
+    await expect(visitor.getByRole('heading', { name: m['entry.chooseType'] })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: m['entry.loadFailed'] })).toHaveCount(0);
+    await context.close();
+  });
+
+  test('an app that arrives after 8 s shows the fallback at once when it starts', async ({
+    browser,
+  }, info) => {
+    const context = await browser.newContext(phoneOf(info, 'en'));
+    const visitor = await context.newPage();
+    await useLanguage(visitor, 'en');
+    await holdConfig(visitor);
+    // The app's own JavaScript is held: the page has its HTML, nothing runs.
+    const app: Route[] = [];
+    await visitor.route(
+      (url) => /^\/assets\/index-[^/]+\.js$/.test(url.pathname),
+      (route) => {
+        app.push(route);
+      },
+    );
+    await openWithStillClock(visitor, entryUrl('starter'), 'commit');
+    await expect.poll(() => app.length).toBe(1);
+    await visitor.clock.runFor(9_000);
+    for (const route of app) await route.continue();
+    // The clock does not move again: the fallback is the app's first screen.
+    await expect(visitor.getByRole('heading', { name: m['entry.loadFailed'] })).toBeVisible();
+    await expect(visitor.getByText(m['fallback.default'])).toBeVisible();
+    await context.close();
+  });
+});
