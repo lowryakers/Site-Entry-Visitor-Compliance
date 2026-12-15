@@ -372,10 +372,11 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-// WebKit can play to the very end (the position equals the duration, nothing
-// paused, no error) and never fire "ended" (decision 0092): 1 run in 60 on the
-// iPhone project. Here no "ended" reaches the page at all, every time; the
-// watch still counts at the end, and still not before it.
+// WebKit can play to one nanosecond short of the end (2.999999999 of 3 s),
+// playing, everything loaded, and never fire "ended" (decision 0092): 5 runs in
+// 180 on the iPhone project. Here every run does that: the position stops a
+// nanosecond short and no "ended" reaches the page. The watch still counts at
+// the end, and skipping to it still does not.
 test('a full watch counts when the browser never reports "ended"', async ({
   page: owner,
   browser,
@@ -394,6 +395,22 @@ test('a full watch counts when the browser never reports "ended"', async ({
       },
       true,
     );
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    if (!own?.get || !own.set) throw new Error('no currentTime');
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        const at = own.get?.call(this) as number;
+        return Number.isFinite(this.duration) ? Math.min(at, this.duration - 1e-9) : at;
+      },
+      set(this: HTMLMediaElement, value: number) {
+        own.set?.call(this, value);
+      },
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'ended', {
+      configurable: true,
+      get: () => false,
+    });
   });
   await driverDetails(page, site.qrPath, 'en', {
     first: 'Ed',
@@ -413,9 +430,10 @@ test('a full watch counts when the browser never reports "ended"', async ({
 
   await play(page);
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
-  expect(await player(page).evaluate((e: HTMLVideoElement) => e.currentTime >= e.duration)).toBe(
-    true,
-  );
+  // As in WebKit: short of the duration, and never "ended".
+  expect(
+    await player(page).evaluate((e: HTMLVideoElement) => [e.currentTime < e.duration, e.ended]),
+  ).toEqual([true, false]);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
 
