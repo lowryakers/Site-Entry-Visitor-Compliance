@@ -43,11 +43,24 @@ export const fallbackStore = {
   },
 };
 
-/** True once `ms` have passed while `waiting`; false again as soon as it is not. */
-export function useTooLong(waiting: boolean, ms = FALLBACK_MS): boolean {
+/**
+ * True once the visitor has waited too long while `waiting`; false again as
+ * soon as it is not.
+ *
+ * 'opened': the page's own load. The 8 seconds count from when the visitor
+ * opened the link (the page's navigation start, which is what
+ * performance.now() measures from), not from when this code started: on a
+ * slow phone the app's own download is part of the wait. Already past 8
+ * seconds when it starts, the answer is true from the first render.
+ * 'now': a sign-in. The 8 seconds count from the tap.
+ */
+export function useTooLong(waiting: boolean, from: 'opened' | 'now'): boolean {
   const [late, setLate] = useState(false);
+  // Read once, at the first render: the time the visitor has already waited.
+  const [overAtStart] = useState(() => from === 'opened' && performance.now() >= FALLBACK_MS);
   useEffect(() => {
     if (!waiting) return;
+    const ms = from === 'opened' ? Math.max(0, FALLBACK_MS - performance.now()) : FALLBACK_MS;
     const id = setTimeout(() => {
       setLate(true);
     }, ms);
@@ -55,8 +68,8 @@ export function useTooLong(waiting: boolean, ms = FALLBACK_MS): boolean {
       clearTimeout(id);
       setLate(false);
     };
-  }, [waiting, ms]);
-  return waiting && late;
+  }, [waiting, from]);
+  return waiting && (late || overAtStart);
 }
 
 /** The site's sentence in the visitor's language, else the default. Customer text: a text node. */
