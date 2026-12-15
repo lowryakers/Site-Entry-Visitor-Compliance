@@ -16,10 +16,14 @@ import { s3Storage } from '../../src/storage/s3.ts';
 import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 import { closeOutbox } from '../support/outbox.ts';
 import { settingsFor, startS3Mock, type S3Mock } from '../support/s3-mock.ts';
 import { fileRequest, pdfOf, putTo, ticketFrom } from '../support/uploads.ts';
 
+// The deletions job works across every organization: with the shared database,
+// another file's run (its own bucket) could take this file's deletions.
+isolatedDatabase('paper_forms');
 let db: Database;
 let admin: pg.Client;
 let mock: S3Mock;
