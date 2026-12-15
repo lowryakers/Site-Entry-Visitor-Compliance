@@ -13,6 +13,7 @@ import {
 import { looksLikePhone } from './rules.ts';
 import { SignInBooking } from './scheduling.ts';
 import { UploadMode } from './uploads.ts';
+import { ErrorCode } from './errors.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -226,6 +227,12 @@ export const SignInRequest = z.strictObject({
     .string()
     .regex(/^[A-Za-z0-9_-]{16,64}$/)
     .optional(),
+  /**
+   * A kiosk tablet's own id for this sign-in (decision 0090): sent with
+   * signal, and kept with it if the answer does not come, so the two can only
+   * ever be one visit.
+   */
+  clientId: z.uuid().optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -297,6 +304,7 @@ export type SignInResponse = z.infer<typeof SignInResponse>;
  * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
  */
 export const PreviewSignInRequest = SignInRequest.omit({
+  clientId: true,
   documents: true,
   uploadsRefused: true,
   returningToken: true,
@@ -312,3 +320,76 @@ export const PreviewSignInResponse = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
 ]);
 export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
+
+/**
+ * A sign-in a kiosk tablet finished with no signal and sends when the signal is
+ * back (decision 0090). It carries its own id, so a resend is the same sign-in,
+ * and the tablet's clock twice: when it was finished and when it was sent, so
+ * the API can show the tablet's time beside its own.
+ *
+ * Never a screening answer: only whether screening was passed or stopped
+ * (decision 0021). A refusal carries the visitor's name and contact, as a
+ * refusal online is recorded, and nothing else.
+ */
+export const OfflineSignInRequest = SignInRequest.omit({
+  clientId: true,
+  documents: true,
+  uploadsRefused: true,
+  returningToken: true,
+  booking: true,
+  inviteToken: true,
+}).extend({
+  clientId: z.uuid(),
+  /** The tablet's clock when the visitor finished. */
+  recordedAt: z.iso.datetime({ offset: true }),
+  /** The tablet's clock when this was sent. */
+  sentAt: z.iso.datetime({ offset: true }),
+  screening: z.enum(['passed', 'stopped']),
+  /** Files kept on the tablet until now: always sent inside the request. */
+  documents: z
+    .array(
+      z.strictObject({
+        kind: DocumentKind,
+        expiresOn: day,
+        data: z
+          .string()
+          .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
+          .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+      }),
+    )
+    .max(DOCUMENT_KINDS_MAX)
+    .default([]),
+});
+export type OfflineSignInRequest = z.input<typeof OfflineSignInRequest>;
+export type OfflineSignInData = z.output<typeof OfflineSignInRequest>;
+
+/** The same answer however many times one sign-in is sent. */
+export const OfflineSignInResponse = z.object({
+  clientId: z.uuid(),
+  outcome: z.enum(['signed_in', 'stopped']),
+  receivedAt: z.iso.datetime({ offset: true }),
+});
+export type OfflineSignInResponse = z.infer<typeof OfflineSignInResponse>;
+
+/** At most this many kept sign-ins in one request; one with a file goes alone. */
+export const OFFLINE_BATCH_MAX = 25;
+
+/** Kept sign-ins, oldest first. Each is stored, or refused, on its own. */
+export const OfflineBatchRequest = z.strictObject({
+  signIns: z.array(OfflineSignInRequest).min(1).max(OFFLINE_BATCH_MAX),
+});
+export type OfflineBatchRequest = z.input<typeof OfflineBatchRequest>;
+
+/** One answer per sign-in, in the order sent. */
+export const OfflineBatchResponse = z.object({
+  results: z.array(
+    z.union([
+      OfflineSignInResponse,
+      z.object({
+        clientId: z.uuid(),
+        error: z.object({ code: ErrorCode, message: z.string() }),
+      }),
+    ]),
+  ),
+});
+export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;

@@ -297,6 +297,7 @@ export function sampleRecords(pack: Pack): ExportRecords {
       language: v.language,
       answers: answersOf(type, v.answers),
       signedInAt,
+      recordedOfflineAt: null,
       signedOutAt: minutes(signedInAt, v.out === 'auto' ? 720 : v.stay),
       signedOutMethod: v.out,
       signedOutBy: v.out === 'host' ? SAMPLE_STAFF.manager : null,

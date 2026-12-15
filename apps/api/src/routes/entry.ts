@@ -14,6 +14,8 @@ import {
   SignInRequest,
   SignInResponse,
   VisitPass,
+  OfflineBatchRequest,
+  OfflineBatchResponse,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { sql } from 'kysely';
@@ -45,6 +47,7 @@ import { hashToken } from '../domain/tokens.ts';
 import { clientAddress } from '../http/client-address.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { demoCaps } from '../domain/demo-caps.ts';
+import { signInOffline } from '../domain/offline-sign-in.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
 const DocumentParams = EntryParams.extend({
@@ -192,6 +195,44 @@ export const entryRoutes =
         // A host may be waiting on this; send now rather than at the next tick.
         if (request.body.hostId) emailQueued();
         return result;
+      },
+    );
+
+    // Sign-ins a kiosk tablet finished with no signal, sent when the signal is
+    // back (decision 0090), oldest first. Each is stored in its own
+    // transaction: one refused does not hold back the rest. Sent again, each
+    // gives the same answer and is stored once.
+    app.post(
+      '/api/entry/:entryToken/offline-visits',
+      {
+        config: { access: 'entry', ...limit(30) },
+        bodyLimit: SIGN_IN_BODY_LIMIT,
+        schema: {
+          params: EntryParams,
+          body: OfflineBatchRequest,
+          response: { 200: OfflineBatchResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        const results: OfflineBatchResponse['results'] = [];
+        for (const signIn of request.body.signIns) {
+          try {
+            results.push(
+              await withTenant(db, entry.orgId, (tx) =>
+                signInOffline(tx, entry, signIn, {
+                  documentsMaxPerDay: options.documentsMaxPerDay ?? null,
+                }),
+              ),
+            );
+          } catch (e) {
+            // Not a kiosk: nothing in the batch can be stored. Anything
+            // unexpected is the server's, and the tablet keeps the rest.
+            if (!(e instanceof HttpError) || e.statusCode === 403) throw e;
+            results.push({ clientId: signIn.clientId, error: { code: e.code, message: e.message } });
+          }
+        }
+        return { results };
       },
     );
 

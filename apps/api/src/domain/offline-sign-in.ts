@@ -1,0 +1,283 @@
+// A sign-in a kiosk tablet finished with no signal, arriving when the signal
+// is back (decision 0090). The person is already inside: what the tablet
+// recorded is recorded, with the tablet's clock beside the server's. It is
+// never refused for a rule that changed after the tablet loaded the form (new
+// wording, a document rule, the day's upload limit); only a request that could
+// not have come from the form, or one older than the tablet keeps it, is.
+//
+// No screening answer ever arrives here (decision 0021): only "passed" or
+// "stopped". A pass is rebuilt as each screening question asked answered with
+// its allowed answer, so the stored record is the same as online.
+import {
+  isScreeningQuestion,
+  OFFLINE_EXPIRE_DAYS,
+  Questions,
+  withPassedScreening,
+  type DocumentKind,
+  type LocalizedText,
+  type OfflineSignInData,
+  type OfflineSignInResponse,
+} from '@app/shared';
+import { createHash } from 'node:crypto';
+import { sql } from 'kysely';
+import type { TenantTx } from '../db/tenant.ts';
+import type { EntryContext } from '../http/entry-auth.ts';
+import { badRequest, HttpError } from '../http/http-error.ts';
+import {
+  checkDocuments,
+  enforceUploadCap,
+  recordDocuments,
+  siteToday,
+  type DocumentCheck,
+} from './documents.ts';
+import { chosenHost } from './hosts.ts';
+import { hashToken, newToken } from './tokens.ts';
+import { checkAnswers, contentHash, displayLanguage, findOrCreatePerson } from './visits.ts';
+
+/** A tablet's clock may run this far ahead of the server's (as for a roll call, decision 0071). */
+const AHEAD_MS = 2 * 60_000;
+
+export const NOT_A_KIOSK = () =>
+  new HttpError(403, 'forbidden', 'Only a kiosk tablet keeps sign-ins with no signal.');
+
+/**
+ * When the visitor finished, on the server's clock: the tablet's time, moved
+ * by however far the tablet's clock was off when it sent. Used only to check
+ * the age; the record keeps the tablet's own times as sent.
+ */
+export function recordedOnServerClock(
+  request: Pick<OfflineSignInData, 'recordedAt' | 'sentAt'>,
+  receivedAt: Date,
+): Date {
+  const skew = receivedAt.getTime() - Date.parse(request.sentAt);
+  return new Date(Date.parse(request.recordedAt) + skew);
+}
+
+export async function signInOffline(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: OfflineSignInData,
+  limits: { documentsMaxPerDay: number | null },
+  receivedAt = new Date(),
+): Promise<OfflineSignInResponse> {
+  const point = await tx
+    .selectFrom('entry_points')
+    .select('kind')
+    .where('id', '=', entry.entryPointId)
+    .executeTakeFirstOrThrow();
+  // The demo keeps nothing (decision 0049), and a visitor's own phone has no queue (yet).
+  if (point.kind !== 'kiosk' || entry.demo) throw NOT_A_KIOSK();
+
+  const already = await claimClientId(tx, entry, request.clientId);
+  if (already) return already;
+
+  if (Date.parse(request.recordedAt) > Date.parse(request.sentAt) + AHEAD_MS)
+    throw badRequest('A sign-in cannot be sent before it was finished');
+  const recorded = recordedOnServerClock(request, receivedAt);
+  if (recorded.getTime() < receivedAt.getTime() - OFFLINE_EXPIRE_DAYS * 86_400_000)
+    throw new HttpError(
+      410,
+      'offline_expired',
+      `This sign-in is more than ${String(OFFLINE_EXPIRE_DAYS)} days old`,
+    );
+
+  // A type the site has since turned off is still the one the visitor chose.
+  const type = await tx
+    .selectFrom('visitor_types')
+    .where('id', '=', request.visitorTypeId)
+    .select(['id', 'name', 'questions', 'documents'])
+    .executeTakeFirst();
+  if (!type) throw badRequest('That visitor type is not available here');
+  const questions = Questions.parse(type.questions);
+  const screening = new Set(questions.filter(isScreeningQuestion).map((q) => q.key));
+  // The tablet never sends one; a request that does was not made by it.
+  if (Object.keys(request.answers).some((k) => screening.has(k)))
+    throw badRequest('Screening answers are never sent from a kiosk with no signal');
+
+  const visitorName = `${request.person.firstName} ${request.person.lastName}`;
+  const offline = {
+    clientId: request.clientId,
+    recordedAt: request.recordedAt,
+    sentAt: request.sentAt,
+  };
+
+  if (request.screening === 'stopped') {
+    if (request.signatures.length || request.documents.length)
+      throw badRequest('A stopped sign-in has nothing signed or given');
+    // As a refusal online (visits.ts), with no question and no answer. The
+    // host is not emailed: "waiting at the gate" would be long untrue.
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        action: 'visit.blocked',
+        subject_type: 'visitor_type',
+        subject_id: type.id,
+        occurred_at: receivedAt,
+        data: JSON.stringify({
+          name: visitorName,
+          email: request.person.email ?? null,
+          screening: true,
+          entryPointId: entry.entryPointId,
+          ...offline,
+        }),
+      })
+      .execute();
+    return { clientId: request.clientId, outcome: 'stopped', receivedAt: receivedAt.toISOString() };
+  }
+
+  const { records } = checkAnswers(questions, withPassedScreening(questions, request.answers));
+
+  // What the visitor signed is what the tablet showed: any revision of an
+  // agreement of this site, against its exact words. A newer one since is not
+  // a reason to refuse; the record names the revision that was signed.
+  const signatures = [];
+  for (const sig of request.signatures) {
+    const revision = await tx
+      .selectFrom('agreement_revisions')
+      .select(['id', 'body'])
+      .where('id', '=', sig.revisionId)
+      .executeTakeFirst();
+    if (!revision) throw badRequest('That agreement is not this site’s');
+    const language = displayLanguage(
+      { body: revision.body as LocalizedText },
+      request.language,
+    );
+    if ((await contentHash(tx, revision.id, language)) !== sig.contentHash)
+      throw badRequest('The signed wording does not match the agreement');
+    signatures.push({ ...sig, language });
+  }
+  if (new Set(signatures.map((s) => s.revisionId)).size !== signatures.length)
+    throw badRequest('Each agreement is signed once');
+
+  const required = type.documents as DocumentKind[];
+  let given = request.documents;
+  let refused: DocumentKind[] = [];
+  if (limits.documentsMaxPerDay !== null && given.length) {
+    // At the day's limit the files are not stored, and staff see why (decision 0048).
+    try {
+      await enforceUploadCap(tx, entry.locationId, given.length, limits.documentsMaxPerDay, true);
+    } catch (e) {
+      if (!(e instanceof HttpError) || e.statusCode !== 429) throw e;
+      refused = given.map((d) => d.kind);
+      given = [];
+    }
+  }
+  const documents: DocumentCheck = await checkDocuments(
+    tx,
+    required,
+    given,
+    await siteToday(tx, entry.locationId),
+  );
+
+  const personId = await findOrCreatePerson(tx, entry.orgId, request.person, false);
+  await tx
+    .updateTable('visits')
+    .set({ signed_out_at: receivedAt, signed_out_method: 'replaced' })
+    .where('person_id', '=', personId)
+    .where('location_id', '=', entry.locationId)
+    .where('signed_out_at', 'is', null)
+    .execute();
+
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const visit = await tx
+    .insertInto('visits')
+    .values({
+      org_id: entry.orgId,
+      location_id: entry.locationId,
+      entry_point_id: entry.entryPointId,
+      person_id: personId,
+      visitor_type_id: type.id,
+      language: request.language,
+      host_id: host?.id ?? null,
+      host_name: host?.name ?? request.hostName ?? null,
+      answers: JSON.stringify(records),
+      questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
+      // A kiosk is never given a pass.
+      pass_token_hash: hashToken(newToken()),
+      documents_required: required,
+      uploads_refused: refused,
+      signed_in_at: receivedAt,
+      client_id: request.clientId,
+      offline_recorded_at: new Date(request.recordedAt),
+      offline_sent_at: new Date(request.sentAt),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  if (signatures.length)
+    await tx
+      .insertInto('signatures')
+      .values(
+        signatures.map((s) => ({
+          org_id: entry.orgId,
+          visit_id: visit.id,
+          agreement_revision_id: s.revisionId,
+          language: s.language,
+          signed_name: s.signedName,
+          method: s.drawing ? ('drawn' as const) : ('typed' as const),
+          drawing_svg_path: s.drawing ?? null,
+          signed_at: receivedAt,
+        })),
+      )
+      .execute();
+
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: entry.orgId,
+      actor_type: 'visitor',
+      actor_id: personId,
+      action: 'visit.signed_in',
+      subject_type: 'visit',
+      subject_id: visit.id,
+      occurred_at: receivedAt,
+      data: JSON.stringify({
+        entryPointId: entry.entryPointId,
+        signed: signatures.map((s) => ({ revisionId: s.revisionId, language: s.language })),
+        covered: [],
+        ...(refused.length ? { uploadsRefused: refused } : {}),
+        ...offline,
+      }),
+    })
+    .execute();
+  await recordDocuments(tx, { orgId: entry.orgId, personId, visitId: visit.id }, documents);
+  return { clientId: request.clientId, outcome: 'signed_in', receivedAt: receivedAt.toISOString() };
+}
+
+/**
+ * One sign-in at a time per tablet id: a resend waits for the first to finish,
+ * then finds it. Returns what the server already has for the id, if anything.
+ * Online and kept sign-ins share it, so neither can store one the other has.
+ */
+export async function claimClientId(
+  tx: TenantTx,
+  entry: EntryContext,
+  clientId: string,
+): Promise<OfflineSignInResponse | null> {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`client:${entry.orgId}:${clientId}`}, 0))`.execute(
+    tx,
+  );
+  return earlier(tx, clientId);
+}
+
+/** The answer already given for this id, if the server has it. */
+async function earlier(tx: TenantTx, clientId: string): Promise<OfflineSignInResponse | null> {
+  const visit = await tx
+    .selectFrom('visits')
+    .select('signed_in_at')
+    .where('client_id', '=', clientId)
+    .executeTakeFirst();
+  if (visit)
+    return { clientId, outcome: 'signed_in', receivedAt: visit.signed_in_at.toISOString() };
+  const stopped = await tx
+    .selectFrom('audit_log')
+    .select('occurred_at')
+    .where('action', '=', 'visit.blocked')
+    .where(sql<boolean>`data ->> 'clientId' = ${clientId}`)
+    .executeTakeFirst();
+  return stopped
+    ? { clientId, outcome: 'stopped', receivedAt: stopped.occurred_at.toISOString() }
+    : null;
+}
