@@ -1,4 +1,4 @@
-// What the 60-day refund (decision 0071) reads and writes in Stripe, kept apart
+// What the 60-day refund (decision 0080) reads and writes in Stripe, kept apart
 // so a test can drive it with a stand-in. Written against the API version the
 // SDK pins (stripe 23.2.0, 2026-11-18.endive): an invoice's payments are read
 // from the invoice payments list (InvoicePayment.payment), not from fields on

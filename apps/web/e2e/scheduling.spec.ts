@@ -299,6 +299,40 @@ test('the details and manage pages survive a reload', async ({ page }, info) => 
   await expect(page.getByRole('heading', { name: b['booking.manage.title'] })).toBeVisible();
 });
 
+// The upload a carrier sends can be recorded by the server's background check
+// before the page names it (decision 0058; an iPhone run in CI, 49400001457).
+// Here the race is forced: the same attach is sent just before the page's own.
+// The page must still show the file as added, once, and no error.
+test('a bill of lading the server recorded first still shows as added, once', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  await signUpSite(page, `bol-race-${info.workerIndex}`);
+  const bookingPath = await turnOnBooking(page);
+  const booked = await book(page, bookingPath, 'en', `Race Freight ${info.workerIndex}`);
+  const b = BOOKING.en;
+  let raced = false;
+  await page.route('**/api/bookings/details/*/bol', async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && !raced) {
+      raced = true;
+      const first = await page.request.post(request.url(), {
+        headers: { 'content-type': 'application/json', origin: new URL(page.url()).origin },
+        data: request.postData() ?? '',
+      });
+      expect(first.status(), await first.text()).toBe(200);
+    }
+    await route.continue();
+  });
+  await page.goto(booked.detailsPath);
+  await page.getByLabel(b['booking.details.bol']).setInputFiles(certificatePhoto());
+  await expect(
+    page.getByRole('list', { name: b['booking.details.bolAdded'] }).getByRole('listitem'),
+  ).toHaveText([new RegExp(`^${before(b['booking.details.addedPhoto'])}`)]);
+  expect(raced).toBe(true);
+  await expect(page.getByText(b['booking.failed'])).toHaveCount(0);
+});
+
 test('a details-pending note shows and nothing is blocked', async ({ page }, info) => {
   await useLanguage(page, 'en');
   await signUpSite(page, `pending-${info.workerIndex}`);

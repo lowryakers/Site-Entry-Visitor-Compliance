@@ -28,6 +28,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'off',
+    // The staff app registers a service worker (decision 0071). In WebKit a page
+    // it controls sends its requests through it, where page.route() cannot see
+    // them, so the suites that answer for the API would stop working. Blocked
+    // everywhere except the test about it (e2e/roll-call-offline.spec.ts).
+    serviceWorkers: 'block',
     // At a chosen hour (scripts/e2e-at.sh) this runner, the API and the database
     // run on a moved clock; the browsers do not (it slows them to a crawl), and
     // each test's page moves its own clock instead (e2e/test.ts).
@@ -56,7 +61,8 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         PORT: String(API_PORT),
-        LOG_LEVEL: 'info',
+        // debug adds each refused request's field paths (never values) to api.log.
+        LOG_LEVEL: process.env.E2E_API_LOG_LEVEL ?? 'info',
         EMAIL_TRANSPORT: 'log',
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
         // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.
@@ -74,6 +80,9 @@ export default defineConfig({
         // stand-in listing, so its suite runs against the real server.
         REVIEW_ASK_ENABLED: 'true',
         REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
+        // The sign-in webhook (decision 0077) is off without its key; a made-up one here
+        // (the text "e2e-webhook-key-not-real-32-byte", base64).
+        WEBHOOK_SECRET_KEY: 'ZTJlLXdlYmhvb2sta2V5LW5vdC1yZWFsLTMyLWJ5dGU=',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

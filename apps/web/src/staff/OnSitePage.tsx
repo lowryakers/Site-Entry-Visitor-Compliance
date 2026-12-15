@@ -1,7 +1,7 @@
 // Everyone on site right now: the list a supervisor reads out at the muster
 // point. Refreshes itself, prints cleanly, and lets staff close a visit for
 // someone who left without signing out.
-import type { BillingState, VisitSummary } from '@app/shared';
+import type { BillingState, UploadMode, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -10,6 +10,7 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
+import { saveOnSite, savedOnSite, type SavedList } from './offline.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 import { ReviewAsk } from './ReviewAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
@@ -23,6 +24,8 @@ export function OnSitePage({
   billingFailed = false,
   onRefreshBilling,
   organizationName,
+  uploads = 'inline',
+  userId,
 }: {
   canEdit: boolean;
   isOwner: boolean;
@@ -32,6 +35,10 @@ export function OnSitePage({
   /** Reads billing again (after Stripe's Checkout, until the trial shows). */
   onRefreshBilling?: () => Promise<unknown>;
   organizationName: string;
+  /** How a file is sent: to the bucket, or inside the request (decision 0058). */
+  uploads?: UploadMode;
+  /** Whose phone this is: the list is kept for them alone (decision 0071). */
+  userId: string;
 }) {
   const { t, language } = useStaffI18n();
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
@@ -62,18 +69,26 @@ export function OnSitePage({
     );
   }, [canEdit]);
 
+  // With no signal and nothing loaded yet, the list this phone saved last.
+  const [saved, setSaved] = useState<SavedList | null>(null);
+
   const load = useCallback(() => {
     api.onSite().then(
       (v) => {
+        const now = new Date();
         setVisits(v);
-        setUpdatedAt(new Date());
+        setUpdatedAt(now);
         setFailed(false);
+        setSaved(null);
+        // Kept for a roll call started with no signal (decision 0071).
+        saveOnSite(userId, v, now);
       },
       () => {
         setFailed(true);
+        setSaved(savedOnSite(userId));
       },
     );
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     load();
@@ -107,6 +122,7 @@ export function OnSitePage({
           billingFailed={billingFailed}
           onRefreshBilling={onRefreshBilling}
           onLoaded={startLoaded}
+          uploads={uploads}
         />
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -148,7 +164,11 @@ export function OnSitePage({
           </button>
         </div>
       </div>
-      {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
+      {failed && visits === null && saved ? (
+        <SavedOnSite saved={saved} />
+      ) : (
+        failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>
+      )}
       {visits?.length === 0 && (
         <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
           <p className="text-lg">{t('onSite.empty')}</p>
@@ -231,6 +251,30 @@ export function OnSitePage({
                   </button>
                 )}
               </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** The list as this phone last loaded it, with no signal now: plainly dated. */
+function SavedOnSite({ saved }: { saved: SavedList }) {
+  const { t, language } = useStaffI18n();
+  return (
+    <>
+      <Notice tone="warning">
+        {t('onSite.saved', { time: formatTime(language, saved.asOf), n: saved.people.length })}
+      </Notice>
+      {saved.people.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper">
+          {saved.people.map((p) => (
+            <li key={p.visitId} className="px-4 py-3 sm:px-6">
+              <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
+              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+                {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+              </p>
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-// The 60-day full refund (decision 0071): an owner asks from Billing, and
+// The 60-day full refund (decision 0080): an owner asks from Billing, and
 // everything the organization has paid is refunded at once and the
 // subscription ends. All of it is decided here, from Stripe and the
 // organization's own rows: the browser sends no amount and no date.
@@ -11,6 +11,7 @@
 // finished one answers with the first one's result and asks Stripe nothing.
 import type { GuaranteeRefunded, GuaranteeState, Language } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
+import { REFUND_DAYS } from '@app/shared/plans';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -24,7 +25,7 @@ import {
 import type { BillingProvider } from './provider.ts';
 
 /** Days after the first paid charge in which the full refund can be asked for. */
-export const GUARANTEE_DAYS = 60;
+export const GUARANTEE_DAYS = REFUND_DAYS;
 const DAY = 86_400_000;
 
 /** The last moment the refund can be asked for: the first paid charge plus 60 days, in UTC. */

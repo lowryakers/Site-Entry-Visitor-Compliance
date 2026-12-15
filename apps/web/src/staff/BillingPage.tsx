@@ -72,7 +72,7 @@ export function BillingPage({
   const keeping = useRechecks(kept, !billing.cancelAtPeriodEnd, onRefresh);
   // From the portal, whatever changed there: read again a few times, saying what billing shows.
   useRechecks(backFromPortal, false, onRefresh);
-  // The 60-day full refund (decision 0071): the server says whether it can be
+  // The 60-day full refund (decision 0080): the server says whether it can be
   // asked for, and until when. Never during a trial: nothing has been paid.
   const [refundOffer, setRefundOffer] = useState<GuaranteeState | null>(null);
   const mayAskRefund = canManage && billing.status !== null && billing.status !== 'trialing';

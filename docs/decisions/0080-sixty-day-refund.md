@@ -1,8 +1,8 @@
-# 0071 A full refund within 60 days, issued from Billing
+# 0080 A full refund within 60 days, issued from Billing
 
 **Status: Accepted (owner, December 14, 2026).**
 
-Supersedes the 14-day refund in the Terms (version 2026-12-3, section 4).
+Supersedes the 14-day refund in the Terms (version 2026-12-4, section 4).
 Amends decision 0067's rule on writing to subscriptions (below). Every other
 part of 0067 and 0038/0041 stands.
 
@@ -46,7 +46,7 @@ part of 0067 and 0038/0041 stands.
   `entrisa_guarantee=<orgId>`, `invoice=<invoiceId>`. A payment the Refunds API
   cannot refund (a payment record, paid outside Stripe) stops with 502 and is
   written down; the company refunds it by hand.
-- **Idempotent.** `guarantee_refund_events` (migration 0032) is evidence: rows
+- **Idempotent.** `guarantee_refund_events` (migration 0038) is evidence: rows
   are added, never edited (CLAUDE.md rule 2): `requested` (unique per
   organization), `refunded` (one per Stripe refund, with the invoice, amount
   and refund id), `failed` (the step and Stripe's error code, never its
@@ -88,8 +88,11 @@ subscription, and every price and item write, stay forbidden.
 Terms version 2026-12-5, section 4, says: "If you ask within 60 days after
 your first paid charge (monthly or yearly), we will refund everything you have
 paid us, in full, for any reason. …" (the full text is in
-`legal/terms/2026-12-5.md`). The home page's Refund & Cancellation section and
-the support page say the same in short. The home page section is the text the
+`legal/terms/2026-12-5.md`, otherwise version 2026-12-4 unchanged). The home
+page's Refund & Cancellation section, the pricing clock ("14-day free trial,
+then 60 days to ask for a full refund") and the support page say the same in
+short. The 60 days are one constant, `REFUND_DAYS` in `@app/shared/plans`, read
+by the server's window and the clock. The home page section is the text the
 payment processor reviewed; its locked copy
 (`test/api/fixtures/stripe-reviewed.html`) changes with it, on purpose.
 

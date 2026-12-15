@@ -122,6 +122,16 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CheckInCounts {
+  day: Timestamp;
+  errors: Generated<number>;
+  finished: Generated<number>;
+  location_id: string;
+  org_id: string;
+  started: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface DocumentNotices {
   document_id: string;
   notice: string;
@@ -257,6 +267,7 @@ export interface LoginTokens {
 export interface Organizations {
   created_at: Generated<Timestamp>;
   expired_documents: Generated<string>;
+  field_labels: Generated<Json>;
   id: string;
   is_demo: Generated<boolean>;
   name: string;
@@ -265,6 +276,8 @@ export interface Organizations {
 
 export interface OrgBranding {
   brand_color: string | null;
+  fallback: Json | null;
+  fallback_phone: string | null;
   org_id: string;
   show_entrisa_link: Generated<boolean>;
   updated_at: Generated<Timestamp>;
@@ -294,6 +307,17 @@ export interface OutboundEmails {
   to_address: string;
 }
 
+export interface PackBaselines {
+  content: Json | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  org_id: string;
+  pack_id: string;
+  pack_version: number | null;
+  reason: string;
+  setup: string | null;
+}
+
 export interface PendingUploads {
   added_by: string | null;
   attempts: Generated<number>;
@@ -313,6 +337,7 @@ export interface PendingUploads {
   retry_window_started_at: Timestamp | null;
   scope: string;
   settled_at: Timestamp | null;
+  setup_form_id: string | null;
   sha256: string;
   size_bytes: number;
   state: Generated<string>;
@@ -388,6 +413,7 @@ export interface RollCalls {
   finished_at: Timestamp | null;
   finished_by: string | null;
   id: Generated<string>;
+  merged_into: string | null;
   org_id: string;
   started_at: Generated<Timestamp>;
   started_by: string;
@@ -401,6 +427,19 @@ export interface Sessions {
   revoked_at: Timestamp | null;
   token_hash: string;
   user_id: string;
+}
+
+export interface SetupForms {
+  content_type: string;
+  data: Buffer | null;
+  id: Generated<string>;
+  org_id: string;
+  original_filename: string;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
 }
 
 export interface SignatureReuses {
@@ -478,6 +517,7 @@ export interface Users {
   created_at: Generated<Timestamp>;
   deactivated_at: Timestamp | null;
   email: string;
+  helper_until: Timestamp | null;
   id: Generated<string>;
   name: string;
   org_id: string;
@@ -535,6 +575,32 @@ export interface Visits {
   visitor_type_id: string;
 }
 
+export interface WebhookDeliveries {
+  attempts: Generated<number>;
+  created_at: Generated<Timestamp>;
+  delivered_at: Timestamp | null;
+  endpoint_id: string;
+  event: string;
+  failed_at: Timestamp | null;
+  id: Generated<string>;
+  last_attempt_at: Timestamp | null;
+  last_error: string | null;
+  next_attempt_at: Generated<Timestamp>;
+  org_id: string;
+  response_code: number | null;
+  visit_id: string;
+}
+
+export interface WebhookEndpoints {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  disabled_at: Timestamp | null;
+  id: string;
+  org_id: string;
+  secret_ciphertext: string;
+  url: string;
+}
+
 export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
@@ -543,6 +609,7 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
@@ -559,6 +626,7 @@ export interface DB {
   org_logos: OrgLogos;
   organizations: Organizations;
   outbound_emails: OutboundEmails;
+  pack_baselines: PackBaselines;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
@@ -568,6 +636,7 @@ export interface DB {
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
   sessions: Sessions;
+  setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
   "storage.backfill_state": StorageBackfillState;
@@ -579,4 +648,6 @@ export interface DB {
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;
+  webhook_deliveries: WebhookDeliveries;
+  webhook_endpoints: WebhookEndpoints;
 }

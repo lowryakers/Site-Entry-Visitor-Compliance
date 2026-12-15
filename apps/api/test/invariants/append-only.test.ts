@@ -23,6 +23,7 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'booking_files',
   'guarantee_refund_events',
   'legal_acceptances',
+  'pack_baselines',
   'signature_reuses',
   'signatures',
   'visit_documents',

@@ -3,10 +3,14 @@ import {
   AgreementCreate,
   AgreementRevisionCreate,
   AgreementSettings,
+  FieldLabels,
   HostInput,
+  PeopleList,
+  PeopleListRequest,
   SiteContent,
   SiteSettings,
   VisitorTypeCreate,
+  VisitorTypeDuplicated,
   VisitorTypeUpdate,
 } from '@app/shared';
 import type { FastifyRequest } from 'fastify';
@@ -17,18 +21,21 @@ import { withTenant, type TenantTx } from '../db/tenant.ts';
 import {
   createAgreement,
   createVisitorType,
+  duplicateVisitorType,
   loadContent,
   reviseAgreement,
   updateAgreementSettings,
+  updateFieldLabels,
   updateSettings,
   updateVisitorType,
 } from '../domain/content.ts';
-import { addHost, removeHost, updateHost } from '../domain/hosts.ts';
+import { addHost, addHostList, removeHost, updateHost } from '../domain/hosts.ts';
 import { userOf } from '../http/user-auth.ts';
 
 const editors = { access: 'user', roles: ['owner', 'admin'] } as const;
 const TypeParams = z.object({ visitorTypeId: z.uuid() });
 const HostParams = z.object({ hostId: z.uuid() });
+const HostList = z.object({ list: PeopleList, content: SiteContent });
 const AgreementParams = z.object({ agreementId: z.uuid() });
 
 export const contentRoutes =
@@ -64,6 +71,21 @@ export const contentRoutes =
           await addHost(tx, actor, request.body);
           return loadContent(tx);
         }),
+    );
+
+    // "Add a list" (decision 0074): a preview with each bad row named, or,
+    // with `add`, every good row added in one go.
+    app.post(
+      '/api/staff/hosts/list',
+      {
+        config: { ...editors, rateLimit: { max: 20, timeWindow: '1 minute' } },
+        schema: { body: PeopleListRequest, response: { 200: HostList } },
+      },
+      async (request) =>
+        asEditor(request, async (tx, actor) => ({
+          list: await addHostList(tx, actor, request.body),
+          content: await loadContent(tx),
+        })),
     );
 
     app.put(
@@ -106,6 +128,27 @@ export const contentRoutes =
         asEditor(request, (tx, actor) =>
           updateVisitorType(tx, actor, request.params.visitorTypeId, request.body),
         ),
+    );
+
+    // A copy of a type to change, not yet offered to visitors (decision 0078).
+    app.post(
+      '/api/staff/visitor-types/:visitorTypeId/duplicate',
+      {
+        config: editors,
+        schema: { params: TypeParams, response: { 200: VisitorTypeDuplicated } },
+      },
+      async (request) =>
+        asEditor(request, (tx, actor) =>
+          duplicateVisitorType(tx, actor, request.params.visitorTypeId),
+        ),
+    );
+
+    // The site's own words for the visitor's company and host fields (decision 0078).
+    app.put(
+      '/api/staff/field-labels',
+      { config: editors, schema: { body: FieldLabels, response: { 200: SiteContent } } },
+      async (request) =>
+        asEditor(request, (tx, actor) => updateFieldLabels(tx, actor, request.body)),
     );
 
     app.post(

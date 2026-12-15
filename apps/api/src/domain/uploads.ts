@@ -91,7 +91,7 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking';
+  scope: 'entry' | 'late' | 'booking' | 'setup';
   kind: string;
   contentType: UploadContentType;
   size: number;
@@ -416,6 +416,11 @@ export async function lockOpenUpload(
   /** The key that was checked: only the slot's newest key is ever recorded. */
   checkedKey?: string,
 ): Promise<void> {
+  if (!(await takeOpenUpload(tx, uploadId, checkedKey))) throw UPLOAD_USED();
+}
+
+/** lockOpenUpload's lock: false when the slot is no longer open (or holds a newer key). */
+async function takeOpenUpload(tx: TenantTx, uploadId: string, checkedKey?: string) {
   // An UPDATE takes the row lock, and marks it submitted: from here a retry
   // can no longer issue a new PUT for it (it stays marked if this commits).
   const row = await tx
@@ -426,7 +431,47 @@ export async function lockOpenUpload(
     .$if(checkedKey !== undefined, (q) => q.where('storage_key', '=', checkedKey ?? ''))
     .returning('id')
     .executeTakeFirst();
-  if (!row) throw UPLOAD_USED();
+  return row !== undefined;
+}
+
+/*
+ * A bill of lading's or a late document's slot names its booking or visit
+ * from the moment it is issued, so the background verifier may record a sent
+ * file before the page names it, or while the page is checking it. The page's
+ * attach then finds the work done: it answers with the file on record, as if
+ * it had recorded it itself, never "already used". Still one record per
+ * upload: whoever takes the row lock first records it, the other records
+ * nothing. (An iPhone carrier was told their bill of lading failed when the
+ * verifier won by a few milliseconds; CI run 49400001457.)
+ */
+
+/** When the upload is no longer open: whether that is because it is on record for this owner. */
+export async function recordedAlready(
+  tx: TenantTx,
+  uploadId: string,
+  owns: (row: PendingRow) => boolean,
+): Promise<boolean> {
+  const [row] = await readPending(tx, [uploadId]);
+  return row?.state === 'attached' && owns(row);
+}
+
+/**
+ * Step 4 for a page's own attach, inside its transaction: 'open' when this
+ * request holds the slot and records it now; 'recorded' when another
+ * (the verifier) recorded it first. This request's own checked copy is then
+ * no one's, and is listed for deletion. Otherwise refused, as lockOpenUpload.
+ */
+export async function lockForPageAttach(
+  tx: TenantTx,
+  row: Pick<PendingRow, 'id' | 'storage_key'>,
+  confirmation: Confirmation,
+): Promise<'open' | 'recorded'> {
+  const verified = confirmation.result === 'verified';
+  if (await takeOpenUpload(tx, row.id, verified ? row.storage_key : undefined)) return 'open';
+  const [now] = await readPending(tx, [row.id]);
+  if (now?.state !== 'attached') throw UPLOAD_USED();
+  if (verified) await retireUploadedObject(tx, confirmation.stored.key);
+  return 'recorded';
 }
 
 /**
@@ -437,7 +482,7 @@ export async function lockOpenUpload(
 export async function markAttached(
   tx: TenantTx,
   uploadId: string,
-  to: { documentId?: string; bookingFileId?: string; visitId?: string },
+  to: { documentId?: string; bookingFileId?: string; setupFormId?: string; visitId?: string },
 ): Promise<boolean> {
   const r = await tx
     .updateTable('pending_uploads')
@@ -446,6 +491,7 @@ export async function markAttached(
       settled_at: new Date(),
       document_id: to.documentId ?? null,
       booking_file_id: to.bookingFileId ?? null,
+      setup_form_id: to.setupFormId ?? null,
       ...(to.visitId ? { visit_id: to.visitId } : {}),
     })
     .where('id', '=', uploadId)

@@ -36,6 +36,9 @@ const cta = (language: Language, label: { en: string; es: string }): Cta => ({
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 const InviteData = LinkData.extend({ invitedBy: z.string() });
 
+// To Entrisa (decision 0074): the site's name and where to look, nothing else.
+const SetupHelpData = z.strictObject({ organizationName: z.string(), link: z.url() });
+
 const ExpiringData = z.object({
   organizationName: z.string(),
   documents: z.array(
@@ -78,7 +81,7 @@ const PLAN_NAME = {
   yearly: { en: 'yearly', es: 'anual' },
 } as const;
 
-// The 60-day refund (decision 0071): the amount and the dates, never card details.
+// The 60-day refund (decision 0080): the amount and the dates, never card details.
 const GuaranteeData = z.object({
   organizationName: z.string(),
   amountCents: z.int().nonnegative(),
@@ -210,6 +213,19 @@ export const TEMPLATES = {
             cta: cta('en', BUTTON.invite),
             subject: `${d.invitedBy} invited you to ${d.organizationName} on Entrisa`,
             text: `Hi ${d.name},\n\n${d.invitedBy} invited you to see who is on site at ${d.organizationName} and its visit records, on Entrisa. Use this link to sign in. It works once, for 7 days.\n\n${d.link}\n\nAfter that, to sign in again, ask for a new link with this same email.`,
+          },
+  },
+  setup_help_request: {
+    data: SetupHelpData,
+    render: (d: z.infer<typeof SetupHelpData>, language: Language): RenderedEmail =>
+      language === 'es'
+        ? {
+            subject: `${d.organizationName} pide ayuda para configurar su sitio`,
+            text: `${d.organizationName} envió una foto o un PDF del formulario que usa hoy, para que Entrisa configure su sitio. Se borra solo a los 30 días.\n\nPara verlo, el dueño del sitio invita a Entrisa como ayudante (Configuración, Equipo). Después entre y ábralo aquí:\n\n${d.link}`,
+          }
+        : {
+            subject: `${d.organizationName} asked for setup help`,
+            text: `${d.organizationName} sent a photo or PDF of the form it uses today, for Entrisa to set up its site. It is deleted by itself after 30 days.\n\nTo see it, the site's owner invites Entrisa as helper (Setup, Team). Then sign in and open it here:\n\n${d.link}`,
           },
   },
   documents_expiring: {
@@ -363,7 +379,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the owner who asked for the 60-day refund (decision 0071), in their language.
+  // To the owner who asked for the 60-day refund (decision 0080), in their language.
   guarantee_refunded: {
     data: GuaranteeData,
     render: (d: GuaranteeData, language: Language): RenderedEmail => {
@@ -382,7 +398,7 @@ export const TEMPLATES = {
           };
     },
   },
-  // To the company's own inbox: a site took the 60-day refund (decision 0071).
+  // To the company's own inbox: a site took the 60-day refund (decision 0080).
   guarantee_refund_notice: {
     data: GuaranteeNoticeData,
     render: (d: z.infer<typeof GuaranteeNoticeData>, language: Language): RenderedEmail => {
@@ -413,6 +429,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   visitor_stopped: (d, l) =>
     TEMPLATES.visitor_stopped.render(TEMPLATES.visitor_stopped.data.parse(d), l),
   invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
+  setup_help_request: (d, l) =>
+    TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>

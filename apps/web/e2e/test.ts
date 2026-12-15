@@ -9,8 +9,11 @@
 // it happened in, so a page added later is checked without anyone listing it.
 //
 // A failing test lists the API's error answers it got (status, route and
-// code), so a flake says what the server said: a 409 or a 429 is not a guess.
-import { test as base, expect, type BrowserContext } from '@playwright/test';
+// code and message), so a flake says what the server said: a 409 or a 429 is not a guess.
+// It also lists the API requests that never got an answer (failed, or still
+// on their way when the test ended) and the answers that took over two
+// seconds, so a timeout says whether the site was slow, silent or never asked.
+import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
 
 let counter = 0;
 const nextAddress = (workerIndex: number) => {
@@ -20,16 +23,52 @@ const nextAddress = (workerIndex: number) => {
 
 /** The running test's API answers of 400 and above. Tests in a worker run one at a time. */
 let errorAnswers: Promise<string>[] = [];
-function recordErrorAnswers(context: BrowserContext) {
+/** The running test's API requests that failed, answered slowly, or are still open. */
+let unanswered: string[] = [];
+let slow: string[] = [];
+let open = new Map<object, string>();
+let testStart = 0;
+/** An answer slower than this is listed when the test fails. Diagnostics only: it waits for nothing. */
+const SLOW_MS = 2000;
+
+function watchApi(context: BrowserContext) {
+  const started = new Map<object, number>();
+  const label = (request: Request) =>
+    `${request.method()} ${new URL(request.url()).pathname} (sent at +${String(
+      (started.get(request) ?? Date.now()) - testStart,
+    )}ms)`;
+  const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/');
+  context.on('request', (request) => {
+    if (!isApi(request)) return;
+    started.set(request, Date.now());
+    open.set(request, label(request));
+  });
+  context.on('requestfinished', (request) => {
+    if (!isApi(request)) return;
+    const took = Date.now() - (started.get(request) ?? Date.now());
+    if (took > SLOW_MS) slow.push(`${label(request)} took ${String(took)}ms`);
+    open.delete(request);
+  });
+  context.on('requestfailed', (request) => {
+    if (!isApi(request)) return;
+    const took = Date.now() - (started.get(request) ?? Date.now());
+    unanswered.push(
+      `failed: ${label(request)} after ${String(took)}ms: ${request.failure()?.errorText ?? 'unknown'}`,
+    );
+    open.delete(request);
+  });
   context.on('response', (response) => {
     const url = new URL(response.url());
     if (!url.pathname.startsWith('/api/') || response.status() < 400) return;
     const line = `${response.status()} ${response.request().method()} ${url.pathname}`;
-    // The API answers { error: { code } }; the code says which refusal it was.
+    // The API answers { error: { code, message } }: the code says which refusal
+    // it was, the message which of the route's reasons (one code, many reasons).
     errorAnswers.push(
       response.json().then(
-        (body: { error?: { code?: unknown } } | null) =>
-          typeof body?.error?.code === 'string' ? `${line} ${body.error.code}` : line,
+        (body: { error?: { code?: unknown; message?: unknown } } | null) =>
+          typeof body?.error?.code === 'string'
+            ? `${line} ${body.error.code}${typeof body.error.message === 'string' ? `: ${body.error.message}` : ''}`
+            : line,
         () => line,
       ),
     );
@@ -49,7 +88,7 @@ export const test = base.extend<{ errorAnswers: undefined }>({
             ...options.extraHTTPHeaders,
           },
         });
-        recordErrorAnswers(context);
+        watchApi(context);
         return context;
       };
       await use(browser);
@@ -61,10 +100,28 @@ export const test = base.extend<{ errorAnswers: undefined }>({
     // eslint-disable-next-line no-empty-pattern
     async ({}, use, info) => {
       errorAnswers = [];
+      unanswered = [];
+      slow = [];
+      open = new Map();
+      testStart = Date.now();
       await use(undefined);
-      if (info.status !== info.expectedStatus && errorAnswers.length)
+      if (info.status === info.expectedStatus) return;
+      if (errorAnswers.length)
         await info.attach('API answers of 400 and above', {
           body: (await Promise.all(errorAnswers)).join('\n'),
+          contentType: 'text/plain',
+        });
+      const stillOpen = [...open.values()].map(
+        (line) => `no answer by the end of the test: ${line}`,
+      );
+      if (unanswered.length || stillOpen.length)
+        await info.attach('API requests with no answer', {
+          body: [...unanswered, ...stillOpen].join('\n'),
+          contentType: 'text/plain',
+        });
+      if (slow.length)
+        await info.attach(`API answers slower than ${String(SLOW_MS)}ms`, {
+          body: slow.join('\n'),
           contentType: 'text/plain',
         });
     },
