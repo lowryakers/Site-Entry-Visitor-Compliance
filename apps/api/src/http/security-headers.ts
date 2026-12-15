@@ -12,14 +12,21 @@ import type { FastifyInstance } from 'fastify';
  */
 /**
  * The policy, with the file bucket's origins added to connect-src when the
- * browser sends files there (decision 0058). Nothing else changes.
+ * browser sends files there (decision 0058), and as media-src for the safety
+ * video it plays from there (decision 0089). Nothing else changes.
  */
 export function contentSecurityPolicy(connectOrigins: readonly string[] = []): string {
-  return CSP_DIRECTIVES.map((d) =>
-    d === "connect-src 'self'" && connectOrigins.length
-      ? `connect-src 'self' ${connectOrigins.join(' ')}`
-      : d,
-  ).join('; ');
+  return [
+    ...CSP_DIRECTIVES.map((d) =>
+      d === "connect-src 'self'" && connectOrigins.length
+        ? `connect-src 'self' ${connectOrigins.join(' ')}`
+        : d,
+    ),
+    // The site's safety video plays from the bucket's signed GET (decision
+    // 0089): the same origins, for media only. Without a bucket, default-src
+    // 'self' already covers it.
+    ...(connectOrigins.length ? [`media-src 'self' ${connectOrigins.join(' ')}`] : []),
+  ].join('; ');
 }
 
 const CSP_DIRECTIVES = [

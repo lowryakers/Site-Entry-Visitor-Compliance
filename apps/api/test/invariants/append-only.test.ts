@@ -24,6 +24,9 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'guarantee_refund_events',
   // What a visitor signed on their invite page, before arriving (decision 0088).
   'invite_signatures',
+  // Safety video watches (decision 0089): on the invite page, and the visit's own.
+  'invite_video_watches',
+  'visit_video_watches',
   'legal_acceptances',
   'pack_baselines',
   // The nightly records seal (decision 0082).

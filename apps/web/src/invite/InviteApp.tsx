@@ -16,6 +16,8 @@ import { inviteApi } from '../invite-api.ts';
 import { AgreementStep, type Signature } from '../entry/EntryPage.tsx';
 import { DocumentStep, type GivenDocument } from '../entry/DocumentStep.tsx';
 import { heldInvite } from '../entry/invite-store.ts';
+import { retryableImport } from '../ui/retryable-import.ts';
+import { onDemand } from '../ui/on-demand.tsx';
 import { rememberedPerson } from '../entry/pass-store.ts';
 import { siteLabel } from '../entry/site-label.ts';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf, TextField } from '../ui/ui.tsx';
@@ -25,7 +27,16 @@ type Step =
   | { name: 'details' }
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
-  | { name: 'done' };
+  | { name: 'done' }
+  /** The site's safety video (decision 0089), offered once everything is saved. */
+  | { name: 'video' };
+
+// The player is its own file, fetched only when the video step opens.
+const VideoStep = onDemand(() =>
+  retryableImport(() => import('../entry/SafetyVideo.tsx'), '__chunk:SafetyVideo__')().then(
+    (m) => m.SafetyVideoStep,
+  ),
+).Component;
 
 const TOKEN_KEY = 'invite-link';
 
@@ -114,6 +125,8 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
   const [signatures, setSignatures] = useState<Record<string, Signature>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const video = page.safetyVideo;
+  const [videoWatched, setVideoWatched] = useState(page.videoWatched);
 
   const eyebrow = siteLabel(page.site);
   const logo = page.site.logoUrl
@@ -197,8 +210,10 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
           ...(kept?.token === token ? kept.documents : {}),
           ...Object.fromEntries(result.documents.map((d) => [d.kind, d.token])),
         },
+        ...(kept?.token === token && kept.videoWatched ? { videoWatched: kept.videoWatched } : {}),
       });
-      setStep({ name: 'done' });
+      // Then the site's safety video, if it has one not yet watched here.
+      setStep(video && !videoWatched ? { name: 'video' } : { name: 'done' });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'agreement_changed') {
         // Reload: the page shows the current wording to sign.
@@ -219,7 +234,28 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
 
   const brand = siteBrandOf(page.site.brandColor);
   let screen;
-  if (step.name === 'done') {
+  if (step.name === 'video' && video) {
+    const toDone = () => {
+      setStep({ name: 'done' });
+    };
+    screen = (
+      <VideoStep
+        eyebrow={eyebrow}
+        logo={logo}
+        video={video}
+        source={{ kind: 'invite', token }}
+        onWatched={async (videoId) => {
+          await inviteApi.videoWatched(token, videoId);
+          const kept = heldInvite.get();
+          if (kept?.token === token) heldInvite.set({ ...kept, videoWatched: videoId });
+          setVideoWatched(true);
+          toDone();
+        }}
+        onLater={video.atGate ? toDone : undefined}
+        onBack={video.atGate ? undefined : toDone}
+      />
+    );
+  } else if (step.name === 'done') {
     screen = (
       <Screen
         eyebrow={eyebrow}
@@ -238,6 +274,21 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
       >
         <p className="text-lg">{t('invite.intro.day', { day: showDay(language, page.visitOn) })}</p>
         <p className="text-lg">{t('invite.done.body')}</p>
+        {video &&
+          (videoWatched ? (
+            <p>{t('invite.video.watched')}</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p>{t(video.atGate ? 'invite.video.atGate' : 'invite.video.required')}</p>
+              <Button
+                onClick={() => {
+                  setStep({ name: 'video' });
+                }}
+              >
+                {t('invite.video.watch')}
+              </Button>
+            </div>
+          ))}
         <p className="text-ink-muted">{t('invite.done.otherPhone')}</p>
       </Screen>
     );

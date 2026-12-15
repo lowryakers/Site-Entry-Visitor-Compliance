@@ -54,6 +54,11 @@ const importWelcomeBack = retryableImport(
   () => import('./WelcomeBack.tsx'),
   '__chunk:WelcomeBack__',
 );
+// The site's safety video (decision 0089): only at a site that has one.
+const importSafetyVideo = retryableImport(
+  () => import('./SafetyVideo.tsx'),
+  '__chunk:SafetyVideo__',
+);
 import {
   bookedNote,
   demoPass,
@@ -99,6 +104,8 @@ export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage))
 // needs it, fetched as soon as the page sees one.
 const welcomeBack = onDemand(() => importWelcomeBack().then((m) => m.WelcomeBack));
 const WelcomeBack = welcomeBack.Component;
+const VideoStep = onDemand(() => importSafetyVideo().then((m) => m.SafetyVideoStep)).Component;
+const VideoFirst = onDemand(() => importSafetyVideo().then((m) => m.VideoFirst)).Component;
 
 type Step =
   /** A returning visitor on their own phone: last time's details, one Sign in (decision 0081). */
@@ -107,6 +114,10 @@ type Step =
   | { name: 'about' }
   | { name: 'document'; index: number }
   | { name: 'agreement'; index: number }
+  /** The site's safety video (decision 0089); then what comes next. */
+  | { name: 'video'; then: () => void }
+  /** Not shown at the gate here: a code to watch it on their own phone; then what comes next. */
+  | { name: 'videoFirst'; then: () => void }
   | { name: 'blocked'; message: LocalizedText }
   /** The site said "too many requests" when asked what this phone already signed: waiting to ask again. */
   | { name: 'checking' }
@@ -473,6 +484,10 @@ function SignInFlow({
     [step, typeId, config.visitorTypes],
   );
   const [submitting, setSubmitting] = useState(false);
+  /** The site's video, played to the end on this screen just now (its id). */
+  const watchedNow = useRef<string | null>(null);
+  /** Or watched on their own phone from this screen's code: the ticket's token. */
+  const videoTicket = useRef<string | null>(null);
   const [notice, setNoticeText] = useState<string | null>(null);
   // The sign-in itself on its way, and whether it failed for want of a
   // connection or a working server (decision 0072).
@@ -553,6 +568,12 @@ function SignInFlow({
     if (preview) window.scrollTo(0, 0);
   }, [step, preview]);
 
+  // The site removed its video meanwhile: nothing to watch, on to what comes next.
+  const hasVideo = !!config.site.safetyVideo;
+  useEffect(() => {
+    if ((step.name === 'video' || step.name === 'videoFirst') && !hasVideo) step.then();
+  }, [step, hasVideo]);
+
   const type = config.visitorTypes.find((v) => v.id === typeId);
   const coveredIds = new Set(covered.map((c) => c.revisionId));
   /** The agreements still to sign: covered ones are not steps at all. */
@@ -609,6 +630,25 @@ function SignInFlow({
 
   /** After the details and any documents: the first agreement to sign, or straight to signing in. */
   const toAgreements = async (vt: EntryVisitorType, given: Record<string, GivenDocument>) => {
+    // The site's safety video first, unless this phone watched this version
+    // already (here before, or through its invite). The site checks again.
+    const video = config.site.safetyVideo;
+    if (
+      video &&
+      !watchedNow.current &&
+      !videoTicket.current &&
+      !(await importSafetyVideo().then(
+        (m) => !preview && m.watchedBefore(entryToken, video.id, returningToken),
+        () => false,
+      ))
+    ) {
+      setStep(
+        video.atGate || preview
+          ? { name: 'video', then: () => void toAgreements(vt, given) }
+          : { name: 'videoFirst', then: () => void toAgreements(vt, given) },
+      );
+      return;
+    }
     // What "Welcome back" was already told, once, for this type and email
     // (WelcomeBack.tsx); else the site is asked now.
     const reused = remembered
@@ -720,6 +760,8 @@ function SignInFlow({
         // Only the token: what it covers, the site works out itself.
         ...(returningToken ? { returningToken } : {}),
         ...(inviteToken && { inviteToken }),
+        ...(watchedNow.current && { safetyVideoWatched: watchedNow.current }),
+        ...(videoTicket.current && { safetyVideoTicket: videoTicket.current }),
         // The booking: the link's token, else a typed code; the site may also match the company.
         ...(prefill && bookingToken
           ? { booking: { token: bookingToken } }
@@ -753,6 +795,14 @@ function SignInFlow({
           () => undefined,
         );
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+        const video = config.site.safetyVideo;
+        if (video && result.returningToken)
+          importSafetyVideo().then(
+            (m) => {
+              m.rememberWatch(entryToken, video.id);
+            },
+            () => undefined,
+          );
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
       // From here a retry for a file still waiting comes from this visit's
@@ -789,6 +839,16 @@ function SignInFlow({
           setCovered(found);
           setStep({ name: 'agreement', index: 0 });
         }
+      } else if (
+        e instanceof ApiError &&
+        (e.code === 'video_needed' || e.code === 'video_before_arrival')
+      ) {
+        // The site's video was not covered after all, or was replaced (decision 0089).
+        watchedNow.current = null;
+        videoTicket.current = null;
+        onConfigChanged(await api.entryConfig(entryToken));
+        const then = () => void submit(vt, signed, given, refused);
+        setStep(e.code === 'video_needed' ? { name: 'video', then } : { name: 'videoFirst', then });
       } else if (e instanceof ApiError && e.code === 'storage_unavailable') {
         // The file store did not confirm the document in time (decision 0058).
         setNotice(t('upload.storageUnavailable'));
@@ -854,6 +914,48 @@ function SignInFlow({
   }
 
   if (step.name === 'previewPass') return preview ? preview.pass(step.pass, onReset) : null;
+
+  if (step.name === 'video') {
+    const then = step.then;
+    // Removed by the site meanwhile: the effect above goes on.
+    if (!config.site.safetyVideo) return null;
+    return (
+      <VideoStep
+        eyebrow={eyebrow}
+        logo={logo}
+        video={config.site.safetyVideo}
+        source={preview ? { kind: 'staff' } : { kind: 'entry', token: entryToken }}
+        busy={submitting}
+        notice={notice}
+        onBack={() => {
+          setStep(back);
+        }}
+        onWatched={(id) => {
+          watchedNow.current = id;
+          then();
+        }}
+      />
+    );
+  }
+  if (step.name === 'videoFirst') {
+    const then = step.then;
+    return (
+      <VideoFirst
+        eyebrow={eyebrow}
+        logo={logo}
+        entryToken={entryToken}
+        busy={submitting}
+        notice={notice}
+        onBack={() => {
+          setStep(back);
+        }}
+        onWatched={(ticket) => {
+          videoTicket.current = ticket;
+          then();
+        }}
+      />
+    );
+  }
 
   if (step.name === 'checking') {
     return (

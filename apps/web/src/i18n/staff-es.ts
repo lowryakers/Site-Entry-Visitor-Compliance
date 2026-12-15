@@ -1246,4 +1246,65 @@ export const staffEs: StaffMessages = {
   'paperForm.edit': 'Cambiarlo',
   // es: needs a native read
   'paperForm.discard': 'Borrar este borrador ahora',
+  // The site's safety video (decision 0089).
+  // es: needs a native read
+  'setup.nav.video': 'Video de seguridad',
+  // es: needs a native read
+  'video.loadFailed':
+    'No cargó la configuración del video de seguridad. Actualice la página para intentarlo de nuevo.',
+  // es: needs a native read
+  'video.setup.title': 'Video de seguridad',
+  // es: needs a native read
+  'video.setup.intro':
+    'Los visitantes lo ven en su teléfono antes de llegar (desde su invitación) o en la entrada. Un MP4 de hasta {mb} MB, guardado de forma privada. Solo cuenta si el video se ve hasta el final sin adelantarlo.',
+  // es: needs a native read
+  'video.setup.none': 'Todavía no hay video de seguridad. No se pide a los visitantes ver uno.',
+  // es: needs a native read
+  'video.setup.current': 'Versión {n}, agregada el {date} ({mb} MB).',
+  // es: needs a native read
+  'video.setup.choose': 'Elegir un MP4',
+  // es: needs a native read
+  'video.setup.replace': 'Reemplazar el video',
+  // es: needs a native read
+  'video.setup.replaceNote':
+    'Un video nuevo reemplaza a este. A los visitantes que vieron esta versión se les pide ver la nueva.',
+  // es: needs a native read
+  'video.setup.remove': 'Quitar',
+  // es: needs a native read
+  'video.setup.tooLarge': 'Ese video pesa más de {mb} MB. Elija un MP4 más pequeño.',
+  // es: needs a native read
+  'video.setup.uploading': 'Carga en curso… {percent} %',
+  // es: needs a native read
+  'video.setup.captions': 'Subtítulos (opcional, .vtt)',
+  // es: needs a native read
+  'video.setup.captionsEn': 'Inglés',
+  // es: needs a native read
+  'video.setup.captionsEs': 'Español',
+  // es: needs a native read
+  'video.setup.captionsAdded': 'Agregados',
+  // es: needs a native read
+  'video.setup.captionsNone': 'Ninguno',
+  // es: needs a native read
+  'video.setup.captionsAdd': 'Agregar subtítulos',
+  // es: needs a native read
+  'video.setup.captionsReplace': 'Reemplazar subtítulos',
+  // es: needs a native read
+  'video.setup.removeEn': 'Quitar los subtítulos en inglés',
+  // es: needs a native read
+  'video.setup.removeEs': 'Quitar los subtítulos en español',
+  // es: needs a native read
+  'video.setup.atGate': 'Los visitantes también pueden verlo en la entrada',
+  // es: needs a native read
+  'video.setup.atGateNote':
+    'Si está apagado: a quien no lo haya visto se le pide verlo en su teléfono antes de registrarse.',
+  // es: needs a native read
+  'video.setup.preview': 'Ver el video',
+  // es: needs a native read
+  'visit.video': 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'visit.video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'visit.video.gate': 'En la entrada',
+  // es: needs a native read
+  'visit.video.earlier': 'En una visita anterior, con el mismo teléfono',
 };

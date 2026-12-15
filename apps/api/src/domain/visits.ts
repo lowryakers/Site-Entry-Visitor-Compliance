@@ -7,6 +7,7 @@
 //     a mismatch (the agreement was re-issued meanwhile) refuses the sign-in
 //     rather than recording a signature against words the visitor never saw.
 //  2. How a visit ended is recorded as what happened, never inferred.
+import { recordVisitWatch, siteSafetyVideo, watchForSignIn } from './safety-video.ts';
 import {
   localize,
   Questions,
@@ -200,6 +201,8 @@ export async function loadEntryConfig(
       entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
       fieldLabels: await readFieldLabels(tx),
       fallback: { sentence: fallback, phone: fallbackPhone },
+      // The demo never has one: the API refuses a video there (decision 0089).
+      safetyVideo: entry.demo ? null : await siteSafetyVideo(tx, entry.locationId),
     },
     visitorTypes,
   };
@@ -582,6 +585,18 @@ export async function signIn(
     throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
   }
 
+  // The site's safety video (decision 0089): played to the end at the gate
+  // just now, or watched through the invite, or on an earlier visit signed in
+  // with this phone. Only the current version counts. The demo never has one.
+  const watch = entry.demo
+    ? null
+    : await watchForSignIn(tx, entry.locationId, {
+        watchedNow: request.safetyVideoWatched,
+        inviteId: invite?.inviteId ?? null,
+        ticket: request.safetyVideoTicket,
+        returningTokenId: presented?.id ?? null,
+      });
+
   // Documents: an expired or missing one is flagged for staff, or stops entry
   // if the site has chosen that (decision 0016).
   const documents = await checkDocuments(
@@ -689,6 +704,7 @@ export async function signIn(
       .execute();
   }
   if (invite) await recordInviteArrival(tx, entry, visit.id, invite);
+  if (watch) await recordVisitWatch(tx, entry.orgId, visit.id, watch);
   if (covers.size) {
     await tx
       .insertInto('signature_reuses')
@@ -722,6 +738,17 @@ export async function signIn(
           signatureId: c.signatureId,
           signedAt: c.signedAt.toISOString(),
         })),
+        // The safety video watch it was signed in with (decision 0089).
+        ...(watch
+          ? {
+              safetyVideo: {
+                version: watch.version,
+                place: watch.place,
+                watchedAt: watch.watchedAt.toISOString(),
+                earlierVisit: watch.earlierVisit,
+              },
+            }
+          : {}),
         // Kinds the site would not store today (decision 0048).
         ...(refused.length ? { uploadsRefused: refused } : {}),
         // Signed on the invite page before arriving (decision 0088).

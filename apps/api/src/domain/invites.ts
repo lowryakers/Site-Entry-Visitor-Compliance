@@ -9,6 +9,7 @@
 // one narrow definer function (as booking links, decision 0047), the same
 // signature checks as a sign-in, the same document path (decision 0058).
 // Never the screening questions: an invite neither shows nor stores them.
+import { inviteWatchedCurrent, siteSafetyVideo } from './safety-video.ts';
 import {
   INVITE_DAYS_AFTER,
   INVITE_MAX_DAYS_AHEAD,
@@ -372,8 +373,12 @@ export async function invitePage(
     .where('invite_id', '=', row.id)
     .execute();
   const current = new Set(revisions.map((r) => r.revisionId));
+  // The site's safety video, offered before arriving (decision 0089).
+  const safetyVideo = await siteSafetyVideo(tx, row.location_id);
   return {
     state,
+    safetyVideo,
+    videoWatched: safetyVideo ? await inviteWatchedCurrent(tx, row.id, row.location_id) : false,
     site: { ...shownSite, uploads },
     visitOn: row.visit_day,
     person: {
@@ -566,12 +571,16 @@ export async function inviteCover(
   request: InviteCheckRequest,
 ): Promise<InviteCheckResponse> {
   const row = await inviteAtGate(tx, entry, request.token);
-  if (await isKiosk(tx, entry)) return { state: 'other_site', covered: [] };
+  const none = { covered: [], videoWatched: false };
+  if (await isKiosk(tx, entry)) return { state: 'other_site', ...none };
   // Another customer's invite is not visible here at all: the phone keeps it
   // for that site's poster (it forgets it by itself after its date).
-  if (!row || row.location_id !== entry.locationId) return { state: 'other_site', covered: [] };
-  if ((await stateOf(tx, row)) !== 'open') return { state: 'ended', covered: [] };
-  if (row.visitor_type_id !== request.visitorTypeId) return { state: 'open', covered: [] };
+  if (!row || row.location_id !== entry.locationId) return { state: 'other_site', ...none };
+  if ((await stateOf(tx, row)) !== 'open') return { state: 'ended', ...none };
+  // The site's safety video watched through it (decision 0089), whatever the type.
+  const videoWatched = await inviteWatchedCurrent(tx, row.id, row.location_id);
+  if (row.visitor_type_id !== request.visitorTypeId)
+    return { state: 'open', covered: [], videoWatched };
   const revisions = await currentRevisions(tx, [row.visitor_type_id]);
   const found = await inviteSignatures(
     tx,
@@ -584,6 +593,7 @@ export async function inviteCover(
       revisionId: s.agreement_revision_id,
       signedOn: s.signed_on,
     })),
+    videoWatched,
   };
 }
 

@@ -36,6 +36,11 @@ const en = {
   covered: 'Covered by an earlier signature',
   coveredBy: 'Covered by signature on {date}',
   coveredRecord: 'Signed in visit record {id}',
+  videoWatched: 'Safety video watched, version {n}, {at}',
+  'video.invite': 'On the invite page, before arriving',
+  'video.gate': 'At the gate',
+  'video.phone': 'On their own phone, from the code at the gate',
+  'video.earlier': 'On an earlier visit, with the same phone',
   'csv.covered': 'Agreements covered by an earlier signature',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
@@ -162,6 +167,16 @@ const es: Record<ExportLabel, string> = {
   covered: 'Cubiertos por una firma anterior',
   coveredBy: 'Cubierto por la firma del {date}',
   coveredRecord: 'Firmado en la visita con registro {id}',
+  // es: needs a native read
+  videoWatched: 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'video.gate': 'En la entrada',
+  // es: needs a native read
+  'video.phone': 'En su propio teléfono, con el código de la entrada',
+  // es: needs a native read
+  'video.earlier': 'En una visita anterior, con el mismo teléfono',
   'csv.covered': 'Acuerdos cubiertos por una firma anterior',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',

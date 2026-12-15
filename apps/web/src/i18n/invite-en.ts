@@ -29,6 +29,10 @@ export const inviteEn = {
   'invite.done.otherPhone':
     'Bringing a different phone? Open the link in your email on that phone before you arrive.',
   'invite.done.change': 'Change my details',
+  'invite.video.watch': 'Watch the safety video',
+  'invite.video.watched': 'You watched the site’s safety video.',
+  'invite.video.atGate': 'The site has a safety video. Watch it now, or at the gate.',
+  'invite.video.required': 'The site asks you to watch its safety video before you arrive.',
   'invite.welcome.title': 'Welcome, {name}',
   'invite.welcome.ready':
     "You're expected. You signed the site's agreements before arriving: answer the questions below to sign in.",

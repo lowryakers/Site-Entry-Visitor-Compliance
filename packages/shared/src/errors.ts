@@ -34,6 +34,12 @@ export const ErrorCode = z.enum([
   'pack_update_changed',
   // An invite link that was canceled, used, or is past the day after its date (decision 0088).
   'invite_ended',
+  // The site has a safety video this visitor has not watched, and they may
+  // watch it at the gate now (decision 0089): 409.
+  'video_needed',
+  // The same, where the site does not show it at the gate: watch it on the
+  // phone before arriving (from the invite), then sign in (decision 0089): 409.
+  'video_before_arrival',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

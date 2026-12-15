@@ -944,6 +944,38 @@ export const staffEn = {
   'paperForm.added': '{name} is on your site.',
   'paperForm.edit': 'Change it',
   'paperForm.discard': 'Delete this draft now',
+  // The site's safety video (decision 0089).
+  'setup.nav.video': 'Safety video',
+  'video.loadFailed': 'The safety video settings did not load. Refresh to try again.',
+  'video.setup.title': 'Safety video',
+  'video.setup.intro':
+    'Visitors watch it on their phone before they arrive (from their invite) or at the gate. One MP4 up to {mb} MB, kept privately. A watch counts only when the video plays to the end without skipping ahead.',
+  'video.setup.none': 'No safety video yet. Visitors are not asked to watch one.',
+  'video.setup.current': 'Version {n}, added {date} ({mb} MB).',
+  'video.setup.choose': 'Choose an MP4',
+  'video.setup.replace': 'Replace the video',
+  'video.setup.replaceNote':
+    'A new video replaces this one. Visitors who watched this version are asked to watch the new one.',
+  'video.setup.remove': 'Remove',
+  'video.setup.tooLarge': 'That video is larger than {mb} MB. Choose a smaller MP4.',
+  'video.setup.uploading': 'Uploading… {percent}%',
+  'video.setup.captions': 'Captions (optional, .vtt)',
+  'video.setup.captionsEn': 'English',
+  'video.setup.captionsEs': 'Spanish',
+  'video.setup.captionsAdded': 'Added',
+  'video.setup.captionsNone': 'None',
+  'video.setup.captionsAdd': 'Add captions',
+  'video.setup.captionsReplace': 'Replace captions',
+  'video.setup.removeEn': 'Remove the English captions',
+  'video.setup.removeEs': 'Remove the Spanish captions',
+  'video.setup.atGate': 'Visitors can also watch it at the gate',
+  'video.setup.atGateNote':
+    'Off: a visitor who has not watched it is told to watch it on their phone before signing in.',
+  'video.setup.preview': 'Watch the video',
+  'visit.video': 'Safety video watched, version {n}, {at}',
+  'visit.video.invite': 'On the invite page, before arriving',
+  'visit.video.gate': 'At the gate',
+  'visit.video.earlier': 'On an earlier visit, with the same phone',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;
