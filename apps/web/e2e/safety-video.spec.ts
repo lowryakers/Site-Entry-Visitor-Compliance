@@ -5,7 +5,7 @@
 // record says which version was watched and when. With "at the gate" off, an
 // unwatched visitor is told to watch it on their phone first. An invited
 // visitor watches it on the invite page, and the gate does not ask again.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
@@ -15,6 +15,7 @@ import { answer, screenIsSound, targetsFitTheDevice, useLanguage } from './flows
 import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { driverDetails, phone } from './reuse.ts';
+import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
@@ -22,7 +23,6 @@ import { inviteEs } from '../src/i18n/invite-es.ts';
 
 const VIDEO = { en: videoEn, es: videoEs } as const;
 const INVITE = { en: inviteEn, es: inviteEs } as const;
-const MP4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
 const VTT = (line: string) => Buffer.from(`WEBVTT\n\n00:00.000 --> 00:03.000\n${line}\n`, 'utf8');
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const shot = async (page: Page, name: string) => {
@@ -445,25 +445,3 @@ test('a full watch counts when the browser never reports "ended"', async ({
   ).toEqual([true, false]);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
-
-/** The fixture video, straight to the bucket as the Setup screen sends it. */
-async function addVideoByRequest(owner: Page) {
-  const origin = new URL(test.info().project.use.baseURL ?? '').origin;
-  const ticket = await owner.request.post('/api/staff/safety-video/uploads', {
-    headers: { origin },
-    data: { contentType: 'video/mp4', size: MP4.length },
-  });
-  expect(ticket.status(), await ticket.text()).toBe(200);
-  const t = (await ticket.json()) as {
-    uploadId: string;
-    url: string;
-    headers: Record<string, string>;
-  };
-  const put = await owner.request.put(t.url, { headers: t.headers, data: MP4 });
-  expect(put.status()).toBe(200);
-  const saved = await owner.request.post('/api/staff/safety-video', {
-    headers: { origin },
-    data: { uploadId: t.uploadId },
-  });
-  expect(saved.status(), await saved.text()).toBe(200);
-}

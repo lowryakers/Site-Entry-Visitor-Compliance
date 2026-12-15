@@ -4,7 +4,9 @@
 // (a) a stop answer, then Continue, is the stop screen; (b) no later screen
 // and no later request follow it; (c) the site keeps only "stopped", and
 // nothing of the answer is on the phone; (d) an answer changed back before
-// Continue lets the sign-in go ahead as usual. In English and Spanish.
+// Continue lets the sign-in go ahead as usual. Each site has a safety video
+// (decision 0089): never shown after a stop, watched by those who go on.
+// In English and Spanish.
 import type { Browser, Page, Request, TestInfo } from '@playwright/test';
 import type { RefusedSignIn, VisitSummary } from '@app/shared';
 import type { Language } from '@app/shared/locale';
@@ -27,6 +29,9 @@ import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
+import { videoEs } from '../src/i18n/video-es.ts';
+import { addVideoByRequest } from './safety-video-setup.ts';
 
 const food = PACKS.find((p) => p.id === 'food_plant');
 const contractor = food?.visitorTypes.find((t) => t.key === 'contractor');
@@ -140,6 +145,32 @@ async function expectStopped(
     await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
   }
   await expect(page.getByRole('heading', { name: l['pass.title'] })).toHaveCount(0);
+  // The site has a safety video (decision 0089): never after a stop.
+  const v = VIDEO[language];
+  await expect(page.getByRole('heading', { name: v['video.title'] })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: v['video.first.title'] })).toHaveCount(0);
+  await expect(page.locator('video')).toHaveCount(0);
+}
+
+const VIDEO = { en: videoEn, es: videoEs } as const;
+
+/**
+ * A visitor who passed: the site's safety video comes, played to the end, then
+ * Continue. Shows the site in these tests has a video, so "no video after a
+ * stop" is a real check.
+ */
+async function watchVideo(page: Page, language: Language) {
+  await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
+  const player = page.locator('video');
+  await expect
+    .poll(() => player.evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await player.evaluate(async (v: HTMLVideoElement) => {
+    v.muted = true;
+    await v.play();
+  });
+  await expect(player).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await page.getByTestId('video-continue').click();
 }
 
 /** (c): nothing of the questions on the phone (decision 0021). */
@@ -210,6 +241,7 @@ for (const language of ['en', 'es'] as const) {
     const device = info.project.name;
     await useLanguage(owner, 'en');
     const site = await signUpSiteByRequest(owner, `stop-first-${language}-${device}`, 'food_plant');
+    await addVideoByRequest(owner);
 
     const page = await onDevice(browser, info, language);
     const sent = watchRequests(page);
@@ -227,6 +259,7 @@ for (const language of ['en', 'es'] as const) {
     await answerWithStop(next, contractor, language, true);
     await next.getByRole('button', { name: l['common.continue'] }).click();
     await giveDocuments(next, contractor.documents, language);
+    await watchVideo(next, language);
     await signAll(next, contractor, language);
     await expect(next.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
     expect(await visitCount(owner, 'Bea Ruiz')).toBe(1);
@@ -256,6 +289,8 @@ for (const language of ['en', 'es'] as const) {
     await page.getByRole('button', { name: l['pass.signOut'] }).click();
     await page.getByRole('button', { name: l['pass.confirmSignOut'] }).click();
     await expect(page.getByRole('heading', { name: l['pass.signedOut'] })).toBeVisible();
+    // The site adds a safety video now: this phone has not watched it.
+    await addVideoByRequest(owner);
 
     // Back again: "Welcome back", the questions fresh, a stop answer, Sign in.
     const sent = watchRequests(page);
@@ -279,6 +314,7 @@ for (const language of ['en', 'es'] as const) {
     ).toBeVisible();
     await answerWithStop(page, visitor, language, true);
     await page.getByRole('button', { name: l['welcome.signIn'] }).click();
+    await watchVideo(page, language);
     await signAll(page, visitor, language);
     await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
     expect(await visitCount(owner, 'Ana Ruiz')).toBe(2);
@@ -297,6 +333,7 @@ for (const language of ['en', 'es'] as const) {
       `stop-invite-${language}-${device}`,
       'food_plant',
     );
+    await addVideoByRequest(owner);
     const origin = new URL(info.project.use.baseURL ?? '').origin;
     const email = `stop-${language}-${device}-${Date.now()}@example.com`;
     const invites = (await (await owner.request.get('/api/staff/invites')).json()) as {
@@ -316,6 +353,8 @@ for (const language of ['en', 'es'] as const) {
     await page.getByRole('button', { name: l['common.continue'] }).click();
     await giveDocuments(page, contractor.documents, language);
     await signAll(page, contractor, language);
+    // The video is offered here too; left for the gate, where it would follow Sign in.
+    await page.getByRole('button', { name: VIDEO[language]['video.later'] }).click();
     const done = (language === 'es' ? inviteEs : inviteEn)['invite.done.title'];
     await expect(page.getByRole('heading', { name: done })).toBeVisible();
 
@@ -336,6 +375,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('button', { name: l['welcome.signIn'] })).toBeVisible();
     await answerWithStop(page, contractor, language, true);
     await page.getByRole('button', { name: l['welcome.signIn'] }).click();
+    await watchVideo(page, language);
     await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
     expect(await visitCount(owner, 'Ana Ruiz')).toBe(1);
   });
@@ -349,6 +389,7 @@ for (const language of ['en', 'es'] as const) {
     const device = info.project.name;
     await useLanguage(owner, 'en');
     await signUpSiteByRequest(owner, `stop-kiosk-${language}-${device}`, 'food_plant');
+    await addVideoByRequest(owner);
     const points = (await (
       await owner.request.post('/api/staff/entry-points/kiosk', {
         headers: { origin: new URL(info.project.use.baseURL ?? '').origin },
@@ -387,6 +428,7 @@ for (const language of ['en', 'es'] as const) {
     await answerWithStop(page, contractor, language, true);
     await page.getByRole('button', { name: l['common.continue'] }).click();
     await giveDocuments(page, contractor.documents, language);
+    await watchVideo(page, language);
     await signAll(page, contractor, language);
     await expect(
       page.getByRole('heading', { name: l['kiosk.done.title'].replace('{name}', 'Bea') }),
