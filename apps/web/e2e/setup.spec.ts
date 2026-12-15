@@ -35,7 +35,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await expect(page.getByText(m['setup.unsaved'])).toBeVisible();
   await screenIsSound(page);
   await page.getByRole('button', { name: m['setup.save'] }).click();
-  await expect(page.getByText(m['setup.saved'])).toBeVisible();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
   await expect(page.getByText(m['setup.unsaved'])).toHaveCount(0);
 
   // Publish new wording for the site rules.
@@ -46,7 +46,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   await wording.getByLabel(m['setup.spanish']).fill('Casco puesto en todo momento.');
   await screenIsSound(page);
   await page.getByRole('button', { name: m['agreement.publish'].replace('{n}', '2') }).click();
-  await expect(page.getByText(m['setup.saved'])).toBeVisible();
+  await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
 
   // The next driver is asked the new question and signs the new wording.
   await page.goto(site.qrPath);
