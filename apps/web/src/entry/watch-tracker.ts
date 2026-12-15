@@ -24,7 +24,17 @@ export class WatchTracker {
     return time > this.furthest + SEEK_SLACK_S ? this.furthest : null;
   }
 
-  /** At "ended": whether everything up to the end was played. */
+  /**
+   * Whether the playhead is at the end: "ended" fired, or the position equals
+   * the duration. WebKit can play to the very end and never fire "ended"
+   * (decision 0092), so the last timeupdate counts as the end too. Not a
+   * slack: a position short of the duration is not the end.
+   */
+  static atEnd(video: { ended: boolean; currentTime: number; duration: number }): boolean {
+    return video.ended || (Number.isFinite(video.duration) && video.currentTime >= video.duration);
+  }
+
+  /** At the end: whether everything up to it was played. */
   complete(duration: number): boolean {
     return Number.isFinite(duration) && duration > 0 && this.furthest >= duration - END_SLACK_S;
   }
