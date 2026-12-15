@@ -6,7 +6,8 @@ import { Link, useLocation } from 'wouter';
 import { api, ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
-import { Card, PageTitle } from '../parts.tsx';
+import { Card, PageTitle, SaveStatus } from '../parts.tsx';
+import { trackSave, useSave } from '../pending-saves.ts';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
 import { EmailsSection } from './EmailsSection.tsx';
@@ -97,7 +98,7 @@ export function SetupPage({
     e.preventDefault();
     if (!newType.trim()) return;
     try {
-      const next = await api.createVisitorType({ name: { en: newType.trim() } });
+      const next = await trackSave(() => api.createVisitorType({ name: { en: newType.trim() } }));
       setContent(next);
       setNewType('');
       const created = next.visitorTypes.at(-1);
@@ -314,16 +315,20 @@ function DocumentSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   if (!content.visitorTypes.some((v) => v.documents.length > 0)) return null;
   const choose = async (value: string) => {
     if (value !== 'warn' && value !== 'block') return;
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, expiredDocuments: value }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() =>
+          api.updateSettings({ ...content.settings, expiredDocuments: value }),
+        ),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -337,7 +342,8 @@ function DocumentSettings({
           { value: 'block', label: t('settings.block') },
         ]}
       />
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }
@@ -351,14 +357,16 @@ function RetentionSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   const choose = async (years: number) => {
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, retentionYears: years }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() => api.updateSettings({ ...content.settings, retentionYears: years })),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -380,7 +388,8 @@ function RetentionSettings({
           </option>
         ))}
       </select>
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }

@@ -8,6 +8,8 @@ import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { cleanText, LocalizedFields } from './fields.tsx';
 import { failureReason } from './SetupPage.tsx';
+import { SaveStatus } from '../parts.tsx';
+import { useSave } from '../pending-saves.ts';
 
 const FIELDS = [
   { key: 'company', usual: 'details.company' },
@@ -35,17 +37,17 @@ export function FieldLabelsSection({
   };
   const [draft, setDraft] = useState(saved);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   const changed = JSON.stringify(toSave(draft)) !== JSON.stringify(toSave(saved));
 
   const save = async () => {
     setBusy(true);
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateFieldLabels(toSave(draft)));
-      setStatus({ tone: 'info', text: t('fieldLabels.saved') });
+      onSaved(await saving.run(() => api.updateFieldLabels(toSave(draft))));
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     } finally {
       setBusy(false);
     }
@@ -70,12 +72,14 @@ export function FieldLabelsSection({
             maxLength={80}
             onChange={(v) => {
               setDraft({ ...draft, [f.key]: v });
+              saving.reset();
             }}
           />
         ))}
-        {status && (
+        <SaveStatus save={saving.state} saved="fieldLabels" />
+        {failure && (
           <div role="status">
-            <Notice tone={status.tone}>{status.text}</Notice>
+            <Notice tone="warning">{failure}</Notice>
           </div>
         )}
         <div>
