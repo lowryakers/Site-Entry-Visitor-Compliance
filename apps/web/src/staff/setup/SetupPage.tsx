@@ -245,7 +245,7 @@ export function SetupPage({
             <RetentionSettings content={content} onSaved={setContent} />
           </div>
 
-          {/* Paper sheets added after a paper day (decision 0086); optional. */}
+          {/* Paper sheets added after a paper day (decision 0087); optional. */}
           <div id="paper" className={CARD}>
             <PaperSheetsSection uploads={uploads} />
           </div>

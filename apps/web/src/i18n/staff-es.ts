@@ -1006,7 +1006,7 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
-  // es: needs a native read (paper sheets, decision 0086, below)
+  // es: needs a native read (paper sheets, decision 0087, below)
   'paper.title': 'Hojas en papel',
   'paper.hint':
     'Después de un día en que las personas se registraron en papel, agregue una foto o un PDF de cada hoja. Se guarda con sus registros como respaldo en papel, con una huella, y aparece en el paquete de auditoría aparte de las visitas firmadas. Nunca se cuenta como una visita.',

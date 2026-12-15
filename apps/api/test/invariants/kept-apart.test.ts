@@ -1,5 +1,5 @@
 // INVARIANT: what Entrisa did not capture stays apart from what it did
-// (decisions 0060, 0086). Records from a previous system and paper sheets are
+// (decisions 0060, 0087). Records from a previous system and paper sheets are
 // never a visit, a roll-call entry, a count, a search result, a webhook or a
 // row in the visit exports. Only the files reviewed below may read their
 // tables or call the code that lists them; anything else, added now or later,

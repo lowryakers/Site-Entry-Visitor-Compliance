@@ -108,7 +108,7 @@ export const exportRoutes =
       async (request, reply) => {
         const records = await load(request, request.query, 'pdf');
         // The site's previous-system files and paper sheets, each listed in its
-        // own section of the packet only (decisions 0060, 0086): never in the
+        // own section of the packet only (decisions 0060, 0087): never in the
         // spreadsheet.
         const apart = await withTenant(db, userOf(request).orgId, (tx) =>
           apartForPacket(tx, request.query),

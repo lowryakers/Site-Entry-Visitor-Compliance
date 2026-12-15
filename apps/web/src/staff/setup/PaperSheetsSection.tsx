@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086): after a day people signed
+// A paper day turned into a record (decision 0087): after a day people signed
 // in on the paper sheet (decision 0072), an owner or admin adds a photo or PDF
 // of it, the days it covers (today unless changed) and, if they like, the
 // names on it. It is kept as a paper backup with a fingerprint, listed in the

@@ -812,7 +812,7 @@ export const staffEn = {
   'previous.progress': 'Uploading {n} of {total}',
   'previous.uploadedMany': '{n} files were uploaded.',
   'previous.oneFailed': '{name} was not uploaded: {reason}',
-  // Paper sheets (decision 0086).
+  // Paper sheets (decision 0087).
   'paper.title': 'Paper sheets',
   'paper.hint':
     'After a day people signed in on paper, add a photo or PDF of each sheet. It is kept with your records as a paper backup, with a fingerprint, and listed in the audit packet apart from signed visits. It is never counted as a visit.',

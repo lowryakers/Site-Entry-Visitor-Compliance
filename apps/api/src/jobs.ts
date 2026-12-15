@@ -117,7 +117,7 @@ export function startJobs(
         'retention: app.purge_expired_previous_records() failed',
       );
     }
-    // Paper sheets (decision 0086), on the same period.
+    // Paper sheets (decision 0087), on the same period.
     let paperSheetsPurged: number | null = null;
     try {
       const purged = await sql<{

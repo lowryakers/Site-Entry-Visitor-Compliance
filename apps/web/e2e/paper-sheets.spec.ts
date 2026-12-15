@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086), in English and Spanish, on
+// A paper day turned into a record (decision 0087), in English and Spanish, on
 // every device the suite runs on: an owner adds a photo of the day's paper
 // sheet in Setup with its dates and the names on it, and sees it listed. The
 // section is checked for WCAG 2.2 AA, sideways scrolling, field edges and

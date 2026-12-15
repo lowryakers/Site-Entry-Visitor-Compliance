@@ -1,4 +1,4 @@
-# 0086 Turn a paper day into a record
+# 0087 Turn a paper day into a record
 
 **Status: Accepted (owner, December 14, 2026)** (PR-R of the December 14 build plan).
 

@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086). Owners and admins add and
+// A paper day turned into a record (decision 0087). Owners and admins add and
 // open the sheets, as for records from a previous system (decision 0060):
 // staff get 403, kiosks and hosts (no session) 401, another site's sheet 404.
 //

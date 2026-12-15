@@ -73,7 +73,7 @@ describe('retention job', () => {
     // The site deletions ran all the same.
     const applied = entries.find((e) => e.msg === 'retention applied');
     // The site deletions, the previous-system files' purge (decision 0060) and
-    // the paper sheets' purge (decision 0086) ran all the same.
+    // the paper sheets' purge (decision 0087) ran all the same.
     expect(applied?.data).toEqual({
       visitsPurged: null,
       previousRecordsPurged: 0,

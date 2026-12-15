@@ -1,6 +1,6 @@
 -- Forward only, like every migration here.
 --
--- A paper day turned into a record (decision 0086): a photo or PDF of the
+-- A paper day turned into a record (decision 0087): a photo or PDF of the
 -- site's paper sign-in sheet, the dates it covers and, if typed, the names on
 -- it. Kept apart from signed evidence like records from a previous system
 -- (decision 0060): never a visit, a roll-call entry, a count or a row in the

@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086): a photo or PDF of the
+// A paper day turned into a record (decision 0087): a photo or PDF of the
 // site's paper sign-in sheet, the dates it covers and, if typed, the names on
 // it. Kept apart from signed evidence: never a visit, a count or a row in the
 // visit exports. The audit packet lists it as "Paper backup, not signed evidence".

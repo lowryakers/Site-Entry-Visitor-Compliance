@@ -1,4 +1,4 @@
-// Paper sheets (decision 0086): the rules both the API and the staff screen
+// Paper sheets (decision 0087): the rules both the API and the staff screen
 // apply. Their own module, so the visitor's JavaScript, which imports rules.ts,
 // never carries them.
 /** A paper sheet covers at most this many days, first and last included. */

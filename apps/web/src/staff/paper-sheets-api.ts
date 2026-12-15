@@ -1,4 +1,4 @@
-// Paper sheets (decision 0086): staff screens only, so none of it is in the
+// Paper sheets (decision 0087): staff screens only, so none of it is in the
 // visitor's initial JavaScript.
 import type { PaperSheet, PaperSheetAdd, PaperSheetUploadRequest, UploadTicket } from '@app/shared';
 import { call } from '../api.ts';

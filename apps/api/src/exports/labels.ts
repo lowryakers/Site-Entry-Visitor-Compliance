@@ -83,7 +83,7 @@ const en = {
   'previous.noDates': 'Dates covered not given',
   'previous.uploaded': 'Uploaded {date} by {name}',
   'previous.fingerprint': 'File fingerprint (SHA-256)',
-  // Paper sheets added after a paper day (decision 0086).
+  // Paper sheets added after a paper day (decision 0087).
   'paper.title': 'Paper backup, not signed evidence',
   'paper.note':
     'The site filled in these sheets on paper and later added a photo or scan of each to Entrisa. No one signed them in Entrisa, and they are not counted as visits. The fingerprint shows whether a file has changed since it was added.',
@@ -218,7 +218,7 @@ const es: Record<ExportLabel, string> = {
   'previous.noDates': 'No se indicaron las fechas que cubre',
   'previous.uploaded': 'Subido el {date} por {name}',
   'previous.fingerprint': 'Huella del archivo (SHA-256)',
-  // es: needs a native read (paper sheets, decision 0086)
+  // es: needs a native read (paper sheets, decision 0087)
   'paper.title': 'Respaldo en papel, no es evidencia firmada',
   'paper.note':
     'El sitio llenó estas hojas en papel y después agregó a Entrisa una foto o un escaneo de cada una. Nadie las firmó en Entrisa y no se cuentan como visitas. La huella muestra si un archivo cambió desde que se agregó.',

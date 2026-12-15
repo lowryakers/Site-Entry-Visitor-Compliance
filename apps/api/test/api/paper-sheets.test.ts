@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086): what is accepted, who can
+// A paper day turned into a record (decision 0087): what is accepted, who can
 // reach it, the fingerprint kept (the server's, never the browser's), the
 // packet's own section, never a visit, and the retention purge.
 import { createHash } from 'node:crypto';

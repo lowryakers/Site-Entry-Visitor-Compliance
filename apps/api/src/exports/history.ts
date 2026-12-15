@@ -35,7 +35,7 @@ export function historyRanges(first: string | null, today: string): ExportHistor
  * The first day the site has a record of: its first visit (the day it began at
  * its location, as exports count days), the earliest day a previous-system
  * file covers (decision 0060), or the earliest a paper sheet covers (decision
- * 0086). Up to today at the site. Records past the site's
+ * 0087). Up to today at the site. Records past the site's
  * retention period are already gone (decision 0021), so this is all there is.
  */
 export async function exportHistory(tx: TenantTx): Promise<ExportHistory> {
@@ -52,7 +52,7 @@ export async function exportHistory(tx: TenantTx): Promise<ExportHistory> {
       sql<string>`count(*)::int`.as('n'),
     ])
     .executeTakeFirst();
-  // Paper sheets (decision 0086): a day kept only on paper is still a day of
+  // Paper sheets (decision 0087): a day kept only on paper is still a day of
   // the site's records.
   const paper = await tx
     .selectFrom('paper_sheets')

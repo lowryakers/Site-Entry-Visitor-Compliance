@@ -154,7 +154,7 @@ export async function visitsPdf(
   language: Language,
   /** Kept apart from what Entrisa captured, each in its own section, never as
    * visits and never in the counts: files from the site's previous system
-   * (decision 0060) and paper sheets added after a paper day (decision 0086). */
+   * (decision 0060) and paper sheets added after a paper day (decision 0087). */
   apart: { previous?: readonly PreviousRecord[]; paper?: readonly PaperSheet[] } = {},
   /** The public sample (decision 0070): says so on its cover. */
   options: { sample?: boolean; createdAt?: Date } = {},
@@ -245,7 +245,7 @@ export async function visitsPdf(
     for (const call of records.rollCalls) rollCallSection(p, call, records.timezone, language, t);
   }
 
-  // ── Paper backup, not signed evidence (decision 0086) ───────────────────
+  // ── Paper backup, not signed evidence (decision 0087) ───────────────────
   if (paperSheets.length) {
     doc.addPage();
     p.text(t('paper.title'), { font: 'bold', size: 16 });

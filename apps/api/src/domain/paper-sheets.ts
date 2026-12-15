@@ -1,4 +1,4 @@
-// A paper day turned into a record (decision 0086): an owner or admin adds a
+// A paper day turned into a record (decision 0087): an owner or admin adds a
 // photo or PDF of the site's paper sign-in sheet (decision 0072), the dates it
 // covers and, if they like, the names on it. Like records from a previous
 // system (decision 0060) it is kept apart from what Entrisa captured: never a
