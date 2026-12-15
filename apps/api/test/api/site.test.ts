@@ -364,7 +364,7 @@ describe('the legal documents', () => {
     for (const doc of ['terms', 'privacy'] as const)
       expect(legalSource(doc, '2026-12')).toMatch(DRAFT_MARKING);
     expect('**Version 2027-01 DRAFT.** Effective date: soon.').toMatch(DRAFT_MARKING);
-    expect("Drafts a site's questions from an image of the site's blank form").not.toMatch(
+    expect("Drafts a site's questions from a copy of the site's blank form").not.toMatch(
       DRAFT_MARKING,
     );
   });
@@ -521,19 +521,25 @@ describe('the legal documents', () => {
   it('lists Anthropic for drafts from a paper form: a photo, PDF or text of a blank form (Privacy 2026-12-9)', async () => {
     const html = (await get('/privacy')).body;
     expect(html).toContain(
-      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from an image of the site&#39;s blank form, when the owner asks</td>\n<td>A photo, PDF or text of the customer&#39;s blank form</td>\n</tr>',
+      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from a copy of the site&#39;s blank form, when the owner asks</td>\n<td>A photo, PDF or text of the customer&#39;s blank form</td>\n</tr>',
     );
     const text = html.replace(/\s+/g, ' ');
     expect(text).toContain(
       'if an owner asks Entrisa to draft their questions from a copy (photo, PDF or text) of their blank form, the copy is used to draft the form&#39;s questions (by Anthropic, section 5).',
     );
+    expect(text).toContain(
+      '(by Anthropic, section 5). If a form shows a visitor&#39;s details, it is deleted without making a draft. The owner reviews',
+    );
     expect(text).toContain('The owner reviews and approves the draft before anything is published');
     expect(text).toContain(
       'and Entrisa does not keep the copy after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
     );
-    expect(text).not.toContain('image of their blank form');
+    expect(legalSource('privacy')).not.toMatch(/\bimage\b/);
     // Nothing else changed from 2026-12-8: put the old words back and the two read the same.
-    const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
+    // The changes are the version line, the paper-form bullet and the Anthropic row (Lowry, Dec 14).
+    // A table's dash row is only its column widths, which follow the longest cell.
+    const flat = (v: string) =>
+      legalSource('privacy', v).replace(/\s+/g, ' ').replace(/-{3,}/g, '---');
     expect(
       flat('2026-12-9')
         .replace(
@@ -544,7 +550,12 @@ describe('the legal documents', () => {
           'from a copy (photo, PDF or text) of their blank form, the copy is used',
           'from an image of their blank form, the image is used',
         )
+        .replace(" If a form shows a visitor's details, it is deleted without making a draft.", '')
         .replace('does not keep the copy after', 'does not keep the image after')
+        .replace(
+          "| Drafts a site's questions from a copy of the site's blank form, when the owner asks |",
+          "| Drafts a site's questions from an image of the site's blank form, when the owner asks |",
+        )
         .replace(
           "| A photo, PDF or text of the customer's blank form |",
           "| An image of the customer's blank form |",
