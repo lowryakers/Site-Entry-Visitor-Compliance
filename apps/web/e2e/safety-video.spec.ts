@@ -7,6 +7,8 @@
 // visitor watches it on the invite page, and the gate does not ask again.
 import { mkdirSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { answer, screenIsSound, targetsFitTheDevice, useLanguage } from './flows.ts';
@@ -173,7 +175,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toBeVisible();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.waiting']);
     await expect(page.getByTestId('video-continue')).toHaveCount(0);
-    await visitorScreen(page, `video-first-${language}-${device}`);
+    await visitorScreen(page, `qr-gate-phone-${language}-${device}`);
 
     // The link opens the video on their phone (here, a new tab, as a tap does).
     const href = (await page.getByTestId('video-link').getAttribute('href')) ?? '';
@@ -181,18 +183,18 @@ for (const language of ['en', 'es'] as const) {
     const watch = await page.context().newPage();
     await watch.goto(href);
     await expect(watch.getByRole('heading', { name: v['video.title'] })).toBeVisible();
-    await visitorScreen(watch, `video-phone-${language}-${device}`);
+    await visitorScreen(watch, `qr-phone-watch-${language}-${device}`);
     await play(watch);
     await expect(player(watch)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
     await watch.getByTestId('video-continue').click();
     await expect(watch.getByRole('heading', { name: v['video.phone.doneTitle'] })).toBeVisible();
-    await visitorScreen(watch, `video-phone-done-${language}-${device}`);
+    await visitorScreen(watch, `qr-phone-done-${language}-${device}`);
     await watch.close();
 
     // Back at the gate: it sees the watch, and Continue signs in.
     await page.bringToFront();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.watched']);
-    await visitorScreen(page, `video-first-watched-${language}-${device}`);
+    await visitorScreen(page, `qr-gate-phone-watched-${language}-${device}`);
     await page.getByTestId('video-continue').click();
     if (!rules) throw new Error('starter pack changed');
     await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
@@ -200,6 +202,71 @@ for (const language of ['en', 'es'] as const) {
     await page.getByRole('button', { name: CATALOG[language]['agreement.sign'] }).click();
     await expect(
       page.getByRole('heading', { name: CATALOG[language]['pass.title'] }),
+    ).toBeVisible();
+  });
+
+  test(`${language}: at a kiosk with "at the gate" off, the code opens the video on the visitor's phone`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    const v = VIDEO[language];
+    const l = CATALOG[language];
+    const device = info.project.name;
+    await useLanguage(owner, 'en');
+    await signUpSiteByRequest(owner, `video-kiosk-${language}-${device}`, 'starter');
+    await addVideoByRequest(owner);
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    expect(
+      (
+        await owner.request.put('/api/staff/safety-video/at-gate', {
+          headers: { origin },
+          data: { atGate: false },
+        })
+      ).status(),
+    ).toBe(200);
+    const points = (await (
+      await owner.request.post('/api/staff/entry-points/kiosk', { headers: { origin } })
+    ).json()) as { kind: string; url: string | null }[];
+    const kioskPath = new URL(points.find((p) => p.kind === 'kiosk')?.url ?? '').pathname;
+
+    // The site's tablet at the door.
+    const kiosk = await phone(browser, info.project.use.baseURL ?? '', language);
+    await driverDetails(kiosk, kioskPath, language, {
+      first: 'Cy',
+      email: `video-kiosk-${language}-${device}-${Date.now()}@example.com`,
+    });
+    await expect(kiosk.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
+    const qr = kiosk.getByRole('img', { name: v['video.first.qrLabel'] });
+    await expect(qr).toBeVisible();
+    const box = await qr.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(150);
+    await expect(kiosk.locator('video')).toHaveCount(0);
+    await visitorScreen(kiosk, `qr-gate-kiosk-${language}-${device}`);
+
+    // The code on screen is the link printed under it: decoded from its picture.
+    const href = (await kiosk.getByTestId('video-link').getAttribute('href')) ?? '';
+    const image = PNG.sync.read(await qr.screenshot());
+    expect(jsQR(new Uint8ClampedArray(image.data), image.width, image.height)?.data).toBe(href);
+
+    // The visitor's own phone opens what the code says.
+    const own = await phone(browser, info.project.use.baseURL ?? '', language);
+    await own.goto(href);
+    await expect(own.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+    await play(own);
+    await expect(player(own)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await own.getByTestId('video-continue').click();
+    await expect(own.getByRole('heading', { name: v['video.phone.doneTitle'] })).toBeVisible();
+
+    // The kiosk sees it and signs them in.
+    await expect(kiosk.getByTestId('video-status')).toHaveText(v['video.first.watched']);
+    await visitorScreen(kiosk, `qr-gate-kiosk-watched-${language}-${device}`);
+    await kiosk.getByTestId('video-continue').click();
+    if (!rules) throw new Error('starter pack changed');
+    await expect(kiosk.getByRole('heading', { name: rules.title[language] })).toBeVisible();
+    await kiosk.getByLabel(l['agreement.typedOnly']).check();
+    await kiosk.getByRole('button', { name: l['agreement.sign'] }).click();
+    await expect(
+      kiosk.getByRole('heading', { name: l['kiosk.done.title'].replace('{name}', 'Cy') }),
     ).toBeVisible();
   });
 
