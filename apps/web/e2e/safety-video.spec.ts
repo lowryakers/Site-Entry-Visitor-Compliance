@@ -83,7 +83,12 @@ async function addVideo(owner: Page, language: 'en' | 'es', device: string) {
   await expect(section.getByText(l['video.setup.captionsAdded'], { exact: true })).toHaveCount(2);
   await screenIsSound(owner);
   await section.scrollIntoViewIfNeeded();
-  await shot(owner, `video-setup-${language}-${device}`);
+  // The section, not all of Setup: on an iPhone (3x) a full-page shot of Setup
+  // in Spanish passes WebKit's 32,767-pixel limit once Setup has more sections.
+  mkdirSync(SHOTS, { recursive: true });
+  await section.screenshot({
+    path: new URL(`video-setup-${language}-${device}.png`, SHOTS).pathname,
+  });
 }
 
 test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, and staff on theirs');
