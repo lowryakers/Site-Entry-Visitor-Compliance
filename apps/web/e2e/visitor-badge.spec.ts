@@ -105,6 +105,9 @@ for (const language of ['en', 'es'] as const) {
     // "Not Ana?" forgets everything: the next sign-in starts empty, no welcome.
     await page.getByRole('button', { name: l['pass.signOut'] }).click();
     await page.getByRole('button', { name: l['pass.confirmSignOut'] }).click();
+    // The phone forgets its pass once the site answers. Leaving before then
+    // keeps it, and the QR code rightly says "You're signed in here".
+    await expect(page.getByRole('heading', { name: l['pass.signedOut'] })).toBeVisible();
     await page.goto(site.qrPath);
     await page
       .getByRole('button', { name: l['details.notYou'].replace('{name}', 'Ana Ruiz') })
