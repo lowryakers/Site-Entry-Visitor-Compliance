@@ -65,7 +65,8 @@ keep it with its records without pretending it is something it is not.
   it. The section says so in plain words above the button: "It cannot be
   removed, so check the photo first."
 - **Retention.** A sheet goes once its site's period has passed since the
-  later of its last day and the day it was added, through
+  later of its last day and the day it was recorded (`recorded_at`, the
+  time the seal places it by, so the two cannot drift apart), through
   `app.purge_expired_paper_sheets()` (`SECURITY DEFINER`, owned by
   `app_resolver`, on the reviewed list), run by the nightly job after the
   previous-records purge. Counting from the day added keeps a sheet added late
