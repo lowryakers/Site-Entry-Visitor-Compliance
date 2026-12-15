@@ -91,6 +91,14 @@ const en = {
   'cover.refusedNote':
     'A count of check-ins stopped at the door. The answers given are never kept.',
   'cover.rollCalls': 'Roll calls held: {n}',
+  // The records seal (decision 0082) and the auditor's link.
+  'seal.title': 'Records seal',
+  'seal.newest': 'Newest seal, for {day}:',
+  'seal.note':
+    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+  'seal.after': 'Days after {day} are not sealed yet.',
+  'seal.none': 'No seal yet. The first is made the night after the site’s first day.',
+  generatedByAuditor: 'an auditor’s link from {name}',
   'cover.sample':
     'Sample packet. The site, the visitors and everything they signed are made up, to show what a real packet holds.',
   // Roll calls (decision 0018), in the packet and their own spreadsheet.
@@ -207,6 +215,14 @@ const es: Record<ExportLabel, string> = {
   'cover.refusedNote':
     'Cuántas entradas se detuvieron en la puerta. Las respuestas dadas nunca se guardan.',
   'cover.rollCalls': 'Pases de lista realizados: {n}',
+  // es: needs a native read (the records seal and the auditor's link)
+  'seal.title': 'Sello de los registros',
+  'seal.newest': 'Sello más reciente, del {day}:',
+  'seal.note':
+    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+  'seal.after': 'Los días después del {day} aún no tienen sello.',
+  'seal.none': 'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
+  generatedByAuditor: 'un enlace para auditor de {name}',
   'cover.sample':
     'Paquete de muestra. El sitio, los visitantes y todo lo que firmaron son inventados, para mostrar lo que contiene un paquete real.',
   'rollCalls.title': 'Pases de lista',
