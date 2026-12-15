@@ -89,6 +89,16 @@ update, not during the key press as Chromium does. The check now measures
 each element two animation frames after the Tab, as the screen shows it; what
 it requires is unchanged. 80 of 80 passed after the change.
 
+**A late fallback on the iPhone project, not yet explained** (December 15,
+after #122). Once, on a slow runner, "es: a check-in page that cannot load"
+did not show the fallback after the test moved the page's clock 8 seconds.
+It did not repeat in 160 runs (20 each on main's code and a variant, 20 each
+of the cannot-load tests with 3 workers), and React has already set the timer
+by the time "Loading…" shows. The test now records the page's clock whenever
+an 8-second timer is set, and a failure prints it beside the paused time, so a
+recurrence says whether the timer was set after the pause (a clock restored
+late after the reload) or not at all.
+
 ## Rejected
 
 - **A watchdog for a page whose JavaScript never arrives.** It would have to
