@@ -6,7 +6,7 @@
 // said on screen, never passed over. A screening answer is never kept: not in
 // localStorage, sessionStorage, IndexedDB or the service worker's caches.
 import { mkdirSync } from 'node:fs';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
@@ -37,8 +37,8 @@ async function shot(page: Page, name: string) {
 }
 
 // A visitor's own phone: the Android and iPhone projects, not the kiosk tablet.
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name === 'tablet-kiosk', 'a visitor’s own phone');
+test.beforeEach(() => {
+  test.skip(test.info().project.name === 'tablet-kiosk', 'a visitor’s own phone');
 });
 
 /** The first visit, with signal, in full: the phone keeps the form for next time. */
@@ -166,7 +166,10 @@ async function visitsSheet(page: Page) {
   ).text();
   const cells = (line: string) =>
     [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1] ?? '');
-  const [head = '', ...rows] = csv.replace(/^﻿/, '').split('\r\n').filter(Boolean);
+  const [head = '', ...rows] = csv
+    .replace(/^\uFEFF/, '')
+    .split('\r\n')
+    .filter(Boolean);
   return { head: cells(head), rows: rows.map(cells) };
 }
 
@@ -295,7 +298,6 @@ test('the phone’s data cleared before sending (as Safari may): the pass page s
   page,
   context,
 }, info) => {
-  const m = CATALOG.en;
   const p = PHONE.en;
   await useLanguage(page, 'en');
   const site = await signUpSiteByRequest(page, `phclear-${info.project.name}`);
@@ -434,7 +436,7 @@ test.describe('with its pages kept by the service worker', () => {
           expect.stringMatching(/^WelcomeBack-/),
           expect.stringMatching(/^PassPage-/),
           expect.stringMatching(/^PhoneOffline-/),
-        ]) as unknown as string[],
+        ]),
       );
     await signOut(page, 'en');
 
@@ -496,7 +498,7 @@ test('a sign-in with no answer in 8 seconds is kept on the phone, and a late ans
       ),
     )
     .toBe(true);
-  const held: import('@playwright/test').Route[] = [];
+  const held: Route[] = [];
   await context.route('**/api/entry/*/visits', (route) => {
     held.push(route);
   });
