@@ -14,6 +14,8 @@ export interface HeldInvite {
   visitOn: string;
   /** Certificates added on the invite page, by kind. */
   documents: Record<string, string>;
+  /** The site's safety video watched on the invite page: its id (decision 0089). */
+  videoWatched?: string | undefined;
 }
 
 const KEY = 'invite';
@@ -41,16 +43,17 @@ export const heldInvite = {
         hostName: typeof v.hostName === 'string' ? v.hostName : '',
         visitOn: v.visitOn,
         documents: v.documents && typeof v.documents === 'object' ? v.documents : {},
+        ...(typeof v.videoWatched === 'string' ? { videoWatched: v.videoWatched } : {}),
       };
     } catch {
       return null;
     }
   },
   set: (v: HeldInvite) => {
-    const { token, visitorTypeId, hostId, hostName, visitOn, documents } = v;
+    const { token, visitorTypeId, hostId, hostName, visitOn, documents, videoWatched } = v;
     localStorage.setItem(
       KEY,
-      JSON.stringify({ token, visitorTypeId, hostId, hostName, visitOn, documents }),
+      JSON.stringify({ token, visitorTypeId, hostId, hostName, visitOn, documents, videoWatched }),
     );
   },
   clear: () => {

@@ -7,12 +7,14 @@ import type {
   SignedOutMethod,
   VisitDetail,
   VisitDocument,
+  VisitVideoWatch,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { visitDocuments } from '../domain/documents.ts';
+import { visitWatches } from '../domain/safety-video.ts';
 
 /** More than a small site signs in in a year; past it, ask for a shorter range. */
 export const EXPORT_MAX_VISITS = 5000;
@@ -49,6 +51,8 @@ export interface ExportVisit {
   /** Agreements covered by an earlier signature instead of a new one (decision 0035). */
   covered: ExportCover[];
   documents: VisitDocument[];
+  /** The site's safety video watch the visit was signed in with (decision 0089). */
+  safetyVideo: VisitVideoWatch | null;
 }
 
 /** The original signature a visit relied on, as it was made. */
@@ -327,6 +331,10 @@ export async function loadExport(
     tx,
     visits.map((v) => ({ id: v.id, documentsRequired: v.documents_required })),
   );
+  const watches = await visitWatches(
+    tx,
+    visits.map((v) => v.id),
+  );
 
   return {
     organizationName: org.name,
@@ -361,6 +369,7 @@ export async function loadExport(
       signatures: byVisit.get(v.id) ?? [],
       covered: coveredByVisit.get(v.id) ?? [],
       documents: documents.get(v.id) ?? [],
+      safetyVideo: watches.get(v.id) ?? null,
     })),
   };
 }

@@ -80,7 +80,7 @@ sign-outs are sent after every kept sign-in, so a sign-out never arrives before
 its own sign-in, through `POST /api/entry/:token/passes/:pass/offline-sign-out`.
 **The visit closes when the server receives it**, on the server's clock as
 every sign-out (so On site now, roll call and every list stay on one clock),
-with the phone's time beside it in `visits.offline_signed_out_at` (migration 0050) and both phone times in the audit entry. A visit already closed (by
+with the phone's time beside it in `visits.offline_signed_out_at` (migration 0052) and both phone times in the audit entry. A visit already closed (by
 staff, at the end of the day, or "replaced") is left as it is. The packet says
 "Signed out offline 4:10 PM (the phone's clock), received at 5:02 PM"; the
 spreadsheet has a "Signed out offline (the phone's clock)" column after 0090's.

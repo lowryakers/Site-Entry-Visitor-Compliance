@@ -14,6 +14,7 @@ import { kioskEn } from '../src/i18n/kiosk-en.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { en } from '../src/i18n/en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -36,6 +37,8 @@ const parts = {
   // A visitor's own phone with no signal (decision 0091).
   phone: Object.keys(phoneEn),
   staff: Object.keys(staffEn),
+  // The site's safety video player (decision 0089).
+  video: Object.keys(videoEn),
 };
 let failed = false;
 for (const [part, keys] of Object.entries(parts)) {
@@ -59,6 +62,7 @@ const ON_DEMAND = [
   'DocumentStep',
   'PassPage',
   'WelcomeBack',
+  'SafetyVideo',
   'KioskOffline',
   // A visitor's own phone with no signal (decision 0091): its screens and its queue.
   'PhoneOffline',

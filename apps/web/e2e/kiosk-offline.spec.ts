@@ -2,7 +2,7 @@
 // on the tablet with its own id, and is sent in order when the signal is back,
 // stored once. The tablet's On site now shows who is not yet sent, and its roll
 // call warns about them. A screening answer is never written to the tablet.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
@@ -488,4 +488,50 @@ test('the signal drops right after the file reached the bucket: sent again, the 
     expect.objectContaining({ kind: 'insurance', status: 'current', source: 'sign_in' }),
   ]);
   expect(detail.documents[0]?.documentId).toEqual(expect.any(String));
+});
+
+test('a site with a safety video: with no signal the tablet skips it, and the visit shows it not watched', async ({
+  page,
+  context,
+}, info) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kivideo-${info.project.name}`);
+  // The site's safety video, shown at the gate (decision 0089).
+  const origin = new URL(info.project.use.baseURL ?? '').origin;
+  const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+  const ticket = await page.request.post('/api/staff/safety-video/uploads', {
+    headers: { origin },
+    data: { contentType: 'video/mp4', size: mp4.length },
+  });
+  expect(ticket.status(), await ticket.text()).toBe(200);
+  const t = (await ticket.json()) as {
+    uploadId: string;
+    url: string;
+    headers: Record<string, string>;
+  };
+  expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
+  const saved = await page.request.post('/api/staff/safety-video', {
+    headers: { origin },
+    data: { uploadId: t.uploadId },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+
+  await openWithSignal(page, path);
+  await context.setOffline(true);
+  await signIn(page, 'Hal');
+  await expect(
+    page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', 'Hal') }),
+  ).toBeVisible();
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(0);
+
+  await context.setOffline(false);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return (await queued(page)).length;
+    })
+    .toBe(0);
+  expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Hal Gate']);
 });

@@ -30,6 +30,14 @@ export const inviteEs: Record<InviteMessageKey, string> = {
   'invite.done.otherPhone':
     '¿Va a traer otro teléfono? Abra el enlace de su correo en ese teléfono antes de llegar.',
   'invite.done.change': 'Cambiar mis datos',
+  // es: needs a native read
+  'invite.video.watch': 'Ver el video de seguridad',
+  // es: needs a native read
+  'invite.video.watched': 'Usted ya vio el video de seguridad del sitio.',
+  // es: needs a native read
+  'invite.video.atGate': 'El sitio tiene un video de seguridad. Véalo ahora o en la entrada.',
+  // es: needs a native read
+  'invite.video.required': 'El sitio le pide ver su video de seguridad antes de llegar.',
   'invite.welcome.title': 'Hola, {name}',
   'invite.welcome.ready':
     'Le esperan. Usted firmó los acuerdos del sitio antes de llegar: conteste las preguntas de abajo para registrarse.',

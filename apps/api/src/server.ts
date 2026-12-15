@@ -22,6 +22,7 @@ import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
+import { paperSheetRoutes } from './routes/paper-sheets.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { auditorRoutes } from './routes/auditor.ts';
@@ -42,6 +43,7 @@ import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { inviteRoutes } from './routes/invites.ts';
+import { safetyVideoRoutes } from './routes/safety-video.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { staffEmailRoutes } from './routes/staff-emails.ts';
 import { previewRoutes } from './routes/preview.ts';
@@ -257,6 +259,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(auditorRoutes(deps.db, publicUrl));
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
+  await app.register(paperSheetRoutes({ db: deps.db, storage }));
   await app.register(procedureRoutes(deps.db));
   await app.register(
     teamRoutes({
@@ -319,6 +322,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
     }),
+  );
+  // The site's safety video (decision 0089).
+  await app.register(
+    safetyVideoRoutes({ db: deps.db, storage, billingEnabled: Boolean(deps.billing) }),
   );
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),

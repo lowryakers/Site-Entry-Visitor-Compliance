@@ -102,6 +102,74 @@ start)`, which a definer function building the email can call directly.
   site, soon filtered as noise; once a week, with the rest of the week's news,
   it is read.
 
+**Addendum (December 15, 2026): a sealed day takes its rows by when the server
+wrote them.** Migration `0046_seal_by_write_time.sql`.
+
+- **Problem.** A day's rows were chosen by a time each row carries. Some rows
+  are written after that day has been sealed: a signature made on an invite
+  page is copied into the visit's signatures at the gate with the time the
+  visitor signed (decision 0088), and a certificate given at sign-in but
+  confirmed by the upload job later took the visit's time (decision 0058).
+  The late row changed the sealed day's digest, so "Check this record"
+  reported that day and every day after it as broken, with nothing tampered
+  with. A test reproduced it (invite signed on day D, D sealed, gate visit the
+  next day: D and the day after reported broken) before the fix.
+- **Decided.** Every sealed table has `recorded_at`, set on insert by the
+  database (`app.stamp_recorded_at`, a `BEFORE INSERT` trigger) to the
+  server's time, overwriting any value in the insert. A day's rows are those
+  recorded in it. The row's own times are unchanged and still in its line of
+  the digest: `signed_at` remains the evidence of when the person signed. The
+  rule is general: a sealed table's day is the server's write time, never a
+  client's clock or an earlier time copied in (an offline tablet's sign-in,
+  decision 0090, is the next case). `test/db/record-seals.test.ts` checks
+  every sealed table, including any added later, for the column and the
+  trigger, and that a row whose other times (and those of the rows it joins)
+  are a month old is still in the day it was written.
+- **Days already sealed do not change.** The column is added empty, so no row
+  is rewritten, and a row with no `recorded_at` (every row written before 0046) falls back to exactly the time 0039 used. The lines and their order
+  are unchanged. A test reads 0039's function from its migration and checks
+  its digest equals today's for every day of a site whose rows predate 0046.
+  Rows written from 0046 on are recorded on the day they arrive, which is
+  never a sealed day: a day is sealed an hour after it ends.
+- **What 0046 cannot mend.** An invite signature copied in between PR-Q's
+  release and 0046 on a later day than it was signed keeps its old placing;
+  if its signed day was sealed first, that day already reads as broken. To
+  find any: signatures with `signed_before_arrival` and no `recorded_at` whose
+  `signed_at` day at the site is before their visit's `signed_in_at` day.
+- **Rejected:** keeping invite signatures out of `signatures` and sealing them
+  in a table of their own by write time. It moves the problem rather than
+  ending it: every later table with a client or copied time (offline
+  sign-ins, safety video watches) would need the same special case, and the
+  gate, the packet and the check would each have to read two tables.
+
+**Addendum (December 15, 2026): the app cannot update or delete a sealed
+table.** Migration `0048_sealed_tables_revoke.sql`.
+**Status: Accepted (owner, December 15, 2026).**
+
+- **Problem.** The append-only trigger was the only thing between the app and
+  sealed evidence: 0001's default privileges give `app_runtime` (and so the
+  API's login, `se_api`) UPDATE and DELETE on every table. A later migration
+  that dropped, disabled or rewrote the trigger would leave the app free to
+  change rows whose days are sealed.
+- **Decided.** `app_runtime` loses UPDATE and DELETE on every sealed table
+  (append-only and not reviewed out in `record-seals.test.ts`):
+  `agreement_revisions`, `audit_log`, `documents`, `signature_reuses`,
+  `signatures`, `visit_documents`. It keeps SELECT and INSERT. Nothing in the
+  API updates or deletes these rows. Retention, the demo wipe and the move of
+  document bytes to storage are SECURITY DEFINER functions owned by
+  `app_resolver`, whose own grants (0011, 0027) are unchanged, so they work as
+  before.
+- **Kept true by.** The every-append-only-table test checks that neither
+  `app_runtime` nor the API's login holds UPDATE (table or any column) or
+  DELETE on any sealed table, so a table sealed later fails until its
+  migration revokes them. A second test drops each sealed table's trigger in a
+  rolled-back transaction and shows the app's UPDATE and DELETE are still
+  refused for lack of privilege.
+
+**Rollback (this addendum):** a new migration with
+`GRANT UPDATE, DELETE ON` the six tables `TO app_runtime`, and the two checks
+removed from `record-seals.test.ts`. The trigger still refuses both.
+
 **Rollback:** remove `auditorRoutes` from `server.ts`, the four public routes
 and two definer functions from their lists, the share panel, the auditor page
 and route, the seal on the cover, and `sealRecords` from `jobs.ts`. The tables

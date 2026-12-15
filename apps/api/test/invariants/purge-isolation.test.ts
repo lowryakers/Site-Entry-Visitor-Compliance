@@ -20,7 +20,7 @@ function testFiles(dir: string): string[] {
 describe('purge isolation', () => {
   it('every test file that calls the purge uses isolatedDatabase()', () => {
     const callers = testFiles(root).filter((f) =>
-      /SELECT\s+app\.purge_expired_records\(/.test(readFileSync(f, 'utf8')),
+      /SELECT\s+app\.purge_expired_\w+\(/.test(readFileSync(f, 'utf8')),
     );
     expect(callers.length).toBeGreaterThan(0);
     const shared = callers

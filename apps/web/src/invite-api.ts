@@ -11,6 +11,7 @@ import type {
   InviteSubmitRequest,
   InviteSubmitResponse,
   InviteSummary,
+  SafetyVideoWatchResponse,
   UploadTicket,
 } from '@app/shared';
 import { call } from './api.ts';
@@ -26,6 +27,9 @@ export const inviteApi = {
     call<UploadTicket>('POST', `${invite(token)}/uploads`, request),
   uploadRetry: (token: string, uploadId: string) =>
     call<UploadTicket>('POST', `${invite(token)}/uploads/retry`, { uploadId }),
+  /** The site's safety video, played to the end on the invite page (decision 0089). */
+  videoWatched: (token: string, videoId: string) =>
+    call<SafetyVideoWatchResponse>('POST', `${invite(token)}/safety-video/watched`, { videoId }),
   /** From "Welcome back" at the gate: is this phone's invite for this site, and what does it cover? */
   check: (entryToken: string, request: InviteCheckRequest) =>
     call<InviteCheckResponse>('POST', `/api/entry/${enc(entryToken)}/invite`, request),

@@ -290,7 +290,8 @@ img,svg{max-width:100%}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
 header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
-.brand{display:inline-flex;flex:none}
+/* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
+.brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
 .brand img{display:block;height:34px;width:auto}
 nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
@@ -368,6 +369,24 @@ details.menu,header.top a.cta-m{display:none}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
+/** The Spanish header's rules, sent only on Spanish pages, so English pages are
+ * exactly as before. "Comenzar prueba gratis" is about 70px wider than "Start
+ * free trial": on phones the logo shows only its mark (as with the demo link),
+ * cropped from the same image so the markup is the English header's, and the
+ * button still fits beside the menu button with room to spare in wider fonts.
+ * Measured at every phone width in e2e/header-fit.spec.ts. */
+const ES_HEADER_STYLE = `
+@media (max-width:480px){
+  header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
+  /* Its link is 44x44 like the demo mark's, grown left into the page's margin so
+     nothing else in the row moves. */
+  header.top .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
+}
+/* With the demo link too, the three fit only from about 426px in a wide font:
+   up to 440px the button is left out, as every header does under 360px. */
+@media (max-width:440px){header.top.has-demo a.cta-m{display:none}}
+`;
+
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
  * with it off every page is exactly as before. */
 const DEMO_HEADER_STYLE = `
@@ -386,6 +405,9 @@ header.top .demo-short{display:none}
 @media (max-width:600px){
   header.top.has-demo .brand img:not(.mark){display:none}
   header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
+  /* The mark's link is 44x44. It grows left into the page's margin, so the mark and
+     the rest of the row stay exactly where they were (no less room beside it). */
+  header.top.has-demo .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
 }
 /* Short where the header is tight, with room to spare in wider fonts too
    (measured in DejaVu Sans, a common fallback). */
@@ -482,7 +504,7 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${s
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">

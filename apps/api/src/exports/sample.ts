@@ -296,6 +296,8 @@ export function sampleRecords(pack: Pack): ExportRecords {
       hostName: DEMO_SITE.host.name,
       language: v.language,
       answers: answersOf(type, v.answers),
+      // The sample site has no safety video (decision 0089).
+      safetyVideo: null,
       signedInAt,
       recordedOfflineAt: null,
       signedOutOfflineAt: null,

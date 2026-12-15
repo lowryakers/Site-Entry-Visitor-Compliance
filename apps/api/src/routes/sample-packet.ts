@@ -10,7 +10,7 @@ import { SAMPLE_PACKET_PATHS } from '../site/registry.ts';
 
 /** The sample packet in one language. It reads no database (see exports/sample.ts). */
 export const samplePacket = (pack: Pack, language: Language): Promise<Buffer> =>
-  visitsPdf(sampleRecords(pack), language, [], { sample: true, createdAt: SAMPLE_GENERATED_AT });
+  visitsPdf(sampleRecords(pack), language, {}, { sample: true, createdAt: SAMPLE_GENERATED_AT });
 
 export const samplePacketRoutes =
   (packs: ReadonlyMap<string, Pack>): FastifyPluginCallbackZod =>

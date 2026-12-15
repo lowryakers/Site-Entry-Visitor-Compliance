@@ -45,6 +45,8 @@ const REVIEWED = [
   'app.purge_expired_records()',
   // Records from a site's previous system past its period (decision 0060).
   'app.purge_expired_previous_records()',
+  // Paper sheets past their site's period, with their bucket objects (decision 0087).
+  'app.purge_expired_paper_sheets()',
   'app.queue_document_reminders(p_days integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
   // An auditor's link (decision 0082), opened before the org is known; and
@@ -58,6 +60,9 @@ const REVIEWED = [
   'app.resolve_invite_token(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
+  // A safety video watch ticket's link, opened on the visitor's own phone
+  // before the org is known (decision 0089).
+  'app.resolve_video_ticket(p_token_hash text)',
   // Staff emails (decision 0085): which site has a weekly line, a daily log or
   // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
   // a name or an address; also drops its own bookkeeping after 90 days.

@@ -284,6 +284,8 @@ export const staffEs: StaffMessages = {
   'previous.keep': 'Conservar',
   'previous.deleted': 'Se eliminó {name}.',
   'setup.nav.previous': 'Sistema anterior',
+  // es: needs a native read
+  'setup.nav.paper': 'Hojas en papel',
   'visit.notFound': 'Esta visita no es de este sitio.',
   'staff.notFound': 'Página no encontrada',
   'staff.notFound.back': 'Ir a En el sitio',
@@ -1254,4 +1256,117 @@ export const staffEs: StaffMessages = {
   'paperForm.edit': 'Cambiarlo',
   // es: needs a native read
   'paperForm.discard': 'Borrar este borrador ahora',
+  // The site's safety video (decision 0089).
+  // es: needs a native read
+  'setup.nav.video': 'Video de seguridad',
+  // es: needs a native read
+  'video.loadFailed':
+    'No cargó la configuración del video de seguridad. Actualice la página para intentarlo de nuevo.',
+  // es: needs a native read
+  'video.setup.title': 'Video de seguridad',
+  // es: needs a native read
+  'video.setup.intro':
+    'Los visitantes lo ven en su teléfono antes de llegar (desde su invitación) o en la entrada. Un MP4 de hasta {mb} MB, guardado de forma privada. Solo cuenta si el video se ve hasta el final sin adelantarlo.',
+  // es: needs a native read
+  'video.setup.none': 'Todavía no hay video de seguridad. No se pide a los visitantes ver uno.',
+  // es: needs a native read
+  'video.setup.current': 'Versión {n}, agregada el {date} ({mb} MB).',
+  // es: needs a native read
+  'video.setup.choose': 'Elegir un MP4',
+  // es: needs a native read
+  'video.setup.replace': 'Reemplazar el video',
+  // es: needs a native read
+  'video.setup.replaceNote':
+    'Un video nuevo reemplaza a este. A los visitantes que vieron esta versión se les pide ver la nueva.',
+  // es: needs a native read
+  'video.setup.remove': 'Quitar',
+  // es: needs a native read
+  'video.setup.tooLarge': 'Ese video pesa más de {mb} MB. Elija un MP4 más pequeño.',
+  // es: needs a native read
+  'video.setup.uploading': 'Carga en curso… {percent} %',
+  // es: needs a native read
+  'video.setup.captions': 'Subtítulos (opcional, .vtt)',
+  // es: needs a native read
+  'video.setup.captionsEn': 'Inglés',
+  // es: needs a native read
+  'video.setup.captionsEs': 'Español',
+  // es: needs a native read
+  'video.setup.captionsAdded': 'Agregados',
+  // es: needs a native read
+  'video.setup.captionsNone': 'Ninguno',
+  // es: needs a native read
+  'video.setup.captionsAdd': 'Agregar subtítulos',
+  // es: needs a native read
+  'video.setup.captionsReplace': 'Reemplazar subtítulos',
+  // es: needs a native read
+  'video.setup.removeEn': 'Quitar los subtítulos en inglés',
+  // es: needs a native read
+  'video.setup.removeEs': 'Quitar los subtítulos en español',
+  // es: needs a native read
+  'video.setup.atGate': 'Los visitantes también pueden verlo en la entrada',
+  // es: needs a native read
+  'video.setup.atGateNote':
+    'Si está apagado: a quien no lo haya visto se le pide verlo en su teléfono antes de registrarse.',
+  // es: needs a native read
+  'video.setup.preview': 'Ver el video',
+  // es: needs a native read
+  'visit.video': 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'visit.video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'visit.video.gate': 'En la entrada',
+  // es: needs a native read
+  'visit.video.earlier': 'En una visita anterior, con el mismo teléfono',
+  // es: needs a native read (paper sheets, decision 0087, below)
+  'paper.title': 'Hojas en papel',
+  'paper.hint':
+    'Después de un día en que las personas se registraron en papel, agregue una foto o un PDF de cada hoja. Se guarda con sus registros como respaldo en papel, con una huella, y aparece en el paquete de auditoría aparte de las visitas firmadas. Nunca se cuenta como una visita.',
+  // es: needs a native read
+  'paper.print': 'Imprimir una hoja en blanco',
+  // es: needs a native read
+  'paper.empty': 'No se ha agregado ninguna hoja en papel.',
+  // es: needs a native read
+  'paper.listLabel': 'Hojas en papel agregadas',
+  // es: needs a native read
+  'paper.covers': 'Del {from} al {to}',
+  // es: needs a native read
+  'paper.by': 'Agregada el {date} por {name}',
+  // es: needs a native read
+  'paper.names': '{n} nombres escritos',
+  // es: needs a native read
+  'paper.noNames': 'No se escribieron nombres',
+  // es: needs a native read
+  'paper.download': 'Descargar {name}',
+  // es: needs a native read
+  'paper.dates': 'Días que cubre esta hoja',
+  // es: needs a native read
+  'paper.from': 'Primer día',
+  // es: needs a native read
+  'paper.to': 'Último día',
+  // es: needs a native read
+  'paper.datesInvalid':
+    'Indique el primer y el último día; el primero no puede ser después del último.',
+  // es: needs a native read
+  'paper.datesFuture': 'Una hoja solo puede cubrir días que ya pasaron.',
+  // es: needs a native read
+  'paper.datesTooLong': 'Una hoja cubre {days} días como máximo. Agregue cada hoja por separado.',
+  // es: needs a native read
+  'paper.namesLabel': 'Nombres en la hoja (opcional)',
+  // es: needs a native read
+  'paper.namesHint': 'Uno por línea. Se muestran con la hoja, nunca como visitas.',
+  // es: needs a native read
+  'paper.namesTooMany': 'Escriba {max} nombres como máximo.',
+  // es: needs a native read
+  'paper.stays':
+    'Una hoja que usted agregue se queda con sus registros hasta que termine su periodo de registros. No se puede quitar, así que revise la foto antes.',
+  // es: needs a native read
+  'paper.add': 'Agregar hoja en papel',
+  // es: needs a native read
+  'paper.adding': 'Agregando…',
+  // es: needs a native read
+  'paper.added': 'Se agregó la hoja en papel.',
+  // es: needs a native read
+  'paper.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'paper.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
 };
