@@ -10,6 +10,9 @@ import type {
   AgreementRevisionCreate,
   AgreementSettings,
   BillingState,
+  GuaranteeRefunded,
+  GuaranteeRefundRequest,
+  GuaranteeState,
   Branding,
   CheckoutRequest,
   EntryConfig,
@@ -280,6 +283,10 @@ export const api = {
   // "Download everything now" on the cancel page (decision 0069).
   exportHistory: () => call<ExportHistory>('GET', '/api/staff/exports/history'),
   billingResume: () => call<{ resumed: true }>('POST', '/api/billing/resume', {}),
+  // The 60-day full refund (decision 0080): the server works out the amount and the window.
+  billingGuarantee: () => call<GuaranteeState>('GET', '/api/billing/guarantee'),
+  billingRefund: (request: GuaranteeRefundRequest) =>
+    call<GuaranteeRefunded>('POST', '/api/billing/guarantee/refund', request),
   // The owner's G2 review banner (decision 0064).
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
