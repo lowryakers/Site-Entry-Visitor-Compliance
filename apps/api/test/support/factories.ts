@@ -61,6 +61,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   booking_files: 'org_id',
   previous_records: 'org_id',
   setup_forms: 'org_id',
+  paper_sheets: 'org_id',
   review_asks: 'org_id',
   auditor_links: 'org_id',
   record_seals: 'org_id',
@@ -349,6 +350,25 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         size_bytes: data.length,
         sha256: createHash('sha256').update(data).digest('hex'),
         data,
+        uploaded_by: await makeUser(tx, orgId),
+      })
+      .execute();
+  },
+  paper_sheets: async (tx, orgId) => {
+    const data = Buffer.from('%PDF-1.4 a paper sign-in sheet');
+    return tx
+      .insertInto('paper_sheets')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        original_filename: 'sheet.pdf',
+        content_type: 'application/pdf',
+        size_bytes: data.length,
+        sha256: createHash('sha256').update(data).digest('hex'),
+        data,
+        covered_from: '2026-12-01',
+        covered_to: '2026-12-01',
+        names: ['Ana Ruiz'],
         uploaded_by: await makeUser(tx, orgId),
       })
       .execute();

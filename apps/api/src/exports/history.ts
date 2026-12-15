@@ -33,8 +33,9 @@ export function historyRanges(first: string | null, today: string): ExportHistor
 
 /**
  * The first day the site has a record of: its first visit (the day it began at
- * its location, as exports count days), or the earliest day a previous-system
- * file covers (decision 0060). Up to today at the site. Records past the site's
+ * its location, as exports count days), the earliest day a previous-system
+ * file covers (decision 0060), or the earliest a paper sheet covers (decision
+ * 0086). Up to today at the site. Records past the site's
  * retention period are already gone (decision 0021), so this is all there is.
  */
 export async function exportHistory(tx: TenantTx): Promise<ExportHistory> {
@@ -51,12 +52,20 @@ export async function exportHistory(tx: TenantTx): Promise<ExportHistory> {
       sql<string>`count(*)::int`.as('n'),
     ])
     .executeTakeFirst();
+  // Paper sheets (decision 0086): a day kept only on paper is still a day of
+  // the site's records.
+  const paper = await tx
+    .selectFrom('paper_sheets')
+    .select(sql<string | null>`min(covered_from)::text`.as('day'))
+    .executeTakeFirst();
   const today = await tx
     .selectFrom('locations')
     .select(sql<string | null>`max((now() AT TIME ZONE timezone)::date)::text`.as('day'))
     .executeTakeFirst();
   const todayDay = today?.day ?? new Date().toISOString().slice(0, 10);
-  const days = [visits?.day, files?.day].filter((d): d is string => typeof d === 'string');
+  const days = [visits?.day, files?.day, paper?.day].filter(
+    (d): d is string => typeof d === 'string',
+  );
   // Files that cover no dates are in every packet; with nothing else, one range of today.
   const first = days.sort()[0] ?? (Number(files?.n ?? 0) > 0 ? todayDay : null);
   return { ranges: historyRanges(first, todayDay) };

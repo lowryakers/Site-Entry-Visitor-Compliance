@@ -331,6 +331,23 @@ export interface PackBaselines {
   setup: string | null;
 }
 
+export interface PaperSheets {
+  content_type: string;
+  covered_from: Timestamp;
+  covered_to: Timestamp;
+  data: Buffer | null;
+  id: Generated<string>;
+  location_id: string;
+  names: Generated<string[]>;
+  org_id: string;
+  original_filename: string;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
+}
+
 export interface PendingUploads {
   added_by: string | null;
   attempts: Generated<number>;
@@ -346,6 +363,7 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  paper_sheet_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
   scope: string;
@@ -654,6 +672,7 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
+  paper_sheets: PaperSheets;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;

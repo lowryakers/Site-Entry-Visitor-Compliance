@@ -24,6 +24,9 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'guarantee_refund_events',
   'legal_acceptances',
   'pack_baselines',
+  // Paper sheets added after a paper day (decision 0086): sealed the night
+  // they are added, so never changed or removed before the period ends.
+  'paper_sheets',
   // The nightly records seal (decision 0082).
   'record_seals',
   'signature_reuses',

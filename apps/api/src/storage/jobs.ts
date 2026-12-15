@@ -172,7 +172,12 @@ export async function verifyPendingUploads(
  * pending_uploads (checked in test/invariants/storage-keys.test.ts), so a
  * table added later cannot have its objects swept away.
  */
-export const RECORD_KEY_TABLES = ['documents', 'booking_files', 'setup_forms'] as const;
+export const RECORD_KEY_TABLES = [
+  'documents',
+  'booking_files',
+  'setup_forms',
+  'paper_sheets',
+] as const;
 
 /** Whether a row still points at the key: then it must never be deleted. */
 async function stillReferenced(db: Database, key: string): Promise<boolean> {

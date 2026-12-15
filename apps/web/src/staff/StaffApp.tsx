@@ -325,6 +325,7 @@ export default function StaffApp() {
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
                   webhooks={session.webhooks}
+                  uploads={session.uploads}
                 />
               </Route>
               <Route path="/setup/procedure">

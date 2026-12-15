@@ -117,6 +117,19 @@ export function startJobs(
         'retention: app.purge_expired_previous_records() failed',
       );
     }
+    // Paper sheets (decision 0086), on the same period.
+    let paperSheetsPurged: number | null = null;
+    try {
+      const purged = await sql<{
+        n: number;
+      }>`SELECT app.purge_expired_paper_sheets() AS n`.execute(db);
+      paperSheetsPurged = purged.rows[0]?.n ?? 0;
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.purge_expired_paper_sheets' },
+        'retention: app.purge_expired_paper_sheets() failed',
+      );
+    }
     try {
       const deleted = await sql<{
         n: number;
@@ -128,7 +141,10 @@ export function startJobs(
         'retention: app.delete_ended_organizations() failed',
       );
     }
-    log.info({ visitsPurged, previousRecordsPurged, sitesDeleted }, 'retention applied');
+    log.info(
+      { visitsPurged, previousRecordsPurged, paperSheetsPurged, sitesDeleted },
+      'retention applied',
+    );
   };
   // The demo site's visits (decision 0049): hourly, deleting what was made
   // before the most recent 03:00 in Denver, so "erased every night" holds

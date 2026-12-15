@@ -14,7 +14,7 @@ export const auditorEs: Record<AuditorMessageKey, string> = {
   'auditor.seal.none':
     'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
   'auditor.seal.note':
-    'Cada noche se calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+    'Cada noche se calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos, las hojas en papel agregadas y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
   'auditor.check.title': 'Comprobar este registro',
   'auditor.check.intro':
     'Vuelve a calcular cada huella a partir de los registros tal como están ahora, y las compara.',
