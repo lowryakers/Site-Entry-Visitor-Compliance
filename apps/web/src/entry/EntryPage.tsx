@@ -991,6 +991,7 @@ function SignInFlow({
         eyebrow={eyebrow}
         logo={logo}
         entryToken={entryToken}
+        kiosk={config.site.kiosk}
         busy={submitting}
         notice={notice}
         onBack={() => {

@@ -1,5 +1,5 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
-import type { Role, SiteContent } from '@app/shared';
+import type { Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -15,6 +15,7 @@ import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PackUpdateCard } from './PackUpdatePage.tsx';
 import { IntegrationsSection } from './IntegrationsSection.tsx';
+import { PaperSheetsSection } from './PaperSheetsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
@@ -44,9 +45,12 @@ export function SetupPage({
   scheduling = false,
   paperForms = false,
   webhooks = false,
+  uploads = 'inline',
 }: {
   organizationName: string;
   myRole: Role;
+  /** How files are sent: straight to the bucket, or inside the request (decision 0058). */
+  uploads?: UploadMode;
   scheduling?: boolean;
   /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
   paperForms?: boolean;
@@ -125,6 +129,7 @@ export function SetupPage({
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
+    { id: 'paper', label: t('setup.nav.paper') },
     { id: 'previous', label: t('setup.nav.previous') },
     // Only where the server has the webhook's key (decision 0077).
     ...(webhooks ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
@@ -279,6 +284,11 @@ export function SetupPage({
           )}
           <div id="records" className={CARD}>
             <RetentionSettings content={content} onSaved={setContent} />
+          </div>
+
+          {/* Paper sheets added after a paper day (decision 0087); optional. */}
+          <div id="paper" className={CARD}>
+            <PaperSheetsSection uploads={uploads} />
           </div>
 
           {/* Records from the site's previous system (decision 0060); optional. */}
