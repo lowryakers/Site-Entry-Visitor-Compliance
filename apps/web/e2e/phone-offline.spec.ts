@@ -738,3 +738,113 @@ for (const language of ['en', 'es'] as const) {
     expect((await visitsSheet(page)).rows).toHaveLength(2);
   });
 }
+
+/** The open pass this phone keeps for the link (decision 0091), if any. */
+const passKept = (page: Page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
+
+test('the kept pass is deleted once the visitor’s own sign-out is sent', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phpass-out-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await expect.poll(() => passKept(page)).toHaveLength(1);
+  // Signed out with no signal: the pass stays until the sign-out is sent.
+  await noSignal(context);
+  await signOut(page, 'en');
+  expect(await passKept(page)).toHaveLength(1);
+  // Sent from the check-in page, not the pass: only the sending can delete it.
+  await page.goto(site.qrPath);
+  await expect(
+    page.getByRole('heading', { name: CATALOG.en['welcome.title'].replace('{name}', 'Ana') }),
+  ).toBeVisible();
+  expect(await passKept(page)).toHaveLength(1);
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  await expect.poll(() => passKept(page)).toEqual([]);
+  expect(await everythingKept(page)).not.toContain('Ana Phone');
+});
+
+test('the kept pass is deleted once the phone hears staff signed the visit out', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phpass-staff-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await expect.poll(() => passKept(page)).toHaveLength(1);
+  // The phone has no signal; staff sign the visit out meanwhile.
+  await noSignal(context);
+  const origin = new URL(info.project.use.baseURL ?? '').origin;
+  const [visit] = (await (await page.request.get('/api/staff/on-site')).json()) as VisitSummary[];
+  const out = await page.request.post(`/api/staff/visits/${visit?.id ?? ''}/sign-out`, {
+    headers: { origin },
+    data: {},
+  });
+  expect(out.status(), await out.text()).toBe(200);
+  // Still nothing heard: still kept, to show and sign out with.
+  await page.reload();
+  await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
+  expect(await passKept(page)).toHaveLength(1);
+  // The phone reconnects and opens the poster: the pass check hears it ended.
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto(site.qrPath);
+  await expect(
+    page.getByRole('heading', { name: CATALOG.en['welcome.title'].replace('{name}', 'Ana') }),
+  ).toBeVisible();
+  await expect.poll(() => passKept(page)).toEqual([]);
+  expect(await everythingKept(page)).not.toContain('Ana Phone');
+});
+
+test('the kept pass is deleted 7 days and a minute after sign-in with no sign-out at all', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phpass-7d-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await expect.poll(() => passKept(page)).toHaveLength(1);
+  // No signal for 7 days and a minute: the page opens, and the cleanup runs without sending.
+  await noSignal(context);
+  await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
+  await page.reload();
+  await expect.poll(() => passKept(page)).toEqual([]);
+  expect(await everythingKept(page)).not.toContain('Ana Phone');
+});
+
+test('a kept sign-out past 7 days is deleted with no signal while a younger sign-in still waits', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phold-out-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  const first = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  // Signed out with no signal (kept), then signed in again with none (kept too).
+  await noSignal(context);
+  await signOut(page, 'en');
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // The sign-out is 8 days old by the phone's clock; the sign-in is new.
+  await page.evaluate((pass) => {
+    const key =
+      Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:signouts:')) ?? '';
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      passToken: string;
+      recordedAt: string;
+    }[];
+    for (const o of list)
+      if (o.passToken === pass) o.recordedAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    localStorage.setItem(key, JSON.stringify(list));
+  }, first);
+  // Still no signal: the page opens, the sign-in cannot be sent, the old sign-out goes all the same.
+  await page.reload();
+  await expect.poll(() => everythingKept(page)).not.toContain(first);
+  expect(await keptSignIns(page)).toHaveLength(1);
+  await expect(page.getByTestId('phone-not-sent')).toContainText(
+    PHONE.en['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
+  );
+});

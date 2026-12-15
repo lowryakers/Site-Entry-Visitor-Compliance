@@ -21,6 +21,7 @@ import {
   askToKeep,
   dismissUnsent,
   dropPassCopy,
+  dropPassCopyFor,
   keepPassCopy,
   keepSending,
   keepSignOut,
@@ -112,6 +113,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       (e: unknown) => {
         if (!current) return;
         if (e instanceof ApiError && e.code === 'not_found') {
+          dropPassCopyFor(entryToken, passToken);
           // A sign-in the site would not take is said by the status line above.
           if (queued) return;
           // Given up at 7 days, or refused: the line above says what and when.

@@ -13,8 +13,10 @@
 //   days, or refused by the site), with its time and why, until the visitor
 //   taps OK. A phone never drops anything without saying so on screen.
 // - entrisa:phone:pass:<token>: the open pass as the site last showed it, so
-//   the visitor can show it and sign out with no signal. Removed once signed
-//   out and sent.
+//   the visitor can show it and sign out with no signal. Deleted when the
+//   visit ends (the visitor's sign-out once sent; staff's or the site's
+//   automatic one as soon as the phone next hears of it) or 7 days after
+//   sign-in, whichever is first (Lowry, December 15).
 //
 // Nothing here is a screening answer (decision 0021).
 import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
@@ -267,6 +269,8 @@ export async function sendWaiting(token: string): Promise<'sent' | 'later' | 'id
           });
         }
         dropSignOut(token, out.passToken);
+        // Sent (or given up): the visit has ended for this phone.
+        dropPassCopyFor(token, out.passToken);
       }
       return 'sent';
     } finally {
@@ -285,7 +289,7 @@ export function keepPassCopy(token: string, passToken: string, pass: VisitPass) 
   try {
     if (pass.signedOutAt === null)
       localStorage.setItem(PASS + token, JSON.stringify({ passToken, pass }));
-    else dropPassCopy(token);
+    else dropPassCopyFor(token, passToken);
   } catch {
     // Not kept: with no signal the pass cannot be shown.
   }
@@ -301,6 +305,18 @@ export function passCopy(token: string, passToken: string): VisitPass | null {
     return null;
   }
 }
+/** The visit of this pass ended (signed out by the visitor, staff or the site): its copy goes. */
+export function dropPassCopyFor(token: string, passToken: string) {
+  try {
+    const copy = JSON.parse(localStorage.getItem(PASS + token) ?? 'null') as {
+      passToken: string;
+    } | null;
+    if (copy?.passToken === passToken) dropPassCopy(token);
+  } catch {
+    // Nothing kept.
+  }
+}
+
 export function dropPassCopy(token: string) {
   try {
     localStorage.removeItem(PASS + token);

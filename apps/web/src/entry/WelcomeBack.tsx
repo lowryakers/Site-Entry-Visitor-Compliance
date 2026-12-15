@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { api, ApiError } from '../api.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
-import { keptSignIn, keptSignOuts } from './phone-offline.ts';
+import { dropPassCopyFor, keptSignIn, keptSignOuts } from './phone-offline.ts';
 import { heldInvite } from './invite-store.ts';
 import { inviteApi } from '../invite-api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';
@@ -84,9 +84,15 @@ export async function passClosed(entryToken: string, passToken: string): Promise
   if (keptSignIn(entryToken, passToken))
     return keptSignOuts(entryToken).some((s) => s.passToken === passToken);
   try {
-    return (await api.pass(entryToken, passToken)).signedOutAt !== null;
+    const closed = (await api.pass(entryToken, passToken)).signedOutAt !== null;
+    // Signed out by staff or by the site meanwhile: the phone's copy goes now (decision 0091).
+    if (closed) dropPassCopyFor(entryToken, passToken);
+    return closed;
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'not_found') return true;
+    if (e instanceof ApiError && e.code === 'not_found') {
+      dropPassCopyFor(entryToken, passToken);
+      return true;
+    }
     throw e;
   }
 }

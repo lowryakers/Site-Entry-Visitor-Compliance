@@ -96,9 +96,20 @@ spreadsheet has a "Signed out offline (the phone's clock)" column after 0090's.
 0090's labels now say "the device's clock", since a phone's kept sign-in uses
 them too. The same 7-day limit applies, by the server's clock (410).
 
-**The open pass is kept** (`entrisa:phone:pass:<token>`, as the site last showed
-it), so a visitor signed in with signal in the morning can show it and sign
-out with none in the afternoon. Removed once signed out and sent.
+**The open pass is kept** (`entrisa:phone:pass:<token>`: name, company, host,
+site and time, as the site last showed it), so a visitor signed in with signal
+in the morning can show it and sign out with none in the afternoon. **It is
+deleted when the visit ends or 7 days after sign-in, whichever is first**
+(Lowry, December 15): the visitor's own sign-out once it is sent; a sign-out by
+staff or the site's automatic one as soon as the phone next hears of it (the
+next pass check that answers); 7 days by the phone's clock, in the same cleanup
+as kept sign-ins and sign-outs, which runs when the page opens and on its timer
+and never waits on sending. Checked, each broken once on purpose and seen to
+fail: gone after a sent sign-out (sent from the check-in page, so only the
+sending can delete it); gone once the phone reconnects after a staff sign-out;
+gone after 7 days and a minute with no sign-out. And a kept sign-out past 7
+days is deleted with no signal while a younger sign-in still waits to be sent
+(broken: the sign-out's own expiry removed, so it waits on sending).
 
 **Nothing is dropped silently.** The phone keeps a short list of what it gave
 up unsent (`entrisa:phone:unsent:<token>`: what, when and why only) and says it,
