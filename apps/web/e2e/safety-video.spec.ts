@@ -149,7 +149,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
   });
 
-  test(`${language}: with "at the gate" off, a walk-in watches on their own phone from the gate's code, then signs in`, async ({
+  test(`${language}: with "at the gate" off, a walk-in on their own phone gets a button that opens the video in a new tab, then signs in`, async ({
     page: owner,
     browser,
   }, info) => {
@@ -170,18 +170,24 @@ for (const language of ['en', 'es'] as const) {
       email: `video-off-${language}-${device}-${Date.now()}@example.com`,
     });
     await expect(page.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
-    // No player at the gate: a code and a short link, and no way on without a watch.
+    // On their own phone (the poster's code): no player, no code to scan with
+    // the phone already in hand, but a button; and no way on without a watch.
     await expect(page.locator('video')).toHaveCount(0);
-    await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toBeVisible();
+    await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toHaveCount(0);
+    await expect(page.getByText(v['video.first.bodyPhone'])).toBeVisible();
+    const watchButton = page.getByRole('button', { name: v['video.first.watch'], exact: true });
+    await expect(watchButton).toBeVisible();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.waiting']);
     await expect(page.getByTestId('video-continue')).toHaveCount(0);
-    await visitorScreen(page, `qr-gate-phone-${language}-${device}`);
+    await visitorScreen(page, `walkin-gate-phone-${language}-${device}`);
 
-    // The link opens the video on their phone (here, a new tab, as a tap does).
-    const href = (await page.getByTestId('video-link').getAttribute('href')) ?? '';
-    expect(new URL(href).pathname).toMatch(/^\/w\/[A-Za-z0-9_-]{16,64}$/);
-    const watch = await page.context().newPage();
-    await watch.goto(href);
+    // The button opens the video in a new tab, cut off from this one; this tab stays put.
+    const gateUrl = page.url();
+    const [watch] = await Promise.all([page.context().waitForEvent('page'), watchButton.click()]);
+    await watch.waitForLoadState();
+    expect(new URL(watch.url()).pathname).toMatch(/^\/w\/[A-Za-z0-9_-]{16,64}$/);
+    expect(await watch.evaluate(() => window.opener === null)).toBe(true);
+    expect(page.url()).toBe(gateUrl);
     await expect(watch.getByRole('heading', { name: v['video.title'] })).toBeVisible();
     await visitorScreen(watch, `qr-phone-watch-${language}-${device}`);
     await play(watch);
@@ -191,10 +197,11 @@ for (const language of ['en', 'es'] as const) {
     await visitorScreen(watch, `qr-phone-done-${language}-${device}`);
     await watch.close();
 
-    // Back at the gate: it sees the watch, and Continue signs in.
+    // Back on the sign-in tab: it sees the watch, and Continue signs in.
     await page.bringToFront();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.watched']);
-    await visitorScreen(page, `qr-gate-phone-watched-${language}-${device}`);
+    await expect(watchButton).toHaveCount(0);
+    await visitorScreen(page, `walkin-gate-phone-watched-${language}-${device}`);
     await page.getByTestId('video-continue').click();
     if (!rules) throw new Error('starter pack changed');
     await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
@@ -241,6 +248,8 @@ for (const language of ['en', 'es'] as const) {
     const box = await qr.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(150);
     await expect(kiosk.locator('video')).toHaveCount(0);
+    // A shared tablet never opens the video itself: the code is for the visitor's phone.
+    await expect(kiosk.getByTestId('video-watch')).toHaveCount(0);
     await visitorScreen(kiosk, `qr-gate-kiosk-${language}-${device}`);
 
     // The code on screen is the link printed under it: decoded from its picture.

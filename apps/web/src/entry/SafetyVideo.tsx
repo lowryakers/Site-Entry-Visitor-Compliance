@@ -262,11 +262,18 @@ export function VideoFirst({
   logo,
   onBack,
   entryToken,
+  kiosk,
   onWatched,
   busy = false,
   notice,
 }: Chrome & {
   entryToken: string;
+  /**
+   * The site's shared tablet at the door: a code for the visitor's own phone.
+   * Otherwise the visitor is already on their own device (the poster's code):
+   * a button that opens the video in a new tab, so this sign-in stays put.
+   */
+  kiosk: boolean;
   /** Watched on the phone: the ticket's token, for the sign-in. */
   onWatched: (ticket: string) => void;
   busy?: boolean;
@@ -299,14 +306,20 @@ export function VideoFirst({
         () => undefined,
       );
     };
+    // Every 3 seconds, which a browser may slow down while this tab is
+    // hidden; and at once when it is looked at again (back from the video's tab).
     const timer = setInterval(ask, POLL_MS);
     const onShow = () => {
       if (document.visibilityState === 'visible') ask();
     };
     document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', ask);
+    window.addEventListener('pageshow', ask);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', ask);
+      window.removeEventListener('pageshow', ask);
     };
   }, [ticket, state, base]);
 
@@ -318,6 +331,17 @@ export function VideoFirst({
       title={t('video.first.title')}
       footer={
         <>
+          {!kiosk && url && state === 'waiting' && (
+            <Button
+              onClick={() => {
+                // A new tab, cut off from this one (noopener): the sign-in stays here.
+                window.open(url, '_blank', 'noopener');
+              }}
+              testId="video-watch"
+            >
+              {t('video.first.watch')}
+            </Button>
+          )}
           {state === 'watched' && ticket && (
             <Button
               onClick={() => {
@@ -342,8 +366,8 @@ export function VideoFirst({
         </>
       }
     >
-      <p className="text-lg">{t('video.first.body')}</p>
-      {url && state !== 'watched' && state !== 'ended' && (
+      <p className="text-lg">{t(kiosk ? 'video.first.body' : 'video.first.bodyPhone')}</p>
+      {kiosk && url && state !== 'watched' && state !== 'ended' && (
         <div className="flex flex-col items-center gap-3">
           <QrCode text={url} label={t('video.first.qrLabel')} className="w-full max-w-60" />
           <p className="self-stretch">{t('video.first.link')}</p>
