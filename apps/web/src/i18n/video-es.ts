@@ -14,6 +14,9 @@ export const videoEs: Record<VideoMessageKey, string> = {
   'video.loading': 'Cargando el video…',
   'video.failed': 'El video no cargó. Revise su conexión e inténtelo de nuevo.',
   'video.retry': 'Intentar de nuevo',
+  // Lowry's exact text (decision 0092, December 15, 2026): no native read needed.
+  'video.slow': 'El video está tardando en cargar.',
+  'video.frontDesk': 'Si aún no carga, acuda a la recepción.',
   'video.saveFailed': 'No se guardó que vio el video. Revise su conexión e inténtelo de nuevo.',
   'video.later': 'Verlo en la entrada',
   'video.beforeArrival': 'Este sitio le pide verlo antes de llegar.',

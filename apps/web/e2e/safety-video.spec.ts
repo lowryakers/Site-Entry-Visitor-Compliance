@@ -6,7 +6,7 @@
 // unwatched visitor is told to watch it on their phone first. An invited
 // visitor watches it on the invite page, and the gate does not ask again.
 import { mkdirSync, readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
@@ -17,6 +17,7 @@ import { CATALOG, PACKS } from './packs.ts';
 import { driverDetails, phone } from './reuse.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
+import { STALL_MS } from '../src/entry/watch-tracker.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
 
@@ -178,6 +179,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
     await expect(page.getByText(v['video.failed'])).toBeVisible();
     await expect(page.getByRole('button', { name: v['video.retry'] })).toBeVisible();
+    await expect(page.getByText(v['video.frontDesk'])).toBeVisible();
     await expect(page.locator('video')).toHaveCount(0);
     await expect(page.getByTestId('video-continue')).toBeDisabled();
     await visitorScreen(page, `safety-video-error-${language}-${device}`);
@@ -434,6 +436,124 @@ test('a full watch counts when the browser never reports "ended"', async ({
   expect(
     await player(page).evaluate((e: HTMLVideoElement) => [e.currentTime < e.duration, e.ended]),
   ).toEqual([true, false]);
+  await expect(page.getByTestId('video-continue')).toBeEnabled();
+});
+
+// A load that hangs (decision 0092, December 15, 2026): no error, no data.
+// After 20 seconds waiting on it with no progress, the visitor is offered Try
+// again and the front desk; nothing fails or counts, and the player goes on
+// loading underneath. The 20 seconds run on the page's own clock (page.clock).
+
+/** Every file from the bucket hangs until the test lets it go. */
+async function hangBucket(page: Page) {
+  const held: Route[] = [];
+  const bucket = (url: URL) => url.port === '4900';
+  await page.context().route(bucket, (route) => {
+    held.push(route);
+  });
+  return async () => {
+    await page.context().unroute(bucket);
+    // A request the browser gave up on meanwhile is already handled; the
+    // player asks again, and that one goes straight through.
+    for (const route of held)
+      await route.continue().catch((e: unknown) => {
+        if (!String(e).includes('already handled')) throw e;
+      });
+  };
+}
+
+/**
+ * To the video step with the bucket hanging, then the page's clock stands
+ * still: returns how long (by that clock) the player has been loading.
+ */
+async function toStalledVideo(page: Page, siteQrPath: string, language: 'en' | 'es', who: string) {
+  await page.addInitScript(() => {
+    window.addEventListener(
+      'loadstart',
+      () => {
+        (window as { videoLoadStart?: number }).videoLoadStart = performance.now();
+      },
+      true,
+    );
+  });
+  await page.clock.install();
+  const release = await hangBucket(page);
+  await driverDetails(page, siteQrPath, language, {
+    first: who,
+    email: `${who.toLowerCase()}-${Date.now()}@example.com`,
+  });
+  await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (window as { videoLoadStart?: number }).videoLoadStart))
+    .toBeDefined();
+  await page.clock.pauseAt(Date.now() + 1_000);
+  const waited = await page.evaluate(
+    () => performance.now() - ((window as { videoLoadStart?: number }).videoLoadStart ?? 0),
+  );
+  return { waited, release };
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: a load that hangs offers Try again and the front desk after 20 seconds; nothing counts`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    const v = VIDEO[language];
+    const device = info.project.name;
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-slow-${language}-${device}`, 'starter');
+    await addVideoByRequest(owner);
+    const page = await phone(browser, info.project.use.baseURL ?? '', language);
+    const { waited } = await toStalledVideo(page, site.qrPath, language, `Slow${language}`);
+    expect(waited).toBeLessThan(STALL_MS);
+    await expect(player(page)).toHaveJSProperty('readyState', 0);
+
+    // 20 seconds, give or take a tenth (the page's timers count whole
+    // milliseconds; its performance.now() does not).
+    await page.clock.runFor(Math.round(STALL_MS - waited) - 100);
+    await expect(page.getByText(v['video.slow'])).toHaveCount(0);
+    await page.clock.runFor(200);
+    await expect(page.getByText(v['video.slow'])).toBeVisible();
+    await expect(page.getByRole('button', { name: v['video.retry'] })).toBeVisible();
+    await expect(page.getByText(v['video.frontDesk'])).toBeVisible();
+    // Only an offer: the player is still there, loading, and nothing counts.
+    await expect(player(page)).toHaveCount(1);
+    await expect(player(page)).toHaveAttribute('data-watched', 'false');
+    await expect(page.getByText(v['video.failed'])).toHaveCount(0);
+    await expect(page.getByTestId('video-continue')).toBeDisabled();
+    await page.clock.resume();
+    await visitorScreen(page, `safety-video-slow-${language}-${device}`);
+  });
+}
+
+test('a load that hangs, then arrives, plays on; only a full watch opens Continue', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const device = info.project.name;
+  await useLanguage(owner, 'en');
+  const site = await signUpSiteByRequest(owner, `video-slow-late-${device}`, 'starter');
+  await addVideoByRequest(owner);
+  const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+  const { waited, release } = await toStalledVideo(page, site.qrPath, 'en', 'Late');
+  await page.clock.runFor(Math.round(STALL_MS - waited) + 100);
+  await expect(page.getByText(v['video.slow'])).toBeVisible();
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+  await page.clock.resume();
+
+  // The file arrives: the same player loads it, the message goes, and a full
+  // watch opens Continue.
+  await release();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await expect(page.getByText(v['video.slow'])).toHaveCount(0);
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await expect(page.getByText(v['video.slow'])).toHaveCount(0);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
 

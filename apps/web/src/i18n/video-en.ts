@@ -15,6 +15,9 @@ export const videoEn = {
   'video.loading': 'Loading the video…',
   'video.failed': 'The video did not load. Check your connection and try again.',
   'video.retry': 'Try again',
+  // Owner's exact text (decision 0092, December 15, 2026).
+  'video.slow': 'The video is taking a while to load.',
+  'video.frontDesk': 'If it still won’t load, see the front desk.',
   'video.saveFailed': 'Your watch was not saved. Check your connection and try again.',
   'video.later': 'Watch it at the gate instead',
   'video.beforeArrival': 'This site asks you to watch it before you arrive.',
