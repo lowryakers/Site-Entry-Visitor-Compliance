@@ -383,7 +383,7 @@ describe('a watch at the gate', () => {
     const email = uniqueEmail();
     const first = await signIn(site, contractor, { email, safetyVideoWatched: video.id });
     const { signed } = await visitIdOf(site, first);
-    if (signed.outcome !== 'signed_in' || !signed.returningToken) throw new Error('no token');
+    if (!signed.returningToken) throw new Error('no token');
     const again = await signIn(site, contractor, { email, returningToken: signed.returningToken });
     expect(again.statusCode, again.body).toBe(200);
     const { visitId } = await visitIdOf(site, again);

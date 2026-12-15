@@ -1,0 +1,252 @@
+// The site's safety video (decision 0089), in a browser, in English and
+// Spanish. The owner adds the MP4 and its captions in Setup (straight to the
+// test bucket, as in production). A driver at the gate gets the video step:
+// skipping ahead is sent back, Continue opens only at the end, and the visit
+// record says which version was watched and when. With "at the gate" off, an
+// unwatched visitor is told to watch it on their phone first. An invited
+// visitor watches it on the invite page, and the gate does not ask again.
+import { mkdirSync, readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test.ts';
+import { signUpSiteByRequest } from './accounts.ts';
+import { answer, screenIsSound, targetsFitTheDevice, useLanguage } from './flows.ts';
+import { latestInviteTo } from './mailbox.ts';
+import { CATALOG, PACKS } from './packs.ts';
+import { driverDetails, phone } from './reuse.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
+import { videoEs } from '../src/i18n/video-es.ts';
+import { inviteEn } from '../src/i18n/invite-en.ts';
+import { inviteEs } from '../src/i18n/invite-es.ts';
+
+const VIDEO = { en: videoEn, es: videoEs } as const;
+const INVITE = { en: inviteEn, es: inviteEs } as const;
+const MP4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+const VTT = (line: string) => Buffer.from(`WEBVTT\n\n00:00.000 --> 00:03.000\n${line}\n`, 'utf8');
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
+const shot = async (page: Page, name: string) => {
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: new URL(`${name}.png`, SHOTS).pathname, fullPage: true });
+};
+const starter = PACKS.find((p) => p.id === 'starter');
+const rules = starter?.agreements.find((a) => a.key === 'site_rules');
+const guest = starter?.visitorTypes.find((t) => t.key === 'guest');
+
+/** Every visible button on a visitor's screen is at least 44 by 44 points. */
+async function buttonsAreBigEnough(page: Page) {
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('button, [role=button], input[type=submit]')]
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => ({ label: el.textContent.trim(), box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
+      .map(({ label, box }) => `${label} ${String(box.width)}x${String(box.height)}`),
+  );
+  expect(small).toEqual([]);
+}
+
+async function visitorScreen(page: Page, name: string) {
+  await screenIsSound(page);
+  await targetsFitTheDevice(page);
+  await buttonsAreBigEnough(page);
+  await shot(page, name);
+}
+
+const player = (page: Page) => page.locator('video');
+
+/** Plays from where it is, muted (as a test may; a person taps play). */
+const play = (page: Page) =>
+  player(page).evaluate((v: HTMLVideoElement) => {
+    v.muted = true;
+    void v.play().catch(() => undefined);
+  });
+
+/** The owner adds the video (and captions) in Setup, as they would. */
+async function addVideo(owner: Page, language: 'en' | 'es', device: string) {
+  const l = CATALOG[language];
+  await owner.goto('/app/setup');
+  const section = owner.locator('#video');
+  await expect(section.getByRole('heading', { name: l['video.setup.title'] })).toBeVisible();
+  await expect(section.getByText(l['video.setup.none'])).toBeVisible();
+  await section
+    .getByTestId('video-file')
+    .setInputFiles({ name: 'safety.mp4', mimeType: 'video/mp4', buffer: MP4 });
+  await expect(section.getByTestId('video-current')).toContainText(
+    l['video.setup.current'].split(' {n}')[0] ?? '',
+  );
+  await section
+    .getByTestId('captions-en')
+    .setInputFiles({ name: 'en.vtt', mimeType: 'text/vtt', buffer: VTT('Wear your hard hat.') });
+  await section
+    .getByTestId('captions-es')
+    .setInputFiles({ name: 'es.vtt', mimeType: 'text/vtt', buffer: VTT('Use su casco.') });
+  await expect(section.getByText(l['video.setup.captionsAdded'], { exact: true })).toHaveCount(2);
+  await screenIsSound(owner);
+  await section.scrollIntoViewIfNeeded();
+  await shot(owner, `video-setup-${language}-${device}`);
+}
+
+test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, and staff on theirs');
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: a full watch at the gate counts; skipping ahead does not`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    if (!rules) throw new Error('starter pack changed');
+    const l = CATALOG[language];
+    const v = VIDEO[language];
+    const device = info.project.name;
+    await useLanguage(owner, language);
+    const site = await signUpSiteByRequest(owner, `video-${language}-${device}`, 'starter');
+    await addVideo(owner, language, device);
+
+    const page = await phone(browser, info.project.use.baseURL ?? '', language);
+    await driverDetails(page, site.qrPath, language, {
+      first: 'Ana',
+      email: `video-${language}-${device}-${Date.now()}@example.com`,
+    });
+    await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+    await expect(player(page)).toHaveAttribute('data-watched', 'false');
+    await expect
+      .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+      .toBeGreaterThan(0);
+    // The visitor's language's captions are on by default.
+    expect(
+      await player(page).evaluate(
+        (e: HTMLVideoElement) => [...e.textTracks].find((t) => t.mode === 'showing')?.language,
+      ),
+    ).toBe(language);
+    await expect(page.getByTestId('video-continue')).toBeDisabled();
+    await visitorScreen(page, `video-step-${language}-${device}`);
+
+    // Skipping ahead goes back to where they were, and does not count.
+    await player(page).evaluate((e: HTMLVideoElement) => {
+      e.currentTime = 2.8;
+    });
+    await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
+    await expect
+      .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.currentTime))
+      .toBeLessThan(1.5);
+    await expect(page.getByTestId('video-continue')).toBeDisabled();
+
+    // Played to the end: Continue opens.
+    await play(page);
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await expect(page.getByTestId('video-status')).toHaveText(v['video.done']);
+    await shot(page, `video-step-done-${language}-${device}`);
+    await page.getByTestId('video-continue').click();
+    await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
+    await page.getByLabel(l['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: l['agreement.sign'] }).click();
+    await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+
+    // The record says which version, when, and where.
+    await owner.goto('/app/visits');
+    await owner.getByRole('link', { name: /Ana/ }).first().click();
+    await expect(owner.getByTestId('visit-video')).toContainText(
+      l['visit.video'].split(' {n}')[0] ?? '',
+    );
+    await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
+  });
+
+  test(`${language}: with "at the gate" off, an unwatched visitor is told to watch it first`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    const v = VIDEO[language];
+    const device = info.project.name;
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-off-${language}-${device}`, 'starter');
+    await addVideoByRequest(owner);
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const off = await owner.request.put('/api/staff/safety-video/at-gate', {
+      headers: { origin },
+      data: { atGate: false },
+    });
+    expect(off.status()).toBe(200);
+    const page = await phone(browser, info.project.use.baseURL ?? '', language);
+    await driverDetails(page, site.qrPath, language, {
+      first: 'Bo',
+      email: `video-off-${language}-${device}-${Date.now()}@example.com`,
+    });
+    await expect(page.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    await visitorScreen(page, `video-first-${language}-${device}`);
+  });
+
+  test(`${language}: watched on the invite page, the gate does not ask again`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    const l = CATALOG[language];
+    const v = VIDEO[language];
+    const i = INVITE[language];
+    const device = info.project.name;
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-inv-${language}-${device}`, 'starter');
+    await addVideoByRequest(owner);
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const types = (await (await owner.request.get('/api/staff/invites')).json()) as {
+      today: string;
+      visitorTypes: { id: string; name: { en: string } }[];
+    };
+    if (!guest || !starter) throw new Error('starter pack changed');
+    const guestId = types.visitorTypes.find((t) => t.name.en === guest.name.en)?.id;
+    const email = `video-inv-${language}-${device}-${Date.now()}@example.com`;
+    const made = await owner.request.post('/api/staff/invites', {
+      headers: { origin },
+      data: { name: 'Ana Ruiz', email, visitorTypeId: guestId, visitOn: types.today, language },
+    });
+    expect(made.status()).toBe(200);
+    const page = await phone(browser, info.project.use.baseURL ?? '', language);
+    await page.goto(await latestInviteTo(email));
+    await page.getByRole('button', { name: l['common.continue'] }).click();
+    // Each agreement (the last saves everything), then the video.
+    for (const key of guest.agreements) {
+      const title = starter.agreements.find((a) => a.key === key)?.title[language] ?? key;
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      await page.getByLabel(l['agreement.typedOnly']).check();
+      await page.getByRole('button', { name: l['agreement.sign'] }).click();
+    }
+    await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+    await expect(page.getByRole('button', { name: v['video.later'] })).toBeVisible();
+    await visitorScreen(page, `video-invite-${language}-${device}`);
+    await play(page);
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await page.getByTestId('video-continue').click();
+    await expect(page.getByRole('heading', { name: i['invite.done.title'] })).toBeVisible();
+    await expect(page.getByText(i['invite.video.watched'])).toBeVisible();
+    await visitorScreen(page, `video-invite-done-${language}-${device}`);
+
+    // At the gate: "Welcome back", Sign in, and no video step.
+    await page.goto(site.qrPath);
+    await expect(
+      page.getByRole('heading', { name: i['invite.welcome.title'].replace('{name}', 'Ana') }),
+    ).toBeVisible();
+    for (const q of guest.questions) await answer(page, q, language);
+    await expect(page.getByRole('heading', { name: v['video.title'] })).toHaveCount(0);
+    await page.getByRole('button', { name: l['welcome.signIn'] }).click();
+    await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+  });
+}
+
+/** The fixture video, straight to the bucket as the Setup screen sends it. */
+async function addVideoByRequest(owner: Page) {
+  const origin = new URL(test.info().project.use.baseURL ?? '').origin;
+  const ticket = await owner.request.post('/api/staff/safety-video/uploads', {
+    headers: { origin },
+    data: { contentType: 'video/mp4', size: MP4.length },
+  });
+  expect(ticket.status(), await ticket.text()).toBe(200);
+  const t = (await ticket.json()) as {
+    uploadId: string;
+    url: string;
+    headers: Record<string, string>;
+  };
+  const put = await owner.request.put(t.url, { headers: t.headers, data: MP4 });
+  expect(put.status()).toBe(200);
+  const saved = await owner.request.post('/api/staff/safety-video', {
+    headers: { origin },
+    data: { uploadId: t.uploadId },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+}

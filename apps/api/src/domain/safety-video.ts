@@ -262,8 +262,8 @@ export async function setAtGate(
 export function checkCaptions(body: Buffer): string {
   if (body.length < 6 || body.length > CAPTIONS_MAX_BYTES)
     throw badRequest('Send a captions file (.vtt) of at most 256 KB');
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(body).replace(/^﻿/, '');
-  if (text.includes('�') || text.includes('\u0000') || !/^WEBVTT(?:[ \t\r\n]|$)/.test(text))
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(body).replace(/^\uFEFF/, '');
+  if (text.includes('\uFFFD') || text.includes('\u0000') || !/^WEBVTT(?:[ \t\r\n]|$)/.test(text))
     throw badRequest('Send a captions file (.vtt): it starts with WEBVTT');
   return text;
 }

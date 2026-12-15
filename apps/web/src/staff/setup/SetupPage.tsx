@@ -19,6 +19,7 @@ import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
 import { SchedulingSection } from './SchedulingSection.tsx';
+import { SafetyVideoSection } from './SafetyVideoSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -117,6 +118,7 @@ export function SetupPage({
     { id: 'look', label: t('setup.nav.look') },
     { id: 'types', label: t('setup.types') },
     { id: 'agreements', label: t('setup.agreements') },
+    { id: 'video', label: t('setup.nav.video') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
     ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
@@ -250,6 +252,11 @@ export function SetupPage({
               {t('setup.addAgreement')}
             </Link>
           </Card>
+
+          {/* The site's safety video (decision 0089). */}
+          <section id="video" aria-labelledby="video-title" className={CARD}>
+            <SafetyVideoSection />
+          </section>
 
           <div id="team" className={CARD}>
             <TeamSection myRole={myRole} onLoaded={teamLoaded} />
