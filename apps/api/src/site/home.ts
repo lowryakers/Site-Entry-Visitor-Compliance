@@ -603,7 +603,7 @@ const pricing = (
       </div>
     </div>
 ${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
-<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
+<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
 <p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a> · <a href="/plain-terms">${P.plainTerms.en}</a></p>
     </div>
     <div class="actions">${trialButton(signup)}</div>
@@ -614,8 +614,8 @@ ${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note
  * same words (decision 0043). Answers are HTML; the data gets their text. */
 const FAQ_ITEMS: readonly { question: string; answer: string }[] = [
   {
-    question: 'Do I need a card for the trial?',
-    answer: `Yes. A card is required to start the ${String(TRIAL_DAYS)}-day free trial.`,
+    question: 'Do I need a payment method for the trial?',
+    answer: `Yes. A payment method is required to start the ${String(TRIAL_DAYS)}-day free trial.`,
   },
   {
     question: 'When am I charged?',
