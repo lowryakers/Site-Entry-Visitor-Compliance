@@ -31,7 +31,7 @@ export interface AccountsContext {
   schedulingEnabled?: boolean;
   /** How a late document's file is sent (decision 0058). Absent: inline. */
   uploads?: 'inline' | 'direct';
-  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0080). */
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
   paperFormDrafts?: boolean;
   /** A site's sign-ins can go to a webhook (decision 0077): the server has its key. */
   webhooks?: boolean;

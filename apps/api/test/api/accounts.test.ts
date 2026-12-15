@@ -274,7 +274,7 @@ describe('sign-up', () => {
       scheduling: { available: false, enabled: false },
       // No file bucket on this server: late documents are sent inline (decision 0058).
       uploads: 'inline',
-      // No model key on this server: no "Start from your current form" (decision 0080).
+      // No model key on this server: no "Start from your current form" (decision 0083).
       paperFormDrafts: false,
       // No webhook key on this server: Setup shows no Integrations (decision 0077).
       webhooks: false,

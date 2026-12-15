@@ -1,4 +1,4 @@
-// Draft a setup from the paper form (decision 0080). On wherever the server
+// Draft a setup from the paper form (decision 0083). On wherever the server
 // has the model's key (ANTHROPIC_API_KEY). An owner or admin sends a photo, a
 // PDF or the pasted text of the BLANK sign-in form the site uses today, never
 // a filled-in copy; a reader (a model behind a provider interface) drafts

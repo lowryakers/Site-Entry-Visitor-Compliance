@@ -95,7 +95,7 @@ it('reads the manage portal configuration as an optional bpc_ id', () => {
   ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
 });
 
-it('paper-form drafts (decision 0080): on exactly when ANTHROPIC_API_KEY is set; PAPER_FORM_DRAFTS can only turn it off; never the fake in production', () => {
+it('paper-form drafts (decision 0083): on exactly when ANTHROPIC_API_KEY is set; PAPER_FORM_DRAFTS can only turn it off; never the fake in production', () => {
   const base = { DATABASE_URL: 'postgres://u:p@h/db' };
   const settings = (env: Record<string, string>) =>
     paperFormSettings(parseConfig(ServerConfig, { ...base, ...env }));

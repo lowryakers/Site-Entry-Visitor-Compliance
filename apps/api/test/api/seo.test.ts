@@ -152,8 +152,16 @@ describe('every public page, for search results', () => {
     const pdfs = served.filter((f) => f.endsWith('.pdf'));
     expect(pdfs.length).toBeGreaterThanOrEqual(2);
     // And every PDF a public route makes, such as the sample audit packet (decision 0070).
+    // A route that needs a token (an auditor's link, decision 0082) makes the
+    // same packet from the same code and labels, which the sample already shows.
     const made = app.routeTable
-      .filter((r) => r.access === 'public' && r.method === 'GET' && r.url.endsWith('.pdf'))
+      .filter(
+        (r) =>
+          r.access === 'public' &&
+          r.method === 'GET' &&
+          r.url.endsWith('.pdf') &&
+          !r.url.includes('/:'),
+      )
       .map((r) => r.url);
     expect(made.length).toBeGreaterThanOrEqual(2);
     const bytes = new Map<string, Buffer>(
@@ -414,13 +422,14 @@ describe('the footer', () => {
         html.indexOf('<div class="foot">'),
       );
     }
-    // Today: Quickstart, Security, Support; then the solution pages (decision 0051),
+    // Today: Quickstart, Security, Support, Plain terms; then the solution pages (decision 0051),
     // the comparison pages (decision 0052), the cost guide (0063) and the
     // feature comparison (0066), and the free tools (decision 0053).
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
       '/support',
+      '/plain-terms',
       '/food-plant-visitor-sign-in',
       '/visitor-management-for-manufacturing',
       '/contractor-sign-in',

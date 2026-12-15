@@ -45,7 +45,7 @@ export function SetupPage({
   organizationName: string;
   myRole: Role;
   scheduling?: boolean;
-  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0080). */
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
   paperForms?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;

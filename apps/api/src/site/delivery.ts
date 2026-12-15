@@ -26,8 +26,8 @@ export const DELIVERY_TEXT = {
   },
   listLabel: { en: 'What it does today', es: 'Lo que hace hoy' },
   capacity: {
-    en: 'Slot capacity per site: set how many dock doors you have, and a delivery or pickup time is offered only while a door is free.',
-    es: 'Capacidad por sitio: indique cuántas puertas de andén tiene, y una hora de entrega o recolección se ofrece solo mientras haya una puerta libre.',
+    en: 'Slot capacity per site: set how many dock doors you have, and a delivery or pickup time is offered while a door is free, never when every door is taken.',
+    es: 'Capacidad por sitio: indique cuántas puertas de andén tiene, y una hora de entrega o recolección se ofrece mientras haya una puerta libre, nunca cuando todas están ocupadas.',
   },
   window: {
     en: `A ${String(HORIZON_DAYS)}-day booking window, in ${String(STEP_MINUTES)}-minute slots within your open hours.`,

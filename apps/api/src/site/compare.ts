@@ -96,7 +96,7 @@ export const COMPARE_TEXT = {
   inc2: {
     en: 'Screening questions. An illness answer can stop entry, with your site’s own message.',
     // es: needs a native read
-    es: 'Preguntas de control. Una respuesta sobre enfermedad puede detener la entrada, con el mensaje de su propio sitio.',
+    es: 'Preguntas de salud. Una respuesta sobre enfermedad puede detener la entrada, con el mensaje de su propio sitio.',
   },
   inc3: {
     en: 'Your agreements, signed by drawing or typing a name, in English and Spanish, with the exact wording that was signed kept on the record.',
@@ -137,7 +137,7 @@ export const COMPARE_TEXT = {
   betterFitHeading: {
     en: 'Where {name} may be a better fit',
     // es: needs a native read
-    es: 'Cuándo {name} puede convenir más',
+    es: 'En qué casos {name} puede convenir más',
   },
   switchingHeading: { en: 'Switching', es: 'Cómo cambiarse' }, // es: needs a native read
   switch1: {

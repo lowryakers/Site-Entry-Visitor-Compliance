@@ -116,7 +116,7 @@ export const ServerConfig = z
     STORAGE_SWEEP_DRY_RUN: flag,
     /** More origins the bucket accepts browser uploads from (comma-separated), besides PUBLIC_URL's. */
     CORS_EXTRA_ORIGINS: z.string().optional(),
-    // ── Draft a setup from the paper form (decision 0080). On wherever
+    // ── Draft a setup from the paper form (decision 0083). On wherever
     // ANTHROPIC_API_KEY is set; hidden (every route and screen a 404) without it. ──
     /** Anthropic's API key: set, the feature is on. Never logged; never in the repository. */
     ANTHROPIC_API_KEY: z.preprocess(
@@ -252,7 +252,7 @@ export function reviewAskSettings(c: ServerConfig): { url: string } | null {
 }
 
 /**
- * The paper-form reader's settings (decision 0080): on when ANTHROPIC_API_KEY
+ * The paper-form reader's settings (decision 0083): on when ANTHROPIC_API_KEY
  * is set (the fake, in development and tests, needs a stand-in value too, so
  * "on" means the same everywhere), unless PAPER_FORM_DRAFTS=false. Null is off:
  * every route and screen for it is a 404.

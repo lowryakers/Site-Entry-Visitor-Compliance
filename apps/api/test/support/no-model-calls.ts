@@ -1,6 +1,6 @@
 // Runs before every test file (vitest.config.ts setupFiles). No test may send
 // anything to a model provider: a request to one fails at once, whatever code
-// made it, now or added later (decision 0080). The adapter's own test hands
+// made it, now or added later (decision 0083). The adapter's own test hands
 // the SDK a fetch of its own and never reaches this one.
 export const MODEL_HOSTS = ['api.anthropic.com'];
 

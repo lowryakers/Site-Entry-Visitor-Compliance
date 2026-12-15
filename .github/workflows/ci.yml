@@ -94,6 +94,19 @@ jobs:
       # (apps/api/src/db/reset.ts). The test step forwards it to the service.
       E2E_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
+      # Which machine the job got. The iPhone job sometimes runs ~40% slower
+      # with no slow or failed request; this says whether those runs had a
+      # different CPU. Also a notice on the run, so it is readable without the log.
+      - name: Runner CPU and memory
+        run: |
+          cpus=$(nproc)
+          model=$(sed -n 's/^model name[[:space:]]*: *//p' /proc/cpuinfo | head -1)
+          memory=$(awk '/^MemTotal/ { printf "%.1f GiB", $2 / 1048576 }' /proc/meminfo)
+          lscpu || true
+          echo "CPUs: $cpus"
+          echo "Model: $model"
+          echo "Memory: $memory"
+          echo "::notice title=Runner (${{ matrix.project }})::$cpus CPUs, $model, $memory"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4

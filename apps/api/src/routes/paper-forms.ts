@@ -1,4 +1,4 @@
-// Draft a setup from the paper form (decision 0080). Owners and admins only;
+// Draft a setup from the paper form (decision 0083). Owners and admins only;
 // staff get 403, no session 401, another site's draft 404.
 //
 // Every route is registered whether or not the key is set, so the route

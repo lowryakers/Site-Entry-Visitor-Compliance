@@ -1,7 +1,7 @@
-# 0080 Draft a setup from the paper form
+# 0083 Draft a setup from the paper form
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-O of the December 14
-build plan. Migration 0038. **On wherever `ANTHROPIC_API_KEY` is set**, in
+build plan. Migration 0040. **On wherever `ANTHROPIC_API_KEY` is set**, in
 production and everywhere; hidden without it. Revised the same day from
 "built and switched off": Lowry asked for it on, blank forms only, and the
 form deleted as soon as the draft is made.
@@ -83,9 +83,11 @@ set this up?" (0074) needs a person at Entrisa.
   (`fake-…`); the adapter's own test hands the SDK its own fetch and made-up
   bytes; an invariant checks all of it and that no test reads `fixtures/private`.
 
-**Subprocessor:** Anthropic's row in the privacy policy and DPA comes with PR-K
-(#113), not this PR. The screen tells the owner the form is read by an AI model
-from Anthropic.
+**Subprocessor:** Anthropic is named in Privacy 2026-12-8 (decision 0079, PR-K),
+section 5 and its list of subprocessors; this PR adds no legal text. That text
+speaks of "an image of their blank form", while a PDF or pasted text is accepted
+too; the next Privacy version should say "a copy" (photo, PDF or text). The
+screen tells the owner the form is read by an AI model from Anthropic.
 
 **Rejected:** a switch that must be turned on besides the key (two settings to
 keep in step); keeping the form until the draft expires (it only has to exist
