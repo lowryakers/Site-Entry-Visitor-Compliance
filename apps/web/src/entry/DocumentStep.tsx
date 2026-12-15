@@ -129,7 +129,10 @@ export function DocumentStep({
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
-  const direct = uploads === 'direct';
+  // A kiosk that found it has no connection keeps the file itself from then
+  // on, whatever the site's mode (decision 0090).
+  const [keptHere, setKeptHere] = useState(false);
+  const direct = uploads === 'direct' && !keptHere;
   const slot = files?.slot ?? entrySlot(entryToken, kind);
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
@@ -230,7 +233,18 @@ export function DocumentStep({
     if (!picked) return;
     lastPicked.current = picked;
     if (direct) {
-      const next = await startUpload(picked);
+      let next: Awaited<ReturnType<typeof startUpload>>;
+      try {
+        next = await startUpload(picked);
+      } catch {
+        // The sending code itself could not be fetched: no connection.
+        if (onNoConnection) {
+          onNoConnection();
+          setKeptHere(true);
+          await readInline(picked);
+        } else setSendFailed(true);
+        return;
+      }
       uploadSlots.set(slot, next);
       if (isDay(expiresOn)) next.ensure(expiresOn, source);
       const failed = await next.ready();
@@ -266,6 +280,7 @@ export function DocumentStep({
         else if (upload.state.error === 'network' && onNoConnection && lastPicked.current) {
           // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
           onNoConnection();
+          setKeptHere(true);
           const data = await readInline(lastPicked.current);
           if (data) onNext({ kind, expiresOn, data });
         } else if (upload.state.error !== 'cap') setSendFailed(true);

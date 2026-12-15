@@ -668,9 +668,10 @@ test('connected but nothing gets through: the photo cannot reach the bucket, so 
   await useLanguage(page, 'en');
   const path = await tablet(page, `kinonet-${info.project.name}`);
   await openWithSignal(page, path);
-  // The tablet still says it is online (Wi-Fi with no internet): every request fails.
-  await context.route('**/api/**', (route) => route.abort());
-  await context.route('http://127.0.0.1:4900/**', (route) => route.abort());
+  // The tablet still says it is online (Wi-Fi with no internet, or WebKit under the
+  // suite's offline switch): every request fails, the app's own files not yet
+  // fetched included.
+  await context.route('**/*', (route) => route.abort());
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Ida');
   await page.getByLabel(m['details.lastName']).fill('Gate');
