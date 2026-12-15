@@ -2,7 +2,10 @@
 // site (decision 0092). Never in the first download, never on a kiosk.
 //
 // What is kept, in IndexedDB ("entrisa-phone-files", one record per kind):
-// the file as it was sent (after shrinking) and the expiry the visitor gave.
+// the file as it was sent (after shrinking: its bytes and its type) and the
+// expiry the visitor gave. The bytes are kept as an ArrayBuffer, not a Blob:
+// WebKit refuses a Blob in IndexedDB in a private window (and in Playwright's
+// iPhone runs), and plain bytes are stored everywhere.
 // Nothing else: no site, no pass, no upload id, no document token, no name,
 // no signature, no screening answer. So nothing can say where it was sent,
 // and nothing of one site can go to another but the file and its date.
@@ -21,13 +24,25 @@ import { uploadSlots } from '../ui/direct-upload.ts';
 const DB = 'entrisa-phone-files';
 const STORE = 'files';
 
-/** Exactly what is kept for one kind. */
-export interface KeptFile {
+/** Exactly what is stored for one kind. */
+interface Stored {
   kind: DocumentKind;
   /** YYYY-MM-DD, as the visitor gave it. */
   expiresOn: string;
+  /** The content type of the bytes, e.g. image/jpeg. */
+  type: string;
+  bytes: ArrayBuffer;
+}
+
+/** A kept file, ready to send again. */
+export interface KeptFile {
+  kind: DocumentKind;
+  expiresOn: string;
   file: Blob;
 }
+
+const usable = (v: Stored | undefined): v is Stored =>
+  !!v && v.bytes instanceof ArrayBuffer && typeof v.type === 'string';
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -80,16 +95,19 @@ export function dayIn(timezone: string | undefined, at = new Date()): string {
  */
 export async function offerable(kind: DocumentKind, timezone: string): Promise<KeptFile | null> {
   try {
-    const kept = await run<KeptFile | undefined>(
+    const kept = await run<Stored | undefined>(
       'readonly',
-      (s) => s.get(kind) as IDBRequest<KeptFile | undefined>,
+      (s) => s.get(kind) as IDBRequest<Stored | undefined>,
     );
-    if (!kept || !(kept.file instanceof Blob)) return null;
-    if (kept.expiresOn < dayIn(timezone)) {
-      await run('readwrite', (s) => s.delete(kind));
+    if (!usable(kept) || kept.expiresOn < dayIn(timezone)) {
+      if (kept) await run('readwrite', (s) => s.delete(kind));
       return null;
     }
-    return kept;
+    return {
+      kind: kept.kind,
+      expiresOn: kept.expiresOn,
+      file: new Blob([kept.bytes], { type: kept.type }),
+    };
   } catch {
     return null;
   }
@@ -103,9 +121,14 @@ export async function offerable(kind: DocumentKind, timezone: string): Promise<K
 export async function dropExpired(timezone: string): Promise<void> {
   try {
     const today = dayIn(timezone);
-    const all = await run<KeptFile[]>('readonly', (s) => s.getAll() as IDBRequest<KeptFile[]>);
-    const expired = all.filter((k) => !(k.file instanceof Blob) || k.expiresOn < today);
-    for (const k of expired) await run('readwrite', (s) => s.delete(k.kind));
+    const keys = await run<IDBValidKey[]>('readonly', (s) => s.getAllKeys());
+    for (const key of keys) {
+      const k = await run<Stored | undefined>(
+        'readonly',
+        (s) => s.get(key) as IDBRequest<Stored | undefined>,
+      );
+      if (!usable(k) || k.expiresOn < today) await run('readwrite', (s) => s.delete(key));
+    }
   } catch {
     // No IndexedDB here: nothing was kept.
   }
@@ -164,7 +187,12 @@ export function keepGiven(
           ? fromBase64(d.data)
           : await uploadSlots.get(entrySlot(entryToken, d.kind))?.sentFile();
       if (!file) return null;
-      const record: KeptFile = { kind: d.kind, expiresOn: d.expiresOn, file };
+      const record: Stored = {
+        kind: d.kind,
+        expiresOn: d.expiresOn,
+        type: file.type,
+        bytes: await file.arrayBuffer(),
+      };
       await run('readwrite', (s) => s.put(record, d.kind));
       return d.kind;
     }),

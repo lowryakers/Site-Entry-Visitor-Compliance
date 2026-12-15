@@ -104,7 +104,7 @@ const keptOnPhone = (page: Page) =>
                   fields: Object.keys(v).sort(),
                   kind: String(v.kind),
                   expiresOn: String(v.expiresOn),
-                  bytes: v.file instanceof Blob ? v.file.size : -1,
+                  bytes: v.bytes instanceof ArrayBuffer ? v.bytes.byteLength : -1,
                 })),
               );
             };
@@ -162,7 +162,7 @@ for (const language of ['en', 'es'] as const) {
     // Kept: the file and its expiry, nothing else (no site, pass, token or signature).
     await expect.poll(() => keptOnPhone(page)).toHaveLength(1);
     const [kept] = await keptOnPhone(page);
-    expect(kept?.fields).toEqual(['expiresOn', 'file', 'kind']);
+    expect(kept?.fields).toEqual(['bytes', 'expiresOn', 'kind', 'type']);
     expect(kept).toMatchObject({ kind: 'insurance', expiresOn });
     expect(kept?.bytes).toBeGreaterThan(0);
 
@@ -312,7 +312,7 @@ test('on a kiosk nothing is kept and nothing is offered', async ({ page }, info)
   await page.waitForLoadState('networkidle');
   expect(await keptOnPhone(page)).toEqual([
     {
-      fields: ['expiresOn', 'file', 'kind'],
+      fields: ['bytes', 'expiresOn', 'kind', 'type'],
       kind: 'insurance',
       expiresOn,
       bytes: expect.any(Number),

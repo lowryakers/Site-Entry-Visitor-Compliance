@@ -16,7 +16,8 @@ that already has the file.
 **The phone keeps the file, not the server.** After a sign-in the site
 accepted, on a visitor's own phone (never a kiosk, the demo or a staff
 preview), each new file given is kept in IndexedDB (`entrisa-phone-files`, one
-record per kind): the file as it was sent (after shrinking) and the expiry the
+record per kind, as `{ kind, expiresOn, type, bytes }`): the file as it was
+sent (after shrinking), its content type and the expiry the
 visitor gave. **Nothing else**: no site, pass, upload id, document token,
 name, signature or answer. A file offered by token (0016) was not sent from
 the phone and is not kept. A file already expired by the site's date is not
@@ -68,6 +69,10 @@ localStorage), so the phone offers nothing until a file is given again.
 agreement is kept for another site; the returning token (0035) stays per QR
 code. At a second site every agreement is signed.
 
+**Bytes, not a Blob.** The file is stored as an `ArrayBuffer` with its type.
+WebKit refuses a `Blob` in IndexedDB in a private window, and did so in CI's
+iPhone run (nothing was kept); plain bytes are stored by every browser.
+
 **Not in the first download.** The offer and the pass note (`KeptFile`), and
 the store (`kept-files`), are on-demand files with their own words
 (`files-en.ts`, `files-es.ts`). Initial JavaScript is **89.4 KB** of 90 (+0.1
@@ -86,7 +91,7 @@ file or the words are in the first download.
   or one key reused for both, are already refused by the database.)
 - `apps/web/e2e/certificate-travels.spec.ts`:
   - EN and ES, kept at A, offered at B, used: what is kept is exactly
-    `expiresOn`, `file`, `kind`; B gets a new ticket and a PUT to the bucket;
+    `bytes`, `expiresOn`, `kind`, `type`; B gets a new ticket and a PUT to the bucket;
     every agreement at B is signed; no request at B (address or body) holds
     A's token, pass, upload id, revision ids, document token or returning
     token; "Forget my files" on the pass leaves nothing. Broken: the record
