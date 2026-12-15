@@ -19,6 +19,16 @@ export const videoEs: Record<VideoMessageKey, string> = {
   'video.beforeArrival': 'Este sitio le pide verlo antes de llegar.',
   'video.first.title': 'Primero vea el video de seguridad',
   'video.first.body':
-    'Este sitio pide a los visitantes ver su video de seguridad en su propio teléfono antes de registrarse. Si le invitaron, abra en este teléfono el enlace de la invitación que recibió por correo, vea el video allí y vuelva a escanear el código.',
-  'video.first.noInvite': '¿No tiene invitación? Pida a la persona que visita que le envíe una.',
+    'Este sitio pide a los visitantes ver su video de seguridad en su propio teléfono antes de registrarse. Escanee este código con su teléfono, o abra el enlace, y véalo hasta el final. Luego regístrese aquí.',
+  'video.first.link': 'O abra este enlace en su teléfono:',
+  'video.first.qrLabel': 'Código que abre el video de seguridad en su teléfono',
+  'video.first.waiting': 'Esperando a que vea el video en su teléfono…',
+  'video.first.watched': 'Visto en su teléfono. Ya puede registrarse.',
+  'video.first.ended': 'Este código se venció. Pida uno nuevo.',
+  'video.first.newCode': 'Obtener un código nuevo',
+  'video.phone.doneTitle': 'Gracias por verlo',
+  'video.phone.done':
+    'Vuelva a la pantalla de registro en la entrada para terminar de registrarse.',
+  'video.phone.endedTitle': 'Este enlace terminó',
+  'video.phone.ended': 'Obtenga un código nuevo en la entrada y vea el video otra vez.',
 };

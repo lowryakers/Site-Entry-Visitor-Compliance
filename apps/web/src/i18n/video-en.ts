@@ -20,8 +20,17 @@ export const videoEn = {
   'video.beforeArrival': 'This site asks you to watch it before you arrive.',
   'video.first.title': 'Watch the safety video first',
   'video.first.body':
-    'This site asks visitors to watch its safety video on their own phone before signing in. If you were invited, open the invite link from your email on this phone, watch the video there, then scan the code again.',
-  'video.first.noInvite': 'No invite? Ask the person you are visiting to send you one.',
+    'This site asks visitors to watch its safety video on their own phone before signing in. Scan this code with your phone, or open the link, and watch it to the end. Then sign in here.',
+  'video.first.link': 'Or open this link on your phone:',
+  'video.first.qrLabel': 'Code that opens the safety video on your phone',
+  'video.first.waiting': 'Waiting for the video to be watched on your phone…',
+  'video.first.watched': 'Watched on your phone. You can sign in now.',
+  'video.first.ended': 'This code has run out. Get a new one.',
+  'video.first.newCode': 'Get a new code',
+  'video.phone.doneTitle': 'Thank you for watching',
+  'video.phone.done': 'Go back to the sign-in screen at the gate to finish signing in.',
+  'video.phone.endedTitle': 'This link has ended',
+  'video.phone.ended': 'Get a new code at the gate, then watch the video again.',
 } as const;
 
 export type VideoMessageKey = keyof typeof videoEn;

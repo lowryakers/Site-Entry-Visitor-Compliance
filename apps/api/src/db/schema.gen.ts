@@ -3,12 +3,11 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from 'kysely';
+import type { ColumnType } from "kysely";
 
-export type Generated<T> =
-  T extends ColumnType<infer S, infer I, infer U>
-    ? ColumnType<S, I | undefined, U>
-    : ColumnType<T, T | undefined, T>;
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
@@ -768,10 +767,10 @@ export interface DB {
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
-  'growth.lead_events': GrowthLeadEvents;
-  'growth.leads': GrowthLeads;
-  'growth.suppressions': GrowthSuppressions;
-  'growth.touches': GrowthTouches;
+  "growth.lead_events": GrowthLeadEvents;
+  "growth.leads": GrowthLeads;
+  "growth.suppressions": GrowthSuppressions;
+  "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
   invite_signatures: InviteSignatures;
@@ -802,9 +801,9 @@ export interface DB {
   signatures: Signatures;
   staff_email_runs: StaffEmailRuns;
   staff_email_settings: StaffEmailSettings;
-  'storage.backfill_state': StorageBackfillState;
-  'storage.deletions': StorageDeletions;
-  'storage.sweeps': StorageSweeps;
+  "storage.backfill_state": StorageBackfillState;
+  "storage.deletions": StorageDeletions;
+  "storage.sweeps": StorageSweeps;
   subscriptions: Subscriptions;
   users: Users;
   video_watch_tickets: VideoWatchTickets;

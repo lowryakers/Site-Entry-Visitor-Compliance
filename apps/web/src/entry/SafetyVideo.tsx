@@ -5,22 +5,35 @@
 // when the site added them. A watch counts only when it plays to the end
 // without skipping ahead (watch-tracker.ts). The link works for a short while;
 // when it stops, the player asks for a new one and goes on from where it was.
-import type { SafetyVideoPlayback, SiteSafetyVideo } from '@app/shared';
+import type {
+  SafetyVideoPlayback,
+  SiteSafetyVideo,
+  VideoTicket,
+  VideoTicketPage,
+  VideoTicketStatus,
+} from '@app/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
-import { Button, Notice, Screen } from '../ui/ui.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
+import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
 import { WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
-  { kind: 'entry'; token: string } | { kind: 'invite'; token: string } | { kind: 'staff' };
+  | { kind: 'entry'; token: string }
+  | { kind: 'invite'; token: string }
+  /** The visitor's own phone, from the gate's code (a watch ticket). */
+  | { kind: 'ticket'; token: string }
+  | { kind: 'staff' };
 
 const playbackPath = (s: VideoSource) =>
   s.kind === 'entry'
     ? `/api/entry/${encodeURIComponent(s.token)}/safety-video`
     : s.kind === 'invite'
       ? `/api/invites/${encodeURIComponent(s.token)}/safety-video`
-      : '/api/staff/safety-video/playback';
+      : s.kind === 'ticket'
+        ? `/api/video-tickets/${encodeURIComponent(s.token)}/safety-video`
+        : '/api/staff/safety-video/playback';
 
 /** A new link this many times in a row, then Try again. */
 const MAX_RELOADS = 3;
@@ -235,24 +248,177 @@ export function SafetyVideoStep({
   );
 }
 
-/** At a site that shows it only before arriving: what an unwatched visitor is told at the gate. */
-export function VideoFirst({ eyebrow, logo, onBack }: Chrome) {
+/** How often the gate asks whether the phone has watched it. */
+const POLL_MS = 3_000;
+
+/**
+ * At a site that does not show it at the gate, for a visitor who has not
+ * watched it: a code and a short link that open it on their own phone. The
+ * gate asks every few seconds (and as soon as this tab is looked at again)
+ * whether it was watched; then Continue goes on to sign in.
+ */
+export function VideoFirst({
+  eyebrow,
+  logo,
+  onBack,
+  entryToken,
+  onWatched,
+  busy = false,
+  notice,
+}: Chrome & {
+  entryToken: string;
+  /** Watched on the phone: the ticket's token, for the sign-in. */
+  onWatched: (ticket: string) => void;
+  busy?: boolean;
+  notice?: string | null | undefined;
+}) {
   const { t } = useVideoI18n();
+  const [ticket, setTicket] = useState<VideoTicket | null>(null);
+  const [state, setState] = useState<VideoTicketStatus['state'] | 'failed'>('waiting');
+  const base = `/api/entry/${encodeURIComponent(entryToken)}/safety-video/tickets`;
+
+  const fetchTicket = useCallback(() => {
+    call<VideoTicket>('POST', base, {}).then(setTicket, () => {
+      setState('failed');
+    });
+  }, [base]);
+  useEffect(fetchTicket, [fetchTicket]);
+  const again = () => {
+    setTicket(null);
+    setState('waiting');
+    fetchTicket();
+  };
+
+  useEffect(() => {
+    if (!ticket || state !== 'waiting') return;
+    const ask = () => {
+      call<VideoTicketStatus>('POST', `${base}/status`, { token: ticket.token }).then(
+        (s) => {
+          setState(s.state);
+        },
+        () => undefined,
+      );
+    };
+    const timer = setInterval(ask, POLL_MS);
+    const onShow = () => {
+      if (document.visibilityState === 'visible') ask();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [ticket, state, base]);
+
+  const url = ticket ? `${window.location.origin}/w/${ticket.token}` : null;
   return (
     <Screen
       eyebrow={eyebrow}
       logo={logo}
       title={t('video.first.title')}
       footer={
-        onBack && (
-          <Button variant="secondary" onClick={onBack}>
-            {t('common.back')}
-          </Button>
-        )
+        <>
+          {state === 'watched' && ticket && (
+            <Button
+              onClick={() => {
+                onWatched(ticket.token);
+              }}
+              disabled={busy}
+              testId="video-continue"
+            >
+              {t('video.continue')}
+            </Button>
+          )}
+          {(state === 'ended' || state === 'failed') && (
+            <Button variant="secondary" onClick={again}>
+              {t('video.first.newCode')}
+            </Button>
+          )}
+          {onBack && (
+            <Button variant="secondary" onClick={onBack}>
+              {t('common.back')}
+            </Button>
+          )}
+        </>
       }
     >
       <p className="text-lg">{t('video.first.body')}</p>
-      <p>{t('video.first.noInvite')}</p>
+      {url && state !== 'watched' && state !== 'ended' && (
+        <div className="flex flex-col items-center gap-3">
+          <QrCode text={url} label={t('video.first.qrLabel')} className="w-full max-w-60" />
+          <p className="self-stretch">{t('video.first.link')}</p>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener"
+            data-testid="video-link"
+            className="flex min-h-(--spacing-touch) items-center self-stretch font-semibold break-all text-accent underline underline-offset-4"
+          >
+            {url.replace(/^https?:\/\//, '')}
+          </a>
+        </div>
+      )}
+      <p role="status" className="text-sm text-ink-muted" data-testid="video-status">
+        {state === 'watched'
+          ? t('video.first.watched')
+          : state === 'ended'
+            ? t('video.first.ended')
+            : state === 'failed'
+              ? t('video.failed')
+              : ticket
+                ? t('video.first.waiting')
+                : t('video.loading')}
+      </p>
+      {notice && <Notice tone="warning">{notice}</Notice>}
     </Screen>
   );
+}
+
+/** The page the gate's code opens on the visitor's own phone (/w/<token>). */
+export function TicketWatchPage({ token }: { token: string }) {
+  const { t } = useVideoI18n();
+  const [page, setPage] = useState<VideoTicketPage | 'gone' | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    call<VideoTicketPage>('GET', `/api/video-tickets/${encodeURIComponent(token)}`).then(
+      setPage,
+      () => {
+        setPage('gone');
+      },
+    );
+  }, [token]);
+  if (!page) return <Screen title={t('common.loading')} />;
+  const eyebrow =
+    page === 'gone' ? undefined : [page.site.organizationName, page.site.locationName].join(' · ');
+  const brand = page === 'gone' ? null : siteBrandOf(page.site.brandColor);
+  let screen;
+  if (page === 'gone' || page.state === 'ended' || !page.safetyVideo)
+    screen = (
+      <Screen eyebrow={eyebrow} title={t('video.phone.endedTitle')}>
+        <p className="text-lg">{t('video.phone.ended')}</p>
+      </Screen>
+    );
+  else if (done || page.state === 'watched')
+    screen = (
+      <Screen eyebrow={eyebrow} title={t('video.phone.doneTitle')}>
+        <p className="text-lg">{t('video.phone.done')}</p>
+      </Screen>
+    );
+  else
+    screen = (
+      <SafetyVideoStep
+        eyebrow={eyebrow}
+        source={{ kind: 'ticket', token }}
+        video={page.safetyVideo}
+        onWatched={async (videoId) => {
+          await call<VideoTicketStatus>(
+            'POST',
+            `/api/video-tickets/${encodeURIComponent(token)}/watched`,
+            { videoId },
+          );
+          setDone(true);
+        }}
+      />
+    );
+  return <SiteBrandProvider brand={brand}>{screen}</SiteBrandProvider>;
 }

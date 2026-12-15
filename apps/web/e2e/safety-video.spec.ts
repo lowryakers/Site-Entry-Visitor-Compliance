@@ -147,7 +147,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
   });
 
-  test(`${language}: with "at the gate" off, an unwatched visitor is told to watch it first`, async ({
+  test(`${language}: with "at the gate" off, a walk-in watches on their own phone from the gate's code, then signs in`, async ({
     page: owner,
     browser,
   }, info) => {
@@ -168,8 +168,39 @@ for (const language of ['en', 'es'] as const) {
       email: `video-off-${language}-${device}-${Date.now()}@example.com`,
     });
     await expect(page.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
+    // No player at the gate: a code and a short link, and no way on without a watch.
     await expect(page.locator('video')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toBeVisible();
+    await expect(page.getByTestId('video-status')).toHaveText(v['video.first.waiting']);
+    await expect(page.getByTestId('video-continue')).toHaveCount(0);
     await visitorScreen(page, `video-first-${language}-${device}`);
+
+    // The link opens the video on their phone (here, a new tab, as a tap does).
+    const href = (await page.getByTestId('video-link').getAttribute('href')) ?? '';
+    expect(new URL(href).pathname).toMatch(/^\/w\/[A-Za-z0-9_-]{16,64}$/);
+    const watch = await page.context().newPage();
+    await watch.goto(href);
+    await expect(watch.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+    await visitorScreen(watch, `video-phone-${language}-${device}`);
+    await play(watch);
+    await expect(player(watch)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await watch.getByTestId('video-continue').click();
+    await expect(watch.getByRole('heading', { name: v['video.phone.doneTitle'] })).toBeVisible();
+    await visitorScreen(watch, `video-phone-done-${language}-${device}`);
+    await watch.close();
+
+    // Back at the gate: it sees the watch, and Continue signs in.
+    await page.bringToFront();
+    await expect(page.getByTestId('video-status')).toHaveText(v['video.first.watched']);
+    await visitorScreen(page, `video-first-watched-${language}-${device}`);
+    await page.getByTestId('video-continue').click();
+    if (!rules) throw new Error('starter pack changed');
+    await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
+    await page.getByLabel(CATALOG[language]['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: CATALOG[language]['agreement.sign'] }).click();
+    await expect(
+      page.getByRole('heading', { name: CATALOG[language]['pass.title'] }),
+    ).toBeVisible();
   });
 
   test(`${language}: watched on the invite page, the gate does not ask again`, async ({

@@ -91,11 +91,26 @@ who watched which version, and when.
 ### "Visitors can also watch it at the gate" (default on)
 
 On: an unwatched visitor watches it at the gate (their phone, or the kiosk).
-Off: they are told "Watch the safety video first … open the invite link from
-your email on this phone, watch the video there, then scan the code again. No
-invite? Ask the person you are visiting to send you one." Playing it at the gate
-anyway does not count while it is off. So with the switch off, a visitor with no
-invite cannot sign in until staff invite them: that is what the switch means.
+
+Off (the owner's ruling, December 15, 2026: no dead end for walk-ins): the gate
+shows no player. It shows a code and a short link (`/w/<token>`) that open the
+video on the visitor's own phone, and says so in English and Spanish. The gate
+asks every 3 seconds (and whenever its tab is looked at again) whether it was
+watched; when it was, Continue goes on to sign in. A full watch there counts
+the same as an invite's: the current version only, recorded as watched on
+their phone (`place = 'phone'`). Without it the sign-in is still refused
+(409 `video_before_arrival`), and playing it at the gate's own step does not
+count while the switch is off.
+
+The link is a **watch ticket** (`video_watch_tickets`): 192 random bits, only
+its SHA-256 kept, made for this entry point and the video's current version.
+It works an hour to watch and two hours from when it was made to sign in with,
+is taken by one sign-in only (locked, then marked used), and never counts at
+another site or after the video is replaced. Opened before the site is known,
+it is resolved by one narrow `SECURITY DEFINER` function
+(`app.resolve_video_ticket`), like an invite link. The request log shows
+`/w/[redacted]` and `/api/video-tickets/[redacted]`. Tickets are not evidence
+(the visit's watch is): the purge deletes them two days after they were made.
 
 ### What is stored
 
@@ -107,7 +122,7 @@ invite cannot sign in until staff invite them: that is what the switch means.
 - `visit_video_watches` (append-only, **sealed**): one per visit, written with
   the visit at sign-in: the video and version, when it was watched (the
   invite's or the earlier visit's own time when it came from there), where
-  (`invite` or `gate`), and whether from an earlier visit. It joins the nightly
+  (`invite`, `gate` or `phone`), and whether from an earlier visit. It joins the nightly
   seal (decision 0082) as the digest's seventh part, **on the day the row was
   written** (`created_at`), never the earlier watch time, so a sealed day never
   changes. Days before this migration have no such rows; their digests are
@@ -118,7 +133,8 @@ invite cannot sign in until staff invite them: that is what the switch means.
 ### Retention
 
 A visit's watch goes with its visit, an unused invite's with its invite
-(`purge_expired_records`: the body from 0043 plus those two steps). A replaced or
+(`purge_expired_records`: the body from 0043 plus those two steps, and watch
+tickets two days after they were made). A replaced or
 removed video's file is deleted when it stops being current. Deleting a site
 removes its videos and lists their files (the generic step, decision 0058); the
 orphan sweep and deletion guard know `safety_videos` (`RECORD_KEY_TABLES`).
