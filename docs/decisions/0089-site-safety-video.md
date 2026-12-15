@@ -1,7 +1,7 @@
 # 0089 Site safety video
 
 **Status: Accepted (owner, December 14, 2026)**, as PR-Q2 of the December 14
-build plan (the owner's option (a)). Migration `0044_safety_video.sql`.
+build plan (the owner's option (a)). Migration `0047_safety_video.sql`.
 
 **Problem:** many sites show visitors a safety video before they go on site.
 Today that happens on a TV in the lobby, with nothing on record. The owner
@@ -123,8 +123,9 @@ it is resolved by one narrow `SECURITY DEFINER` function
   the visit at sign-in: the video and version, when it was watched (the
   invite's or the earlier visit's own time when it came from there), where
   (`invite`, `gate` or `phone`), and whether from an earlier visit. It joins the nightly
-  seal (decision 0082) as the digest's seventh part, **on the day the row was
-  written** (`created_at`), never the earlier watch time, so a sealed day never
+  seal (decision 0082) as the digest's seventh part, **on the day the server
+  wrote the row** (`recorded_at`, stamped by `app.stamp_recorded_at` as on every
+  sealed table since 0046), never the earlier watch time, so a sealed day never
   changes. Days before this migration have no such rows; their digests are
   unchanged.
 - The visit record and the audit packet show **"Safety video watched, version

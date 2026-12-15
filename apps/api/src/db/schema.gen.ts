@@ -728,6 +728,7 @@ export interface VisitVideoWatches {
   id: Generated<string>;
   org_id: string;
   place: string;
+  recorded_at: Timestamp | null;
   video_id: string;
   video_version: number;
   visit_id: string;

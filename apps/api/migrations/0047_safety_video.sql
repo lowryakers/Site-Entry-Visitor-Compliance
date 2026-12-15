@@ -4,9 +4,10 @@
 -- page before arriving, or at the gate while the site allows it. A watch counts
 -- for the video's current version only: a replaced video needs a fresh watch.
 --
--- Forward only. To undo it, a later migration would drop the three tables and
--- the location column, put back the upload checks from 0043, and restore
--- evidence_digest from 0039 and purge_expired_records from 0043.
+-- Forward only. To undo it, a later migration would drop the four tables, the
+-- location column and app.resolve_video_ticket, put back the upload checks
+-- from 0043, and restore evidence_digest from 0046 and purge_expired_records
+-- from 0043.
 
 -- ── The video ───────────────────────────────────────────────────────────────
 -- Not evidence: setup. One current version a site. Replacing it writes a new
@@ -94,6 +95,10 @@ CREATE TABLE visit_video_watches (
 CREATE INDEX visit_video_watches_video ON visit_video_watches (org_id, video_id);
 SELECT app.enable_tenant_rls('visit_video_watches');
 SELECT app.make_append_only('visit_video_watches');
+-- Sealed: the time the server wrote it, whatever the insert says (0046).
+ALTER TABLE visit_video_watches ADD COLUMN recorded_at timestamptz;
+CREATE TRIGGER visit_video_watches_recorded_at BEFORE INSERT ON visit_video_watches
+  FOR EACH ROW EXECUTE FUNCTION app.stamp_recorded_at();
 
 -- ── Watching it on one's own phone, from the gate ───────────────────────────
 -- Where the site does not show the video at the gate, the gate (a visitor's
@@ -177,10 +182,12 @@ ALTER TABLE pending_uploads ADD CONSTRAINT pending_uploads_attached_to
          OR num_nonnulls(document_id, booking_file_id, setup_form_id, paper_form_draft_id,
                          safety_video_id) = 1);
 
--- ── The records seal (decision 0082) ────────────────────────────────────────
--- The body from 0039 plus a seventh part: the visit's watch, on the day it was
--- written (created_at, never the earlier watched_at, so a sealed day never
--- changes). Days before this migration have no such rows: their digests stay.
+-- ── The records seal (decision 0082, addendum of December 15, 2026) ────────
+-- The body from 0046, every table it covers unchanged, plus a seventh part:
+-- the visit's watch, on the day the server wrote it (recorded_at, stamped by
+-- app.stamp_recorded_at as on every sealed table), never the earlier
+-- watched_at. Days before this migration have no such rows: their digests
+-- stay byte for byte what they were.
 CREATE OR REPLACE FUNCTION app.evidence_digest(p_org uuid, p_day date, p_zone text)
   RETURNS TABLE (digest text, evidence_rows int)
   LANGUAGE sql STABLE
@@ -195,50 +202,64 @@ CREATE OR REPLACE FUNCTION app.evidence_digest(p_org uuid, p_day date, p_zone te
              jsonb_build_array('agreement_revisions', r.id, r.agreement_id, r.revision,
                                r.title, r.body, r.created_at)::text AS line
         FROM public.agreement_revisions r, bounds b
-       WHERE r.org_id = p_org AND r.created_at >= b.lo AND r.created_at < b.hi
+       WHERE r.org_id = p_org
+         AND coalesce(r.recorded_at, r.created_at) >= b.lo
+         AND coalesce(r.recorded_at, r.created_at) < b.hi
       UNION ALL
       SELECT 2, s.id::text, '',
              jsonb_build_array('signatures', s.id, s.visit_id, s.agreement_revision_id,
                                s.language, s.signed_name, s.method, s.drawing_svg_path,
                                s.content_sha256, s.signed_at)::text
         FROM public.signatures s, bounds b
-       WHERE s.org_id = p_org AND s.signed_at >= b.lo AND s.signed_at < b.hi
+       WHERE s.org_id = p_org
+         AND coalesce(s.recorded_at, s.signed_at) >= b.lo
+         AND coalesce(s.recorded_at, s.signed_at) < b.hi
       UNION ALL
       SELECT 3, c.visit_id::text, c.agreement_revision_id::text,
              jsonb_build_array('signature_reuses', c.visit_id, c.agreement_revision_id,
                                c.signature_id, c.reuse_rule, c.reuse_months, c.created_at)::text
         FROM public.signature_reuses c, bounds b
-       WHERE c.org_id = p_org AND c.created_at >= b.lo AND c.created_at < b.hi
+       WHERE c.org_id = p_org
+         AND coalesce(c.recorded_at, c.created_at) >= b.lo
+         AND coalesce(c.recorded_at, c.created_at) < b.hi
       UNION ALL
       SELECT 4, d.id::text, '',
              jsonb_build_array('documents', d.id, d.person_id, d.kind, d.expires_on,
                                d.content_type, d.sha256, d.uploaded_at)::text
         FROM public.documents d, bounds b
-       WHERE d.org_id = p_org AND d.uploaded_at >= b.lo AND d.uploaded_at < b.hi
+       WHERE d.org_id = p_org
+         AND coalesce(d.recorded_at, d.uploaded_at) >= b.lo
+         AND coalesce(d.recorded_at, d.uploaded_at) < b.hi
       UNION ALL
-      -- A document given at sign-in has no time of its own: the visit's.
+      -- Before this migration, a document given at sign-in had no time of
+      -- its own: the visit's.
       SELECT 5, vd.visit_id::text, vd.document_id::text,
              jsonb_build_array('visit_documents', vd.visit_id, vd.document_id, vd.current,
                                vd.source, vd.added_by, vd.added_at)::text
         FROM public.visit_documents vd
         JOIN public.visits v ON v.id = vd.visit_id AND v.org_id = vd.org_id, bounds b
        WHERE vd.org_id = p_org
-         AND coalesce(vd.added_at, v.signed_in_at) >= b.lo
-         AND coalesce(vd.added_at, v.signed_in_at) < b.hi
+         AND coalesce(vd.recorded_at, vd.added_at, v.signed_in_at) >= b.lo
+         AND coalesce(vd.recorded_at, vd.added_at, v.signed_in_at) < b.hi
       UNION ALL
       SELECT 6, lpad(a.id::text, 20, '0'), '',
              jsonb_build_array('audit_log', a.id, a.occurred_at, a.actor_type, a.actor_id,
                                a.action, a.subject_type, a.subject_id, a.data)::text
         FROM public.audit_log a, bounds b
-       WHERE a.org_id = p_org AND a.occurred_at >= b.lo AND a.occurred_at < b.hi
+       WHERE a.org_id = p_org
+         AND coalesce(a.recorded_at, a.occurred_at) >= b.lo
+         AND coalesce(a.recorded_at, a.occurred_at) < b.hi
       UNION ALL
-      -- 0089: the safety video watch a visit was signed in with.
+      -- 0089: the safety video watch a visit was signed in with, on the day
+      -- the server wrote it (recorded_at), never the earlier watched_at.
       SELECT 7, w.id::text, '',
              jsonb_build_array('visit_video_watches', w.id, w.visit_id, w.video_id,
                                w.video_version, w.watched_at, w.place, w.earlier_visit,
                                w.created_at)::text
         FROM public.visit_video_watches w, bounds b
-       WHERE w.org_id = p_org AND w.created_at >= b.lo AND w.created_at < b.hi
+       WHERE w.org_id = p_org
+         AND coalesce(w.recorded_at, w.created_at) >= b.lo
+         AND coalesce(w.recorded_at, w.created_at) < b.hi
     )
     -- Keys are uuids and zero-padded numbers: "C" order is byte order.
     SELECT encode(sha256(convert_to(
@@ -247,8 +268,6 @@ CREATE OR REPLACE FUNCTION app.evidence_digest(p_org uuid, p_day date, p_zone te
            count(*)::int
       FROM rows
   $$;
-REVOKE EXECUTE ON FUNCTION app.evidence_digest(uuid, date, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.evidence_digest(uuid, date, text) TO app_runtime, app_resolver;
 
 -- ── Retention (decisions 0021, 0088, 0089) ──────────────────────────────────
 -- The body from 0043 plus three steps: a visit's watch goes with its visit,
