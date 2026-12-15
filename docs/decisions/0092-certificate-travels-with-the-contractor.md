@@ -46,6 +46,14 @@ the site's today is not offered, and is deleted from the phone. The document
 step's own expiry warning and its on-file check (0016) now count by the
 site's date too, as the server always did (they used the phone's).
 
+**Deleted once expired, whenever a page opens** (Lowry, December 15). Each
+time a site's page opens on a phone (never a kiosk or the demo), every kept
+file whose expiry is before that site's today is deleted from IndexedDB. A
+certificate whose last day is today is still valid today. The site's own
+on-file token (decision 0016, `document:<site>:<kind>`) is not the file or its
+date and stays, so that site can still say its copy has expired; "Forget my
+files" and "Not you?" remove it.
+
 **Never on a kiosk.** On a site with `kiosk: true` nothing is kept, nothing
 is looked up, and the offer's code is never fetched.
 
@@ -92,6 +100,11 @@ file or the words are in the first download.
     certificate whose last day is today there; offered at a site in Pago
     Pago, not offered (and deleted) at a site in Kiritimati (UTC+14). Broken:
     counting by the phone's date (fails).
+  - Deleted once expired: a certificate whose last day is tomorrow; the
+    browser's clock moved to tomorrow (still kept), then two days on, the
+    page opened at "You're signed in here" (no document step): IndexedDB is
+    empty and localStorage holds nothing for it. Broken: no deletion on page
+    open (fails); deleting on its last day (fails).
 
 ## Rejected
 
