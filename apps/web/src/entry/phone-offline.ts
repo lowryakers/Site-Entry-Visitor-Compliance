@@ -21,7 +21,13 @@ import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
 import { ApiError, call } from '../api.ts';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
-import { flush, kept, subscribe as subscribeQueue, type KeptSignIn } from './kiosk-queue.ts';
+import {
+  expireOld,
+  flush,
+  kept,
+  subscribe as subscribeQueue,
+  type KeptSignIn,
+} from './kiosk-queue.ts';
 
 const SIGN_OUTS = 'entrisa:phone:signouts:';
 const UNSENT = 'entrisa:phone:unsent:';
@@ -40,8 +46,6 @@ export interface Unsent {
   recordedAt: string;
   /** Waited longer than the phone keeps it, or the site would not take it. */
   why: 'expired' | 'refused';
-  /** The pass it was for, so its pass page can say what became of it. */
-  passToken?: string | undefined;
 }
 
 function read<T>(key: string): T[] {
@@ -129,7 +133,9 @@ function keptConfig(token: string): EntryConfig | null {
  * The site asks for its safety video (decision 0089): a sign-in kept with no
  * signal skipped it and is recorded as not watched, as on a kiosk (0090).
  */
-export const keptSiteHasVideo = (token: string) => !!keptConfig(token)?.site.safetyVideo;
+export const videoMissed = (token: string, passToken: string) =>
+  !!keptConfig(token)?.site.safetyVideo &&
+  keptSignIn(token, passToken)?.request.safetyVideoWatched === undefined;
 
 /**
  * The pass of a sign-in kept on this phone, from what the phone kept: the
@@ -165,6 +171,46 @@ export function newPassToken(): string {
 const older = (recordedAt: string) =>
   Date.now() - Date.parse(recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
 
+/**
+ * Deletes everything the phone kept for a sign-in or sign-out older than
+ * OFFLINE_EXPIRE_DAYS by its clock, whatever its state (waiting or refused):
+ * the sign-in and its files, its sign-out, the pass it was shown with, and
+ * this phone's pointer to that pass. What stays is only the line saying
+ * something from that time was not sent (what, when, why), until OK.
+ */
+export async function expireOnPhone(token: string): Promise<void> {
+  const gone = new Set<string>();
+  await expireOld(token, (k) => {
+    giveUp(token, {
+      what: 'signIn',
+      recordedAt: k.request.recordedAt,
+      why: k.refused ? 'refused' : 'expired',
+    });
+    if (k.request.passToken) gone.add(k.request.passToken);
+  });
+  for (const out of keptSignOuts(token))
+    if (older(out.recordedAt) || gone.has(out.passToken)) {
+      if (!gone.has(out.passToken))
+        giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
+      dropSignOut(token, out.passToken);
+      gone.add(out.passToken);
+    }
+  try {
+    const copy = JSON.parse(localStorage.getItem(PASS + token) ?? 'null') as {
+      passToken: string;
+      pass: VisitPass;
+    } | null;
+    if (copy && (gone.has(copy.passToken) || older(copy.pass.signedInAt))) {
+      gone.add(copy.passToken);
+      dropPassCopy(token);
+    }
+    const held = localStorage.getItem(`pass:${token}`);
+    if (held && gone.has(held)) localStorage.removeItem(`pass:${token}`);
+  } catch {
+    // Nothing kept to read.
+  }
+}
+
 const sendSignIns = (token: string) => (signIns: Parameters<Parameters<typeof flush>[1]>[0]) =>
   call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
     signIns,
@@ -178,14 +224,10 @@ let sendingOuts: Promise<'sent' | 'later'> | null = null;
  * working server. Whatever is given up is kept in the unsent list.
  */
 export async function sendWaiting(token: string): Promise<'sent' | 'later'> {
-  const signIns = await flush(token, sendSignIns(token), (k) => {
-    giveUp(token, {
-      what: 'signIn',
-      recordedAt: k.request.recordedAt,
-      why: k.refused ? 'refused' : 'expired',
-      passToken: k.request.passToken,
-    });
-  });
+  // At 7 days, gone whatever its state, every time this runs (page open, timer, signal back).
+  await expireOnPhone(token);
+  if (!waiting(token)) return 'sent';
+  const signIns = await flush(token, sendSignIns(token));
   if (signIns === 'later') return 'later';
   sendingOuts ??= (async () => {
     try {
@@ -198,12 +240,7 @@ export async function sendWaiting(token: string): Promise<'sent' | 'later'> {
           continue;
         }
         if (older(out.recordedAt)) {
-          giveUp(token, {
-            what: 'signOut',
-            recordedAt: out.recordedAt,
-            why: 'expired',
-            passToken: out.passToken,
-          });
+          giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
           dropSignOut(token, out.passToken);
           continue;
         }
@@ -226,7 +263,6 @@ export async function sendWaiting(token: string): Promise<'sent' | 'later'> {
             what: 'signOut',
             recordedAt: out.recordedAt,
             why: e.code === 'offline_expired' ? 'expired' : 'refused',
-            passToken: out.passToken,
           });
         }
         dropSignOut(token, out.passToken);
@@ -275,7 +311,7 @@ export function dropPassCopy(token: string) {
 /** While a page is open: send what waits now, when the browser says it is online, and every 15 s. */
 export function keepSending(token: string): () => void {
   const send = () => {
-    if (waiting(token)) void sendWaiting(token);
+    void sendWaiting(token);
   };
   send();
   const timer = setInterval(send, 15_000);

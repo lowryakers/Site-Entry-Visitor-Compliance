@@ -213,6 +213,8 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'onSite.notSent': 'Aún no enviado',
   // es: needs a native read
+  'visit.videoOffline': 'Video de seguridad no visto (sin conexión)',
+  // es: needs a native read
   'onSite.notSentNote':
     'Se registró en esta tableta sin señal a las {time}. Se envía cuando vuelva la señal.',
   // es: needs a native read

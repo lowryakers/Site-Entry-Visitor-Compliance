@@ -143,6 +143,8 @@ type Step =
       hostName: string | null;
       /** Kept on the tablet with no signal, to be sent later (decision 0090). */
       kept?: boolean;
+      /** Kept at a site whose safety video could not play here (decision 0090). */
+      videoMissed?: boolean;
     }
   /** A staff preview's end: the pass the visitor would get (decision 0057). */
   | { name: 'previewPass'; pass: VisitPass };
@@ -334,10 +336,12 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     };
   }, [useKept, entryToken]);
   const phone = config?.site.kiosk === false;
-  useEffect(
-    () => (kiosk ? kiosk.startKiosk(entryToken, phone) : undefined),
-    [kiosk, entryToken, phone],
-  );
+  useEffect(() => {
+    if (!kiosk) return;
+    // Every screen it may need with no signal, fetched while it has one.
+    documentStep.prefetch();
+    return kiosk.startKiosk(entryToken, phone);
+  }, [kiosk, entryToken, phone]);
 
   if (loadError === 'not_found') {
     return (
@@ -764,7 +768,15 @@ function SignInFlow({
     else if (stop) setStep({ name: 'blocked', message: stop });
     // A visitor's own phone (decision 0091): its pass, saying it is not sent yet.
     else if (kept.passToken) toPass(vt, kept.passToken, '?kept=in');
-    else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null, kept: true });
+    else
+      setStep({
+        name: 'done',
+        firstName: person.firstName.trim(),
+        hostName: null,
+        kept: true,
+        // The site's video could not play here: see the front desk (decision 0090).
+        videoMissed: !!config.site.safetyVideo && !kept.videoWatched,
+      });
   }
 
   /** On the visitor's own phone: kept for next time (never the answers), then the pass. */
@@ -869,7 +881,7 @@ function SignInFlow({
       // (decision 0091): sent now, and kept with it if the answer does not
       // come, so the two are one visit with one pass.
       const ids = keeps ? kiosk.newIds(!config.site.kiosk) : null;
-      kept = ids ? { ...ids, request, given } : null;
+      kept = ids ? { ...ids, request, given, videoWatched: watchedNow.current } : null;
       const sent = api.signIn(entryToken, {
         ...ids,
         ...request,
@@ -1133,6 +1145,8 @@ function SignInFlow({
   }
 
   if (step.name === 'done') {
+    if (step.videoMissed && kiosk)
+      return <kiosk.VideoMissed eyebrow={eyebrow} logo={logo} onDone={onReset} />;
     return (
       <KioskDone
         eyebrow={eyebrow}

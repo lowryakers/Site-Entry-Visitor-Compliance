@@ -14,13 +14,17 @@ import {
   fillContact,
   giveDocuments,
   screenIsSound,
+  targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
+import { videoEs } from '../src/i18n/video-es.ts';
 import { kioskEs } from '../src/i18n/kiosk-es.ts';
 
 const KIOSK = { en: kioskEn, es: kioskEs } as const;
+const VIDEO = { en: videoEn, es: videoEs } as const;
 const pack = PACKS.find((p) => p.id === 'starter');
 const guest = pack?.visitorTypes.find((t) => t.key === 'guest');
 if (!guest) throw new Error('starter pack has no guest');
@@ -45,6 +49,9 @@ async function tablet(page: Page, label: string): Promise<string> {
 
 /** The tablet opened with signal: its form is kept, so it can sign people in with none. */
 async function openWithSignal(page: Page, path: string, language: Language = 'en') {
+  // The screens it may need with no signal: the kiosk fetches them at once. Watched on
+  // the network, not in performance entries, which a test's fake clock replaces.
+  const documentStep = page.waitForResponse((r) => /\/DocumentStep-[^/]+\.js$/.test(r.url()));
   await page.goto(path);
   await expect(
     page.getByRole('heading', { name: CATALOG[language]['entry.chooseType'] }),
@@ -56,6 +63,9 @@ async function openWithSignal(page: Page, path: string, language: Language = 'en
       ),
     )
     .toBe(true);
+  await documentStep;
+  // ...with everything they import: nothing still on its way when the signal goes.
+  await page.waitForLoadState('networkidle');
 }
 
 /** One visitor through the tablet, screening passed. */
@@ -490,48 +500,160 @@ test('the signal drops right after the file reached the bucket: sent again, the 
   expect(detail.documents[0]?.documentId).toEqual(expect.any(String));
 });
 
-test('a site with a safety video: with no signal the tablet skips it, and the visit shows it not watched', async ({
-  page,
-  context,
-}, info) => {
+for (const language of ['en', 'es'] as const) {
+  test(`a site with a safety video, no signal: the sign-in is kept, the visitor is sent to the front desk, staff see it, and the next sign-in asks for the video (${language})`, async ({
+    page,
+    context,
+  }, info) => {
+    const m = CATALOG[language];
+    const k = KIOSK[language];
+    const device = info.project.name;
+    await useLanguage(page, language);
+    const path = await tablet(page, `kivideo-${language}-${device}`);
+    // The site's safety video, shown at the gate (decision 0089).
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+    const ticket = await page.request.post('/api/staff/safety-video/uploads', {
+      headers: { origin },
+      data: { contentType: 'video/mp4', size: mp4.length },
+    });
+    expect(ticket.status(), await ticket.text()).toBe(200);
+    const t = (await ticket.json()) as {
+      uploadId: string;
+      url: string;
+      headers: Record<string, string>;
+    };
+    expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
+    const saved = await page.request.post('/api/staff/safety-video', {
+      headers: { origin },
+      data: { uploadId: t.uploadId },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+
+    // (a) No signal: the sign-in is kept, and the visitor is told to see the front desk.
+    await openWithSignal(page, path, language);
+    await context.setOffline(true);
+    await signIn(page, 'Hal', { language });
+    await expect(page.getByRole('heading', { name: k['kiosk.video.title'] })).toBeVisible();
+    await expect(page.getByText(k['kiosk.video.body'], { exact: true })).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    // No name on a screen left for the next person.
+    await expect(page.getByText(/Hal/)).toHaveCount(0);
+    await screenIsSound(page);
+    await targetsFitTheDevice(page);
+    await shot(page, `kiosk-offline-video-${language}-${device}`);
+    expect(await queued(page)).toHaveLength(1);
+
+    await context.setOffline(false);
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        return (await queued(page)).length;
+      })
+      .toBe(0);
+    const [hal] = (await onSite(page)).filter((v) => v.visitorName === 'Hal Gate');
+    expect(hal?.videoNotWatched).toBe('offline');
+
+    // Staff see it on the visit log and on the visit.
+    await page.goto('/app/visits');
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-list-${language}-${device}`);
+    await page.goto(`/app/visits/${hal?.id ?? ''}`);
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-${language}-${device}`);
+
+    // (b) With signal again, the same visitor is asked for the video as usual: no watch was kept.
+    await page.goto(path);
+    await page.getByRole('button', { name: guest.name[language] }).click();
+    await page.getByLabel(m['details.firstName']).fill('Hal');
+    await page.getByLabel(m['details.lastName']).fill('Gate');
+    await fillContact(page, language);
+    await answerAll(page, guest.questions, language);
+    await page.getByRole('button', { name: m['common.continue'] }).click();
+    await giveDocuments(page, guest.documents, language);
+    await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
+  });
+}
+
+/** A contractor kept with no signal, with a file kept on the tablet; the server refuses it. */
+async function keptAndRefused(page: Page, context: BrowserContext, label: string) {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
   const m = CATALOG.en;
   await useLanguage(page, 'en');
-  const path = await tablet(page, `kivideo-${info.project.name}`);
-  // The site's safety video, shown at the gate (decision 0089).
-  const origin = new URL(info.project.use.baseURL ?? '').origin;
-  const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
-  const ticket = await page.request.post('/api/staff/safety-video/uploads', {
-    headers: { origin },
-    data: { contentType: 'video/mp4', size: mp4.length },
-  });
-  expect(ticket.status(), await ticket.text()).toBe(200);
-  const t = (await ticket.json()) as {
-    uploadId: string;
-    url: string;
-    headers: Record<string, string>;
-  };
-  expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
-  const saved = await page.request.post('/api/staff/safety-video', {
-    headers: { origin },
-    data: { uploadId: t.uploadId },
-  });
-  expect(saved.status(), await saved.text()).toBe(200);
-
+  const path = await tablet(page, label);
   await openWithSignal(page, path);
+  // No signal from the start: the file is kept on the tablet, not sent to the bucket.
   await context.setOffline(true);
-  await signIn(page, 'Hal');
-  await expect(
-    page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', 'Hal') }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Expired');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
   await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
-  await expect(page.locator('video')).toHaveCount(0);
-
+  // The server refuses it for good: the tablet stops sending it and keeps it.
+  await context.route('**/api/entry/*/offline-visits', (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    return route.fulfill({
+      json: {
+        results: body.signIns.map((s) => ({
+          clientId: s.clientId,
+          error: { code: 'invalid_request', message: 'Refused in this test' },
+        })),
+      },
+    });
+  });
   await context.setOffline(false);
   await expect
     .poll(async () => {
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      return (await queued(page)).length;
+      return ((await queued(page)) as { refused?: string }[]).map((k) => k.refused);
     })
-    .toBe(0);
-  expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Hal Gate']);
+    .toEqual(['invalid_request']);
+  const kept = await everythingKept(page);
+  expect(kept).toContain('Rosa');
+  // Its file is in IndexedDB too.
+  expect(kept).toMatch(/entrisa-kiosk\/files:\["[0-9a-f-]{36}:insurance"\]/);
+  return path;
+}
+
+/** Nothing of Rosa's on the tablet: no kept sign-in, no file. */
+async function nothingKept(page: Page) {
+  await expect.poll(() => queued(page)).toEqual([]);
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain('Rosa');
+  expect(kept).toContain('entrisa-kiosk/files:[]=[]');
+}
+
+const SEVEN_DAYS_AND_A_MINUTE = (7 * 24 * 60 + 1) * 60_000;
+
+test('a kept sign-in the server refused is deleted from the tablet, with its file, after 7 days', async ({
+  page,
+  context,
+}, info) => {
+  await keptAndRefused(page, context, `kiexpire-${info.project.name}`);
+  // Six days on, it is still kept: refused, but not old enough.
+  await page.clock.setSystemTime(new Date(Date.now() + 6 * 24 * 60 * 60_000));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(await queued(page)).toHaveLength(1);
+  // Seven days and a minute: gone, file and all.
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await nothingKept(page);
+});
+
+test('the 7-day cleanup runs as soon as the kiosk page opens', async ({ page, context }, info) => {
+  const path = await keptAndRefused(page, context, `kiopen-${info.project.name}`);
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+  await nothingKept(page);
 });

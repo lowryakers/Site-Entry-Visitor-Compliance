@@ -42,6 +42,25 @@ One not sent after **7 days** (by the tablet's clock) is removed unsent, and
 the server refuses one older than that by its own clock (`offline_expired`,
 410), so a tablet found in a drawer cannot add visits to a closed week.
 
+**The 7 days hold whatever state a kept sign-in is in** (found by the Privacy
+review, PR #147; fixed December 15). The tablet deletes every kept sign-in
+older than 7 days, with its signatures and files, whether it is waiting or was
+refused by the server, each time it opens the kiosk page, when the signal comes
+back, after each new sign-in and every 15 seconds. Before this, a tablet whose
+kept sign-ins were all refused skipped the cleanup and kept them with no limit.
+A kiosk upload never named by a kept sign-in is swept and its object deleted
+from the bucket once its 7-day hold is over. Checked: a sign-in with a file,
+refused by the server, still on the tablet at 6 days and gone from
+localStorage and IndexedDB at 7 days and a minute (browser, every device);
+the same at 7 days and a minute when the page is opened, with no other trigger;
+an unused kiosk upload still in the bucket at 6 days and gone from it, not just
+marked expired, after the sweep and the deletion job (API). Broken on purpose:
+the cleanup skipped when every sign-in is refused, the cleanup not run at page
+open, and the deletion job not deleting each fail their test. The same work
+found that a tablet losing its signal before the document step's code had
+arrived could not show that step; the kiosk now fetches it as soon as it
+starts.
+
 **Screening runs on the tablet, from the questions it loaded,** with the same
 rule as the server (`stoppedBy` in `@app/shared/rules`). The answers exist only
 in the page's memory while the visitor is on the form, as they always have on
@@ -119,12 +138,29 @@ recorded on D are received today, and D's digest is unchanged while today's
 grows by exactly their rows; with the tablet's time on the signatures, the
 check fails.
 
-**A site's safety video (decision 0089) is skipped by a tablet that knows it
-has no signal:** it cannot play the video or check a phone's ticket, and the
-person is already at the gate. The kept sign-in carries no video fields (the
-API refuses them), so the visit shows the video as not watched, as it would
-for anyone who did not watch it. Checked in the browser on every device;
-without the skip, the tablet stops at the video screen and the test fails.
+**A site's safety video (decision 0089), with no signal** (Lowry, December
+15, option 2). A tablet that knows it has no signal cannot play the video or
+check a phone's ticket, and the video is not kept on the tablet. So it does
+not stop at the video: the sign-in is kept, and its last screen, with no name
+on it, says: "The safety video couldn’t play without a connection." / "Please
+see the front desk before entering." (Spanish in usted: "El video de seguridad
+no se pudo reproducir sin conexión." / "Por favor, pase a la recepción antes de
+entrar.", to be read by a native speaker). When the sign-in arrives, the visit
+is stored with `visits.video_not_watched = 'offline'`, set with the row (no
+sealed table is updated, and visits are not sealed), and the audit entry says
+so. Staff see "Safety video not watched (offline)" on the visit log, on site
+now and the visit page. No watch is recorded, so the visitor's next sign-in
+with signal asks for the video as usual. A video played to the end at the
+gate before the signal dropped is sent with the kept sign-in, as online, and
+recorded as a gate watch, not flagged. Kept sign-ins still email no host.
+Checked in the browser on every device, in English and Spanish: the screen
+(WCAG 2.2 AA, no sideways scroll, 44 px targets, no name), the flag on the
+log and the visit once sent, and the video asked for on the next sign-in with
+signal. Broken on purpose: the server not setting the flag fails the flag
+check; a tablet that still thinks it is offline once the signal is back skips
+the video on the next sign-in and fails that check. In the API: the flag set
+once however often it is sent, no watch, a gate watch before the drop
+recorded and not flagged, and no flag at a site with no video.
 
 **The host is not emailed** for a kept sign-in: "has arrived" or "is waiting at
 the gate" would be untrue hours later. The done screen says so plainly: "There
@@ -188,7 +224,7 @@ send function. `entry-sw.js` is scoped to `/e/` and keeps no API answer.
 the worker from its own on-demand file adds nothing to the first download.
 
 **Changed in the schema (migration 0051):** `visits.client_id`,
-`offline_recorded_at`, `offline_sent_at` (written once with the row; the times
+`offline_recorded_at`, `offline_sent_at`, `video_not_watched` (written once with the row; the times
 only for a kept sign-in), unique `(org_id, client_id)`, and a unique index on
 the refusal audit entries' `clientId`. No new table. `SignInRequest` takes an
 optional `clientId`; `OfflineBatchRequest` and `OfflineBatchResponse` are new;

@@ -742,6 +742,7 @@ export interface Visits {
   signed_out_by: string | null;
   signed_out_method: string | null;
   uploads_refused: Generated<string[]>;
+  video_not_watched: string | null;
   visitor_type_id: string;
 }
 

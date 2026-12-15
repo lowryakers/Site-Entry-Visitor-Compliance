@@ -25,10 +25,10 @@ import {
   keepSignOut,
   keptPass,
   keptSignIn,
-  keptSiteHasVideo,
   keptSignOuts,
   passCopy,
   unsent,
+  videoMissed,
 } from './phone-offline.ts';
 import {
   NotSentNote,
@@ -112,7 +112,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         if (e instanceof ApiError && e.code === 'not_found') {
           // A sign-in the site would not take is said by the status line above.
           if (queued) return;
-          if (unsent(entryToken).some((u) => u.passToken === passToken)) setNotSent('given');
+          // Given up at 7 days, or refused: the line above says what and when.
+          if (marker && unsent(entryToken).length) setNotSent('given');
           else if (marker) setNotSent('signIn.cleared');
           else {
             passStore.clear(entryToken);
@@ -250,7 +251,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         }
       >
         {notSent === 'signOut.cleared' && <NotSentNote what={notSent} />}
-        {waitingIn && !signedOut && keptSiteHasVideo(entryToken) && <VideoMissedNote />}
+        {waitingIn && !signedOut && videoMissed(entryToken, passToken) && <VideoMissedNote />}
         {!signedOut && <AlreadySignedNotes notes={notes} />}
         {!signedOut && sent.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>
