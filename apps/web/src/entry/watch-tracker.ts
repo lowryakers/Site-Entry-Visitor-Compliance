@@ -8,6 +8,8 @@
 export const PLAYING_GAP_S = 1.5;
 /** A seek this little past the furthest point is the player's own rounding. */
 export const SEEK_SLACK_S = 1;
+/** How far short of the duration a stopped playhead is still at the end (decision 0092). */
+export const END_EPSILON_S = 0.001;
 /** The end, give or take the last frame. */
 export const END_SLACK_S = 1;
 
@@ -24,7 +26,21 @@ export class WatchTracker {
     return time > this.furthest + SEEK_SLACK_S ? this.furthest : null;
   }
 
-  /** At "ended": whether everything up to the end was played. */
+  /**
+   * Whether the playhead is at the end: "ended" fired, or the position is the
+   * duration. WebKit can stop one nanosecond short (2.999999999 of 3 s),
+   * playing, with nothing left to load, and then never fire "ended"
+   * (decision 0092), so a position within END_EPSILON_S of the duration is
+   * the end too. Not a slack: a millisecond is under a frame at any rate.
+   */
+  static atEnd(video: { ended: boolean; currentTime: number; duration: number }): boolean {
+    return (
+      video.ended ||
+      (Number.isFinite(video.duration) && video.currentTime >= video.duration - END_EPSILON_S)
+    );
+  }
+
+  /** At the end: whether everything up to it was played. */
   complete(duration: number): boolean {
     return Number.isFinite(duration) && duration > 0 && this.furthest >= duration - END_SLACK_S;
   }
