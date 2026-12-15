@@ -80,6 +80,10 @@ export default defineConfig({
         // stand-in listing, so its suite runs against the real server.
         REVIEW_ASK_ENABLED: 'true',
         REVIEW_ASK_URL: 'https://g2.example/products/entrisa/reviews',
+        // "Start from your current form" (decision 0083) is on wherever the key is set.
+        // Here: a stand-in key with the fake reader, so no form leaves the machine.
+        ANTHROPIC_API_KEY: 'fake-key-not-real',
+        PAPER_FORM_PROVIDER: 'fake',
         // The sign-in webhook (decision 0077) is off without its key; a made-up one here
         // (the text "e2e-webhook-key-not-real-32-byte", base64).
         WEBHOOK_SECRET_KEY: 'ZTJlLXdlYmhvb2sta2V5LW5vdC1yZWFsLTMyLWJ5dGU=',
