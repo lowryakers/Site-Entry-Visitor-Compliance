@@ -135,6 +135,14 @@ from; the waiting line tells the visitor not to clear data until it is sent.
 The fallback suite now runs decision 0072's cases on a phone without its
 offline part (the file blocked), which is where they still apply.
 
+**Amends decision 0081's storage check.** 0081 said the phone stores exactly
+the visitor's details, last type and host, and its tokens, and its browser
+check found no question key in any stored value. The phone now also keeps the
+site's form, which names its questions (`"key":"illness"`). The check
+(`ten-minute.spec.ts`) keeps its full strength for every other stored value,
+and for the kept form fails on any answer shape (`"illness":`). Broken on
+purpose: an answer added to the kept form fails it.
+
 ## Checked
 
 - API (`phone-offline.test.ts`): a phone's kept sign-in sent four times, two at

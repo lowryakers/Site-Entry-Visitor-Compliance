@@ -19,10 +19,19 @@ export function useKeptOnPhone(token: string) {
   });
   const [state, setState] = useState(read);
   useEffect(
-    () =>
-      subscribe(() => {
+    () => {
+      const update = () => {
         setState(read());
-      }),
+      };
+      const stop = subscribe(update);
+      // Storage the browser clears, or another tab changes in the same moment,
+      // sends no event every time: what is said on screen is read again often.
+      const timer = setInterval(update, 2_000);
+      return () => {
+        stop();
+        clearInterval(timer);
+      };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read depends on token only
     [token],
   );

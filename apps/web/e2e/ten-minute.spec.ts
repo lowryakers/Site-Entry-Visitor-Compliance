@@ -373,14 +373,26 @@ test('a returning visitor on their own phone does less than on the first visit',
   });
   expect(closed.status()).toBe(200);
 
-  // Nothing of the answers stays on the phone (decision 0021).
-  const kept = await page.evaluate(() =>
-    [localStorage, sessionStorage]
-      .flatMap((store) => Object.keys(store).map((k) => `${k}=${store.getItem(k) ?? ''}`))
-      .join('\n')
-      .toLowerCase(),
+  // Nothing of the answers stays on the phone (decision 0021). The site's
+  // form the phone keeps for a visit with no signal (decision 0091) names its
+  // questions, never an answer: it may hold a key only as a question's own
+  // "key", never as an answer's ("key": value). Everything else names none.
+  const stored = await page.evaluate(() =>
+    [localStorage, sessionStorage].flatMap((store) =>
+      Object.keys(store).map((k) => ({ k, v: store.getItem(k) ?? '' })),
+    ),
   );
-  for (const q of visitorType.questions) expect(kept).not.toContain(q.key.toLowerCase());
+  const form = stored.filter((s) => s.k.startsWith('entrisa:kiosk:config:'));
+  expect(form).toHaveLength(1);
+  const kept = stored
+    .filter((s) => !form.includes(s))
+    .map((s) => `${s.k}=${s.v}`)
+    .join('\n')
+    .toLowerCase();
+  for (const q of visitorType.questions) {
+    expect(kept).not.toContain(q.key.toLowerCase());
+    expect(form[0]?.v).not.toContain(`"${q.key}":`);
+  }
 
   // The return: "Welcome back", the questions asked fresh, Sign in.
   const back = new Person(page);
