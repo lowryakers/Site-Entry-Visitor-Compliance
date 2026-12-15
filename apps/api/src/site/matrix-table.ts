@@ -122,7 +122,7 @@ export const MATRIX_TEXT = {
   groupAgreements: {
     en: 'Screening and agreements',
     // es: needs a native read
-    es: 'Control y acuerdos',
+    es: 'Preguntas de salud y acuerdos',
   },
   groupRecords: {
     en: 'Contractors, safety and records',

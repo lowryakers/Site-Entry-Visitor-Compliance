@@ -3,7 +3,7 @@ import type { Messages } from './en.ts';
 export const es: Messages = {
   'app.name': 'Entrisa',
   'home.signup': 'Empezar la prueba gratis',
-  'home.login': 'Entrar',
+  'home.login': 'Iniciar sesión',
   'app.tagline': 'Cumplimiento de visitantes y contratistas para plantas, almacenes y obras.',
   'language.switchTo': 'English',
   'common.continue': 'Continuar',
@@ -37,15 +37,34 @@ export const es: Messages = {
   'details.emailHint':
     'Con un correo electrónico, quizá no tenga que firmar de nuevo la próxima vez.',
   'details.emailInvalid': 'Revise el correo electrónico.',
-  'details.contactLegend': '¿Cómo podemos contactarlo?',
+  'details.contactLegend': '¿Cómo podemos comunicarnos con usted?',
   'details.contactHint': 'Correo electrónico o celular. Con uno basta.',
   'details.contactRequired': 'Agregue un correo electrónico o un número de celular.',
   'details.phoneInvalid': 'Revise el número de teléfono.',
   'details.phone': 'Teléfono celular',
   'details.company': 'Empresa',
   'details.host': '¿A quién viene a ver?',
-  'details.hostNotListed': 'No aparece, o no estoy seguro',
+  'details.hostNotListed': 'No aparece, o no lo sé',
   'details.notYou': '¿No es {name}? Empezar de nuevo',
+  // A returning visitor on their own phone (decision 0081).
+  // es: needs a native read
+  'welcome.title': 'Hola de nuevo, {name}',
+  // es: needs a native read
+  'welcome.same': '¿La misma empresa y la misma persona a quien visita que la última vez?',
+  // es: needs a native read
+  'welcome.sameDetails': '¿Los mismos datos que la última vez?',
+  // es: needs a native read
+  'welcome.as': 'Viene como',
+  // es: needs a native read
+  'welcome.change': '¿Algo cambió? Editar',
+  // es: needs a native read
+  'welcome.signIn': 'Registrar entrada',
+  // es: needs a native read
+  'welcome.newTitle': 'También esta vez',
+  // es: needs a native read
+  'welcome.sign': 'Lea y firme: {title}',
+  // es: needs a native read
+  'welcome.document': 'Agregue una copia vigente: {document}',
   'questions.title': 'Algunas preguntas',
   'questions.yes': 'Sí',
   'questions.no': 'No',
@@ -67,7 +86,7 @@ export const es: Messages = {
   'document.onFile': 'Tenemos su certificado registrado. Es válido hasta el {date}.',
   'document.onFileExpired':
     'El certificado que tenemos registrado venció el {date}. Agregue el vigente.',
-  'document.useOnFile': 'Continuar con el registrado',
+  'document.useOnFile': 'Continuar con el que está guardado',
   'document.replace': 'Agregar un certificado nuevo',
   'document.skip': 'No lo tengo conmigo',
   'document.capReached':
@@ -75,7 +94,7 @@ export const es: Messages = {
   'document.continueWithout': 'Continuar sin él',
   'document.capSeeStaff':
     'Este sitio no puede recibir más archivos hoy. Hable con el personal para terminar de registrarse.',
-  'kiosk.done.title': 'Ya está registrado, {name}',
+  'kiosk.done.title': 'Su registro está listo, {name}',
   'kiosk.done.hostTold': '{host} ya sabe que usted está aquí.',
   'kiosk.done.button': 'Listo',
   'entry.inactive': 'Este registro todavía no está activado. Pregunte en el sitio.',
@@ -127,7 +146,7 @@ export const es: Messages = {
     'No pudimos guardar su documento. Inténtelo de nuevo o pida a su anfitrión que le deje entrar.',
   'upload.confirmTitle': 'Sus documentos',
   'upload.received': 'Recibido',
-  'upload.waiting': 'Esperando la subida',
+  'upload.waiting': 'Esperando la carga',
   'upload.kind.insurance': 'Certificado de seguro',
   'pass.title': 'Pase de visitante',
   'pass.now': 'Ahora',
@@ -144,6 +163,23 @@ export const es: Messages = {
   'entrisaLink.text': 'Registro de visitantes con Entrisa',
   'entrisaLink.newTab': '(se abre en una pestaña nueva)',
   'pass.invalid': 'Este pase no es válido.',
+  // The pass's color and word, which change each day (decision 0081).
+  // es: needs a native read
+  'pass.dayColor': 'Color del día',
+  // es: needs a native read
+  'pass.color.blue': 'Azul',
+  // es: needs a native read
+  'pass.color.green': 'Verde',
+  // es: needs a native read
+  'pass.color.purple': 'Morado',
+  // es: needs a native read
+  'pass.color.red': 'Rojo',
+  // es: needs a native read
+  'pass.color.orange': 'Naranja',
+  // es: needs a native read
+  'pass.color.teal': 'Turquesa',
+  // es: needs a native read
+  'pass.color.brown': 'Café',
   'notFound.title': 'Página no encontrada',
   'names.noLinks': 'Los nombres no pueden contener direcciones web.',
   'entry.booking': 'Reserva {code} · {time} {kind}',

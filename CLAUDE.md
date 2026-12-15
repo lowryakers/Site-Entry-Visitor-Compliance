@@ -65,6 +65,8 @@ decision record first.
    an existing screen to a new field or step; optional fields go last.
 9. **Packs** are data in `packs/`, fully bilingual, validated by `Pack` in
    `@app/shared`. Adding one needs no code; the API and browser suites cover it.
+   Changed content means a higher `version` and a new line in
+   `test/invariants/pack-versions.json` (decision 0078).
 
 ## Writing tests
 

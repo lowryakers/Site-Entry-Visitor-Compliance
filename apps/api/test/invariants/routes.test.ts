@@ -28,6 +28,7 @@ const UNAUTHENTICATED_ROUTES = {
     // The live demo's way in (decision 0049); only registered while DEMO_ENABLED.
     'GET /try',
     'GET /security',
+    'GET /plain-terms',
     // Our own check-in record (decision 0075): totals across every site, rate-limited.
     'GET /record',
     // The comparison pages (decision 0052), rate-limited.
@@ -48,6 +49,12 @@ const UNAUTHENTICATED_ROUTES = {
     // records, no database read, rate-limited, noindex.
     'GET /sample-audit-packet.pdf',
     'GET /es/sample-audit-packet.pdf',
+    // A link a site shares with its auditor (decision 0082): the token in the
+    // path resolves through app.resolve_auditor_link; read-only, rate-limited.
+    'GET /api/auditor/:token',
+    'GET /api/auditor/:token/visits',
+    'GET /api/auditor/:token/check',
+    'GET /api/auditor/:token/packet.pdf',
     // The solution pages (decision 0051); /dock-scheduling is 404 unless SCHEDULING_ENABLED.
     'GET /food-plant-visitor-sign-in',
     'GET /visitor-management-for-manufacturing',
@@ -68,6 +75,10 @@ const UNAUTHENTICATED_ROUTES = {
     // A plain-text summary of the site for language-model tools (decision 0043).
     'GET /llms.txt',
     'GET /api/packs',
+    // A pack's visitor screens from sign-up's "See what visitors will see"
+    // (decision 0078): built from the pack file, no database, rate-limited.
+    'GET /api/packs/:packId/preview',
+    'POST /api/packs/:packId/preview/visits',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',
     // The unsubscribe link in every follow-up email, and its one-click POST.

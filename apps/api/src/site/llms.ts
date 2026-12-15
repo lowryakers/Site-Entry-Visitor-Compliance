@@ -16,7 +16,7 @@ export function llmsTxt(options: { scheduling?: boolean } = {}): string {
 > Visitor, contractor and driver sign-in for small plants, warehouses and job sites. Visitors scan a QR code at the entrance and sign in on their own phone, in English or Spanish: screening questions, signed site rules and certificates of insurance, with a visit log and evacuation roll call for the site.
 
 - Who it is for: owners and managers of small plants, warehouses, 3PLs and job sites.
-- Price: $${String(PRICES.monthly)} per location per month, or $${String(PRICES.yearly)} per location per year. ${String(TRIAL_DAYS)}-day free trial; a card is required to start it.
+- Price: $${String(PRICES.monthly)} per location per month, or $${String(PRICES.yearly)} per location per year. ${String(TRIAL_DAYS)}-day free trial; a payment method is required to start it.
 - Languages: English and Spanish, for visitors and staff.
 ${scheduling ? `${deliveryLlmsLine()}\n` : ''}- Made by ${COMPANY.legalName}. Contact: ${COMPANY.email}.
 

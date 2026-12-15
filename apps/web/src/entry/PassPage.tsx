@@ -1,5 +1,6 @@
 // The visitor's pass, in place of a printed badge: who they are, who they are
-// seeing, when they arrived, and a live clock so a screenshot cannot pass for it.
+// seeing, when they arrived, the color of the day, and a live clock so a
+// screenshot cannot pass for it.
 import { siteLabel } from './site-label.ts';
 import type { VisitPass } from '@app/shared';
 import { localize } from '@app/shared/locale';
@@ -13,6 +14,7 @@ import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
 import { uploadNotes, type UploadNote } from './upload-notes.ts';
 import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
+import { dayColor } from './day-badge.ts';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -140,8 +142,10 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
 }
 
 /**
- * The pass itself: the visitor's type and a live clock on a colored bar, then
- * who, whom they are seeing and when. A staff preview (decision 0057) marks it.
+ * The pass itself, a badge on the phone (decision 0081): the color of the day
+ * with its name, the visitor's type and a live clock on top, then who they are
+ * and their company, large, whom they are seeing and when they arrived. A
+ * staff preview (decision 0057) marks it.
  */
 export function PassCard({
   pass,
@@ -161,22 +165,36 @@ export function PassCard({
   const date = (iso: string) =>
     new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
   const signedOut = pass.signedOutAt !== null;
+  // The color of the day it was signed in, never of today: one left open
+  // overnight shows yesterday's.
+  const day = dayColor(new Date(pass.signedInAt));
   return (
     <section
       aria-label={t('pass.title')}
-      className={`overflow-hidden rounded-2xl border ${signedOut ? 'border-line' : 'border-accent'}`}
+      className="overflow-hidden rounded-2xl border border-line"
+      data-testid="pass-card"
     >
       <div
-        className={`flex items-center justify-between px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'bg-accent text-accent-ink'}`}
+        className={`flex flex-col gap-1 px-5 py-3 ${signedOut ? 'bg-surface text-ink-muted' : 'text-white'}`}
+        style={signedOut ? undefined : { backgroundColor: day.background }}
+        data-day-color={signedOut ? undefined : day.key}
       >
-        <span className="text-sm font-semibold tracking-wide uppercase">
-          {localize(pass.visitorTypeName, language)}
-        </span>
         {!signedOut && (
-          <span className="text-sm tabular-nums" aria-live="off">
-            {t('pass.now')} {time(now, true)}
-          </span>
+          <p className="text-4xl font-bold tracking-[0.15em] uppercase" data-testid="pass-day">
+            <span className="sr-only">{t('pass.dayColor')}: </span>
+            {t(`pass.color.${day.key}`)}
+          </p>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <span className="text-sm font-semibold tracking-wide uppercase">
+            {localize(pass.visitorTypeName, language)}
+          </span>
+          {!signedOut && (
+            <span className="text-sm tabular-nums" aria-live="off">
+              {t('pass.now')} {time(now, true)}
+            </span>
+          )}
+        </div>
       </div>
       {mark && (
         <p className="border-b-2 border-dashed border-ink bg-surface px-5 py-2 text-center text-2xl font-bold tracking-[0.2em] text-ink uppercase">
@@ -186,13 +204,15 @@ export function PassCard({
       <dl className="flex flex-col gap-4 px-5 py-5">
         <div>
           <dt className="sr-only">{t('details.firstName')}</dt>
-          <dd className="text-3xl font-semibold tracking-tight">{pass.visitorName}</dd>
-          {pass.company && <dd className="text-lg text-ink-muted">{pass.company}</dd>}
+          <dd className="text-4xl font-bold tracking-tight break-words">{pass.visitorName}</dd>
+          {pass.company && (
+            <dd className="text-2xl font-semibold break-words text-ink-muted">{pass.company}</dd>
+          )}
         </div>
         {pass.hostName && (
           <div>
             <dt className="text-sm text-ink-muted">{t('pass.visiting')}</dt>
-            <dd className="text-lg">{pass.hostName}</dd>
+            <dd className="text-lg break-words">{pass.hostName}</dd>
           </div>
         )}
         <div>

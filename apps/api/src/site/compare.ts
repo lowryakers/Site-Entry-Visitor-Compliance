@@ -96,7 +96,7 @@ export const COMPARE_TEXT = {
   inc2: {
     en: 'Screening questions. An illness answer can stop entry, with your site’s own message.',
     // es: needs a native read
-    es: 'Preguntas de control. Una respuesta sobre enfermedad puede detener la entrada, con el mensaje de su propio sitio.',
+    es: 'Preguntas de salud. Una respuesta sobre enfermedad puede detener la entrada, con el mensaje de su propio sitio.',
   },
   inc3: {
     en: 'Your agreements, signed by drawing or typing a name, in English and Spanish, with the exact wording that was signed kept on the record.',
@@ -137,7 +137,7 @@ export const COMPARE_TEXT = {
   betterFitHeading: {
     en: 'Where {name} may be a better fit',
     // es: needs a native read
-    es: 'Cuándo {name} puede convenir más',
+    es: 'En qué casos {name} puede convenir más',
   },
   switchingHeading: { en: 'Switching', es: 'Cómo cambiarse' }, // es: needs a native read
   switch1: {
@@ -167,9 +167,9 @@ export const COMPARE_TEXT = {
     es: '¿Cuánto cuesta {entrisa} para un sitio?',
   },
   a1: {
-    en: '{monthly} a month or {yearly} a year per location, with everything above included. The {days}-day free trial needs a card; you are not charged until it ends, and not at all if you cancel before then.',
+    en: '{monthly} a month or {yearly} a year per location, with everything above included. The {days}-day free trial needs a payment method; you are not charged until it ends, and not at all if you cancel before then.',
     // es: needs a native read
-    es: '{monthly} al mes o {yearly} al año por ubicación, con todo lo anterior incluido. La prueba gratuita de {days} días requiere una tarjeta; no se cobra hasta que termina, y nada si cancela antes.',
+    es: '{monthly} al mes o {yearly} al año por ubicación, con todo lo anterior incluido. La prueba gratuita de {days} días requiere un método de pago; no se cobra hasta que termina, y nada si cancela antes.',
   },
   q2: {
     en: 'Do visitors need an app or an iPad?',

@@ -70,8 +70,8 @@ export const SOLUTION_TEXT = {
     es: `<strong>${MONTHLY} USD al mes o ${YEARLY} USD al año, por ubicación.</strong> Todo lo de esta página está incluido.`,
   },
   trialLine: {
-    en: `${TRIAL}-day free trial. A card is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.`,
-    es: `Prueba gratis de ${TRIAL} días. Se requiere una tarjeta para empezar; no se le cobra hasta que termine la prueba, y puede cancelar en cualquier momento antes. Precios en dólares estadounidenses, más los impuestos que apliquen.`,
+    en: `${TRIAL}-day free trial. A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.`,
+    es: `Prueba gratis de ${TRIAL} días. Se requiere un método de pago para empezar; no se le cobra hasta que termine la prueba, y puede cancelar en cualquier momento antes. Precios en dólares estadounidenses, más los impuestos que apliquen.`,
   },
   questions: { en: 'Questions', es: 'Preguntas' },
   start: { en: 'Start free trial', es: 'Empiece la prueba gratis' },
@@ -98,7 +98,7 @@ export const SOLUTIONS: readonly Solution[] = [
     },
     title: {
       en: `Food Plant Visitor Sign-In & Illness Screening | ${P}`,
-      es: `Registro de visitantes y revisión de salud para plantas de alimentos | ${P}`,
+      es: `Registro de visitantes y preguntas de salud para plantas de alimentos | ${P}`,
     },
     description: {
       en: 'QR visitor sign-in for food, beverage and supplement plants: illness questions that stop entry, signed GMP rules, and one-PDF audit records.',
@@ -182,8 +182,8 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Esto nos hace pasar una auditoría de SQF?',
         },
         a: {
-          en: `No software can promise that. ${P} keeps the visitor and contractor records, signed rules and screening answers that auditors usually ask to see. Your program and your auditor decide the rest.`,
-          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y las respuestas de la revisión que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
+          en: `No software can promise that. ${P} keeps the visitor and contractor records, signed rules and screening results (passed or stopped, never the answers) that auditors usually ask to see. Your program and your auditor decide the rest.`,
+          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y los resultados de las preguntas de salud (pasó o se detuvo, nunca las respuestas) que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
         },
       },
       {
@@ -654,7 +654,7 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Los otros visitantes pueden ver quién se registró?',
         },
         a: {
-          en: 'No. Each visitor sees only their own sign-in. Only your staff see the list.',
+          en: 'No. Each visitor sees their own sign-in and no one else’s. The list is for your staff.',
           es: 'No. Cada visitante ve solo su propio registro. Solo su personal ve la lista.',
         },
       },
@@ -729,7 +729,7 @@ export const SOLUTIONS: readonly Solution[] = [
     get: [
       {
         en: 'One booking link for deliveries, pickups and visits, with no account for the person booking.',
-        es: 'Un enlace de citas para entregas, recolecciones y visitas, sin cuenta para quien reserva.',
+        es: 'Un enlace de citas para entregas, recolecciones y visitas, sin cuenta para quien programa la cita.',
       },
       {
         en: 'No double booking: each delivery or pickup holds a dock door for its whole length.',
@@ -759,7 +759,7 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Un conductor necesita cita para entrar?',
         },
         a: {
-          en: 'No. Check-in never requires a booking. A booking only makes it shorter and tells your staff who is coming.',
+          en: 'No. Check-in never requires a booking. A booking just makes it shorter and tells your staff who is coming.',
           es: 'No. El registro nunca requiere cita. Una cita solo lo hace más corto y le dice a su personal quién viene.',
         },
       },
@@ -870,7 +870,7 @@ export const PAPER_TABLE = {
         es: 'En la página abierta, para que los lea cada visitante.',
       },
       app: {
-        en: 'Each visitor sees only their own. Only staff see the list.',
+        en: 'Each visitor sees their own and no one else’s. The list is for staff.',
         es: 'Cada visitante ve solo el suyo. Solo el personal ve la lista.',
       },
     },

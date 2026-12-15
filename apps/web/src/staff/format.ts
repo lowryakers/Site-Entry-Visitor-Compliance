@@ -29,6 +29,21 @@ export const formatTime = (language: string, iso: string) =>
 export const formatDate = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
 
+/** "$147.00": what Stripe charged and refunds, in US dollars. */
+export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/** A day in the site's own time zone, the way the rest of Billing shows dates. */
+export const siteDay = (language: string, iso: string, timeZone: string) => {
+  try {
+    return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone }).format(
+      new Date(iso),
+    );
+  } catch {
+    // A time zone this browser does not know: the viewer's own.
+    return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+  }
+};
+
 export const formatDateTime = (language: string, iso: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),

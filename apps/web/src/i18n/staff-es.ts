@@ -17,7 +17,8 @@ export const staffEs: StaffMessages = {
   'signup.unavailable.before': 'El registro no está disponible por el momento. Escriba a',
   'signup.industry': '¿Qué tipo de sitio es?',
   'signup.setup': '¿Cuánto quiere que configuremos?',
-  'signup.setup.lean': 'Solo lo esencial: revisión, las reglas básicas y un registro firmado',
+  'signup.setup.lean':
+    'Solo lo esencial: preguntas de salud, las reglas básicas y un registro firmado',
   'signup.setup.full': 'El paquete completo: todo lo que incluye',
   'signup.setup.hint':
     'En cualquier caso, después puede agregar, cambiar o quitar cualquier pregunta o acuerdo.',
@@ -31,7 +32,7 @@ export const staffEs: StaffMessages = {
   'login.submit': 'Enviarme un enlace para entrar',
   'login.noAccount': '¿Es nuevo? Configure su sitio',
   'signup.charge':
-    'Después de su prueba gratuita de {days} días, se cobrará a su tarjeta ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
+    'Después de su prueba gratuita de {days} días, se cobrará a su método de pago ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
   'signup.legal.before': 'Al empezar su prueba acepta los',
   'signup.legal.terms': 'Términos del servicio (en inglés)',
   'signup.legal.and': 'y la',
@@ -104,11 +105,28 @@ export const staffEs: StaffMessages = {
   'export.rollCalls': 'Descargar pases de lista (CSV)',
   'export.invalid':
     'Elija una fecha de inicio anterior a la final, con un año como máximo entre ambas.',
+  // es: needs a native read (auditor links, decision 0082)
+  'share.title': 'Compartir con un auditor',
+  'share.intro':
+    'Un enlace a los registros de estas fechas que el auditor puede leer, buscar y comprobar, sin poder cambiarlos. Cada apertura queda registrada.',
+  'share.until': 'El enlace funciona hasta',
+  'share.untilInvalid': 'Elija un día entre hoy y dentro de {max} días.',
+  'share.create': 'Crear enlace para auditor',
+  'share.made': 'Envíe este enlace al auditor. Solo se muestra ahora.',
+  'share.link': 'Enlace para auditor',
+  'share.copy': 'Copiar enlace',
+  'share.copied': 'Copiado',
+  'share.failed': 'No funcionó. Inténtelo de nuevo.',
+  'share.active': 'Enlaces que funcionan ahora',
+  'share.item': 'Del {from} al {to} · hasta el {until}',
+  'share.byOpened': 'Creado por {name} · abierto {n} veces',
+  'share.revoke': 'Detener enlace',
+  'share.revokeLabel': 'Detener enlace, del {from} al {to}',
   'documents.title': 'Documentos',
   'documents.kind.insurance': 'Certificado de seguro',
   'documents.current': 'Registrado, válido hasta el {date}',
   'documents.expiredOn': 'Venció el {date}',
-  'documents.missing': 'No se entregó',
+  'documents.missing': 'No se indicó',
   'documents.open': 'Abrir',
   'documents.add': 'Agregar archivo',
   'documents.addTitle': 'Agregar certificado de seguro',
@@ -118,7 +136,7 @@ export const staffEs: StaffMessages = {
   'documents.addCancel': 'Cancelar',
   'documents.addedLater': 'Agregado después por {name}, {date}. Vigente hasta {expires}.',
   'documents.addedLaterExpired': 'Agregado después por {name}, {date}. Vencido el {expires}.',
-  'documents.notGivenAtSignIn': 'No se entregó al registrarse.',
+  'documents.notGivenAtSignIn': 'No se indicó al registrarse.',
   'documents.notStored':
     'No se guardó: se alcanzó el límite diario de archivos del sitio. Revíselo en persona o agréguelo aquí.',
   'documents.notStoredAtSignIn': 'No se guardó al registrarse (límite diario de archivos).',
@@ -136,7 +154,7 @@ export const staffEs: StaffMessages = {
   // ── Archivos enviados directamente al almacén (decisión 0058) ──
   // Spanish below needs a native speaker's read; it has not had one.
   'documents.upload.received': 'Recibido',
-  'documents.upload.waiting': 'Esperando la subida',
+  'documents.upload.waiting': 'Esperando la carga',
   'documents.upload.notReceived': 'No recibido',
   'documents.upload.preparing': 'Preparando el archivo…',
   'documents.upload.uploading': 'Subiendo… {percent}%',
@@ -145,9 +163,9 @@ export const staffEs: StaffMessages = {
   'documents.upload.retry': 'Reintentar',
   'documents.upload.failedNetwork':
     'El archivo no se envió. Revise la conexión y toque Reintentar.',
-  'documents.flag.waiting': 'Seguro: esperando la subida',
+  'documents.flag.waiting': 'Seguro: esperando la carga',
   'documents.flag.notReceived': 'Seguro no recibido',
-  'schedule.bolWaiting': 'Conocimiento de embarque: esperando la subida',
+  'schedule.bolWaiting': 'Conocimiento de embarque: esperando la carga',
   'schedule.bolNotReceived': 'Conocimiento de embarque no recibido',
   'type.documents': 'Documentos',
   'type.askInsurance': 'Pedir un certificado de seguro',
@@ -227,7 +245,7 @@ export const staffEs: StaffMessages = {
   'team.newRole': 'Rol',
   'team.invite': 'Enviar invitación',
   'team.sent': 'Invitación enviada a {email}. El enlace funciona durante 7 días.',
-  'visit.screeningPassed': 'Pasó la revisión',
+  'visit.screeningPassed': 'Pasó las preguntas de salud',
   'retention.title': 'Cuánto tiempo se guardan los registros',
   'retention.hint':
     'Los registros de visitas y los acuerdos firmados más antiguos se eliminan automáticamente cada noche. Descargue antes lo que necesite guardar por más tiempo.',
@@ -359,7 +377,7 @@ export const staffEs: StaffMessages = {
   'question.kind.yes_no': 'Sí o no',
   'question.kind.choice': 'Elegir una opción',
   'question.required': 'La respuesta es obligatoria',
-  'question.screening': 'Detener el registro con una respuesta (revisión)',
+  'question.screening': 'Detener el registro con una respuesta (preguntas de salud)',
   'question.allowed': 'Respuesta que permite la entrada',
   'question.blockedMessage': 'Mensaje que se muestra al detener el registro',
   'question.options': 'Opciones',
@@ -426,7 +444,7 @@ export const staffEs: StaffMessages = {
   'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
   'billing.ownerOnly': 'Solo el propietario puede cambiar la facturación.',
   'billing.trialHint':
-    'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
+    'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue un método de pago ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
   'billing.monthly': '${price} por ubicación al mes',
   'billing.yearly': '${price} por ubicación al año',
@@ -434,7 +452,7 @@ export const staffEs: StaffMessages = {
   'billing.startMonthly': 'Empezar prueba gratuita, ${price} al mes',
   'billing.startYearly': 'Empezar prueba gratuita, ${price} al año',
   'billing.cardOnStripe':
-    'Ingresará su tarjeta en la página de Stripe. No se cobra nada hasta que termine la prueba.',
+    'Ingresará su método de pago en la página de Stripe. No se cobra nada hasta que termine la prueba.',
   'billing.checkoutFailed': 'No pudimos abrir el pago. Inténtelo de nuevo o escríbanos a {email}.',
   'billing.portalFailed':
     'No pudimos abrir el portal de facturación. Inténtelo de nuevo o escríbanos a {email}.',
@@ -445,7 +463,7 @@ export const staffEs: StaffMessages = {
   'billing.status.trialing': 'Prueba gratuita hasta el {date}',
   'billing.status.active': 'Activa',
   'billing.status.past_due':
-    'El pago falló. Stripe lo está reintentando; actualice su tarjeta para evitar una interrupción. El registro sigue funcionando mientras tanto.',
+    'El pago falló. Stripe lo está reintentando; actualice su método de pago para evitar una interrupción. El registro sigue funcionando mientras tanto.',
   'billing.status.canceled': 'Cancelada. El registro por QR está desactivado.',
   'billing.status.unpaid': 'Sin pagar. El registro por QR está desactivado.',
   'billing.status.incomplete': 'Esperando el primer pago.',
@@ -455,14 +473,15 @@ export const staffEs: StaffMessages = {
   'billing.plan.yearly': 'Plan anual',
   'billing.renews': 'Se renueva el {date}',
   'billing.endsNoCharge': 'Su plan termina el {date}. No se le cobrará.',
-  'billing.firstCharge': 'Se cobrarán ${price} a su tarjeta el {date}, a menos que cancele antes.',
+  'billing.firstCharge':
+    'Se cobrarán ${price} a su método de pago el {date}, a menos que cancele antes.',
   'billing.manageHint':
-    'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
+    'Su método de pago, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
   'billing.off': 'La facturación no está activada para este sitio.',
   'billing.deletesOn':
     'Su suscripción terminó. Descargue sus registros antes del {date}; después, los datos de este sitio se eliminan definitivamente.',
   'billing.downloadRecords': 'Descargar registros',
-  'billing.manage': 'Administrar tarjeta, facturas y plan',
+  'billing.manage': 'Administrar método de pago, facturas y plan',
   'billing.keep': 'Mantener mi plan',
   'billing.kept': 'Su plan está activo de nuevo. No perderá el acceso.',
   'billing.keepFailed': 'No pudimos mantener su plan. Inténtelo de nuevo o escríbanos a {email}.',
@@ -479,7 +498,7 @@ export const staffEs: StaffMessages = {
   'cancel.reason.not_using': 'No lo usamos lo suficiente',
   'cancel.reason.temporary': 'Solo lo necesitamos parte del año',
   'cancel.reason.missing_feature': 'Le falta algo que necesitamos',
-  'cancel.reason.switching': 'Cambiamos a otra herramienta',
+  'cancel.reason.switching': 'Estamos cambiando a otra herramienta',
   'cancel.reason.other': 'Otro motivo',
   'cancel.noteMissing': 'Cuéntenos qué falta (opcional)',
   'cancel.noteSwitching': '¿Qué herramienta y qué le hizo cambiar? (opcional)',
@@ -514,6 +533,21 @@ export const staffEs: StaffMessages = {
   'cancel.download.failed':
     'No pudimos mostrar sus registros. Vuelva a cargar la página o descárguelos desde el registro de visitas.',
   'cancel.keep': 'Conservar mi plan',
+  // El reembolso completo de 60 días (decisión 0080). es: needs a native read
+  'billing.refundLine':
+    'Reembolso completo si lo pide a más tardar el {date} (60 días después de su primer cobro)', // es: needs a native read
+  'billing.refundButton': 'Obtener un reembolso completo', // es: needs a native read
+  'refund.question': '¿Reembolsar {amount} y terminar su plan ahora?', // es: needs a native read
+  'refund.records': 'Podrá descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.confirm': 'Reembolsar y terminar mi plan', // es: needs a native read
+  'refund.done': 'Reembolsamos {amount}.', // es: needs a native read
+  'refund.doneStatement': 'Suele aparecer en su estado de cuenta en 5 a 10 días hábiles.',
+  'refund.doneRecords': 'Su plan terminó. Puede descargar sus registros hasta el {date}.', // es: needs a native read
+  'refund.back': 'Volver a Facturación', // es: needs a native read
+  'refund.failed':
+    'El reembolso no terminó. No se cobra nada dos veces: inténtelo de nuevo en un momento o escriba a {email}.', // es: needs a native read
+  'refund.closed':
+    'Ya pasaron los 60 días para el reembolso completo. Escriba a {email} si tiene preguntas.', // es: needs a native read
   'cancel.next': 'Después confirmará en Stripe.',
   'billing.started':
     'Gracias: su prueba está empezando. Puede tardar unos segundos en aparecer aquí.',
@@ -526,7 +560,7 @@ export const staffEs: StaffMessages = {
   'start.done': 'hecho',
   'start.trialAction': 'Empezar prueba gratuita',
   'start.trialThen':
-    'Después, ${price} por ubicación al mes. Ingresará su tarjeta en la página de Stripe; no se cobra nada hasta que termine la prueba.',
+    'Después, ${price} por ubicación al mes. Ingresará su método de pago en la página de Stripe; no se cobra nada hasta que termine la prueba.',
   'start.trialYearly': '¿Prefiere el plan anual (${price}, dos meses gratis)?',
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
   'start.procedure':
@@ -563,7 +597,7 @@ export const staffEs: StaffMessages = {
   'branding.welcome.hint':
     'Un mensaje corto que aparece debajo del nombre de su sitio en la primera pantalla de registro. Hasta 140 caracteres, solo texto.',
   'branding.welcome.legal':
-    'Esto es solo un saludo. No reemplaza los reconocimientos de seguridad y legales que firman los visitantes.',
+    'Esto es solo un saludo. No reemplaza las declaraciones de seguridad y legales que firman los visitantes.',
   'branding.welcome.englishFirst': 'Escriba primero el mensaje de bienvenida en inglés.',
   'branding.welcome.plain': 'El mensaje de bienvenida es solo texto: sin enlaces ni HTML.',
   'branding.welcome.oneLine': 'Escriba el mensaje de bienvenida en una sola línea.',
@@ -621,8 +655,8 @@ export const staffEs: StaffMessages = {
   'schedule.status.arrived': 'Llegó',
   'schedule.status.no_show': 'No se presentó',
   'schedule.status.canceled': 'Cancelado',
-  'schedule.door': 'Andén',
-  'schedule.doorFor': 'Andén para {company}',
+  'schedule.door': 'Puerta',
+  'schedule.doorFor': 'Puerta para {company}',
   'schedule.noDoor': '—',
   'schedule.doorIs': 'Puerta {door}',
   'schedule.pending': 'Faltan los datos del conductor',
@@ -693,6 +727,99 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // Paquetes después de elegir en el registro (decisión 0078).
+  // es: needs a native read
+  'signup.packPreview': 'Ver lo que verán los visitantes',
+  // es: needs a native read
+  'signup.packPreviewNewTab': '(se abre en una pestaña nueva)',
+  // es: needs a native read
+  'packPreview.banner': 'Vista previa: {pack}. No se guarda nada.',
+  // es: needs a native read
+  'packPreview.exit': 'Volver al registro',
+  // es: needs a native read
+  'packPreview.passEnd':
+    'Este es el pase que reciben sus visitantes. No se guardó nada. Después de registrarse puede cambiar cualquier pregunta o acuerdo.',
+  // es: needs a native read
+  'packUpdate.title': 'Hay una actualización del paquete',
+  // es: needs a native read
+  'packUpdate.summary':
+    'El paquete {pack} cambió desde que su sitio empezó con él (versión {from}, ahora {to}). Nada cambia en su sitio hasta que la aplique.',
+  // es: needs a native read
+  'packUpdate.see': 'Ver qué cambió',
+  // es: needs a native read
+  'packUpdate.pageTitle': 'Actualización del paquete',
+  // es: needs a native read
+  'packUpdate.intro':
+    'Al aplicarla se hacen los cambios de "Cambiará". El texto nuevo se publica como una nueva versión del acuerdo, así que las firmas anteriores conservan el texto que se firmó.',
+  // es: needs a native read
+  'packUpdate.willChange': 'Cambiará',
+  // es: needs a native read
+  'packUpdate.staysYours': 'Queda como está en su sitio',
+  // es: needs a native read
+  'packUpdate.apply': 'Aplicar actualización',
+  // es: needs a native read
+  'packUpdate.applied':
+    'Actualización aplicada: {applied} hechos, {kept} se quedaron como estaban.',
+  // es: needs a native read
+  'packUpdate.current': 'Su sitio está al día con el paquete {pack} (versión {version}).',
+  // es: needs a native read
+  'packUpdate.unknown':
+    'Su sitio se configuró antes de que Entrisa guardara la versión del paquete con la que empezó, así que no se pueden comparar las actualizaciones. Puede cambiar cualquier cosa en Configuración.',
+  // es: needs a native read
+  'packUpdate.changed':
+    'La actualización cambió mientras esta página estaba abierta. Esta es la actual.',
+  // es: needs a native read
+  'packUpdate.kind.type_added': 'Nuevo tipo de visitante: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.type_renamed': 'Tipo de visitante con nombre nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.type_documents': '{subject}: documentos que se piden',
+  // es: needs a native read
+  'packUpdate.kind.type_agreement_added': '{type}: también firma {subject}',
+  // es: needs a native read
+  'packUpdate.kind.question_added': '{type}: pregunta nueva "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.question_changed': '{type}: pregunta cambiada "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.agreement_added': 'Acuerdo nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.agreement_reworded': 'Texto nuevo: {subject}',
+  // es: needs a native read
+  'packUpdate.kind.agreement_settings': '{subject}: cuándo los visitantes lo firman de nuevo',
+  // es: needs a native read
+  'packUpdate.kind.type_removed': 'Ya no está en el paquete: tipo de visitante {subject}',
+  // es: needs a native read
+  'packUpdate.kind.question_removed': '{type}: ya no está en el paquete: "{subject}"',
+  // es: needs a native read
+  'packUpdate.kind.agreement_removed': 'Ya no está en el paquete: {subject}',
+  // es: needs a native read
+  'packUpdate.outcome.yours': 'Usted cambió esto, así que se conserva su versión.',
+  // es: needs a native read
+  'packUpdate.outcome.exists': 'Su sitio ya tiene uno con este nombre.',
+  // es: needs a native read
+  'packUpdate.outcome.retired': 'Usted retiró este acuerdo.',
+  // es: needs a native read
+  'packUpdate.outcome.kept': 'Se conserva en su sitio: una actualización nunca quita nada.',
+  // es: needs a native read
+  'packUpdate.outcome.cannot': 'Depende de algo que su sitio ya no tiene.',
+  // es: needs a native read
+  'type.duplicate': 'Hacer una copia',
+  // es: needs a native read
+  'type.duplicateUnsaved': 'Guarde sus cambios primero y luego haga una copia.',
+  // es: needs a native read
+  'type.copyNotice':
+    'Esto es una copia. Los visitantes no la ven hasta que marque "Mostrar este tipo de visitante en la pantalla de registro" y guarde.',
+  // es: needs a native read
+  'fieldLabels.title': 'Nombres de los campos en la pantalla de datos del visitante',
+  // es: needs a native read
+  'fieldLabels.hint':
+    'Cambie el nombre de un campo para que se ajuste a su sitio, como "Transportista" para conductores. Deje un campo vacío para conservar su nombre habitual.',
+  // es: needs a native read
+  'fieldLabels.company': 'En lugar de "{default}"',
+  // es: needs a native read
+  'fieldLabels.host': 'En lugar de "{default}"',
+  // es: needs a native read
+  'fieldLabels.saved': 'Guardado. Los visitantes ven los nombres nuevos desde su próximo registro.',
   // Configuración, Integraciones: el webhook firmado de las entradas (decisión 0077).
   // es: needs a native read
   'setup.nav.integrations': 'Integraciones',
@@ -757,7 +884,7 @@ export const staffEs: StaffMessages = {
     'Rechácelo si la hora está a más de 5 minutos de su reloj. Entrisa-Delivery es igual en cada reintento, así puede omitir uno que ya tiene.',
   // es: needs a native read
   'integrations.fields':
-    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca respuestas de evaluación ni firmas.',
+    'El cuerpo trae: event, visit_id, site, time, visitor_name, company, visitor_type, host, certificate_status, y sign_out_method en las salidas. Nunca las respuestas a las preguntas de salud ni las firmas.',
   // es: needs a native read
   'integrations.deliveries': 'Últimos 20 envíos',
   // es: needs a native read

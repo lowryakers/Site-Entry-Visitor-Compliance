@@ -1,6 +1,6 @@
 // What Stripe's Checkout is asked for (decision 0042): its language follows the
 // app's, and only a plan that starts with a trial gets the line above the
-// Subscribe button saying the card is charged after it.
+// Subscribe button saying the payment method is charged after it.
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { describe, expect, it } from 'vitest';
 import { CHECKOUT_TEXT_MAX, chargeSentence } from '../../src/billing/checkout-text.ts';
@@ -34,12 +34,12 @@ const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
 // Built from PRICES: today "$49 per location every month" and "$490 per location every year".
 const EXPECTED = {
   en: {
-    monthly: `After your 14-day free trial, your card is charged $${m} per location every month until you cancel. You can cancel any time on the Billing page in Entrisa.`,
-    yearly: `After your 14-day free trial, your card is charged $${y} per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    monthly: `After your 14-day free trial, your payment method is charged $${m} per location every month until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    yearly: `After your 14-day free trial, your payment method is charged $${y} per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   },
   es: {
-    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${m} por ubicación cada mes hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
-    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su tarjeta $${y} por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${m} por ubicación cada mes hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${y} por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
   },
 } as const;
 

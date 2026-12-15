@@ -91,6 +91,14 @@ const en = {
   'cover.refusedNote':
     'A count of check-ins stopped at the door. The answers given are never kept.',
   'cover.rollCalls': 'Roll calls held: {n}',
+  // The records seal (decision 0082) and the auditor's link.
+  'seal.title': 'Records seal',
+  'seal.newest': 'Newest seal, for {day}:',
+  'seal.note':
+    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+  'seal.after': 'Days after {day} are not sealed yet.',
+  'seal.none': 'No seal yet. The first is made the night after the site’s first day.',
+  generatedByAuditor: 'an auditor’s link from {name}',
   'cover.sample':
     'Sample packet. The site, the visitors and everything they signed are made up, to show what a real packet holds.',
   // Roll calls (decision 0018), in the packet and their own spreadsheet.
@@ -143,7 +151,7 @@ const es: Record<ExportLabel, string> = {
   language: 'Idioma',
   answers: 'Respuestas',
   noAnswer: '(sin respuesta)',
-  screeningPassed: 'Pasó la revisión',
+  screeningPassed: 'Pasó las preguntas de salud',
   yes: 'Sí',
   no: 'No',
   signatures: 'Firmas',
@@ -187,10 +195,10 @@ const es: Record<ExportLabel, string> = {
   'document.insurance': 'Certificado de seguro',
   'document.current': 'vigente, vence el {date}',
   'document.expired': 'vencido el {date}',
-  'document.missing': 'no se entregó',
+  'document.missing': 'no se indicó',
   'document.addedLater': 'agregado después por {name} el {date}, {state}',
   'document.goodUntil': 'vigente hasta el {date}',
-  'document.notGivenAtSignIn': '(no se entregó al registrarse)',
+  'document.notGivenAtSignIn': '(no se indicó al registrarse)',
   'document.expiredAtSignIn': '(vencido al registrarse, {date})',
   'previous.title': 'Registros de su sistema anterior',
   'previous.note':
@@ -207,6 +215,14 @@ const es: Record<ExportLabel, string> = {
   'cover.refusedNote':
     'Cuántas entradas se detuvieron en la puerta. Las respuestas dadas nunca se guardan.',
   'cover.rollCalls': 'Pases de lista realizados: {n}',
+  // es: needs a native read (the records seal and the auditor's link)
+  'seal.title': 'Sello de los registros',
+  'seal.newest': 'Sello más reciente, del {day}:',
+  'seal.note':
+    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+  'seal.after': 'Los días después del {day} aún no tienen sello.',
+  'seal.none': 'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
+  generatedByAuditor: 'un enlace para auditor de {name}',
   'cover.sample':
     'Paquete de muestra. El sitio, los visitantes y todo lo que firmaron son inventados, para mostrar lo que contiene un paquete real.',
   'rollCalls.title': 'Pases de lista',
@@ -235,6 +251,9 @@ const es: Record<ExportLabel, string> = {
 };
 
 const catalogs: Record<Language, Record<ExportLabel, string>> = { en, es };
+
+/** Both catalogs, for the placeholder check (test/invariants/placeholders.test.ts). */
+export const EXPORT_LABELS = { en, es } as const;
 
 export type Translate = (key: ExportLabel, values?: Record<string, string | number>) => string;
 

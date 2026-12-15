@@ -1,6 +1,7 @@
 // Every email the product sends, in both languages. Plain text: it reaches
 // every inbox, and a sign-in link needs nothing more.
 import type { Language } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import { z } from 'zod';
 
 export interface RenderedEmail {
@@ -23,7 +24,7 @@ const FALLBACK = {
 } as const;
 /** The button's words for each sign-in email, in both languages. */
 const BUTTON = {
-  signIn: { en: 'Sign in to Entrisa', es: 'Entrar en Entrisa' },
+  signIn: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   confirm: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite: { en: 'Accept invite', es: 'Aceptar invitación' },
 } as const;
@@ -72,13 +73,28 @@ const CANCEL_REASON = {
     en: 'It’s missing something we need',
     es: 'Le falta algo que necesitamos',
   },
-  switching: { en: 'We’re switching to another tool', es: 'Cambiamos a otra herramienta' },
+  switching: { en: 'We’re switching to another tool', es: 'Estamos cambiando a otra herramienta' },
   other: { en: 'Something else', es: 'Otro motivo' },
 } as const;
 const PLAN_NAME = {
   monthly: { en: 'monthly', es: 'mensual' },
   yearly: { en: 'yearly', es: 'anual' },
 } as const;
+
+// The 60-day refund (decision 0080): the amount and the dates, never card details.
+const GuaranteeData = z.object({
+  organizationName: z.string(),
+  amountCents: z.int().nonnegative(),
+  refundedAt: z.iso.datetime({ offset: true }),
+  recordsUntil: z.iso.datetime({ offset: true }),
+  timeZone: z.string(),
+});
+type GuaranteeData = z.infer<typeof GuaranteeData>;
+const GuaranteeNoticeData = GuaranteeData.extend({ ownerName: z.string(), ownerEmail: z.email() });
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** A day in the site's time zone, in the email's language: "Feb 12, 2027", "12 feb 2027". */
+const day = (iso: string, timeZone: string, language: Language) =>
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone }).format(new Date(iso));
 
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
 
@@ -235,8 +251,8 @@ export const TEMPLATES = {
       const notes = d.notes.length ? `\n\n${d.notes.join('\n')}` : '';
       return language === 'es'
         ? {
-            subject: `${who(d)} llegó a ${d.locationName} para verle`,
-            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y viene a verle.${notes}`,
+            subject: `${who(d)} llegó a ${d.locationName} y pregunta por usted`,
+            text: `Hola ${d.hostName}:\n\n${who(d)}, ${d.visitorType.toLowerCase()}, se registró en ${d.locationName} a las ${d.at} y está aquí para reunirse con usted.${notes}`,
           }
         : {
             subject: `${who(d)} is here to see you at ${d.locationName}`,
@@ -250,7 +266,7 @@ export const TEMPLATES = {
       language === 'es'
         ? {
             subject: `${who(d)} no pudo registrarse en ${d.locationName}`,
-            text: `Hola ${d.hostName}:\n\n${who(d)} vino a verle a ${d.locationName}, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
+            text: `Hola ${d.hostName}:\n\n${who(d)} vino a ${d.locationName} para reunirse con usted, pero el registro del sitio no le permitió entrar (${d.at}). Puede estar esperando en la entrada.`,
           }
         : {
             subject: `${who(d)} could not sign in at ${d.locationName}`,
@@ -363,6 +379,43 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the owner who asked for the 60-day refund (decision 0080), in their language.
+  guarantee_refunded: {
+    data: GuaranteeData,
+    render: (d: GuaranteeData, language: Language): RenderedEmail => {
+      const amount = dollars(d.amountCents);
+      const on = day(d.refundedAt, d.timeZone, language);
+      const until = day(d.recordsUntil, d.timeZone, language);
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `Reembolsamos ${amount} y su plan de Entrisa terminó`,
+            text: `Reembolsamos ${amount} el ${on}. Suele aparecer en su estado de cuenta en 5 a 10 días hábiles.\n\nEl plan de ${d.organizationName} terminó. Puede entrar y descargar sus registros hasta el ${until}.\n\n¿Preguntas? Responda a este correo o escriba a ${COMPANY.email}.`,
+          }
+        : {
+            subject: `We refunded ${amount} and your Entrisa plan has ended`,
+            text: `We refunded ${amount} on ${on}. It usually shows on your statement in 5 to 10 business days.\n\nThe plan for ${d.organizationName} has ended. You can sign in and download your records until ${until}.\n\nQuestions? Reply to this email or write to ${COMPANY.email}.`,
+          };
+    },
+  },
+  // To the company's own inbox: a site took the 60-day refund (decision 0080).
+  guarantee_refund_notice: {
+    data: GuaranteeNoticeData,
+    render: (d: z.infer<typeof GuaranteeNoticeData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const amount = dollars(d.amountCents);
+      const on = day(d.refundedAt, d.timeZone, language);
+      return language === 'es'
+        ? {
+            subject: `${site} pidió el reembolso de 60 días: ${amount}`,
+            text: `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, pidió el reembolso completo desde Facturación. Se reembolsaron ${amount} el ${on} y la suscripción terminó.`,
+          }
+        : {
+            subject: `${site} took the 60-day refund: ${amount}`,
+            text: `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, asked for the full refund from Billing. ${amount} was refunded on ${on} and the subscription has ended.`,
+          };
+    },
+  },
 } as const;
 
 export type TemplateName = keyof typeof TEMPLATES;
@@ -390,6 +443,10 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.booking_canceled.render(TEMPLATES.booking_canceled.data.parse(d), l),
   booking_request_staff: (d, l) =>
     TEMPLATES.booking_request_staff.render(TEMPLATES.booking_request_staff.data.parse(d), l),
+  guarantee_refunded: (d, l) =>
+    TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
+  guarantee_refund_notice: (d, l) =>
+    TEMPLATES.guarantee_refund_notice.render(TEMPLATES.guarantee_refund_notice.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

@@ -44,6 +44,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   org_branding: 'org_id',
   subscriptions: 'org_id',
   billing_events: 'org_id',
+  guarantee_refund_events: 'org_id',
   documents: 'org_id',
   pending_uploads: 'org_id',
   visit_documents: 'org_id',
@@ -61,6 +62,9 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   previous_records: 'org_id',
   setup_forms: 'org_id',
   review_asks: 'org_id',
+  auditor_links: 'org_id',
+  record_seals: 'org_id',
+  pack_baselines: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
   check_in_counts: 'org_id',
@@ -243,6 +247,31 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  auditor_links: async (tx, orgId) =>
+    tx
+      .insertInto('auditor_links')
+      .values({
+        org_id: orgId,
+        token_hash: createHash('sha256').update(randomBytes(24)).digest('hex'),
+        from_date: '2026-01-01',
+        to_date: '2026-01-31',
+        expires_at: sql<Date>`now() + interval '7 days'`,
+        created_by: await makeUser(tx, orgId),
+      })
+      .execute(),
+  // A first seal (no previous) on a far-off random day: a site has one seal a day.
+  record_seals: (tx, orgId) =>
+    tx
+      .insertInto('record_seals')
+      .values({
+        org_id: orgId,
+        day: sql<string>`date '2000-01-01' + floor(random() * 3000000)::int`,
+        timezone: 'UTC',
+        evidence_rows: 0,
+        digest: 'a'.repeat(64),
+        hash: 'b'.repeat(64),
+      })
+      .execute(),
   webhook_endpoints: makeWebhookEndpoint,
   webhook_deliveries: async (tx, orgId) =>
     tx
@@ -517,6 +546,12 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         type: 'customer.subscription.created',
       })
       .execute(),
+  guarantee_refund_events: (tx, orgId) =>
+    tx
+      .insertInto('guarantee_refund_events')
+      // 'failed' may repeat; 'requested' and 'completed' are once per organization.
+      .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
+      .execute(),
   check_in_counts: async (tx, orgId) =>
     tx
       .insertInto('check_in_counts')
@@ -532,5 +567,10 @@ export const FACTORIES: Record<TenantTable, Factory> = {
     tx
       .insertInto('review_asks')
       .values({ org_id: orgId, dismissals: 1, hidden_until: new Date(Date.now() + 86_400_000) })
+      .execute(),
+  pack_baselines: (tx, orgId) =>
+    tx
+      .insertInto('pack_baselines')
+      .values({ org_id: orgId, pack_id: 'starter', pack_version: 1, reason: 'backfill' })
       .execute(),
 };

@@ -43,6 +43,10 @@ const SignUpPage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.LoginPage })),
 );
+// Sign-up's "See what visitors will see" (decision 0078): with the account screens.
+const PackPreviewPage = lazy(() =>
+  import('./account/PackPreviewPage.tsx').then((m) => ({ default: m.PackPreviewPage })),
+);
 const AuthPage = lazy(() =>
   import('./account/AccountPages.tsx').then((m) => ({ default: m.AuthPage })),
 );
@@ -56,6 +60,11 @@ const ManagePage = lazy(() =>
 );
 const DetailsPage = lazy(() =>
   import('./booking/BookingApp.tsx').then((m) => ({ default: m.DetailsPage })),
+);
+
+// The auditor's page (decision 0082): its own download too.
+const AuditorPage = lazy(() =>
+  import('./auditor/AuditorPage.tsx').then((m) => ({ default: m.AuditorPage })),
 );
 
 /** Shown at once while a screen's code downloads, so a slow connection never looks like a blank page. */
@@ -89,6 +98,13 @@ export function App() {
         <Suspense fallback={<Loading />}>
           <SignUpPage />
         </Suspense>
+      </Route>
+      <Route path="/packs/:packId/preview">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <PackPreviewPage packId={params.packId} />
+          </Suspense>
+        )}
       </Route>
       <Route path="/login">
         <Suspense fallback={<Loading />}>
@@ -126,6 +142,13 @@ export function App() {
         {(params) => (
           <Suspense fallback={<Loading />}>
             <DetailsPage token={params.token} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/auditor/:token">
+        {(params) => (
+          <Suspense fallback={<Loading />}>
+            <AuditorPage key={params.token} token={params.token} />
           </Suspense>
         )}
       </Route>
