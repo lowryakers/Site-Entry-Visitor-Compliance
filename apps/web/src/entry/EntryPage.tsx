@@ -45,6 +45,8 @@ import { onDemand, whenIdle } from '../ui/on-demand.tsx';
 import { retryableImport } from '../ui/retryable-import.ts';
 import { CallButton, FallbackSentence, fallbackStore, useTooLong } from './fallback.tsx';
 import { kioskKept } from './kiosk-keys.ts';
+import type * as KioskModule from './KioskOffline.tsx';
+import type { KeptRequest } from './KioskOffline.tsx';
 
 const importDocumentStep = retryableImport(
   () => import('./DocumentStep.tsx'),
@@ -407,9 +409,6 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
 }
 
 type SiteLogo = { src: string; alt: string } | undefined;
-
-import type * as KioskModule from './KioskOffline.tsx';
-import type { KeptRequest } from './KioskOffline.tsx';
 
 function siteLogo(config: EntryConfig): SiteLogo {
   return config.site.logoUrl
