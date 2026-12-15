@@ -13,6 +13,7 @@ import { PAPER_FORM_HOURS, PAPER_FORM_TEXT_MAX } from '@app/shared/rules';
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
+import { trackSave } from '../pending-saves.ts';
 import type { UploadSource } from '../../ui/direct-upload.ts';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
@@ -339,7 +340,9 @@ export function PaperFormReview({ draftId }: { draftId: string }) {
                 content={draft.content as Content}
                 type={type}
                 onPreview={() => act(() => paperFormApi.preview(draft.id, type.key))}
-                onApprove={() => act(() => paperFormApi.approve(draft.id, type.key))}
+                onApprove={() =>
+                  act(() => trackSave(() => paperFormApi.approve(draft.id, type.key)))
+                }
               />
             ))}
           </div>
