@@ -5,6 +5,8 @@ import type { StaffEmailSettings } from '@app/shared';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
+import { SaveStatus } from '../parts.tsx';
+import { useSave } from '../pending-saves.ts';
 import { staffEmailsApi } from '../staff-emails-api.ts';
 import { failureReason } from './SetupPage.tsx';
 
@@ -14,8 +16,11 @@ export function EmailsSection({ onLoaded }: { onLoaded: () => void }) {
   const [settings, setSettings] = useState<StaffEmailSettings | null>(null);
   const [failed, setFailed] = useState(false);
   const [address, setAddress] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  // Through the save tracker (decision 0086): "Saving…" and "Saved" come from it,
+  // and leaving mid-save warns.
+  const saving = useSave();
+  const busy = saving.state.saving;
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     staffEmailsApi
@@ -27,17 +32,13 @@ export function EmailsSection({ onLoaded }: { onLoaded: () => void }) {
   }, [onLoaded]);
 
   const save = async (next: StaffEmailSettings) => {
-    setBusy(true);
-    setStatus(null);
+    setError(null);
     try {
-      setSettings(await staffEmailsApi.save({ ...next, language }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      setSettings(await saving.run(() => staffEmailsApi.save({ ...next, language })));
       return true;
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setError(t('setup.saveFailed', { reason: failureReason(err) }));
       return false;
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -102,7 +103,8 @@ export function EmailsSection({ onLoaded }: { onLoaded: () => void }) {
               </Button>
             </form>
           )}
-          {status && <Notice tone={status.tone}>{status.text}</Notice>}
+          <SaveStatus save={saving.state} saved="settings" />
+          {error && <Notice tone="warning">{error}</Notice>}
         </>
       )}
     </section>
