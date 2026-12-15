@@ -53,11 +53,46 @@ export type SafetyVideoWatchResponse = z.infer<typeof SafetyVideoWatchResponse>;
 export const VisitVideoWatch = z.object({
   version: z.number().int().min(1),
   watchedAt: z.iso.datetime({ offset: true }),
-  place: z.enum(['invite', 'gate']),
+  /** On the invite page, at the gate's step, or on their own phone from the gate's code. */
+  place: z.enum(['invite', 'gate', 'phone']),
   /** Watched on an earlier visit, signed in with this same phone. */
   earlierVisit: z.boolean(),
 });
 export type VisitVideoWatch = z.infer<typeof VisitVideoWatch>;
+
+// ── On the visitor's own phone, from the gate's code ────────────────────────
+// Where the site does not show it at the gate: the gate shows a code and a
+// short link (a ticket); the visitor watches on their phone; the gate sees it.
+
+/** A watch ticket's link token: 192 random bits. */
+export const VideoTicketToken = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/** What the gate shows: the link's token (the page is /w/<token>), and when it stops working. */
+export const VideoTicket = z.object({
+  token: VideoTicketToken,
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+export type VideoTicket = z.infer<typeof VideoTicket>;
+
+/** The gate asks whether the ticket was watched. A POST, so the token is never in a URL. */
+export const VideoTicketStatusRequest = z.strictObject({ token: VideoTicketToken });
+export type VideoTicketStatusRequest = z.input<typeof VideoTicketStatusRequest>;
+
+export const VideoTicketStatus = z.object({ state: z.enum(['waiting', 'watched', 'ended']) });
+export type VideoTicketStatus = z.infer<typeof VideoTicketStatus>;
+
+/** The page the link opens on the visitor's phone. */
+export const VideoTicketPage = z.object({
+  state: z.enum(['open', 'watched', 'ended']),
+  site: z.object({
+    organizationName: z.string(),
+    locationName: z.string(),
+    brandColor: z.string().nullable(),
+  }),
+  /** The site's video now; null when it has none any more. */
+  safetyVideo: SiteSafetyVideo.nullable(),
+});
+export type VideoTicketPage = z.infer<typeof VideoTicketPage>;
 
 // ── Staff ───────────────────────────────────────────────────────────────────
 

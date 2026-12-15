@@ -235,6 +235,15 @@ export const SignInRequest = z.strictObject({
    * before (the invite or an earlier visit, which the site checks itself).
    */
   safetyVideoWatched: z.uuid().optional(),
+  /**
+   * Watched on the visitor's own phone from the gate's code (decision 0089):
+   * the ticket's token. The site checks it was watched to the end, for the
+   * current version, at this site, and takes it once.
+   */
+  safetyVideoTicket: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -312,6 +321,7 @@ export const PreviewSignInRequest = SignInRequest.omit({
   booking: true,
   inviteToken: true,
   safetyVideoWatched: true,
+  safetyVideoTicket: true,
 });
 export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
 export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;

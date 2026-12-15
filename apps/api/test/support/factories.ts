@@ -76,6 +76,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   safety_videos: 'org_id',
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
+  video_watch_tickets: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -354,6 +355,19 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         video_version: 1,
       })
       .execute(),
+  video_watch_tickets: async (tx, orgId) => {
+    const entry = await makeEntryPoint(tx, orgId);
+    return tx
+      .insertInto('video_watch_tickets')
+      .values({
+        org_id: orgId,
+        location_id: entry.location_id,
+        entry_point_id: entry.id,
+        video_id: await makeSafetyVideo(tx, orgId),
+        token_hash: hex64(),
+      })
+      .execute();
+  },
   visit_video_watches: async (tx, orgId) =>
     tx
       .insertInto('visit_video_watches')

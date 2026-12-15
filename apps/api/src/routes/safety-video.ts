@@ -24,11 +24,16 @@ import {
   SafetyVideoWatchRequest,
   SafetyVideoWatchResponse,
   UploadTicket,
+  VideoTicket,
+  VideoTicketPage,
+  VideoTicketStatus,
+  VideoTicketStatusRequest,
   type Language,
 } from '@app/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { createHash } from 'node:crypto';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -36,6 +41,11 @@ import { inviteEnded, resolveInvite } from '../domain/invites.ts';
 import {
   captionsText,
   checkCaptions,
+  createTicket,
+  openTicketLocation,
+  recordTicketWatch,
+  ticketPage,
+  ticketStatus,
   inlineVideoRange,
   inlineVideoSize,
   isMp4,
@@ -50,7 +60,9 @@ import {
   videoMaxBytes,
   videoSettings,
 } from '../domain/safety-video.ts';
-import { primaryLocation } from '../domain/scheduling.ts';
+import { primaryLocation, requireLive } from '../domain/scheduling.ts';
+import { getBranding } from '../domain/branding.ts';
+import { hashToken } from '../domain/tokens.ts';
 import {
   CONFIRM_BUDGET_MS,
   confirmUpload,
@@ -71,6 +83,7 @@ import { userOf } from '../http/user-auth.ts';
 import type { Storage } from '../storage/index.ts';
 
 const keepers = { access: 'user', roles: ['owner', 'admin'] } as const;
+const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 const EntryParams = z.object({ entryToken: z.string() });
 const TokenParams = z.object({ token: z.string() });
@@ -464,6 +477,124 @@ export const safetyVideoRoutes =
         const invite = await openInvite(request.params.token);
         return withTenant(db, invite.orgId, (tx) =>
           recordInviteWatch(tx, invite, request.body.videoId),
+        );
+      },
+    );
+
+    // ── On the visitor's own phone, from the gate's code ──────────────────
+    // Where the site does not show the video at the gate, the gate (a phone
+    // or a kiosk) makes a ticket and shows its code and link; it then asks,
+    // every few seconds, whether it was watched.
+    app.post(
+      '/api/entry/:entryToken/safety-video/tickets',
+      {
+        config: { access: 'entry', ...limit(20) },
+        schema: { params: EntryParams, response: { 200: VideoTicket } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        if (entry.demo) throw NO_VIDEO();
+        return withTenant(db, entry.orgId, (tx) => createTicket(tx, entry));
+      },
+    );
+    app.post(
+      '/api/entry/:entryToken/safety-video/tickets/status',
+      {
+        config: { access: 'entry', ...limit(120) },
+        schema: {
+          params: EntryParams,
+          body: VideoTicketStatusRequest,
+          response: { 200: VideoTicketStatus },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        return withTenant(db, entry.orgId, (tx) =>
+          ticketStatus(tx, entry.locationId, request.body.token),
+        );
+      },
+    );
+
+    /** A ticket's link, opened before the org is known. */
+    const ticketOf = async (token: string) => {
+      if (!TOKEN.test(token)) throw notFound();
+      const { rows } = await sql<{ org_id: string; ticket_id: string; open: boolean }>`
+        SELECT * FROM app.resolve_video_ticket(${hashToken(token)})`.execute(db);
+      const row = rows[0];
+      if (!row) throw notFound();
+      await requireLive(db, row.org_id, o.billingEnabled);
+      return { orgId: row.org_id, ticketId: row.ticket_id };
+    };
+    /** An open ticket's site, for its playback links. */
+    const openTicket = async (token: string) => {
+      const t = await ticketOf(token);
+      const locationId = await withTenant(db, t.orgId, (tx) => openTicketLocation(tx, t.ticketId));
+      return { ...t, locationId };
+    };
+    const ticketPaths = (token: string) => ({
+      file: `/api/video-tickets/${token}/safety-video/file`,
+      captions: (l: Language) => `/api/video-tickets/${token}/safety-video/captions/${l}`,
+    });
+    app.get(
+      '/api/video-tickets/:token',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: VideoTicketPage } },
+      },
+      async (request) => {
+        const t = await ticketOf(request.params.token);
+        return withTenant(db, t.orgId, async (tx) =>
+          ticketPage(tx, t.ticketId, (await getBranding(tx)).brandColor),
+        );
+      },
+    );
+    app.get(
+      '/api/video-tickets/:token/safety-video',
+      {
+        config: { access: 'public', ...limit(60) },
+        schema: { params: TokenParams, response: { 200: SafetyVideoPlayback } },
+      },
+      async (request) => {
+        const t = await openTicket(request.params.token);
+        const source = await withTenant(db, t.orgId, (tx) => playbackSource(tx, t.locationId));
+        if (!source) throw NO_VIDEO();
+        return playbackFor(storage, source, ticketPaths(request.params.token));
+      },
+    );
+    app.get(
+      '/api/video-tickets/:token/safety-video/file',
+      { config: { access: 'public', file: true, ...limit(600) }, schema: { params: TokenParams } },
+      async (request, reply) => {
+        const t = await openTicket(request.params.token);
+        return sendInline(request, reply, db, t.orgId, t.locationId);
+      },
+    );
+    app.get(
+      '/api/video-tickets/:token/safety-video/captions/:language',
+      {
+        config: { access: 'public', file: true, ...limit(60) },
+        schema: { params: TokenCaptionsParams },
+      },
+      async (request, reply) => {
+        const t = await openTicket(request.params.token);
+        return sendCaptions(reply, db, t.orgId, t.locationId, request.params.language);
+      },
+    );
+    // Played to the end without skipping ahead, as the phone's player measured it.
+    app.post(
+      '/api/video-tickets/:token/watched',
+      {
+        config: { access: 'public', ...limit(10) },
+        schema: {
+          params: TokenParams,
+          body: SafetyVideoWatchRequest,
+          response: { 200: VideoTicketStatus },
+        },
+      },
+      async (request) => {
+        const t = await ticketOf(request.params.token);
+        return withTenant(db, t.orgId, (tx) =>
+          recordTicketWatch(tx, t.ticketId, request.body.videoId),
         );
       },
     );

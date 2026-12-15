@@ -10,6 +10,9 @@
 //     "watched now"; every earlier watch is looked up here, never trusted.
 import type {
   Language,
+  VideoTicket,
+  VideoTicketPage,
+  VideoTicketStatus,
   SafetyVideoPlayback,
   SafetyVideoSettings,
   SafetyVideoWatchResponse,
@@ -25,6 +28,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { retireUploadedObject } from '../storage/retire.ts';
+import { hashToken, newToken } from './tokens.ts';
 import type { Storage } from '../storage/types.ts';
 
 /** A playback link works this long (20 minutes); the player asks for a new one after. */
@@ -451,8 +455,10 @@ export interface WatchToRecord {
   videoId: string;
   version: number;
   watchedAt: Date;
-  place: 'invite' | 'gate';
+  place: 'invite' | 'gate' | 'phone';
   earlierVisit: boolean;
+  /** The ticket it came from (watched on the visitor's phone): taken with the visit. */
+  ticketId?: string;
 }
 
 /**
@@ -468,6 +474,8 @@ export async function watchForSignIn(
   given: {
     watchedNow: string | undefined;
     inviteId: string | null;
+    /** A watch ticket's token: watched on the visitor's own phone from the gate's code. */
+    ticket?: string | undefined;
     returningTokenId: string | null;
   },
 ): Promise<WatchToRecord | null> {
@@ -489,6 +497,30 @@ export async function watchForSignIn(
       .executeTakeFirst();
     if (row) return { ...base, watchedAt: row.watched_at, place: 'invite', earlierVisit: false };
   }
+  if (given.ticket) {
+    // This site's ticket, watched to the end for the current version, made
+    // in the last two hours, and not taken by another sign-in yet. Locked, so
+    // two sign-ins at once take it once.
+    const row = await tx
+      .selectFrom('video_watch_tickets')
+      .select(['id', 'watched_at'])
+      .where('token_hash', '=', hashToken(given.ticket))
+      .where('location_id', '=', locationId)
+      .where('video_id', '=', video.id)
+      .where('watched_at', 'is not', null)
+      .where('used_at', 'is', null)
+      .where(sql<boolean>`created_at > now() - ${TICKET_SIGN_IN_HOURS} * interval '1 hour'`)
+      .forUpdate()
+      .executeTakeFirst();
+    if (row?.watched_at)
+      return {
+        ...base,
+        watchedAt: row.watched_at,
+        place: 'phone',
+        earlierVisit: false,
+        ticketId: row.id,
+      };
+  }
   if (given.returningTokenId) {
     const row = await tx
       .selectFrom('visit_video_watches as w')
@@ -504,7 +536,7 @@ export async function watchForSignIn(
       return {
         ...base,
         watchedAt: row.watched_at,
-        place: row.place as 'invite' | 'gate',
+        place: row.place as 'invite' | 'gate' | 'phone',
         earlierVisit: true,
       };
   }
@@ -534,6 +566,12 @@ export async function recordVisitWatch(
       earlier_visit: w.earlierVisit,
     })
     .execute();
+  if (w.ticketId)
+    await tx
+      .updateTable('video_watch_tickets')
+      .set({ used_at: sql<Date>`now()`, visit_id: visitId })
+      .where('id', '=', w.ticketId)
+      .execute();
 }
 
 /** A visit's watch, as the record and the audit packet show it. */
@@ -547,7 +585,7 @@ export async function visitWatch(tx: TenantTx, visitId: string): Promise<VisitVi
     ? {
         version: row.video_version,
         watchedAt: row.watched_at.toISOString(),
-        place: row.place as 'invite' | 'gate',
+        place: row.place as WatchToRecord['place'],
         earlierVisit: row.earlier_visit,
       }
     : null;
@@ -570,9 +608,122 @@ export async function visitWatches(
       {
         version: r.video_version,
         watchedAt: r.watched_at.toISOString(),
-        place: r.place as 'invite' | 'gate',
+        place: r.place as WatchToRecord['place'],
         earlierVisit: r.earlier_visit,
       },
     ]),
   );
+}
+
+// ── Watching it on one's own phone, from the gate's code ────────────────────
+
+/** A ticket's link works this long to watch; a watched one this long to sign in with. */
+export const TICKET_WATCH_HOURS = 1;
+export const TICKET_SIGN_IN_HOURS = 2;
+
+/** The gate's code: a new ticket for the site's current video, at this entry point. */
+export async function createTicket(
+  tx: TenantTx,
+  entry: { orgId: string; locationId: string; entryPointId: string },
+): Promise<VideoTicket> {
+  const video = await currentRow(tx, entry.locationId);
+  if (!video) throw new HttpError(404, 'not_found', 'This site has no safety video');
+  const token = newToken();
+  const row = await tx
+    .insertInto('video_watch_tickets')
+    .values({
+      org_id: entry.orgId,
+      location_id: entry.locationId,
+      entry_point_id: entry.entryPointId,
+      video_id: video.id,
+      token_hash: hashToken(token),
+    })
+    .returning('created_at')
+    .executeTakeFirstOrThrow();
+  return {
+    token,
+    expiresAt: new Date(row.created_at.getTime() + TICKET_WATCH_HOURS * 3_600_000).toISOString(),
+  };
+}
+
+/** The gate asks about its own ticket: anything else (another site's, unknown) has ended. */
+export async function ticketStatus(
+  tx: TenantTx,
+  locationId: string,
+  token: string,
+): Promise<VideoTicketStatus> {
+  const row = await tx
+    .selectFrom('video_watch_tickets')
+    .select([
+      'video_id',
+      'watched_at',
+      'used_at',
+      sql<boolean>`created_at > now() - ${TICKET_WATCH_HOURS} * interval '1 hour'`.as('open'),
+    ])
+    .where('token_hash', '=', hashToken(token))
+    .where('location_id', '=', locationId)
+    .executeTakeFirst();
+  const video = await currentRow(tx, locationId);
+  if (!row || row.used_at || row.video_id !== video?.id) return { state: 'ended' };
+  if (row.watched_at) return { state: 'watched' };
+  return { state: row.open ? 'waiting' : 'ended' };
+}
+
+async function ticketRow(tx: TenantTx, ticketId: string) {
+  return tx
+    .selectFrom('video_watch_tickets')
+    .select(['id', 'org_id', 'location_id', 'video_id', 'watched_at', 'used_at'])
+    .select(sql<boolean>`created_at > now() - ${TICKET_WATCH_HOURS} * interval '1 hour'`.as('open'))
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+}
+
+/** The page the link opens: the site's name and its video, while the ticket is open. */
+export async function ticketPage(
+  tx: TenantTx,
+  ticketId: string,
+  brandColor: string | null,
+): Promise<VideoTicketPage> {
+  const t = await ticketRow(tx, ticketId);
+  const site = await tx
+    .selectFrom('locations as l')
+    .innerJoin('organizations as o', 'o.id', 'l.org_id')
+    .select(['o.name as organizationName', 'l.name as locationName'])
+    .where('l.id', '=', t.location_id)
+    .executeTakeFirstOrThrow();
+  const video = await siteSafetyVideo(tx, t.location_id);
+  const current = video?.id === t.video_id;
+  return {
+    state: t.watched_at && current ? 'watched' : t.open && current && !t.used_at ? 'open' : 'ended',
+    site: { ...site, brandColor },
+    safetyVideo: current ? video : null,
+  };
+}
+
+/** The ticket's location, for its playback links, while it is open to watch. */
+export async function openTicketLocation(tx: TenantTx, ticketId: string): Promise<string> {
+  const t = await ticketRow(tx, ticketId);
+  if (!t.open || t.used_at) throw TICKET_ENDED();
+  return t.location_id;
+}
+
+const TICKET_ENDED = () =>
+  new HttpError(410, 'link_invalid', 'This link has ended. Get a new code at the gate.');
+
+/** Played to the end on the visitor's phone: the ticket is watched, once. */
+export async function recordTicketWatch(
+  tx: TenantTx,
+  ticketId: string,
+  videoId: string,
+): Promise<VideoTicketStatus> {
+  const t = await ticketRow(tx, ticketId);
+  if (!t.open || t.used_at) throw TICKET_ENDED();
+  const video = await currentRow(tx, t.location_id);
+  if (video?.id !== videoId || t.video_id !== videoId) throw REPLACED();
+  await tx
+    .updateTable('video_watch_tickets')
+    .set({ watched_at: sql<Date>`coalesce(watched_at, now())` })
+    .where('id', '=', ticketId)
+    .execute();
+  return { state: 'watched' };
 }

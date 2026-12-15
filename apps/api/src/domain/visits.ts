@@ -593,6 +593,7 @@ export async function signIn(
     : await watchForSignIn(tx, entry.locationId, {
         watchedNow: request.safetyVideoWatched,
         inviteId: invite?.inviteId ?? null,
+        ticket: request.safetyVideoTicket,
         returningTokenId: presented?.id ?? null,
       });
 

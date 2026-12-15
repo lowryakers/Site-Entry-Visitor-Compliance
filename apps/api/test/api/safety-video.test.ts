@@ -3,7 +3,9 @@
 // playback links, and when a watch counts at sign-in: a full watch at the
 // gate, the invite's watch, an earlier visit with the same phone; never a
 // replaced version's; never at the gate when the site has turned that off.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   EntryConfig,
   ErrorResponse,
@@ -16,6 +18,9 @@ import {
   SafetyVideoWatchResponse,
   SignInResponse,
   UploadTicket,
+  VideoTicket,
+  VideoTicketPage,
+  VideoTicketStatus,
   VisitDetail,
   type EntryVisitorType,
   type SignInRequest,
@@ -27,6 +32,7 @@ import type { Database } from '../../src/db/database.ts';
 import { isMp4, PLAYBACK_TTL_SECONDS } from '../../src/domain/safety-video.ts';
 import { loadExport } from '../../src/exports/records.ts';
 import { withTenant } from '../../src/db/tenant.ts';
+import { redactPathSecrets } from '../../src/leads/routes.ts';
 import { buildServer } from '../../src/server.ts';
 import { s3Storage } from '../../src/storage/s3.ts';
 import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
@@ -566,6 +572,134 @@ describe('a watch before arriving, through the invite', () => {
     ).toBe(200);
     const res = await gate(o);
     expect(res.statusCode, res.body).toBe(200);
+  });
+});
+
+describe('a walk-in with "at the gate" off: watched on their own phone, from the gate’s code', () => {
+  async function switchedOff() {
+    const o = await siteWithVideo();
+    await send('PUT', '/api/staff/safety-video/at-gate', {
+      cookie: o.site.cookie,
+      payload: { atGate: false },
+    });
+    return o;
+  }
+  const ticketFor = async (site: SignedUp) => {
+    const res = await send('POST', `/api/entry/${site.entryToken}/safety-video/tickets`);
+    expect(res.statusCode, res.body).toBe(200);
+    return VideoTicket.parse(res.json());
+  };
+  const status = async (site: SignedUp, token: string) =>
+    VideoTicketStatus.parse(
+      (
+        await send('POST', `/api/entry/${site.entryToken}/safety-video/tickets/status`, {
+          payload: { token },
+        })
+      ).json(),
+    ).state;
+
+  it('phone watch, then sign-in at the gate succeeds; without the watch it is still refused', async () => {
+    const { site, contractor, video } = await switchedOff();
+    const ticket = await ticketFor(site);
+    expect(await status(site, ticket.token)).toBe('waiting');
+    // Not watched yet: the sign-in with the ticket is refused as before.
+    const early = await signIn(site, contractor, { safetyVideoTicket: ticket.token });
+    expect(code(early)).toBe('video_before_arrival');
+
+    // On the visitor's own phone: the page, the video, played to the end.
+    const page = VideoTicketPage.parse(
+      (await send('GET', `/api/video-tickets/${ticket.token}`)).json(),
+    );
+    expect(page).toMatchObject({ state: 'open', safetyVideo: { id: video.id, version: 1 } });
+    const play = SafetyVideoPlayback.parse(
+      (await send('GET', `/api/video-tickets/${ticket.token}/safety-video`)).json(),
+    );
+    expect((await send('GET', play.url, { headers: { range: 'bytes=0-9' } })).statusCode).toBe(206);
+    const watched = await send('POST', `/api/video-tickets/${ticket.token}/watched`, {
+      payload: { videoId: video.id },
+    });
+    expect(watched.statusCode, watched.body).toBe(200);
+    expect(await status(site, ticket.token)).toBe('watched');
+
+    const res = await signIn(site, contractor, { safetyVideoTicket: ticket.token });
+    expect(res.statusCode, res.body).toBe(200);
+    const { visitId } = await visitIdOf(site, res);
+    expect((await detail(site, visitId)).safetyVideo).toMatchObject({
+      version: 1,
+      place: 'phone',
+      earlierVisit: false,
+    });
+    // Taken once: the same ticket covers no one else, and the gate sees it ended.
+    expect(code(await signIn(site, contractor, { safetyVideoTicket: ticket.token }))).toBe(
+      'video_before_arrival',
+    );
+    expect(await status(site, ticket.token)).toBe('ended');
+    // Without any watch, a walk-in is still refused.
+    expect(code(await signIn(site, contractor))).toBe('video_before_arrival');
+  });
+
+  it('a ticket counts only at its own site, for the current version, and runs out', async () => {
+    const a = await switchedOff();
+    const b = await switchedOff();
+    const ticket = await ticketFor(a.site);
+    await send('POST', `/api/video-tickets/${ticket.token}/watched`, {
+      payload: { videoId: a.video.id },
+    });
+    // Another site's gate sees nothing and takes nothing.
+    expect(await status(b.site, ticket.token)).toBe('ended');
+    expect(code(await signIn(b.site, b.contractor, { safetyVideoTicket: ticket.token }))).toBe(
+      'video_before_arrival',
+    );
+    // Replaced after the watch: the ticket counts for nothing.
+    expect((await upload(a.site)).statusCode).toBe(200);
+    expect(await status(a.site, ticket.token)).toBe('ended');
+    expect(code(await signIn(a.site, a.contractor, { safetyVideoTicket: ticket.token }))).toBe(
+      'video_before_arrival',
+    );
+    // An hour on, an unwatched ticket's link has ended.
+    const late = await ticketFor(a.site);
+    await admin.query(
+      `UPDATE video_watch_tickets SET created_at = now() - interval '61 minutes'
+        WHERE token_hash = encode(sha256($1::bytea), 'hex')`,
+      [late.token],
+    );
+    expect(await status(a.site, late.token)).toBe('ended');
+    const v2 = (await configOf(a.site)).site.safetyVideo;
+    const res = await send('POST', `/api/video-tickets/${late.token}/watched`, {
+      payload: { videoId: v2?.id },
+    });
+    expect(res.statusCode).toBe(410);
+  });
+
+  it('the link opens the app on the visitor’s phone, not the public site’s 404', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'web-'));
+    writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
+    const web = await buildServer({ db, logLevel: 'silent', webRoot: root });
+    try {
+      const res = await web.inject({
+        url: '/w/abcdefghijklmnopqrstuvwxyz012345',
+        headers: { host: 'localhost:5173' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain('<title>app</title>');
+    } finally {
+      await web.close();
+    }
+  });
+
+  it('keeps the link’s token out of the logs, and only its hash in the database', async () => {
+    const { site } = await switchedOff();
+    const ticket = await ticketFor(site);
+    expect(redactPathSecrets(`/w/${ticket.token}`)).toBe('/w/[redacted]');
+    expect(redactPathSecrets(`/api/video-tickets/${ticket.token}/safety-video`)).toBe(
+      '/api/video-tickets/[redacted]/safety-video',
+    );
+    const { rows } = await admin.query(
+      `SELECT * FROM video_watch_tickets WHERE token_hash = encode(sha256($1::bytea), 'hex')`,
+      [ticket.token],
+    );
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows[0])).not.toContain(ticket.token);
   });
 });
 

@@ -127,6 +127,12 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/invites/:token/safety-video/captions/:language',
     'GET /api/invites/:token/safety-video/file',
     'POST /api/invites/:token/safety-video/watched',
+    // The safety video on the visitor's own phone, from the gate's code (decision 0089).
+    'GET /api/video-tickets/:token',
+    'GET /api/video-tickets/:token/safety-video',
+    'GET /api/video-tickets/:token/safety-video/captions/:language',
+    'GET /api/video-tickets/:token/safety-video/file',
+    'POST /api/video-tickets/:token/watched',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -137,6 +143,8 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/safety-video',
     'GET /api/entry/:entryToken/safety-video/captions/:language',
     'GET /api/entry/:entryToken/safety-video/file',
+    'POST /api/entry/:entryToken/safety-video/tickets',
+    'POST /api/entry/:entryToken/safety-video/tickets/status',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     // A pending document's retry from the visitor's own pass (decision 0058).
     'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',

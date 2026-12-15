@@ -19,7 +19,8 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', impo
 // sign-in cookies and same-origin checks always see one origin.
 // /packs/<id>/preview is sign-up's "See what visitors will see" (decision 0078).
 // /auditor/<token>: a link a site shares with its auditor (decision 0082).
-const APP_PATHS = /^\/(app|signup|login|auth|e|packs|auditor)(\/|$)/;
+// /w/<token>: the safety video on the visitor's own phone, from the gate's code (decision 0089).
+const APP_PATHS = /^\/(app|signup|login|auth|e|packs|auditor|w)(\/|$)/;
 // The booking pages (decision 0047), the app's own only while scheduling is on:
 // off, they are the public site's 404 like any address it does not have.
 const BOOKING_PATHS = /^\/(book|bookings)(\/|$)/;

@@ -79,7 +79,10 @@ CREATE TABLE visit_video_watches (
   video_id uuid NOT NULL,
   video_version int NOT NULL CHECK (video_version >= 1),
   watched_at timestamptz NOT NULL,
-  place text NOT NULL CHECK (place IN ('invite', 'gate')),
+  -- invite: on the invite page; gate: at the gate's step; phone: on the
+  -- visitor's own phone from the gate's code, where the site does not show it
+  -- at the gate (a watch ticket, below).
+  place text NOT NULL CHECK (place IN ('invite', 'gate', 'phone')),
   earlier_visit boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, id),
@@ -91,6 +94,53 @@ CREATE TABLE visit_video_watches (
 CREATE INDEX visit_video_watches_video ON visit_video_watches (org_id, video_id);
 SELECT app.enable_tenant_rls('visit_video_watches');
 SELECT app.make_append_only('visit_video_watches');
+
+-- ── Watching it on one's own phone, from the gate ───────────────────────────
+-- Where the site does not show the video at the gate, the gate (a visitor's
+-- phone or the kiosk) shows a code and a short link: a ticket. The visitor
+-- opens it on their own phone and plays the video to the end; the gate sees
+-- the ticket watched, and the sign-in takes it once, as the visit's watch
+-- ('phone'). Not evidence: its state moves; the visit's watch is the record.
+-- Only a hash of the link's token is kept. A ticket works an hour to watch,
+-- and two hours from when it was made to sign in with.
+CREATE TABLE video_watch_tickets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES organizations (id),
+  location_id uuid NOT NULL,
+  entry_point_id uuid NOT NULL,
+  video_id uuid NOT NULL,
+  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  watched_at timestamptz,
+  -- Taken by a sign-in: then it covers nothing else. Ids only, no key: the
+  -- visit may be purged long after this row.
+  used_at timestamptz,
+  visit_id uuid,
+  UNIQUE (org_id, id),
+  CHECK (used_at IS NULL OR watched_at IS NOT NULL),
+  FOREIGN KEY (org_id, location_id) REFERENCES locations (org_id, id),
+  FOREIGN KEY (org_id, entry_point_id) REFERENCES entry_points (org_id, id),
+  FOREIGN KEY (org_id, video_id) REFERENCES safety_videos (org_id, id)
+);
+CREATE INDEX video_watch_tickets_age ON video_watch_tickets (created_at);
+SELECT app.enable_tenant_rls('video_watch_tickets');
+
+-- The link is opened before any org is known, like an invite link: one
+-- narrow question, which ticket is this, and is it still open to watch.
+GRANT SELECT (id, org_id, token_hash, created_at) ON video_watch_tickets TO app_resolver;
+SET ROLE app_resolver;
+CREATE FUNCTION app.resolve_video_ticket(p_token_hash text)
+  RETURNS TABLE (org_id uuid, ticket_id uuid, open boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+  AS $$
+    SELECT t.org_id, t.id, t.created_at > now() - interval '1 hour'
+      FROM public.video_watch_tickets t
+     WHERE t.token_hash = p_token_hash
+  $$;
+REVOKE EXECUTE ON FUNCTION app.resolve_video_ticket(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.resolve_video_ticket(text) TO app_runtime;
+RESET ROLE;
 
 -- ── The MP4 goes through pending_uploads like every other file (0027) ───────
 -- Scope and kind 'video', no visit, booking or expiry date; up to 200 MB. The
@@ -201,8 +251,9 @@ REVOKE EXECUTE ON FUNCTION app.evidence_digest(uuid, date, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.evidence_digest(uuid, date, text) TO app_runtime, app_resolver;
 
 -- ── Retention (decisions 0021, 0088, 0089) ──────────────────────────────────
--- The body from 0043 plus two steps: a visit's watch goes with its visit, and
--- an invite's watch with its invite, each just before. The demo site never
+-- The body from 0043 plus three steps: a visit's watch goes with its visit,
+-- an invite's watch with its invite, each just before; and watch tickets two
+-- days after they were made. The demo site never
 -- has a video (the API refuses one), so wipe_demo_data is unchanged.
 SET ROLE app_resolver;
 
@@ -347,6 +398,10 @@ BEGIN
   DELETE FROM public.outbound_emails
    WHERE (sent_at IS NOT NULL OR failed_at IS NOT NULL)
      AND created_at < now() - interval '90 days';
+
+  -- Watch tickets (decision 0089) two days on: a used one's watch is the
+  -- visit's own row by then.
+  DELETE FROM public.video_watch_tickets t WHERE t.created_at < now() - interval '2 days';
 
   PERFORM set_config('app.retention_purge', 'off', true);
   RETURN removed;

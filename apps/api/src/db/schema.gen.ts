@@ -3,11 +3,12 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from "kysely";
+import type { ColumnType } from 'kysely';
 
-export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
-  ? ColumnType<S, I | undefined, U>
-  : ColumnType<T, T | undefined, T>;
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
@@ -652,6 +653,19 @@ export interface Users {
   role: string;
 }
 
+export interface VideoWatchTickets {
+  created_at: Generated<Timestamp>;
+  entry_point_id: string;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+  video_id: string;
+  visit_id: string | null;
+  watched_at: Timestamp | null;
+}
+
 export interface VisitDocuments {
   added_at: Timestamp | null;
   added_by: string | null;
@@ -754,10 +768,10 @@ export interface DB {
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
-  "growth.lead_events": GrowthLeadEvents;
-  "growth.leads": GrowthLeads;
-  "growth.suppressions": GrowthSuppressions;
-  "growth.touches": GrowthTouches;
+  'growth.lead_events': GrowthLeadEvents;
+  'growth.leads': GrowthLeads;
+  'growth.suppressions': GrowthSuppressions;
+  'growth.touches': GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
   invite_signatures: InviteSignatures;
@@ -788,11 +802,12 @@ export interface DB {
   signatures: Signatures;
   staff_email_runs: StaffEmailRuns;
   staff_email_settings: StaffEmailSettings;
-  "storage.backfill_state": StorageBackfillState;
-  "storage.deletions": StorageDeletions;
-  "storage.sweeps": StorageSweeps;
+  'storage.backfill_state': StorageBackfillState;
+  'storage.deletions': StorageDeletions;
+  'storage.sweeps': StorageSweeps;
   subscriptions: Subscriptions;
   users: Users;
+  video_watch_tickets: VideoWatchTickets;
   visit_documents: VisitDocuments;
   visit_video_watches: VisitVideoWatches;
   visitor_type_agreements: VisitorTypeAgreements;
