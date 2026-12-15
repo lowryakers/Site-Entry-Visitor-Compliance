@@ -183,7 +183,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         a: {
           en: `No software can promise that. ${P} keeps the visitor and contractor records, signed rules and screening results (passed or stopped, never the answers) that auditors usually ask to see. Your program and your auditor decide the rest.`,
-          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y los resultados de las preguntas de salud que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
+          es: `Ningún software puede prometer eso. ${P} guarda los registros de visitantes y contratistas, las reglas firmadas y los resultados de las preguntas de salud (pasó o se detuvo, nunca las respuestas) que los auditores suelen pedir. Su programa y su auditor deciden el resto.`,
         },
       },
       {
