@@ -396,7 +396,7 @@ export const staffEn = {
   'billing.askOwner': 'Ask your site’s owner to switch it back on.',
   'billing.ownerOnly': 'Only the owner can change billing.',
   'billing.trialHint':
-    'Your QR code goes live as soon as your {days}-day free trial starts. Add a card now: nothing is charged until the trial ends, and you can cancel any time before.',
+    'Your QR code goes live as soon as your {days}-day free trial starts. Add a payment method now: nothing is charged until the trial ends, and you can cancel any time before.',
   'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
   'billing.monthly': '${price} per location per month',
   'billing.yearly': '${price} per location per year',
@@ -404,7 +404,7 @@ export const staffEn = {
   'billing.startMonthly': 'Start free trial, ${price} a month',
   'billing.startYearly': 'Start free trial, ${price} a year',
   'billing.cardOnStripe':
-    'You’ll enter your card on Stripe’s page. Nothing is charged until the trial ends.',
+    'You’ll enter your payment method on Stripe’s page. Nothing is charged until the trial ends.',
   'billing.checkoutFailed': 'We couldn’t open checkout. Please try again, or write to {email}.',
   'billing.portalFailed':
     'We couldn’t open the billing portal. Please try again, or write to {email}.',
@@ -415,7 +415,7 @@ export const staffEn = {
   'billing.status.trialing': 'Free trial until {date}',
   'billing.status.active': 'Active',
   'billing.status.past_due':
-    'Payment failed. Stripe is retrying; update your card to avoid interruption. Sign-in keeps working meanwhile.',
+    'Payment failed. Stripe is retrying; update your payment method to avoid interruption. Sign-in keeps working meanwhile.',
   'billing.status.canceled': 'Canceled. QR sign-in is off.',
   'billing.status.unpaid': 'Unpaid. QR sign-in is off.',
   'billing.status.incomplete': 'Waiting for the first payment.',
@@ -428,12 +428,12 @@ export const staffEn = {
   'billing.firstCharge':
     'Your payment method is charged ${price} on {date}, unless you cancel before then.',
   'billing.manageHint':
-    'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
+    'Your payment method, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
   'billing.deletesOn':
     'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
   'billing.downloadRecords': 'Download records',
-  'billing.manage': 'Manage card, invoices and plan',
+  'billing.manage': 'Manage payment method, invoices and plan',
   'billing.keep': 'Keep my plan',
   'billing.kept': 'Your plan is active again. You won’t lose access.',
   'billing.keepFailed': 'We couldn’t keep your plan. Please try again, or write to {email}.',
@@ -497,7 +497,7 @@ export const staffEn = {
   'start.done': 'done',
   'start.trialAction': 'Start free trial',
   'start.trialThen':
-    'Then ${price} per location per month. You’ll enter your card on Stripe’s page; nothing is charged until the trial ends.',
+    'Then ${price} per location per month. You’ll enter your payment method on Stripe’s page; nothing is charged until the trial ends.',
   'start.trialYearly': 'Prefer yearly (${price}, two months free)?',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.procedure':

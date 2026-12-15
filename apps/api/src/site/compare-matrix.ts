@@ -270,7 +270,7 @@ export function matrixJson() {
       price_per_location_per_year: PRICES.yearly,
       trial_days: TRIAL_DAYS,
       notes:
-        'One price per location covers every feature marked included: no tiers, no add-ons today and no cap on sign-ins. A card is required to start the free trial.',
+        'One price per location covers every feature marked included: no tiers, no add-ons today and no cap on sign-ins. A payment method is required to start the free trial.',
     },
     vendors: MATRIX.competitors.map(vendorRow),
     features: MATRIX.features.map((f) => ({

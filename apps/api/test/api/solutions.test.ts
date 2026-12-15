@@ -223,7 +223,7 @@ describe('the solution pages (decision 0051)', () => {
       expect(price, s.path).toContain(
         `$${String(PRICES.monthly)} a month or $${String(PRICES.yearly)} a year, per location.`,
       );
-      expect(price, s.path).toContain(`${String(TRIAL_DAYS)}-day free trial. A card is required`);
+      expect(price, s.path).toContain(`${String(TRIAL_DAYS)}-day free trial. A payment method is required`);
     }
     const source = readFileSync(new URL('../../src/site/solutions.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/\$\s?3\d|\b14\b|\b390\b/);

@@ -42,8 +42,8 @@ export const PLAIN_TERMS_LINES: readonly Line[] = [
   },
   {
     section: 3,
-    en: `${n(TRIAL_DAYS)} days free. A card is needed to start. Cancel before the trial ends and you pay nothing.`,
-    es: `${n(TRIAL_DAYS)} días gratis. Se necesita una tarjeta para empezar. Si cancela antes de que termine la prueba, no paga nada.`,
+    en: `${n(TRIAL_DAYS)} days free. A payment method is needed to start. Cancel before the trial ends and you pay nothing.`,
+    es: `${n(TRIAL_DAYS)} días gratis. Se necesita un método de pago para empezar. Si cancela antes de que termine la prueba, no paga nada.`,
   },
   {
     section: 3,

@@ -1,8 +1,21 @@
-# "Your payment method is charged" (decision 0082)
+# "Payment method", not "card" (decision 0084)
 
-Sign-up (`signup.charge`), Billing during the trial (`billing.firstCharge`) and
-the refund done screen (`refund.doneStatement`), in English and Spanish.
-Billing and the refund are stubbed the way the browser suite stubs them.
+English and Spanish. Billing and the refund are stubbed the way the browser
+suite stubs them.
+
+- `*-billing-new-*`: before the trial ("Add a payment method now", "You'll
+  enter your payment method on Stripe's page").
+- `*-billing-trial-*`: during the trial (`billing.firstCharge`, "Manage payment
+  method, invoices and plan" and the note under it).
+- `*-billing-pastdue-*`: a failed payment ("update your payment method").
+- `*-pricing-home-en`, `*-pricing-faq-en`: the front page's pricing section and
+  FAQ (English only; the front page has no Spanish version).
+- `*-cost-guide-en`, `*-cost-guide-es`: the cost guide's free-plan answer, the
+  Spanish public pricing text.
+- `*-signup-charge-*`: sign-up (`signup.charge`).
+- `*-refund-done-*`: the refund done screen (`refund.doneStatement`).
+
+Devices:
 
 - `phone-android-*`: Playwright's Pixel 7 (Chromium).
 - `tablet-kiosk-*`: Playwright's Galaxy Tab S4 landscape (Chromium).
