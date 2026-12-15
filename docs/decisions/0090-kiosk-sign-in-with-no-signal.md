@@ -84,10 +84,12 @@ sent alone; others go 25 at a time.
 internet; also how WebKit behaves under the browser suite's offline switch)
 cannot know it has no signal until a request fails. When the document step
 cannot send the photo to the bucket for want of a connection, or cannot even
-fetch the code that sends it (fetched only when a file is chosen), the tablet
-marks itself offline, keeps the same file itself, and goes on to the
+fetch the code that sends it, or gets no answer within the sign-in's 8
+seconds (decision 0072: on weak Wi-Fi a request may hang rather than fail),
+the tablet marks
+itself offline, keeps the same file itself, and goes on to the
 agreements on the same tap: the visitor neither chooses the file again nor is
-stuck. Checked on every device with every request failing while the tablet
+stuck. The kiosk also fetches that code as soon as it starts. Checked on every device with every request failing while the tablet
 still says it is online; without the fallback the tablet stays on the document
 step and the test fails.
 

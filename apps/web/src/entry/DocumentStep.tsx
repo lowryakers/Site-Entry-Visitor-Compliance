@@ -32,6 +32,7 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { entrySlot } from './upload-notes.ts';
+import { FALLBACK_MS } from './fallback.tsx';
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -274,10 +275,26 @@ export function DocumentStep({
       // file itself to arrive: that goes on in the background.
       setReading(true);
       upload.ensure(expiresOn, source);
-      void upload.ticketed().then(async (uploadId) => {
+      // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+      // connection too: a request on weak Wi-Fi may hang rather than fail.
+      const ticket = onNoConnection
+        ? Promise.race([
+            upload.ticketed(),
+            new Promise<'slow'>((resolve) =>
+              setTimeout(() => {
+                resolve('slow');
+              }, FALLBACK_MS),
+            ),
+          ])
+        : upload.ticketed();
+      void ticket.then(async (uploadId) => {
         setReading(false);
-        if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error === 'network' && onNoConnection && lastPicked.current) {
+        if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+        else if (
+          (uploadId === 'slow' || upload.state.error === 'network') &&
+          onNoConnection &&
+          lastPicked.current
+        ) {
           // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
           onNoConnection();
           setKeptHere(true);

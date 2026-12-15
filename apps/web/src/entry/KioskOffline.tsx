@@ -214,6 +214,8 @@ export function startKiosk(token: string): () => void {
   window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal.
   void loadCatalog('es').catch(() => undefined);
+  // The code that sends a photo to the bucket, so choosing one never needs the network.
+  void import('../ui/upload-engine.ts').catch(() => undefined);
   if (import.meta.env.PROD && 'serviceWorker' in navigator)
     navigator.serviceWorker
       .register('/entry-sw.js', { scope: '/e/' })

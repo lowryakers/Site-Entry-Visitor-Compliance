@@ -704,3 +704,36 @@ test('connected but nothing gets through: the photo cannot reach the bucket, so 
     expect.objectContaining({ kind: 'insurance', status: 'current' }),
   ]);
 });
+
+test('the bucket never answers: after 8 seconds the tablet keeps the photo and goes on', async ({
+  page,
+  context,
+}, info) => {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kihang-${info.project.name}`);
+  await openWithSignal(page, path);
+  // Weak Wi-Fi: asking for the photo's upload hangs with no answer; everything else fails.
+  await context.route('**/*', (route) =>
+    /\/api\/entry\/[^/]+\/uploads$/.test(route.request().url())
+      ? new Promise<void>(() => undefined)
+      : route.abort(),
+  );
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Jo');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  await expect(page.getByLabel(m['agreement.typedOnly'])).toBeVisible({ timeout: 15_000 });
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  const [kept] = (await queued(page)) as { files: { kind: string; expiresOn?: string }[] }[];
+  expect(kept?.files).toEqual([{ kind: 'insurance', expiresOn: expect.any(String) as unknown }]);
+});
