@@ -33,7 +33,11 @@ import {
   type Received,
   type Receiver,
 } from '../support/webhook-receiver.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 
+// Webhook deliveries are claimed across every organization: with the shared
+// database, this file would claim (and another dispatcher could take) others' rows.
+isolatedDatabase('webhooks');
 let db: Database;
 let app: FastifyInstance;
 let receiver: Receiver;

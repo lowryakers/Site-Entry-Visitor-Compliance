@@ -8,11 +8,15 @@ import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES } from '../support/factories.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const token = () => randomBytes(24).toString('base64url');
 const minutes = (n: number) => new Date(Date.now() + n * 60_000);
 
+// The outbox claim works across every organization: with the shared database
+// it would claim other files' email, and could miss this file's among them.
+isolatedDatabase('account_functions');
 let db: Database;
 let owner: pg.Client;
 beforeAll(async () => {

@@ -368,6 +368,21 @@ details.menu,header.top a.cta-m{display:none}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
+/** The Spanish header's rules, sent only on Spanish pages, so English pages are
+ * exactly as before. "Comenzar prueba gratis" is about 70px wider than "Start
+ * free trial": on phones the logo shows only its mark (as with the demo link),
+ * cropped from the same image so the markup is the English header's, and the
+ * button still fits beside the menu button with room to spare in wider fonts.
+ * Measured at every phone width in e2e/header-fit.spec.ts. */
+const ES_HEADER_STYLE = `
+@media (max-width:480px){
+  header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
+}
+/* With the demo link too, the three fit only from about 426px in a wide font:
+   up to 440px the button is left out, as every header does under 360px. */
+@media (max-width:440px){header.top.has-demo a.cta-m{display:none}}
+`;
+
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
  * with it off every page is exactly as before. */
 const DEMO_HEADER_STYLE = `
@@ -482,7 +497,7 @@ ${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${s
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">

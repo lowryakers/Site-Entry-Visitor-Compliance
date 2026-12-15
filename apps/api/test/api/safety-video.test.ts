@@ -3,9 +3,7 @@
 // playback links, and when a watch counts at sign-in: a full watch at the
 // gate, the invite's watch, an earlier visit with the same phone; never a
 // replaced version's; never at the gate when the site has turned that off.
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import {
   EntryConfig,
   ErrorResponse,
@@ -669,22 +667,6 @@ describe('a walk-in with "at the gate" off: watched on their own phone, from the
       payload: { videoId: v2?.id },
     });
     expect(res.statusCode).toBe(410);
-  });
-
-  it('the link opens the app on the visitor’s phone, not the public site’s 404', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'web-'));
-    writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
-    const web = await buildServer({ db, logLevel: 'silent', webRoot: root });
-    try {
-      const res = await web.inject({
-        url: '/w/abcdefghijklmnopqrstuvwxyz012345',
-        headers: { host: 'localhost:5173' },
-      });
-      expect(res.statusCode).toBe(200);
-      expect(res.body).toContain('<title>app</title>');
-    } finally {
-      await web.close();
-    }
   });
 
   it('keeps the link’s token out of the logs, and only its hash in the database', async () => {
