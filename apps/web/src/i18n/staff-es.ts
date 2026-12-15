@@ -361,6 +361,16 @@ export const staffEs: StaffMessages = {
   'setup.back': 'Volver a configuración',
   'setup.save': 'Guardar cambios',
   'setup.saved': 'Guardado',
+  // es: needs a native read
+  'setup.saving': 'Guardando…',
+  // es: needs a native read
+  'leaveWhileSaving.title': 'Todavía se está guardando',
+  // es: needs a native read
+  'leaveWhileSaving.body': 'Todavía se está guardando un cambio. Si sale ahora, puede perderse.',
+  // es: needs a native read
+  'leaveWhileSaving.stay': 'Permanecer en esta página',
+  // es: needs a native read
+  'leaveWhileSaving.leave': 'Salir de todos modos',
   'setup.noChanges': 'Sin cambios',
   'setup.saveFailed': 'No se guardó: {reason}',
   'setup.english': 'Inglés',

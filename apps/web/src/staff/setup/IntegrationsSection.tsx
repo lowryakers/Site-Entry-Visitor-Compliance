@@ -6,6 +6,7 @@ import type { WebhookDelivery, WebhookState } from '@app/shared';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
+import { trackSave } from '../pending-saves.ts';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { formatDateTime } from '../format.ts';
 import { failureReason } from './SetupPage.tsx';
@@ -62,7 +63,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
     setSecret(null);
     setCopied(false);
     try {
-      const saved = await api.saveWebhook({ url: url.trim() });
+      const saved = await trackSave(() => api.saveWebhook({ url: url.trim() }));
       if (saved.saved) {
         setState(saved.state);
         setSecret(saved.secret);
@@ -81,7 +82,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
     setStatus(null);
     setSecret(null);
     try {
-      setState(await api.removeWebhook());
+      setState(await trackSave(() => api.removeWebhook()));
       setUrl('');
       setStatus({ tone: 'info', text: t('integrations.removed') });
     } catch (err) {
