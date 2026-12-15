@@ -1,5 +1,6 @@
 // Contracts for the site's own screens: who is on site, the visit log, one
 // visit in full, and the QR codes the site has.
+import { VisitVideoWatch } from './safety-video.ts';
 import { z } from 'zod';
 import { DocumentKind, Language, LocalizedText } from './content.ts';
 import { UploadStatus } from './uploads.ts';
@@ -152,6 +153,8 @@ export const VisitDetail = VisitSummary.extend({
       signedInVisitId: z.uuid(),
     }),
   ),
+  /** The site's safety video watch the visit was signed in with (decision 0089). */
+  safetyVideo: VisitVideoWatch.nullable().default(null),
 });
 export type VisitDetail = z.infer<typeof VisitDetail>;
 

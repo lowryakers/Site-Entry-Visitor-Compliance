@@ -20,3 +20,4 @@ export * from './staff-emails.ts';
 export * from './paper-forms.ts';
 export * from './auditor.ts';
 export * from './invites.ts';
+export * from './safety-video.ts';

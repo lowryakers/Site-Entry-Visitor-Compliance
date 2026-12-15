@@ -58,6 +58,9 @@ const REVIEWED = [
   'app.resolve_invite_token(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
+  // A safety video watch ticket's link, opened on the visitor's own phone
+  // before the org is known (decision 0089).
+  'app.resolve_video_ticket(p_token_hash text)',
   // Staff emails (decision 0085): which site has a weekly line, a daily log or
   // a given-up host alert due. Returns ids, a kind, a key and a time zone, never
   // a name or an address; also drops its own bookkeeping after 90 days.

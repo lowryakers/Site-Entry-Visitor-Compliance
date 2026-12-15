@@ -1,6 +1,7 @@
 // What a site's own staff see: who is on site now (the evacuation list), the
 // visit log, and each visit in full with exactly what was signed. Everything
 // runs inside withTenant, so a query can only ever see the staff member's org.
+import { visitWatch } from './safety-video.ts';
 import type {
   EntryPointInfo,
   LocalizedText,
@@ -243,6 +244,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       signedAt: c.signed_at.toISOString(),
       signedInVisitId: c.visit_id,
     })),
+    safetyVideo: await visitWatch(tx, visitId),
   };
 }
 

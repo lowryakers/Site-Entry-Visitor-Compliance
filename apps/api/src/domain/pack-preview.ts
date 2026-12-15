@@ -57,6 +57,7 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       entrisaLink: true,
       fieldLabels: {},
       // No site, so no site's own sentence or number: the default sentence.
+      safetyVideo: null,
       fallback: { sentence: null, phone: null },
     },
     visitorTypes: pack.visitorTypes.map((t) => ({

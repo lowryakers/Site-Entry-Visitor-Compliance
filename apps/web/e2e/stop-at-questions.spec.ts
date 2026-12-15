@@ -129,7 +129,7 @@ async function expectStopped(
   await page.waitForTimeout(1500);
   const after = sent.slice(at + 1);
   expect(
-    after.filter((s) => /\/(visits|uploads|returning|invite)\b/.test(s)),
+    after.filter((s) => /\/(visits|uploads|returning|invite|safety-video|video-tickets)\b/.test(s)),
     after.join('\n'),
   ).toEqual([]);
   // No later step's screen.
