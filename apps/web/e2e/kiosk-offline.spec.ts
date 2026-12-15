@@ -657,3 +657,49 @@ test('the 7-day cleanup runs as soon as the kiosk page opens', async ({ page, co
   await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
   await nothingKept(page);
 });
+
+test('connected but nothing gets through: the photo cannot reach the bucket, so the tablet keeps it and goes on', async ({
+  page,
+  context,
+}, info) => {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kinonet-${info.project.name}`);
+  await openWithSignal(page, path);
+  // The tablet still says it is online (Wi-Fi with no internet): every request fails.
+  await context.route('**/api/**', (route) => route.abort());
+  await context.route('http://127.0.0.1:4900/**', (route) => route.abort());
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Ida');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  // One Continue: the file is kept on the tablet and the agreements follow.
+  await giveDocuments(page, contractor.documents, 'en');
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  const [kept] = (await queued(page)) as { files: { kind: string; expiresOn?: string }[] }[];
+  expect(kept?.files).toEqual([{ kind: 'insurance', expiresOn: expect.any(String) as unknown }]);
+
+  // Through again: sent with its file, once.
+  await context.unrouteAll();
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return (await queued(page)).length;
+    })
+    .toBe(0);
+  const [ida] = (await onSite(page)).filter((v) => v.visitorName === 'Ida Gate');
+  const detail = (await (await page.request.get(`/api/staff/visits/${ida?.id ?? ''}`)).json()) as {
+    documents: { kind: string; status: string }[];
+  };
+  expect(detail.documents).toEqual([
+    expect.objectContaining({ kind: 'insurance', status: 'current' }),
+  ]);
+});
