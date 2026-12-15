@@ -56,7 +56,7 @@ glance.
   "Welcome back" applies, what the phone keeps of the last visit, the checks
   with the site and their one-time reuse, and the open-pass check. A first
   visit writes the last visit after its sign-in, from that same file. The
-  initial JavaScript grows by 0.8 KB (86.8 to 87.6 of 90 KB): the English
+  initial JavaScript grows by 0.8 KB (87.2 to 88.0 of 90 KB): the English
   text (rule 5 keeps it in `en.ts`), the step routing the sign-in flow itself
   owns (the "Welcome back" step, where Back leads, which documents to ask
   for, the step count) and the state that waits on the open-pass check.
