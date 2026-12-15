@@ -95,6 +95,22 @@ export async function offerable(kind: DocumentKind, timezone: string): Promise<K
   }
 }
 
+/**
+ * Every kept file whose expiry has passed by this site's date is deleted, each
+ * time a site's page opens on the phone. A file whose last day is today is
+ * still current today.
+ */
+export async function dropExpired(timezone: string): Promise<void> {
+  try {
+    const today = dayIn(timezone);
+    const all = await run<KeptFile[]>('readonly', (s) => s.getAll() as IDBRequest<KeptFile[]>);
+    const expired = all.filter((k) => !(k.file instanceof Blob) || k.expiresOn < today);
+    for (const k of expired) await run('readwrite', (s) => s.delete(k.kind));
+  } catch {
+    // No IndexedDB here: nothing was kept.
+  }
+}
+
 /** Every kept file and expiry goes, and the per-site document tokens with them. */
 export async function forgetFiles(): Promise<void> {
   rememberedDocument.clearAll();

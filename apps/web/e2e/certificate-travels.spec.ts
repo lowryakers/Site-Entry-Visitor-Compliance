@@ -374,3 +374,38 @@ test.describe('expiry by the site’s own date', () => {
     await expect(page.getByLabel(m['document.file'])).toBeVisible();
   });
 });
+
+test('once expired, a kept certificate is deleted the next time a page opens', async ({
+  page,
+}, info) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const a = await signUpSiteByRequest(page, `cleanup-a-${info.project.name}`);
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // Its last day is tomorrow, by the site's date.
+  const lastDay = dayIn(zone, 1);
+  await upToDocument(page, a.qrPath, 'en');
+  await giveFile(page, 'en', lastDay);
+  await signAll(page, 'en');
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await expect.poll(() => keptOnPhone(page)).toHaveLength(1);
+
+  // Tomorrow: its last day, still current, still kept.
+  await page.clock.install({ time: new Date(Date.now() + 86_400_000) });
+  await page.goto(a.qrPath);
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await keptOnPhone(page)).toHaveLength(1);
+
+  // Two days later the page opens (the pass, no document step): it is gone.
+  await page.clock.setSystemTime(new Date(Date.now() + 2 * 86_400_000));
+  await page.goto(a.qrPath);
+  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await expect.poll(() => keptOnPhone(page)).toEqual([]);
+  // Nothing of the kept file in localStorage either. The site's own on-file
+  // token (decision 0016, "document:<site>:<kind>") is the site's record, not
+  // the kept file, and stays so the site can say its copy has expired.
+  expect((await fileKeysInLocalStorage(page)).filter((k) => !k.startsWith('document:'))).toEqual(
+    [],
+  );
+});

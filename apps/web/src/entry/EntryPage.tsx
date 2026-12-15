@@ -267,6 +267,13 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
             phone: c.site.fallback.phone,
           });
         if (current) setConfig(c);
+        // A certificate kept on this phone is deleted once expired by this
+        // site's date, whenever a site's page opens (decision 0092).
+        if (!load && !c.site.kiosk && !c.site.demo)
+          import('./kept-files.ts').then(
+            (m) => m.dropExpired(c.site.timezone),
+            () => undefined,
+          );
         // A kiosk, or a visitor's own phone (decision 0091), keeps its form and
         // fetches its offline part while it has signal. Never the demo.
         if (!load && !c.site.demo)
