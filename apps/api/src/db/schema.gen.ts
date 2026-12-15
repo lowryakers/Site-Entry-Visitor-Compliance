@@ -285,6 +285,15 @@ export interface InviteSignatures {
   signed_name: string;
 }
 
+export interface InviteVideoWatches {
+  id: Generated<string>;
+  invite_id: string;
+  org_id: string;
+  video_id: string;
+  video_version: number;
+  watched_at: Generated<Timestamp>;
+}
+
 export interface LegalAcceptances {
   accepted_at: Generated<Timestamp>;
   document: string;
@@ -301,6 +310,7 @@ export interface Locations {
   name: string;
   org_id: string;
   timezone: string;
+  video_at_gate: Generated<boolean>;
 }
 
 export interface LoginTokens {
@@ -406,10 +416,11 @@ export interface PendingUploads {
   paper_form_draft_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
+  safety_video_id: string | null;
   scope: string;
   settled_at: Timestamp | null;
   setup_form_id: string | null;
-  sha256: string;
+  sha256: string | null;
   size_bytes: number;
   state: Generated<string>;
   storage_key: string;
@@ -501,6 +512,23 @@ export interface RollCalls {
   org_id: string;
   started_at: Generated<Timestamp>;
   started_by: string;
+}
+
+export interface SafetyVideos {
+  captions_en: string | null;
+  captions_es: string | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  data: Buffer | null;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  replaced_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_by: string;
+  version: number;
 }
 
 export interface Sessions {
@@ -675,6 +703,18 @@ export interface Visits {
   visitor_type_id: string;
 }
 
+export interface VisitVideoWatches {
+  created_at: Generated<Timestamp>;
+  earlier_visit: Generated<boolean>;
+  id: Generated<string>;
+  org_id: string;
+  place: string;
+  video_id: string;
+  video_version: number;
+  visit_id: string;
+  watched_at: Timestamp;
+}
+
 export interface WebhookDeliveries {
   attempts: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -721,6 +761,7 @@ export interface DB {
   guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
   invite_signatures: InviteSignatures;
+  invite_video_watches: InviteVideoWatches;
   invites: Invites;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
@@ -740,6 +781,7 @@ export interface DB {
   review_asks: ReviewAsks;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
+  safety_videos: SafetyVideos;
   sessions: Sessions;
   setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
@@ -752,6 +794,7 @@ export interface DB {
   subscriptions: Subscriptions;
   users: Users;
   visit_documents: VisitDocuments;
+  visit_video_watches: VisitVideoWatches;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;

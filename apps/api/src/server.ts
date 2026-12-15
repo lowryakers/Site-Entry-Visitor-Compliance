@@ -42,6 +42,7 @@ import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { inviteRoutes } from './routes/invites.ts';
+import { safetyVideoRoutes } from './routes/safety-video.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { staffEmailRoutes } from './routes/staff-emails.ts';
 import { previewRoutes } from './routes/preview.ts';
@@ -319,6 +320,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
     }),
+  );
+  // The site's safety video (decision 0089).
+  await app.register(
+    safetyVideoRoutes({ db: deps.db, storage, billingEnabled: Boolean(deps.billing) }),
   );
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),

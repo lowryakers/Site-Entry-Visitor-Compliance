@@ -65,9 +65,23 @@ describe('with the bucket on', () => {
     }
   });
 
+  it('every page lets the safety video play from the bucket, and nothing else from it (decision 0089)', async () => {
+    for (const url of ['/', '/e/some-token', '/i/some-token']) {
+      const policy = await csp(on, url);
+      expect(directive(policy, 'media-src')).toBe(
+        "media-src 'self' https://entrisa-uploads.storage.example.com https://storage.example.com",
+      );
+      // The bucket is never a source of script, style, image, font or frame.
+      for (const name of ['default-src', 'script-src', 'style-src', 'img-src', 'font-src'])
+        expect(directive(policy, name)).not.toContain('storage.example.com');
+    }
+  });
+
   it('changes nothing else in the policy', async () => {
     const policy = await csp(on, '/');
-    const others = (p: string) => p.split('; ').filter((d) => !d.startsWith('connect-src '));
+    // connect-src gains the bucket (above), and media-src is added for it (decision 0089).
+    const others = (p: string) =>
+      p.split('; ').filter((d) => !d.startsWith('connect-src ') && !d.startsWith('media-src '));
     expect(others(policy)).toEqual(others(CONTENT_SECURITY_POLICY));
     expect(policy).not.toContain(settings.secretAccessKey);
     expect(policy).not.toContain(settings.accessKeyId);
@@ -77,6 +91,8 @@ describe('with the bucket on', () => {
 describe('without a bucket', () => {
   it('connect-src stays self only', async () => {
     expect(directive(await csp(off, '/'), 'connect-src')).toBe("connect-src 'self'");
+    // No media-src: default-src 'self' covers the video served by this API.
+    expect(directive(await csp(off, '/'), 'media-src')).toBe('');
     expect(await csp(off, '/')).toBe(CONTENT_SECURITY_POLICY);
   });
 });

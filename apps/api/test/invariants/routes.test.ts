@@ -122,12 +122,21 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/invites/:token',
     'POST /api/invites/:token/uploads',
     'POST /api/invites/:token/uploads/retry',
+    // The site's safety video before arriving (decision 0089): only for an open invite.
+    'GET /api/invites/:token/safety-video',
+    'GET /api/invites/:token/safety-video/captions/:language',
+    'GET /api/invites/:token/safety-video/file',
+    'POST /api/invites/:token/safety-video/watched',
   ],
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/logo',
     'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
+    // The site's safety video at the gate (decision 0089).
+    'GET /api/entry/:entryToken/safety-video',
+    'GET /api/entry/:entryToken/safety-video/captions/:language',
+    'GET /api/entry/:entryToken/safety-video/file',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     // A pending document's retry from the visitor's own pass (decision 0058).
     'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',

@@ -13,6 +13,7 @@ import {
   SignatureDrawing,
 } from './entry.ts';
 import { hasWebAddress, looksLikeEmail, looksLikePhone, NO_LINKS_MESSAGE } from './rules.ts';
+import { SiteSafetyVideo } from './safety-video.ts';
 import { UploadMode } from './uploads.ts';
 
 /** An invite link's token: 192 random bits, shown once, in the email. */
@@ -122,6 +123,10 @@ export const InvitePage = z.discriminatedUnion('state', [
     signed: z.array(z.uuid()),
     /** Details given before: the page opens on its last step. */
     ready: z.boolean(),
+    /** The site's safety video (decision 0089), offered before arriving; null when none. */
+    safetyVideo: SiteSafetyVideo.nullable(),
+    /** This invite already has a watch of that video's current version. */
+    videoWatched: z.boolean(),
   }),
   z.object({
     state: z.enum(['ended', 'arrived', 'canceled']),
@@ -192,5 +197,7 @@ export const InviteCheckResponse = z.object({
   state: z.enum(['open', 'ended', 'other_site']),
   /** The agreements signed through it that are still current. */
   covered: z.array(CoveredAgreement),
+  /** The site's current safety video was watched through it (decision 0089). */
+  videoWatched: z.boolean(),
 });
 export type InviteCheckResponse = z.infer<typeof InviteCheckResponse>;

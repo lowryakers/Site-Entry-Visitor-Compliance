@@ -298,7 +298,7 @@ export const inviteRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        if (entry.demo) return { state: 'ended' as const, covered: [] };
+        if (entry.demo) return { state: 'ended' as const, covered: [], videoWatched: false };
         return withTenant(db, entry.orgId, (tx) => inviteCover(tx, entry, request.body));
       },
     );

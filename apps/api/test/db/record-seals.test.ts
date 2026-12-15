@@ -289,6 +289,10 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   // the chain. A used invite's are copied into the visit's own signatures,
   // which are sealed.
   invite_signatures: 'removed after 90 days unless used; used ones are sealed as signatures',
+  // A safety video watched on an invite page (decision 0089): as
+  // invite_signatures. A used invite's watch is copied into the visit's own
+  // watch (visit_video_watches), which is sealed.
+  invite_video_watches: 'removed after 90 days unless used; used ones are sealed as visit watches',
   // The account owner's acceptance of Entrisa's terms, not a site record.
   legal_acceptances: 'account terms, not site records',
   // The 60-day refund's steps (decision 0080): billing, like billing_events.
