@@ -4,11 +4,11 @@
 // visit exports. The audit packet lists it as "Paper backup, not signed evidence".
 import { z } from 'zod';
 import {
-  hasWebAddress,
   PAPER_SHEET_MAX_DAYS,
   PAPER_SHEET_MAX_NAMES,
   PAPER_SHEET_NAME_MAX,
-} from './rules.ts';
+} from './paper-sheet-rules.ts';
+import { hasWebAddress } from './rules.ts';
 import { UploadContentType, UPLOAD_MAX_BYTES } from './uploads.ts';
 
 const instant = z.iso.datetime({ offset: true });

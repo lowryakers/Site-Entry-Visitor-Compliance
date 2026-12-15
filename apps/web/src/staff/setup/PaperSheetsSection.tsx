@@ -4,7 +4,11 @@
 // names on it. It is kept as a paper backup with a fingerprint, listed in the
 // audit packet apart from signed visits, and never counted as a visit.
 import type { PaperSheet, UploadMode } from '@app/shared';
-import { PAPER_SHEET_MAX_DAYS, PAPER_SHEET_MAX_NAMES, paperSheetNames } from '@app/shared/rules';
+import {
+  PAPER_SHEET_MAX_DAYS,
+  PAPER_SHEET_MAX_NAMES,
+  paperSheetNames,
+} from '@app/shared/paper-sheet-rules';
 import { useEffect, useId, useState } from 'react';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import type { UploadSource } from '../../ui/direct-upload.ts';
