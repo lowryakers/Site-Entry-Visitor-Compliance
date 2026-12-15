@@ -179,6 +179,7 @@ export const RECORD_KEY_TABLES = [
   'paper_form_drafts',
   // The site's safety video (decision 0089).
   'safety_videos',
+  'paper_sheets',
 ] as const;
 
 /** Whether a row still points at the key: then it must never be deleted. */
