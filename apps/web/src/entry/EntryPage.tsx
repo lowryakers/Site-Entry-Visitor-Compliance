@@ -1316,6 +1316,13 @@ function SignInFlow({
         uploads={kiosk?.isOffline() ? 'inline' : config.site.uploads}
         notice={trouble ?? notice}
         onCapReached={onCapReached}
+        onNoConnection={
+          kiosk && !preview
+            ? () => {
+                kiosk.markOffline();
+              }
+            : undefined
+        }
         noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : back);

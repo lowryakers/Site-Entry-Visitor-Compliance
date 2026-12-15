@@ -9,7 +9,15 @@ import type {
   UploadMode,
   UploadTicket,
 } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -56,6 +64,7 @@ export function DocumentStep({
   uploads = 'inline',
   notice,
   onCapReached,
+  onNoConnection,
   noUpload,
   files,
   onBack,
@@ -83,6 +92,12 @@ export function DocumentStep({
   notice?: ReactNode;
   /** direct only: the site would not take the file today (decision 0048). */
   onCapReached?: (canContinue: boolean) => void;
+  /**
+   * direct only, on a kiosk tablet (decision 0090): the file could not be sent
+   * for want of a connection. The tablet then keeps the file itself, and the
+   * step goes on with it as if it had been chosen with no signal.
+   */
+  onNoConnection?: (() => void) | undefined;
   /**
    * No upload here, and this said instead of the file field: the live demo
    * (decision 0049) and a staff preview (decision 0057) take no files.
@@ -183,10 +198,37 @@ export function DocumentStep({
   };
   const blockedHere = expired && policy === 'block';
 
+  // The file last chosen: a kiosk that loses its signal keeps it itself (decision 0090).
+  const lastPicked = useRef<File | null>(null);
+  /** The file read for sending inside the sign-in, or null with the reason shown. */
+  const readInline = async (picked: File): Promise<string | null> => {
+    setReading(true);
+    try {
+      const prepared = await prepareDocument(picked);
+      if ('error' in prepared) {
+        setFile(null);
+        setFileError(
+          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
+        return null;
+      }
+      const data = await toBase64(prepared.blob);
+      setFile({ name: picked.name, data });
+      return data;
+    } catch {
+      setFile(null);
+      setFileError(t('document.fileUnreadable'));
+      return null;
+    } finally {
+      setReading(false);
+    }
+  };
+
   const choose = async (picked: File | undefined) => {
     setFileError(null);
     setSendFailed(false);
     if (!picked) return;
+    lastPicked.current = picked;
     if (direct) {
       const next = await startUpload(picked);
       uploadSlots.set(slot, next);
@@ -200,23 +242,7 @@ export function DocumentStep({
       }
       return;
     }
-    setReading(true);
-    try {
-      const prepared = await prepareDocument(picked);
-      if ('error' in prepared) {
-        setFile(null);
-        setFileError(
-          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
-        );
-        return;
-      }
-      setFile({ name: picked.name, data: await toBase64(prepared.blob) });
-    } catch {
-      setFile(null);
-      setFileError(t('document.fileUnreadable'));
-    } finally {
-      setReading(false);
-    }
+    await readInline(picked);
   };
 
   const submit = (e: SyntheticEvent) => {
@@ -234,10 +260,15 @@ export function DocumentStep({
       // file itself to arrive: that goes on in the background.
       setReading(true);
       upload.ensure(expiresOn, source);
-      void upload.ticketed().then((uploadId) => {
+      void upload.ticketed().then(async (uploadId) => {
         setReading(false);
         if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error !== 'cap') setSendFailed(true);
+        else if (upload.state.error === 'network' && onNoConnection && lastPicked.current) {
+          // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
+          onNoConnection();
+          const data = await readInline(lastPicked.current);
+          if (data) onNext({ kind, expiresOn, data });
+        } else if (upload.state.error !== 'cap') setSendFailed(true);
       });
       return;
     }

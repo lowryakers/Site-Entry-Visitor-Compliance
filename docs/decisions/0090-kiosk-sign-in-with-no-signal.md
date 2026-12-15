@@ -80,6 +80,16 @@ photo or PDF on the tablet (the inline path of decision 0058, never the
 bucket's), and it is sent inside the kept sign-in. A sign-in with such a file is
 sent alone; others go 25 at a time.
 
+**A tablet that says it is online but reaches nothing** (Wi-Fi with no
+internet; also how WebKit behaves under the browser suite's offline switch)
+cannot know it has no signal until a request fails. When the document step
+cannot send the photo to the bucket for want of a connection, the tablet
+marks itself offline, keeps the same file itself, and goes on to the
+agreements on the same tap: the visitor neither chooses the file again nor is
+stuck. Checked on every device with every request failing while the tablet
+still says it is online; without the fallback the tablet stays on the document
+step and the test fails.
+
 **A file that reached the bucket before the signal dropped is attached when
 the sign-in arrives** (Lowry, December 15). The tablet keeps the file's upload
 id with the sign-in, not the file. When it arrives, the server checks the
