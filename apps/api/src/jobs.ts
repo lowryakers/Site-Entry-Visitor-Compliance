@@ -161,6 +161,29 @@ export function startJobs(
       log.error({ err, fn: 'app.end_setup_help' }, 'setup help: app.end_setup_help() failed');
     }
   };
+  // Draft a setup from the paper form (decision 0083): the backstop. A form is
+  // deleted the moment its draft is made or fails; this clears one a restart
+  // left held (15 minutes after sending), uploads never named, and every draft
+  // 23 hours after sending. Runs whether or not the feature is on.
+  const deletePaperForms = async () => {
+    try {
+      const r = await sql<{
+        forms_cleared: number;
+        drafts_deleted: number;
+      }>`SELECT * FROM app.delete_paper_form_drafts()`.execute(db);
+      const row = r.rows[0];
+      if (row && (row.forms_cleared || row.drafts_deleted))
+        log.info(
+          { paperFormsCleared: row.forms_cleared, paperDraftsDeleted: row.drafts_deleted },
+          'paper forms deleted',
+        );
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.delete_paper_form_drafts' },
+        'paper forms: app.delete_paper_form_drafts() failed',
+      );
+    }
+  };
   // The records seal (decision 0082): hourly, sealing each site's whole days
   // not yet sealed, so "nightly" holds through restarts. It sends no email:
   // the owners' weekly email carries the week's seals (sealsForWeek).
@@ -229,6 +252,7 @@ export function startJobs(
     setInterval(() => void applyRetention(), 24 * 60 * 60_000),
     setInterval(() => void wipeDemo(), 60 * 60_000),
     setInterval(() => void endSetupHelp(), 60 * 60_000),
+    setInterval(() => void deletePaperForms(), 10 * 60_000),
     setInterval(() => void sealRecords(), 60 * 60_000),
   ];
   void closeStale();
@@ -236,6 +260,7 @@ export function startJobs(
   void applyRetention();
   void wipeDemo();
   void endSetupHelp();
+  void deletePaperForms();
   void sealRecords();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads

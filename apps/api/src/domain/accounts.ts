@@ -7,7 +7,7 @@ import { ACCEPTED_AT_SIGNUP, LEGAL_VERSIONS } from '@app/shared/legal';
 import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } from '@app/shared';
 
 /** The session, before the route adds how files are sent (decision 0058). */
-export type StaffSession = Omit<SessionInfo, 'uploads' | 'webhooks'>;
+export type StaffSession = Omit<SessionInfo, 'uploads' | 'paperFormDrafts' | 'webhooks'>;
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -31,6 +31,8 @@ export interface AccountsContext {
   schedulingEnabled?: boolean;
   /** How a late document's file is sent (decision 0058). Absent: inline. */
   uploads?: 'inline' | 'direct';
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
+  paperFormDrafts?: boolean;
   /** A site's sign-ins can go to a webhook (decision 0077): the server has its key. */
   webhooks?: boolean;
 }

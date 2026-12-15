@@ -21,6 +21,7 @@ import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { PaperFormReview, PaperFormStart } from './setup/PaperFormPages.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
@@ -334,9 +335,21 @@ function StaffShell() {
                   organizationName={session.organization.name}
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
+                  paperForms={session.paperFormDrafts}
                   webhooks={session.webhooks}
                 />
               </Route>
+              {/* Only while the server has the model key (decision 0083); off, no such page. */}
+              {session.paperFormDrafts && (
+                <>
+                  <Route path="/setup/from-form">
+                    <PaperFormStart uploads={session.uploads} />
+                  </Route>
+                  <Route path="/setup/from-form/:draftId">
+                    {(p) => <PaperFormReview key={p.draftId} draftId={p.draftId} />}
+                  </Route>
+                </>
+              )}
               <Route path="/setup/procedure">
                 <ProcedurePage />
               </Route>
