@@ -26,6 +26,12 @@ const nextAddress = (workerIndex: number) => {
 let errorAnswers: Promise<string>[] = [];
 /** The running test's API requests that failed, answered slowly, or are still open. */
 let unanswered: string[] = [];
+/**
+ * Writes (not GET) the running test left behind by loading another page. That
+ * is always the test's own race: it moved on before the screen showed the
+ * answer, so what the next page finds depends on which arrived first.
+ */
+let writesLeftBehind: string[] = [];
 let slow: string[] = [];
 let open = new Map<object, string>();
 let testStart = 0;
@@ -77,9 +83,9 @@ function watchApi(context: BrowserContext) {
           // A service worker's request has no frame.
         }
         if (!mine) continue;
-        unanswered.push(
-          `left behind: ${line} when the page loaded ${new URL(page.url()).pathname} at +${String(at)}ms; its answer was never read`,
-        );
+        const left = `left behind: ${line} when the page loaded ${new URL(page.url()).pathname} at +${String(at)}ms; its answer was never read`;
+        unanswered.push(left);
+        if ((request as Request).method() !== 'GET') writesLeftBehind.push(left);
         open.delete(request);
       }
     });
@@ -136,11 +142,12 @@ export const test = base.extend<{ errorAnswers: undefined }>({
     async ({}, use, info) => {
       errorAnswers = [];
       unanswered = [];
+      writesLeftBehind = [];
       slow = [];
       open = new Map();
       testStart = Date.now();
       await use(undefined);
-      if (info.status === info.expectedStatus) return;
+      if (info.status === info.expectedStatus && !writesLeftBehind.length) return;
       if (errorAnswers.length)
         await info.attach('API answers of 400 and above', {
           body: (await Promise.all(errorAnswers)).join('\n'),
@@ -159,6 +166,11 @@ export const test = base.extend<{ errorAnswers: undefined }>({
           body: slow.join('\n'),
           contentType: 'text/plain',
         });
+      // Wait for the screen that shows a write's answer before loading another page.
+      expect(
+        writesLeftBehind,
+        'a request that changes something, left behind by a page load',
+      ).toEqual([]);
     },
     { auto: true },
   ],
