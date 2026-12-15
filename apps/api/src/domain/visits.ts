@@ -482,7 +482,8 @@ export async function signIn(
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
   // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0091).
-  if (request.passToken && !request.clientId) throw badRequest('A pass is sent with its sign-in id');
+  if (request.passToken && !request.clientId)
+    throw badRequest('A pass is sent with its sign-in id');
   // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
   if (request.clientId && (await claimClientId(tx, entry, request.clientId)))
     throw new HttpError(409, 'already_received', 'This sign-in was already received.');

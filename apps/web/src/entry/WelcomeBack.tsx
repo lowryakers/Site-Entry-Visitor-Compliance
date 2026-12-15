@@ -22,6 +22,7 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { api, ApiError } from '../api.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
+import { keptSignIn, keptSignOuts } from './phone-offline.ts';
 import { heldInvite } from './invite-store.ts';
 import { inviteApi } from '../invite-api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';
@@ -78,6 +79,10 @@ export const lastVisit = {
  * answer throws: the pass is offered, as before.
  */
 export async function passClosed(entryToken: string, passToken: string): Promise<boolean> {
+  // A sign-in this phone kept with no signal (decision 0091): the site does
+  // not have it yet, so its answer says nothing. Open until a sign-out is kept.
+  if (keptSignIn(entryToken, passToken))
+    return keptSignOuts(entryToken).some((s) => s.passToken === passToken);
   try {
     return (await api.pass(entryToken, passToken)).signedOutAt !== null;
   } catch (e) {

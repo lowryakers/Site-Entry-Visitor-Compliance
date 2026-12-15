@@ -1,5 +1,6 @@
-// A kiosk tablet with no signal (decision 0090): fetched only on a kiosk, never
-// in a visitor's first download. It
+// A kiosk tablet with no signal (decision 0090), and a visitor's own phone
+// after its first scan (decision 0091): fetched only once the form has loaded,
+// never in a visitor's first download. It
 // - keeps the sign-in form this tablet last loaded, so the tablet opens and
 //   signs people in with none;
 // - registers /entry-sw.js, which keeps the page and its files (never an API
@@ -23,6 +24,8 @@ import { loadCatalog } from '../i18n/i18n.tsx';
 import { useKioskI18n } from '../i18n/kiosk.tsx';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
 import { flush, forget, keep, kept, subscribe, type KeptSignIn, type Send } from './kiosk-queue.ts';
+import { askToKeep, newPassToken, sendWaiting, waiting } from './phone-offline.ts';
+import { PhoneStatus } from './PhoneOffline.tsx';
 
 export type { KeptSignIn };
 
@@ -41,7 +44,8 @@ export function keptConfig(token: string): EntryConfig | null {
   try {
     const text = localStorage.getItem(KIOSK_CONFIG + token);
     const config = text ? (JSON.parse(text) as EntryConfig) : null;
-    return config?.site.kiosk ? config : null;
+    // A kiosk's, or a visitor's own phone's (decision 0091); never the demo's.
+    return config && !config.site.demo ? config : null;
   } catch {
     return null;
   }
@@ -71,13 +75,29 @@ const sender =
       signIns,
     });
 
-/** Sends what is waiting, now. */
-export function sendNow(token: string): Promise<void> {
+/** Sends what is waiting, now: on a phone, its sign-outs too (decision 0091). */
+export function sendNow(token: string, phone = false): Promise<void> {
+  if (phone)
+    return waiting(token)
+      ? sendWaiting(token).then((result) => {
+          setOffline(result === 'later');
+        })
+      : Promise.resolve();
   if (!kept(token).some((k) => !k.refused)) return Promise.resolve();
   return flush(token, sender(token)).then((result) => {
     setOffline(result === 'later');
   });
 }
+
+/**
+ * A new sign-in's id, made before it is sent (decision 0090), and on a
+ * visitor's own phone its pass too (decision 0091), so the phone can show the
+ * pass and sign out with it whether the sign-in is sent now or later.
+ */
+export const newIds = (phone: boolean): { clientId: string; passToken?: string } => ({
+  clientId: crypto.randomUUID(),
+  ...(phone ? { passToken: newPassToken() } : {}),
+});
 
 export async function keepSignIn(
   token: string,
@@ -85,12 +105,16 @@ export async function keepSignIn(
   files: Parameters<typeof keep>[2],
 ): Promise<void> {
   await keep(token, signIn, files);
-  void sendNow(token);
+  // The phone asks the browser not to clear what it keeps (Safari may, after 7 days unused).
+  if (signIn.request.passToken) askToKeep();
+  void sendNow(token, signIn.request.passToken !== undefined);
 }
 
-/** A kiosk sign-in on its way, as it would be kept if no answer comes. */
+/** A sign-in on its way, as it would be kept if no answer comes. */
 export interface KeptRequest {
   clientId: string;
+  /** A visitor's own phone's pass (decision 0091). */
+  passToken?: string | undefined;
   request: PreviewSignInRequest;
   given: Record<string, GivenDocument>;
 }
@@ -136,7 +160,7 @@ export function answerOrKeep<T>(
 export async function keepFrom(
   token: string,
   vt: EntryVisitorType,
-  { clientId, request, given }: KeptRequest,
+  { clientId, passToken, request, given }: KeptRequest,
 ): Promise<LocalizedText | null> {
   const stop = stoppedBy(vt.questions, request.answers);
   const screening = new Set(vt.questions.filter(isScreeningQuestion).map((q) => q.key));
@@ -159,6 +183,7 @@ export async function keepFrom(
     {
       request: {
         clientId,
+        ...(passToken ? { passToken } : {}),
         recordedAt: new Date().toISOString(),
         visitorTypeId: request.visitorTypeId,
         language: request.language,
@@ -191,17 +216,21 @@ export async function keepFrom(
  * Starts the tablet's offline work for this link. Returns a stop function.
  * Everything the tablet needs with no signal is fetched now, while it has one.
  */
-export function startKiosk(token: string): () => void {
-  void sendNow(token);
-  const timer = setInterval(() => void sendNow(token), RETRY_MS);
-  const online = () => void sendNow(token);
+export function startKiosk(token: string, phone = false): () => void {
+  void sendNow(token, phone);
+  const timer = setInterval(() => void sendNow(token, phone), RETRY_MS);
+  const online = () => void sendNow(token, phone);
   window.addEventListener('online', online);
-  // A visitor may switch to Spanish with no signal.
-  void loadCatalog('es').catch(() => undefined);
+  // A visitor may switch to Spanish with no signal. A phone's visitor already
+  // has the language they use (an English one never downloads Spanish).
+  if (!phone) void loadCatalog('es').catch(() => undefined);
   if (import.meta.env.PROD && 'serviceWorker' in navigator)
     navigator.serviceWorker
       .register('/entry-sw.js', { scope: '/e/' })
       .then(() => navigator.serviceWorker.ready)
+      // A phone fetches every screen of a second visit and a sign-out now,
+      // while it has signal (decision 0091): the worker keeps what was fetched.
+      .then((registration) => (phone ? fetchScreens().then(() => registration) : registration))
       .then((registration) => {
         // The files this page loaded before the worker was there to see them.
         const keepFiles = performance
@@ -217,6 +246,17 @@ export function startKiosk(token: string): () => void {
     window.removeEventListener('online', online);
   };
 }
+
+/** The screens of a visitor's second visit and sign-out, each its own file. */
+const fetchScreens = () =>
+  Promise.all([
+    import('./WelcomeBack.tsx'),
+    import('./DocumentStep.tsx'),
+    import('./PassPage.tsx'),
+  ]).then(
+    () => undefined,
+    () => undefined,
+  );
 
 function useKept(token: string): KeptSignIn[] {
   const [list, setList] = useState(() => kept(token));
@@ -239,7 +279,11 @@ const subscribeOffline = (listener: () => void) => {
  * On the tablet, above every screen while anything is waiting: how many, and
  * once one has waited more than a day, a line for staff. Never a name.
  */
-export function QueueStatus({ token }: { token: string }) {
+export function QueueStatus({ token, phone }: { token: string; phone: boolean }) {
+  return phone ? <PhoneStatus token={token} /> : <TabletStatus token={token} />;
+}
+
+function TabletStatus({ token }: { token: string }) {
   const t = useKioskI18n();
   const list = useKept(token);
   useSyncExternalStore(subscribeOffline, isOffline);

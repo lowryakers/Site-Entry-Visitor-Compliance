@@ -1,0 +1,293 @@
+// A visitor's own phone with no signal (decision 0091). Never in the first
+// download: the check-in page fetches it with the kiosk's offline part, and
+// the pass page with its own file.
+//
+// The phone uses the kiosk's queue (kiosk-queue.ts) as it is: a sign-in is
+// kept with an id and a pass the phone made, never a screening answer, sent
+// oldest first and removed as soon as the server has it. What a phone adds:
+//
+// - entrisa:phone:signouts:<token>: sign-outs tapped with no signal, by pass,
+//   with the phone's time. Sent after every kept sign-in, so a sign-out never
+//   arrives before its own sign-in. Removed once the server has it.
+// - entrisa:phone:unsent:<token>: what was given up unsent (older than 7
+//   days, or refused by the site), with its time and why, until the visitor
+//   taps OK. A phone never drops anything without saying so on screen.
+// - entrisa:phone:pass:<token>: the open pass as the site last showed it, so
+//   the visitor can show it and sign out with no signal. Removed once signed
+//   out and sent.
+//
+// Nothing here is a screening answer (decision 0021).
+import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
+import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
+import { ApiError, call } from '../api.ts';
+import { KIOSK_CONFIG } from './kiosk-keys.ts';
+import { flush, kept, subscribe as subscribeQueue, type KeptSignIn } from './kiosk-queue.ts';
+
+const SIGN_OUTS = 'entrisa:phone:signouts:';
+const UNSENT = 'entrisa:phone:unsent:';
+const PASS = 'entrisa:phone:pass:';
+const DAY_MS = 86_400_000;
+
+export interface KeptSignOut {
+  passToken: string;
+  /** The phone's clock when the visitor tapped Sign out. */
+  recordedAt: string;
+}
+
+/** Something the phone gave up on, said on screen until the visitor taps OK. */
+export interface Unsent {
+  what: 'signIn' | 'signOut';
+  recordedAt: string;
+  /** Waited longer than the phone keeps it, or the site would not take it. */
+  why: 'expired' | 'refused';
+  /** The pass it was for, so its pass page can say what became of it. */
+  passToken?: string | undefined;
+}
+
+function read<T>(key: string): T[] {
+  try {
+    const text = localStorage.getItem(key);
+    return text ? (JSON.parse(text) as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+function write(key: string, list: unknown[]) {
+  if (list.length) localStorage.setItem(key, JSON.stringify(list));
+  else localStorage.removeItem(key);
+  changed();
+}
+
+const listeners = new Set<() => void>();
+function changed() {
+  for (const l of listeners) l();
+}
+/** Anything waiting or given up on changed: the queue, the sign-outs, or the unsent. */
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  const stopQueue = subscribeQueue(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key.startsWith('entrisa:phone:')) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    stopQueue();
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export const keptSignOuts = (token: string) => read<KeptSignOut>(SIGN_OUTS + token);
+export const unsent = (token: string) => read<Unsent>(UNSENT + token);
+
+function giveUp(token: string, item: Unsent) {
+  try {
+    write(UNSENT + token, [...unsent(token), item]);
+  } catch {
+    // Storage refused: nothing more this phone can keep.
+  }
+}
+
+/** The visitor read it: it goes. */
+export function dismissUnsent(token: string) {
+  try {
+    write(UNSENT + token, []);
+  } catch {
+    // Nothing kept to remove.
+  }
+}
+
+/** A sign-in kept on this phone, not yet sent, by its pass. */
+export const keptSignIn = (token: string, passToken: string): KeptSignIn | undefined =>
+  kept(token).find((k) => k.request.passToken === passToken);
+
+/** Keeps a sign-out tapped with no signal. Throws if the phone cannot keep it. */
+export function keepSignOut(token: string, passToken: string): KeptSignOut {
+  const earlier = keptSignOuts(token).find((s) => s.passToken === passToken);
+  if (earlier) return earlier;
+  const signOut = { passToken, recordedAt: new Date().toISOString() };
+  write(SIGN_OUTS + token, [...keptSignOuts(token), signOut]);
+  return signOut;
+}
+
+function dropSignOut(token: string, passToken: string) {
+  write(
+    SIGN_OUTS + token,
+    keptSignOuts(token).filter((s) => s.passToken !== passToken),
+  );
+}
+
+function keptConfig(token: string): EntryConfig | null {
+  try {
+    return JSON.parse(localStorage.getItem(KIOSK_CONFIG + token) ?? 'null') as EntryConfig | null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The pass of a sign-in kept on this phone, from what the phone kept: the
+ * visitor's details and the site's form. Signed in at the phone's time; signed
+ * out at the phone's time if a sign-out is kept too.
+ */
+export function keptPass(token: string, passToken: string): VisitPass | null {
+  const k = keptSignIn(token, passToken);
+  const config = keptConfig(token);
+  if (!k || !config) return null;
+  const { person, hostId, hostName } = k.request;
+  return {
+    visitorName: `${person.firstName} ${person.lastName}`,
+    company: person.company?.trim() || null,
+    visitorTypeName: k.typeName,
+    organizationName: config.site.organizationName,
+    locationName: config.site.locationName,
+    hostName: (hostId ? config.site.hosts.find((h) => h.id === hostId)?.name : hostName) || null,
+    signedInAt: k.request.recordedAt,
+    signedOutAt: keptSignOuts(token).find((s) => s.passToken === passToken)?.recordedAt ?? null,
+    entrisaLink: config.site.entrisaLink,
+  };
+}
+
+/** A new sign-in's id and its pass: 24 random bytes, as the server makes one. */
+export function newPassToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+const older = (recordedAt: string) =>
+  Date.now() - Date.parse(recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
+
+const sendSignIns = (token: string) => (signIns: Parameters<Parameters<typeof flush>[1]>[0]) =>
+  call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
+    signIns,
+  });
+
+let sendingOuts: Promise<'sent' | 'later'> | null = null;
+
+/**
+ * Sends everything this phone keeps for the link, oldest first: sign-ins,
+ * then sign-outs. 'later' when it stopped for want of a connection or a
+ * working server. Whatever is given up is kept in the unsent list.
+ */
+export async function sendWaiting(token: string): Promise<'sent' | 'later'> {
+  const signIns = await flush(token, sendSignIns(token), (k) => {
+    giveUp(token, {
+      what: 'signIn',
+      recordedAt: k.request.recordedAt,
+      why: k.refused ? 'refused' : 'expired',
+      passToken: k.request.passToken,
+    });
+  });
+  if (signIns === 'later') return 'later';
+  sendingOuts ??= (async () => {
+    try {
+      for (const out of keptSignOuts(token)) {
+        const signIn = keptSignIn(token, out.passToken);
+        // Its sign-in was refused and is still on the phone: that is said, not this.
+        if (signIn) {
+          if (!signIn.refused) return 'later';
+          dropSignOut(token, out.passToken);
+          continue;
+        }
+        if (older(out.recordedAt)) {
+          giveUp(token, {
+            what: 'signOut',
+            recordedAt: out.recordedAt,
+            why: 'expired',
+            passToken: out.passToken,
+          });
+          dropSignOut(token, out.passToken);
+          continue;
+        }
+        try {
+          await call(
+            'POST',
+            `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
+            { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
+          );
+        } catch (e) {
+          if (
+            !(e instanceof ApiError) ||
+            e.code === 'network' ||
+            e.code === 'internal' ||
+            e.code === 'rate_limited'
+          )
+            return 'later';
+          // The site has no such visit, or would not take it: said, then dropped.
+          giveUp(token, {
+            what: 'signOut',
+            recordedAt: out.recordedAt,
+            why: e.code === 'offline_expired' ? 'expired' : 'refused',
+            passToken: out.passToken,
+          });
+        }
+        dropSignOut(token, out.passToken);
+      }
+      return 'sent';
+    } finally {
+      sendingOuts = null;
+    }
+  })();
+  return sendingOuts;
+}
+
+/** Whether anything is waiting to be sent from this phone for the link. */
+export const waiting = (token: string) =>
+  kept(token).some((k) => !k.refused) || keptSignOuts(token).length > 0;
+
+/** The open pass as the site last showed it, kept so it shows with no signal. */
+export function keepPassCopy(token: string, passToken: string, pass: VisitPass) {
+  try {
+    if (pass.signedOutAt === null)
+      localStorage.setItem(PASS + token, JSON.stringify({ passToken, pass }));
+    else dropPassCopy(token);
+  } catch {
+    // Not kept: with no signal the pass cannot be shown.
+  }
+}
+export function passCopy(token: string, passToken: string): VisitPass | null {
+  try {
+    const copy = JSON.parse(localStorage.getItem(PASS + token) ?? 'null') as {
+      passToken: string;
+      pass: VisitPass;
+    } | null;
+    return copy?.passToken === passToken ? copy.pass : null;
+  } catch {
+    return null;
+  }
+}
+export function dropPassCopy(token: string) {
+  try {
+    localStorage.removeItem(PASS + token);
+  } catch {
+    // Nothing kept.
+  }
+}
+
+/** While a page is open: send what waits now, when the browser says it is online, and every 15 s. */
+export function keepSending(token: string): () => void {
+  const send = () => {
+    if (waiting(token)) void sendWaiting(token);
+  };
+  send();
+  const timer = setInterval(send, 15_000);
+  window.addEventListener('online', send);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener('online', send);
+  };
+}
+
+/**
+ * Asks the browser not to clear what this phone keeps (Safari may clear a
+ * site's data after 7 days unused). A browser may say no; nothing depends on it.
+ */
+export function askToKeep() {
+  try {
+    void navigator.storage.persist().catch(() => false);
+  } catch {
+    // Not offered by this browser.
+  }
+}

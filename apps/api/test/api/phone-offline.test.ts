@@ -329,7 +329,9 @@ it('the packet and the spreadsheet show a kept sign-out with both clocks, EN and
     );
     expect(pdf).toContain(time(tapped, language));
     expect(pdf).toContain(time(visit?.signedOutAt ?? new Date(), language));
-    const [head = '', row = ''] = visitsCsv(records, language).replace(/^﻿/, '').split('\r\n');
+    const [head = '', row = ''] = visitsCsv(records, language)
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
     expect(head).toContain(
       language === 'en' ? 'Signed out offline' : 'Salida registrada sin conexión',
     );

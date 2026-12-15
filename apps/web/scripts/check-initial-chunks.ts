@@ -11,6 +11,7 @@ import { auditorEn } from '../src/i18n/auditor-en.ts';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
+import { phoneEn } from '../src/i18n/phone-en.ts';
 import { en } from '../src/i18n/en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 
@@ -32,6 +33,8 @@ const parts = {
   invite: Object.keys(inviteEn),
   // A kiosk tablet with no signal (decision 0090).
   kiosk: Object.keys(kioskEn),
+  // A visitor's own phone with no signal (decision 0091).
+  phone: Object.keys(phoneEn),
   staff: Object.keys(staffEn),
 };
 let failed = false;
@@ -51,7 +54,16 @@ for (const [part, keys] of Object.entries(parts)) {
 // a part would be folded into the first file and its own file would be gone.
 // English stays in the first file: it is the language a page falls back to.
 const files = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js'));
-const ON_DEMAND = ['es', 'DocumentStep', 'PassPage', 'WelcomeBack', 'KioskOffline'];
+const ON_DEMAND = [
+  'es',
+  'DocumentStep',
+  'PassPage',
+  'WelcomeBack',
+  'KioskOffline',
+  // A visitor's own phone with no signal (decision 0091): its screens and its queue.
+  'PhoneOffline',
+  'phone-offline',
+];
 for (const part of ON_DEMAND) {
   const own = files.find((f) => f.startsWith(`${part}-`));
   if (!own || initial.includes(`assets/${own}`)) {

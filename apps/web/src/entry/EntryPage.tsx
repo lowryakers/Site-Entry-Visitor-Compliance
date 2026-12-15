@@ -256,8 +256,9 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
             phone: c.site.fallback.phone,
           });
         if (current) setConfig(c);
-        // A kiosk keeps its form and fetches its offline part while it has signal.
-        if (!load && c.site.kiosk)
+        // A kiosk, or a visitor's own phone (decision 0091), keeps its form and
+        // fetches its offline part while it has signal. Never the demo.
+        if (!load && !c.site.demo)
           loadKiosk().then(
             (k) => {
               k.keepConfig(entryToken, c);
@@ -321,7 +322,11 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       current = false;
     };
   }, [useKept, entryToken]);
-  useEffect(() => (kiosk ? kiosk.startKiosk(entryToken) : undefined), [kiosk, entryToken]);
+  const phone = config?.site.kiosk === false;
+  useEffect(
+    () => (kiosk ? kiosk.startKiosk(entryToken, phone) : undefined),
+    [kiosk, entryToken, phone],
+  );
 
   if (loadError === 'not_found') {
     return (
@@ -371,6 +376,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       <SiteBrandProvider brand={brand}>
         <EntrisaLinkProvider place={linkPlace}>
           {config.site.demo && <DemoBanner />}
+          {kiosk && <kiosk.QueueStatus token={entryToken} phone />}
           <AlreadySignedIn
             config={config}
             entryToken={entryToken}
@@ -390,10 +396,10 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     <SiteBrandProvider brand={brand}>
       <EntrisaLinkProvider place={linkPlace}>
         {config.site.demo && <DemoBanner />}
-        {kiosk && config.site.kiosk && <kiosk.QueueStatus token={entryToken} />}
+        {kiosk && <kiosk.QueueStatus token={entryToken} phone={phone} />}
         <SignInFlow
           key={round}
-          kiosk={config.site.kiosk ? kiosk : null}
+          kiosk={kiosk}
           config={config}
           entryToken={entryToken}
           bookingToken={round === 0 ? bookingToken : null}
@@ -713,7 +719,27 @@ function SignInFlow({
     // The tablet could not keep it either: the paper sheet (decision 0072).
     if (stop === 'failed') setSendFailed(true);
     else if (stop) setStep({ name: 'blocked', message: stop });
+    // A visitor's own phone (decision 0091): its pass, saying it is not sent yet.
+    else if (kept.passToken) toPass(vt, kept.passToken, '?kept=in');
     else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null, kept: true });
+  }
+
+  /** On the visitor's own phone: kept for next time (never the answers), then the pass. */
+  function remember(vt: EntryVisitorType) {
+    rememberedPerson.set(person);
+    // The type and host, for "Welcome back" next time. Never the answers.
+    const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
+    importWelcomeBack().then(
+      (m) => {
+        m.signedIn(entryToken, last);
+      },
+      () => undefined,
+    );
+  }
+  function toPass(vt: EntryVisitorType, passToken: string, kept = '') {
+    remember(vt);
+    passStore.set(entryToken, passToken);
+    navigate(`/e/${entryToken}/pass/${passToken}${kept}`);
   }
 
   async function submit(
@@ -796,12 +822,13 @@ function SignInFlow({
         else setStep({ name: 'previewPass', pass: shown.pass });
         return;
       }
-      // A kiosk's own id for this sign-in (decision 0090): sent now, and kept
-      // with it if the answer does not come, so the two are one visit.
-      const clientId = keeps ? crypto.randomUUID() : null;
-      kept = clientId ? { clientId, request, given } : null;
+      // The sign-in's own id (decision 0090), and on a phone its pass
+      // (decision 0091): sent now, and kept with it if the answer does not
+      // come, so the two are one visit with one pass.
+      const ids = keeps ? kiosk.newIds(!config.site.kiosk) : null;
+      kept = ids ? { ...ids, request, given } : null;
       const sent = api.signIn(entryToken, {
-        ...(clientId ? { clientId } : {}),
+        ...ids,
         ...request,
         documents: vt.documents.flatMap((kind): SignInRequest['documents'] & object => {
           const d = given[kind];
@@ -822,8 +849,8 @@ function SignInFlow({
             : {}),
       });
       const result =
-        clientId && kiosk
-          ? await kiosk.answerOrKeep(entryToken, sent, clientId, stopWaiting)
+        ids && kiosk
+          ? await kiosk.answerOrKeep(entryToken, sent, ids.clientId, stopWaiting)
           : await sent;
       kiosk?.markOnline();
       if (result.outcome === 'blocked') {
@@ -842,15 +869,7 @@ function SignInFlow({
       }
       if (config.site.demo) demoPass.set(result.passToken);
       else {
-        rememberedPerson.set(person);
-        // The type and host, for "Welcome back" next time. Never the answers.
-        const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
-        importWelcomeBack().then(
-          (m) => {
-            m.signedIn(entryToken, last);
-          },
-          () => undefined,
-        );
+        remember(vt);
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         if (result.returningToken) rememberedReturning.set(entryToken, result.returningToken);
       }
@@ -884,7 +903,8 @@ function SignInFlow({
         if (e !== kiosk?.KEEP) kiosk?.markOffline();
         await keepOnTablet(vt, kept);
       } else if (kept && e instanceof ApiError && e.code === 'already_received') {
-        setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null });
+        if (kept.passToken) toPass(vt, kept.passToken);
+        else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null });
         // An invite that ended meanwhile (decision 0088) is handled as changed wording: ask again.
       } else if (
         e instanceof ApiError &&
