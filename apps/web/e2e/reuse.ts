@@ -3,7 +3,7 @@
 import type { Language } from '@app/shared/locale';
 import type { Browser, Page } from '@playwright/test';
 import { expect } from './test.ts';
-import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, toFullForm, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 export const m = CATALOG.en;
@@ -54,10 +54,9 @@ export async function driverDetails(
   if (!driver) throw new Error('starter pack has no driver');
   const l = CATALOG[language];
   await page.goto(qrPath);
-  const again = page.getByRole('button', { name: l['entry.someoneElse'] });
+  // A returning visitor takes Edit on "Welcome back": these visits may change the email.
   const type = page.getByRole('button', { name: driver.name[language] });
-  await expect(again.or(type).first()).toBeVisible();
-  if (await again.isVisible()) await again.click();
+  await toFullForm(page, language, type);
   await type.click();
   const first = page.getByLabel(l['details.firstName']);
   if ((await first.inputValue()) !== person.first) {
