@@ -25,7 +25,7 @@ test('unknown addresses and missing records say so, with the way back', async ({
   // Records that do not exist, under addresses that do.
   await page.goto('/app/setup/types/nope');
   await expect(main).not.toBeEmpty();
-  await expect(main.getByText(m['notFound.title'])).toBeVisible();
+  await expect(main.getByText(m['notFound.title'], { exact: true })).toBeVisible();
   await page.goto('/app/qr/nope/poster');
   await expect(main.getByText(m['qr.unavailable'])).toBeVisible();
 

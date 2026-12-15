@@ -56,7 +56,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
         <h1 ref={heading} tabIndex={-1} className={title}>
           {t('refund.done', { amount: dollars(done.amountCents) })}
         </h1>
-        <p>{t('refund.doneCard')}</p>
+        <p>{t('refund.doneStatement')}</p>
         <p className="text-ink-muted">
           {t('refund.doneRecords', {
             date: siteDay(language, done.recordsUntil, done.timeZone),

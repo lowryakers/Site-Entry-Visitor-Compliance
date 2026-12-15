@@ -101,7 +101,9 @@ questions takes one more action per question (as `RETURNING_BUDGET`, decision
 An invite that never became a visit (canceled, or nobody came), or whose visit
 was purged, goes 90 days after its date, its signatures first
 (`purge_expired_records`, the body from 0028 plus that step). A used invite is
-kept while its visit is. A certificate added through an invite is a document
+kept while its visit is. `invite_signatures` is outside the records seal
+(decision 0082), like bills of lading: an unused invite's rows go inside the
+record period, and a used invite's are sealed as the visit's own signatures. A certificate added through an invite is a document
 of the person and is kept and purged like any other: until the site's period
 passes with no visit relying on it.
 

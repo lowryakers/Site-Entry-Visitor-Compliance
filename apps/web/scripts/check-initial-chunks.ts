@@ -1,5 +1,5 @@
 // The visitor's first download holds the visitor's code and nothing else: the
-// staff screens and the booking pages load only when opened (App.tsx, lazy),
+// staff screens, the booking pages and the auditor's page load only when opened (App.tsx, lazy),
 // and Spanish, the document step and the pass page only when needed.
 // check-bundle-size.ts counts the kilobytes; this says what must never be in
 // them. Each lazy part brings its own text catalog, whose keys survive
@@ -7,6 +7,7 @@
 // that part was pulled in eagerly. New keys are covered without listing them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { auditorEn } from '../src/i18n/auditor-en.ts';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { en } from '../src/i18n/en.ts';
@@ -24,6 +25,7 @@ const code = initial.map((file) => readFileSync(join(dist, file), 'utf8')).join(
 // Keys the visitor's own catalog also has are not evidence of anything.
 const visitor = new Set(Object.keys(en));
 const parts = {
+  auditor: Object.keys(auditorEn),
   booking: Object.keys(bookingEn),
   // The invite page and the invited visitor's greeting (decision 0083).
   invite: Object.keys(inviteEn),

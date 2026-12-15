@@ -55,7 +55,7 @@ export function InvitesPage() {
 
   const errors = {
     name: form.name.trim() ? undefined : t('invites.nameRequired'),
-    email: looksLikeEmail(form.email.trim()) ? undefined : t('invites.emailInvalid'),
+    email: looksLikeEmail(form.email.trim()) ? undefined : t('details.emailInvalid'),
     visitorTypeId: form.visitorTypeId ? undefined : t('common.required'),
     visitOn: form.visitOn >= list.today ? undefined : t('invites.dayInvalid'),
   };

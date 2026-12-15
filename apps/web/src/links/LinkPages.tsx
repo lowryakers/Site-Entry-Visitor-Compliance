@@ -1,6 +1,6 @@
 // The pages a link in an email or on a poster opens, other than the visitor
-// check-in: the booking pages (decision 0047) and the invite page (decision
-// 0083). The first download only knows these paths exist; this small file
+// check-in: the booking pages (decision 0047), the auditor's page (decision
+// 0082) and the invite page (decision 0083). The first download only knows these paths exist; this small file
 // routes them, and each page is its own download, fetched when opened.
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Switch } from 'wouter';
@@ -15,6 +15,9 @@ const ManagePage = lazy(() =>
 );
 const DetailsPage = lazy(() =>
   import('../booking/BookingApp.tsx').then((m) => ({ default: m.DetailsPage })),
+);
+const AuditorPage = lazy(() =>
+  import('../auditor/AuditorPage.tsx').then((m) => ({ default: m.AuditorPage })),
 );
 const InvitePage = lazy(() =>
   import('../invite/InviteApp.tsx').then((m) => ({ default: m.InvitePage })),
@@ -47,6 +50,9 @@ export default function LinkPages() {
       </Route>
       <Route path="/bookings/details/:token?">
         {(params) => loading(<DetailsPage token={params.token} />)}
+      </Route>
+      <Route path="/auditor/:token">
+        {(params) => loading(<AuditorPage key={params.token} token={params.token} />)}
       </Route>
       <Route path="/i/:token?">{(params) => loading(<InvitePage token={params.token} />)}</Route>
       <Route>

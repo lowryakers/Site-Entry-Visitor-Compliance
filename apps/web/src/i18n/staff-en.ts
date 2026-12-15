@@ -30,7 +30,7 @@ export const staffEn = {
   'login.submit': 'Email me a sign-in link',
   'login.noAccount': 'New here? Set up your site',
   'signup.charge':
-    'After your {days}-day free trial, your card is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
+    'After your {days}-day free trial, your payment method is charged ${monthly} per month (${yearly} if you choose yearly) per location until you cancel. Cancel any time in Billing.',
   'signup.legal.before': 'By starting your trial you agree to the',
   'signup.legal.terms': 'Terms of Service',
   'signup.legal.and': 'and',
@@ -89,6 +89,23 @@ export const staffEn = {
   'export.csv': 'Download spreadsheet (CSV)',
   'export.rollCalls': 'Download roll calls (CSV)',
   'export.invalid': 'Choose a start date before the end date, at most a year apart.',
+  // Auditor links (decision 0082).
+  'share.title': 'Share with an auditor',
+  'share.intro':
+    'A link to these dates’ records that the auditor can read, search and check, and cannot change. Each opening is recorded.',
+  'share.until': 'Link works until',
+  'share.untilInvalid': 'Choose a day from today to {max} days from now.',
+  'share.create': 'Make auditor link',
+  'share.made': 'Send this link to the auditor. It is shown only now.',
+  'share.link': 'Auditor link',
+  'share.copy': 'Copy link',
+  'share.copied': 'Copied',
+  'share.failed': 'That didn’t work. Try again.',
+  'share.active': 'Links that work now',
+  'share.item': '{from} to {to} · until {until}',
+  'share.byOpened': 'Made by {name} · opened {n} times',
+  'share.revoke': 'Stop link',
+  'share.revokeLabel': 'Stop link, {from} to {to}',
   'documents.title': 'Documents',
   'documents.kind.insurance': 'Certificate of insurance',
   'documents.current': 'On file, good until {date}',
@@ -396,7 +413,7 @@ export const staffEn = {
   'billing.askOwner': 'Ask your site’s owner to switch it back on.',
   'billing.ownerOnly': 'Only the owner can change billing.',
   'billing.trialHint':
-    'Your QR code goes live as soon as your {days}-day free trial starts. Add a card now: nothing is charged until the trial ends, and you can cancel any time before.',
+    'Your QR code goes live as soon as your {days}-day free trial starts. Add a payment method now: nothing is charged until the trial ends, and you can cancel any time before.',
   'billing.noTrialHint': 'Choose a plan to switch your QR code back on.',
   'billing.monthly': '${price} per location per month',
   'billing.yearly': '${price} per location per year',
@@ -404,7 +421,7 @@ export const staffEn = {
   'billing.startMonthly': 'Start free trial, ${price} a month',
   'billing.startYearly': 'Start free trial, ${price} a year',
   'billing.cardOnStripe':
-    'You’ll enter your card on Stripe’s page. Nothing is charged until the trial ends.',
+    'You’ll enter your payment method on Stripe’s page. Nothing is charged until the trial ends.',
   'billing.checkoutFailed': 'We couldn’t open checkout. Please try again, or write to {email}.',
   'billing.portalFailed':
     'We couldn’t open the billing portal. Please try again, or write to {email}.',
@@ -415,7 +432,7 @@ export const staffEn = {
   'billing.status.trialing': 'Free trial until {date}',
   'billing.status.active': 'Active',
   'billing.status.past_due':
-    'Payment failed. Stripe is retrying; update your card to avoid interruption. Sign-in keeps working meanwhile.',
+    'Payment failed. Stripe is retrying; update your payment method to avoid interruption. Sign-in keeps working meanwhile.',
   'billing.status.canceled': 'Canceled. QR sign-in is off.',
   'billing.status.unpaid': 'Unpaid. QR sign-in is off.',
   'billing.status.incomplete': 'Waiting for the first payment.',
@@ -425,14 +442,15 @@ export const staffEn = {
   'billing.plan.yearly': 'Yearly plan',
   'billing.renews': 'Renews {date}',
   'billing.endsNoCharge': 'Your plan ends {date}. You won’t be charged.',
-  'billing.firstCharge': 'Your card is charged ${price} on {date}, unless you cancel before then.',
+  'billing.firstCharge':
+    'Your payment method is charged ${price} on {date}, unless you cancel before then.',
   'billing.manageHint':
-    'Your card, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
+    'Your payment method, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
   'billing.deletesOn':
     'Your subscription has ended. Download your records before {date}; after that, this site’s data is deleted for good.',
   'billing.downloadRecords': 'Download records',
-  'billing.manage': 'Manage card, invoices and plan',
+  'billing.manage': 'Manage payment method, invoices and plan',
   'billing.keep': 'Keep my plan',
   'billing.kept': 'Your plan is active again. You won’t lose access.',
   'billing.keepFailed': 'We couldn’t keep your plan. Please try again, or write to {email}.',
@@ -479,7 +497,7 @@ export const staffEn = {
   'refund.records': 'Your records stay downloadable until {date}.',
   'refund.confirm': 'Refund and end my plan',
   'refund.done': 'Refunded {amount}.',
-  'refund.doneCard': 'It usually shows on your card in 5 to 10 business days.',
+  'refund.doneStatement': 'It usually shows on your statement in 5 to 10 business days.',
   'refund.doneRecords': 'Your plan has ended. You can download your records until {date}.',
   'refund.back': 'Back to Billing',
   'refund.failed':
@@ -496,7 +514,7 @@ export const staffEn = {
   'start.done': 'done',
   'start.trialAction': 'Start free trial',
   'start.trialThen':
-    'Then ${price} per location per month. You’ll enter your card on Stripe’s page; nothing is charged until the trial ends.',
+    'Then ${price} per location per month. You’ll enter your payment method on Stripe’s page; nothing is charged until the trial ends.',
   'start.trialYearly': 'Prefer yearly (${price}, two months free)?',
   'start.logo': 'Optional: add your logo. Visitors see it when they sign in.',
   'start.procedure':
@@ -810,7 +828,6 @@ export const staffEn = {
   'invites.sent': 'Invite sent to {email}.',
   'invites.failed': 'The invite was not sent. Check the details and try again.',
   'invites.nameRequired': 'Type their name.',
-  'invites.emailInvalid': 'Check the email address.',
   'invites.dayInvalid': 'Choose today or a later day.',
   'invites.listTitle': 'Invited',
   'invites.none': 'No one is invited for today or later.',
