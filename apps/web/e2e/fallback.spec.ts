@@ -151,6 +151,16 @@ for (const language of ['en', 'es'] as const) {
     const visitor = await context.newPage();
     await useLanguage(visitor, language);
     await visitor.clock.install();
+    // For a failure's message: the page's own time whenever an 8-second timer is set.
+    await visitor.addInitScript(() => {
+      const w = window as unknown as { fallbackTimers: number[] };
+      w.fallbackTimers = [];
+      const set = window.setTimeout.bind(window);
+      window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
+        if (ms === 8_000) w.fallbackTimers.push(Date.now());
+        return set(handler, ms, ...rest);
+      }) as typeof window.setTimeout;
+    });
     await visitor.goto(site.qrPath);
     await expect(visitor.getByRole('heading', { name: t['entry.chooseType'] })).toBeVisible();
     // The config does not answer: held until the test lets it go.
@@ -162,13 +172,23 @@ for (const language of ['en', 'es'] as const) {
       },
     );
     // The page's clock stands still from here, so 8 seconds are exactly 8.
-    await visitor.clock.pauseAt(Date.now() + 1_000);
+    const pausedAt = Date.now() + 1_000;
+    await visitor.clock.pauseAt(pausedAt);
     await visitor.reload();
     await expect(visitor.getByRole('heading', { name: t['common.loading'] })).toBeVisible();
+    const pageTime = () =>
+      visitor.evaluate(() => ({
+        now: Date.now(),
+        timers: (window as unknown as { fallbackTimers: number[] }).fallbackTimers,
+      }));
+    const atLoading = await pageTime();
     await visitor.clock.runFor(7_900);
     await expect(visitor.getByText(SENTENCE[language])).toHaveCount(0);
     await visitor.clock.runFor(100);
-    await expect(visitor.getByRole('heading', { name: t['entry.loadFailed'] })).toBeVisible();
+    await expect(
+      visitor.getByRole('heading', { name: t['entry.loadFailed'] }),
+      `the page's clock: paused at ${String(pausedAt)}; when Loading showed ${JSON.stringify(atLoading)}; now ${JSON.stringify(await pageTime())}`,
+    ).toBeVisible();
     await visitor.clock.resume();
     await expect(visitor.getByText(SENTENCE[language])).toBeVisible();
     const call = visitor.getByRole('link', { name: t['fallback.call'].replace('{phone}', PHONE) });

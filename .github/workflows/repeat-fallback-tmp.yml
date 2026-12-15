@@ -32,7 +32,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: fallback.spec.ts, 20 times each, iPhone
+      - name: fallback.spec.ts cannot-load tests, 30 times each, 6 workers, iPhone
         run: |
           node -e "const net = require('net');
             net.createServer((c) => {
@@ -45,4 +45,4 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e e2e/fallback.spec.ts --project=phone-iphone --repeat-each=20
+          pnpm --filter @app/web e2e e2e/fallback.spec.ts --project=phone-iphone -g "cannot load" --repeat-each=30 --workers=6
