@@ -1,13 +1,15 @@
 // The nightly records seal (decision 0082): one seal a whole day per site,
 // chained, emailed to the owners; a changed past row breaks the chain from its
 // day on; and every evidence table is in the seal unless reviewed out.
+import { readFileSync } from 'node:fs';
 import { sql } from 'kysely';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { sealHash, sealsForWeek, verifySeals } from '../../src/domain/auditor.ts';
-import { adminClient, createOrg, runtimeDatabase } from '../support/db.ts';
+import { recordInviteArrival } from '../../src/domain/invites.ts';
+import { adminClient, createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, makeRevision, makeVisit, type TenantTable } from '../support/factories.ts';
 import { isolatedDatabase } from '../support/isolated.ts';
 
@@ -85,7 +87,16 @@ async function siteWithHistory(name: string): Promise<Site> {
       .executeTakeFirstOrThrow();
     return signature.id;
   });
+  // Written on the days they name, as they would have been: the database
+  // stamps every sealed row with the time it was written (0082, December 15).
+  await recordedAsDated(orgId);
   return { orgId, ownerEmail, adminEmail, signatureId, signatureDay: dayIn(ZONE, signedAt) };
+}
+
+/** Test history only: each sealed row recorded at its own time, as if written then. */
+async function recordedAsDated(orgId: string): Promise<void> {
+  await tamper('UPDATE audit_log SET recorded_at = occurred_at WHERE org_id = $1', [orgId]);
+  await tamper('UPDATE signatures SET recorded_at = signed_at WHERE org_id = $1', [orgId]);
 }
 
 const sealAll = async () =>
@@ -273,6 +284,95 @@ describe('checking the chain', () => {
   });
 });
 
+// A row can reach the database after the day its own times name has been
+// sealed: a signature made on an invite page and copied in at the gate keeps
+// the time the visitor signed (decision 0088). A sealed day takes its rows by
+// when the server wrote them (0082, December 15 addendum), so the copy lands
+// on the day it arrived and the day it was signed still checks.
+describe('rows written after their day is sealed', () => {
+  it('an invite signed on a sealed day and used at the gate later breaks nothing', async () => {
+    const site = await siteWithHistory('Invite Foods');
+    const signedAt = ago(2);
+    const signedDay = dayIn(ZONE, signedAt);
+    const { inviteId, visitId, entry } = await withTenant(db, site.orgId, async (tx) => {
+      const visitId = await makeVisit(tx, site.orgId);
+      const visit = await tx
+        .selectFrom('visits')
+        .select(['location_id', 'entry_point_id', 'visitor_type_id'])
+        .where('id', '=', visitId)
+        .executeTakeFirstOrThrow();
+      const invite = await tx
+        .insertInto('invites')
+        .values({
+          org_id: site.orgId,
+          location_id: visit.location_id,
+          visitor_type_id: visit.visitor_type_id,
+          first_name: 'Ana',
+          last_name: 'Ruiz',
+          email: 'ana@example.com',
+          visit_on: dayIn(ZONE, new Date()),
+          language: 'en',
+          token_hash: 'a'.repeat(64),
+          invited_by: (await tx.selectFrom('users').select('id').executeTakeFirstOrThrow()).id,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('invite_signatures')
+        .values({
+          org_id: site.orgId,
+          invite_id: invite.id,
+          agreement_revision_id: await makeRevision(tx, site.orgId),
+          language: 'en',
+          signed_name: 'Ana Ruiz',
+          method: 'typed',
+          signed_at: signedAt,
+        })
+        .execute();
+      const entry = {
+        orgId: site.orgId,
+        locationId: visit.location_id,
+        entryPointId: visit.entry_point_id,
+        demo: false,
+      };
+      return { inviteId: invite.id, visitId, entry };
+    });
+
+    // The night after the visitor signed: that day is sealed.
+    await sealAll();
+    const before = await sealsOf(site.orgId);
+    expect(before.map((s) => s.day)).toContain(signedDay);
+    const first = before[0]?.day ?? '';
+    const last = before.at(-1)?.day ?? '';
+    expect((await verify(site.orgId, first, last)).broken).toEqual([]);
+
+    // The visitor arrives today and the gate copies the invite's signature.
+    await withTenant(db, site.orgId, async (tx) => {
+      const signatures = await tx
+        .selectFrom('invite_signatures')
+        .selectAll()
+        .select(sql<string>`''`.as('signed_on'))
+        .where('invite_id', '=', inviteId)
+        .execute();
+      await recordInviteArrival(tx, entry, visitId, { inviteId, signatures });
+    });
+    const copied = await admin.query<{ signed_at: Date }>(
+      'SELECT signed_at FROM signatures WHERE visit_id = $1 AND signed_before_arrival',
+      [visitId],
+    );
+    // Still the time the visitor signed: that is the evidence.
+    expect(copied.rows.map((r) => r.signed_at.toISOString())).toEqual([signedAt.toISOString()]);
+
+    // Every sealed day still checks, the signed day included.
+    expect((await verify(site.orgId, first, last)).broken).toEqual([]);
+    // The copy is sealed the night it arrived: in today's digest.
+    const today = dayIn(ZONE, new Date());
+    const withCopy = await digestOf(site.orgId, today, ZONE);
+    await tamper('DELETE FROM signatures WHERE visit_id = $1 AND signed_before_arrival', [visitId]);
+    expect((await digestOf(site.orgId, today, ZONE))?.digest).not.toBe(withCopy?.digest);
+  });
+});
+
 // Every append-only table (CLAUDE.md rule 2) is in the seal, or here with the
 // reason it is not. A table made append-only later fails until it is one or
 // the other.
@@ -300,15 +400,25 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   record_seals: 'the seal itself',
 };
 
+/** Every append-only table (CLAUDE.md rule 2): each with a forbid_mutation trigger. */
+async function appendOnlyTables(): Promise<{ table: TenantTable }[]> {
+  const { rows } = await admin.query<{ table: TenantTable }>(`
+    SELECT DISTINCT c.relname AS table
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+      JOIN pg_proc p ON p.oid = t.tgfoid AND p.proname = 'forbid_mutation'
+     ORDER BY 1`);
+  return rows;
+}
+
+/** The append-only tables the seal covers: the list above, less those reviewed out. */
+const sealedTables = async () =>
+  (await appendOnlyTables()).filter(({ table }) => !(table in NOT_SEALED));
+
 describe('what the seal covers', () => {
   it('every append-only table is sealed or reviewed out, and each sealed one changes its day', async () => {
-    const { rows } = await admin.query<{ table: TenantTable }>(`
-      SELECT DISTINCT c.relname AS table
-        FROM pg_trigger t
-        JOIN pg_class c ON c.oid = t.tgrelid
-        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-        JOIN pg_proc p ON p.oid = t.tgfoid AND p.proname = 'forbid_mutation'
-       ORDER BY 1`);
+    const rows = await appendOnlyTables();
     expect(rows.length).toBeGreaterThan(5);
     const today = dayIn('UTC', new Date());
     for (const { table } of rows) {
@@ -328,5 +438,261 @@ describe('what the seal covers', () => {
       }
       expect({ table, sealed: changed }).toEqual({ table, sealed: !(table in NOT_SEALED) });
     }
+  });
+
+  // A sealed table's day is the server's write time (0082, December 15): a row
+  // carrying a client's clock or an earlier time (an invite signed days ago, a
+  // tablet's offline sign-in) must not land in a day that may be sealed. So
+  // every sealed table, including one added later, has recorded_at stamped by
+  // the database, and a row's own times cannot move it out of the day it was
+  // written.
+  it('every sealed table takes its day from the server’s write time, never a time the row carries', async () => {
+    const { rows } = await admin.query<{ table: TenantTable; stamped: boolean; typed: boolean }>(`
+      SELECT c.relname AS table,
+             EXISTS (SELECT 1 FROM pg_trigger s JOIN pg_proc sp ON sp.oid = s.tgfoid
+                      JOIN pg_namespace sn ON sn.oid = sp.pronamespace
+                     WHERE s.tgrelid = c.oid AND sn.nspname = 'app'
+                       AND sp.proname = 'stamp_recorded_at' AND NOT s.tgisinternal
+                       AND s.tgenabled = 'O'
+                       -- BEFORE INSERT, FOR EACH ROW
+                       AND (s.tgtype & 1) = 1 AND (s.tgtype & 2) = 2 AND (s.tgtype & 4) = 4) AS stamped,
+             EXISTS (SELECT 1 FROM pg_attribute a
+                     WHERE a.attrelid = c.oid AND a.attname = 'recorded_at' AND NOT a.attisdropped
+                       AND a.atttypid = 'timestamptz'::regtype) AS typed
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+       WHERE EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+                      WHERE t.tgrelid = c.oid AND p.proname = 'forbid_mutation')
+       ORDER BY 1`);
+    const sealed = rows.filter((r) => !(r.table in NOT_SEALED));
+    expect(sealed.length).toBeGreaterThan(3);
+    const today = dayIn('UTC', new Date());
+    const past = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const { rows: timeColumns } = await admin.query<{ name: string; cols: string[] }>(`
+      SELECT c.relname AS name, array_agg(a.attname::text ORDER BY a.attnum) AS cols
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+       WHERE c.relkind = 'r' AND a.attname <> 'recorded_at'
+         AND a.atttypid IN ('timestamptz'::regtype, 'timestamp'::regtype, 'date'::regtype)
+         AND EXISTS (SELECT 1 FROM pg_attribute o WHERE o.attrelid = c.oid AND o.attname = 'org_id')
+       GROUP BY c.relname`);
+    for (const { table, stamped, typed } of sealed) {
+      expect({ table, stamped, typed }).toEqual({ table, stamped: true, typed: true });
+      const orgId = await createOrg(db, `Write time ${table}`);
+      await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+      await admin.query('BEGIN');
+      try {
+        await admin.query('SET LOCAL session_replication_role = replica');
+        // Every time the site's rows carry (this table's and any it joins,
+        // such as the visit a document was given at) set a month back, as a
+        // client's clock or an earlier signature could. Only recorded_at stays.
+        for (const { name, cols } of timeColumns) {
+          await admin.query('SAVEPOINT backdate');
+          try {
+            await admin.query(
+              `UPDATE ${name} SET ${cols
+                .map((c) => `"${c}" = CASE WHEN "${c}" IS NULL THEN NULL ELSE $2::timestamptz END`)
+                .join(', ')} WHERE org_id = $1`,
+              [orgId, past],
+            );
+          } catch (e) {
+            // A check between two times of another table: leave that one.
+            await admin.query('ROLLBACK TO SAVEPOINT backdate');
+            if (name === table) throw e;
+          }
+        }
+        const before = await digestOf(orgId, today, 'UTC');
+        await admin.query(`DELETE FROM ${table} WHERE org_id = $1`, [orgId]);
+        const without = await digestOf(orgId, today, 'UTC');
+        expect({ table, inToday: before?.digest !== without?.digest }).toEqual({
+          table,
+          inToday: true,
+        });
+      } finally {
+        await admin.query('ROLLBACK');
+      }
+    }
+  });
+
+  // The site's zone sets a day's bounds for recorded_at, as it did for the
+  // times before it: 11:30 PM in Denver on December 10 is 06:30 UTC on
+  // December 11, and belongs to December 10 there.
+  it('a row recorded at 11:30 PM at the site is in that local day, not the next', async () => {
+    const tables = await sealedTables();
+    expect(tables.length).toBeGreaterThan(3);
+    const lateEvening = '2026-12-10T23:30:00-07:00';
+    expect(new Date(lateEvening).toISOString()).toBe('2026-12-11T06:30:00.000Z');
+    for (const { table } of tables) {
+      const orgId = await createOrg(db, `Late ${table}`);
+      await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+      await admin.query('BEGIN');
+      try {
+        // now() cannot be set for the trigger: the row is written, then its
+        // recorded_at moved to the moment under test.
+        await admin.query('SET LOCAL session_replication_role = replica');
+        await admin.query(`UPDATE ${table} SET recorded_at = $2 WHERE org_id = $1`, [
+          orgId,
+          lateEvening,
+        ]);
+        const before = {
+          dec10: await digestOf(orgId, '2026-12-10', ZONE),
+          dec11: await digestOf(orgId, '2026-12-11', ZONE),
+        };
+        await admin.query(`DELETE FROM ${table} WHERE org_id = $1`, [orgId]);
+        const after = {
+          dec10: await digestOf(orgId, '2026-12-10', ZONE),
+          dec11: await digestOf(orgId, '2026-12-11', ZONE),
+        };
+        expect({
+          table,
+          inDec10: before.dec10?.digest !== after.dec10?.digest,
+          inDec11: before.dec11?.digest !== after.dec11?.digest,
+        }).toEqual({ table, inDec10: true, inDec11: false });
+      } finally {
+        await admin.query('ROLLBACK');
+      }
+    }
+  });
+
+  // recorded_at places a row in its day, so it can no more be changed than
+  // the row itself: not by the app, and not by the tables' owner.
+  it('recorded_at cannot be changed on any sealed table, by the app or the owner', async () => {
+    const tables = await sealedTables();
+    expect(tables.length).toBeGreaterThan(3);
+    const owner = await ownerClient();
+    try {
+      for (const { table } of tables) {
+        const orgId = await createOrg(db, `Fixed ${table}`);
+        await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+        const recorded = async () =>
+          (
+            await admin.query<{ at: string | null }>(
+              `SELECT recorded_at::text AS at FROM ${table} WHERE org_id = $1`,
+              [orgId],
+            )
+          ).rows.map((r) => r.at);
+        const original = await recorded();
+        expect(original.length).toBeGreaterThan(0);
+        expect(original).not.toContain(null);
+
+        const asApp = await sqlstateOf(() =>
+          withTenant(db, orgId, (tx) =>
+            sql`UPDATE ${sql.table(table)} SET recorded_at = now() - interval '30 days'`.execute(
+              tx,
+            ),
+          ),
+        );
+        await owner.query('BEGIN');
+        const asOwner = await sqlstateOf(async () => {
+          await owner.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+          await owner.query(
+            `UPDATE ${table} SET recorded_at = now() - interval '30 days' WHERE org_id = $1`,
+            [orgId],
+          );
+        });
+        await owner.query(asOwner ? 'ROLLBACK' : 'COMMIT');
+
+        // Refused, not merely matching no row: forced row-level security
+        // would otherwise hide a silent no-op.
+        expect({ table, asApp: asApp !== null, asOwner }).toEqual({
+          table,
+          asApp: true,
+          asOwner: 'SEA01',
+        });
+        expect({ table, recorded: await recorded() }).toEqual({ table, recorded: original });
+      }
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('a time given in the insert is overwritten with the server’s', async () => {
+    const orgId = await createOrg(db, 'Backdated Foods');
+    const id = await withTenant(db, orgId, async (tx) => {
+      const row = await tx
+        .insertInto('audit_log')
+        .values({
+          org_id: orgId,
+          actor_type: 'system',
+          action: 'test.event',
+          occurred_at: ago(10),
+          recorded_at: ago(10),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    });
+    const { rows } = await admin.query<{ fresh: boolean }>(
+      `SELECT recorded_at > now() - interval '1 minute' AS fresh FROM audit_log WHERE id = $1`,
+      [id],
+    );
+    expect(rows[0]?.fresh).toBe(true);
+  });
+});
+
+// Days sealed before migration 0046 must still check: for every row written
+// before it (no recorded_at), the digest is the one 0039's formula gave. The
+// 0039 function is read from its own migration file, so this compares against
+// exactly what production sealed with.
+describe('days sealed before the seal used write time', () => {
+  it('give the same digest under 0039’s formula and today’s', async () => {
+    const file = readFileSync(
+      new URL('../../migrations/0039_auditor_links_and_seals.sql', import.meta.url),
+      'utf8',
+    );
+    const original = file.match(/CREATE FUNCTION app\.evidence_digest\([\s\S]*?\n {2}\$\$;/)?.[0];
+    if (!original) throw new Error('0039’s evidence_digest not found');
+    await admin.query(original.replace('app.evidence_digest', 'pg_temp.evidence_digest_0039'));
+    const site = await siteWithHistory('Legacy Foods');
+    // A certificate given at sign-in, which 0039 dated by the visit.
+    await withTenant(db, site.orgId, async (tx) => {
+      const visit = await makeVisit(tx, site.orgId);
+      const person = await tx
+        .selectFrom('visits')
+        .select('person_id')
+        .where('id', '=', visit)
+        .executeTakeFirstOrThrow();
+      const doc = await tx
+        .insertInto('documents')
+        .values({
+          org_id: site.orgId,
+          person_id: person.person_id,
+          kind: 'insurance',
+          expires_on: '2030-01-01',
+          content_type: 'application/pdf',
+          data: Buffer.from('%PDF-1.4'),
+          sha256: 'b'.repeat(64),
+          token_hash: 'c'.repeat(64),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('visit_documents')
+        .values({ org_id: site.orgId, visit_id: visit, document_id: doc.id, current: true })
+        .execute();
+    });
+    // Rows as written before 0046: no recorded_at.
+    for (const table of [
+      'agreement_revisions',
+      'signatures',
+      'signature_reuses',
+      'documents',
+      'visit_documents',
+      'audit_log',
+    ])
+      await tamper(`UPDATE ${table} SET recorded_at = NULL WHERE org_id = $1`, [site.orgId]);
+    const { rows } = await admin.query<{ day: string; same: boolean; n: number }>(
+      `SELECT d::date::text AS day,
+              (SELECT row(digest, evidence_rows) FROM app.evidence_digest($1, d::date, $2))
+                = (SELECT row(digest, evidence_rows) FROM pg_temp.evidence_digest_0039($1, d::date, $2))
+                AS same,
+              (SELECT evidence_rows FROM pg_temp.evidence_digest_0039($1, d::date, $2)) AS n
+         FROM generate_series(now()::date - 8, now()::date + 1, interval '1 day') d`,
+      [site.orgId, ZONE],
+    );
+    expect(rows.reduce((sum, r) => sum + r.n, 0)).toBeGreaterThan(5);
+    expect(rows.filter((r) => !r.same)).toEqual([]);
+    await admin.query('DROP FUNCTION pg_temp.evidence_digest_0039(uuid, date, text)');
   });
 });
