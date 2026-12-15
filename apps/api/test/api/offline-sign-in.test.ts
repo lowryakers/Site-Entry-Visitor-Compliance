@@ -420,3 +420,67 @@ it('a kept sign-in lands on the day it was received: a day already sealed still 
     one.signatures.length + 2 + 2,
   );
 });
+
+describe('a site with a safety video (decision 0089)', () => {
+  async function withVideo(k: Kiosk): Promise<string> {
+    return withTenant(db, k.customer.orgId, async (tx) => {
+      const user = await tx
+        .insertInto('users')
+        .values({
+          org_id: k.customer.orgId,
+          email: `owner-${randomUUID()}@example.com`,
+          name: 'Olga Owner',
+          role: 'owner',
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const row = await tx
+        .insertInto('safety_videos')
+        .values({
+          org_id: k.customer.orgId,
+          location_id: k.customer.locationId,
+          version: 1,
+          content_type: 'video/mp4',
+          size_bytes: 4,
+          sha256: 'a'.repeat(64),
+          data: Buffer.from('test'),
+          uploaded_by: user.id,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    });
+  }
+  const watchesOf = (k: Kiosk) =>
+    withTenant(db, k.customer.orgId, (tx) =>
+      tx.selectFrom('visit_video_watches').select(['visit_id', 'place']).execute(),
+    );
+  const flagOf = (k: Kiosk) =>
+    withTenant(db, k.customer.orgId, (tx) =>
+      tx.selectFrom('visits').select('video_not_watched').execute(),
+    );
+
+  it('kept with no signal: the visit is kept, marked not watched (offline), and no watch is recorded', async () => {
+    const k = await newKiosk();
+    await withVideo(k);
+    const one = kept(k, 1);
+    expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+    expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+    expect(await flagOf(k)).toEqual([{ video_not_watched: 'offline' }]);
+    expect(await watchesOf(k)).toEqual([]);
+  });
+
+  it('played at the gate before the signal dropped: recorded as a gate watch, not flagged', async () => {
+    const k = await newKiosk();
+    const video = await withVideo(k);
+    await results(k, [{ ...kept(k, 1), safetyVideoWatched: video }]);
+    expect(await flagOf(k)).toEqual([{ video_not_watched: null }]);
+    expect((await watchesOf(k)).map((w) => w.place)).toEqual(['gate']);
+  });
+
+  it('a site with no video: nothing is flagged', async () => {
+    const k = await newKiosk();
+    await results(k, [kept(k, 1)]);
+    expect(await flagOf(k)).toEqual([{ video_not_watched: null }]);
+  });
+});

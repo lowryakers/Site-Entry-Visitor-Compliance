@@ -8,6 +8,9 @@ export const kioskEn = {
     'Staff: 1 sign-in on this tablet has not been sent for more than a day. Check the tablet’s connection.',
   'kiosk.queue.late.other':
     'Staff: {n} sign-ins on this tablet have not been sent for more than a day. Check the tablet’s connection.',
+  // At a site with a safety video, a sign-in kept with no signal (decision 0090).
+  'kiosk.video.title': 'The safety video couldn’t play without a connection.',
+  'kiosk.video.body': 'Please see the front desk before entering.',
   'kiosk.saved.body':
     'There is no signal right now. Your sign-in is kept on this tablet and will be sent when the signal is back.',
 } as const;

@@ -143,6 +143,8 @@ type Step =
       hostName: string | null;
       /** Kept on the tablet with no signal, to be sent later (decision 0090). */
       kept?: boolean;
+      /** Kept at a site whose safety video could not play here (decision 0090). */
+      videoMissed?: boolean;
     }
   /** A staff preview's end: the pass the visitor would get (decision 0057). */
   | { name: 'previewPass'; pass: VisitPass };
@@ -756,7 +758,15 @@ function SignInFlow({
     // The tablet could not keep it either: the paper sheet (decision 0072).
     if (stop === 'failed') setSendFailed(true);
     else if (stop) setStep({ name: 'blocked', message: stop });
-    else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null, kept: true });
+    else
+      setStep({
+        name: 'done',
+        firstName: person.firstName.trim(),
+        hostName: null,
+        kept: true,
+        // The site's video could not play here: see the front desk (decision 0090).
+        videoMissed: !!config.site.safetyVideo && !kept.videoWatched,
+      });
   }
 
   async function submit(
@@ -842,7 +852,7 @@ function SignInFlow({
       // A kiosk's own id for this sign-in (decision 0090): sent now, and kept
       // with it if the answer does not come, so the two are one visit.
       const clientId = keeps ? crypto.randomUUID() : null;
-      kept = clientId ? { clientId, request, given } : null;
+      kept = clientId ? { clientId, request, given, videoWatched: watchedNow.current } : null;
       const sent = api.signIn(entryToken, {
         ...(clientId ? { clientId } : {}),
         ...request,
@@ -1113,6 +1123,8 @@ function SignInFlow({
   }
 
   if (step.name === 'done') {
+    if (step.videoMissed && kiosk)
+      return <kiosk.VideoMissed eyebrow={eyebrow} logo={logo} onDone={onReset} />;
     return (
       <KioskDone
         eyebrow={eyebrow}

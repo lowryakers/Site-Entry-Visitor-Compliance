@@ -232,6 +232,12 @@ export function OnSitePage({
                     {documentFlags(t, v.documents).join(' · ')}
                   </p>
                 )}
+                {/* Signed in on a kiosk with no signal at a site with a safety video (decision 0090). */}
+                {v.videoNotWatched === 'offline' && (
+                  <p className="text-sm font-semibold text-danger" data-testid="video-offline">
+                    {t('visit.videoOffline')}
+                  </p>
+                )}
                 {/* The host was not told this visitor arrived (decision 0085). */}
                 {v.hostAlertFailed && v.hostName && (
                   <p className="text-sm font-semibold text-danger">

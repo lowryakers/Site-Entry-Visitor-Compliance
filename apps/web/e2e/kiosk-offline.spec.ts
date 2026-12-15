@@ -14,13 +14,17 @@ import {
   fillContact,
   giveDocuments,
   screenIsSound,
+  targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
+import { videoEs } from '../src/i18n/video-es.ts';
 import { kioskEs } from '../src/i18n/kiosk-es.ts';
 
 const KIOSK = { en: kioskEn, es: kioskEs } as const;
+const VIDEO = { en: videoEn, es: videoEs } as const;
 const pack = PACKS.find((p) => p.id === 'starter');
 const guest = pack?.visitorTypes.find((t) => t.key === 'guest');
 if (!guest) throw new Error('starter pack has no guest');
@@ -490,48 +494,79 @@ test('the signal drops right after the file reached the bucket: sent again, the 
   expect(detail.documents[0]?.documentId).toEqual(expect.any(String));
 });
 
-test('a site with a safety video: with no signal the tablet skips it, and the visit shows it not watched', async ({
-  page,
-  context,
-}, info) => {
-  const m = CATALOG.en;
-  await useLanguage(page, 'en');
-  const path = await tablet(page, `kivideo-${info.project.name}`);
-  // The site's safety video, shown at the gate (decision 0089).
-  const origin = new URL(info.project.use.baseURL ?? '').origin;
-  const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
-  const ticket = await page.request.post('/api/staff/safety-video/uploads', {
-    headers: { origin },
-    data: { contentType: 'video/mp4', size: mp4.length },
-  });
-  expect(ticket.status(), await ticket.text()).toBe(200);
-  const t = (await ticket.json()) as {
-    uploadId: string;
-    url: string;
-    headers: Record<string, string>;
-  };
-  expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
-  const saved = await page.request.post('/api/staff/safety-video', {
-    headers: { origin },
-    data: { uploadId: t.uploadId },
-  });
-  expect(saved.status(), await saved.text()).toBe(200);
+for (const language of ['en', 'es'] as const) {
+  test(`a site with a safety video, no signal: the sign-in is kept, the visitor is sent to the front desk, staff see it, and the next sign-in asks for the video (${language})`, async ({
+    page,
+    context,
+  }, info) => {
+    const m = CATALOG[language];
+    const k = KIOSK[language];
+    const device = info.project.name;
+    await useLanguage(page, language);
+    const path = await tablet(page, `kivideo-${language}-${device}`);
+    // The site's safety video, shown at the gate (decision 0089).
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+    const ticket = await page.request.post('/api/staff/safety-video/uploads', {
+      headers: { origin },
+      data: { contentType: 'video/mp4', size: mp4.length },
+    });
+    expect(ticket.status(), await ticket.text()).toBe(200);
+    const t = (await ticket.json()) as {
+      uploadId: string;
+      url: string;
+      headers: Record<string, string>;
+    };
+    expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
+    const saved = await page.request.post('/api/staff/safety-video', {
+      headers: { origin },
+      data: { uploadId: t.uploadId },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
 
-  await openWithSignal(page, path);
-  await context.setOffline(true);
-  await signIn(page, 'Hal');
-  await expect(
-    page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', 'Hal') }),
-  ).toBeVisible();
-  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
-  await expect(page.locator('video')).toHaveCount(0);
+    // (a) No signal: the sign-in is kept, and the visitor is told to see the front desk.
+    await openWithSignal(page, path, language);
+    await context.setOffline(true);
+    await signIn(page, 'Hal', { language });
+    await expect(page.getByRole('heading', { name: k['kiosk.video.title'] })).toBeVisible();
+    await expect(page.getByText(k['kiosk.video.body'], { exact: true })).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    // No name on a screen left for the next person.
+    await expect(page.getByText(/Hal/)).toHaveCount(0);
+    await screenIsSound(page);
+    await targetsFitTheDevice(page);
+    await shot(page, `kiosk-offline-video-${language}-${device}`);
+    expect(await queued(page)).toHaveLength(1);
 
-  await context.setOffline(false);
-  await expect
-    .poll(async () => {
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      return (await queued(page)).length;
-    })
-    .toBe(0);
-  expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Hal Gate']);
-});
+    await context.setOffline(false);
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        return (await queued(page)).length;
+      })
+      .toBe(0);
+    const [hal] = (await onSite(page)).filter((v) => v.visitorName === 'Hal Gate');
+    expect(hal?.videoNotWatched).toBe('offline');
+
+    // Staff see it on the visit log and on the visit.
+    await page.goto('/app/visits');
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-list-${language}-${device}`);
+    await page.goto(`/app/visits/${hal?.id ?? ''}`);
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-${language}-${device}`);
+
+    // (b) With signal again, the same visitor is asked for the video as usual: no watch was kept.
+    await page.goto(path);
+    await page.getByRole('button', { name: guest.name[language] }).click();
+    await page.getByLabel(m['details.firstName']).fill('Hal');
+    await page.getByLabel(m['details.lastName']).fill('Gate');
+    await fillContact(page, language);
+    await answerAll(page, guest.questions, language);
+    await page.getByRole('button', { name: m['common.continue'] }).click();
+    await giveDocuments(page, guest.documents, language);
+    await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
+  });
+}

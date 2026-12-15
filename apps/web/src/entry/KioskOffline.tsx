@@ -19,7 +19,8 @@ import { isScreeningQuestion, OFFLINE_ALERT_HOURS, stoppedBy } from '@app/shared
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { call } from '../api.ts';
-import { loadCatalog } from '../i18n/i18n.tsx';
+import { loadCatalog, useI18n } from '../i18n/i18n.tsx';
+import { Button, Screen } from '../ui/ui.tsx';
 import { useKioskI18n } from '../i18n/kiosk.tsx';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
 import { flush, forget, keep, kept, subscribe, type KeptSignIn, type Send } from './kiosk-queue.ts';
@@ -93,6 +94,8 @@ export interface KeptRequest {
   clientId: string;
   request: PreviewSignInRequest;
   given: Record<string, GivenDocument>;
+  /** The site's safety video, played to the end here before the signal dropped. */
+  videoWatched: string | null;
 }
 
 /** Thrown in place of an answer when the tablet stops waiting and keeps the sign-in. */
@@ -136,7 +139,7 @@ export function answerOrKeep<T>(
 export async function keepFrom(
   token: string,
   vt: EntryVisitorType,
-  { clientId, request, given }: KeptRequest,
+  { clientId, request, given, videoWatched }: KeptRequest,
 ): Promise<LocalizedText | null> {
   const stop = stoppedBy(vt.questions, request.answers);
   const screening = new Set(vt.questions.filter(isScreeningQuestion).map((q) => q.key));
@@ -171,6 +174,7 @@ export async function keepFrom(
               Object.entries(request.answers).filter(([key]) => !screening.has(key)),
             ),
         signatures: stop ? [] : request.signatures,
+        ...(videoWatched && !stop ? { safetyVideoWatched: videoWatched } : {}),
       },
       files: [...files.map(({ kind, expiresOn }) => ({ kind, expiresOn })), ...inBucket],
       typeName: vt.name,
@@ -273,6 +277,43 @@ export function QueueStatus({ token }: { token: string }) {
     >
       {t(n === 1 ? 'kiosk.queue.one' : 'kiosk.queue.other', { n })}
     </p>
+  );
+}
+
+/** How long this screen stays before the tablet resets on its own, as the done screen. */
+const RESET_MS = 10_000;
+
+/**
+ * The end of a sign-in kept with no signal at a site with a safety video that
+ * could not play (decision 0090, Lowry's words): see the front desk. No name
+ * on it, as on the tablet's other screens left for the next person.
+ */
+export function VideoMissed({
+  eyebrow,
+  logo,
+  onDone,
+}: {
+  eyebrow: string;
+  logo: { src: string; alt: string } | undefined;
+  onDone: () => void;
+}) {
+  const t = useKioskI18n();
+  const { t: base } = useI18n();
+  useEffect(() => {
+    const timer = setTimeout(onDone, RESET_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [onDone]);
+  return (
+    <Screen
+      eyebrow={eyebrow}
+      logo={logo}
+      title={t('kiosk.video.title')}
+      footer={<Button onClick={onDone}>{base('kiosk.done.button')}</Button>}
+    >
+      <p className="text-lg">{t('kiosk.video.body')}</p>
+    </Screen>
   );
 }
 

@@ -39,6 +39,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { chosenHost } from './hosts.ts';
+import { recordVisitWatch, watchForSignIn, type WatchToRecord } from './safety-video.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { checkAnswers, contentHash, displayLanguage, findOrCreatePerson } from './visits.ts';
 
@@ -195,6 +196,23 @@ export async function signInOffline(
     .where('signed_out_at', 'is', null)
     .execute();
 
+  // The site's safety video (decision 0089): played at the gate before the
+  // signal dropped counts as online. Otherwise the visit is kept, marked not
+  // watched because the tablet had no signal (Lowry, December 15); no watch
+  // is recorded, so the next sign-in with signal asks for it as usual.
+  let watch: WatchToRecord | null = null;
+  let videoNotWatched: 'offline' | null = null;
+  try {
+    watch = await watchForSignIn(tx, entry.locationId, {
+      watchedNow: request.safetyVideoWatched,
+      inviteId: null,
+      returningTokenId: null,
+    });
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.statusCode !== 409) throw e;
+    videoNotWatched = 'offline';
+  }
+
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
   const visit = await tx
     .insertInto('visits')
@@ -216,6 +234,7 @@ export async function signInOffline(
       client_id: request.clientId,
       offline_recorded_at: new Date(request.recordedAt),
       offline_sent_at: new Date(request.sentAt),
+      video_not_watched: videoNotWatched,
     })
     .returning(['id', 'signed_in_at'])
     .executeTakeFirstOrThrow();
@@ -250,10 +269,12 @@ export async function signInOffline(
         signed: signatures.map((s) => ({ revisionId: s.revisionId, language: s.language })),
         covered: [],
         ...(refused.length ? { uploadsRefused: refused } : {}),
+        ...(videoNotWatched ? { videoNotWatched } : {}),
         ...offline,
       }),
     })
     .execute();
+  if (watch) await recordVisitWatch(tx, entry.orgId, visit.id, watch);
   await recordDocuments(tx, { orgId: entry.orgId, personId, visitId: visit.id }, documents);
   return {
     clientId: request.clientId,

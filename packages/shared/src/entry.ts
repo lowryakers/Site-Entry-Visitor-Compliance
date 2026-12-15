@@ -353,9 +353,9 @@ export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
  */
 export const OfflineSignInRequest = SignInRequest.omit({
   clientId: true,
-  // A kept sign-in records no safety video (decision 0089): the tablet with no
-  // signal could not have checked it, and the visit shows it as not watched.
-  safetyVideoWatched: true,
+  // A phone's ticket cannot be checked by a tablet with no signal (decision
+  // 0089). A video played to the end at the gate before the signal dropped is
+  // sent as online (safetyVideoWatched).
   safetyVideoTicket: true,
   documents: true,
   uploadsRefused: true,
