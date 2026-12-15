@@ -9,7 +9,7 @@ import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { sealHash, sealsForWeek, verifySeals } from '../../src/domain/auditor.ts';
 import { recordInviteArrival } from '../../src/domain/invites.ts';
-import { adminClient, createOrg, runtimeDatabase } from '../support/db.ts';
+import { adminClient, createOrg, ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { FACTORIES, makeRevision, makeVisit, type TenantTable } from '../support/factories.ts';
 import { isolatedDatabase } from '../support/isolated.ts';
 
@@ -400,15 +400,25 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   record_seals: 'the seal itself',
 };
 
+/** Every append-only table (CLAUDE.md rule 2): each with a forbid_mutation trigger. */
+async function appendOnlyTables(): Promise<{ table: TenantTable }[]> {
+  const { rows } = await admin.query<{ table: TenantTable }>(`
+    SELECT DISTINCT c.relname AS table
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+      JOIN pg_proc p ON p.oid = t.tgfoid AND p.proname = 'forbid_mutation'
+     ORDER BY 1`);
+  return rows;
+}
+
+/** The append-only tables the seal covers: the list above, less those reviewed out. */
+const sealedTables = async () =>
+  (await appendOnlyTables()).filter(({ table }) => !(table in NOT_SEALED));
+
 describe('what the seal covers', () => {
   it('every append-only table is sealed or reviewed out, and each sealed one changes its day', async () => {
-    const { rows } = await admin.query<{ table: TenantTable }>(`
-      SELECT DISTINCT c.relname AS table
-        FROM pg_trigger t
-        JOIN pg_class c ON c.oid = t.tgrelid
-        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-        JOIN pg_proc p ON p.oid = t.tgfoid AND p.proname = 'forbid_mutation'
-       ORDER BY 1`);
+    const rows = await appendOnlyTables();
     expect(rows.length).toBeGreaterThan(5);
     const today = dayIn('UTC', new Date());
     for (const { table } of rows) {
@@ -502,6 +512,98 @@ describe('what the seal covers', () => {
       } finally {
         await admin.query('ROLLBACK');
       }
+    }
+  });
+
+  // The site's zone sets a day's bounds for recorded_at, as it did for the
+  // times before it: 11:30 PM in Denver on December 10 is 06:30 UTC on
+  // December 11, and belongs to December 10 there.
+  it('a row recorded at 11:30 PM at the site is in that local day, not the next', async () => {
+    const tables = await sealedTables();
+    expect(tables.length).toBeGreaterThan(3);
+    const lateEvening = '2026-12-10T23:30:00-07:00';
+    expect(new Date(lateEvening).toISOString()).toBe('2026-12-11T06:30:00.000Z');
+    for (const { table } of tables) {
+      const orgId = await createOrg(db, `Late ${table}`);
+      await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+      await admin.query('BEGIN');
+      try {
+        // now() cannot be set for the trigger: the row is written, then its
+        // recorded_at moved to the moment under test.
+        await admin.query('SET LOCAL session_replication_role = replica');
+        await admin.query(`UPDATE ${table} SET recorded_at = $2 WHERE org_id = $1`, [
+          orgId,
+          lateEvening,
+        ]);
+        const before = {
+          dec10: await digestOf(orgId, '2026-12-10', ZONE),
+          dec11: await digestOf(orgId, '2026-12-11', ZONE),
+        };
+        await admin.query(`DELETE FROM ${table} WHERE org_id = $1`, [orgId]);
+        const after = {
+          dec10: await digestOf(orgId, '2026-12-10', ZONE),
+          dec11: await digestOf(orgId, '2026-12-11', ZONE),
+        };
+        expect({
+          table,
+          inDec10: before.dec10?.digest !== after.dec10?.digest,
+          inDec11: before.dec11?.digest !== after.dec11?.digest,
+        }).toEqual({ table, inDec10: true, inDec11: false });
+      } finally {
+        await admin.query('ROLLBACK');
+      }
+    }
+  });
+
+  // recorded_at places a row in its day, so it can no more be changed than
+  // the row itself: not by the app, and not by the tables' owner.
+  it('recorded_at cannot be changed on any sealed table, by the app or the owner', async () => {
+    const tables = await sealedTables();
+    expect(tables.length).toBeGreaterThan(3);
+    const owner = await ownerClient();
+    try {
+      for (const { table } of tables) {
+        const orgId = await createOrg(db, `Fixed ${table}`);
+        await withTenant(db, orgId, (tx) => FACTORIES[table](tx, orgId));
+        const recorded = async () =>
+          (
+            await admin.query<{ at: string | null }>(
+              `SELECT recorded_at::text AS at FROM ${table} WHERE org_id = $1`,
+              [orgId],
+            )
+          ).rows.map((r) => r.at);
+        const original = await recorded();
+        expect(original.length).toBeGreaterThan(0);
+        expect(original).not.toContain(null);
+
+        const asApp = await sqlstateOf(() =>
+          withTenant(db, orgId, (tx) =>
+            sql`UPDATE ${sql.table(table)} SET recorded_at = now() - interval '30 days'`.execute(
+              tx,
+            ),
+          ),
+        );
+        await owner.query('BEGIN');
+        const asOwner = await sqlstateOf(async () => {
+          await owner.query(`SELECT set_config('app.org_id', $1, true)`, [orgId]);
+          await owner.query(
+            `UPDATE ${table} SET recorded_at = now() - interval '30 days' WHERE org_id = $1`,
+            [orgId],
+          );
+        });
+        await owner.query(asOwner ? 'ROLLBACK' : 'COMMIT');
+
+        // Refused, not merely matching no row: forced row-level security
+        // would otherwise hide a silent no-op.
+        expect({ table, asApp: asApp !== null, asOwner }).toEqual({
+          table,
+          asApp: true,
+          asOwner: 'SEA01',
+        });
+        expect({ table, recorded: await recorded() }).toEqual({ table, recorded: original });
+      }
+    } finally {
+      await owner.end();
     }
   });
 
