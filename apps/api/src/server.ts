@@ -41,6 +41,7 @@ import { reviewAskRoutes } from './routes/review-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
+import { inviteRoutes } from './routes/invites.ts';
 import { staffRoutes } from './routes/staff.ts';
 import { staffEmailRoutes } from './routes/staff-emails.ts';
 import { previewRoutes } from './routes/preview.ts';
@@ -302,6 +303,17 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       db: deps.db,
       publicUrl,
       enabled: schedulingEnabled,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      storage,
+    }),
+  );
+  // Pre-registration invites (decision 0088).
+  await app.register(
+    inviteRoutes({
+      db: deps.db,
+      publicUrl,
       billingEnabled: Boolean(deps.billing),
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),

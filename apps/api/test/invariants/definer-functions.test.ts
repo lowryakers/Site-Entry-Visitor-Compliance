@@ -54,6 +54,8 @@ const REVIEWED = [
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
+  // An invite link, opened before the org is known (decision 0088).
+  'app.resolve_invite_token(p_token_hash text)',
   'app.resolve_login_token(p_token_hash text)',
   'app.resolve_session(p_token_hash text)',
   // Staff emails (decision 0085): which site has a weekly line, a daily log or

@@ -249,6 +249,42 @@ export interface Hosts {
   org_id: string;
 }
 
+export interface Invites {
+  arrived_at: Timestamp | null;
+  canceled_at: Timestamp | null;
+  company: string | null;
+  created_at: Generated<Timestamp>;
+  email: string;
+  first_name: string;
+  host_id: string | null;
+  host_name: string | null;
+  id: Generated<string>;
+  invited_by: string;
+  language: string;
+  last_name: string;
+  location_id: string;
+  org_id: string;
+  phone: string | null;
+  ready_at: Timestamp | null;
+  token_hash: string;
+  visit_id: string | null;
+  visit_on: Timestamp;
+  visitor_type_id: string;
+}
+
+export interface InviteSignatures {
+  agreement_revision_id: string;
+  content_sha256: Generated<string>;
+  drawing_svg_path: string | null;
+  id: Generated<string>;
+  invite_id: string;
+  language: string;
+  method: string;
+  org_id: string;
+  signed_at: Generated<Timestamp>;
+  signed_name: string;
+}
+
 export interface LegalAcceptances {
   accepted_at: Generated<Timestamp>;
   document: string;
@@ -509,6 +545,7 @@ export interface Signatures {
   method: string;
   org_id: string;
   signed_at: Generated<Timestamp>;
+  signed_before_arrival: Generated<boolean>;
   signed_name: string;
   visit_id: string;
 }
@@ -683,6 +720,8 @@ export interface DB {
   "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
+  invite_signatures: InviteSignatures;
+  invites: Invites;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;

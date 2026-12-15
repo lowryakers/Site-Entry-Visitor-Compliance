@@ -193,6 +193,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       's.drawing_svg_path',
       's.content_sha256',
       's.signed_at',
+      's.signed_before_arrival',
     ])
     .orderBy('s.signed_at')
     .execute();
@@ -231,6 +232,7 @@ export async function visitDetail(tx: TenantTx, visitId: string): Promise<VisitD
       drawing: s.drawing_svg_path,
       contentSha256: s.content_sha256,
       signedAt: s.signed_at.toISOString(),
+      beforeArrival: s.signed_before_arrival,
     })),
     covered: covered.map((c) => ({
       agreementTitle: c.title as LocalizedText,

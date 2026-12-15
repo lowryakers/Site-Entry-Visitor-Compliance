@@ -91,7 +91,7 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form';
+  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite';
   kind: string;
   contentType: UploadContentType;
   size: number;

@@ -33,6 +33,7 @@ import { SchedulePage } from './SchedulePage.tsx';
 import { SchedulePosterPage } from './SchedulePosterPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
+import { InvitesPage } from './InvitesPage.tsx';
 import { LeaveGuard } from './leave-guard.tsx';
 import { PageTitle } from './parts.tsx';
 
@@ -205,6 +206,7 @@ function StaffShell() {
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
+            <NavLink href="/invites">{t('nav.invites')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
             {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
@@ -296,6 +298,9 @@ function StaffShell() {
           </Route>
           <Route path="/visits">
             <VisitLogPage canExport={canEdit} />
+          </Route>
+          <Route path="/invites">
+            <InvitesPage />
           </Route>
           <Route path="/visits/:visitId">
             {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}

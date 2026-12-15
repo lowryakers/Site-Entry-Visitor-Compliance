@@ -1015,6 +1015,59 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
+  // es: needs a native read
+  'nav.invites': 'Invitaciones',
+  // es: needs a native read
+  'invites.title': 'Invitar a un visitante',
+  // es: needs a native read
+  'invites.intro':
+    'Recibe un correo con un enlace para dar sus datos, firmar los acuerdos y agregar un certificado antes de llegar. En el sitio escanea el código QR y contesta allí las preguntas de salud.',
+  // es: needs a native read
+  'invites.name': 'Nombre del visitante',
+  // es: needs a native read
+  'invites.email': 'Correo del visitante',
+  // es: needs a native read
+  'invites.type': 'Tipo de visitante',
+  // es: needs a native read
+  'invites.day': 'Día de la visita',
+  // es: needs a native read
+  'invites.dayHint': 'El enlace funciona hasta el final del día siguiente.',
+  // es: needs a native read
+  'invites.language': 'Idioma del correo',
+  // es: needs a native read
+  'invites.send': 'Enviar invitación',
+  // es: needs a native read
+  'invites.sending': 'Enviando…',
+  // es: needs a native read
+  'invites.sent': 'Invitación enviada a {email}.',
+  // es: needs a native read
+  'invites.failed': 'No se envió la invitación. Revise los datos e inténtelo de nuevo.',
+  // es: needs a native read
+  'invites.nameRequired': 'Escriba su nombre.',
+  // es: needs a native read
+  'invites.dayInvalid': 'Elija hoy o un día posterior.',
+  // es: needs a native read
+  'invites.listTitle': 'Invitados',
+  // es: needs a native read
+  'invites.none': 'No hay nadie invitado para hoy ni para después.',
+  // es: needs a native read
+  'invites.status.sent': 'Invitación enviada',
+  // es: needs a native read
+  'invites.status.ready': 'Listo: datos y acuerdos entregados',
+  // es: needs a native read
+  'invites.status.arrived': 'Llegó',
+  // es: needs a native read
+  'invites.status.canceled': 'Cancelada',
+  // es: needs a native read
+  'invites.status.ended': 'Terminada',
+  // es: needs a native read
+  'invites.cancel': 'Cancelar la invitación de {name}',
+  // es: needs a native read
+  'invites.openVisit': 'Abrir la visita',
+  // es: needs a native read
+  'invites.on': '{day} · {type}',
+  // es: needs a native read
+  'visit.beforeArrival': 'Firmado antes de llegar, con la invitación',
   // Staff emails and Help (decision 0085).
   // es: needs a native read
   'help.button': 'Ayuda',

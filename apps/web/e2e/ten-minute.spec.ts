@@ -12,7 +12,10 @@ import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { shownQuestions } from '@app/shared/rules';
-import { signUpSite } from './accounts.ts';
+import { signUpSite, signUpSiteByRequest } from './accounts.ts';
+import { latestInviteTo } from './mailbox.ts';
+import { phone } from './reuse.ts';
+import { inviteEn } from '../src/i18n/invite-en.ts';
 import { answer, fillContact } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import {
@@ -425,6 +428,91 @@ test('a returning visitor on their own phone does less than on the first visit',
   expect(returning.screens, JSON.stringify(returning.seen)).toBeLessThanOrEqual(
     RETURNING_BUDGET.screens,
   );
+});
+
+// An invited visitor at the gate (decision 0088): they gave their details and
+// signed on the invite page before arriving, so at the poster their phone is
+// recognised and only the screening questions (asked fresh, one at a time,
+// every visit) and Sign in are left. At most 3 actions on at most 2 screens
+// (the greeting and the pass), and never more than 1 action beyond the
+// questions. The starter guest has one screening question: 2 actions. A type
+// with more questions takes one more action per question (decision 0081).
+// What they do on the invite page, at home, is not counted here: it replaces
+// the details and signing a first visit does at the gate.
+const INVITED_BUDGET = { actions: 3, screens: 2, beyondQuestions: 1 };
+
+test('an invited visitor is at the gate within 3 actions', async ({ page, browser }, info) => {
+  test.skip(info.project.name === 'tablet-kiosk', 'a visitor’s own phone');
+  const starter = PACKS.find((p) => p.id === 'starter');
+  const guest = starter?.visitorTypes.find((t) => t.key === 'guest');
+  if (!starter || !guest) throw new Error('starter pack changed');
+  await page.addInitScript(() => {
+    localStorage.setItem('language', 'en');
+  });
+  const site = await signUpSiteByRequest(page, `ten-invite-${info.project.name}`, 'starter');
+  const origin = new URL(info.project.use.baseURL ?? '').origin;
+  const list = (await (await page.request.get('/api/staff/invites')).json()) as {
+    today: string;
+    visitorTypes: { id: string; name: { en: string } }[];
+  };
+  const email = `invited-${info.project.name}-${Date.now()}@example.com`;
+  const made = await page.request.post('/api/staff/invites', {
+    headers: { origin },
+    data: {
+      name: 'Ana Ruiz',
+      email,
+      visitorTypeId: list.visitorTypes.find((t) => t.name.en === guest.name.en)?.id,
+      visitOn: list.today,
+    },
+  });
+  expect(made.status(), await made.text()).toBe(200);
+
+  // At home, on their phone: the invite page (not counted).
+  const visitor = await phone(browser, info.project.use.baseURL ?? '', 'en');
+  await visitor.goto(await latestInviteTo(email));
+  await visitor.getByRole('button', { name: m['common.continue'] }).click();
+  for (const key of guest.agreements) {
+    const title = starter.agreements.find((a) => a.key === key)?.title.en ?? key;
+    await expect(visitor.getByRole('heading', { name: title })).toBeVisible();
+    await visitor.getByLabel(m['agreement.typedOnly']).check();
+    await visitor.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(visitor.getByRole('heading', { name: inviteEn['invite.done.title'] })).toBeVisible();
+
+  // At the gate.
+  const gate = new Person(visitor);
+  await visitor.goto(site.qrPath);
+  await expect(
+    visitor.getByRole('heading', {
+      name: inviteEn['invite.welcome.title'].replace('{name}', 'Ana'),
+    }),
+  ).toBeVisible();
+  await gate.look();
+  const given: Record<string, string> = {};
+  let questions = 0;
+  for (const q of guest.questions) {
+    if (!shownQuestions(guest.questions, given).includes(q)) continue;
+    questions += 1;
+    await gate.act(async () => {
+      given[q.key] = await answer(visitor, q, 'en');
+    });
+  }
+  await gate.act(() => visitor.getByRole('button', { name: m['welcome.signIn'] }).click());
+  await expect(visitor.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+  await gate.look();
+  const report = {
+    actions: gate.actions,
+    screens: gate.screens.length,
+    seen: gate.screens,
+    questions,
+  };
+  await info.attach('invited-visitor', {
+    body: JSON.stringify(report, null, 2),
+    contentType: 'application/json',
+  });
+  expect(report.actions, JSON.stringify(report.seen)).toBeLessThanOrEqual(INVITED_BUDGET.actions);
+  expect(report.screens, JSON.stringify(report.seen)).toBeLessThanOrEqual(INVITED_BUDGET.screens);
+  expect(report.actions - questions).toBeLessThanOrEqual(INVITED_BUDGET.beyondQuestions);
 });
 
 // The same owner as every real customer meets it: billing on (decision 0011:

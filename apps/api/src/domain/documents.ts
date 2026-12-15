@@ -160,16 +160,21 @@ export async function checkDocuments(
   return { given, lacking };
 }
 
-/** Stores new uploads for the person and links every given document to the visit. */
+/**
+ * Stores new uploads for the person and links every given document to the
+ * visit. With no visit (an invite page, decision 0088) the documents are only
+ * stored; the visit links them at the gate, by their tokens.
+ */
 export async function recordDocuments(
   tx: TenantTx,
-  ids: { orgId: string; personId: string; visitId: string },
+  ids: { orgId: string; personId: string; visitId: string | null },
   check: DocumentCheck,
 ): Promise<(EntryDocument & { token: string })[]> {
   const issued: (EntryDocument & { token: string })[] = [];
   for (const g of check.given) {
     let documentId: string;
     if ('waiting' in g) {
+      if (!ids.visitId) throw new Error('a waiting upload needs a visit to wait with');
       // Linked to the visit; the verifier records it once the bucket confirms it.
       await lockOpenUpload(tx, g.uploadId);
       const linked = await tx
@@ -205,7 +210,12 @@ export async function recordDocuments(
         .executeTakeFirstOrThrow();
       documentId = row.id;
       // One upload never becomes two documents (a resent sign-in, a race).
-      if (!(await markAttached(tx, g.uploadId, { documentId, visitId: ids.visitId })))
+      if (
+        !(await markAttached(tx, g.uploadId, {
+          documentId,
+          ...(ids.visitId ? { visitId: ids.visitId } : {}),
+        }))
+      )
         throw badRequest('That upload was already used or has expired. Choose the file again.');
       await retireUploadedObject(tx, g.uploadedKey);
       issued.push({ kind: g.kind, expiresOn: g.expiresOn, token });
@@ -229,6 +239,7 @@ export async function recordDocuments(
       documentId = row.id;
       issued.push({ kind: g.kind, expiresOn: g.expiresOn, token });
     }
+    if (!ids.visitId) continue;
     await tx
       .insertInto('visit_documents')
       .values({
