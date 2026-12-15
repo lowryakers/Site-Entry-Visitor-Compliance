@@ -60,6 +60,16 @@ async function openWithSignal(page: Page, path: string, language: Language = 'en
       ),
     )
     .toBe(true);
+  // And the screens it may need with no signal have arrived (the kiosk fetches them at once).
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        performance.getEntriesByType('resource').some((e) => /\/DocumentStep-/.test(e.name)),
+      ),
+    )
+    .toBe(true);
+  // ...with everything they import: nothing still on its way when the signal goes.
+  await page.waitForLoadState('networkidle');
 }
 
 /** One visitor through the tablet, screening passed. */
@@ -570,3 +580,84 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
   });
 }
+
+/** A contractor kept with no signal, with a file kept on the tablet; the server refuses it. */
+async function keptAndRefused(page: Page, context: BrowserContext, label: string) {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, label);
+  await openWithSignal(page, path);
+  // No signal from the start: the file is kept on the tablet, not sent to the bucket.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Expired');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  // The server refuses it for good: the tablet stops sending it and keeps it.
+  await context.route('**/api/entry/*/offline-visits', (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    return route.fulfill({
+      json: {
+        results: body.signIns.map((s) => ({
+          clientId: s.clientId,
+          error: { code: 'invalid_request', message: 'Refused in this test' },
+        })),
+      },
+    });
+  });
+  await context.setOffline(false);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return ((await queued(page)) as { refused?: string }[]).map((k) => k.refused);
+    })
+    .toEqual(['invalid_request']);
+  const kept = await everythingKept(page);
+  expect(kept).toContain('Rosa');
+  // Its file is in IndexedDB too.
+  expect(kept).toMatch(/entrisa-kiosk\/files:\["[0-9a-f-]{36}:insurance"\]/);
+  return path;
+}
+
+/** Nothing of Rosa's on the tablet: no kept sign-in, no file. */
+async function nothingKept(page: Page) {
+  await expect.poll(() => queued(page)).toEqual([]);
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain('Rosa');
+  expect(kept).toContain('entrisa-kiosk/files:[]=[]');
+}
+
+const SEVEN_DAYS_AND_A_MINUTE = (7 * 24 * 60 + 1) * 60_000;
+
+test('a kept sign-in the server refused is deleted from the tablet, with its file, after 7 days', async ({
+  page,
+  context,
+}, info) => {
+  await keptAndRefused(page, context, `kiexpire-${info.project.name}`);
+  // Six days on, it is still kept: refused, but not old enough.
+  await page.clock.setSystemTime(new Date(Date.now() + 6 * 24 * 60 * 60_000));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(await queued(page)).toHaveLength(1);
+  // Seven days and a minute: gone, file and all.
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await nothingKept(page);
+});
+
+test('the 7-day cleanup runs as soon as the kiosk page opens', async ({ page, context }, info) => {
+  const path = await keptAndRefused(page, context, `kiopen-${info.project.name}`);
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+  await nothingKept(page);
+});

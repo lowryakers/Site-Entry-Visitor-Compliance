@@ -23,7 +23,16 @@ import { loadCatalog, useI18n } from '../i18n/i18n.tsx';
 import { Button, Screen } from '../ui/ui.tsx';
 import { useKioskI18n } from '../i18n/kiosk.tsx';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
-import { flush, forget, keep, kept, subscribe, type KeptSignIn, type Send } from './kiosk-queue.ts';
+import {
+  expireOld,
+  flush,
+  forget,
+  keep,
+  kept,
+  subscribe,
+  type KeptSignIn,
+  type Send,
+} from './kiosk-queue.ts';
 
 export type { KeptSignIn };
 
@@ -72,12 +81,15 @@ const sender =
       signIns,
     });
 
-/** Sends what is waiting, now. */
-export function sendNow(token: string): Promise<void> {
-  if (!kept(token).some((k) => !k.refused)) return Promise.resolve();
-  return flush(token, sender(token)).then((result) => {
-    setOffline(result === 'later');
-  });
+/**
+ * Deletes what is past the tablet's 7 days, whatever its state (refused ones
+ * too), then sends what is waiting. Runs when the page opens, when the signal
+ * comes back, after each new sign-in, and every 15 seconds.
+ */
+export async function sendNow(token: string): Promise<void> {
+  await expireOld(token);
+  if (!kept(token).some((k) => !k.refused)) return;
+  setOffline((await flush(token, sender(token))) === 'later');
 }
 
 export async function keepSignIn(

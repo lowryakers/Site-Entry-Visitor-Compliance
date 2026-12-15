@@ -334,7 +334,12 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       current = false;
     };
   }, [useKept, entryToken]);
-  useEffect(() => (kiosk ? kiosk.startKiosk(entryToken) : undefined), [kiosk, entryToken]);
+  useEffect(() => {
+    if (!kiosk) return;
+    // A kiosk fetches every screen it may need with no signal while it has one.
+    documentStep.prefetch();
+    return kiosk.startKiosk(entryToken);
+  }, [kiosk, entryToken]);
 
   if (loadError === 'not_found') {
     return (

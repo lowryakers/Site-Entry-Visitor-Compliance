@@ -42,6 +42,25 @@ One not sent after **7 days** (by the tablet's clock) is removed unsent, and
 the server refuses one older than that by its own clock (`offline_expired`,
 410), so a tablet found in a drawer cannot add visits to a closed week.
 
+**The 7 days hold whatever state a kept sign-in is in** (found by the Privacy
+review, PR #147; fixed December 15). The tablet deletes every kept sign-in
+older than 7 days, with its signatures and files, whether it is waiting or was
+refused by the server, each time it opens the kiosk page, when the signal comes
+back, after each new sign-in and every 15 seconds. Before this, a tablet whose
+kept sign-ins were all refused skipped the cleanup and kept them with no limit.
+A kiosk upload never named by a kept sign-in is swept and its object deleted
+from the bucket once its 7-day hold is over. Checked: a sign-in with a file,
+refused by the server, still on the tablet at 6 days and gone from
+localStorage and IndexedDB at 7 days and a minute (browser, every device);
+the same at 7 days and a minute when the page is opened, with no other trigger;
+an unused kiosk upload still in the bucket at 6 days and gone from it, not just
+marked expired, after the sweep and the deletion job (API). Broken on purpose:
+the cleanup skipped when every sign-in is refused, the cleanup not run at page
+open, and the deletion job not deleting each fail their test. The same work
+found that a tablet losing its signal before the document step's code had
+arrived could not show that step; the kiosk now fetches it as soon as it
+starts.
+
 **Screening runs on the tablet, from the questions it loaded,** with the same
 rule as the server (`stoppedBy` in `@app/shared/rules`). The answers exist only
 in the page's memory while the visitor is on the form, as they always have on

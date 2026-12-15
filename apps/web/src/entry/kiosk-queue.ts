@@ -104,6 +104,17 @@ export async function forget(token: string, clientId: string): Promise<void> {
 const expired = (k: KeptSignIn, now: number) =>
   now - Date.parse(k.request.recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
 
+/**
+ * Deletes every kept sign-in older than OFFLINE_EXPIRE_DAYS by this device's
+ * clock, with its files, whatever its state: waiting, or refused by the
+ * server. Nothing a visitor gave stays on the device longer than that.
+ */
+export async function expireOld(token: string): Promise<void> {
+  const now = Date.now();
+  for (const k of read(token).filter((x) => expired(x, now)))
+    await forget(token, k.request.clientId);
+}
+
 let sending: Promise<'sent' | 'later'> | null = null;
 
 /**
@@ -115,10 +126,7 @@ export function flush(token: string, send: Send): Promise<'sent' | 'later'> {
   sending ??= (async () => {
     try {
       for (;;) {
-        const now = Date.now();
-        const list = read(token);
-        for (const k of list.filter((x) => expired(x, now)))
-          await forget(token, k.request.clientId);
+        await expireOld(token);
         const open = read(token).filter((k) => !k.refused);
         const first = open[0];
         if (!first) return 'sent';
