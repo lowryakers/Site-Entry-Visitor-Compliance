@@ -109,12 +109,11 @@ for (const language of ['en', 'es'] as const) {
     await expect
       .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
       .toBeGreaterThan(0);
-    // The visitor's language's captions are on by default.
-    expect(
-      await player(page).evaluate(
-        (e: HTMLVideoElement) => [...e.textTracks].find((t) => t.mode === 'showing')?.language,
-      ),
-    ).toBe(language);
+    // The visitor's language's captions are the default track, and the other
+    // language's is offered too. Whether a default track shows is the
+    // browser's choice (iOS follows the phone's caption setting).
+    await expect(player(page).locator('track[default]')).toHaveAttribute('srclang', language);
+    await expect(player(page).locator('track')).toHaveCount(2);
     await expect(page.getByTestId('video-continue')).toBeDisabled();
     await visitorScreen(page, `video-step-${language}-${device}`);
 
