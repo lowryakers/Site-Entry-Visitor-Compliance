@@ -1,6 +1,8 @@
 // A document the site asks for, such as a certificate of insurance: a photo or
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
-// before is offered again instead, while it is current (decision 0016).
+// before is offered again instead, while it is current (decision 0016). At
+// another site, a certificate kept on this phone is offered while current by
+// that site's date, and sent as that site's own copy (decision 0092).
 import type {
   DocumentKind,
   EntryDocument,
@@ -9,7 +11,16 @@ import type {
   UploadMode,
   UploadTicket,
 } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -23,7 +34,10 @@ import {
   type UploadSource,
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
+import type { KeptFile } from './kept-files.ts';
 import { entrySlot } from './upload-notes.ts';
+
+type KeptModule = typeof import('./KeptFile.tsx');
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -35,7 +49,14 @@ export type GivenDocument =
 
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-const today = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+/** Today by the site's own date, as the server counts expiry; the phone's without a zone. */
+const today = (timezone?: string) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat('en-CA').format(new Date());
+  }
+};
 
 const showDate = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(
@@ -49,6 +70,7 @@ export function DocumentStep({
   kind,
   entryToken,
   remember,
+  timezone,
   policy,
   initial,
   capReached = false,
@@ -68,6 +90,8 @@ export function DocumentStep({
   entryToken: string;
   /** False on a shared kiosk: nothing is looked up or kept between visitors. */
   remember: boolean;
+  /** The site's time zone: a document's expiry is counted by the site's date. */
+  timezone?: string | undefined;
   policy: ExpiredDocuments;
   initial: GivenDocument;
   /**
@@ -126,16 +150,17 @@ export function DocumentStep({
     // Only on arrival at the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const source = useMemo<UploadSource>(
-    () =>
+  const sourceFor = useCallback(
+    (expiry: string): UploadSource =>
       files
-        ? { issue: (f) => files.issue({ kind, expiresOn, ...f }), reissue: files.reissue }
+        ? { issue: (f) => files.issue({ kind, expiresOn: expiry, ...f }), reissue: files.reissue }
         : {
-            issue: (f) => api.entryUpload(entryToken, { kind, expiresOn, ...f }),
+            issue: (f) => api.entryUpload(entryToken, { kind, expiresOn: expiry, ...f }),
             reissue: (uploadId) => api.entryUploadRetry(entryToken, uploadId),
           },
-    [entryToken, kind, expiresOn, files],
+    [entryToken, kind, files],
   );
+  const source = useMemo(() => sourceFor(expiresOn), [sourceFor, expiresOn]);
   // Issued once there is a file and a full date; again if the date changes
   // (the expiry is given with the upload). Briefly delayed while it is typed.
   useEffect(() => {
@@ -173,9 +198,63 @@ export function DocumentStep({
     };
   }, [entryToken, kind, remember]);
 
-  const onFileCurrent = onFile !== null && onFile.expiresOn >= today();
+  // A certificate kept on this phone from another site (decision 0092): only
+  // on a visitor's own phone, where this site holds none on file for it, and
+  // nothing was given yet. Its code and words are fetched only here.
+  const [kept, setKept] = useState<{ file: KeptFile; ui: KeptModule } | null>(null);
+  const [keptUi, setKeptUi] = useState<KeptModule | null>(null);
+  const [forgotten, setForgotten] = useState(false);
+  // Once the visitor starts on a file or a date, the offer never takes the screen.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!remember || !timezone || files || noUpload || initial) return;
+    if (rememberedDocument.get(entryToken, kind)) return;
+    let current = true;
+    import('./KeptFile.tsx').then(
+      (ui) =>
+        ui.offerable(kind, timezone).then((file) => {
+          if (current && file && !touched.current) setKept({ file, ui });
+        }),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+    // Only on arrival at the step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sendKept = async (k: KeptFile) => {
+    setSendFailed(false);
+    setExpiresOn(k.expiresOn);
+    setReading(true);
+    try {
+      const picked = new File([k.file], 'certificate', { type: k.file.type });
+      if (!direct) {
+        onNext({ kind, expiresOn: k.expiresOn, data: await toBase64(k.file) });
+        return;
+      }
+      // The normal upload, as if chosen now: the server hashes and keeps its own copy.
+      const next = await startUpload(picked);
+      uploadSlots.set(slot, next);
+      next.ensure(k.expiresOn, sourceFor(k.expiresOn));
+      const uploadId = await next.ticketed();
+      if (uploadId) {
+        onNext({ kind, expiresOn: k.expiresOn, uploadId });
+        return;
+      }
+      // Not sent: the form, with the file and its date in place, says why.
+      setKeptUi(kept?.ui ?? null);
+      setKept(null);
+      if (next.state.error !== 'cap') setSendFailed(true);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const onFileCurrent = onFile !== null && onFile.expiresOn >= today(timezone);
   const offerOnFile = onFile !== null && onFileCurrent && !replacing;
-  const expired = expiresOn !== '' && expiresOn < today();
+  const expired = expiresOn !== '' && expiresOn < today(timezone);
   const hasFile = direct ? upload !== undefined : file !== null;
   const errors = {
     file: hasFile ? undefined : t('document.fileRequired'),
@@ -184,6 +263,7 @@ export function DocumentStep({
   const blockedHere = expired && policy === 'block';
 
   const choose = async (picked: File | undefined) => {
+    touched.current = true;
     setFileError(null);
     setSendFailed(false);
     if (!picked) return;
@@ -308,6 +388,33 @@ export function DocumentStep({
       </Screen>
     );
 
+  if (kept && !offerOnFile) {
+    const { KeptOffer } = kept.ui;
+    return (
+      <KeptOffer
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        kept={kept.file}
+        busy={reading}
+        notice={notice}
+        onUse={() => void sendKept(kept.file)}
+        onOther={() => {
+          setKeptUi(kept.ui);
+          setKept(null);
+        }}
+        onForget={() => {
+          void kept.ui.forgetFiles().then(() => {
+            setKeptUi(kept.ui);
+            setForgotten(true);
+            setKept(null);
+          });
+        }}
+        onBack={onBack}
+      />
+    );
+  }
+
   return (
     <Screen
       eyebrow={eyebrow}
@@ -347,6 +454,7 @@ export function DocumentStep({
     >
       <form id="document" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {notice && <Notice tone="warning">{notice}</Notice>}
+        {forgotten && keptUi && <keptUi.Forgotten />}
         {offerOnFile ? (
           <Notice tone="info">
             {t('document.onFile', { date: showDate(language, onFile.expiresOn) })}
@@ -402,7 +510,10 @@ export function DocumentStep({
               label={t('document.expiresOn')}
               hint={t('document.expiresOnHint')}
               value={expiresOn}
-              onChange={setExpiresOn}
+              onChange={(v) => {
+                touched.current = true;
+                setExpiresOn(v);
+              }}
               error={showErrors ? errors.expiresOn : undefined}
             />
             {expired && (

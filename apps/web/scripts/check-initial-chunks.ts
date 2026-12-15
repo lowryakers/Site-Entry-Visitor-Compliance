@@ -13,6 +13,7 @@ import { inviteEn } from '../src/i18n/invite-en.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { en } from '../src/i18n/en.ts';
+import { filesEn } from '../src/i18n/files-en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 
@@ -36,6 +37,8 @@ const parts = {
   kiosk: Object.keys(kioskEn),
   // A visitor's own phone with no signal (decision 0091).
   phone: Object.keys(phoneEn),
+  // A certificate kept on a visitor's own phone for another site (decision 0092).
+  files: Object.keys(filesEn),
   staff: Object.keys(staffEn),
   // The site's safety video player (decision 0089).
   video: Object.keys(videoEn),
@@ -67,6 +70,9 @@ const ON_DEMAND = [
   // A visitor's own phone with no signal (decision 0091): its screens and its queue.
   'PhoneOffline',
   'phone-offline',
+  // A certificate kept on the phone for another site (decision 0092): its screens and its store.
+  'KeptFile',
+  'kept-files',
 ];
 for (const part of ON_DEMAND) {
   const own = files.find((f) => f.startsWith(`${part}-`));

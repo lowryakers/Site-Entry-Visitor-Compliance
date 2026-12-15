@@ -117,6 +117,11 @@ export const EntryConfig = z.object({
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
     /** The site's safety video (decision 0089); null when it has none. */
     safetyVideo: SiteSafetyVideo.nullable(),
+    /**
+     * The site's time zone (IANA), so the page counts a document's expiry by
+     * the site's own date, as the server does (decision 0092).
+     */
+    timezone: z.string().min(1),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });

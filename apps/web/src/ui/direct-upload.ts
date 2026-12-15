@@ -55,6 +55,8 @@ export interface DirectUpload {
   ready: () => Promise<UploadState>;
   /** The upload id once issued; null if issuing failed. */
   ticketed: () => Promise<string | null>;
+  /** The exact bytes sent (after shrinking); null if the file was refused. */
+  sentFile: () => Promise<Blob | null>;
   /** True once saved; false on failure, timeout or abort. */
   saved: (timeoutMs: number, signal?: AbortSignal) => Promise<boolean>;
 }

@@ -916,6 +916,15 @@ function SignInFlow({
       else {
         remember(vt);
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+        // A new file given here is kept on this phone for another site (decision 0092).
+        const passToken = result.passToken;
+        const timezone = config.site.timezone;
+        import('./kept-files.ts').then(
+          (m) => {
+            m.keepGiven(entryToken, passToken, given, timezone);
+          },
+          () => undefined,
+        );
         const video = config.site.safetyVideo;
         if (video && result.returningToken)
           importSafetyVideo().then(
@@ -1181,6 +1190,11 @@ function SignInFlow({
     rememberedPerson.clear();
     rememberedDocument.clearAll();
     rememberedReturning.clearAll();
+    // And the files kept for another site (decision 0092).
+    import('./kept-files.ts').then(
+      (m) => m.forgetFiles(),
+      () => undefined,
+    );
     // Without the details above, what it keeps is never used again.
     importWelcomeBack().then(
       (m) => {
@@ -1311,6 +1325,7 @@ function SignInFlow({
         kind={kind}
         entryToken={entryToken}
         remember={!config.site.kiosk && !preview}
+        timezone={config.site.timezone}
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}

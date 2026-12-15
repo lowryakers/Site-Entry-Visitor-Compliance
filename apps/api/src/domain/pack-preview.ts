@@ -57,6 +57,8 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       // No site, so no site's own sentence or number: the default sentence.
       safetyVideo: null,
       fallback: { sentence: null, phone: null },
+      // No site, so no site's zone; a preview keeps no files and offers none.
+      timezone: 'UTC',
     },
     visitorTypes: pack.visitorTypes.map((t) => ({
       id: idFor(pack, `type:${t.key}`),

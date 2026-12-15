@@ -157,7 +157,7 @@ export async function loadEntryConfig(
     .innerJoin('entry_points as e', 'e.location_id', 'l.id')
     .where('l.id', '=', entry.locationId)
     .where('e.id', '=', entry.entryPointId)
-    .select(['o.name as organizationName', 'l.name as locationName', 'e.kind'])
+    .select(['o.name as organizationName', 'l.name as locationName', 'l.timezone', 'e.kind'])
     .executeTakeFirstOrThrow();
   const types = await tx
     .selectFrom('visitor_types')
@@ -205,6 +205,7 @@ export async function loadEntryConfig(
       fallback: { sentence: fallback, phone: fallbackPhone },
       // The demo never has one: the API refuses a video there (decision 0089).
       safetyVideo: entry.demo ? null : await siteSafetyVideo(tx, entry.locationId),
+      timezone: site.timezone,
     },
     visitorTypes,
   };
