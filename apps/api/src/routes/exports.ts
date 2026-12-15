@@ -11,7 +11,7 @@ import { exportHistory } from '../exports/history.ts';
 import { paperSheetPdf } from '../exports/paper-sheet.ts';
 import { visitsPdf } from '../exports/pdf.ts';
 import { loadExport, TooManyVisits, type ExportRecords } from '../exports/records.ts';
-import { previousRecordsForPacket } from '../domain/previous-records.ts';
+import { apartForPacket } from '../domain/paper-sheets.ts';
 import { badRequest } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
@@ -107,12 +107,13 @@ export const exportRoutes =
       { config: exporters, schema: { querystring: ExportQuery } },
       async (request, reply) => {
         const records = await load(request, request.query, 'pdf');
-        // The site's previous-system files, listed in their own section of the
-        // packet only (decision 0060): never in the spreadsheet.
-        const previous = await withTenant(db, userOf(request).orgId, (tx) =>
-          previousRecordsForPacket(tx, request.query),
+        // The site's previous-system files and paper sheets, each listed in its
+        // own section of the packet only (decisions 0060, 0087): never in the
+        // spreadsheet.
+        const apart = await withTenant(db, userOf(request).orgId, (tx) =>
+          apartForPacket(tx, request.query),
         );
-        const pdf = await visitsPdf(records, request.query.language, previous);
+        const pdf = await visitsPdf(records, request.query.language, apart);
         return reply
           .type('application/pdf')
           .header('content-disposition', filename(request.query, 'pdf'))

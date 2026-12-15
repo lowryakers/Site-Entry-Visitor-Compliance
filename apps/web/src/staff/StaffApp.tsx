@@ -366,6 +366,7 @@ function StaffShell() {
                   scheduling={session.scheduling.available}
                   paperForms={session.paperFormDrafts}
                   webhooks={session.webhooks}
+                  uploads={session.uploads}
                 />
               </Route>
               {/* Only while the server has the model key (decision 0083); off, no such page. */}

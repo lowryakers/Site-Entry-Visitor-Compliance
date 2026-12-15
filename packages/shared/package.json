@@ -7,6 +7,7 @@
     "./locale": "./src/locale.ts",
     "./brand-color": "./src/brand-color.ts",
     "./rules": "./src/rules.ts",
+    "./paper-sheet-rules": "./src/paper-sheet-rules.ts",
     "./plans": "./src/plans.ts",
     "./legal": "./src/legal.ts",
     "./leads": "./src/leads.ts",

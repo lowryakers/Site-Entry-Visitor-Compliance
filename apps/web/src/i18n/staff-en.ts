@@ -250,6 +250,7 @@ export const staffEn = {
   'previous.keep': 'Keep',
   'previous.deleted': '{name} was deleted.',
   'setup.nav.previous': 'Previous system',
+  'setup.nav.paper': 'Paper sheets',
   'visit.notFound': 'This visit isn’t on this site.',
   'staff.notFound': 'Page not found',
   'staff.notFound.back': 'Go to On site',
@@ -976,6 +977,34 @@ export const staffEn = {
   'visit.video.invite': 'On the invite page, before arriving',
   'visit.video.gate': 'At the gate',
   'visit.video.earlier': 'On an earlier visit, with the same phone',
+  // Paper sheets (decision 0087).
+  'paper.title': 'Paper sheets',
+  'paper.hint':
+    'After a day people signed in on paper, add a photo or PDF of each sheet. It is kept with your records as a paper backup, with a fingerprint, and listed in the audit packet apart from signed visits. It is never counted as a visit.',
+  'paper.print': 'Print a blank paper sheet',
+  'paper.empty': 'No paper sheets added.',
+  'paper.listLabel': 'Paper sheets added',
+  'paper.covers': '{from} to {to}',
+  'paper.by': 'Added {date} by {name}',
+  'paper.names': '{n} names typed',
+  'paper.noNames': 'Names not typed',
+  'paper.download': 'Download {name}',
+  'paper.dates': 'Days this sheet covers',
+  'paper.from': 'First day',
+  'paper.to': 'Last day',
+  'paper.datesInvalid': 'Give a first and last day, the first no later than the last.',
+  'paper.datesFuture': 'A sheet can only cover days that have passed.',
+  'paper.datesTooLong': 'A sheet covers {days} days at most. Add each sheet on its own.',
+  'paper.namesLabel': 'Names on the sheet (optional)',
+  'paper.namesHint': 'One a line. They are listed with the sheet, never as visits.',
+  'paper.namesTooMany': 'Type {max} names at most.',
+  'paper.stays':
+    'A sheet you add stays with your records until your record period ends. It cannot be removed, so check the photo first.',
+  'paper.add': 'Add paper sheet',
+  'paper.adding': 'Adding…',
+  'paper.added': 'The paper sheet was added.',
+  'paper.tooLarge': 'That file is over 8 MB. Try a smaller photo or PDF.',
+  'paper.unreadable': 'That file could not be read. Try a photo or a PDF.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

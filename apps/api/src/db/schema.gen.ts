@@ -401,6 +401,24 @@ export interface PaperFormDrafts {
   storage_key: string | null;
 }
 
+export interface PaperSheets {
+  content_type: string;
+  covered_from: Timestamp;
+  covered_to: Timestamp;
+  data: Buffer | null;
+  id: Generated<string>;
+  location_id: string;
+  names: Generated<string[]>;
+  org_id: string;
+  original_filename: string;
+  recorded_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
+}
+
 export interface PendingUploads {
   added_by: string | null;
   attempts: Generated<number>;
@@ -417,6 +435,7 @@ export interface PendingUploads {
   next_check_at: Generated<Timestamp>;
   org_id: string;
   paper_form_draft_id: string | null;
+  paper_sheet_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
   safety_video_id: string | null;
@@ -792,6 +811,7 @@ export interface DB {
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
   paper_form_drafts: PaperFormDrafts;
+  paper_sheets: PaperSheets;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;

@@ -93,7 +93,7 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite' | 'video';
+  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite' | 'video' | 'paper_sheet';
   kind: string;
   contentType: UploadContentType | 'video/mp4';
   size: number;
@@ -507,6 +507,7 @@ export async function markAttached(
     setupFormId?: string;
     paperFormDraftId?: string;
     safetyVideoId?: string;
+    paperSheetId?: string;
     visitId?: string;
   },
 ): Promise<boolean> {
@@ -520,6 +521,7 @@ export async function markAttached(
       setup_form_id: to.setupFormId ?? null,
       paper_form_draft_id: to.paperFormDraftId ?? null,
       safety_video_id: to.safetyVideoId ?? null,
+      paper_sheet_id: to.paperSheetId ?? null,
       ...(to.visitId ? { visit_id: to.visitId } : {}),
     })
     .where('id', '=', uploadId)
