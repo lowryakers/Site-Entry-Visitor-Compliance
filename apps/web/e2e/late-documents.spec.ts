@@ -59,7 +59,7 @@ for (const language of ['en', 'es'] as const) {
 
     await useLanguage(page, language);
     await openVisit(page, last, language);
-    await expect(page.getByText(m['documents.missing'])).toBeVisible();
+    await expect(page.getByText(m['documents.missing'], { exact: true })).toBeVisible();
 
     // The panel opens in place; saving with nothing chosen says what is missing.
     await page.getByRole('button', { name: m['documents.add'] }).click();
@@ -67,8 +67,8 @@ for (const language of ['en', 'es'] as const) {
     await expect(panel).toBeVisible();
     await screenIsSound(page);
     await panel.getByRole('button', { name: m['documents.addSave'] }).click();
-    await expect(panel.getByText(m['documents.addNoFile'])).toBeVisible();
-    await expect(panel.getByText(m['documents.addNoDate'])).toBeVisible();
+    await expect(panel.getByText(m['documents.addNoFile'], { exact: true })).toBeVisible();
+    await expect(panel.getByText(m['documents.addNoDate'], { exact: true })).toBeVisible();
     await screenIsSound(page);
 
     // An already-expired certificate is kept, and still shown as a problem.
@@ -130,7 +130,7 @@ test('staff see a missing certificate, but cannot add one', async ({ page, brows
   await phone.goto(await latestLinkTo(email));
   await expect(phone.getByRole('heading', { name: en['onSite.title'] })).toBeVisible();
   await openVisit(phone, last, 'en');
-  await expect(phone.getByText(en['documents.missing'])).toBeVisible();
+  await expect(phone.getByText(en['documents.missing'], { exact: true })).toBeVisible();
   await expect(phone.getByRole('button', { name: en['documents.add'] })).toHaveCount(0);
   await screenIsSound(phone);
   await theirs.close();

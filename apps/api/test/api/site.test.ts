@@ -499,6 +499,7 @@ describe('the legal documents', () => {
       '2026-12-3.md',
       '2026-12-4.md',
       '2026-12-5.md',
+      '2026-12-6.md',
       '2026-12.md',
     ]);
     expect(files('privacy')).toEqual([

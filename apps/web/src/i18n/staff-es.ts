@@ -32,7 +32,7 @@ export const staffEs: StaffMessages = {
   'login.submit': 'Enviarme un enlace para entrar',
   'login.noAccount': '¿Es nuevo? Configure su sitio',
   'signup.charge':
-    'Después de su prueba gratuita de {days} días, se cobrará a su tarjeta ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
+    'Después de su prueba gratuita de {days} días, se cobrará a su método de pago ${monthly} al mes (${yearly} al año si elige el plan anual) por ubicación hasta que cancele. Puede cancelar en cualquier momento en la página de facturación.',
   'signup.legal.before': 'Al empezar su prueba acepta los',
   'signup.legal.terms': 'Términos del servicio (en inglés)',
   'signup.legal.and': 'y la',
@@ -454,7 +454,7 @@ export const staffEs: StaffMessages = {
   'billing.askOwner': 'Pida al propietario de su sitio que lo vuelva a activar.',
   'billing.ownerOnly': 'Solo el propietario puede cambiar la facturación.',
   'billing.trialHint':
-    'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue una tarjeta ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
+    'Su código QR se activa en cuanto empieza su prueba gratuita de {days} días. Agregue un método de pago ahora: no se cobra nada hasta que termine la prueba, y puede cancelar antes en cualquier momento.',
   'billing.noTrialHint': 'Elija un plan para volver a activar su código QR.',
   'billing.monthly': '${price} por ubicación al mes',
   'billing.yearly': '${price} por ubicación al año',
@@ -462,7 +462,7 @@ export const staffEs: StaffMessages = {
   'billing.startMonthly': 'Empezar prueba gratuita, ${price} al mes',
   'billing.startYearly': 'Empezar prueba gratuita, ${price} al año',
   'billing.cardOnStripe':
-    'Ingresará su tarjeta en la página de Stripe. No se cobra nada hasta que termine la prueba.',
+    'Ingresará su método de pago en la página de Stripe. No se cobra nada hasta que termine la prueba.',
   'billing.checkoutFailed': 'No pudimos abrir el pago. Inténtelo de nuevo o escríbanos a {email}.',
   'billing.portalFailed':
     'No pudimos abrir el portal de facturación. Inténtelo de nuevo o escríbanos a {email}.',
@@ -473,7 +473,7 @@ export const staffEs: StaffMessages = {
   'billing.status.trialing': 'Prueba gratuita hasta el {date}',
   'billing.status.active': 'Activa',
   'billing.status.past_due':
-    'El pago falló. Stripe lo está reintentando; actualice su tarjeta para evitar una interrupción. El registro sigue funcionando mientras tanto.',
+    'El pago falló. Stripe lo está reintentando; actualice su método de pago para evitar una interrupción. El registro sigue funcionando mientras tanto.',
   'billing.status.canceled': 'Cancelada. El registro por QR está desactivado.',
   'billing.status.unpaid': 'Sin pagar. El registro por QR está desactivado.',
   'billing.status.incomplete': 'Esperando el primer pago.',
@@ -483,14 +483,15 @@ export const staffEs: StaffMessages = {
   'billing.plan.yearly': 'Plan anual',
   'billing.renews': 'Se renueva el {date}',
   'billing.endsNoCharge': 'Su plan termina el {date}. No se le cobrará.',
-  'billing.firstCharge': 'Se cobrarán ${price} a su tarjeta el {date}, a menos que cancele antes.',
+  'billing.firstCharge':
+    'Se cobrarán ${price} a su método de pago el {date}, a menos que cancele antes.',
   'billing.manageHint':
-    'Su tarjeta, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
+    'Su método de pago, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
   'billing.off': 'La facturación no está activada para este sitio.',
   'billing.deletesOn':
     'Su suscripción terminó. Descargue sus registros antes del {date}; después, los datos de este sitio se eliminan definitivamente.',
   'billing.downloadRecords': 'Descargar registros',
-  'billing.manage': 'Administrar tarjeta, facturas y plan',
+  'billing.manage': 'Administrar método de pago, facturas y plan',
   'billing.keep': 'Mantener mi plan',
   'billing.kept': 'Su plan está activo de nuevo. No perderá el acceso.',
   'billing.keepFailed': 'No pudimos mantener su plan. Inténtelo de nuevo o escríbanos a {email}.',
@@ -550,7 +551,7 @@ export const staffEs: StaffMessages = {
   'refund.records': 'Podrá descargar sus registros hasta el {date}.', // es: needs a native read
   'refund.confirm': 'Reembolsar y terminar mi plan', // es: needs a native read
   'refund.done': 'Reembolsamos {amount}.', // es: needs a native read
-  'refund.doneCard': 'Suele aparecer en su tarjeta en 5 a 10 días hábiles.', // es: needs a native read
+  'refund.doneStatement': 'Suele aparecer en su estado de cuenta en 5 a 10 días hábiles.',
   'refund.doneRecords': 'Su plan terminó. Puede descargar sus registros hasta el {date}.', // es: needs a native read
   'refund.back': 'Volver a Facturación', // es: needs a native read
   'refund.failed':
@@ -569,7 +570,7 @@ export const staffEs: StaffMessages = {
   'start.done': 'hecho',
   'start.trialAction': 'Empezar prueba gratuita',
   'start.trialThen':
-    'Después, ${price} por ubicación al mes. Ingresará su tarjeta en la página de Stripe; no se cobra nada hasta que termine la prueba.',
+    'Después, ${price} por ubicación al mes. Ingresará su método de pago en la página de Stripe; no se cobra nada hasta que termine la prueba.',
   'start.trialYearly': '¿Prefiere el plan anual (${price}, dos meses gratis)?',
   'start.logo': 'Opcional: agregue su logotipo. Los visitantes lo verán al registrarse.',
   'start.procedure':

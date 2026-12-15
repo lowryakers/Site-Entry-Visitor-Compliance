@@ -162,7 +162,10 @@ for (const language of ['en', 'es'] as const) {
     await rows.getByRole('button', { name: m['question.moveUp'] }).nth(1).click();
     await expect(page.getByText(m['setup.unsaved'])).toBeVisible();
     await page.getByRole('button', { name: m['setup.save'] }).click();
-    await expect(page.getByText(m['setup.saved'])).toBeVisible();
+    // Exact: "Saved" is inside "Unsaved changes", which stays on screen until
+    // the save is answered, so a substring match passes while the PUT is in
+    // flight and the reload cancels it.
+    await expect(page.getByText(m['setup.saved'], { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText(`1. ${localize(second.label, language)}`)).toBeVisible();
     await expect(page.getByText(`2. ${localize(first.label, language)}`)).toBeVisible();
