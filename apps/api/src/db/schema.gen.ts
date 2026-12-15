@@ -58,6 +58,19 @@ export interface AuditLog {
   subject_type: string | null;
 }
 
+export interface AuditorLinks {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  expires_at: Timestamp;
+  from_date: Timestamp;
+  id: Generated<string>;
+  org_id: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  to_date: Timestamp;
+  token_hash: string;
+}
+
 export interface BillingEvents {
   org_id: string;
   received_at: Generated<Timestamp>;
@@ -374,6 +387,19 @@ export interface PreviousRecords {
   uploaded_by: string;
 }
 
+export interface RecordSeals {
+  day: Timestamp;
+  digest: string;
+  evidence_rows: number;
+  hash: string;
+  id: Generated<string>;
+  org_id: string;
+  previous_hash: string | null;
+  previous_seal_id: string | null;
+  sealed_at: Generated<Timestamp>;
+  timezone: string;
+}
+
 export interface RetentionEvents {
   coupon: string | null;
   created_at: Generated<Timestamp>;
@@ -605,6 +631,7 @@ export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
   audit_log: AuditLog;
+  auditor_links: AuditorLinks;
   billing_events: BillingEvents;
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
@@ -630,6 +657,7 @@ export interface DB {
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
+  record_seals: RecordSeals;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
   review_asks: ReviewAsks;

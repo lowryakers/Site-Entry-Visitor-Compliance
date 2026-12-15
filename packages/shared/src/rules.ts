@@ -77,3 +77,10 @@ export const PEOPLE_LIST_MAX = 50;
 export const HELPER_DAYS = 7;
 /** How long a form sent for setup help is kept. */
 export const SETUP_FORM_DAYS = 30;
+
+// ── Auditor links (decision 0082) ───────────────────────────────────────────
+
+/** A link to share with an auditor works this many days unless changed. */
+export const AUDITOR_LINK_DAYS = 7;
+/** And never more than this many. */
+export const AUDITOR_LINK_MAX_DAYS = 30;

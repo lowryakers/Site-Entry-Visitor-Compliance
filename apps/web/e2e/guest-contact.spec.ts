@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { LANGUAGES } from '@app/shared/locale';
-import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, toFullForm, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -12,10 +12,8 @@ const driver = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find((t) => t
 async function toDetails(page: Page, language: 'en' | 'es' = 'en') {
   if (!driver) throw new Error('starter pack has no driver');
   await page.goto(entryUrl('starter'));
-  const again = page.getByRole('button', { name: CATALOG[language]['entry.someoneElse'] });
   const type = page.getByRole('button', { name: driver.name[language] });
-  await expect(again.or(type).first()).toBeVisible();
-  if (await again.isVisible()) await again.click();
+  await toFullForm(page, language, type);
   await type.click();
   await expect(page.getByLabel(CATALOG[language]['details.firstName'])).toBeVisible();
 }
