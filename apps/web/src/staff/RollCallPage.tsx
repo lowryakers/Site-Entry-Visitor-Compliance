@@ -266,7 +266,11 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
 
   return (
     <>
-      <Link href="/" className="text-sm font-medium text-accent underline underline-offset-4">
+      {/* A full touch target (WCAG 2.5.8), the same look as before. */}
+      <Link
+        href="/"
+        className="inline-flex min-h-(--spacing-touch) items-center self-start text-sm font-medium text-accent underline underline-offset-4"
+      >
         ← {t('rollCall.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
