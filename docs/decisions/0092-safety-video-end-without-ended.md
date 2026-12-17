@@ -58,3 +58,43 @@ replaced, does not load again and never fails again: no message, no
   costs nothing where `ended` does fire.
 - The browser suite's 15-second wait and its no-retries setting stay as they
   are.
+
+## Addendum, December 15, 2026: the front desk, and a load that hangs
+
+Decided by the owner. What counts as a watch does not change
+(`WatchTracker`, untouched): nothing here fails a load or counts anything.
+
+- **The front desk.** Under Try again, the box now says "If it still won’t
+  load, see the front desk." / "Si aún no carga, acuda a la recepción." (the
+  owner's exact text in both languages).
+- **A load that hangs** (no error, no data) is no longer left to the native
+  player's spinner. After **20 seconds** (`STALL_MS`) of waiting on the load
+  with no progress, the same box shows "The video is taking a while to load." /
+  "El video está tardando en cargar." with Try again and the front-desk line.
+  This replaces the "Not done" note above: it is an offer, not a verdict. The
+  player stays mounted and keeps loading, and if it then plays the box goes
+  away. Try again asks for a new link from where the visitor was, as after an
+  error. Continue stays shut until a full watch.
+- **The signal.** The visitor is _waiting on the load_ while the element has
+  no metadata (`readyState < HAVE_METADATA`), or while playing has been asked
+  for (`!paused`) and it is below `HAVE_FUTURE_DATA`. _Progress_ is the
+  position moving (`timeupdate` with a new `currentTime`), or the state rising
+  (`loadedmetadata`, `canplay`). One timer: started on `loadstart` (each load
+  attempt), restarted on progress, stopped once the visitor is not waiting
+  (`play`, `pause`, `waiting` and the events above re-check), and cleared on
+  unmount. There is no polling.
+  The owner's wording was "below HAVE_FUTURE_DATA". On its own that would fire
+  for anyone who reads the intro for 20 seconds: with `preload="metadata"` a
+  paused player stops at `HAVE_METADATA` until play is tapped, which iOS
+  Safari always does. A paused player with its metadata is showing what it
+  can, so it is not counted as waiting. Bytes arriving (`progress`) do not
+  count as progress: a trickle that cannot play in 20 seconds still gets the
+  offer.
+- Tests (every device): `a load that hangs offers Try again and the front desk
+after 20 seconds; nothing counts` (EN and ES; the bucket's requests are held;
+  the page's clock is moved, so the box is absent at 19.9 s and present at
+  20.1 s) and `a load that hangs, then arrives, plays on; only a full watch
+opens Continue`. The failure-path test also checks the front-desk line.
+  Broken on purpose, each failed: a 25-second timer (all three), a stall that
+  fails the load (all three), a box that stays once it plays (the second), and
+  no front-desk line (the failure-path test).
