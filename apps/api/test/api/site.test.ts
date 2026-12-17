@@ -579,18 +579,21 @@ describe('the legal documents', () => {
       "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
     const added = [tablet, deleted, file, phone, phoneDeleted, pass];
     const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-10.');
+    expect(html).toContain('Version 2026-12-10.</strong> Effective date: December 17, 2026.');
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;');
     expect(text).toContain(
       `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')} A visitor&#39;s own phone can remember`,
     );
     // Nothing else changed from 2026-12-9: take the six sentences out and the two read the same.
-    // The changes are the version line and the kiosk and phone sentences (Lowry, Dec 15).
+    // The changes are the version line (effective December 17, when S merged) and the kiosk and phone sentences (Lowry, Dec 15).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
     expect(
       flat('2026-12-10')
-        .replace('Version 2026-12-10.**', 'Version 2026-12-9.**')
+        .replace(
+          'Version 2026-12-10.** Effective date: December 17, 2026.',
+          'Version 2026-12-9.** Effective date: December 15, 2026.',
+        )
         .replace(` ${added.join(' ')}`, ''),
     ).toBe(flat('2026-12-9'));
   });
