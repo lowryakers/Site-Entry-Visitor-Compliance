@@ -139,6 +139,12 @@ export function VisitPage({
         </section>
       )}
 
+      {visit.videoNotWatched === 'offline' && (
+        // Signed in on a kiosk with no signal: the video could not play (decision 0090).
+        <p className="font-semibold text-danger" data-testid="video-offline">
+          {t('visit.videoOffline')}
+        </p>
+      )}
       {visit.safetyVideo && (
         // The site's safety video watch it was signed in with (decision 0089).
         <p data-testid="visit-video">

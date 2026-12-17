@@ -34,6 +34,10 @@ export const ErrorCode = z.enum([
   'pack_update_changed',
   // An invite link that was canceled, used, or is past the day after its date (decision 0088).
   'invite_ended',
+  // A kiosk sign-in kept with no signal for longer than the tablet keeps one (decision 0090): 410.
+  'offline_expired',
+  // A kiosk sign-in whose id the server already has (decision 0090): 409. It was stored once.
+  'already_received',
   // The site has a safety video this visitor has not watched, and they may
   // watch it at the gate now (decision 0089): 409.
   'video_needed',

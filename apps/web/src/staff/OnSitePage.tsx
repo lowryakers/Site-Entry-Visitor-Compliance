@@ -10,7 +10,13 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
-import { saveOnSite, savedOnSite, type SavedList } from './offline.ts';
+import {
+  saveOnSite,
+  savedOnSite,
+  unsentOnThisDevice,
+  type SavedList,
+  type UnsentPerson,
+} from './offline.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 import { ReviewAsk } from './ReviewAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
@@ -72,11 +78,27 @@ export function OnSitePage({
   // With no signal and nothing loaded yet, the list this phone saved last.
   const [saved, setSaved] = useState<SavedList | null>(null);
 
+  // Kiosk sign-ins kept on this tablet with no signal, not yet sent (decision 0090).
+  const [unsent, setUnsent] = useState<UnsentPerson[]>(unsentOnThisDevice);
+  useEffect(() => {
+    const again = () => {
+      setUnsent(unsentOnThisDevice());
+    };
+    window.addEventListener('storage', again);
+    const timer = setInterval(again, REFRESH_MS);
+    return () => {
+      window.removeEventListener('storage', again);
+      clearInterval(timer);
+    };
+  }, []);
+
   const load = useCallback(() => {
     api.onSite().then(
       (v) => {
         const now = new Date();
         setVisits(v);
+        // Sent ones are now in the server's list: read the tablet's again with it.
+        setUnsent(unsentOnThisDevice());
         setUpdatedAt(now);
         setFailed(false);
         setSaved(null);
@@ -100,7 +122,7 @@ export function OnSitePage({
 
   // The list has loaded and says nobody is here: the only time the roll call
   // button is quiet.
-  const nobodyHere = visits !== null && !failed && visits.length === 0;
+  const nobodyHere = visits !== null && !failed && visits.length === 0 && unsent.length === 0;
 
   const signOut = async (id: string) => {
     await api.signOutVisit(id).catch(() => {
@@ -129,7 +151,7 @@ export function OnSitePage({
         <PageTitle title={t('onSite.title')}>
           {visits && (
             <p className="text-lg text-ink-muted tabular-nums" role="status">
-              {t('onSite.count', { n: visits.length })}
+              {t('onSite.count', { n: visits.length + unsent.length })}
               {updatedAt && (
                 <span className="text-sm">
                   {' '}
@@ -169,7 +191,8 @@ export function OnSitePage({
       ) : (
         failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>
       )}
-      {visits?.length === 0 && (
+      {unsent.length > 0 && <UnsentHere people={unsent} />}
+      {visits?.length === 0 && unsent.length === 0 && (
         <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
           <p className="text-lg">{t('onSite.empty')}</p>
           <Link
@@ -207,6 +230,12 @@ export function OnSitePage({
                 {documentFlags(t, v.documents).length > 0 && (
                   <p className="text-sm font-semibold text-danger">
                     {documentFlags(t, v.documents).join(' · ')}
+                  </p>
+                )}
+                {/* Signed in on a kiosk with no signal at a site with a safety video (decision 0090). */}
+                {v.videoNotWatched === 'offline' && (
+                  <p className="text-sm font-semibold text-danger" data-testid="video-offline">
+                    {t('visit.videoOffline')}
                   </p>
                 )}
                 {/* The host was not told this visitor arrived (decision 0085). */}
@@ -286,5 +315,35 @@ function SavedOnSite({ saved }: { saved: SavedList }) {
         </ul>
       )}
     </>
+  );
+}
+
+/**
+ * People signed in on this tablet with no signal, not yet on the server
+ * (decision 0090): on the list, plainly tagged. Staff cannot sign them out
+ * from here until the server has them.
+ */
+function UnsentHere({ people }: { people: UnsentPerson[] }) {
+  const { t, language } = useStaffI18n();
+  return (
+    <ul
+      className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-notice-line bg-paper"
+      data-testid="not-yet-sent"
+    >
+      {people.map((p) => (
+        <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-3 sm:px-6">
+          <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
+          <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+            {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+          </p>
+          <p className="text-sm text-ink-muted tabular-nums">
+            {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
+          </p>
+          <span className="inline-flex items-center rounded-full border border-notice-line bg-notice px-2.5 py-0.5 text-sm font-semibold text-ink">
+            {t('onSite.notSent')}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
