@@ -24,10 +24,9 @@ A screening answer that stops entry creates no visit: the stop is one
 **Who writes it:** one function, `checkAnswers` in `apps/api/src/domain/visits.ts`,
 called by `signIn` (the QR poster, "Welcome back", the kiosk, the invite at the
 gate; one insert). The screening check at the questions (decision 0091) and the
-previews write no visit. The offline sign-ins in the open PRs #137, #148 and
-#150 (`offline-sign-in.ts`) insert through the same `checkAnswers`, refuse a
-request that carries a screening answer, and fill each screening question as
-passed. Nothing else updates the column. Paper sheets never become a visit
+previews write no visit. The kiosk sign-in with no signal (#137, decision 0090) and the open PRs #148 and #150 (`offline-sign-in.ts`) insert through the
+same `checkAnswers`, refuse a request that carries a screening answer, and fill
+each screening question as passed. Nothing else updates the column. Paper sheets never become a visit
 (decision 0087).
 
 **Who reads it:** the staff visit detail (`staff.ts`, shown on `VisitPage`),
