@@ -7,6 +7,8 @@ import type {
   EntryConfig,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   VisitPass,
 } from '@app/shared';
 import { useCallback, useEffect, useRef } from 'react';
@@ -116,6 +118,8 @@ export function PreviewPage({ entryPointId }: { entryPointId: string }) {
         load,
         signIn: (request: PreviewSignInRequest) =>
           call<PreviewSignInResponse>('POST', `${path(entryPointId)}/visits`, request),
+        screening: (request: ScreeningRequest) =>
+          call<ScreeningResponse>('POST', `${path(entryPointId)}/screening`, request),
         banner: <PreviewBanner text={t('preview.banner')} exit={exit} />,
         documentNote: t('preview.document'),
         pass: (pass, again) => (
