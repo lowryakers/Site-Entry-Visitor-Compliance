@@ -9,17 +9,27 @@ import type {
   UploadMode,
   UploadTicket,
 } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
 import { prepareDocument, toBase64 } from '../ui/document-file.ts';
 import { rememberedDocument } from './pass-store.ts';
 import {
+  prefetchUploadEngine,
   startUpload,
   uploadSlots,
   useUploadSlot,
   useUploadState,
+  type DirectUpload,
   type UploadSource,
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
@@ -119,6 +129,15 @@ export function DocumentStep({
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
   const [sendFailed, setSendFailed] = useState(false);
+  // A file just chosen whose upload is still being set up (the sending code may
+  // still be on its way): Continue waits for it, never drops the tap
+  // (decision 0058, addendum).
+  const pending = useRef<Promise<DirectUpload> | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => {
+    // The sending code, fetched as the step opens rather than at the first file.
+    if (direct) prefetchUploadEngine();
+  }, [direct]);
   useEffect(() => {
     // A file from an earlier visitor on a shared tablet, or an earlier round:
     // not this one's. Forgotten here, never stopped.
@@ -188,9 +207,22 @@ export function DocumentStep({
     setSendFailed(false);
     if (!picked) return;
     if (direct) {
-      const next = await startUpload(picked);
-      uploadSlots.set(slot, next);
-      if (isDay(expiresOn)) next.ensure(expiresOn, source);
+      const started = startUpload(picked).then((made) => {
+        uploadSlots.set(slot, made);
+        if (isDay(expiresOn)) made.ensure(expiresOn, source);
+        return made;
+      });
+      pending.current = started;
+      setPreparing(true);
+      let next: DirectUpload;
+      try {
+        next = await started;
+      } finally {
+        if (pending.current === started) {
+          pending.current = null;
+          setPreparing(false);
+        }
+      }
       const failed = await next.ready();
       if (failed.error === 'tooLarge' || failed.error === 'unreadable') {
         uploadSlots.clear(slot);
@@ -219,6 +251,24 @@ export function DocumentStep({
     }
   };
 
+  /** The chosen file's upload: issued, then on to the next step. */
+  const send = (chosen: DirectUpload | undefined) => {
+    if (!chosen || errors.expiresOn || blockedHere) {
+      setReading(false);
+      setShowErrors(true);
+      return;
+    }
+    // Waits only for the upload to be issued (a quick answer), never for the
+    // file itself to arrive: that goes on in the background.
+    setReading(true);
+    chosen.ensure(expiresOn, source);
+    void chosen.ticketed().then((uploadId) => {
+      setReading(false);
+      if (uploadId) onNext({ kind, expiresOn, uploadId });
+      else if (chosen.state.error !== 'cap') setSendFailed(true);
+    });
+  };
+
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     if (offerOnFile) {
@@ -226,19 +276,21 @@ export function DocumentStep({
       return;
     }
     if (direct) {
-      if (errors.file || errors.expiresOn || blockedHere || !upload) {
-        setShowErrors(true);
+      // A file chosen a moment ago and still being set up: go on once it is.
+      const waiting = pending.current;
+      if (waiting) {
+        setReading(true);
+        waiting.then(
+          (made) => {
+            send(made);
+          },
+          () => {
+            setReading(false);
+          },
+        );
         return;
       }
-      // Waits only for the upload to be issued (a quick answer), never for the
-      // file itself to arrive: that goes on in the background.
-      setReading(true);
-      upload.ensure(expiresOn, source);
-      void upload.ticketed().then((uploadId) => {
-        setReading(false);
-        if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error !== 'cap') setSendFailed(true);
-      });
+      send(upload);
       return;
     }
     if (errors.file || errors.expiresOn || blockedHere || !file) {
@@ -316,8 +368,14 @@ export function DocumentStep({
       title={t(`document.${kind}.title`)}
       footer={
         <>
-          <Button type="submit" form="document" disabled={reading || blockedHere}>
-            {t(offerOnFile ? 'document.useOnFile' : 'common.continue')}
+          <Button type="submit" form="document" disabled={reading || preparing || blockedHere}>
+            {t(
+              preparing
+                ? 'upload.preparing'
+                : offerOnFile
+                  ? 'document.useOnFile'
+                  : 'common.continue',
+            )}
           </Button>
           {offerOnFile && (
             <Button

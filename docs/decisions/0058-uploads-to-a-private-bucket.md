@@ -263,3 +263,25 @@ the storage jobs, the email outbox, webhook deliveries, the job runner), or
 calls an `app.claim_*` or `app.purge_*` function itself, must have its own
 database. It also moved `paper-forms`, `webhooks` and `account-functions`
 (which claimed up to 1000 of every file's queued email) to their own.
+
+## Addendum, December 17, 2026: Continue waits for a file still being set up
+
+**Accepted (owner, December 17, 2026).**
+
+Choosing a file first loads the sending code (`upload-engine`) as its own
+chunk; until it has arrived the step has no upload for the file. A Continue in
+that moment was dropped: the step flashed "file required", then showed the
+file as "Saved" with nothing moved on, on every certificate step (the QR code,
+the kiosk, the invite page). A slow connection, or a busy CI runner, made it
+likely (it failed one browser run of #146).
+
+- While a chosen file is being set up, Continue reads "Getting the file
+  ready…" (the existing `upload.preparing` text, EN and ES) and is disabled.
+- A submit made in that moment (for example from the keyboard) waits for the
+  file and then goes on, rather than being dropped.
+- The sending code is fetched when a document step opens, not at the first
+  file. It stays out of the initial JavaScript.
+
+`e2e/document-step-pending.spec.ts` delays only that chunk by 3 seconds and
+checks that one tap reaches the next step, on the QR code, the kiosk and the
+invite page; it fails without this change.
