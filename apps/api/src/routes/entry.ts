@@ -11,6 +11,8 @@ import {
   EntryDocument,
   ReturningRequest,
   ReturningResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   SignInRequest,
   SignInResponse,
   VisitPass,
@@ -43,7 +45,14 @@ import {
 } from '../domain/uploads.ts';
 import { postgresStorage } from '../storage/postgres.ts';
 import type { Storage } from '../storage/index.ts';
-import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
+import {
+  checkScreening,
+  getPass,
+  loadEntryConfig,
+  returningCover,
+  signIn,
+  signOutSelf,
+} from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
 import { hashToken } from '../domain/tokens.ts';
 import { clientAddress } from '../http/client-address.ts';
@@ -298,6 +307,35 @@ export const entryRoutes =
           }
         }
         return { results };
+      },
+    );
+
+    // The screening answers, when the visitor continues from the questions
+    // (decision 0091): a stop ends the sign-in there, before any document,
+    // agreement or signature. The same check, record and host notice as a
+    // stop at sign-in, which still checks the answers again. Rate-limited as
+    // sign-in. A stop here is a check-in started and refused (decision 0075);
+    // one that passes is counted when it signs in.
+    app.post(
+      '/api/entry/:entryToken/screening',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: {
+          params: EntryParams,
+          body: ScreeningRequest,
+          response: { 200: ScreeningResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        const result = await withTenant(db, entry.orgId, (tx) =>
+          checkScreening(tx, entry, request.body),
+        );
+        if (result.outcome === 'blocked') {
+          request.checkInStopped = true;
+          if (request.body.hostId) emailQueued();
+        }
+        return result;
       },
     );
 

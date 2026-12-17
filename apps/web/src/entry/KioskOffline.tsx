@@ -108,6 +108,11 @@ export interface KeptRequest {
   given: Record<string, GivenDocument>;
   /** The site's safety video, played to the end here before the signal dropped. */
   videoWatched: string | null;
+  /**
+   * At the questions screen (decision 0091): keep it only if screening
+   * stops it; a pass goes on to the rest of the sign-in, kept nothing yet.
+   */
+  stopsOnly?: boolean;
 }
 
 /** Thrown in place of an answer when the tablet stops waiting and keeps the sign-in. */
@@ -151,9 +156,10 @@ export function answerOrKeep<T>(
 export async function keepFrom(
   token: string,
   vt: EntryVisitorType,
-  { clientId, request, given, videoWatched }: KeptRequest,
+  { clientId, request, given, videoWatched, stopsOnly = false }: KeptRequest,
 ): Promise<LocalizedText | null> {
   const stop = stoppedBy(vt.questions, request.answers);
+  if (!stop && stopsOnly) return null;
   const screening = new Set(vt.questions.filter(isScreeningQuestion).map((q) => q.key));
   const files = stop
     ? []

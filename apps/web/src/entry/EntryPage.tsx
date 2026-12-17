@@ -13,6 +13,8 @@ import type {
   LocalizedText,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   VisitPass,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
@@ -131,7 +133,9 @@ type Step =
   | { name: 'video'; then: () => void }
   /** Not shown at the gate here: a code to watch it on their own phone; then what comes next. */
   | { name: 'videoFirst'; then: () => void }
-  | { name: 'blocked'; message: LocalizedText }
+  // Stopped by the site. `final`: at the questions (decision 0091), the sign-in
+  // ends there; else at sign-in (a missing document), where Back stays.
+  | { name: 'blocked'; message: LocalizedText; final?: true }
   /** The site said "too many requests" when asked what this phone already signed: waiting to ask again. */
   | { name: 'checking' }
   /** Still too many after waiting: the visitor asks again themselves, never re-signs instead. */
@@ -163,6 +167,8 @@ const RETURNING_WAIT_MAX_SECONDS = 8;
 export interface EntryPreview {
   load: () => Promise<EntryConfig>;
   signIn: (request: PreviewSignInRequest) => Promise<PreviewSignInResponse>;
+  /** The stop at the questions (decision 0091), checked and never recorded. */
+  screening: (request: ScreeningRequest) => Promise<ScreeningResponse>;
   /** Above every screen. */
   banner: ReactNode;
   /** Said in place of each document upload: a preview takes no files. */
@@ -774,6 +780,88 @@ function SignInFlow({
       });
   }
 
+  /** Who is signing in and their answers: the part of a sign-in the screening check needs too. */
+  const screeningRequest = (vt: EntryVisitorType): ScreeningRequest => ({
+    visitorTypeId: vt.id,
+    language,
+    person: {
+      firstName: person.firstName,
+      lastName: person.lastName,
+      email: person.email,
+      phone: person.phone,
+      company: person.company,
+    },
+    ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
+    // Only questions actually asked: an earlier answer may have hidden one.
+    answers: Object.fromEntries(
+      shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
+    ),
+  });
+
+  /**
+   * As the visitor continues from the questions, the site checks the answers
+   * (decision 0091): one that stops entry ends the sign-in on the stop screen,
+   * before any document, agreement, signature or upload. Asked only where a
+   * question shown can stop entry; sign-in checks the answers again anyway.
+   * True: go on. False: stopped, or no answer (they stay, and may try again).
+   */
+  async function screened(vt: EntryVisitorType): Promise<boolean> {
+    const canStop = shownQuestions(vt.questions, answers).some(
+      (q) => q.type === 'yes_no' && q.allowedAnswer !== undefined,
+    );
+    if (!canStop) return true;
+    setSubmitting(true);
+    setNotice(null);
+    setSending(true);
+    try {
+      const request = screeningRequest(vt);
+      const sent = preview ? preview.screening(request) : api.screening(entryToken, request);
+      // A kiosk waits its 8 seconds, then decides on the tablet (decision 0090).
+      const result = await (kiosk && !preview
+        ? kiosk.answerOrKeep(entryToken, sent, crypto.randomUUID(), stopWaiting)
+        : sent);
+      kiosk?.markOnline();
+      if (result.outcome === 'passed') return true;
+      setStep({ name: 'blocked', message: result.message, final: true });
+      return false;
+    } catch (e) {
+      if (
+        kiosk &&
+        !preview &&
+        (e === kiosk.KEEP ||
+          !(e instanceof ApiError) ||
+          e.code === 'network' ||
+          e.code === 'internal')
+      ) {
+        // No signal: the tablet decides from the questions it loaded. A stop is
+        // kept as a refusal, with no answer (decision 0021); a pass goes on.
+        if (e !== kiosk.KEEP) kiosk.markOffline();
+        const stop = await kiosk
+          .keepFrom(entryToken, vt, {
+            clientId: crypto.randomUUID(),
+            request: { ...screeningRequest(vt), signatures: [] },
+            given: {},
+            videoWatched: null,
+            stopsOnly: true,
+          })
+          .catch(() => 'failed' as const);
+        if (stop === null) return true;
+        if (stop === 'failed') setSendFailed(true);
+        else setStep({ name: 'blocked', message: stop, final: true });
+        return false;
+      }
+      if (!(e instanceof ApiError) || e.code === 'network' || e.code === 'internal') {
+        // No answer: the site's sentence and number, as for a sign-in (decision 0072).
+        setNotice(null);
+        setSendFailed(true);
+      } else setNotice(t(e.code === 'rate_limited' ? 'signIn.rateLimited' : 'signIn.failed'));
+      return false;
+    } finally {
+      setSending(false);
+      setSubmitting(false);
+    }
+  }
+
   async function submit(
     vt: EntryVisitorType,
     signed: Record<string, Signature>,
@@ -814,20 +902,7 @@ function SignInFlow({
       // An invite opened on this phone (decision 0088): with the covered answer it gave, once.
       const inviteToken = remembered && (await importWelcomeBack().then((m) => m.takeInvite()));
       const request: PreviewSignInRequest = {
-        visitorTypeId: vt.id,
-        language,
-        person: {
-          firstName: person.firstName,
-          lastName: person.lastName,
-          email: person.email,
-          phone: person.phone,
-          company: person.company,
-        },
-        ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
-        // Only questions actually asked: an earlier answer may have hidden one.
-        answers: Object.fromEntries(
-          shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
-        ),
+        ...screeningRequest(vt),
         signatures: vt.agreements
           .filter((a) => signed[a.revisionId])
           .map((a) => {
@@ -1076,6 +1151,7 @@ function SignInFlow({
         eyebrow={eyebrow}
         logo={logo}
         entryToken={entryToken}
+        kiosk={config.site.kiosk}
         busy={submitting}
         notice={notice}
         onBack={() => {
@@ -1148,27 +1224,38 @@ function SignInFlow({
         logo={logo}
         title={t('blocked.title')}
         footer={
-          // A mistaken tap is easy on a phone: back to the details, answers kept.
-          // The site's rule still applies when they continue.
           <>
-            {config.site.demo && (
-              // On the demo a visitor should see both outcomes: start again.
+            {(config.site.demo || preview) && (
+              // On the demo, or an owner's preview, both outcomes are to be seen: start again.
               <Button onClick={onReset}>{t('demo.tryAgain')}</Button>
             )}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setStep(back);
-              }}
-            >
-              {t('blocked.back')}
-            </Button>
+            {step.final
+              ? // A stop at the questions ends the sign-in (decision 0091): no way
+                // back to change the answer. A kiosk starts afresh for the next person.
+                config.site.kiosk &&
+                !config.site.demo &&
+                !preview && <Button onClick={onReset}>{t('kiosk.done.button')}</Button>
+              : // Stopped at sign-in (a missing document): back to the details,
+                // answers kept. The site's rules still apply when they continue.
+                !config.site.kiosk && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStep(back);
+                    }}
+                  >
+                    {t('blocked.back')}
+                  </Button>
+                )}
           </>
         }
       >
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
+        <p className="text-lg" data-testid="blocked-contact">
+          {t('blocked.contact')}
+        </p>
       </Screen>
     );
   }
@@ -1212,13 +1299,17 @@ function SignInFlow({
           setPerson((p) => ({ ...p, hostId: w.hostId, hostName: w.hostName }));
         }}
         onSignIn={(vt, onFile) => {
-          // Documents still current are given as they are; the others are asked for.
-          const given = { ...documents, ...onFile };
-          const needed = vt.documents.filter((k) => !onFile[k]);
-          setDocuments(given);
-          setDocsToGive(needed);
-          if (needed.length) setStep({ name: 'document', index: 0 });
-          else void toAgreements(vt, given);
+          // A stop answer ends the sign-in here (decision 0091).
+          void screened(vt).then((go) => {
+            if (!go) return;
+            // Documents still current are given as they are; the others are asked for.
+            const given = { ...documents, ...onFile };
+            const needed = vt.documents.filter((k) => !onFile[k]);
+            setDocuments(given);
+            setDocsToGive(needed);
+            if (needed.length) setStep({ name: 'document', index: 0 });
+            else void toAgreements(vt, given);
+          });
         }}
         onChange={leaveWelcome}
         onForget={() => {
@@ -1285,8 +1376,12 @@ function SignInFlow({
               }
         }
         onNext={() => {
-          if (docKinds(type).length) setStep({ name: 'document', index: 0 });
-          else void toAgreements(type, documents);
+          // A stop answer ends the sign-in here (decision 0091).
+          void screened(type).then((go) => {
+            if (!go) return;
+            if (docKinds(type).length) setStep({ name: 'document', index: 0 });
+            else void toAgreements(type, documents);
+          });
         }}
         submitting={submitting}
         notice={notice}

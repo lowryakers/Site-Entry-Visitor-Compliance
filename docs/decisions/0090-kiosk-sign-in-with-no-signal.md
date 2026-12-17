@@ -75,6 +75,15 @@ were asked from "passed" (each screening question asked answered with its
 allowed answer), so the visit's record reads "Passed screening" exactly as
 online.
 
+**Stopping at the questions with no signal (decision 0091).** Where the site
+checks the answers as the visitor leaves the questions, a tablet with no answer
+(none, or none in 8 seconds) decides on the tablet, with the same rule. A stop
+is kept as a refusal, with no answer, and the visitor sees the site's stop
+message there, as online; a pass goes on to the rest of the sign-in. Checked
+in the refusal test above (storage read during the check and after); with the
+tablet's own decision removed, the visitor sees the paper-sheet notice instead
+and the test fails.
+
 **Documents wait for signal.** With no signal, the document step keeps the
 photo or PDF on the tablet (the inline path of decision 0058, never the
 bucket's), and it is sent inside the kept sign-in. A sign-in with such a file is

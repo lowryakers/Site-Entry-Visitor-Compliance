@@ -103,6 +103,8 @@ export function SafetyVideoStep({
   const tracker = useRef(new WatchTracker());
   const resumeAt = useRef(0);
   const reloads = useRef(0);
+  /** Each load is a new player, even when the new link is the same as the last. */
+  const [attempt, setAttempt] = useState(0);
   const [playback, setPlayback] = useState<SafetyVideoPlayback | null>(null);
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
@@ -118,7 +120,15 @@ export function SafetyVideoStep({
   useEffect(fetchLink, [fetchLink]);
   const load = () => {
     setFailed(false);
+    setAttempt((n) => n + 1);
     fetchLink();
+  };
+
+  /** At the end ("ended", or a timeupdate at the duration): counts if nothing was skipped. */
+  const reachedEnd = (v: HTMLVideoElement) => {
+    if (!tracker.current.complete(v.duration)) return;
+    setDone(true);
+    setNote(null);
   };
 
   const finish = async () => {
@@ -183,7 +193,10 @@ export function SafetyVideoStep({
       ) : playback ? (
         <video
           ref={player}
-          key={playback.url}
+          // A link signed in the same second is the same text: keyed on the
+          // URL alone, a failed player would not load again, and never fail
+          // again either, so it would sit there without "Try again".
+          key={`${String(attempt)} ${playback.url}`}
           src={playback.url}
           controls
           playsInline
@@ -199,6 +212,7 @@ export function SafetyVideoStep({
             const v = e.currentTarget;
             if (!v.seeking) tracker.current.played(v.currentTime);
             reloads.current = 0;
+            if (WatchTracker.atEnd(v)) reachedEnd(v);
           }}
           onSeeking={(e) => {
             const v = e.currentTarget;
@@ -214,10 +228,7 @@ export function SafetyVideoStep({
           onEnded={(e) => {
             const v = e.currentTarget;
             tracker.current.played(v.currentTime);
-            if (tracker.current.complete(v.duration)) {
-              setDone(true);
-              setNote(null);
-            }
+            reachedEnd(v);
           }}
           onError={() => {
             // Most often the link ran out: a new one, from where it was.
@@ -262,11 +273,18 @@ export function VideoFirst({
   logo,
   onBack,
   entryToken,
+  kiosk,
   onWatched,
   busy = false,
   notice,
 }: Chrome & {
   entryToken: string;
+  /**
+   * The site's shared tablet at the door: a code for the visitor's own phone.
+   * Otherwise the visitor is already on their own device (the poster's code):
+   * a button that opens the video in a new tab, so this sign-in stays put.
+   */
+  kiosk: boolean;
   /** Watched on the phone: the ticket's token, for the sign-in. */
   onWatched: (ticket: string) => void;
   busy?: boolean;
@@ -299,14 +317,20 @@ export function VideoFirst({
         () => undefined,
       );
     };
+    // Every 3 seconds, which a browser may slow down while this tab is
+    // hidden; and at once when it is looked at again (back from the video's tab).
     const timer = setInterval(ask, POLL_MS);
     const onShow = () => {
       if (document.visibilityState === 'visible') ask();
     };
     document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', ask);
+    window.addEventListener('pageshow', ask);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', ask);
+      window.removeEventListener('pageshow', ask);
     };
   }, [ticket, state, base]);
 
@@ -318,6 +342,17 @@ export function VideoFirst({
       title={t('video.first.title')}
       footer={
         <>
+          {!kiosk && url && state === 'waiting' && (
+            <Button
+              onClick={() => {
+                // A new tab, cut off from this one (noopener): the sign-in stays here.
+                window.open(url, '_blank', 'noopener');
+              }}
+              testId="video-watch"
+            >
+              {t('video.first.watch')}
+            </Button>
+          )}
           {state === 'watched' && ticket && (
             <Button
               onClick={() => {
@@ -342,8 +377,8 @@ export function VideoFirst({
         </>
       }
     >
-      <p className="text-lg">{t('video.first.body')}</p>
-      {url && state !== 'watched' && state !== 'ended' && (
+      <p className="text-lg">{t(kiosk ? 'video.first.body' : 'video.first.bodyPhone')}</p>
+      {kiosk && url && state !== 'watched' && state !== 'ended' && (
         <div className="flex flex-col items-center gap-3">
           <QrCode text={url} label={t('video.first.qrLabel')} className="w-full max-w-60" />
           <p className="self-stretch">{t('video.first.link')}</p>

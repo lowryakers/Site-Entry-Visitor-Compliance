@@ -5,7 +5,7 @@
 // record says which version was watched and when. With "at the gate" off, an
 // unwatched visitor is told to watch it on their phone first. An invited
 // visitor watches it on the invite page, and the gate does not ask again.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
@@ -15,6 +15,7 @@ import { answer, screenIsSound, targetsFitTheDevice, useLanguage } from './flows
 import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { driverDetails, phone } from './reuse.ts';
+import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
@@ -22,7 +23,6 @@ import { inviteEs } from '../src/i18n/invite-es.ts';
 
 const VIDEO = { en: videoEn, es: videoEs } as const;
 const INVITE = { en: inviteEn, es: inviteEs } as const;
-const MP4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
 const VTT = (line: string) => Buffer.from(`WEBVTT\n\n00:00.000 --> 00:03.000\n${line}\n`, 'utf8');
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const shot = async (page: Page, name: string) => {
@@ -54,11 +54,15 @@ async function visitorScreen(page: Page, name: string) {
 
 const player = (page: Page) => page.locator('video');
 
-/** Plays from where it is, muted (as a test may; a person taps play). */
+/**
+ * Plays from where it is, muted (as a test may; a person taps play). Waits for
+ * the browser's answer: a refused or failed start fails here, with its reason,
+ * instead of as a timeout on "watched".
+ */
 const play = (page: Page) =>
-  player(page).evaluate((v: HTMLVideoElement) => {
+  player(page).evaluate(async (v: HTMLVideoElement) => {
     v.muted = true;
-    void v.play().catch(() => undefined);
+    await v.play();
   });
 
 /** The owner adds the video (and captions) in Setup, as they would. */
@@ -154,7 +158,44 @@ for (const language of ['en', 'es'] as const) {
     await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
   });
 
-  test(`${language}: with "at the gate" off, a walk-in watches on their own phone from the gate's code, then signs in`, async ({
+  test(`${language}: when the video cannot load, the visitor is told and can try again; nothing counts`, async ({
+    page: owner,
+    browser,
+  }, info) => {
+    const v = VIDEO[language];
+    const device = info.project.name;
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-err-${language}-${device}`, 'starter');
+    await addVideoByRequest(owner);
+    const page = await phone(browser, info.project.use.baseURL ?? '', language);
+    // Every file from the bucket fails, as with no signal at the gate.
+    const bucket = (url: URL) => url.port === '4900';
+    await page.context().route(bucket, (route) => route.abort('internetdisconnected'));
+    await driverDetails(page, site.qrPath, language, {
+      first: 'Di',
+      email: `video-err-${language}-${device}-${Date.now()}@example.com`,
+    });
+    await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+    await expect(page.getByText(v['video.failed'])).toBeVisible();
+    await expect(page.getByRole('button', { name: v['video.retry'] })).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    await expect(page.getByTestId('video-continue')).toBeDisabled();
+    await visitorScreen(page, `safety-video-error-${language}-${device}`);
+
+    // The signal is back: Try again loads it, and only a full watch opens Continue.
+    await page.context().unroute(bucket);
+    await page.getByRole('button', { name: v['video.retry'] }).click();
+    await expect
+      .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+      .toBeGreaterThan(0);
+    await expect(player(page)).toHaveAttribute('data-watched', 'false');
+    await expect(page.getByTestId('video-continue')).toBeDisabled();
+    await play(page);
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await expect(page.getByTestId('video-continue')).toBeEnabled();
+  });
+
+  test(`${language}: with "at the gate" off, a walk-in on their own phone gets a button that opens the video in a new tab, then signs in`, async ({
     page: owner,
     browser,
   }, info) => {
@@ -175,18 +216,24 @@ for (const language of ['en', 'es'] as const) {
       email: `video-off-${language}-${device}-${Date.now()}@example.com`,
     });
     await expect(page.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
-    // No player at the gate: a code and a short link, and no way on without a watch.
+    // On their own phone (the poster's code): no player, no code to scan with
+    // the phone already in hand, but a button; and no way on without a watch.
     await expect(page.locator('video')).toHaveCount(0);
-    await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toBeVisible();
+    await expect(page.getByRole('img', { name: v['video.first.qrLabel'] })).toHaveCount(0);
+    await expect(page.getByText(v['video.first.bodyPhone'])).toBeVisible();
+    const watchButton = page.getByRole('button', { name: v['video.first.watch'], exact: true });
+    await expect(watchButton).toBeVisible();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.waiting']);
     await expect(page.getByTestId('video-continue')).toHaveCount(0);
-    await visitorScreen(page, `qr-gate-phone-${language}-${device}`);
+    await visitorScreen(page, `walkin-gate-phone-${language}-${device}`);
 
-    // The link opens the video on their phone (here, a new tab, as a tap does).
-    const href = (await page.getByTestId('video-link').getAttribute('href')) ?? '';
-    expect(new URL(href).pathname).toMatch(/^\/w\/[A-Za-z0-9_-]{16,64}$/);
-    const watch = await page.context().newPage();
-    await watch.goto(href);
+    // The button opens the video in a new tab, cut off from this one; this tab stays put.
+    const gateUrl = page.url();
+    const [watch] = await Promise.all([page.context().waitForEvent('page'), watchButton.click()]);
+    await watch.waitForLoadState();
+    expect(new URL(watch.url()).pathname).toMatch(/^\/w\/[A-Za-z0-9_-]{16,64}$/);
+    expect(await watch.evaluate(() => window.opener === null)).toBe(true);
+    expect(page.url()).toBe(gateUrl);
     await expect(watch.getByRole('heading', { name: v['video.title'] })).toBeVisible();
     await visitorScreen(watch, `qr-phone-watch-${language}-${device}`);
     await play(watch);
@@ -196,10 +243,11 @@ for (const language of ['en', 'es'] as const) {
     await visitorScreen(watch, `qr-phone-done-${language}-${device}`);
     await watch.close();
 
-    // Back at the gate: it sees the watch, and Continue signs in.
+    // Back on the sign-in tab: it sees the watch, and Continue signs in.
     await page.bringToFront();
     await expect(page.getByTestId('video-status')).toHaveText(v['video.first.watched']);
-    await visitorScreen(page, `qr-gate-phone-watched-${language}-${device}`);
+    await expect(watchButton).toHaveCount(0);
+    await visitorScreen(page, `walkin-gate-phone-watched-${language}-${device}`);
     await page.getByTestId('video-continue').click();
     if (!rules) throw new Error('starter pack changed');
     await expect(page.getByRole('heading', { name: rules.title[language] })).toBeVisible();
@@ -246,6 +294,8 @@ for (const language of ['en', 'es'] as const) {
     const box = await qr.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(150);
     await expect(kiosk.locator('video')).toHaveCount(0);
+    // A shared tablet never opens the video itself: the code is for the visitor's phone.
+    await expect(kiosk.getByTestId('video-watch')).toHaveCount(0);
     await visitorScreen(kiosk, `qr-gate-kiosk-${language}-${device}`);
 
     // The code on screen is the link printed under it: decoded from its picture.
@@ -331,24 +381,67 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-/** The fixture video, straight to the bucket as the Setup screen sends it. */
-async function addVideoByRequest(owner: Page) {
-  const origin = new URL(test.info().project.use.baseURL ?? '').origin;
-  const ticket = await owner.request.post('/api/staff/safety-video/uploads', {
-    headers: { origin },
-    data: { contentType: 'video/mp4', size: MP4.length },
+// WebKit can play to one nanosecond short of the end (2.999999999 of 3 s),
+// playing, everything loaded, and never fire "ended" (decision 0092): 5 runs in
+// 180 on the iPhone project. Here every run does that: the position stops a
+// nanosecond short and no "ended" reaches the page. The watch still counts at
+// the end, and skipping to it still does not.
+test('a full watch counts when the browser never reports "ended"', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const device = info.project.name;
+  const v = VIDEO.en;
+  await useLanguage(owner, 'en');
+  const site = await signUpSiteByRequest(owner, `video-noend-${device}`, 'starter');
+  await addVideoByRequest(owner);
+  const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+  await page.context().addInitScript(() => {
+    window.addEventListener(
+      'ended',
+      (e) => {
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    if (!own?.get || !own.set) throw new Error('no currentTime');
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        const at = own.get?.call(this) as number;
+        return Number.isFinite(this.duration) ? Math.min(at, this.duration - 1e-9) : at;
+      },
+      set(this: HTMLMediaElement, value: number) {
+        own.set?.call(this, value);
+      },
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'ended', {
+      configurable: true,
+      get: () => false,
+    });
   });
-  expect(ticket.status(), await ticket.text()).toBe(200);
-  const t = (await ticket.json()) as {
-    uploadId: string;
-    url: string;
-    headers: Record<string, string>;
-  };
-  const put = await owner.request.put(t.url, { headers: t.headers, data: MP4 });
-  expect(put.status()).toBe(200);
-  const saved = await owner.request.post('/api/staff/safety-video', {
-    headers: { origin },
-    data: { uploadId: t.uploadId },
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Ed',
+    email: `video-noend-${device}-${Date.now()}@example.com`,
   });
-  expect(saved.status(), await saved.text()).toBe(200);
-}
+  await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+
+  // Skipping to the end is sent back and does not count, "ended" or not.
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = e.duration;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  // As in WebKit: short of the duration, and never "ended".
+  expect(
+    await player(page).evaluate((e: HTMLVideoElement) => [e.currentTime < e.duration, e.ended]),
+  ).toEqual([true, false]);
+  await expect(page.getByTestId('video-continue')).toBeEnabled();
+});

@@ -9,7 +9,14 @@ import { localize } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
-import { answer, giveDocuments, screenIsSound, targetsFitTheDevice, useLanguage } from './flows.ts';
+import {
+  answer,
+  buttonsAreBigEnough,
+  giveDocuments,
+  screenIsSound,
+  targetsFitTheDevice,
+  useLanguage,
+} from './flows.ts';
 import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { phone } from './reuse.ts';
@@ -25,18 +32,6 @@ const shot = async (page: Page, name: string) => {
 
 const food = PACKS.find((p) => p.id === 'food_plant');
 const contractor = food?.visitorTypes.find((t) => t.key === 'contractor');
-
-/** Every visible button on a visitor's screen is at least 44 by 44 points. */
-async function buttonsAreBigEnough(page: Page) {
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll('button, [role=button], input[type=submit]')]
-      .filter((el) => (el as HTMLElement).offsetParent !== null)
-      .map((el) => ({ label: el.textContent.trim(), box: el.getBoundingClientRect() }))
-      .filter(({ box }) => box.width < 43.5 || box.height < 43.5)
-      .map(({ label, box }) => `${label} ${String(box.width)}x${String(box.height)}`),
-  );
-  expect(small).toEqual([]);
-}
 
 async function visitorScreen(page: Page, name: string) {
   await screenIsSound(page);

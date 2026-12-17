@@ -234,14 +234,12 @@ test('a refusal with no signal: the answer is never written to the tablet, durin
     } else if (!q.showIf) await answer(page, q, 'en');
   }
   await noAnswerKept();
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  // During: between the questions and the end, nothing of the answer is kept.
+  // The answer is checked as the visitor continues (decision 0091); with no
+  // signal, on the tablet, from the questions it loaded: a stop ends it here.
+  const leaving = page.getByRole('button', { name: m['common.continue'] }).click();
+  // During: while the check runs, nothing of the answer is kept.
   await noAnswerKept();
-  await giveDocuments(page, guest.documents, 'en');
-  for (let i = 0; i < guest.agreements.length; i++) {
-    await page.getByLabel(m['agreement.typedOnly']).check();
-    await page.getByRole('button', { name: m['agreement.sign'] }).click();
-  }
+  await leaving;
   await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
   // After: only "stopped" is kept, with the name, as a refusal online is recorded.
   await noAnswerKept();
@@ -594,6 +592,16 @@ async function keptAndRefused(page: Page, context: BrowserContext, label: string
   await answerAll(page, contractor.questions, 'en');
   await page.getByRole('button', { name: m['common.continue'] }).click();
   await giveDocuments(page, contractor.documents, 'en');
+  try {
+    await expect(page.getByLabel(m['agreement.typedOnly'])).toBeVisible();
+  } catch (e) {
+    // Where it stopped, in the failure itself: WebKit's runs cannot be watched.
+    const where = await page.evaluate(
+      () =>
+        `online=${String(navigator.onLine)} | ${document.querySelector('main')?.innerText.replace(/\s+/g, ' ') ?? ''}`,
+    );
+    throw new Error(`Not on the agreements: ${where}`, { cause: e });
+  }
   for (let i = 0; i < contractor.agreements.length; i++) {
     await page.getByLabel(m['agreement.typedOnly']).check();
     await page.getByRole('button', { name: m['agreement.sign'] }).click();

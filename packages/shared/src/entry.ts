@@ -318,6 +318,30 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
 export type SignInResponse = z.infer<typeof SignInResponse>;
 
 /**
+ * The screening answers, checked when the visitor continues from the
+ * questions (decision 0091): the same check as at sign-in, before any
+ * document, agreement or signature. The person and host are only for the
+ * refusal's record and the host's notice, as at sign-in.
+ */
+export const ScreeningRequest = SignInRequest.pick({
+  visitorTypeId: true,
+  language: true,
+  person: true,
+  hostId: true,
+  hostName: true,
+  answers: true,
+});
+export type ScreeningRequest = z.input<typeof ScreeningRequest>;
+export type ScreeningData = z.output<typeof ScreeningRequest>;
+
+/** Go on, or the site's stop message. Never which question or answer stopped it. */
+export const ScreeningResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('passed') }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type ScreeningResponse = z.infer<typeof ScreeningResponse>;
+
+/**
  * A staff preview of signing in (decision 0057): the visitor's request without
  * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
  */
