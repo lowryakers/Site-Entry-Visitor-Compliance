@@ -722,6 +722,7 @@ export interface VisitorTypes {
 
 export interface Visits {
   answers: Generated<Json>;
+  client_id: string | null;
   documents_required: Generated<string[]>;
   entry_point_id: string;
   host_id: string | null;
@@ -729,6 +730,8 @@ export interface Visits {
   id: Generated<string>;
   language: string;
   location_id: string;
+  offline_recorded_at: Timestamp | null;
+  offline_sent_at: Timestamp | null;
   org_id: string;
   pass_token_hash: string;
   person_id: string;
@@ -739,6 +742,7 @@ export interface Visits {
   signed_out_by: string | null;
   signed_out_method: string | null;
   uploads_refused: Generated<string[]>;
+  video_not_watched: string | null;
   visitor_type_id: string;
 }
 

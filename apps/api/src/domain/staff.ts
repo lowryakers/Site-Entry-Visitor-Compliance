@@ -41,6 +41,7 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_by',
       'v.documents_required',
       'v.uploads_refused',
+      'v.video_not_watched',
     ])
     // The alert for this visit, if one was sent (decision 0085).
     .select((eb) =>
@@ -70,6 +71,7 @@ const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSu
   documents,
   bookingStartsAt: r.booking_starts_at ? new Date(r.booking_starts_at).toISOString() : null,
   hostAlertFailed: r.host_alert_failed === true,
+  videoNotWatched: r.video_not_watched === 'offline' ? 'offline' : null,
 });
 
 /** Summaries with each visit's documents, read in one query for the whole list. */

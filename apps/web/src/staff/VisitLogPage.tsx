@@ -205,6 +205,12 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                     {documentFlags(t, v.documents).join(' · ')}
                   </span>
                 )}
+                {/* Signed in on a kiosk with no signal at a site with a safety video (decision 0090). */}
+                {v.videoNotWatched === 'offline' && (
+                  <span className="text-sm font-semibold text-danger" data-testid="video-offline">
+                    {t('visit.videoOffline')}
+                  </span>
+                )}
                 {documentsOk(t, v.documents).length > 0 && (
                   <span className="flex flex-wrap gap-1 pt-1">
                     {documentsOk(t, v.documents).map((ok) => (
