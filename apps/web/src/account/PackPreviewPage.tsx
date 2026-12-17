@@ -7,6 +7,8 @@ import type {
   PackChoice,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
@@ -50,6 +52,8 @@ export function PackPreviewPage({ packId }: { packId: string }) {
         load,
         signIn: (request: PreviewSignInRequest) =>
           call<PreviewSignInResponse>('POST', `${path}/visits?setup=${setup}`, request),
+        screening: (request: ScreeningRequest) =>
+          call<ScreeningResponse>('POST', `${path}/screening?setup=${setup}`, request),
         banner: (
           <PreviewBanner
             text={

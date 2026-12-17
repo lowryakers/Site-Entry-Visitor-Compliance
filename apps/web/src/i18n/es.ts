@@ -130,6 +130,7 @@ export const es: Messages = {
     'Este sitio no puede recibir más documentos hoy. Muestre su certificado a la persona que viene a ver o inténtelo de nuevo mañana.',
   'signIn.rateLimited': 'Demasiados intentos. Espere un minuto e intente de nuevo.',
   'blocked.title': 'Por favor no entre todavía',
+  'blocked.contact': 'Comuníquese con su anfitrión o con la recepción.',
   // ── Archivos enviados directamente al almacén (decisión 0058) ──
   // Spanish below needs a native speaker's read; it has not had one.
   'upload.preparing': 'Preparando el archivo…',
