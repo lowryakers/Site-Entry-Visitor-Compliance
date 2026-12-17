@@ -10,6 +10,11 @@ export const PLAYING_GAP_S = 1.5;
 export const SEEK_SLACK_S = 1;
 /** How far short of the duration a stopped playhead is still at the end (decision 0092). */
 export const END_EPSILON_S = 0.001;
+/**
+ * Waiting this long on the load with no progress, the player offers Try again
+ * (decision 0092). Never a failure and never a watch: the load goes on.
+ */
+export const STALL_MS = 20_000;
 /** The end, give or take the last frame. */
 export const END_SLACK_S = 1;
 
