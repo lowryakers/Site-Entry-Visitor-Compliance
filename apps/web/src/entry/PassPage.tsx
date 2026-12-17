@@ -7,7 +7,7 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
-import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
+import { Button, EntrisaLinkProvider, Notice, Screen, useNewScreen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
@@ -55,6 +55,12 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       } else setFailed(true);
     });
   }, [entryToken, passToken]);
+  // Signed out from this page: the "Signed out" screen starts at the top, its
+  // heading focused, never under the demo's banner. A pass already signed out
+  // when the page opens is left as it opens.
+  const [wasLive, setWasLive] = useState(false);
+  if (!wasLive && pass && pass.signedOutAt === null) setWasLive(true);
+  useNewScreen(wasLive && pass !== null && pass.signedOutAt !== null);
 
   // The booking's time as the site keeps it, whatever zone the phone is in.
   const siteTime = (b: { startsAt: string; timezone: string }) =>

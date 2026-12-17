@@ -40,6 +40,7 @@ import {
   SiteBrandProvider,
   siteBrandOf,
   TextField,
+  useNewScreen,
 } from '../ui/ui.tsx';
 import { siteLabel } from './site-label.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
@@ -115,7 +116,8 @@ type Step =
   | { name: 'type' }
   | { name: 'about' }
   | { name: 'document'; index: number }
-  | { name: 'agreement'; index: number }
+  /** `saved`: reached by signing the one before it, just now (not by Back). */
+  | { name: 'agreement'; index: number; saved?: true }
   /** The site's safety video (decision 0089); then what comes next. */
   | { name: 'video'; then: () => void }
   /** Not shown at the gate here: a code to watch it on their own phone; then what comes next. */
@@ -568,11 +570,11 @@ function SignInFlow({
     );
   }, [bookingToken, config, entryToken]);
 
-  // A preview's banner makes each screen a little taller than the phone: start
-  // every step at the top, so the banner and the site's name are both in view.
-  useEffect(() => {
-    if (preview) window.scrollTo(0, 0);
-  }, [step, preview]);
+  // Every step starts at the top, its heading focused: a phone kept scrolled
+  // down to the last screen's button would open the next one at its end. A
+  // preview's banner makes each screen a little taller than the phone: it
+  // starts at the top from the first step, so the banner and the site's name are in view.
+  useNewScreen(step, !!preview);
 
   // The site removed its video meanwhile: nothing to watch, on to what comes next.
   const hasVideo = !!config.site.safetyVideo;
@@ -1266,6 +1268,7 @@ function SignInFlow({
   const agreement = pending[step.index];
   if (!agreement) return null;
   const lastDocument = kinds.length - 1;
+  const before = step.saved && pending[step.index - 1];
   return (
     <AgreementStep
       key={agreement.revisionId}
@@ -1275,6 +1278,18 @@ function SignInFlow({
       agreement={agreement}
       // What this phone already signed, said once, above the first agreement left.
       alreadySigned={step.index === 0 ? coveredNotesFor(type, covered, language) : []}
+      formOf={
+        pending.length > 1
+          ? t('agreement.formOf', { n: step.index + 1, total: pending.length })
+          : undefined
+      }
+      saved={
+        before
+          ? t('agreement.previousSaved', {
+              title: localize(before.title, shownLanguage(before, language)),
+            })
+          : undefined
+      }
       // The name just given is the name to sign with; the visitor can change it.
       initial={signatures[agreement.revisionId] ?? { ...EMPTY_SIGNATURE, signedName: fullName }}
       submitting={submitting}
@@ -1294,7 +1309,8 @@ function SignInFlow({
         const signed = { ...signatures, [agreement.revisionId]: signature };
         setSignatures(signed);
         setNotice(null);
-        if (step.index + 1 < pending.length) setStep({ name: 'agreement', index: step.index + 1 });
+        if (step.index + 1 < pending.length)
+          setStep({ name: 'agreement', index: step.index + 1, saved: true });
         else void submit(type, signed);
       }}
     />
@@ -1733,6 +1749,8 @@ export function AgreementStep({
   progress,
   agreement,
   alreadySigned,
+  formOf,
+  saved,
   initial,
   submitting,
   notice,
@@ -1745,6 +1763,10 @@ export function AgreementStep({
   progress: string | undefined;
   agreement: EntryAgreement;
   alreadySigned: CoveredNote[];
+  /** "Form 2 of 3", while more than one agreement is left to sign. */
+  formOf?: string | undefined;
+  /** The agreement before this one was just signed: said so, by its title. */
+  saved?: string | undefined;
   initial: Signature;
   submitting: boolean;
   notice: string | null;
@@ -1756,8 +1778,7 @@ export function AgreementStep({
   const { t, language } = useI18n();
   const [signature, setSignature] = useState<Signature>(initial);
   const [showErrors, setShowErrors] = useState(false);
-  // An agreement with no Spanish wording is shown, and signed, in English.
-  const shownIn = language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
+  const shownIn = shownLanguage(agreement, language);
   const hasStroke = /L/.test(signature.drawing);
   // Wording taller than its box says so, until the visitor reaches the end.
   // Signing never waits for scrolling.
@@ -1810,6 +1831,8 @@ export function AgreementStep({
         </>
       }
     >
+      {formOf && <p className="-mt-3 text-sm font-medium text-ink-muted">{formOf}</p>}
+      {saved && <Notice>{saved}</Notice>}
       {notice && <Notice tone="warning">{notice}</Notice>}
       <AlreadySignedNotes notes={alreadySigned} />
       <div className="flex flex-col gap-1">
@@ -1874,6 +1897,10 @@ export function AgreementStep({
     </Screen>
   );
 }
+
+/** An agreement with no Spanish wording is shown, and signed, in English. */
+const shownLanguage = (agreement: EntryAgreement, language: Language): Language =>
+  language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
 
 /** The day an agreement was signed, as the visitor reads dates. */
 function signedOnText(day: string, language: Language): string {
