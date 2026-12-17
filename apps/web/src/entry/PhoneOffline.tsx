@@ -24,6 +24,9 @@ export function useKeptOnPhone(token: string) {
         setState(read());
       };
       const stop = subscribe(update);
+      // A change between this component's first read and this subscription
+      // would otherwise never reach it: read once more now.
+      update();
       // No timer (decision 0094, a phone's battery): read again when the page
       // is shown again, since the browser may have cleared its data or another
       // tab changed it while it was away.

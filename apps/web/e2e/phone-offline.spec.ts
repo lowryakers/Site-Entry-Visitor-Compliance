@@ -875,7 +875,9 @@ test('with nothing waiting, an open page does no work every 2 or 15 seconds, onl
   await page.clock.install();
   await firstVisit(page, site.qrPath, 'en');
   await expect.poll(() => passKept(page)).toHaveLength(1);
-  // The pass page, open, nothing waiting: a minute of its clock.
+  // The pass page, open, nothing waiting: once its page-open pass is done, a
+  // minute of its clock.
+  await page.clock.runFor(5_000);
   await resetKeptReads(page);
   await page.clock.runFor(60_000);
   expect(await keptReads(page)).toBe(0);
@@ -884,6 +886,7 @@ test('with nothing waiting, an open page does no work every 2 or 15 seconds, onl
   await expect(
     page.getByRole('heading', { name: CATALOG.en['entry.alreadySignedIn'] }),
   ).toBeVisible();
+  await page.clock.runFor(5_000);
   await resetKeptReads(page);
   await page.clock.runFor(60_000);
   expect(await keptReads(page)).toBe(0);

@@ -207,7 +207,12 @@ the same. Checked: with nothing waiting, a minute on the open pass page and a
 minute on the check-in page read nothing kept, and the 15-minute cleanup does
 run; a pass page left open, untouched, deletes its pass within 15 minutes of
 its 7 days. Broken on purpose: the 2-second poll back, or the 15-second loop
-with nothing waiting, fails the first; no 15-minute timer fails both.
+with nothing waiting, fails the first; no 15-minute timer fails both. The 2-second poll had also hidden a real bug: the
+status line read what was kept when it was drawn but subscribed to changes only
+after, so a change in between (the pass page switching screens just as a send
+finished) left it saying "Not sent yet" after everything was sent. It now reads
+again as soon as it subscribes. Seen about once in twelve runs of the second-visit
+test; 0 in 32 with the fix, and back without it.
 
 ## Checked
 
