@@ -173,17 +173,28 @@ async function watchVideo(page: Page, language: Language) {
   await page.getByTestId('video-continue').click();
 }
 
-/** (c): nothing of the questions on the phone (decision 0021). */
+/**
+ * (c): nothing of the questions on the phone (decision 0021). A kiosk keeps
+ * the site's form itself, questions included, to sign people in with no
+ * signal (decision 0090): that one entry may name them, but never holds an
+ * answer ("key": value). Everything else holds nothing of them.
+ */
 async function nothingKept(page: Page, type: Type) {
-  const kept = await page.evaluate(() =>
-    Object.keys(localStorage)
-      .map((k) => `${k}=${localStorage.getItem(k) ?? ''}`)
-      .join('\n')
-      .toLowerCase(),
+  const entries = await page.evaluate(() =>
+    Object.keys(localStorage).map((k) => ({
+      key: k,
+      text: `${k}=${localStorage.getItem(k) ?? ''}`.toLowerCase(),
+    })),
   );
+  const form = entries.filter((e) => e.key.startsWith('entrisa:kiosk:config:'));
+  const kept = entries
+    .filter((e) => !form.includes(e))
+    .map((e) => e.text)
+    .join('\n');
   for (const q of type.questions) {
     expect(kept).not.toContain(`"${q.key.toLowerCase()}"`);
     expect(kept).not.toContain(q.label.en.toLowerCase());
+    for (const f of form) expect(f.text).not.toContain(`"${q.key.toLowerCase()}":`);
   }
 }
 
