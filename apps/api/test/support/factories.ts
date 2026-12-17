@@ -78,6 +78,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
   video_watch_tickets: 'org_id',
+  certificate_links: 'org_id',
+  certificate_email_opt_outs: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -591,6 +593,36 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         visit_id: await makeVisit(tx, orgId),
         document_id: await makeDocument(tx, orgId),
         current: true,
+      })
+      .execute(),
+  // Contractor certificate emails (decision 0093).
+  certificate_links: async (tx, orgId) => {
+    const document = await tx
+      .selectFrom('documents')
+      .select(['id', 'person_id'])
+      .where('id', '=', await makeDocument(tx, orgId))
+      .executeTakeFirstOrThrow();
+    return tx
+      .insertInto('certificate_links')
+      .values({
+        org_id: orgId,
+        person_id: document.person_id,
+        document_id: document.id,
+        location_id: await makeLocation(tx, orgId),
+        language: 'en',
+        token_hash: hex64(),
+        stop_token_hash: hex64(),
+        expires_at: inAnHour(),
+      })
+      .execute();
+  },
+  certificate_email_opt_outs: async (tx, orgId) =>
+    tx
+      .insertInto('certificate_email_opt_outs')
+      .values({
+        org_id: orgId,
+        person_id: await makePerson(tx, orgId),
+        location_id: await makeLocation(tx, orgId),
       })
       .execute(),
   document_notices: async (tx, orgId) =>

@@ -1117,6 +1117,11 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'emails.dailyStop': 'Detener el registro diario',
   // es: needs a native read
+  'emails.contractor': 'Avisos de certificados a contratistas',
+  // es: needs a native read
+  'emails.contractorHint':
+    'Cuando el certificado de seguro de un contratista vence en 14 días o menos, recibe un correo con un enlace para subir el nuevo. Puede darse de baja. Los dueños y administradores reciben su propia lista de todas formas.',
+  // es: needs a native read
   'paperForm.open': 'Empezar con su formulario actual',
   // es: needs a native read
   'paperForm.openHint':

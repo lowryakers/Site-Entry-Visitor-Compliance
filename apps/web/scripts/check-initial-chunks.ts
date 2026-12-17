@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { auditorEn } from '../src/i18n/auditor-en.ts';
 import { bookingEn } from '../src/i18n/booking-en.ts';
+import { certificateEn } from '../src/i18n/certificate-en.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { en } from '../src/i18n/en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
@@ -33,6 +34,8 @@ const parts = {
   staff: Object.keys(staffEn),
   // The site's safety video player (decision 0089).
   video: Object.keys(videoEn),
+  // The contractor's certificate upload page (decision 0093).
+  certificate: Object.keys(certificateEn),
 };
 let failed = false;
 for (const [part, keys] of Object.entries(parts)) {

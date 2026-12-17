@@ -12,6 +12,12 @@ export interface OutgoingEmail extends RenderedEmail {
   html?: string;
 }
 
+/** RFC 2369 and RFC 8058 (one-click): for an email someone can stop (decision 0093). */
+export const listUnsubscribeHeaders = (url: string) => ({
+  'List-Unsubscribe': `<${url}>`,
+  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+});
+
 export interface EmailTransport {
   send(email: OutgoingEmail): Promise<void>;
 }
@@ -41,6 +47,13 @@ export function postmarkTransport(options: { serverToken: string; from: string }
           Subject: email.subject,
           TextBody: email.text,
           MessageStream: 'outbound',
+          ...(email.listUnsubscribe
+            ? {
+                Headers: Object.entries(listUnsubscribeHeaders(email.listUnsubscribe)).map(
+                  ([Name, Value]) => ({ Name, Value }),
+                ),
+              }
+            : {}),
         }),
       });
       if (!res.ok) throw new Error(`Postmark ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -71,6 +84,9 @@ export function resendTransport(
           subject: email.subject,
           text: email.text,
           ...(email.html ? { html: email.html } : {}),
+          ...(email.listUnsubscribe
+            ? { headers: listUnsubscribeHeaders(email.listUnsubscribe) }
+            : {}),
         }),
       });
       if (!res.ok) {

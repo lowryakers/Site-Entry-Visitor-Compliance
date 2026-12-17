@@ -10,6 +10,7 @@ import { Card, PageTitle, SaveStatus } from '../parts.tsx';
 import { trackSave, useSave } from '../pending-saves.ts';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
+import { ContractorEmailsSection } from './ContractorEmailsSection.tsx';
 import { EmailsSection } from './EmailsSection.tsx';
 import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
@@ -71,6 +72,12 @@ export function SetupPage({
   const emailsLoaded = useCallback(() => {
     setEmailsIn(true);
   }, []);
+  // Certificate reminders to contractors (decision 0093): owners and admins.
+  const canEmailContractors = myRole === 'owner' || myRole === 'admin';
+  const [contractorIn, setContractorIn] = useState(false);
+  const contractorLoaded = useCallback(() => {
+    setContractorIn(true);
+  }, []);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
@@ -94,7 +101,8 @@ export function SetupPage({
     packIn &&
     (!scheduling || schedulingIn) &&
     (!webhooks || webhooksIn) &&
-    (!isOwner || emailsIn);
+    (!isOwner || emailsIn) &&
+    (!canEmailContractors || contractorIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +133,7 @@ export function SetupPage({
     { id: 'video', label: t('setup.nav.video') },
     { id: 'team', label: t('team.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
-    ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
+    ...(canEmailContractors ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
@@ -271,9 +279,16 @@ export function SetupPage({
             <HostsSection content={content} onSaved={setContent} />
           </div>
 
-          {isOwner && (
+          {canEmailContractors && (
             <div id="emails" className={CARD}>
-              <EmailsSection onLoaded={emailsLoaded} />
+              {isOwner ? (
+                <EmailsSection onLoaded={emailsLoaded} />
+              ) : (
+                <h2 className="text-xl">{t('emails.title')}</h2>
+              )}
+              <div className={isOwner ? 'border-t border-line pt-4' : undefined}>
+                <ContractorEmailsSection onLoaded={contractorLoaded} />
+              </div>
             </div>
           )}
 

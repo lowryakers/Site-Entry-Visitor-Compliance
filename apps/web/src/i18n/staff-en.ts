@@ -870,6 +870,9 @@ export const staffEn = {
   'emails.dailyStart': 'Start the daily log',
   'emails.dailyOn': 'Each morning, yesterday’s log goes to',
   'emails.dailyStop': 'Stop the daily log',
+  'emails.contractor': 'Certificate reminders to contractors',
+  'emails.contractorHint':
+    'When a contractor’s certificate of insurance expires within 14 days, they get an email with a link to upload the new one. They can unsubscribe. Owners and admins get their own list either way.',
   'paperForm.open': 'Start from your current form',
   'paperForm.openHint':
     'Send a photo, PDF or the text of a blank copy of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',

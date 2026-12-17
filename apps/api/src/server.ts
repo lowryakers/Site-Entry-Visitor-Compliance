@@ -42,6 +42,7 @@ import { reviewAskRoutes } from './routes/review-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
+import { certificateLinkRoutes } from './routes/certificate-links.ts';
 import { inviteRoutes } from './routes/invites.ts';
 import { safetyVideoRoutes } from './routes/safety-video.ts';
 import { staffRoutes } from './routes/staff.ts';
@@ -321,6 +322,15 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
+    }),
+  );
+  // Contractor certificate emails (decision 0093): the upload link, the opt-out, the setting.
+  await app.register(
+    certificateLinkRoutes({
+      db: deps.db,
+      publicUrl,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
     }),
   );
   // The site's safety video (decision 0089).

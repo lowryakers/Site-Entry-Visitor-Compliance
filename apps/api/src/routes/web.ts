@@ -21,7 +21,8 @@ export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../../web/dist/', impo
 // /auditor/<token>: a link a site shares with its auditor (decision 0082).
 // /i/<token>: an invite link (decision 0088).
 // /w/<token>: the safety video on the visitor's own phone, from the gate's code (decision 0089).
-const APP_PATHS = /^\/(app|signup|login|auth|e|packs|auditor|i|w)(\/|$)/;
+// /c/<token>: a contractor's link to upload a new certificate (decision 0093).
+const APP_PATHS = /^\/(app|signup|login|auth|e|packs|auditor|i|w|c)(\/|$)/;
 // The booking pages (decision 0047), the app's own only while scheduling is on:
 // off, they are the public site's 404 like any address it does not have.
 const BOOKING_PATHS = /^\/(book|bookings)(\/|$)/;

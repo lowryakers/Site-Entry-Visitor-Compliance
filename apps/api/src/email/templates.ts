@@ -10,6 +10,11 @@ export interface RenderedEmail {
   /** For an email whose point is a sign-in link: the HTML part's button and
    * the line under it, in the email's language. The text part is unchanged. */
   cta?: Cta;
+  /**
+   * An email someone can stop (decision 0093): the address for the
+   * List-Unsubscribe and List-Unsubscribe-Post (one-click) headers.
+   */
+  listUnsubscribe?: string;
 }
 
 export interface Cta {
@@ -55,6 +60,30 @@ const ExpiringData = z.object({
     z.object({ name: z.string(), company: z.string().nullable(), expiresOn: z.iso.date() }),
   ),
 });
+
+// To the contractor (decision 0093): their first name, the site's name, the
+// certificate's last day, the upload link and the opt-out. Cleared once sent.
+const CertificateExpiringData = z.strictObject({
+  siteName: z.string(),
+  firstName: z.string(),
+  kind: z.literal('insurance'),
+  expiresOn: z.iso.date(),
+  link: z.url(),
+  stopLink: z.url(),
+});
+
+/**
+ * The postal footer for email someone can stop, in the style of the lead
+ * emails' (leads/copy.ts). The mailing address is written once, here, until
+ * COMPANY.mailingAddress lands (decision 0093); then this reads it.
+ */
+export const MAILING_ADDRESS =
+  'Clinker Software LLC, 30 E Broadway, Suite 203, Salt Lake City, UT 84111';
+export const STOP_FOOTER: Record<Language, (url: string) => string> = {
+  en: (url) => `--\n${MAILING_ADDRESS}\nDon't want these emails? Unsubscribe: ${url}`,
+  // es: needs a native read
+  es: (url) => `--\n${MAILING_ADDRESS}\n¿No quiere recibir estos correos? Darse de baja: ${url}`,
+};
 
 const ArrivalData = z.object({
   organizationName: z.string(),
@@ -354,6 +383,26 @@ export const TEMPLATES = {
           };
     },
   },
+  certificate_expiring: {
+    data: CertificateExpiringData,
+    render: (d: z.infer<typeof CertificateExpiringData>, language: Language): RenderedEmail => {
+      // A name may hold line breaks; a subject is one line.
+      const site = d.siteName.replace(/[\r\n]+/g, ' ');
+      const on = day(`${d.expiresOn}T12:00:00Z`, 'UTC', language);
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `${site}: su certificado de seguro vence el ${on}`,
+            text: `Hola ${d.firstName}:\n\n${site}: su certificado de seguro vence el ${on}. Puede subir el nuevo aquí:\n\n${d.link}\n\nEl enlace funciona hasta 30 días después de esa fecha. También puede traerlo en su próxima visita.\n\nEntrisa le envía este correo de parte de ${site}, donde usted se registró.\n\n${STOP_FOOTER.es(d.stopLink)}`,
+            listUnsubscribe: d.stopLink,
+          }
+        : {
+            subject: `${site}: your certificate of insurance expires on ${on}`,
+            text: `Hi ${d.firstName},\n\n${site}: your certificate of insurance expires on ${on}. You can upload the new one here:\n\n${d.link}\n\nThe link works until 30 days after that date. You can also bring it to your next visit.\n\nEntrisa sends this for ${site}, where you signed in.\n\n${STOP_FOOTER.en(d.stopLink)}`,
+            listUnsubscribe: d.stopLink,
+          };
+    },
+  },
   visitor_arrived: {
     data: ArrivalData,
     render: (d: ArrivalData, language: Language): RenderedEmail => {
@@ -595,6 +644,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
+  certificate_expiring: (d, l) =>
+    TEMPLATES.certificate_expiring.render(TEMPLATES.certificate_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>
     TEMPLATES.cancel_feedback.render(TEMPLATES.cancel_feedback.data.parse(d), l),
   booking_confirmed: (d, l) =>

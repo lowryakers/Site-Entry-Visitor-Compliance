@@ -137,6 +137,28 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CertificateEmailOptOuts {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  org_id: string;
+  person_id: string;
+}
+
+export interface CertificateLinks {
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  new_document_id: string | null;
+  org_id: string;
+  person_id: string;
+  stop_token_hash: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+}
+
 export interface CheckInCounts {
   day: Timestamp;
   errors: Generated<number>;
@@ -308,6 +330,7 @@ export interface LegalAcceptances {
 
 export interface Locations {
   auto_sign_out_hours: Generated<number>;
+  contractor_certificate_emails: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
@@ -789,6 +812,8 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  certificate_email_opt_outs: CertificateEmailOptOuts;
+  certificate_links: CertificateLinks;
   check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;

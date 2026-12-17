@@ -23,6 +23,10 @@ const AuditorPage = lazy(() =>
 const TicketWatchPage = lazy(() =>
   import('../entry/SafetyVideo.tsx').then((m) => ({ default: m.TicketWatchPage })),
 );
+// A contractor's new certificate, from the expiry email's link (decision 0093).
+const CertificatePage = lazy(() =>
+  import('../certificate/CertificatePage.tsx').then((m) => ({ default: m.CertificatePage })),
+);
 const InvitePage = lazy(() =>
   import('../invite/InviteApp.tsx').then((m) => ({ default: m.InvitePage })),
 );
@@ -60,6 +64,10 @@ export default function LinkPages() {
       </Route>
       <Route path="/w/:token">
         {(params) => loading(<TicketWatchPage token={params.token} />)}
+      </Route>
+      {/* The token leaves the address bar once read; the page keeps it. */}
+      <Route path="/c/:token?">
+        {(params) => loading(<CertificatePage token={params.token} />)}
       </Route>
       <Route path="/i/:token?">{(params) => loading(<InvitePage token={params.token} />)}</Route>
       <Route>
