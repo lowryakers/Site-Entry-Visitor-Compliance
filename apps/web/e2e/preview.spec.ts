@@ -87,12 +87,8 @@ for (const language of ['en', 'es'] as const) {
         name: q.allowedAnswer === 'no' ? m['questions.yes'] : m['questions.no'],
       })
       .check();
+    // The stop comes at Continue, before the agreements (decision 0091).
     await page.getByRole('button', { name: m['common.continue'] }).click();
-    for (let i = 0; i < guest.agreements.length; i++) {
-      await screenIsPreview();
-      await page.getByLabel(m['agreement.typedOnly']).check();
-      await page.getByRole('button', { name: m['agreement.sign'] }).click();
-    }
 
     // The site's own stop message.
     await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
@@ -100,8 +96,14 @@ for (const language of ['en', 'es'] as const) {
     await screenIsPreview();
     await shoot(page, `stop-${language}`);
 
-    // Back, the answer put right, and through to the pass.
-    await page.getByRole('button', { name: m['blocked.back'] }).click();
+    // Start again, the answer right this time, and through to the pass.
+    await expect(page.getByRole('button', { name: m['blocked.back'] })).toHaveCount(0);
+    await page.getByRole('button', { name: m['demo.tryAgain'] }).click();
+    await page.getByRole('button', { name: localize(guest.name, language) }).click();
+    await page.getByLabel(m['details.firstName']).fill('Ana');
+    await page.getByLabel(m['details.lastName']).fill('Ruiz');
+    await fillContact(page, language);
+    await answerAll(page, guest.questions, language);
     await page
       .getByRole('group', { name: localize(q.label, language) })
       .getByRole('radio', {

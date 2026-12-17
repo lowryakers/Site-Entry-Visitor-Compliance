@@ -22,6 +22,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Set once the visit is saved: this check-in finished (decision 0075). */
     checkInFinished?: true;
+    /** Stopped at the screening questions (decision 0091): a check-in started, never sent on. */
+    checkInStopped?: true;
   }
 }
 
@@ -70,7 +72,8 @@ export function checkInCounter(
     const entry = request.entry;
     // A phone or kiosk whose site we know, and never the demo site.
     if (!entry || entry.demo) return;
-    const start = request.routeOptions.config.checkInStart === true;
+    const start =
+      request.routeOptions.config.checkInStart === true || request.checkInStopped === true;
     const finished = request.checkInFinished === true;
     // A saved visit is finished even if something after it failed; otherwise a
     // 500 or above is an error of ours. A refusal by the site's own rules (a

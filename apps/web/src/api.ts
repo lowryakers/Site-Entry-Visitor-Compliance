@@ -24,6 +24,8 @@ import type {
   PackChoice,
   RedirectTo,
   SessionInfo,
+  ScreeningRequest,
+  ScreeningResponse,
   SignInRequest,
   SignInResponse,
   SignUpRequest,
@@ -172,6 +174,9 @@ export const api = {
   },
   signIn: (token: string, request: SignInRequest) =>
     call<SignInResponse>('POST', `${entry(token)}/visits`, request),
+  /** The screening answers, as the visitor continues from them (decision 0091). */
+  screening: (token: string, request: ScreeningRequest) =>
+    call<ScreeningResponse>('POST', `${entry(token)}/screening`, request),
   // Files straight to the private file store (decision 0058).
   entryUpload: (token: string, request: EntryUploadRequest) =>
     call<UploadTicket>('POST', `${entry(token)}/uploads`, request),

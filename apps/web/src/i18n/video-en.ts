@@ -24,6 +24,9 @@ export const videoEn = {
   'video.first.title': 'Watch the safety video first',
   'video.first.body':
     'This site asks visitors to watch its safety video on their own phone before signing in. Scan this code with your phone, or open the link, and watch it to the end. Then sign in here.',
+  'video.first.bodyPhone':
+    'This site asks visitors to watch its safety video before signing in. Watch it to the end, then come back here to sign in.',
+  'video.first.watch': 'Watch the safety video',
   'video.first.link': 'Or open this link on your phone:',
   'video.first.qrLabel': 'Code that opens the safety video on your phone',
   'video.first.waiting': 'Waiting for the video to be watched on your phone…',

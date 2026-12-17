@@ -101,8 +101,7 @@ for (const language of ['en', 'es'] as const) {
       })
       .check();
     await page.getByRole('button', { name: m['common.continue'] }).click();
-    // As on any site, the stop shows once the agreements are signed.
-    await signAll(page, visitor.agreements.length, m);
+    // As on any site, the stop shows at Continue, before the agreements (decision 0091).
     await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
     await expect(banner).toHaveCount(1);
     await expectAccessible(page);

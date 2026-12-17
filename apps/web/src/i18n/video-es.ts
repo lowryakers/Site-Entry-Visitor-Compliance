@@ -23,6 +23,11 @@ export const videoEs: Record<VideoMessageKey, string> = {
   'video.first.title': 'Primero vea el video de seguridad',
   'video.first.body':
     'Este sitio pide a los visitantes ver su video de seguridad en su propio teléfono antes de registrarse. Escanee este código con su teléfono, o abra el enlace, y véalo hasta el final. Luego regístrese aquí.',
+  // es: needs a native read
+  'video.first.bodyPhone':
+    'Este sitio pide a los visitantes ver su video de seguridad antes de registrarse. Véalo hasta el final y luego vuelva aquí para registrarse.',
+  // es: needs a native read
+  'video.first.watch': 'Ver el video de seguridad',
   'video.first.link': 'O abra este enlace en su teléfono:',
   'video.first.qrLabel': 'Código que abre el video de seguridad en su teléfono',
   'video.first.waiting': 'Esperando a que vea el video en su teléfono…',
