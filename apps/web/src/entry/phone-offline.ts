@@ -327,6 +327,9 @@ export function dropPassCopy(token: string) {
 
 /** While a page is open: send what waits now, when the browser says it is online, and every 15 s. */
 export function keepSending(token: string): () => void {
+  void token;
+  // DIAG-1
+  return () => undefined;
   const send = () => {
     void sendWaiting(token);
   };

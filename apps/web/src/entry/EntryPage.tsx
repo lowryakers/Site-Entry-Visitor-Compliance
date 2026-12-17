@@ -277,7 +277,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
         if (current) setConfig(c);
         // A kiosk, or a visitor's own phone (decision 0094), keeps its form and
         // fetches its offline part while it has signal. Never the demo.
-        if (!load && !c.site.demo)
+        if (!load && c.site.kiosk) // DIAG-1: phones start nothing
           loadKiosk().then(
             (k) => {
               k.keepConfig(entryToken, c);
