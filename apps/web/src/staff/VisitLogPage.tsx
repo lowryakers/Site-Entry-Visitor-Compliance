@@ -2,7 +2,7 @@ import type { RefusedSignIn, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n, type StaffTranslate } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
@@ -72,8 +72,8 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
       const base = { q: q.trim() || undefined, from: since?.toISOString() };
       const load: Promise<Result> =
         view === 'refused'
-          ? api.refusals(base).then((rows) => ({ kind: 'refused', rows }))
-          : api
+          ? staffApi.refusals(base).then((rows) => ({ kind: 'refused', rows }))
+          : staffApi
               .visits({
                 ...base,
                 show:
