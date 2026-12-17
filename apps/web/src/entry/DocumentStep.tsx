@@ -24,10 +24,12 @@ import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
 import { prepareDocument, toBase64 } from '../ui/document-file.ts';
 import { rememberedDocument } from './pass-store.ts';
 import {
+  prefetchUploadEngine,
   startUpload,
   uploadSlots,
   useUploadSlot,
   useUploadState,
+  type DirectUpload,
   type UploadSource,
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
@@ -50,6 +52,9 @@ const showDate = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(`${day}T00:00:00Z`),
   );
+
+/** A chosen file once set up: its upload, kept on the tablet with no connection, or nothing. */
+type Chosen = DirectUpload | { data: string } | null;
 
 export function DocumentStep({
   eyebrow,
@@ -138,6 +143,15 @@ export function DocumentStep({
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
   const [sendFailed, setSendFailed] = useState(false);
+  // A file just chosen whose upload is still being set up (the sending code may
+  // still be on its way): Continue waits for it, never drops the tap
+  // (decision 0058, addendum).
+  const pending = useRef<Promise<Chosen> | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => {
+    // The sending code, fetched as the step opens rather than at the first file.
+    if (direct) prefetchUploadEngine();
+  }, [direct]);
   useEffect(() => {
     // A file from an earlier visitor on a shared tablet, or an earlier round:
     // not this one's. Forgotten here, never stopped.
@@ -234,20 +248,36 @@ export function DocumentStep({
     if (!picked) return;
     lastPicked.current = picked;
     if (direct) {
-      let next: Awaited<ReturnType<typeof startUpload>>;
+      const started: Promise<Chosen> = startUpload(picked).then(
+        (made) => {
+          uploadSlots.set(slot, made);
+          if (isDay(expiresOn)) made.ensure(expiresOn, source);
+          return made;
+        },
+        async () => {
+          // The sending code itself could not be fetched: no connection.
+          if (onNoConnection) {
+            onNoConnection();
+            setKeptHere(true);
+            const data = await readInline(picked);
+            return data ? { data } : null;
+          }
+          setSendFailed(true);
+          return null;
+        },
+      );
+      pending.current = started;
+      setPreparing(true);
+      let next: Chosen;
       try {
-        next = await startUpload(picked);
-      } catch {
-        // The sending code itself could not be fetched: no connection.
-        if (onNoConnection) {
-          onNoConnection();
-          setKeptHere(true);
-          await readInline(picked);
-        } else setSendFailed(true);
-        return;
+        next = await started;
+      } finally {
+        if (pending.current === started) {
+          pending.current = null;
+          setPreparing(false);
+        }
       }
-      uploadSlots.set(slot, next);
-      if (isDay(expiresOn)) next.ensure(expiresOn, source);
+      if (!next || 'data' in next) return;
       const failed = await next.ready();
       if (failed.error === 'tooLarge' || failed.error === 'unreadable') {
         uploadSlots.clear(slot);
@@ -260,6 +290,46 @@ export function DocumentStep({
     await readInline(picked);
   };
 
+  /** The chosen file's upload: issued, then on to the next step. */
+  const send = (chosen: DirectUpload | undefined) => {
+    if (!chosen || errors.expiresOn || blockedHere) {
+      setReading(false);
+      setShowErrors(true);
+      return;
+    }
+    // Waits only for the upload to be issued (a quick answer), never for the
+    // file itself to arrive: that goes on in the background.
+    setReading(true);
+    chosen.ensure(expiresOn, source);
+    // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+    // connection too: a request on weak Wi-Fi may hang rather than fail.
+    const ticket = onNoConnection
+      ? Promise.race([
+          chosen.ticketed(),
+          new Promise<'slow'>((resolve) =>
+            setTimeout(() => {
+              resolve('slow');
+            }, FALLBACK_MS),
+          ),
+        ])
+      : chosen.ticketed();
+    void ticket.then(async (uploadId) => {
+      setReading(false);
+      if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+      else if (
+        (uploadId === 'slow' || chosen.state.error === 'network') &&
+        onNoConnection &&
+        lastPicked.current
+      ) {
+        // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
+        onNoConnection();
+        setKeptHere(true);
+        const data = await readInline(lastPicked.current);
+        if (data) onNext({ kind, expiresOn, data });
+      } else if (chosen.state.error !== 'cap') setSendFailed(true);
+    });
+  };
+
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     if (offerOnFile) {
@@ -267,41 +337,24 @@ export function DocumentStep({
       return;
     }
     if (direct) {
-      if (errors.file || errors.expiresOn || blockedHere || !upload) {
-        setShowErrors(true);
+      // A file chosen a moment ago and still being set up: go on once it is.
+      const waiting = pending.current;
+      if (waiting) {
+        setReading(true);
+        void waiting.then((made) => {
+          if (made && !('data' in made)) {
+            send(made);
+            return;
+          }
+          setReading(false);
+          // No connection on a kiosk: kept on the tablet instead (decision 0090).
+          if (!made) return;
+          if (errors.expiresOn || blockedHere) setShowErrors(true);
+          else onNext({ kind, expiresOn, data: made.data });
+        });
         return;
       }
-      // Waits only for the upload to be issued (a quick answer), never for the
-      // file itself to arrive: that goes on in the background.
-      setReading(true);
-      upload.ensure(expiresOn, source);
-      // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
-      // connection too: a request on weak Wi-Fi may hang rather than fail.
-      const ticket = onNoConnection
-        ? Promise.race([
-            upload.ticketed(),
-            new Promise<'slow'>((resolve) =>
-              setTimeout(() => {
-                resolve('slow');
-              }, FALLBACK_MS),
-            ),
-          ])
-        : upload.ticketed();
-      void ticket.then(async (uploadId) => {
-        setReading(false);
-        if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
-        else if (
-          (uploadId === 'slow' || upload.state.error === 'network') &&
-          onNoConnection &&
-          lastPicked.current
-        ) {
-          // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
-          onNoConnection();
-          setKeptHere(true);
-          const data = await readInline(lastPicked.current);
-          if (data) onNext({ kind, expiresOn, data });
-        } else if (upload.state.error !== 'cap') setSendFailed(true);
-      });
+      send(upload);
       return;
     }
     if (errors.file || errors.expiresOn || blockedHere || !file) {
@@ -379,8 +432,14 @@ export function DocumentStep({
       title={t(`document.${kind}.title`)}
       footer={
         <>
-          <Button type="submit" form="document" disabled={reading || blockedHere}>
-            {t(offerOnFile ? 'document.useOnFile' : 'common.continue')}
+          <Button type="submit" form="document" disabled={reading || preparing || blockedHere}>
+            {t(
+              preparing
+                ? 'upload.preparing'
+                : offerOnFile
+                  ? 'document.useOnFile'
+                  : 'common.continue',
+            )}
           </Button>
           {offerOnFile && (
             <Button
