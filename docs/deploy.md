@@ -98,8 +98,9 @@ Billing is off until these are set; QR codes stay live meanwhile.
    listening for `customer.subscription.created`, `.updated`, `.deleted`,
    `.paused` and `.resumed`.
 3. Settings → Billing → Customer portal: allow updating payment methods,
-   switching between the two prices (quantity not adjustable: one location
-   per subscription), and cancelling at the end of the period.
+   switching between the two prices (quantity not adjustable: the app sets
+   it to the number of locations, decision 0093), and cancelling at the end
+   of the period.
 4. App service variables:
 
    ```
