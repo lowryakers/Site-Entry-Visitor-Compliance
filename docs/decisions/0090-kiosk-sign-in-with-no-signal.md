@@ -56,7 +56,11 @@ the same at 7 days and a minute when the page is opened, with no other trigger;
 an unused kiosk upload still in the bucket at 6 days and gone from it, not just
 marked expired, after the sweep and the deletion job (API). Broken on purpose:
 the cleanup skipped when every sign-in is refused, the cleanup not run at page
-open, and the deletion job not deleting each fail their test. The same work
+open, and the deletion job not deleting each fail their test. The browser tests for the 7 days cut the signal by failing every request, not
+with the browser's offline switch: under that switch WebKit (the iPhone
+project) also refuses to read a file the visitor chose ("could not be read"),
+which a phone with no signal does not; the same reading passes on WebKit with
+every request failing (CI, December 17). The same work
 found that a tablet losing its signal before the document step's code had
 arrived could not show that step; the kiosk now fetches it as soon as it
 starts.

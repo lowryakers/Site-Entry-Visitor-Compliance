@@ -3,7 +3,7 @@
 // stored once. The tablet's On site now shows who is not yet sent, and its roll
 // call warns about them. A screening answer is never written to the tablet.
 import { mkdirSync, readFileSync } from 'node:fs';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
@@ -584,7 +584,11 @@ async function keptAndRefused(page: Page, context: BrowserContext, label: string
   const path = await tablet(page, label);
   await openWithSignal(page, path);
   // No signal from the start: the file is kept on the tablet, not sent to the bucket.
-  await context.setOffline(true);
+  // Every request fails rather than the browser's offline switch: under that
+  // switch WebKit also refuses to read the chosen file ("could not be read"),
+  // which a real phone with no signal does not (CI, December 17).
+  const noSignal = (route: Route) => route.abort();
+  await context.route('**/*', noSignal);
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill('Expired');
@@ -619,7 +623,7 @@ async function keptAndRefused(page: Page, context: BrowserContext, label: string
       },
     });
   });
-  await context.setOffline(false);
+  await context.unroute('**/*', noSignal);
   await expect
     .poll(async () => {
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
