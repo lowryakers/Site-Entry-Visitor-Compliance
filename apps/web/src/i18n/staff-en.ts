@@ -1012,7 +1012,7 @@ export const staffEn = {
   'paper.added': 'The paper sheet was added.',
   'paper.tooLarge': 'That file is over 8 MB. Try a smaller photo or PDF.',
   'paper.unreadable': 'That file could not be read. Try a photo or a PDF.',
-  // Locations (decision 0093).
+  // Locations (decision 0095).
   'locations.title': 'Locations',
   'locations.hint': 'Each location has its own QR code. Your plan is charged per location.',
   'locations.countOne': '{n} location',
@@ -1024,7 +1024,7 @@ export const staffEn = {
   'locations.newTitle': 'New location',
   'locations.name': 'Location name',
   'locations.sameSetup':
-    'It uses this site’s visitor types, agreements and rules, and gets its own QR code.',
+    'It uses this site’s visitor types, agreements, rules and safety video, and gets its own QR code.',
   'locations.continue': 'Continue',
   'locations.cancel': 'Cancel',
   'locations.confirmTitle': 'Check before adding',

@@ -1,8 +1,9 @@
-# 0093 Adding a location after sign-up
+# 0095 Adding a location after sign-up
 
 **Status: Proposed (December 17, 2026).** Amends decision 0022 for one action
-(adding a location), and decision 0067's "no code touches subscription items"
-rule for one write (the quantity of the existing item). Everything else in both
+(adding a location), decision 0067's "no code touches subscription items"
+rule for one write (the quantity of the existing item), and decision 0089 so
+the site's safety video applies at every location. Everything else in those
 stands.
 
 ## What was missing
@@ -101,6 +102,26 @@ would undo this. In test mode the active configurations (the default, and the
 configuration could not be read from here and was not touched; if it ever
 allows quantity, Billing and the location count disagree until the next add.
 
+## The safety video at every location
+
+Lowry decided on December 17, 2026 that the site's safety video applies at
+every location, not just the first. A site has one video (decision 0089). It
+is kept with the first location, which Setup manages, and every location reads
+it from there (`videoHome` in `domain/safety-video.ts`). So the following
+apply the same way at a location added later:
+
+- The video itself and its version.
+- The "Visitors can also watch it at the gate" switch.
+- The playback links and captions.
+- The walk-in's code: a ticket is made at the gate where it was asked for,
+  and counts only there.
+- The invite's pre-watch.
+- The rules for which version counts (decisions 0089 and 0092).
+
+What a watch is does not change: a full watch of the current version, never
+skipped ahead. A watch counts wherever it was made: a phone that watched at
+one location is covered at another, until the video is replaced.
+
 ## What still assumes one location
 
 Checked with two locations in a local site (December 17, 2026):
@@ -114,11 +135,10 @@ Checked with two locations in a local site (December 17, 2026):
 | Kiosk ("Tablet at the door")                | First location only.                                                                          |
 | Scheduling (booking page, hours, doors)     | First location only.                                                                          |
 | Pre-registration invites                    | First location only.                                                                          |
-| Safety video                                | First location only: a visitor at a new location is not shown the video.                      |
+| Safety video                                | **Every location** (above): the same video, switch, walk-in code and version rules.           |
 | Paper sheets, previous records, setup forms | Filed under the first location.                                                               |
 | Procedure document                          | First location's name and time zone.                                                          |
 | Auditor link, refund dates                  | First location's time zone.                                                                   |
 
-Follow-ups, not in this change: a video and a kiosk per location (or the
-site's video at every location), booking and invites per location, the
+Follow-ups, not in this change: a kiosk per location, booking and invites per location, the
 location on on-site and log rows, roll call per location, removing a location.

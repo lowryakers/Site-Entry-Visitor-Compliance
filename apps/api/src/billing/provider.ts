@@ -197,7 +197,7 @@ export async function resumeWith(
 /**
  * What a live subscription looks like in Stripe now, and what Stripe would add
  * to its next invoice for the rest of the period at a new quantity (decision
- * 0093). Read only: nothing is changed.
+ * 0095). Read only: nothing is changed.
  */
 export interface QuantityPreview {
   status: SubscriptionStatus;
@@ -223,7 +223,7 @@ export interface QuantityInput {
 }
 
 /**
- * The only change to a subscription's items the app makes (decision 0093): the
+ * The only change to a subscription's items the app makes (decision 0095): the
  * quantity of its one existing item, with Stripe's default prorations. Never a
  * price, so what a site pays per location stays as it is (decision 0067).
  */
@@ -394,7 +394,7 @@ export interface BillingProvider {
   cancelSubscriptionNow(subscriptionId: string): Promise<void>;
   /**
    * Stripe's own figures for the subscription at a new quantity (decision
-   * 0093), from its invoice preview. Read only. Throws PlanEndedError when the
+   * 0095), from its invoice preview. Read only. Throws PlanEndedError when the
    * subscription has ended.
    */
   previewQuantity(subscriptionId: string, quantity: number): Promise<QuantityPreview>;

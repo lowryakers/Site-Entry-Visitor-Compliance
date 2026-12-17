@@ -1,4 +1,4 @@
-// Adding a location after sign-up (decision 0093): owners and admins add one,
+// Adding a location after sign-up (decision 0095): owners and admins add one,
 // staff cannot; the plan's quantity follows the number of locations, prorated
 // by Stripe; a double tap adds one; a Stripe failure adds none and leaves the
 // plan as it was; without a live subscription Stripe is never called.

@@ -1,14 +1,15 @@
-// Adding a location from Setup (decision 0093): the list, a name and time
+// Adding a location from Setup (decision 0095): the list, a name and time
 // zone, a plain confirmation of what it does to the plan, then the new
-// location with its own QR poster. The suite's server has billing off, so the
-// real add runs with nothing charged; the plan's figures on the confirmation
+// location with its own QR poster. Each test sets up its own site through the
+// server and checks one step. The suite's server has billing off, so the real
+// add runs with nothing charged; the plan's figures on the confirmation
 // (monthly, yearly, trialing, set to end) are Stripe's answers, stubbed here
 // and checked against the real Stripe preview in the API suite.
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import type { Language, LocationPreview } from '@app/shared';
+import type { Language, LocationAdded, LocationPreview } from '@app/shared';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
@@ -29,89 +30,130 @@ async function shoot(page: Page, name: string) {
   });
 }
 
+/** Desktop screenshots come from the Chromium devices; an emulated iPhone is not resized. */
+async function shootDesktop(page: Page, browserName: string, name: string) {
+  if (browserName === 'webkit') return;
+  await page.setViewportSize(DESKTOP);
+  await shoot(page, name);
+  await page.setViewportSize(PHONE);
+}
+
+/** A new site, through the server, signed in as its owner, with its screens in `language`. */
+async function newSite(page: Page, language: Language, label: string) {
+  await signUpSiteByRequest(page, `${label}-${language}-${test.info().project.name}`);
+  await useLanguage(page, language);
+  await page.setViewportSize(PHONE);
+}
+
+/** A second location, added the way Setup sends it. */
+async function addByRequest(page: Page, name: string): Promise<LocationAdded> {
+  const origin = new URL(test.info().project.use.baseURL ?? '').origin;
+  const res = await page.request.post('/api/locations', {
+    headers: { origin },
+    data: { key: crypto.randomUUID(), name, timezone: 'America/Chicago' },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  return (await res.json()) as LocationAdded;
+}
+
 async function openLocations(page: Page, language: Language) {
   const m = CATALOG[language];
   await page.goto('/app/setup#locations');
   await expect(
     page.getByRole('heading', { name: m['locations.title'], exact: true }),
   ).toBeVisible();
+  return page.locator('#locations');
+}
+
+/** Step 1, filled in: "Dock B", in the time zone already chosen. */
+async function toConfirmation(page: Page, language: Language) {
+  const m = CATALOG[language];
+  const card = page.locator('#locations');
+  await card.getByRole('button', { name: m['locations.add'] }).click();
+  await card.getByLabel(m['locations.name']).fill('Dock B');
+  await card.getByRole('button', { name: m['locations.continue'] }).click();
 }
 
 for (const language of ['en', 'es'] as const) {
-  test(`an owner adds a location and prints its QR poster (${language})`, async ({
+  const m = CATALOG[language];
+
+  test(`${language}: the Locations list shows the site's location and its QR poster`, async ({
     page,
-    browserName,
-  }, info) => {
-    // The whole flow, poster and QR page included: a slow phone needs more than the default.
-    test.setTimeout(60_000);
-    const m = CATALOG[language];
-    // Sign-up in English; the site's screens then in the language under test.
-    await useLanguage(page, 'en');
-    await signUpSite(page, `locations-${language}-${info.project.name}`);
-    await useLanguage(page, language);
-    await page.setViewportSize(PHONE);
-    await openLocations(page, language);
-    const card = page.locator('#locations');
+  }) => {
+    await newSite(page, language, 'loc-list');
+    const card = await openLocations(page, language);
+    await expect(card.getByRole('listitem')).toHaveCount(1);
     await expect(card.getByText('Plant 1', { exact: true })).toBeVisible();
     await expect(
       card.getByRole('link', { name: fill(m['locations.posterOf'], { name: 'Plant 1' }) }),
     ).toBeVisible();
+    await expect(card.getByRole('button', { name: m['locations.add'] })).toBeVisible();
     await screenIsSound(page);
     await shoot(page, `locations-list-${language}`);
+  });
 
-    // Step 1: name and time zone, the first location's zone already chosen.
+  test(`${language}: step 1 asks for a name and time zone, and Cancel adds nothing`, async ({
+    page,
+  }) => {
+    await newSite(page, language, 'loc-details');
+    const card = await openLocations(page, language);
     await card.getByRole('button', { name: m['locations.add'] }).click();
-    await card.getByLabel(m['locations.name']).fill('Dock B');
+    // The first location's zone, already chosen.
     const zone = card.getByLabel(m['signup.timezone']);
-    const firstZone = await zone.inputValue();
-    expect(firstZone).not.toBe('');
+    await expect(zone).not.toHaveValue('');
+    await expect(card.getByLabel(m['locations.name'])).toBeVisible();
     await expect(card.getByText(m['locations.sameSetup'])).toBeVisible();
     await screenIsSound(page);
-
-    // "Cancel" adds nothing.
     await card.getByRole('button', { name: m['locations.cancel'] }).click();
+    await expect(card.getByRole('button', { name: m['locations.add'] })).toBeVisible();
     await expect(card.getByRole('listitem')).toHaveCount(1);
+  });
 
-    await card.getByRole('button', { name: m['locations.add'] }).click();
-    await card.getByLabel(m['locations.name']).fill('Dock B');
-    await card.getByRole('button', { name: m['locations.continue'] }).click();
-
-    // Step 2: what it does to the plan, before anything is added. Billing is off here.
-    const confirmation = fill(m['locations.confirmNone'], {
-      name: 'Dock B',
-      count: fill(m['locations.countMany'], { n: '2' }),
-    });
-    await expect(card.getByText(confirmation)).toBeVisible();
+  test(`${language}: confirmed, a double tap adds one location, shown with its poster link`, async ({
+    page,
+    browserName,
+  }) => {
+    await newSite(page, language, 'loc-add');
+    const card = await openLocations(page, language);
+    await toConfirmation(page, language);
+    // Billing is off on this server: nothing is charged now.
+    await expect(
+      card.getByText(
+        fill(m['locations.confirmNone'], {
+          name: 'Dock B',
+          count: fill(m['locations.countMany'], { n: '2' }),
+        }),
+      ),
+    ).toBeVisible();
     await expect(card.getByRole('listitem')).toHaveCount(1);
     await screenIsSound(page);
     await shoot(page, `locations-confirm-unbilled-${language}`);
 
-    // A double tap adds one location.
-    const add = card.getByRole('button', { name: m['locations.confirmAdd'] });
-    await add.dblclick();
+    await card.getByRole('button', { name: m['locations.confirmAdd'] }).dblclick();
     await expect(card.getByText(fill(m['locations.done'], { name: 'Dock B' }))).toBeVisible();
     await expect(card.getByRole('listitem')).toHaveCount(2);
     await expect(card.getByRole('listitem').nth(1)).toContainText('Dock B');
-    await expect(card.getByRole('listitem').nth(1)).toContainText(firstZone.replaceAll('_', ' '));
+    await expect(
+      card.getByRole('link', { name: fill(m['locations.printPoster'], { name: 'Dock B' }) }),
+    ).toBeVisible();
     await screenIsSound(page);
     await shoot(page, `locations-added-${language}`);
-    if (browserName !== 'webkit') {
-      await page.setViewportSize(DESKTOP);
-      await shoot(page, `locations-added-desktop-${language}`);
-      await page.setViewportSize(PHONE);
-    }
+    await shootDesktop(page, browserName, `locations-added-desktop-${language}`);
+    // Stored once: a reload shows the same two.
+    await page.reload();
+    await expect(page.locator('#locations').getByRole('listitem')).toHaveCount(2);
+  });
 
-    // Its own poster, with its own QR code.
-    await card
-      .getByRole('link', { name: fill(m['locations.printPoster'], { name: 'Dock B' }) })
-      .click();
+  test(`${language}: the new location's poster and the QR page, the site's own first`, async ({
+    page,
+  }) => {
+    await newSite(page, language, 'loc-poster');
+    const added = await addByRequest(page, 'Dock B');
+    await page.goto(`/app/qr/${added.location.posterEntryPointId ?? ''}/poster`);
     await expect(page.getByText('Dock B').first()).toBeVisible();
     await screenIsSound(page);
-
-    // The QR page lists both, the site's own first.
     await page.goto('/app/qr');
-    const headings = page.getByRole('heading', { level: 2 });
-    await expect(headings.first()).toContainText('Plant 1');
+    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText('Plant 1');
     await expect(page.getByRole('heading', { level: 2, name: /Dock B/ })).toBeVisible();
   });
 }
@@ -161,35 +203,25 @@ const CASES: {
     key: 'locations.confirmTrialMonth',
     values: { total: '$98.00' },
   },
+  {
+    name: 'ending',
+    preview: preview({ endsOn: new Date(Date.now() + 12 * 86_400_000).toISOString() }),
+    key: 'locations.confirmEnds',
+    values: {},
+  },
 ];
 
-// One test per case, so each stays well inside a slow phone's time budget.
-const ENDS_ON = new Date(Date.now() + 12 * 86_400_000).toISOString();
 for (const language of ['en', 'es'] as const)
-  for (const c of [
-    ...CASES,
-    {
-      name: 'ending',
-      preview: preview({ endsOn: ENDS_ON }),
-      key: 'locations.confirmEnds',
-      values: {},
-    },
-  ]) {
-    test(`the confirmation says what the plan becomes, in Stripe’s figures: ${c.name} (${language})`, async ({
+  for (const c of CASES) {
+    test(`${language}: the confirmation says what the plan becomes, in Stripe’s figures: ${c.name}`, async ({
       page,
       browserName,
-    }, info) => {
+    }) => {
       const m = CATALOG[language];
-      await useLanguage(page, 'en');
-      await signUpSite(page, `locations-${c.name}-${language}-${info.project.name}`);
-      await useLanguage(page, language);
-      await page.setViewportSize(PHONE);
+      await newSite(page, language, `loc-${c.name}`);
       await page.route('**/api/locations/preview', (route) => route.fulfill({ json: c.preview }));
-      await openLocations(page, language);
-      const card = page.locator('#locations');
-      await card.getByRole('button', { name: m['locations.add'] }).click();
-      await card.getByLabel(m['locations.name']).fill('Dock B');
-      await card.getByRole('button', { name: m['locations.continue'] }).click();
+      const card = await openLocations(page, language);
+      await toConfirmation(page, language);
       const [before, after] = fill(m[c.key as keyof typeof m], {
         name: 'Dock B',
         from: fill(m['locations.countOne'], { n: '1' }),
@@ -202,12 +234,8 @@ for (const language of ['en', 'es'] as const)
       await expect(card.getByRole('button', { name: m['locations.cancel'] })).toBeVisible();
       await screenIsSound(page);
       await shoot(page, `locations-confirm-${c.name}-${language}`);
-      // Desktop shots from the Chromium devices; resizing an emulated iPhone is not what one does.
-      if (c.name === 'monthly' && browserName !== 'webkit') {
-        await page.setViewportSize(DESKTOP);
-        await shoot(page, `locations-confirm-monthly-desktop-${language}`);
-        await page.setViewportSize(PHONE);
-      }
+      if (c.name === 'monthly')
+        await shootDesktop(page, browserName, `locations-confirm-monthly-desktop-${language}`);
       // Nothing is added until "Add location".
       await card.getByRole('button', { name: m['locations.cancel'] }).click();
       await expect(card.getByRole('listitem')).toHaveCount(1);

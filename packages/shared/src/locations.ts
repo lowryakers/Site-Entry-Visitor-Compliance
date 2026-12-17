@@ -1,4 +1,4 @@
-// A site's locations, and adding one after sign-up (decision 0093). The plan is
+// A site's locations, and adding one after sign-up (decision 0095). The plan is
 // charged per location, so adding one raises the subscription's quantity.
 import { z } from 'zod';
 

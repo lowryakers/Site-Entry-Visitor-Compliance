@@ -99,7 +99,7 @@ Billing is off until these are set; QR codes stay live meanwhile.
    `.paused` and `.resumed`.
 3. Settings → Billing → Customer portal: allow updating payment methods,
    switching between the two prices (quantity not adjustable: the app sets
-   it to the number of locations, decision 0093), and cancelling at the end
+   it to the number of locations, decision 0095), and cancelling at the end
    of the period.
 4. App service variables:
 

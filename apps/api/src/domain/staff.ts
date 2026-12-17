@@ -291,7 +291,7 @@ export async function entryPoints(tx: TenantTx, publicUrl: string): Promise<Entr
     .innerJoin('locations as l', 'l.id', 'e.location_id')
     .where('e.revoked_at', 'is', null)
     .select(['e.id', 'e.label', 'e.kind', 'l.name as location_name', 'e.token'])
-    // Oldest location first, so a location added later (decision 0093) never
+    // Oldest location first, so a location added later (decision 0095) never
     // takes the place of the site's own QR code on setup screens.
     .orderBy('l.created_at')
     .orderBy('l.id')

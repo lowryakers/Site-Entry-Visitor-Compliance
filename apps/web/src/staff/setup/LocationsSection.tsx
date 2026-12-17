@@ -1,4 +1,4 @@
-// The site's locations, and adding one (decision 0093). Two steps: the name
+// The site's locations, and adding one (decision 0095). Two steps: the name
 // and time zone, then a plain confirmation of what it does to the plan, with
 // Stripe's own figures. Nothing is added or charged before "Add location".
 import type { LocationAdded, LocationInfo, LocationPreview, Role } from '@app/shared';
@@ -44,7 +44,7 @@ export function LocationsSection({
   const [zone, setZone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Owners and admins add locations (decision 0093); staff see the list.
+  // Owners and admins add locations (decision 0095); staff see the list.
   const canAdd = myRole === 'owner' || myRole === 'admin';
 
   useEffect(() => {

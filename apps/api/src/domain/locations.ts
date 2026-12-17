@@ -1,4 +1,4 @@
-// A site's locations, and adding one after sign-up (decision 0093). The plan
+// A site's locations, and adding one after sign-up (decision 0095). The plan
 // is charged per location, so the subscription's quantity follows the number
 // of locations: Stripe prorates the change. Visitor types, agreements and
 // rules belong to the site, so a new location uses what is already set up.
@@ -124,7 +124,7 @@ export interface AddLocationActor {
  * locations before that transaction commits. If Stripe refuses, the
  * transaction rolls back: no location, and the plan is set back to the old
  * count in case Stripe made the change before failing to answer (decision
- * 0093). One key adds at most one location, however often it is sent.
+ * 0095). One key adds at most one location, however often it is sent.
  */
 export async function addLocation(
   db: Database,

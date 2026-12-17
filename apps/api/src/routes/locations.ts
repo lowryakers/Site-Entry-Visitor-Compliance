@@ -1,6 +1,6 @@
-// A site's locations, and adding one after sign-up (decision 0093). Everyone
+// A site's locations, and adding one after sign-up (decision 0095). Everyone
 // signed in sees the list; owners and admins see what adding one costs and
-// add it. That is the one billing change an admin may make (decision 0093
+// add it. That is the one billing change an admin may make (decision 0095
 // amends 0022 for this action only).
 import { AddLocationRequest, LocationAdded, LocationInfos, LocationPreview } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';

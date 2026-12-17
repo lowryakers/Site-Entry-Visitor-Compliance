@@ -68,7 +68,7 @@ const ArrivalData = z.object({
 });
 type ArrivalData = z.infer<typeof ArrivalData>;
 
-/** To each owner, when an admin adds a location and so raises the plan (decision 0093). */
+/** To each owner, when an admin adds a location and so raises the plan (decision 0095). */
 const LocationAddedData = z.object({
   organizationName: z.string(),
   locationName: z.string(),

@@ -1,4 +1,4 @@
--- Adding a location after sign-up (decision 0093). The browser sends a key
+-- Adding a location after sign-up (decision 0095). The browser sends a key
 -- with "Add location"; a double tap or a retry with the same key finds the
 -- location the first one made instead of adding a second one (and raising
 -- the plan twice). NULL for the location made at sign-up and for any made

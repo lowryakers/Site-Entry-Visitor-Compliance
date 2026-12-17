@@ -42,7 +42,7 @@ export function isTimeZone(zone: string): boolean {
 
 /**
  * A location and its "Main entrance" QR entry point: at sign-up, and when a
- * location is added later (decision 0093), so both are made the same way.
+ * location is added later (decision 0095), so both are made the same way.
  */
 export async function insertLocation(
   tx: TenantTx,

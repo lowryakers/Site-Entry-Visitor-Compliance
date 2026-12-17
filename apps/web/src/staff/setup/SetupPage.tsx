@@ -274,7 +274,7 @@ export function SetupPage({
             <TeamSection myRole={myRole} onLoaded={teamLoaded} />
           </div>
 
-          {/* Adding a location after sign-up (decision 0093). */}
+          {/* Adding a location after sign-up (decision 0095). */}
           <div id="locations" className={CARD}>
             <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
           </div>

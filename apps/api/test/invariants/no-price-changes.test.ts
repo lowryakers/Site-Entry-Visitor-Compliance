@@ -5,7 +5,7 @@
 // subscription writes are "Keep my plan", which may touch only the scheduled
 // cancellation, the 60-day refund's immediate cancellation (decision 0080),
 // which ends the subscription without proration or a final invoice, and adding
-// a location (decision 0093), which sets the quantity of the subscription's one
+// a location (decision 0095), which sets the quantity of the subscription's one
 // existing item and nothing else: the price per location never changes.
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';

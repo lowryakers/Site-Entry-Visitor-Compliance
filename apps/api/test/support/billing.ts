@@ -37,7 +37,7 @@ export interface FakeInvoice {
   payments: { target: RefundTarget; amountPaidCents: number; refunds: FakeRefund[] }[];
 }
 
-/** A stand-in subscription "in Stripe", for quantity changes (decision 0093). */
+/** A stand-in subscription "in Stripe", for quantity changes (decision 0095). */
 export interface FakeSubscription {
   status: SubscriptionStatus;
   plan: Plan;
@@ -252,7 +252,7 @@ export class FakeBilling implements BillingProvider {
     return Promise.resolve();
   }
 
-  // ── Adding a location (decision 0093) ─────────────────────────────────────
+  // ── Adding a location (decision 0095) ─────────────────────────────────────
   /** Subscriptions "in Stripe", by id; a quantity call for any other id fails like Stripe's 404. */
   readonly subscriptions = new Map<string, FakeSubscription>();
   /** Every setQuantity call, in order, as asked. */

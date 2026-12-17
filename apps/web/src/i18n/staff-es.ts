@@ -1393,7 +1393,7 @@ export const staffEs: StaffMessages = {
   'locations.name': 'Nombre de la ubicación',
   // es: needs a native read
   'locations.sameSetup':
-    'Usa los tipos de visitante, acuerdos y reglas de este sitio, y tiene su propio código QR.',
+    'Usa los tipos de visitante, acuerdos, reglas y video de seguridad de este sitio, y tiene su propio código QR.',
   // es: needs a native read
   'locations.continue': 'Continuar',
   // es: needs a native read
