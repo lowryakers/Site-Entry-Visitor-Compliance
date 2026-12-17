@@ -3,7 +3,8 @@ import type { Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api, ApiError } from '../../api.ts';
+import { ApiError } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle, SaveStatus } from '../parts.tsx';
@@ -26,7 +27,7 @@ export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api.content().then(setContent, () => {
+    staffApi.content().then(setContent, () => {
       setFailed(true);
     });
   }, []);
@@ -103,7 +104,9 @@ export function SetupPage({
     e.preventDefault();
     if (!newType.trim()) return;
     try {
-      const next = await trackSave(() => api.createVisitorType({ name: { en: newType.trim() } }));
+      const next = await trackSave(() =>
+        staffApi.createVisitorType({ name: { en: newType.trim() } }),
+      );
       setContent(next);
       setNewType('');
       const created = next.visitorTypes.at(-1);
@@ -341,7 +344,7 @@ function DocumentSettings({
     try {
       onSaved(
         await saving.run(() =>
-          api.updateSettings({ ...content.settings, expiredDocuments: value }),
+          staffApi.updateSettings({ ...content.settings, expiredDocuments: value }),
         ),
       );
     } catch (err) {
@@ -380,7 +383,9 @@ function RetentionSettings({
     setFailure(null);
     try {
       onSaved(
-        await saving.run(() => api.updateSettings({ ...content.settings, retentionYears: years })),
+        await saving.run(() =>
+          staffApi.updateSettings({ ...content.settings, retentionYears: years }),
+        ),
       );
     } catch (err) {
       setFailure(t('setup.saveFailed', { reason: failureReason(err) }));

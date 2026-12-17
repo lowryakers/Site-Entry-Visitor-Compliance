@@ -6,7 +6,7 @@ import { COMPANY } from '@app/shared/legal';
 import { planPrice, PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime, siteDay } from './format.ts';
@@ -79,7 +79,7 @@ export function BillingPage({
   useEffect(() => {
     if (!mayAskRefund) return;
     let current = true;
-    api.billingGuarantee().then(
+    staffApi.billingGuarantee().then(
       (offer) => {
         if (current) setRefundOffer(offer);
       },
@@ -121,7 +121,7 @@ export function BillingPage({
     setBusy(true);
     setError(null);
     try {
-      await api.billingResume();
+      await staffApi.billingResume();
       setKept(true);
       await onRefresh();
     } catch {
@@ -250,7 +250,10 @@ export function BillingPage({
                     onClick={() => {
                       // Started here, so it comes back here (decision 0056).
                       forgetCheckoutFrom();
-                      void go(() => api.checkout({ plan, language }), 'billing.checkoutFailed');
+                      void go(
+                        () => staffApi.checkout({ plan, language }),
+                        'billing.checkoutFailed',
+                      );
                     }}
                   >
                     {billing.trialAvailable
@@ -277,7 +280,7 @@ export function BillingPage({
         <Button
           variant="secondary"
           disabled={busy}
-          onClick={() => void go(() => api.billingPortal(), 'billing.portalFailed')}
+          onClick={() => void go(() => staffApi.billingPortal(), 'billing.portalFailed')}
         >
           {t('billing.manage')}
         </Button>
