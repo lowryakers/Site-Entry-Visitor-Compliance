@@ -11,7 +11,8 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { Link } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
 import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
@@ -33,7 +34,7 @@ export function VisitPage({
   const [failed, setFailed] = useState<'missing' | 'failed' | null>(null);
 
   useEffect(() => {
-    api.visit(visitId).then(setVisit, (err: unknown) => {
+    staffApi.visit(visitId).then(setVisit, (err: unknown) => {
       setFailed(err instanceof ApiError && err.status === 404 ? 'missing' : 'failed');
     });
   }, [visitId]);
@@ -396,7 +397,7 @@ function AddDocumentPanel({
       return;
     }
     try {
-      onSaved(await api.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
+      onSaved(await staffApi.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
     } catch {
       setFailed(true);
     } finally {
@@ -427,8 +428,8 @@ function AddDocumentPanel({
       upload?.cancel();
       const sending = await startUpload(picked);
       const source: UploadSource = {
-        issue: (f) => api.lateUpload(visitId, kind, { expiresOn, ...f }),
-        reissue: (uploadId) => api.lateUploadRetry(visitId, kind, uploadId),
+        issue: (f) => staffApi.lateUpload(visitId, kind, { expiresOn, ...f }),
+        reissue: (uploadId) => staffApi.lateUploadRetry(visitId, kind, uploadId),
       };
       setUpload(sending);
       sending.ensure(expiresOn, source);
@@ -436,7 +437,7 @@ function AddDocumentPanel({
       return;
     }
     try {
-      onSaved(await api.addLateDocument(visitId, kind, expiresOn, file));
+      onSaved(await staffApi.addLateDocument(visitId, kind, expiresOn, file));
     } catch {
       setFailed(true);
     } finally {

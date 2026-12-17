@@ -277,6 +277,7 @@ const fetchScreens = () =>
     import('./WelcomeBack.tsx'),
     import('./DocumentStep.tsx'),
     import('./PassPage.tsx'),
+    import('./AgreementStep.tsx'),
   ]).then(
     () => undefined,
     () => undefined,

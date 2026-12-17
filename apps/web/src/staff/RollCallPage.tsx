@@ -7,7 +7,8 @@ import type { RollCall, RollCallSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime, formatTime } from './format.ts';
@@ -85,7 +86,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
   const syncing = useRef<Promise<RollCall> | null>(null);
 
   const loadHistory = useCallback(() => {
-    api.rollCalls().then(setHistory, () => undefined);
+    staffApi.rollCalls().then(setHistory, () => undefined);
   }, []);
 
   // Sends a roll call started with no signal, then any taps the server has not
@@ -108,7 +109,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
         if (local?.id === current.id) {
           let sent: RollCall;
           try {
-            sent = await api.startRollCall({ id: local.id, startedAt: local.startedAt });
+            sent = await staffApi.startRollCall({ id: local.id, startedAt: local.startedAt });
           } catch (e) {
             if (noAnswer(e)) throw e;
             // Refused (started too long ago, or the phone's clock is far off): it cannot be kept.
@@ -127,7 +128,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
         let sentAny = false;
         for (const [visitId, accounted] of Object.entries(readPending(id))) {
           try {
-            follow(await api.markRollCall(id, { visitId, accounted }));
+            follow(await staffApi.markRollCall(id, { visitId, accounted }));
             sentAny = true;
           } catch (e) {
             // Not on the server's list (on a saved list, but gone before the
@@ -144,7 +145,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
             ),
           );
         }
-        if (!sentAny) follow(await api.rollCall(id));
+        if (!sentAny) follow(await staffApi.rollCall(id));
         setOffline(false);
       } catch (e) {
         // Finished on another phone: nothing more to send.
@@ -175,7 +176,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
 
   useEffect(() => {
     if (!startedHere) {
-      api.currentRollCall().then(
+      staffApi.currentRollCall().then(
         (c) => {
           setCall(c);
           if (c) setPending(readPending(c.id));
@@ -187,7 +188,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
         },
       );
       // While there is signal, the newest list is the one kept for a start without it.
-      api.onSite().then(
+      staffApi.onSite().then(
         (visits) => {
           saveOnSite(userId, visits, new Date());
         },
@@ -218,7 +219,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
     const id = crypto.randomUUID();
     const startedAt = new Date().toISOString();
     try {
-      const c = await api.startRollCall({ id });
+      const c = await staffApi.startRollCall({ id });
       setCall(c);
       setPending(readPending(c.id));
     } catch (e) {
@@ -257,7 +258,7 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
     setBusy(true);
     try {
       const latest = await sync(call);
-      setCall(await api.finishRollCall(latest.id));
+      setCall(await staffApi.finishRollCall(latest.id));
       setConfirmFinish(false);
       loadHistory();
     } catch {

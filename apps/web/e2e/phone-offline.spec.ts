@@ -580,6 +580,7 @@ test.describe('with its pages kept by the service worker', () => {
           expect.stringMatching(/^WelcomeBack-/),
           expect.stringMatching(/^PassPage-/),
           expect.stringMatching(/^PhoneOffline-/),
+          expect.stringMatching(/^AgreementStep-/),
         ]),
       );
     await signOut(page, 'en');

@@ -5,7 +5,7 @@ import type { BillingState, UploadMode, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
@@ -65,7 +65,7 @@ export function OnSitePage({
 
   useEffect(() => {
     if (!canEdit) return;
-    api.visits({ limit: 1 }).then(
+    staffApi.visits({ limit: 1 }).then(
       (v) => {
         setHadVisitors(v.length > 0);
       },
@@ -93,7 +93,7 @@ export function OnSitePage({
   }, []);
 
   const load = useCallback(() => {
-    api.onSite().then(
+    staffApi.onSite().then(
       (v) => {
         const now = new Date();
         setVisits(v);
@@ -125,7 +125,7 @@ export function OnSitePage({
   const nobodyHere = visits !== null && !failed && visits.length === 0 && unsent.length === 0;
 
   const signOut = async (id: string) => {
-    await api.signOutVisit(id).catch(() => {
+    await staffApi.signOutVisit(id).catch(() => {
       setFailed(true);
     });
     setConfirming(null);
