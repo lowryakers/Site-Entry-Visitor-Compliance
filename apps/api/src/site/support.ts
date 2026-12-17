@@ -10,6 +10,7 @@ export const STATUS_URL: string | null = 'https://stats.uptimerobot.com/sEsW3ybX
 
 const email = escapeHtml(COMPANY.email);
 const mail = `<a href="mailto:${email}">${email}</a>`;
+const postal = escapeHtml(`${COMPANY.legalName}, ${COMPANY.mailingAddress}`);
 
 function status(statusUrl: string | null, language: 'en' | 'es'): string {
   if (statusUrl)
@@ -22,6 +23,7 @@ function status(statusUrl: string | null, language: 'en' | 'es'): string {
 }
 
 // es: needs a native read (the 60-day refund sentence under "Facturación y cancelación", decision 0080)
+// es: needs a native read ("Por correo postal", the mailing address line)
 export function supportPage(
   appUrl: string,
   statusUrl: string | null = STATUS_URL,
@@ -32,6 +34,7 @@ export function supportPage(
 <section aria-labelledby="help-en">
 <h2 id="help-en">How to get help</h2>
 <p>Email ${mail}.</p>
+<p>Mail by post: ${postal}.</p>
 <h3>What to include</h3>
 <ul>
 <li>Your site’s name.</li>
@@ -52,6 +55,7 @@ ${status(statusUrl, 'en')}
 <section lang="es" aria-labelledby="help-es">
 <h2 id="help-es">Cómo obtener ayuda</h2>
 <p>Escríbanos a ${mail}.</p>
+<p>Por correo postal: ${postal}.</p>
 <h3>Qué incluir</h3>
 <ul>
 <li>El nombre de su sitio.</li>
