@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import {
   answer,
@@ -207,16 +208,8 @@ test('a refusal with no signal: the answer is never written to the tablet, durin
   const path = await tablet(page, `kirefuse-${info.project.name}`);
   await openWithSignal(page, path);
   expect(screening.length).toBeGreaterThan(0);
-  const keys = screening.map((q) => q.key);
-  const noAnswerKept = async () => {
-    // The kept form names its questions; an answer would be "key": value.
-    const kept = await everythingKept(page);
-    for (const key of keys) expect(kept).not.toContain(`"${key}":`);
-    expect(kept).not.toMatch(/"answers":\{"/);
-    // The queue never names a screening question at all.
-    const queue = JSON.stringify(await queued(page));
-    for (const key of keys) expect(queue).not.toContain(key);
-  };
+  // Nothing of the screening questions beyond the exact kept form (kept-storage.ts).
+  const noAnswerKept = () => expectNoScreeningKept(page, screening);
 
   await context.setOffline(true);
   await page.getByRole('button', { name: guest.name.en }).click();
@@ -748,4 +741,40 @@ test('the bucket never answers: after 8 seconds the tablet keeps the photo and g
   await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
   const [kept] = (await queued(page)) as { files: { kind: string; expiresOn?: string }[] }[];
   expect(kept?.files).toEqual([{ kind: 'insurance', expiresOn: expect.any(String) as unknown }]);
+});
+
+test('the storage check catches an answer inside the kept form or beside it', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kicheck-${info.project.name}`);
+  await openWithSignal(page, path);
+  await expectNoScreeningKept(page, screening);
+  const [question] = screening;
+  if (!question) throw new Error('no screening question');
+  const formKey = await page.evaluate(
+    () => Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:config:')) ?? '',
+  );
+  const form = await page.evaluate((k) => localStorage.getItem(k) ?? '', formKey);
+  // An answer hidden inside the kept form: it is no longer the served form.
+  await page.evaluate(
+    ([k, key]) => {
+      const f = JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(k, JSON.stringify({ ...f, kept: { [key]: 'yes' } }));
+    },
+    [formKey, question.key] as const,
+  );
+  await expect(expectNoScreeningKept(page, screening)).rejects.toThrow(/not the served form/);
+  await page.evaluate(
+    ([k, v]) => {
+      localStorage.setItem(k, v);
+    },
+    [formKey, form] as const,
+  );
+  await expectNoScreeningKept(page, screening);
+  // An answer beside it.
+  await page.evaluate((key) => {
+    localStorage.setItem('entrisa:last', JSON.stringify({ [key]: 'yes' }));
+  }, question.key);
+  await expect(expectNoScreeningKept(page, screening)).rejects.toThrow(/names the question/);
 });
