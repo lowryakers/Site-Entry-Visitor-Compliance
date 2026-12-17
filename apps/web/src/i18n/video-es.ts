@@ -14,12 +14,20 @@ export const videoEs: Record<VideoMessageKey, string> = {
   'video.loading': 'Cargando el video…',
   'video.failed': 'El video no cargó. Revise su conexión e inténtelo de nuevo.',
   'video.retry': 'Intentar de nuevo',
+  // Lowry's exact text (decision 0092, December 15, 2026): no native read needed.
+  'video.slow': 'El video está tardando en cargar.',
+  'video.frontDesk': 'Si aún no carga, acuda a la recepción.',
   'video.saveFailed': 'No se guardó que vio el video. Revise su conexión e inténtelo de nuevo.',
   'video.later': 'Verlo en la entrada',
   'video.beforeArrival': 'Este sitio le pide verlo antes de llegar.',
   'video.first.title': 'Primero vea el video de seguridad',
   'video.first.body':
     'Este sitio pide a los visitantes ver su video de seguridad en su propio teléfono antes de registrarse. Escanee este código con su teléfono, o abra el enlace, y véalo hasta el final. Luego regístrese aquí.',
+  // es: needs a native read
+  'video.first.bodyPhone':
+    'Este sitio pide a los visitantes ver su video de seguridad antes de registrarse. Véalo hasta el final y luego vuelva aquí para registrarse.',
+  // es: needs a native read
+  'video.first.watch': 'Ver el video de seguridad',
   'video.first.link': 'O abra este enlace en su teléfono:',
   'video.first.qrLabel': 'Código que abre el video de seguridad en su teléfono',
   'video.first.waiting': 'Esperando a que vea el video en su teléfono…',
