@@ -15,6 +15,7 @@ import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
 import { publicPagesFor } from '../site/registry.ts';
 import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
+import { AGENTS_PATHS, agentsMarkdown, agentsPage } from '../site/agents.ts';
 import { supportPage } from '../site/support.ts';
 import { plainTermsPage } from '../site/plain-terms.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
@@ -80,6 +81,7 @@ export const siteRoutes =
       ['/quickstart', quickstartPage(appUrl, demo)],
       ['/security', securityPage(appUrl, demo)],
       ['/plain-terms', plainTermsPage(appUrl, demo)],
+      [AGENTS_PATHS.page, agentsPage(appUrl, demo)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -121,6 +123,8 @@ export const siteRoutes =
         `${JSON.stringify(matrixJson(), null, 2)}\n`,
       ],
       [MATRIX_DOWNLOADS.md, 'text/markdown; charset=utf-8', matrixMarkdown()],
+      // The setup guide for AI assistants, as Markdown.
+      [AGENTS_PATHS.md, 'text/markdown; charset=utf-8', agentsMarkdown(appUrl, demo)],
     ] as const) {
       app.get(
         path,
@@ -178,7 +182,7 @@ export const siteRoutes =
     // there is. Both name the public website (entrisa.com), never the app's
     // address, so search engines index the site people should find (decision 0034).
     const website = COMPANY.website.replace(/\/+$/, '');
-    const llms = llmsTxt({ scheduling });
+    const llms = llmsTxt({ scheduling, appUrl, demo });
     const robots = `User-agent: *\nAllow: /\nSitemap: ${website}/sitemap.xml\n`;
     app.get('/robots.txt', { config: { access: 'public', file: true } }, async (_request, reply) =>
       reply
