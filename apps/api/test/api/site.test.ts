@@ -606,20 +606,29 @@ describe('the legal documents', () => {
       "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
     const certificate =
       'If a visitor gives a certificate of insurance on their own phone, the phone keeps that file and its expiry date (never on a site\'s tablet) so the visitor can choose to send it to another site that uses Entrisa. That site receives its own copy, and Entrisa does not link a visitor\'s visits to different sites. The phone deletes the file the next time the sign-in page is open after it has expired, and the visitor can delete it at any time with "Forget my files".';
+    const reference =
+      "A visitor's own phone also keeps a reference to the copy a site already holds, so that site can offer it again at the next visit.";
+    const remembered =
+      "A visitor's own phone can remember their certificate of insurance, so it can be offered again at their next visit.";
     const html = (await get('/privacy')).body;
     expect(html).toContain('Version 2026-12-11.');
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;').replaceAll('"', '&quot;');
     expect(text).toContain(
-      `${served(pass)} ${served(certificate)} A visitor&#39;s own phone can remember`,
+      `${served(pass)} ${served(certificate)} ${served(reference)} A staff member&#39;s phone keeps`,
     );
-    // Nothing else changed from 2026-12-10: take the sentence out and the two read the same.
-    // The changes are the version line and the certificate sentence (Lowry, Dec 15).
+    expect(text).not.toContain(served(remembered));
+    // Nothing else changed from 2026-12-10: take the new sentence out, put the old
+    // "can remember" sentence back, and the two read the same. The changes are the
+    // version line, the certificate sentence (Lowry, Dec 15) and the reworded
+    // reference sentence (Lowry, Dec 17).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
+    expect(flat('2026-12-10')).toContain(remembered);
     expect(
       flat('2026-12-11')
         .replace('Version 2026-12-11.**', 'Version 2026-12-10.**')
-        .replace(` ${certificate}`, ''),
+        .replace(` ${certificate}`, '')
+        .replace(reference, remembered),
     ).toBe(flat('2026-12-10'));
   });
 
