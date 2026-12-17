@@ -367,8 +367,8 @@ export function DocumentStep({
                 {t('document.file')}
               </label>
               {/* The browser words its own file field in the browser's language:
-                  the real field is kept, see-through over this one, worded in the page's. */}
-              <div className="relative flex min-h-(--spacing-touch) w-full min-w-0 items-center gap-3 rounded-(--radius-control) border border-field bg-paper p-2 text-base has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                  the real field is kept, visually hidden in this label, worded in the page's. */}
+              <label className="relative flex min-h-(--spacing-touch) w-full min-w-0 cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field bg-paper p-2 text-base has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
                 <span
                   id={`${fileId}-choose`}
                   aria-hidden
@@ -387,9 +387,9 @@ export function DocumentStep({
                   aria-invalid={showErrors && errors.file ? true : undefined}
                   aria-labelledby={`${fileId}-label ${fileId}-choose`}
                   aria-describedby={`${fileId}-name ${fileId}-error`}
-                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  className="sr-only"
                 />
-              </div>
+              </label>
               <FieldError
                 id={`${fileId}-error`}
                 message={fileError ?? (showErrors ? errors.file : undefined)}

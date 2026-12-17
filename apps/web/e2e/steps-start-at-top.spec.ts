@@ -186,7 +186,7 @@ for (const language of ['en', 'es'] as const) {
     await expectNewScreenAtTop(page, h1(page, m['document.insurance.title']));
 
     const field = page.getByLabel(m['document.file']);
-    const picker = page.locator('div').filter({ has: field }).last();
+    const picker = page.locator('label').filter({ has: field });
     await expect(picker).toHaveText(`${m['document.chooseFile']}${m['document.noFile']}`);
     await expect(picker.getByText(m['document.chooseFile'], { exact: true })).toBeVisible();
     await expect(picker.getByText(m['document.noFile'], { exact: true })).toBeVisible();
