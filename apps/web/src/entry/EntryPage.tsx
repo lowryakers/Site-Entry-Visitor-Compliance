@@ -6,13 +6,14 @@ import type {
   DocumentKind,
   BookingPrefill,
   CoveredAgreement,
-  EntryAgreement,
   EntryConfig,
   EntryVisitorType,
   Language,
   LocalizedText,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   VisitPass,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
@@ -62,6 +63,12 @@ const importSafetyVideo = retryableImport(
   () => import('./SafetyVideo.tsx'),
   '__chunk:SafetyVideo__',
 );
+// Reading and signing an agreement: never the first screen, so not in the
+// first download. Fetched as a sign-in starts, with the document step.
+const importAgreementStep = retryableImport(
+  () => import('./AgreementStep.tsx'),
+  '__chunk:AgreementStep__',
+);
 // A kiosk tablet's sign-in with no signal (decision 0090): only a kiosk fetches it.
 type Kiosk = typeof KioskModule;
 const importKiosk = retryableImport(() => import('./KioskOffline.tsx'), '__chunk:KioskOffline__');
@@ -82,7 +89,6 @@ import {
   rememberedReturning,
   type CoveredNote,
 } from './pass-store.ts';
-import { SignaturePad } from './SignaturePad.tsx';
 import { DemoBanner, useNoIndex } from './Demo.tsx';
 import { uploadSlots, useUploadState, type DirectUpload } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
@@ -117,6 +123,8 @@ export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage))
 // needs it, fetched as soon as the page sees one.
 const welcomeBack = onDemand(() => importWelcomeBack().then((m) => m.WelcomeBack));
 const WelcomeBack = welcomeBack.Component;
+const agreementStep = onDemand(() => importAgreementStep().then((m) => m.AgreementStep));
+const AgreementStep = agreementStep.Component;
 const VideoStep = onDemand(() => importSafetyVideo().then((m) => m.SafetyVideoStep)).Component;
 const VideoFirst = onDemand(() => importSafetyVideo().then((m) => m.VideoFirst)).Component;
 
@@ -131,7 +139,9 @@ type Step =
   | { name: 'video'; then: () => void }
   /** Not shown at the gate here: a code to watch it on their own phone; then what comes next. */
   | { name: 'videoFirst'; then: () => void }
-  | { name: 'blocked'; message: LocalizedText }
+  // Stopped by the site. `final`: at the questions (decision 0091), the sign-in
+  // ends there; else at sign-in (a missing document), where Back stays.
+  | { name: 'blocked'; message: LocalizedText; final?: true }
   /** The site said "too many requests" when asked what this phone already signed: waiting to ask again. */
   | { name: 'checking' }
   /** Still too many after waiting: the visitor asks again themselves, never re-signs instead. */
@@ -143,6 +153,8 @@ type Step =
       hostName: string | null;
       /** Kept on the tablet with no signal, to be sent later (decision 0090). */
       kept?: boolean;
+      /** Kept at a site whose safety video could not play here (decision 0090). */
+      videoMissed?: boolean;
     }
   /** A staff preview's end: the pass the visitor would get (decision 0057). */
   | { name: 'previewPass'; pass: VisitPass };
@@ -161,6 +173,8 @@ const RETURNING_WAIT_MAX_SECONDS = 8;
 export interface EntryPreview {
   load: () => Promise<EntryConfig>;
   signIn: (request: PreviewSignInRequest) => Promise<PreviewSignInResponse>;
+  /** The stop at the questions (decision 0091), checked and never recorded. */
+  screening: (request: ScreeningRequest) => Promise<ScreeningResponse>;
   /** Above every screen. */
   banner: ReactNode;
   /** Said in place of each document upload: a preview takes no files. */
@@ -268,13 +282,13 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
           });
         if (current) setConfig(c);
         // A certificate kept on this phone is deleted once expired by this
-        // site's date, whenever a site's page opens (decision 0092).
+        // site's date, whenever a site's page opens (decision 0096).
         if (!load && !c.site.kiosk && !c.site.demo)
           import('./kept-files.ts').then(
             (m) => m.dropExpired(c.site.timezone),
             () => undefined,
           );
-        // A kiosk, or a visitor's own phone (decision 0091), keeps its form and
+        // A kiosk, or a visitor's own phone (decision 0094), keeps its form and
         // fetches its offline part while it has signal. Never the demo.
         if (!load && !c.site.demo)
           loadKiosk().then(
@@ -341,10 +355,13 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     };
   }, [useKept, entryToken]);
   const phone = config?.site.kiosk === false;
-  useEffect(
-    () => (kiosk ? kiosk.startKiosk(entryToken, phone) : undefined),
-    [kiosk, entryToken, phone],
-  );
+  useEffect(() => {
+    if (!kiosk) return;
+    // Every screen it may need with no signal, fetched while it has one.
+    documentStep.prefetch();
+    agreementStep.prefetch();
+    return kiosk.startKiosk(entryToken, phone);
+  }, [kiosk, entryToken, phone]);
 
   if (loadError === 'not_found') {
     return (
@@ -432,7 +449,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   );
 }
 
-type SiteLogo = { src: string; alt: string } | undefined;
+export type SiteLogo = { src: string; alt: string } | undefined;
 
 function siteLogo(config: EntryConfig): SiteLogo {
   return config.site.logoUrl
@@ -497,12 +514,13 @@ function SignInFlow({
 }) {
   const { t, language } = useI18n();
   const [, navigate] = useLocation();
-  // A sign-in has started: fetch the document step and the pass while the
-  // visitor reads, so neither waits on the network when it is reached.
+  // A sign-in has started: fetch the document step, the agreements and the
+  // pass while the visitor reads, so neither waits on the network when it is reached.
   useEffect(
     () =>
       whenIdle(() => {
         documentStep.prefetch();
+        agreementStep.prefetch();
         passPage.prefetch();
       }),
     [],
@@ -769,9 +787,100 @@ function SignInFlow({
     // The tablet could not keep it either: the paper sheet (decision 0072).
     if (stop === 'failed') setSendFailed(true);
     else if (stop) setStep({ name: 'blocked', message: stop });
-    // A visitor's own phone (decision 0091): its pass, saying it is not sent yet.
+    // A visitor's own phone (decision 0094): its pass, saying it is not sent yet.
     else if (kept.passToken) toPass(vt, kept.passToken, '?kept=in');
-    else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null, kept: true });
+    else
+      setStep({
+        name: 'done',
+        firstName: person.firstName.trim(),
+        hostName: null,
+        kept: true,
+        // The site's video could not play here: see the front desk (decision 0090).
+        videoMissed: !!config.site.safetyVideo && !kept.videoWatched,
+      });
+  }
+
+  /** Who is signing in and their answers: the part of a sign-in the screening check needs too. */
+  const screeningRequest = (vt: EntryVisitorType): ScreeningRequest => ({
+    visitorTypeId: vt.id,
+    language,
+    person: {
+      firstName: person.firstName,
+      lastName: person.lastName,
+      email: person.email,
+      phone: person.phone,
+      company: person.company,
+    },
+    ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
+    // Only questions actually asked: an earlier answer may have hidden one.
+    answers: Object.fromEntries(
+      shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
+    ),
+  });
+
+  /**
+   * As the visitor continues from the questions, the site checks the answers
+   * (decision 0091): one that stops entry ends the sign-in on the stop screen,
+   * before any document, agreement, signature or upload. Asked only where a
+   * question shown can stop entry; sign-in checks the answers again anyway.
+   * True: go on. False: stopped, or no answer (they stay, and may try again).
+   */
+  async function screened(vt: EntryVisitorType): Promise<boolean> {
+    const canStop = shownQuestions(vt.questions, answers).some(
+      (q) => q.type === 'yes_no' && q.allowedAnswer !== undefined,
+    );
+    if (!canStop) return true;
+    setSubmitting(true);
+    setNotice(null);
+    setSending(true);
+    try {
+      const request = screeningRequest(vt);
+      const sent = preview ? preview.screening(request) : api.screening(entryToken, request);
+      // A kiosk waits its 8 seconds, then decides on the tablet (decision 0090).
+      const result = await (kiosk && !preview
+        ? kiosk.answerOrKeep(entryToken, sent, crypto.randomUUID(), stopWaiting)
+        : sent);
+      kiosk?.markOnline();
+      if (result.outcome === 'passed') return true;
+      setStep({ name: 'blocked', message: result.message, final: true });
+      return false;
+    } catch (e) {
+      if (
+        kiosk &&
+        !preview &&
+        (e === kiosk.KEEP ||
+          !(e instanceof ApiError) ||
+          e.code === 'network' ||
+          e.code === 'internal')
+      ) {
+        // No signal: the tablet decides from the questions it loaded. A stop is
+        // kept as a refusal, with no answer (decision 0021); a pass goes on.
+        if (e !== kiosk.KEEP) kiosk.markOffline();
+        const stop = await kiosk
+          .keepFrom(entryToken, vt, {
+            // On a visitor's own phone the refusal carries its pass too (decision 0094).
+            ...kiosk.newIds(!config.site.kiosk),
+            request: { ...screeningRequest(vt), signatures: [] },
+            given: {},
+            videoWatched: null,
+            stopsOnly: true,
+          })
+          .catch(() => 'failed' as const);
+        if (stop === null) return true;
+        if (stop === 'failed') setSendFailed(true);
+        else setStep({ name: 'blocked', message: stop, final: true });
+        return false;
+      }
+      if (!(e instanceof ApiError) || e.code === 'network' || e.code === 'internal') {
+        // No answer: the site's sentence and number, as for a sign-in (decision 0072).
+        setNotice(null);
+        setSendFailed(true);
+      } else setNotice(t(e.code === 'rate_limited' ? 'signIn.rateLimited' : 'signIn.failed'));
+      return false;
+    } finally {
+      setSending(false);
+      setSubmitting(false);
+    }
   }
 
   /** On the visitor's own phone: kept for next time (never the answers), then the pass. */
@@ -832,20 +941,7 @@ function SignInFlow({
       // An invite opened on this phone (decision 0088): with the covered answer it gave, once.
       const inviteToken = remembered && (await importWelcomeBack().then((m) => m.takeInvite()));
       const request: PreviewSignInRequest = {
-        visitorTypeId: vt.id,
-        language,
-        person: {
-          firstName: person.firstName,
-          lastName: person.lastName,
-          email: person.email,
-          phone: person.phone,
-          company: person.company,
-        },
-        ...(person.hostId ? { hostId: person.hostId } : { hostName: person.hostName }),
-        // Only questions actually asked: an earlier answer may have hidden one.
-        answers: Object.fromEntries(
-          shownQuestions(vt.questions, answers).map((q) => [q.key, answers[q.key] ?? '']),
-        ),
+        ...screeningRequest(vt),
         signatures: vt.agreements
           .filter((a) => signed[a.revisionId])
           .map((a) => {
@@ -873,10 +969,10 @@ function SignInFlow({
         return;
       }
       // The sign-in's own id (decision 0090), and on a phone its pass
-      // (decision 0091): sent now, and kept with it if the answer does not
+      // (decision 0094): sent now, and kept with it if the answer does not
       // come, so the two are one visit with one pass.
       const ids = keeps ? kiosk.newIds(!config.site.kiosk) : null;
-      kept = ids ? { ...ids, request, given } : null;
+      kept = ids ? { ...ids, request, given, videoWatched: watchedNow.current } : null;
       const sent = api.signIn(entryToken, {
         ...ids,
         ...request,
@@ -923,7 +1019,7 @@ function SignInFlow({
       else {
         remember(vt);
         for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
-        // A new file given here is kept on this phone for another site (decision 0092).
+        // A new file given here is kept on this phone for another site (decision 0096).
         const passToken = result.passToken;
         const timezone = config.site.timezone;
         import('./kept-files.ts').then(
@@ -1097,6 +1193,7 @@ function SignInFlow({
         eyebrow={eyebrow}
         logo={logo}
         entryToken={entryToken}
+        kiosk={config.site.kiosk}
         busy={submitting}
         notice={notice}
         onBack={() => {
@@ -1149,6 +1246,8 @@ function SignInFlow({
   }
 
   if (step.name === 'done') {
+    if (step.videoMissed && kiosk)
+      return <kiosk.VideoMissed eyebrow={eyebrow} logo={logo} onDone={onReset} />;
     return (
       <KioskDone
         eyebrow={eyebrow}
@@ -1167,27 +1266,38 @@ function SignInFlow({
         logo={logo}
         title={t('blocked.title')}
         footer={
-          // A mistaken tap is easy on a phone: back to the details, answers kept.
-          // The site's rule still applies when they continue.
           <>
-            {config.site.demo && (
-              // On the demo a visitor should see both outcomes: start again.
+            {(config.site.demo || preview) && (
+              // On the demo, or an owner's preview, both outcomes are to be seen: start again.
               <Button onClick={onReset}>{t('demo.tryAgain')}</Button>
             )}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setStep(back);
-              }}
-            >
-              {t('blocked.back')}
-            </Button>
+            {step.final
+              ? // A stop at the questions ends the sign-in (decision 0091): no way
+                // back to change the answer. A kiosk starts afresh for the next person.
+                config.site.kiosk &&
+                !config.site.demo &&
+                !preview && <Button onClick={onReset}>{t('kiosk.done.button')}</Button>
+              : // Stopped at sign-in (a missing document): back to the details,
+                // answers kept. The site's rules still apply when they continue.
+                !config.site.kiosk && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStep(back);
+                    }}
+                  >
+                    {t('blocked.back')}
+                  </Button>
+                )}
           </>
         }
       >
         <Notice tone="warning">
           <p className="text-lg">{localize(step.message, language)}</p>
         </Notice>
+        <p className="text-lg" data-testid="blocked-contact">
+          {t('blocked.contact')}
+        </p>
       </Screen>
     );
   }
@@ -1197,7 +1307,7 @@ function SignInFlow({
     rememberedPerson.clear();
     rememberedDocument.clearAll();
     rememberedReturning.clearAll();
-    // And the files kept for another site (decision 0092).
+    // And the files kept for another site (decision 0096).
     import('./kept-files.ts').then(
       (m) => m.forgetFiles(),
       () => undefined,
@@ -1236,13 +1346,17 @@ function SignInFlow({
           setPerson((p) => ({ ...p, hostId: w.hostId, hostName: w.hostName }));
         }}
         onSignIn={(vt, onFile) => {
-          // Documents still current are given as they are; the others are asked for.
-          const given = { ...documents, ...onFile };
-          const needed = vt.documents.filter((k) => !onFile[k]);
-          setDocuments(given);
-          setDocsToGive(needed);
-          if (needed.length) setStep({ name: 'document', index: 0 });
-          else void toAgreements(vt, given);
+          // A stop answer ends the sign-in here (decision 0091).
+          void screened(vt).then((go) => {
+            if (!go) return;
+            // Documents still current are given as they are; the others are asked for.
+            const given = { ...documents, ...onFile };
+            const needed = vt.documents.filter((k) => !onFile[k]);
+            setDocuments(given);
+            setDocsToGive(needed);
+            if (needed.length) setStep({ name: 'document', index: 0 });
+            else void toAgreements(vt, given);
+          });
         }}
         onChange={leaveWelcome}
         onForget={() => {
@@ -1309,8 +1423,12 @@ function SignInFlow({
               }
         }
         onNext={() => {
-          if (docKinds(type).length) setStep({ name: 'document', index: 0 });
-          else void toAgreements(type, documents);
+          // A stop answer ends the sign-in here (decision 0091).
+          void screened(type).then((go) => {
+            if (!go) return;
+            if (docKinds(type).length) setStep({ name: 'document', index: 0 });
+            else void toAgreements(type, documents);
+          });
         }}
         submitting={submitting}
         notice={notice}
@@ -1341,6 +1459,13 @@ function SignInFlow({
         uploads={kiosk?.isOffline() ? 'inline' : config.site.uploads}
         notice={trouble ?? notice}
         onCapReached={onCapReached}
+        onNoConnection={
+          kiosk && !preview
+            ? () => {
+                kiosk.markOffline();
+              }
+            : undefined
+        }
         noUpload={config.site.demo ? t('demo.documentStep') : preview?.documentNote}
         onBack={() => {
           setStep(step.index > 0 ? { name: 'document', index: step.index - 1 } : back);
@@ -1829,154 +1954,6 @@ export function Questions({
         }
       })}
     </>
-  );
-}
-
-export function AgreementStep({
-  eyebrow,
-  logo,
-  progress,
-  agreement,
-  alreadySigned,
-  initial,
-  submitting,
-  notice,
-  trouble,
-  onBack,
-  onSign,
-}: {
-  eyebrow: string;
-  logo: SiteLogo;
-  progress: string | undefined;
-  agreement: EntryAgreement;
-  alreadySigned: CoveredNote[];
-  initial: Signature;
-  submitting: boolean;
-  notice: string | null;
-  /** The sign-in is slow or failed: the site's sentence and number (decision 0072). */
-  trouble?: ReactNode;
-  onBack: () => void;
-  onSign: (s: Signature) => void;
-}) {
-  const { t, language } = useI18n();
-  const [signature, setSignature] = useState<Signature>(initial);
-  const [showErrors, setShowErrors] = useState(false);
-  // An agreement with no Spanish wording is shown, and signed, in English.
-  const shownIn = language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
-  const hasStroke = /L/.test(signature.drawing);
-  // Wording taller than its box says so, until the visitor reaches the end.
-  // Signing never waits for scrolling.
-  const box = useRef<HTMLDivElement>(null);
-  const [moreBelow, setMoreBelow] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const check = () => {
-      setMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
-    };
-    check();
-    el.addEventListener('scroll', check, { passive: true });
-    const resized = new ResizeObserver(check);
-    resized.observe(el);
-    return () => {
-      el.removeEventListener('scroll', check);
-      resized.disconnect();
-    };
-  }, []);
-  const errors = {
-    name: signature.signedName.trim() ? undefined : t('agreement.nameRequired'),
-    drawing: signature.typedOnly || hasStroke ? undefined : t('agreement.drawingRequired'),
-  };
-
-  const submit = (e: SyntheticEvent) => {
-    e.preventDefault();
-    if (errors.name || errors.drawing) {
-      setShowErrors(true);
-      return;
-    }
-    onSign(signature);
-  };
-
-  return (
-    <Screen
-      eyebrow={eyebrow}
-      logo={logo}
-      progress={progress}
-      title={localize(agreement.title, shownIn)}
-      footer={
-        <>
-          {trouble}
-          <Button type="submit" form="agreement" disabled={submitting}>
-            {t(submitting ? 'signIn.submitting' : 'agreement.sign')}
-          </Button>
-          <Button variant="secondary" onClick={onBack}>
-            {t('common.back')}
-          </Button>
-        </>
-      }
-    >
-      {notice && <Notice tone="warning">{notice}</Notice>}
-      <AlreadySignedNotes notes={alreadySigned} />
-      <div className="flex flex-col gap-1">
-        <div className="relative">
-          <div
-            ref={box}
-            lang={shownIn}
-            className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
-            tabIndex={0}
-          >
-            {localize(agreement.body, shownIn)}
-          </div>
-          {moreBelow && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-px bottom-px h-12 rounded-b-(--radius-control) bg-linear-to-t from-surface to-transparent"
-            />
-          )}
-        </div>
-        {moreBelow && (
-          <p className="text-sm font-medium text-ink-muted">↓ {t('agreement.scrollHint')}</p>
-        )}
-      </div>
-      <form id="agreement" onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <TextField
-          label={t('agreement.typeName')}
-          value={signature.signedName}
-          onChange={(signedName) => {
-            setSignature({ ...signature, signedName });
-          }}
-          autoComplete="name"
-          maxLength={160}
-          error={showErrors ? errors.name : undefined}
-        />
-        {!signature.typedOnly && (
-          <SignaturePad
-            label={t('agreement.draw')}
-            hint={t('agreement.drawHint')}
-            clearLabel={t('agreement.clear')}
-            value={signature.drawing}
-            invalid={showErrors && !!errors.drawing}
-            onChange={(drawing) => {
-              setSignature((s) => ({ ...s, drawing }));
-            }}
-          />
-        )}
-        <label className="flex min-h-(--spacing-touch) items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={signature.typedOnly}
-            onChange={(e) => {
-              setSignature({ ...signature, typedOnly: e.target.checked });
-            }}
-            className="size-5 shrink-0 accent-(--color-accent)"
-          />
-          {t('agreement.typedOnly')}
-        </label>
-        {showErrors && errors.drawing && (
-          <p className="text-sm font-medium text-danger">{errors.drawing}</p>
-        )}
-      </form>
-    </Screen>
   );
 }
 

@@ -1,5 +1,5 @@
 // A sign-in a kiosk tablet (decision 0090) or a visitor's own phone (decision
-// 0091) finished with no signal, arriving when the signal is back. The person is already inside: what the tablet
+// 0094) finished with no signal, arriving when the signal is back. The person is already inside: what the tablet
 // recorded is recorded, with the tablet's clock beside the server's. It is
 // never refused for a rule that changed after the tablet loaded the form (new
 // wording, a document rule, the day's upload limit); only a request that could
@@ -39,6 +39,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { chosenHost } from './hosts.ts';
+import { recordVisitWatch, watchForSignIn, type WatchToRecord } from './safety-video.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { checkAnswers, contentHash, displayLanguage, findOrCreatePerson } from './visits.ts';
 
@@ -49,7 +50,7 @@ export const NOT_KEPT = () =>
   new HttpError(403, 'forbidden', 'The demo keeps nothing with no signal.');
 
 /**
- * A pass the phone made itself (decision 0091) that another visit already
+ * A pass the phone made itself (decision 0094) that another visit already
  * has: never by chance (192 random bits), so a request that could not have
  * come from the phone's own code.
  */
@@ -77,7 +78,7 @@ export function recordedOnServerClock(
 }
 
 /**
- * A kept sign-in or sign-out (decisions 0090, 0091): never sent before it was
+ * A kept sign-in or sign-out (decisions 0090, 0094): never sent before it was
  * made, and refused once older than the device keeps one, by the server's
  * clock (410 offline_expired).
  */
@@ -113,7 +114,7 @@ export async function signInOffline(
   // The demo keeps nothing (decision 0049).
   if (entry.demo) throw NOT_KEPT();
   // A visitor's own phone made its pass with the sign-in, to show it and sign
-  // out with it before this arrived (decision 0091). A shared tablet is never
+  // out with it before this arrived (decision 0094). A shared tablet is never
   // given one.
   if ((point.kind === 'qr') !== (request.passToken !== undefined))
     throw badRequest(
@@ -231,6 +232,23 @@ export async function signInOffline(
     .where('signed_out_at', 'is', null)
     .execute();
 
+  // The site's safety video (decision 0089): played at the gate before the
+  // signal dropped counts as online. Otherwise the visit is kept, marked not
+  // watched because the tablet had no signal (Lowry, December 15); no watch
+  // is recorded, so the next sign-in with signal asks for it as usual.
+  let watch: WatchToRecord | null = null;
+  let videoNotWatched: 'offline' | null = null;
+  try {
+    watch = await watchForSignIn(tx, entry.locationId, {
+      watchedNow: request.safetyVideoWatched,
+      inviteId: null,
+      returningTokenId: null,
+    });
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.statusCode !== 409) throw e;
+    videoNotWatched = 'offline';
+  }
+
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
   const visit = await tx
     .insertInto('visits')
@@ -245,13 +263,14 @@ export async function signInOffline(
       host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
       questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
-      // The phone's own pass (decision 0091); a kiosk is never given one.
+      // The phone's own pass (decision 0094); a kiosk is never given one.
       pass_token_hash: hashToken(request.passToken ?? newToken()),
       documents_required: required,
       uploads_refused: refused,
       client_id: request.clientId,
       offline_recorded_at: new Date(request.recordedAt),
       offline_sent_at: new Date(request.sentAt),
+      video_not_watched: videoNotWatched,
     })
     .returning(['id', 'signed_in_at'])
     .executeTakeFirstOrThrow()
@@ -287,10 +306,12 @@ export async function signInOffline(
         signed: signatures.map((s) => ({ revisionId: s.revisionId, language: s.language })),
         covered: [],
         ...(refused.length ? { uploadsRefused: refused } : {}),
+        ...(videoNotWatched ? { videoNotWatched } : {}),
         ...offline,
       }),
     })
     .execute();
+  if (watch) await recordVisitWatch(tx, entry.orgId, visit.id, watch);
   await recordDocuments(tx, { orgId: entry.orgId, personId, visitId: visit.id }, documents);
   return {
     clientId: request.clientId,

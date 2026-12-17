@@ -11,6 +11,8 @@ import {
   EntryDocument,
   ReturningRequest,
   ReturningResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   SignInRequest,
   SignInResponse,
   VisitPass,
@@ -45,6 +47,7 @@ import {
 import { postgresStorage } from '../storage/postgres.ts';
 import type { Storage } from '../storage/index.ts';
 import {
+  checkScreening,
   getPass,
   loadEntryConfig,
   returningCover,
@@ -309,6 +312,35 @@ export const entryRoutes =
       },
     );
 
+    // The screening answers, when the visitor continues from the questions
+    // (decision 0091): a stop ends the sign-in there, before any document,
+    // agreement or signature. The same check, record and host notice as a
+    // stop at sign-in, which still checks the answers again. Rate-limited as
+    // sign-in. A stop here is a check-in started and refused (decision 0075);
+    // one that passes is counted when it signs in.
+    app.post(
+      '/api/entry/:entryToken/screening',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: {
+          params: EntryParams,
+          body: ScreeningRequest,
+          response: { 200: ScreeningResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        const result = await withTenant(db, entry.orgId, (tx) =>
+          checkScreening(tx, entry, request.body),
+        );
+        if (result.outcome === 'blocked') {
+          request.checkInStopped = true;
+          if (request.body.hostId) emailQueued();
+        }
+        return result;
+      },
+    );
+
     // A document's file, before sign-in (decision 0058): checked against the
     // same rules as at sign-in (the cap, the demo, the rate limit), then a
     // signed PUT straight to the bucket. The file never passes through here.
@@ -491,7 +523,7 @@ export const entryRoutes =
       },
     );
 
-    // A sign-out the visitor's own phone kept with no signal (decision 0091),
+    // A sign-out the visitor's own phone kept with no signal (decision 0094),
     // sent when it has one: closed now, with the phone's time beside it. Sent
     // again, it changes nothing. 404 while the server has no such pass.
     app.post(

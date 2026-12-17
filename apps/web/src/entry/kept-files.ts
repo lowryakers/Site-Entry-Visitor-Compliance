@@ -1,5 +1,5 @@
 // A document's file kept on a visitor's own phone, to use at another Entrisa
-// site (decision 0092). Never in the first download, never on a kiosk.
+// site (decision 0096). Never in the first download, never on a kiosk.
 //
 // What is kept, in IndexedDB ("entrisa-phone-files", one record per kind):
 // the file as it was sent (after shrinking: its bytes and its type) and the

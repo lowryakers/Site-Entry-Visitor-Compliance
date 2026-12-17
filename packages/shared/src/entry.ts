@@ -119,7 +119,7 @@ export const EntryConfig = z.object({
     safetyVideo: SiteSafetyVideo.nullable(),
     /**
      * The site's time zone (IANA), so the page counts a document's expiry by
-     * the site's own date, as the server does (decision 0092).
+     * the site's own date, as the server does (decision 0096).
      */
     timezone: z.string().min(1),
   }),
@@ -245,7 +245,7 @@ export const SignInRequest = z.strictObject({
   clientId: z.uuid().optional(),
   /**
    * A visitor's own phone's pass for this sign-in, made on the phone with its
-   * id (decision 0091): the same pass whether the sign-in arrives now or is
+   * id (decision 0094): the same pass whether the sign-in arrives now or is
    * kept and sent later, so the phone can show it and sign out with it before
    * the server has answered. 192 random bits, as a pass the server makes.
    * Only with clientId; never from a kiosk.
@@ -333,6 +333,30 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
 export type SignInResponse = z.infer<typeof SignInResponse>;
 
 /**
+ * The screening answers, checked when the visitor continues from the
+ * questions (decision 0091): the same check as at sign-in, before any
+ * document, agreement or signature. The person and host are only for the
+ * refusal's record and the host's notice, as at sign-in.
+ */
+export const ScreeningRequest = SignInRequest.pick({
+  visitorTypeId: true,
+  language: true,
+  person: true,
+  hostId: true,
+  hostName: true,
+  answers: true,
+});
+export type ScreeningRequest = z.input<typeof ScreeningRequest>;
+export type ScreeningData = z.output<typeof ScreeningRequest>;
+
+/** Go on, or the site's stop message. Never which question or answer stopped it. */
+export const ScreeningResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('passed') }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type ScreeningResponse = z.infer<typeof ScreeningResponse>;
+
+/**
  * A staff preview of signing in (decision 0057): the visitor's request without
  * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
  */
@@ -369,9 +393,9 @@ export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
  */
 export const OfflineSignInRequest = SignInRequest.omit({
   clientId: true,
-  // A kept sign-in records no safety video (decision 0089): the tablet with no
-  // signal could not have checked it, and the visit shows it as not watched.
-  safetyVideoWatched: true,
+  // A phone's ticket cannot be checked by a tablet with no signal (decision
+  // 0089). A video played to the end at the gate before the signal dropped is
+  // sent as online (safetyVideoWatched).
   safetyVideoTicket: true,
   documents: true,
   uploadsRefused: true,
@@ -441,7 +465,7 @@ export const OfflineBatchResponse = z.object({
 export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;
 
 /**
- * A sign-out a visitor's own phone made with no signal (decision 0091), sent
+ * A sign-out a visitor's own phone made with no signal (decision 0094), sent
  * later to its pass: the phone's clock when they tapped Sign out, and when it
  * sent it. The visit is closed when the server receives it; the phone's time
  * is kept beside it.

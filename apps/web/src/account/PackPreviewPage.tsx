@@ -7,10 +7,13 @@ import type {
   PackChoice,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState } from 'react';
-import { api, call } from '../api.ts';
+import { call } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { EntryPage } from '../entry/EntryPage.tsx';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { PreviewBanner, PreviewPass } from '../staff/PreviewPage.tsx';
@@ -27,7 +30,7 @@ export function PackPreviewPage({ packId }: { packId: string }) {
   // a failed list: the screens say the pack was not found.
   const [pack, setPack] = useState<PackChoice | null | undefined>(undefined);
   useEffect(() => {
-    api.packs().then(
+    staffApi.packs().then(
       (offered) => {
         setPack(offered.find((p) => p.id === packId) ?? null);
       },
@@ -50,6 +53,8 @@ export function PackPreviewPage({ packId }: { packId: string }) {
         load,
         signIn: (request: PreviewSignInRequest) =>
           call<PreviewSignInResponse>('POST', `${path}/visits?setup=${setup}`, request),
+        screening: (request: ScreeningRequest) =>
+          call<ScreeningResponse>('POST', `${path}/screening?setup=${setup}`, request),
         banner: (
           <PreviewBanner
             text={

@@ -14,10 +14,14 @@ ALTER TABLE visits
   -- A kept sign-in only: the tablet's clock when the visitor finished, and when it sent it.
   ADD COLUMN offline_recorded_at timestamptz,
   ADD COLUMN offline_sent_at timestamptz,
+  -- The site's safety video was not watched, and why (decision 0089): only
+  -- 'offline', a kiosk with no signal that could not play it. Set at insert.
+  ADD COLUMN video_not_watched text CHECK (video_not_watched = 'offline'),
   ADD CONSTRAINT visits_offline_times CHECK (
     (offline_recorded_at IS NULL) = (offline_sent_at IS NULL)
     AND (offline_recorded_at IS NULL OR client_id IS NOT NULL)
-  );
+  ),
+  ADD CONSTRAINT visits_video_offline CHECK (video_not_watched IS NULL OR offline_recorded_at IS NOT NULL);
 
 -- One sign-in, one visit, however many times the tablet sends it.
 CREATE UNIQUE INDEX visits_client ON visits (org_id, client_id) WHERE client_id IS NOT NULL;

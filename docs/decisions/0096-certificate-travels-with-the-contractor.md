@@ -1,4 +1,4 @@
-# 0092 A certificate that travels with the contractor
+# 0096 A certificate that travels with the contractor
 
 **Status: Accepted (owner, December 15, 2026)** (PR-U of the December 14 build
 plan). Extends decision 0016 (a certificate offered again at the same site) to
@@ -36,7 +36,7 @@ once the visitor has started choosing a file or typing a date.
 site's normal direct upload (0058), exactly as if chosen now: a new ticket
 for this site, a PUT to its bucket slot, a new upload id. The server hashes
 and stores only what it received, under a new key of this organization. With
-no bucket, or with no signal (0091), it goes inline in the sign-in. **The
+no bucket, or with no signal (0094), it goes inline in the sign-in. **The
 servers never link the two sites:** the request carries the file, its type,
 size, hash and date, and nothing else; no table has a column for "the same
 file elsewhere".
@@ -75,7 +75,7 @@ iPhone run (nothing was kept); plain bytes are stored by every browser.
 
 **Not in the first download.** The offer and the pass note (`KeptFile`), and
 the store (`kept-files`), are on-demand files with their own words
-(`files-en.ts`, `files-es.ts`). Initial JavaScript is **89.4 KB** of 90 (+0.1
+(`files-en.ts`, `files-es.ts`). Initial JavaScript is **87.6 KB** of 90 with main merged (+0.1
 KB: the calls in the check-in page). `check-initial-chunks.ts` fails if either
 file or the words are in the first download.
 
@@ -91,7 +91,8 @@ file or the words are in the first download.
   or one key reused for both, are already refused by the database.)
 - `apps/web/e2e/certificate-travels.spec.ts`:
   - EN and ES, kept at A, offered at B, used: what is kept is exactly
-    `bytes`, `expiresOn`, `kind`, `type`; B gets a new ticket and a PUT to the bucket;
+    `bytes`, `expiresOn`, `kind`, `type`, and decision 0094's storage check
+    (`e2e/kept-storage.ts`) finds no question key or wording anywhere; B gets a new ticket and a PUT to the bucket;
     every agreement at B is signed; no request at B (address or body) holds
     A's token, pass, upload id, revision ids, document token or returning
     token; "Forget my files" on the pass leaves nothing. Broken: the record
@@ -124,7 +125,7 @@ file or the words are in the first download.
 ## Not covered
 
 - The invite page (0088) neither keeps nor offers a file.
-- A sign-in kept with no signal (0091) keeps no file until sent; the file is
+- A sign-in kept with no signal (0094) keeps no file until sent; the file is
   kept only after a sign-in the site accepted with signal.
 - Safari may delete a site's storage after 7 days without a visit; the
   certificate is then asked for again, as before this decision.

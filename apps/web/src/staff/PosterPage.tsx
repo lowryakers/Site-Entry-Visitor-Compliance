@@ -3,7 +3,7 @@
 // Letter-size print; everything but the poster is hidden when printing.
 import type { BillingState, Branding, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { arrivedBackFromCheckout } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
@@ -46,7 +46,7 @@ export function PosterPage({
   const [branding, setBranding] = useState<Branding | null>(null);
 
   useEffect(() => {
-    api.entryPoints().then(
+    staffApi.entryPoints().then(
       (points) => {
         setPoint(points.find((p) => p.id === entryPointId) ?? null);
       },
@@ -54,7 +54,7 @@ export function PosterPage({
         setPoint(null);
       },
     );
-    api.branding().then(setBranding, () => {
+    staffApi.branding().then(setBranding, () => {
       setBranding({
         logoUrl: null,
         brandColor: null,

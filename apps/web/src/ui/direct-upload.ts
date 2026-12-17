@@ -61,9 +61,19 @@ export interface DirectUpload {
   saved: (timeoutMs: number, signal?: AbortSignal) => Promise<boolean>;
 }
 
+const loadEngine = () => import('./upload-engine.ts');
+
+/**
+ * Fetches the sending code ahead of a file being chosen (decision 0058,
+ * addendum): when a document step opens, not in the first page load.
+ */
+export function prefetchUploadEngine(): void {
+  loadEngine().catch(() => undefined);
+}
+
 /** Starts preparing a chosen file (loads the sending code the first time). */
 export async function startUpload(file: File): Promise<DirectUpload> {
-  const { DirectUploadEngine } = await import('./upload-engine.ts');
+  const { DirectUploadEngine } = await loadEngine();
   return new DirectUploadEngine(file);
 }
 

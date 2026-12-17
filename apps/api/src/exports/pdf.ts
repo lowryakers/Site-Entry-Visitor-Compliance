@@ -409,7 +409,7 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
   const at = (d: Date) => siteTime(language, visit.timezone, d);
   const signedOut = [
     visit.signedOutAt && visit.signedOutMethod !== 'auto'
-      ? // A sign-out a phone kept with no signal (decision 0091): both clocks.
+      ? // A sign-out a phone kept with no signal (decision 0094): both clocks.
         visit.signedOutOfflineAt
         ? t('signedOutOffline', {
             recorded: at(visit.signedOutOfflineAt),

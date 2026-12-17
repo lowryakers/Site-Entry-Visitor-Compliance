@@ -192,6 +192,7 @@ export const staffEn = {
   // Roll call with no signal (decision 0071).
   // Kiosk sign-ins kept on this tablet with no signal (decision 0090).
   'onSite.notSent': 'Not yet sent',
+  'visit.videoOffline': 'Safety video not watched (offline)',
   'onSite.notSentNote':
     'Signed in on this tablet with no signal at {time}. Sent when the signal is back.',
   'rollCall.notSent':

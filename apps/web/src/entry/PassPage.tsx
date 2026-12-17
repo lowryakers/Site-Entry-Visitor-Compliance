@@ -4,7 +4,7 @@
 import { siteLabel } from './site-label.ts';
 import type { VisitPass } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
@@ -20,21 +20,22 @@ import { useLocation } from 'wouter';
 import { usePhoneI18n } from '../i18n/phone.tsx';
 import {
   askToKeep,
+  dismissUnsent,
   dropPassCopy,
+  dropPassCopyFor,
   keepPassCopy,
   keepSending,
   keepSignOut,
   keptPass,
-  keptSignIn,
-  keptSiteHasVideo,
-  keptSignOuts,
   passCopy,
   unsent,
+  videoMissed,
 } from './phone-offline.ts';
 import {
   NotSentNote,
   PhoneStatus,
   SignInAgain,
+  UnsentList,
   useKeptOnPhone,
   VideoMissedNote,
 } from './PhoneOffline.tsx';
@@ -67,7 +68,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   // Files sent to the file store with this sign-in (decision 0058), while this page is open.
   const [sent] = useState(() => uploadNotes.get(passToken));
   useNoIndex(demo);
-  // A file this sign-in kept on the phone for another site (decision 0092),
+  // A file this sign-in kept on the phone for another site (decision 0096),
   // said here with "Forget my files". Its code is fetched only here.
   const [kept, setKept] = useState<typeof KeptUi | null>(null);
   useEffect(() => {
@@ -87,10 +88,22 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
-  // What this phone kept with no signal (decision 0091), re-read when it changes.
-  useKeptOnPhone(entryToken);
-  const queued = keptSignIn(entryToken, passToken);
-  const keptOut = keptSignOuts(entryToken).find((o) => o.passToken === passToken);
+  // What this phone kept with no signal (decision 0094), re-read when it changes.
+  // Read when it changes, never on the clock's every second (decision 0094).
+  const keptState = useKeptOnPhone(entryToken);
+  const queued = keptState.signIns.find((k) => k.request.passToken === passToken);
+  const keptOut = keptState.signOuts.find((o) => o.passToken === passToken);
+  const [fromSiteSeen, setFromSiteSeen] = useState(0);
+  // The pass as the phone kept it, read again only when what is kept changes.
+  const local = useMemo(
+    () => ({
+      pass: keptPass(entryToken, passToken),
+      copy: passCopy(entryToken, passToken),
+      video: videoMissed(entryToken, passToken),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keptState and fromSiteSeen mark a change in what is kept
+    [entryToken, passToken, keptState, fromSiteSeen],
+  );
   // The address says something was kept here: if the phone no longer has it,
   // that is said, never passed over (Safari may clear a site's data).
   const [marker, setMarker] = useState(() =>
@@ -120,6 +133,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         setFromSite(p);
         setOffline(false);
         keepPassCopy(entryToken, passToken, p);
+        setFromSiteSeen((n) => n + 1);
         if (marker === 'out' && p.signedOutAt === null && !waitingOut)
           setNotSent('signOut.cleared');
         else if (marker && !waitingOut) forgetMarker();
@@ -127,15 +141,19 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       (e: unknown) => {
         if (!current) return;
         if (e instanceof ApiError && e.code === 'not_found') {
+          dropPassCopyFor(entryToken, passToken);
           // A sign-in the site would not take is said by the status line above.
           if (queued) return;
-          if (unsent(entryToken).some((u) => u.passToken === passToken)) setNotSent('given');
+          // Given up at 7 days, or refused: the line above says what and when.
+          if (marker && unsent(entryToken).length) setNotSent('given');
           else if (marker) setNotSent('signIn.cleared');
           else {
             passStore.clear(entryToken);
             setInvalid(true);
           }
         } else if (passCopy(entryToken, passToken)) setOffline(true);
+        // Given up at 7 days, or refused: the phone knows that much with no signal.
+        else if (marker && unsent(entryToken).length) setNotSent('given');
         else if (marker) setNotSent('unknown');
         else setFailed(true);
       },
@@ -144,7 +162,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetched when what waits changes
-  }, [entryToken, passToken, waitingIn, waitingOut]);
+  }, [entryToken, passToken, waitingIn, waitingOut, queued !== undefined]);
 
   // The booking's time as the site keeps it, whatever zone the phone is in.
   const siteTime = (b: { startsAt: string; timezone: string }) =>
@@ -153,16 +171,20 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     );
 
   if (invalid) return <Screen title={t('pass.invalid')} />;
+  // One heading ("Not sent"), the message itself on the page, and Sign in again.
   if (notSent === 'signIn.cleared' || notSent === 'unknown' || notSent === 'given')
     return (
       <>
-        <PhoneStatus token={entryToken} />
+        <PhoneStatus token={entryToken} hideUnsent />
         <Screen
           title={tp('phone.notSent.title')}
           footer={
+            // With no signal the phone cannot tell whether it was sent: a new
+            // sign-in now could be a second one, so none is offered.
             notSent !== 'unknown' ? (
               <SignInAgain
                 onClick={() => {
+                  dismissUnsent(entryToken);
                   passStore.clear(entryToken);
                   navigate(`/e/${entryToken}`);
                 }}
@@ -170,16 +192,16 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
             ) : undefined
           }
         >
-          {notSent !== 'given' && <NotSentNote what={notSent} />}
+          {notSent === 'given' ? <UnsentList token={entryToken} /> : <NotSentNote what={notSent} />}
         </Screen>
       </>
     );
   // The pass as this phone has it, with no signal: kept with the sign-in, or as the site last showed it.
   const shown =
-    (waitingIn ? keptPass(entryToken, passToken) : null) ??
+    (waitingIn ? local.pass : null) ??
     fromSite ??
-    (offline || queued ? passCopy(entryToken, passToken) : null) ??
-    (queued ? keptPass(entryToken, passToken) : null);
+    (offline || queued ? local.copy : null) ??
+    (queued ? local.pass : null);
   if (!shown) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
   // A sign-out kept here shows as signed out, at the phone's time, until the site has it.
   const pass =
@@ -215,6 +237,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         if (answer === 'kept') keepOut();
         else {
           setFromSite(answer);
+          setFromSiteSeen((n) => n + 1);
           passStore.clear(entryToken);
           dropPassCopy(entryToken);
           if (marker) forgetMarker();
@@ -235,7 +258,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     // "Visitor sign-in by Entrisa" under the pass (decision 0055), if the site shows it.
     <EntrisaLinkProvider place={pass.entrisaLink ? 'visitor-pass' : null}>
       {demo && <DemoBanner />}
-      {/* What waits to be sent from this phone, and what was not sent (decision 0091). */}
+      {/* What waits to be sent from this phone, and what was not sent (decision 0094). */}
       <PhoneStatus token={entryToken} />
       <Screen
         eyebrow={siteLabel(pass)}
@@ -267,7 +290,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         }
       >
         {notSent === 'signOut.cleared' && <NotSentNote what={notSent} />}
-        {waitingIn && !signedOut && keptSiteHasVideo(entryToken) && <VideoMissedNote />}
+        {waitingIn && !signedOut && local.video && <VideoMissedNote />}
         {!signedOut && <AlreadySignedNotes notes={notes} />}
         {!signedOut && sent.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>

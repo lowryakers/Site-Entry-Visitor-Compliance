@@ -1,4 +1,4 @@
-# 0091 A second visit and a sign-out with no signal on a visitor's own phone
+# 0094 A second visit and a sign-out with no signal on a visitor's own phone
 
 **Status: Accepted (owner, December 15, 2026)** (PR-T of the December 14 build
 plan). Builds on decision 0090 (sign-in with no signal on a kiosk tablet) and
@@ -30,9 +30,9 @@ screen is up, and that part:
   from 0090). The CSP needed nothing new: the worker is same-origin under
   `script-src 'self'`.
 
-Nothing of this is in the first download: initial JavaScript is **89.3 KB**
-gzipped of 90 on this branch with PR-S and main merged (+0.1 KB for this PR:
-the glue in the check-in page). `check-initial-chunks.ts` now also fails if the phone's words
+Nothing of this is in the first download: initial JavaScript is **89.8 KB**
+gzipped of 90 (main alone: 89.6 KB; this PR adds 0.2 KB, the glue in the
+check-in page). `check-initial-chunks.ts` now also fails if the phone's words
 (`phone-en.ts`) or its files (`PhoneOffline`, `phone-offline`) are in the first
 download.
 
@@ -67,9 +67,10 @@ always. The phone remembers the visitor and the pass as after any sign-in.
 decided on the phone from the kept questions (`stoppedBy`, the server's rule),
 the site's stop message is shown at once, and the refusal is kept as "stopped"
 with the name and contact only and sent later as an audit entry
-`visit.blocked` with no question and no answer. When PR #145 (stop at the
-questions screen) lands, a phone stops where a kiosk does; both use the same
-`keepFrom`.
+`visit.blocked` with no question and no answer. Since decision 0091 (stop at the
+questions screen), a phone with no signal stops at the questions exactly as a
+kiosk does, with the same `keepFrom`; the kept refusal carries the phone's pass,
+as every kept sign-in from a phone must.
 
 **A site's safety video (decision 0089) with no signal** follows the kiosk's
 rule (0090): the phone skips the video, the kept sign-in carries no video
@@ -96,13 +97,25 @@ spreadsheet has a "Signed out offline (the phone's clock)" column after 0090's.
 0090's labels now say "the device's clock", since a phone's kept sign-in uses
 them too. The same 7-day limit applies, by the server's clock (410).
 
-**The open pass is kept** (`entrisa:phone:pass:<token>`, as the site last showed
-it), so a visitor signed in with signal in the morning can show it and sign
-out with none in the afternoon. Removed once signed out and sent.
+**The open pass is kept** (`entrisa:phone:pass:<token>`: name, company, host,
+site and time, as the site last showed it), so a visitor signed in with signal
+in the morning can show it and sign out with none in the afternoon. **It is
+deleted when the visit ends or 7 days after sign-in, whichever is first**
+(Lowry, December 15): the visitor's own sign-out once it is sent; a sign-out by
+staff or the site's automatic one as soon as the phone next hears of it (the
+next pass check that answers); 7 days by the phone's clock, in the same cleanup
+as kept sign-ins and sign-outs, which runs when the page opens and on its timer
+and never waits on sending. Checked, each broken once on purpose and seen to
+fail: gone after a sent sign-out (sent from the check-in page, so only the
+sending can delete it); gone once the phone reconnects after a staff sign-out;
+gone after 7 days and a minute with no sign-out. And a kept sign-out past 7
+days is deleted with no signal while a younger sign-in still waits to be sent
+(broken: the sign-out's own expiry removed, so it waits on sending).
 
 **Nothing is dropped silently.** The phone keeps a short list of what it gave
-up unsent (`entrisa:phone:unsent:<token>`) and says it above the screens until
-the visitor taps OK:
+up unsent (`entrisa:phone:unsent:<token>`: what, when and why only) and says it,
+above the screens or as the pass page's own "Not sent" page, until the visitor
+taps OK or Sign in again:
 
 - waited more than 7 days: "Your sign-in from Dec 7, 2026, 4:46 PM was not
   sent. It waited more than 7 days for signal. Please tell site staff." (the
@@ -144,13 +157,62 @@ from; the waiting line tells the visitor not to clear data until it is sent.
 The fallback suite now runs decision 0072's cases on a phone without its
 offline part (the file blocked), which is where they still apply.
 
-**Amends decision 0081's storage check.** 0081 said the phone stores exactly
-the visitor's details, last type and host, and its tokens, and its browser
-check found no question key in any stored value. The phone now also keeps the
-site's form, which names its questions (`"key":"illness"`). The check
-(`ten-minute.spec.ts`) keeps its full strength for every other stored value,
-and for the kept form fails on any answer shape (`"illness":`). Broken on
-purpose: an answer added to the kept form fails it.
+**Amends decision 0081's storage check, strictly (Lowry, December 15).** 0081
+said the phone stores exactly the visitor's details, last type and host, and its
+tokens, and its browser check found no question key in any stored value. The
+phone now also keeps the site's form, which names its questions. The check
+(PR-S's `e2e/kept-storage.ts`, now also used by `ten-minute.spec.ts` and
+`phone-offline.spec.ts`; the phone suite adds the service worker's caches)
+now requires the kept form to be **exactly the form the server publishes for
+that link** (compared with `GET /api/entry/:token`), so nothing can hide inside
+it; every other stored value still names no question at all. A kept sign-in's
+screening is only "passed" or "stopped": the browser suite checks its fields
+against the list a kept sign-in may have and finds no question key or wording
+in it. The check's own test stores one answer inside the kept form and one
+beside it, and the check reports both.
+
+**At 7 days, everything is deleted, whatever its state (Lowry, December 15;
+the same fixed rule as PR-S's kiosk).** A kept sign-in (waiting or refused by
+the site) and a kept sign-out are deleted 7 days after the phone made them, by
+its clock, with their files, the pass shown for them and the phone's pointer to
+that pass. The cleanup runs once when the page opens, when the signal comes
+back, and on the 15-second timer. What stays is the "Not sent" line (what,
+when, why: no name, no id, no pass) until the visitor taps OK or Sign in
+again. Checked: a sign-in kept, refused by the site, then 7 days and a minute
+later: the phone's localStorage, sessionStorage, IndexedDB and caches hold
+nothing of it (its id, its pass, its name); the same for a kept sign-in still
+waiting (EN, ES) and for a kept sign-out. Broken on purpose: without the
+cleanup all four fail.
+
+**The "Not sent" page** has one heading ("Not sent"), the message itself on the
+page, and Sign in again as its main button (the 7-day and refused cases, and
+the case where the browser's data was cleared). With no signal and nothing left
+on the phone, it says it cannot check and offers no new sign-in, which could be
+a second one.
+
+**A phone's battery (Lowry, December 17).** With nothing waiting to be sent,
+an open check-in or pass page does no work on a timer except a cleanup every
+15 minutes. What the phone keeps is read again only when it changes (here or
+in another tab) or when the page is shown again, focused or reopened, never on
+a poll. Sending is tried every 15 seconds only while something waits, and at
+once when the browser says it is online. The 7-day cleanup (sign-ins,
+sign-outs, the open pass) runs on page open, focus, being shown again,
+'online', and on that 15-minute timer, so it never depends on sending. The pass
+page's own live clock no longer re-reads anything kept. Found while checking a
+slower iPhone CI job: a bisect on scratch branches showed the job times
+followed CI load, not this code (the same commit took 23 to 26 minutes as the
+pull request's run and 20 minutes as a branch push), but a phone polling every
+2 seconds and trying to send every 15 with nothing to send costs battery all
+the same. Checked: with nothing waiting, a minute on the open pass page and a
+minute on the check-in page read nothing kept, and the 15-minute cleanup does
+run; a pass page left open, untouched, deletes its pass within 15 minutes of
+its 7 days. Broken on purpose: the 2-second poll back, or the 15-second loop
+with nothing waiting, fails the first; no 15-minute timer fails both. The 2-second poll had also hidden a real bug: the
+status line read what was kept when it was drawn but subscribed to changes only
+after, so a change in between (the pass page switching screens just as a send
+finished) left it saying "Not sent yet" after everything was sent. It now reads
+again as soon as it subscribes. Seen about once in twelve runs of the second-visit
+test; 0 in 32 with the fix, and back without it.
 
 ## Checked
 

@@ -1,5 +1,5 @@
 // What a visitor's own phone says about sign-ins and sign-outs kept with no
-// signal (decision 0091): plainly, on the check-in page and the pass, while
+// signal (decision 0094): plainly, on the check-in page and the pass, while
 // anything waits to be sent, and once anything was given up unsent. Never in
 // the first download.
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
@@ -24,12 +24,23 @@ export function useKeptOnPhone(token: string) {
         setState(read());
       };
       const stop = subscribe(update);
-      // Storage the browser clears, or another tab changes in the same moment,
-      // sends no event every time: what is said on screen is read again often.
-      const timer = setInterval(update, 2_000);
+      // A change between this component's first read and this subscription
+      // would otherwise never reach it: read once more now.
+      update();
+      // No timer (decision 0094, a phone's battery): read again when the page
+      // is shown again, since the browser may have cleared its data or another
+      // tab changed it while it was away.
+      const shown = () => {
+        if (document.visibilityState === 'visible') update();
+      };
+      window.addEventListener('pageshow', update);
+      window.addEventListener('focus', update);
+      document.addEventListener('visibilitychange', shown);
       return () => {
         stop();
-        clearInterval(timer);
+        window.removeEventListener('pageshow', update);
+        window.removeEventListener('focus', update);
+        document.removeEventListener('visibilitychange', shown);
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read depends on token only
@@ -50,21 +61,36 @@ function useWhen() {
  * Above the screens: what waits to be sent, and what was not sent. Each in
  * words a visitor reads at a gate: what, from when, and what to do.
  */
-export function PhoneStatus({ token }: { token: string }) {
+export function PhoneStatus({
+  token,
+  hideUnsent = false,
+}: {
+  token: string;
+  /** The "Not sent" page says it in its own body, under its one heading. */
+  hideUnsent?: boolean;
+}) {
   const t = usePhoneI18n();
   const when = useWhen();
   const { signIns, signOuts, unsent: given } = useKeptOnPhone(token);
   const waitingIn = signIns.some((k) => !k.refused);
   const waitingOut = signOuts.length > 0;
   // A sign-in the site would not take is still on the phone until it expires: said now.
-  const notSent: Unsent[] = [
-    ...given,
-    ...signIns.flatMap((k) =>
-      k.refused
-        ? [{ what: 'signIn' as const, recordedAt: k.request.recordedAt, why: 'refused' as const }]
-        : [],
-    ),
-  ];
+  const notSent: Unsent[] = hideUnsent
+    ? []
+    : [
+        ...given,
+        ...signIns.flatMap((k) =>
+          k.refused
+            ? [
+                {
+                  what: 'signIn' as const,
+                  recordedAt: k.request.recordedAt,
+                  why: 'refused' as const,
+                },
+              ]
+            : [],
+        ),
+      ];
   if (!waitingIn && !waitingOut && !notSent.length) return null;
   return (
     <div className="flex flex-col">
@@ -106,6 +132,25 @@ export function PhoneStatus({ token }: { token: string }) {
           <p>{t('phone.waiting.keep')}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What was given up unsent, said on the "Not sent" page itself: what, from when, and why. */
+export function UnsentList({ token }: { token: string }) {
+  const t = usePhoneI18n();
+  const when = useWhen();
+  const { unsent: given } = useKeptOnPhone(token);
+  return (
+    <div data-testid="phone-not-sent" className="flex flex-col gap-3 text-lg">
+      {given.map((u) => (
+        <p key={`${u.what}${u.recordedAt}`}>
+          {t(`phone.notSent.${u.what}.${u.why}`, {
+            time: when(u.recordedAt),
+            days: OFFLINE_EXPIRE_DAYS,
+          })}
+        </p>
+      ))}
     </div>
   );
 }

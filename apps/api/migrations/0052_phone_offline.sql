@@ -1,7 +1,7 @@
 -- Forward only, like every migration here.
 --
 -- A second visit and a sign-out with no signal on a visitor's own phone
--- (decision 0091). A sign-in kept on the phone arrives as a kiosk's does
+-- (decision 0094). A sign-in kept on the phone arrives as a kiosk's does
 -- (migration 0045). A sign-out kept on the phone closes the visit when the
 -- server receives it (signed_out_at is the server's time, so every list stays
 -- in order), with the phone's clock when the visitor tapped Sign out beside

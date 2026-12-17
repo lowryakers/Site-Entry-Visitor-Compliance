@@ -8,7 +8,8 @@ import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -65,7 +66,7 @@ function CheckEmail({
   const resend = async () => {
     setWaiting(true);
     try {
-      await api.requestLogin({ email, language });
+      await staffApi.requestLogin({ email, language });
       setStatus(t('checkEmail.sentAgain'));
       setResent(true);
     } catch {
@@ -233,7 +234,7 @@ export function SignUpPage() {
   useScrollRestore(packs !== null || packsFailed);
 
   useEffect(() => {
-    api.packs().then(
+    staffApi.packs().then(
       (offered) => {
         setPacks(offered);
         // One industry offered: it is the answer, so it is chosen for them.
@@ -249,7 +250,7 @@ export function SignUpPage() {
         setPacksFailed(true);
       },
     );
-    api.leadsConfig().then(
+    staffApi.leadsConfig().then(
       (c) => {
         setPhoneCapture(c.phoneCapture);
       },
@@ -315,7 +316,7 @@ export function SignUpPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.signUp({
+      await staffApi.signUp({
         ...sent,
         setup: offersLean && sent.setup === 'lean' ? 'lean' : 'full',
         language,
@@ -606,7 +607,7 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.requestLogin({ email, language });
+      await staffApi.requestLogin({ email, language });
       setSentTo(email.trim());
     } catch (err) {
       fail(err);
@@ -675,7 +676,7 @@ export function AuthPage({ token }: { token: string }) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    api.useLink(token).then(
+    staffApi.useLink(token).then(
       () => {
         navigate('/app', { replace: true });
       },

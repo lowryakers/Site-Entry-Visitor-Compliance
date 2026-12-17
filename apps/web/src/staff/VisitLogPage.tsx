@@ -2,7 +2,7 @@ import type { RefusedSignIn, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n, type StaffTranslate } from '../i18n/staff.tsx';
 import { Notice, TextField } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
@@ -72,8 +72,8 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
       const base = { q: q.trim() || undefined, from: since?.toISOString() };
       const load: Promise<Result> =
         view === 'refused'
-          ? api.refusals(base).then((rows) => ({ kind: 'refused', rows }))
-          : api
+          ? staffApi.refusals(base).then((rows) => ({ kind: 'refused', rows }))
+          : staffApi
               .visits({
                 ...base,
                 show:
@@ -203,6 +203,12 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                 {documentFlags(t, v.documents).length > 0 && (
                   <span className="text-sm font-semibold text-danger">
                     {documentFlags(t, v.documents).join(' · ')}
+                  </span>
+                )}
+                {/* Signed in on a kiosk with no signal at a site with a safety video (decision 0090). */}
+                {v.videoNotWatched === 'offline' && (
+                  <span className="text-sm font-semibold text-danger" data-testid="video-offline">
+                    {t('visit.videoOffline')}
                   </span>
                 )}
                 {documentsOk(t, v.documents).length > 0 && (

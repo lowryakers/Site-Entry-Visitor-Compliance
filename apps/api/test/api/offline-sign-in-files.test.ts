@@ -22,7 +22,7 @@ import { hashToken } from '../../src/domain/tokens.ts';
 import { loadPacks } from '../../src/packs/catalog.ts';
 import { buildServer } from '../../src/server.ts';
 import { s3Storage } from '../../src/storage/s3.ts';
-import { verifyPendingUploads } from '../../src/storage/jobs.ts';
+import { processDeletions, verifyPendingUploads } from '../../src/storage/jobs.ts';
 import type { Storage } from '../../src/storage/types.ts';
 import { nextIp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
@@ -212,4 +212,41 @@ it('a QR poster’s upload is still swept after 15 minutes; only a kiosk’s is 
   const minutes = (id: string | undefined) => Number(rows.find((r) => r.id === id)?.minutes);
   expect(minutes(ticket?.uploadId)).toBeCloseTo(15, 0);
   expect(minutes(kiosk)).toBeCloseTo(7 * 24 * 60, 0);
+});
+
+it('a kiosk file never sent with a sign-in is deleted from the bucket once its 7-day hold is over', async () => {
+  const k = await newKiosk();
+  const uploadId = await uploaded(k);
+  const { rows } = await admin.query<{ storage_key: string }>(
+    `SELECT storage_key FROM pending_uploads WHERE id = $1`,
+    [uploadId],
+  );
+  const key = rows[0]?.storage_key ?? '';
+  expect(mock.objects.has(key)).toBe(true);
+  const log = { ...quiet, error: () => undefined };
+
+  // Six days on, still held: the tablet may yet send the sign-in.
+  await admin.query(
+    `UPDATE pending_uploads SET created_at = created_at - interval '6 days',
+            expires_at = expires_at - interval '6 days' WHERE id = $1`,
+    [uploadId],
+  );
+  await verifyPendingUploads(db, storage, log);
+  await processDeletions(db, storage, log);
+  expect(mock.objects.has(key)).toBe(true);
+
+  // Past the hold: swept, listed for deletion, and gone from the bucket itself.
+  await admin.query(
+    `UPDATE pending_uploads SET created_at = created_at - interval '1 day 1 hour',
+            expires_at = expires_at - interval '1 day 1 hour' WHERE id = $1`,
+    [uploadId],
+  );
+  await verifyPendingUploads(db, storage, log);
+  await processDeletions(db, storage, log);
+  const { rows: after } = await admin.query<{ state: string }>(
+    `SELECT state FROM pending_uploads WHERE id = $1`,
+    [uploadId],
+  );
+  expect(after[0]?.state).toBe('expired');
+  expect(mock.objects.has(key)).toBe(false);
 });

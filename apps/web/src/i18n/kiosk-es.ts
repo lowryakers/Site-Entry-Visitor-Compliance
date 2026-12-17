@@ -8,6 +8,8 @@ export const kioskEs: Record<KioskMessageKey, string> = {
     'Personal: 1 registro en esta tableta lleva más de un día sin enviarse. Revise la conexión de la tableta.',
   'kiosk.queue.late.other':
     'Personal: {n} registros en esta tableta llevan más de un día sin enviarse. Revise la conexión de la tableta.',
+  'kiosk.video.title': 'El video de seguridad no se pudo reproducir sin conexión.',
+  'kiosk.video.body': 'Por favor, pase a la recepción antes de entrar.',
   'kiosk.saved.body':
     'Ahora no hay señal. Su registro se guarda en esta tableta y se enviará cuando vuelva la señal.',
 };

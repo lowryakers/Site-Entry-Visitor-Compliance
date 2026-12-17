@@ -39,7 +39,7 @@ export interface ExportVisit {
    */
   recordedOfflineAt: Date | null;
   /**
-   * A sign-out a visitor's phone kept with no signal (decision 0091): the
+   * A sign-out a visitor's phone kept with no signal (decision 0094): the
    * phone's clock when they tapped Sign out. signedOutAt is when the server
    * received it.
    */

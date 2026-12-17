@@ -1,6 +1,7 @@
 // The visitor's first download holds the visitor's code and nothing else: the
 // staff screens, the booking pages and the auditor's page load only when opened (App.tsx, lazy),
-// and Spanish, the document step and the pass page only when needed.
+// and Spanish, the document step, the agreement step and the pass page only
+// when needed.
 // check-bundle-size.ts counts the kilobytes; this says what must never be in
 // them. Each lazy part brings its own text catalog, whose keys survive
 // minification as plain strings, so a key found in the initial JavaScript means
@@ -35,9 +36,9 @@ const parts = {
   invite: Object.keys(inviteEn),
   // A kiosk tablet with no signal (decision 0090).
   kiosk: Object.keys(kioskEn),
-  // A visitor's own phone with no signal (decision 0091).
+  // A visitor's own phone with no signal (decision 0094).
   phone: Object.keys(phoneEn),
-  // A certificate kept on a visitor's own phone for another site (decision 0092).
+  // A certificate kept on a visitor's own phone for another site (decision 0096).
   files: Object.keys(filesEn),
   staff: Object.keys(staffEn),
   // The site's safety video player (decision 0089).
@@ -55,6 +56,26 @@ for (const [part, keys] of Object.entries(parts)) {
     console.log(`No ${part} code in the initial JavaScript (${String(keys.length)} keys checked).`);
 }
 
+// The staff, account and billing calls (staff-api.ts) are not the visitor's
+// either. Their addresses survive minification as plain strings, so any one of
+// them in the initial JavaScript means that module was pulled in eagerly. New
+// calls are covered without listing them.
+const staffApi = readFileSync(new URL('../src/staff-api.ts', import.meta.url), 'utf8');
+const addresses = [...new Set([...staffApi.matchAll(/['`](\/api\/[^'`$?]+)/g)].map((m) => m[1]))];
+const calls = addresses.filter(
+  (a) => a && new RegExp(`${a.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}['"\`/?$]`).test(code),
+);
+if (addresses.length === 0) throw new Error('No API addresses found in src/staff-api.ts.');
+if (calls.length) {
+  failed = true;
+  console.error(
+    `The staff API calls are in the initial JavaScript (${String(calls.length)} of their addresses, e.g. ${calls.slice(0, 3).join(', ')}). Import staff-api.ts only from staff and account screens.`,
+  );
+} else
+  console.log(
+    `No staff API calls in the initial JavaScript (${String(addresses.length)} addresses checked).`,
+  );
+
 // The visitor's own on-demand parts (fetched when needed, prefetched when idle):
 // each must be its own file, and not one the page loads first. Imported eagerly,
 // a part would be folded into the first file and its own file would be gone.
@@ -63,14 +84,15 @@ const files = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.js'))
 const ON_DEMAND = [
   'es',
   'DocumentStep',
+  'AgreementStep',
   'PassPage',
   'WelcomeBack',
   'SafetyVideo',
   'KioskOffline',
-  // A visitor's own phone with no signal (decision 0091): its screens and its queue.
+  // A visitor's own phone with no signal (decision 0094): its screens and its queue.
   'PhoneOffline',
   'phone-offline',
-  // A certificate kept on the phone for another site (decision 0092): its screens and its store.
+  // A certificate kept on the phone for another site (decision 0096): its screens and its store.
   'KeptFile',
   'kept-files',
 ];

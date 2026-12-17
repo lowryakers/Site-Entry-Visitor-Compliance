@@ -3,9 +3,10 @@
 // stored once. The tablet's On site now shows who is not yet sent, and its roll
 // call warns about them. A screening answer is never written to the tablet.
 import { mkdirSync, readFileSync } from 'node:fs';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import {
   answer,
@@ -14,13 +15,17 @@ import {
   fillContact,
   giveDocuments,
   screenIsSound,
+  targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
+import { videoEn } from '../src/i18n/video-en.ts';
+import { videoEs } from '../src/i18n/video-es.ts';
 import { kioskEs } from '../src/i18n/kiosk-es.ts';
 
 const KIOSK = { en: kioskEn, es: kioskEs } as const;
+const VIDEO = { en: videoEn, es: videoEs } as const;
 const pack = PACKS.find((p) => p.id === 'starter');
 const guest = pack?.visitorTypes.find((t) => t.key === 'guest');
 if (!guest) throw new Error('starter pack has no guest');
@@ -45,6 +50,9 @@ async function tablet(page: Page, label: string): Promise<string> {
 
 /** The tablet opened with signal: its form is kept, so it can sign people in with none. */
 async function openWithSignal(page: Page, path: string, language: Language = 'en') {
+  // The screens it may need with no signal: the kiosk fetches them at once. Watched on
+  // the network, not in performance entries, which a test's fake clock replaces.
+  const documentStep = page.waitForResponse((r) => /\/DocumentStep-[^/]+\.js$/.test(r.url()));
   await page.goto(path);
   await expect(
     page.getByRole('heading', { name: CATALOG[language]['entry.chooseType'] }),
@@ -56,6 +64,9 @@ async function openWithSignal(page: Page, path: string, language: Language = 'en
       ),
     )
     .toBe(true);
+  await documentStep;
+  // ...with everything they import: nothing still on its way when the signal goes.
+  await page.waitForLoadState('networkidle');
 }
 
 /** One visitor through the tablet, screening passed. */
@@ -197,16 +208,8 @@ test('a refusal with no signal: the answer is never written to the tablet, durin
   const path = await tablet(page, `kirefuse-${info.project.name}`);
   await openWithSignal(page, path);
   expect(screening.length).toBeGreaterThan(0);
-  const keys = screening.map((q) => q.key);
-  const noAnswerKept = async () => {
-    // The kept form names its questions; an answer would be "key": value.
-    const kept = await everythingKept(page);
-    for (const key of keys) expect(kept).not.toContain(`"${key}":`);
-    expect(kept).not.toMatch(/"answers":\{"/);
-    // The queue never names a screening question at all.
-    const queue = JSON.stringify(await queued(page));
-    for (const key of keys) expect(queue).not.toContain(key);
-  };
+  // Nothing of the screening questions beyond the exact kept form (kept-storage.ts).
+  const noAnswerKept = () => expectNoScreeningKept(page, screening);
 
   await context.setOffline(true);
   await page.getByRole('button', { name: guest.name.en }).click();
@@ -224,14 +227,12 @@ test('a refusal with no signal: the answer is never written to the tablet, durin
     } else if (!q.showIf) await answer(page, q, 'en');
   }
   await noAnswerKept();
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  // During: between the questions and the end, nothing of the answer is kept.
+  // The answer is checked as the visitor continues (decision 0091); with no
+  // signal, on the tablet, from the questions it loaded: a stop ends it here.
+  const leaving = page.getByRole('button', { name: m['common.continue'] }).click();
+  // During: while the check runs, nothing of the answer is kept.
   await noAnswerKept();
-  await giveDocuments(page, guest.documents, 'en');
-  for (let i = 0; i < guest.agreements.length; i++) {
-    await page.getByLabel(m['agreement.typedOnly']).check();
-    await page.getByRole('button', { name: m['agreement.sign'] }).click();
-  }
+  await leaving;
   await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
   // After: only "stopped" is kept, with the name, as a refusal online is recorded.
   await noAnswerKept();
@@ -490,48 +491,290 @@ test('the signal drops right after the file reached the bucket: sent again, the 
   expect(detail.documents[0]?.documentId).toEqual(expect.any(String));
 });
 
-test('a site with a safety video: with no signal the tablet skips it, and the visit shows it not watched', async ({
+for (const language of ['en', 'es'] as const) {
+  test(`a site with a safety video, no signal: the sign-in is kept, the visitor is sent to the front desk, staff see it, and the next sign-in asks for the video (${language})`, async ({
+    page,
+    context,
+  }, info) => {
+    const m = CATALOG[language];
+    const k = KIOSK[language];
+    const device = info.project.name;
+    await useLanguage(page, language);
+    const path = await tablet(page, `kivideo-${language}-${device}`);
+    // The site's safety video, shown at the gate (decision 0089).
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
+    const ticket = await page.request.post('/api/staff/safety-video/uploads', {
+      headers: { origin },
+      data: { contentType: 'video/mp4', size: mp4.length },
+    });
+    expect(ticket.status(), await ticket.text()).toBe(200);
+    const t = (await ticket.json()) as {
+      uploadId: string;
+      url: string;
+      headers: Record<string, string>;
+    };
+    expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
+    const saved = await page.request.post('/api/staff/safety-video', {
+      headers: { origin },
+      data: { uploadId: t.uploadId },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+
+    // (a) No signal: the sign-in is kept, and the visitor is told to see the front desk.
+    await openWithSignal(page, path, language);
+    await context.setOffline(true);
+    await signIn(page, 'Hal', { language });
+    await expect(page.getByRole('heading', { name: k['kiosk.video.title'] })).toBeVisible();
+    await expect(page.getByText(k['kiosk.video.body'], { exact: true })).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    // No name on a screen left for the next person.
+    await expect(page.getByText(/Hal/)).toHaveCount(0);
+    await screenIsSound(page);
+    await targetsFitTheDevice(page);
+    await shot(page, `kiosk-offline-video-${language}-${device}`);
+    expect(await queued(page)).toHaveLength(1);
+
+    await context.setOffline(false);
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        return (await queued(page)).length;
+      })
+      .toBe(0);
+    const [hal] = (await onSite(page)).filter((v) => v.visitorName === 'Hal Gate');
+    expect(hal?.videoNotWatched).toBe('offline');
+
+    // Staff see it on the visit log and on the visit.
+    await page.goto('/app/visits');
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-list-${language}-${device}`);
+    await page.goto(`/app/visits/${hal?.id ?? ''}`);
+    await expect(page.getByTestId('video-offline')).toHaveText(m['visit.videoOffline']);
+    await screenIsSound(page);
+    await shot(page, `staff-offline-video-flag-${language}-${device}`);
+
+    // (b) With signal again, the same visitor is asked for the video as usual: no watch was kept.
+    await page.goto(path);
+    await page.getByRole('button', { name: guest.name[language] }).click();
+    await page.getByLabel(m['details.firstName']).fill('Hal');
+    await page.getByLabel(m['details.lastName']).fill('Gate');
+    await fillContact(page, language);
+    await answerAll(page, guest.questions, language);
+    await page.getByRole('button', { name: m['common.continue'] }).click();
+    await giveDocuments(page, guest.documents, language);
+    await expect(page.getByRole('heading', { name: VIDEO[language]['video.title'] })).toBeVisible();
+  });
+}
+
+/** A contractor kept with no signal, with a file kept on the tablet; the server refuses it. */
+async function keptAndRefused(page: Page, context: BrowserContext, label: string) {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, label);
+  await openWithSignal(page, path);
+  // No signal from the start: the file is kept on the tablet, not sent to the bucket.
+  // Every request fails rather than the browser's offline switch: under that
+  // switch WebKit also refuses to read the chosen file ("could not be read"),
+  // which a real phone with no signal does not (CI, December 17).
+  const noSignal = (route: Route) => route.abort();
+  await context.route('**/*', noSignal);
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Rosa');
+  await page.getByLabel(m['details.lastName']).fill('Expired');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  try {
+    await expect(page.getByLabel(m['agreement.typedOnly'])).toBeVisible();
+  } catch (e) {
+    // Where it stopped, in the failure itself: WebKit's runs cannot be watched.
+    const where = await page.evaluate(
+      () =>
+        `online=${String(navigator.onLine)} | ${document.querySelector('main')?.innerText.replace(/\s+/g, ' ') ?? ''}`,
+    );
+    throw new Error(`Not on the agreements: ${where}`, { cause: e });
+  }
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  // The server refuses it for good: the tablet stops sending it and keeps it.
+  await context.route('**/api/entry/*/offline-visits', (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    return route.fulfill({
+      json: {
+        results: body.signIns.map((s) => ({
+          clientId: s.clientId,
+          error: { code: 'invalid_request', message: 'Refused in this test' },
+        })),
+      },
+    });
+  });
+  await context.unroute('**/*', noSignal);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      return ((await queued(page)) as { refused?: string }[]).map((k) => k.refused);
+    })
+    .toEqual(['invalid_request']);
+  const kept = await everythingKept(page);
+  expect(kept).toContain('Rosa');
+  // Its file is in IndexedDB too.
+  expect(kept).toMatch(/entrisa-kiosk\/files:\["[0-9a-f-]{36}:insurance"\]/);
+  return path;
+}
+
+/** Nothing of Rosa's on the tablet: no kept sign-in, no file. */
+async function nothingKept(page: Page) {
+  await expect.poll(() => queued(page)).toEqual([]);
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain('Rosa');
+  expect(kept).toContain('entrisa-kiosk/files:[]=[]');
+}
+
+const SEVEN_DAYS_AND_A_MINUTE = (7 * 24 * 60 + 1) * 60_000;
+
+test('a kept sign-in the server refused is deleted from the tablet, with its file, after 7 days', async ({
   page,
   context,
 }, info) => {
+  await keptAndRefused(page, context, `kiexpire-${info.project.name}`);
+  // Six days on, it is still kept: refused, but not old enough.
+  await page.clock.setSystemTime(new Date(Date.now() + 6 * 24 * 60 * 60_000));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(await queued(page)).toHaveLength(1);
+  // Seven days and a minute: gone, file and all.
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await nothingKept(page);
+});
+
+test('the 7-day cleanup runs as soon as the kiosk page opens', async ({ page, context }, info) => {
+  const path = await keptAndRefused(page, context, `kiopen-${info.project.name}`);
+  await page.clock.setSystemTime(new Date(Date.now() + SEVEN_DAYS_AND_A_MINUTE));
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+  await nothingKept(page);
+});
+
+test('connected but nothing gets through: the photo cannot reach the bucket, so the tablet keeps it and goes on', async ({
+  page,
+  context,
+}, info) => {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
   const m = CATALOG.en;
   await useLanguage(page, 'en');
-  const path = await tablet(page, `kivideo-${info.project.name}`);
-  // The site's safety video, shown at the gate (decision 0089).
-  const origin = new URL(info.project.use.baseURL ?? '').origin;
-  const mp4 = readFileSync(new URL('../../api/test/fixtures/safety-video.mp4', import.meta.url));
-  const ticket = await page.request.post('/api/staff/safety-video/uploads', {
-    headers: { origin },
-    data: { contentType: 'video/mp4', size: mp4.length },
-  });
-  expect(ticket.status(), await ticket.text()).toBe(200);
-  const t = (await ticket.json()) as {
-    uploadId: string;
-    url: string;
-    headers: Record<string, string>;
-  };
-  expect((await page.request.put(t.url, { headers: t.headers, data: mp4 })).status()).toBe(200);
-  const saved = await page.request.post('/api/staff/safety-video', {
-    headers: { origin },
-    data: { uploadId: t.uploadId },
-  });
-  expect(saved.status(), await saved.text()).toBe(200);
-
+  const path = await tablet(page, `kinonet-${info.project.name}`);
   await openWithSignal(page, path);
-  await context.setOffline(true);
-  await signIn(page, 'Hal');
-  await expect(
-    page.getByRole('heading', { name: m['kiosk.done.title'].replace('{name}', 'Hal') }),
-  ).toBeVisible();
+  // The tablet still says it is online (Wi-Fi with no internet, or WebKit under the
+  // suite's offline switch): every request fails, the app's own files not yet
+  // fetched included.
+  await context.route('**/*', (route) => route.abort());
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Ida');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  // One Continue: the file is kept on the tablet and the agreements follow.
+  await giveDocuments(page, contractor.documents, 'en');
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
   await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
-  await expect(page.locator('video')).toHaveCount(0);
+  const [kept] = (await queued(page)) as { files: { kind: string; expiresOn?: string }[] }[];
+  expect(kept?.files).toEqual([{ kind: 'insurance', expiresOn: expect.any(String) as unknown }]);
 
-  await context.setOffline(false);
+  // Through again: sent with its file, once.
+  await context.unrouteAll();
   await expect
     .poll(async () => {
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       return (await queued(page)).length;
     })
     .toBe(0);
-  expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Hal Gate']);
+  const [ida] = (await onSite(page)).filter((v) => v.visitorName === 'Ida Gate');
+  const detail = (await (await page.request.get(`/api/staff/visits/${ida?.id ?? ''}`)).json()) as {
+    documents: { kind: string; status: string }[];
+  };
+  expect(detail.documents).toEqual([
+    expect.objectContaining({ kind: 'insurance', status: 'current' }),
+  ]);
+});
+
+test('the bucket never answers: after 8 seconds the tablet keeps the photo and goes on', async ({
+  page,
+  context,
+}, info) => {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kihang-${info.project.name}`);
+  await openWithSignal(page, path);
+  // Weak Wi-Fi: asking for the photo's upload hangs with no answer; everything else fails.
+  await context.route('**/*', (route) =>
+    /\/api\/entry\/[^/]+\/uploads$/.test(route.request().url())
+      ? new Promise<void>(() => undefined)
+      : route.abort(),
+  );
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Jo');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  await expect(page.getByLabel(m['agreement.typedOnly'])).toBeVisible({ timeout: 15_000 });
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  const [kept] = (await queued(page)) as { files: { kind: string; expiresOn?: string }[] }[];
+  expect(kept?.files).toEqual([{ kind: 'insurance', expiresOn: expect.any(String) as unknown }]);
+});
+
+test('the storage check catches an answer inside the kept form or beside it', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `kicheck-${info.project.name}`);
+  await openWithSignal(page, path);
+  await expectNoScreeningKept(page, screening);
+  const [question] = screening;
+  if (!question) throw new Error('no screening question');
+  const formKey = await page.evaluate(
+    () => Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:config:')) ?? '',
+  );
+  const form = await page.evaluate((k) => localStorage.getItem(k) ?? '', formKey);
+  // An answer hidden inside the kept form: it is no longer the served form.
+  await page.evaluate(
+    ([k, key]) => {
+      const f = JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(k, JSON.stringify({ ...f, kept: { [key]: 'yes' } }));
+    },
+    [formKey, question.key] as const,
+  );
+  await expect(expectNoScreeningKept(page, screening)).rejects.toThrow(/not the served form/);
+  await page.evaluate(
+    ([k, v]) => {
+      localStorage.setItem(k, v);
+    },
+    [formKey, form] as const,
+  );
+  await expectNoScreeningKept(page, screening);
+  // An answer beside it.
+  await page.evaluate((key) => {
+    localStorage.setItem('entrisa:last', JSON.stringify({ [key]: 'yes' }));
+  }, question.key);
+  await expect(expectNoScreeningKept(page, screening)).rejects.toThrow(/names the question/);
 });

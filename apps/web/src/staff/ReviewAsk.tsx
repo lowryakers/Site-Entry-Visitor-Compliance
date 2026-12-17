@@ -4,7 +4,7 @@
 // first, nothing offered in return (G2's rules).
 import type { ReviewAskAnswer, ReviewAskState } from '@app/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
 const ACTION =
@@ -31,7 +31,7 @@ export function ReviewAsk() {
   useEffect(() => {
     let live = true;
     // A failure only means no banner: nothing on the page depends on it.
-    api.reviewAsk().then(
+    staffApi.reviewAsk().then(
       (s) => {
         if (live) setState(s);
       },
@@ -54,7 +54,7 @@ export function ReviewAsk() {
       }
     }
     // Not shown again whatever the answer's fate; the server keeps what counts.
-    void api.answerReviewAsk({ action }).catch(() => undefined);
+    void staffApi.answerReviewAsk({ action }).catch(() => undefined);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

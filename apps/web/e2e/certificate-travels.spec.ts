@@ -1,4 +1,4 @@
-// A certificate that travels with the contractor (decision 0092). On the
+// A certificate that travels with the contractor (decision 0096). On the
 // visitor's own phone, the insurance certificate given at one site is kept
 // (the file and its expiry, nothing else) and offered at another Entrisa
 // site: one tap sends it as that site's own copy through the normal upload.
@@ -21,6 +21,7 @@ import {
   toFullForm,
   useLanguage,
 } from './flows.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { filesEn } from '../src/i18n/files-en.ts';
 import { filesEs } from '../src/i18n/files-es.ts';
@@ -165,6 +166,8 @@ for (const language of ['en', 'es'] as const) {
     expect(kept?.fields).toEqual(['bytes', 'expiresOn', 'kind', 'type']);
     expect(kept).toMatchObject({ kind: 'insurance', expiresOn });
     expect(kept?.bytes).toBeGreaterThan(0);
+    // Nothing of the screening questions sits beside it (decision 0021).
+    await expectNoScreeningKept(page, contractor.questions);
 
     // Everything of A's the phone knows: none of it may reach B.
     const signInA = sentToA.find((r) => r.method() === 'POST' && r.url().endsWith('/visits'));

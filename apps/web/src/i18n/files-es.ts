@@ -1,4 +1,4 @@
-// es: needs a native read (every string in this file is new, decision 0092).
+// es: needs a native read (every string in this file is new, decision 0096).
 import type { FilesMessageKey } from './files-en.ts';
 
 export const filesEs: Record<FilesMessageKey, string> = {

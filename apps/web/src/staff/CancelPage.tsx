@@ -15,7 +15,7 @@ import {
 } from '@app/shared/retention';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice } from '../ui/ui.tsx';
 import { formatDate, formatDay } from './format.ts';
@@ -42,7 +42,7 @@ export function CancelPage({ billing }: { billing: BillingState }) {
     setBusy(true);
     setError(null);
     try {
-      const { url } = await api.billingCancel(
+      const { url } = await staffApi.billingCancel(
         given === undefined
           ? {}
           : {
@@ -179,7 +179,7 @@ function DownloadEverything() {
   const [history, setHistory] = useState<ExportHistory | 'failed' | null>(null);
   useEffect(() => {
     let live = true;
-    api.exportHistory().then(
+    staffApi.exportHistory().then(
       (h) => {
         if (live) setHistory(h);
       },

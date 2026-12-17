@@ -1,4 +1,4 @@
-// The screens of a certificate kept on a visitor's own phone (decision 0092):
+// The screens of a certificate kept on a visitor's own phone (decision 0096):
 // the offer at another site, the note on the pass when one is kept, and
 // "Forget my files". Never in the first download, never on a kiosk.
 import type { DocumentKind } from '@app/shared';

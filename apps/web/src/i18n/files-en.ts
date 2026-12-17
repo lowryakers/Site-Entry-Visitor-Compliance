@@ -1,5 +1,5 @@
 // A certificate kept on a visitor's own phone, to use at another site
-// (decision 0092). Its own catalog, loaded only with the kept-file screens,
+// (decision 0096). Its own catalog, loaded only with the kept-file screens,
 // never in the first download. The Spanish has every key.
 export const filesEn = {
   'files.insurance.offer': 'Use the insurance certificate from last time? It expires {date}.',

@@ -503,6 +503,7 @@ describe('the legal documents', () => {
       '2026-12.md',
     ]);
     expect(files('privacy')).toEqual([
+      '2026-12-10.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -563,6 +564,40 @@ describe('the legal documents', () => {
     ).toBe(flat('2026-12-8'));
   });
 
+  it("says what a kiosk tablet and a visitor's own phone keep with no signal, and for how long (Privacy 2026-12-10)", async () => {
+    const tablet =
+      "A site's tablet keeps such a sign-in (including the visitor's name, contact details and whether they passed or were stopped, but never their screening answers) until it is sent, or for up to 7 days.";
+    const deleted =
+      "If it isn't sent within 7 days, the tablet deletes it the next time its sign-in page is open.";
+    const file =
+      "A file uploaded on a site's tablet is held in Entrisa's file storage for up to 7 days until the sign-in it belongs to is sent, then attached to the visit or deleted.";
+    const phone =
+      'If a visitor signs in or out on their own phone without signal, the phone keeps that sign-in or sign-out (never their screening answers) until it is sent, or for up to 7 days.';
+    const phoneDeleted =
+      "If it isn't sent within 7 days, the phone deletes it the next time the sign-in page is open.";
+    const pass =
+      "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
+    const added = [tablet, deleted, file, phone, phoneDeleted, pass];
+    const html = (await get('/privacy')).body;
+    expect(html).toContain('Version 2026-12-10.</strong> Effective date: December 17, 2026.');
+    const text = html.replace(/\s+/g, ' ');
+    const served = (s: string) => s.replaceAll("'", '&#39;');
+    expect(text).toContain(
+      `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')} A visitor&#39;s own phone can remember`,
+    );
+    // Nothing else changed from 2026-12-9: take the six sentences out and the two read the same.
+    // The changes are the version line (effective December 17, when S merged) and the kiosk and phone sentences (Lowry, Dec 15).
+    const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
+    expect(
+      flat('2026-12-10')
+        .replace(
+          'Version 2026-12-10.** Effective date: December 17, 2026.',
+          'Version 2026-12-9.** Effective date: December 15, 2026.',
+        )
+        .replace(` ${added.join(' ')}`, ''),
+    ).toBe(flat('2026-12-9'));
+  });
+
   it('names every subprocessor in the privacy policy', async () => {
     const res = await get('/privacy');
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare'])
@@ -613,6 +648,7 @@ describe('for search engines', () => {
       'https://entrisa.com/plain-terms',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      'https://entrisa.com/agents',
       'https://entrisa.com/record',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),

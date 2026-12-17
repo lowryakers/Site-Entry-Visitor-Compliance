@@ -1,5 +1,5 @@
 // Translation for a certificate kept on the visitor's phone: its own catalog
-// (decision 0092). Imported only by the kept-file screens' on-demand file.
+// (decision 0096). Imported only by the kept-file screens' on-demand file.
 import { useI18n } from './i18n.tsx';
 import { filesEn, type FilesMessageKey } from './files-en.ts';
 import { filesEs } from './files-es.ts';

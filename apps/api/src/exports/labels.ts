@@ -21,9 +21,9 @@ const en = {
   host: 'Visiting',
   contact: 'Contact',
   signedIn: 'Signed in',
-  // A sign-in kept with no signal on a kiosk tablet or a visitor's phone (decisions 0090, 0091): both clocks.
+  // A sign-in kept with no signal on a kiosk tablet or a visitor's phone (decisions 0090, 0094): both clocks.
   recordedOffline: 'Recorded offline {recorded} (the device’s clock), received at {received}',
-  // A sign-out kept with no signal on a visitor's phone (decision 0091): both clocks.
+  // A sign-out kept with no signal on a visitor's phone (decision 0094): both clocks.
   signedOutOffline: 'Signed out offline {recorded} (the phone’s clock), received at {received}',
   signedOut: 'Signed out',
   language: 'Language',
