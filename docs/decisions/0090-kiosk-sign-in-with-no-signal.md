@@ -56,7 +56,11 @@ the same at 7 days and a minute when the page is opened, with no other trigger;
 an unused kiosk upload still in the bucket at 6 days and gone from it, not just
 marked expired, after the sweep and the deletion job (API). Broken on purpose:
 the cleanup skipped when every sign-in is refused, the cleanup not run at page
-open, and the deletion job not deleting each fail their test. The same work
+open, and the deletion job not deleting each fail their test. The browser tests for the 7 days cut the signal by failing every request, not
+with the browser's offline switch: under that switch WebKit (the iPhone
+project) also refuses to read a file the visitor chose ("could not be read"),
+which a phone with no signal does not; the same reading passes on WebKit with
+every request failing (CI, December 17). The same work
 found that a tablet losing its signal before the document step's code had
 arrived could not show that step; the kiosk now fetches it as soon as it
 starts.
@@ -75,6 +79,15 @@ were asked from "passed" (each screening question asked answered with its
 allowed answer), so the visit's record reads "Passed screening" exactly as
 online.
 
+**Stopping at the questions with no signal (decision 0091).** Where the site
+checks the answers as the visitor leaves the questions, a tablet with no answer
+(none, or none in 8 seconds) decides on the tablet, with the same rule. A stop
+is kept as a refusal, with no answer, and the visitor sees the site's stop
+message there, as online; a pass goes on to the rest of the sign-in. Checked
+in the refusal test above (storage read during the check and after); with the
+tablet's own decision removed, the visitor sees the paper-sheet notice instead
+and the test fails.
+
 **Documents wait for signal.** With no signal, the document step keeps the
 photo or PDF on the tablet (the inline path of decision 0058, never the
 bucket's), and it is sent inside the kept sign-in. A sign-in with such a file is
@@ -83,10 +96,13 @@ sent alone; others go 25 at a time.
 **A tablet that says it is online but reaches nothing** (Wi-Fi with no
 internet; also how WebKit behaves under the browser suite's offline switch)
 cannot know it has no signal until a request fails. When the document step
-cannot send the photo to the bucket for want of a connection, the tablet
-marks itself offline, keeps the same file itself, and goes on to the
+cannot send the photo to the bucket for want of a connection, or cannot even
+fetch the code that sends it, or gets no answer within the sign-in's 8
+seconds (decision 0072: on weak Wi-Fi a request may hang rather than fail),
+the tablet marks
+itself offline, keeps the same file itself, and goes on to the
 agreements on the same tap: the visitor neither chooses the file again nor is
-stuck. Checked on every device with every request failing while the tablet
+stuck. The kiosk also fetches that code as soon as it starts. Checked on every device with every request failing while the tablet
 still says it is online; without the fallback the tablet stays on the document
 step and the test fails.
 

@@ -45,7 +45,7 @@ const isConfig = (url: URL) => /^\/api\/entry\/[^/]+$/.test(url.pathname);
 
 /**
  * A phone that cannot keep a form or a sign-in: its offline part (decision
- * 0091) is never fetched. Decision 0072's sentence and number are for that
+ * 0093) is never fetched. Decision 0072's sentence and number are for that
  * phone; one that can keeps the form and the sign-in instead, and says so
  * (e2e/phone-offline.spec.ts).
  */

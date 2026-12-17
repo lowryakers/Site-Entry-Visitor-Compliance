@@ -22,6 +22,8 @@ import {
   type PreviewSignInResponse,
   type ReturningRequest,
   type ReturningResponse,
+  type ScreeningData,
+  type ScreeningResponse,
   shownQuestions,
   type Question,
   type SignInData,
@@ -348,6 +350,94 @@ export function stopMessage(blockedBy: Question): LocalizedText {
       };
 }
 
+/** Tells the chosen host, if any, that the visitor arrived or was stopped. */
+const hostAlert =
+  (
+    tx: TenantTx,
+    entry: EntryContext,
+    host: Awaited<ReturnType<typeof chosenHost>> | null,
+    type: { name: unknown },
+    request: Pick<ScreeningData, 'person'>,
+  ) =>
+  (arrival: Arrival) =>
+    host
+      ? queueHostAlert(
+          tx,
+          entry,
+          host,
+          {
+            name: `${request.person.firstName} ${request.person.lastName}`,
+            company: request.person.company ?? null,
+            visitorType: type.name as LocalizedText,
+          },
+          arrival,
+        )
+      : Promise.resolve();
+
+/**
+ * A sign-in stopped by a screening answer: recorded, because a refused entry is
+ * part of the site's record too, and the host is told someone is waiting.
+ * Only that it stopped (decision 0021, 0091): never which question or answer.
+ */
+async function recordScreeningStop(
+  tx: TenantTx,
+  entry: EntryContext,
+  type: { id: string },
+  request: Pick<ScreeningData, 'person'>,
+  alertHost: (arrival: Arrival) => Promise<void>,
+  /** A kiosk's id for the sign-in (decision 0090): one refusal per id. */
+  clientId: { clientId?: string } = {},
+) {
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: entry.orgId,
+      actor_type: 'visitor',
+      action: 'visit.blocked',
+      subject_type: 'visitor_type',
+      subject_id: type.id,
+      data: JSON.stringify({
+        name: `${request.person.firstName} ${request.person.lastName}`,
+        email: request.person.email ?? null,
+        entryPointId: entry.entryPointId,
+        ...clientId,
+      }),
+    })
+    .execute();
+  await alertHost({ outcome: 'stopped' });
+}
+
+/**
+ * The screening answers alone, when the visitor continues from the questions
+ * (decision 0091): the same check as signIn, before any document, agreement or
+ * signature. A stop is recorded and the host told exactly as at sign-in; a
+ * pass writes nothing, and signIn checks the answers again.
+ */
+export async function checkScreening(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: ScreeningData,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  if (!blockedBy) return { outcome: 'passed' };
+  await recordScreeningStop(tx, entry, type, request, hostAlert(tx, entry, host, type, request));
+  return { outcome: 'blocked', message: stopMessage(blockedBy) };
+}
+
+/** The same check for a staff preview (decision 0057): nothing is written. */
+export async function previewScreening(
+  tx: TenantTx,
+  request: Pick<ScreeningData, 'visitorTypeId' | 'answers'>,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  return blockedBy
+    ? { outcome: 'blocked', message: stopMessage(blockedBy) }
+    : { outcome: 'passed' };
+}
+
 interface SignatureToRecord {
   revision: CurrentRevision;
   language: Language;
@@ -484,7 +574,7 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
-  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0091).
+  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0093).
   if (request.passToken && !request.clientId)
     throw badRequest('A pass is sent with its sign-in id');
   // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
@@ -494,44 +584,14 @@ export async function signIn(
   const type = await offeredType(tx, request.visitorTypeId);
   const documentsRequired = type.documents as DocumentKind[];
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
-  const alertHost = (arrival: Arrival) =>
-    host
-      ? queueHostAlert(
-          tx,
-          entry,
-          host,
-          {
-            name: `${request.person.firstName} ${request.person.lastName}`,
-            company: request.person.company ?? null,
-            visitorType: type.name as LocalizedText,
-          },
-          arrival,
-        )
-      : Promise.resolve();
+  const alertHost = hostAlert(tx, entry, host, type, request);
 
   const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
   const visitorName = `${request.person.firstName} ${request.person.lastName}`;
 
+  // Checked again here, whatever the phone did at the questions (decision 0091).
   if (blockedBy) {
-    // Recorded, because a refused entry is part of the site's record too.
-    await tx
-      .insertInto('audit_log')
-      .values({
-        org_id: entry.orgId,
-        actor_type: 'visitor',
-        action: 'visit.blocked',
-        subject_type: 'visitor_type',
-        subject_id: type.id,
-        data: JSON.stringify({
-          name: visitorName,
-          email: request.person.email ?? null,
-          question: blockedBy.key,
-          entryPointId: entry.entryPointId,
-          ...clientId,
-        }),
-      })
-      .execute();
-    await alertHost({ outcome: 'stopped' });
+    await recordScreeningStop(tx, entry, type, request, alertHost, clientId);
     return { outcome: 'blocked', message: stopMessage(blockedBy) };
   }
 
@@ -676,7 +736,7 @@ export async function signIn(
   // Which phone this visit was signed in on: the token it showed, or a new one.
   const returning = await tokenForVisit(tx, entry, personId, presented, request.person.email);
 
-  // A phone's own pass, made with its id (decision 0091), else a new one.
+  // A phone's own pass, made with its id (decision 0093), else a new one.
   const passToken = request.passToken ?? newToken();
   const visit = await tx
     .insertInto('visits')
@@ -952,7 +1012,7 @@ export async function signOutSelf(
 }
 
 /**
- * A sign-out the visitor's own phone kept with no signal (decision 0091),
+ * A sign-out the visitor's own phone kept with no signal (decision 0093),
  * arriving later. The visit closes when the server receives it, as any
  * sign-out, so On site now and every list stay on one clock; the phone's
  * time is kept beside it. A visit already closed (by staff, at the end of the

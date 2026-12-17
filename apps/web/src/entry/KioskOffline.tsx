@@ -1,5 +1,5 @@
 // A kiosk tablet with no signal (decision 0090), and a visitor's own phone
-// after its first scan (decision 0091): fetched only once the form has loaded,
+// after its first scan (decision 0093): fetched only once the form has loaded,
 // never in a visitor's first download. It
 // - keeps the sign-in form this tablet last loaded, so the tablet opens and
 //   signs people in with none;
@@ -54,7 +54,7 @@ export function keptConfig(token: string): EntryConfig | null {
   try {
     const text = localStorage.getItem(KIOSK_CONFIG + token);
     const config = text ? (JSON.parse(text) as EntryConfig) : null;
-    // A kiosk's, or a visitor's own phone's (decision 0091); never the demo's.
+    // A kiosk's, or a visitor's own phone's (decision 0093); never the demo's.
     return config && !config.site.demo ? config : null;
   } catch {
     return null;
@@ -89,7 +89,7 @@ const sender =
  * Deletes what is past the device's 7 days, whatever its state (refused ones
  * too), then sends what is waiting. Runs when the page opens, when the signal
  * comes back, after each new sign-in, and every 15 seconds. On a phone, its
- * sign-outs too, and it says what it deleted unsent (decision 0091).
+ * sign-outs too, and it says what it deleted unsent (decision 0093).
  */
 export async function sendNow(token: string, phone = false): Promise<void> {
   if (phone) {
@@ -104,7 +104,7 @@ export async function sendNow(token: string, phone = false): Promise<void> {
 
 /**
  * A new sign-in's id, made before it is sent (decision 0090), and on a
- * visitor's own phone its pass too (decision 0091), so the phone can show the
+ * visitor's own phone its pass too (decision 0093), so the phone can show the
  * pass and sign out with it whether the sign-in is sent now or later.
  */
 export const newIds = (phone: boolean): { clientId: string; passToken?: string } => ({
@@ -126,12 +126,17 @@ export async function keepSignIn(
 /** A sign-in on its way, as it would be kept if no answer comes. */
 export interface KeptRequest {
   clientId: string;
-  /** A visitor's own phone's pass (decision 0091). */
+  /** A visitor's own phone's pass (decision 0093). */
   passToken?: string | undefined;
   request: PreviewSignInRequest;
   given: Record<string, GivenDocument>;
   /** The site's safety video, played to the end here before the signal dropped. */
   videoWatched: string | null;
+  /**
+   * At the questions screen (decision 0091): keep it only if screening
+   * stops it; a pass goes on to the rest of the sign-in, kept nothing yet.
+   */
+  stopsOnly?: boolean;
 }
 
 /** Thrown in place of an answer when the tablet stops waiting and keeps the sign-in. */
@@ -175,9 +180,10 @@ export function answerOrKeep<T>(
 export async function keepFrom(
   token: string,
   vt: EntryVisitorType,
-  { clientId, passToken, request, given, videoWatched }: KeptRequest,
+  { clientId, passToken, request, given, videoWatched, stopsOnly = false }: KeptRequest,
 ): Promise<LocalizedText | null> {
   const stop = stoppedBy(vt.questions, request.answers);
+  if (!stop && stopsOnly) return null;
   const screening = new Set(vt.questions.filter(isScreeningQuestion).map((q) => q.key));
   const files = stop
     ? []
@@ -240,12 +246,14 @@ export function startKiosk(token: string, phone = false): () => void {
   // A visitor may switch to Spanish with no signal. A phone's visitor already
   // has the language they use (an English one never downloads Spanish).
   if (!phone) void loadCatalog('es').catch(() => undefined);
+  // The code that sends a photo to the bucket, so choosing one never needs the network.
+  void import('../ui/upload-engine.ts').catch(() => undefined);
   if (import.meta.env.PROD && 'serviceWorker' in navigator)
     navigator.serviceWorker
       .register('/entry-sw.js', { scope: '/e/' })
       .then(() => navigator.serviceWorker.ready)
       // A phone fetches every screen of a second visit and a sign-out now,
-      // while it has signal (decision 0091): the worker keeps what was fetched.
+      // while it has signal (decision 0093): the worker keeps what was fetched.
       .then((registration) => (phone ? fetchScreens().then(() => registration) : registration))
       .then((registration) => {
         // The files this page loaded before the worker was there to see them.

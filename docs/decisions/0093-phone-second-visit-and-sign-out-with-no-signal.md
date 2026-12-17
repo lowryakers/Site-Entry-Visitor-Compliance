@@ -1,4 +1,4 @@
-# 0091 A second visit and a sign-out with no signal on a visitor's own phone
+# 0093 A second visit and a sign-out with no signal on a visitor's own phone
 
 **Status: Accepted (owner, December 15, 2026)** (PR-T of the December 14 build
 plan). Builds on decision 0090 (sign-in with no signal on a kiosk tablet) and
@@ -30,9 +30,9 @@ screen is up, and that part:
   from 0090). The CSP needed nothing new: the worker is same-origin under
   `script-src 'self'`.
 
-Nothing of this is in the first download: initial JavaScript is **89.3 KB**
-gzipped of 90 on this branch with PR-S and main merged (+0.1 KB for this PR:
-the glue in the check-in page). `check-initial-chunks.ts` now also fails if the phone's words
+Nothing of this is in the first download: initial JavaScript is **89.8 KB**
+gzipped of 90 (main alone: 89.6 KB; this PR adds 0.2 KB, the glue in the
+check-in page). `check-initial-chunks.ts` now also fails if the phone's words
 (`phone-en.ts`) or its files (`PhoneOffline`, `phone-offline`) are in the first
 download.
 
@@ -67,9 +67,10 @@ always. The phone remembers the visitor and the pass as after any sign-in.
 decided on the phone from the kept questions (`stoppedBy`, the server's rule),
 the site's stop message is shown at once, and the refusal is kept as "stopped"
 with the name and contact only and sent later as an audit entry
-`visit.blocked` with no question and no answer. When PR #145 (stop at the
-questions screen) lands, a phone stops where a kiosk does; both use the same
-`keepFrom`.
+`visit.blocked` with no question and no answer. Since decision 0091 (stop at the
+questions screen), a phone with no signal stops at the questions exactly as a
+kiosk does, with the same `keepFrom`; the kept refusal carries the phone's pass,
+as every kept sign-in from a phone must.
 
 **A site's safety video (decision 0089) with no signal** follows the kiosk's
 rule (0090): the phone skips the video, the kept sign-in carries no video
@@ -160,7 +161,8 @@ offline part (the file blocked), which is where they still apply.
 said the phone stores exactly the visitor's details, last type and host, and its
 tokens, and its browser check found no question key in any stored value. The
 phone now also keeps the site's form, which names its questions. The check
-(`e2e/kept-storage.ts`, used by `ten-minute.spec.ts` and `phone-offline.spec.ts`)
+(PR-S's `e2e/kept-storage.ts`, now also used by `ten-minute.spec.ts` and
+`phone-offline.spec.ts`; the phone suite adds the service worker's caches)
 now requires the kept form to be **exactly the form the server publishes for
 that link** (compared with `GET /api/entry/:token`), so nothing can hide inside
 it; every other stored value still names no question at all. A kept sign-in's

@@ -79,6 +79,8 @@ const UNAUTHENTICATED_ROUTES = {
     // (decision 0078): built from the pack file, no database, rate-limited.
     'GET /api/packs/:packId/preview',
     'POST /api/packs/:packId/preview/visits',
+    // Its stop at the questions (decision 0091): the same, no database, rate-limited.
+    'POST /api/packs/:packId/preview/screening',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',
     // The unsubscribe link in every follow-up email, and its one-click POST.
@@ -153,15 +155,17 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/bookings/:bookingToken',
     // A returning phone asking what it need not sign again (decision 0035).
     'POST /api/entry/:entryToken/returning',
+    // The screening answers as the visitor continues from them (decision 0091).
+    'POST /api/entry/:entryToken/screening',
     // A document's file, sent straight to the file bucket (decision 0058): a
     // signed PUT for it, and a new one for the same file after a failed send.
     'POST /api/entry/:entryToken/uploads',
     'POST /api/entry/:entryToken/uploads/retry',
     // A phone holding an invite asking whether it is for this site (decision 0088).
     'POST /api/entry/:entryToken/invite',
-    // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0091).
+    // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0093).
     'POST /api/entry/:entryToken/offline-visits',
-    // A sign-out a phone kept with no signal, sent to its pass (decision 0091).
+    // A sign-out a phone kept with no signal, sent to its pass (decision 0093).
     'POST /api/entry/:entryToken/passes/:passToken/offline-sign-out',
   ],
 };

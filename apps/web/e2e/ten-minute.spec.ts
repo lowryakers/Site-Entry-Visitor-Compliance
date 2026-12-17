@@ -10,7 +10,7 @@
 import { PNG } from 'pngjs';
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { answerProblems, storedOnPhone } from './kept-storage.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { shownQuestions } from '@app/shared/rules';
 import { signUpSite, signUpSiteByRequest } from './accounts.ts';
@@ -375,16 +375,17 @@ test('a returning visitor on their own phone does less than on the first visit',
   expect(closed.status()).toBe(200);
 
   // Nothing of the answers stays on the phone (decision 0021): the kept form
-  // is exactly the server's (decision 0091), and nothing else names a question.
+  // is exactly the server's (decision 0093), and nothing else names a question
+  // (kept-storage.ts, the same rule as a kiosk's).
   await expect
-    .poll(async () => (await storedOnPhone(page)).map((s) => s.k))
-    .toContain(`entrisa:kiosk:config:${entryToken}`);
-  expect(
-    await answerProblems(
-      page,
-      visitorType.questions.map((q) => q.key),
-    ),
-  ).toEqual([]);
+    .poll(() =>
+      page.evaluate(
+        (key) => localStorage.getItem(key) !== null,
+        `entrisa:kiosk:config:${entryToken}`,
+      ),
+    )
+    .toBe(true);
+  await expectNoScreeningKept(page, visitorType.questions);
 
   // The return: "Welcome back", the questions asked fresh, Sign in.
   const back = new Person(page);

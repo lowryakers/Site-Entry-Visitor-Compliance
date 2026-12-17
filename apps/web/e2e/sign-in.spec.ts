@@ -126,32 +126,14 @@ test('a failed screening question stops entry with the site’s message', async 
         .check();
     } else await answer(page, q, 'en');
   }
+  // The stop comes at Continue, before any document or agreement, and ends
+  // the sign-in there (decision 0091; e2e/stop-at-questions.spec.ts has the rest).
   await page.getByRole('button', { name: m['common.continue'] }).click();
-  await giveDocuments(page, type.documents, 'en');
-  for (let signed = 0; signed < type.agreements.length; signed++) {
-    await page.getByLabel(m['agreement.typeName']).fill('Sam Lee');
-    await page.getByLabel(m['agreement.typedOnly']).check();
-    await page.getByRole('button', { name: m['agreement.sign'] }).click();
-  }
   await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
   await expect(page.getByText(screening.blockedMessage.en)).toBeVisible();
+  await expect(page.getByText(m['blocked.contact'])).toBeVisible();
+  await expect(page.getByRole('button', { name: m['blocked.back'] })).toHaveCount(0);
   await screenIsSound(page);
-
-  // A mistaken tap: back to the details with everything kept, and the right
-  // answer lets them through.
-  await page.getByRole('button', { name: m['blocked.back'] }).click();
-  await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Sam');
-  const allowed = screening.allowedAnswer === 'no' ? m['questions.no'] : m['questions.yes'];
-  await page
-    .getByRole('group', { name: screening.label.en })
-    .getByRole('radio', { name: allowed })
-    .check();
-  await page.getByRole('button', { name: m['common.continue'] }).click();
-  await giveDocuments(page, type.documents, 'en');
-  for (let signed = 0; signed < type.agreements.length; signed++) {
-    await page.getByRole('button', { name: m['agreement.sign'] }).click();
-  }
-  await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
 });
 
 test('scanning the QR code again leads back to the pass, to sign out', async ({ page }) => {

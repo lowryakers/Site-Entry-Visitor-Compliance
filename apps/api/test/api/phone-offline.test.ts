@@ -1,5 +1,5 @@
 // A second visit and a sign-out with no signal on a visitor's own phone
-// (decision 0091). The phone makes the sign-in's id and its pass together, so
+// (decision 0093). The phone makes the sign-in's id and its pass together, so
 // a sign-in sent now or kept and sent later is one visit with one pass; a
 // sign-out kept on the phone closes the visit when it arrives, with the
 // phone's clock beside the server's, and changes nothing when sent again.

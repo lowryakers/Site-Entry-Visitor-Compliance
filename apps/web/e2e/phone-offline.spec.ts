@@ -1,5 +1,5 @@
 // A second visit and a sign-out with no signal on a visitor's own phone
-// (decision 0091). After the first scan the phone keeps the site's form; with
+// (decision 0093). After the first scan the phone keeps the site's form; with
 // no signal it signs in from it, shows its pass marked "Not sent yet", signs
 // out the same way, and sends both, in order, when the signal is back. What
 // the phone drops unsent (Safari clearing its data, 7 days without signal) is
@@ -19,7 +19,7 @@ import {
   useLanguage,
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
-import { answerProblems } from './kept-storage.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { phoneEs } from '../src/i18n/phone-es.ts';
 
@@ -27,13 +27,9 @@ const PHONE = { en: phoneEn, es: phoneEs } as const;
 const guest = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find((t) => t.key === 'guest');
 if (!guest) throw new Error('starter pack has no guest');
 // Every question of the starter pack: none may be kept with an answer.
-const ALL_QUESTIONS = [
-  ...new Set(
-    (PACKS.find((p) => p.id === 'starter')?.visitorTypes ?? []).flatMap((t) =>
-      t.questions.map((q) => q.key),
-    ),
-  ),
-];
+const ALL_QUESTIONS = (PACKS.find((p) => p.id === 'starter')?.visitorTypes ?? [])
+  .flatMap((t) => t.questions)
+  .filter((q, i, all) => all.findIndex((x) => x.key === q.key) === i);
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
 async function shot(page: Page, name: string) {
@@ -152,22 +148,13 @@ async function everythingKept(page: Page): Promise<string> {
  * "passed" or "stopped", never which question.
  */
 async function noAnswerKept(page: Page) {
-  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([]);
-  const kept = await everythingKept(page);
-  const elsewhere = kept
+  await expectNoScreeningKept(page, ALL_QUESTIONS);
+  // Beyond what kept-storage.ts reads: the service worker's caches hold no question.
+  const cached = (await everythingKept(page))
     .split('\n')
-    .filter((line) => line.startsWith('entrisa-kiosk/') || line.startsWith('cache '))
+    .filter((line) => line.startsWith('cache '))
     .join('\n');
-  for (const q of ALL_QUESTIONS) expect(elsewhere).not.toContain(q);
-  for (const k of await keptSignIns(page)) {
-    expect(['passed', 'stopped']).toContain(k.request.screening);
-    const text = JSON.stringify(k);
-    for (const q of guest?.questions ?? []) {
-      expect(text).not.toContain(q.key);
-      expect(text).not.toContain(q.label.en);
-      expect(text).not.toContain(q.label.es);
-    }
-  }
+  for (const q of ALL_QUESTIONS) expect(cached).not.toContain(`"${q.key}"`);
 }
 
 /** Every sign-in kept on the phone, as stored. */
@@ -305,8 +292,9 @@ test('a stop answer with no signal: the stop screen from the kept rules, the ref
   }
   await noAnswerKept(page);
   await page.getByRole('button', { name: m['welcome.signIn'] }).click();
-  await signAgreements(page, 'en');
+  // The stop ends the sign-in at the questions (decision 0091), from the kept rules.
   await expect(page.getByRole('heading', { name: m['blocked.title'] })).toBeVisible();
+  await expect(page.getByLabel(m['agreement.typedOnly'])).toHaveCount(0);
   // Only "stopped" is kept, with the name, as a refusal online is recorded.
   await noAnswerKept(page);
   const [kept] = (await page.evaluate(() =>
@@ -543,27 +531,25 @@ test('the storage check finds an answer kept inside the kept form and one kept b
   await useLanguage(page, 'en');
   const site = await signUpSiteByRequest(page, `phcheck-${info.project.name}`);
   await firstVisit(page, site.qrPath, 'en');
-  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([]);
-  // One answer inside the kept form...
-  await page.evaluate(() => {
+  await expectNoScreeningKept(page, ALL_QUESTIONS);
+  // One answer inside the kept form: found.
+  const form = await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:kiosk:config:')) ?? '';
-    const form = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
-    localStorage.setItem(key, JSON.stringify({ ...form, last: { illness: 'no' } }));
+    const before = localStorage.getItem(key) ?? '{}';
+    const kept = JSON.parse(before) as Record<string, unknown>;
+    localStorage.setItem(key, JSON.stringify({ ...kept, last: { illness: 'no' } }));
+    return { key, before };
   });
-  expect(await answerProblems(page, ALL_QUESTIONS)).toEqual([
-    expect.stringContaining('is not the form the server publishes'),
-  ]);
-  // ...and one beside it: both found.
-  await page.evaluate(() => {
+  await expect(expectNoScreeningKept(page, ALL_QUESTIONS)).rejects.toThrow(
+    /is not the served form/,
+  );
+  // The form as served again, and one answer beside it: found.
+  await page.evaluate(({ key, before }) => {
+    localStorage.setItem(key, before);
     localStorage.setItem('somewhere', JSON.stringify({ illness: 'no' }));
-  });
-  const both = await answerProblems(page, ALL_QUESTIONS);
-  expect(both).toHaveLength(2);
-  expect(both).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('is not the form the server publishes'),
-      'somewhere names the question illness',
-    ]),
+  }, form);
+  await expect(expectNoScreeningKept(page, ALL_QUESTIONS)).rejects.toThrow(
+    /somewhere names the question illness/,
   );
 });
 
@@ -739,7 +725,7 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-/** The open pass this phone keeps for the link (decision 0091), if any. */
+/** The open pass this phone keeps for the link (decision 0093), if any. */
 const passKept = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
 

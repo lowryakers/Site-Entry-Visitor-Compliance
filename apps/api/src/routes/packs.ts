@@ -8,6 +8,8 @@ import {
   PackUpdateApply,
   PreviewSignInRequest,
   PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   Setup,
   type Pack,
 } from '@app/shared';
@@ -15,7 +17,11 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
-import { packPreviewConfig, packPreviewSignIn } from '../domain/pack-preview.ts';
+import {
+  packPreviewConfig,
+  packPreviewScreening,
+  packPreviewSignIn,
+} from '../domain/pack-preview.ts';
 import { applyPackUpdate, packUpdate } from '../domain/pack-updates.ts';
 import { notFound } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
@@ -64,6 +70,22 @@ export const packRoutes =
       },
       (request) =>
         packPreviewSignIn(offeredPack(request.params.packId), request.query.setup, request.body),
+    );
+
+    // The stop at the questions (decision 0091), as a real sign-in has it.
+    app.post(
+      '/api/packs/:packId/preview/screening',
+      {
+        config: { access: 'public', ...previewLimit },
+        schema: {
+          params: PackParams,
+          querystring: PreviewQuery,
+          body: ScreeningRequest,
+          response: { 200: ScreeningResponse },
+        },
+      },
+      (request) =>
+        packPreviewScreening(offeredPack(request.params.packId), request.query.setup, request.body),
     );
 
     app.get(

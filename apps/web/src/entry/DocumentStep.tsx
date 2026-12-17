@@ -32,6 +32,7 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { entrySlot } from './upload-notes.ts';
+import { FALLBACK_MS } from './fallback.tsx';
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -129,7 +130,10 @@ export function DocumentStep({
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
-  const direct = uploads === 'direct';
+  // A kiosk that found it has no connection keeps the file itself from then
+  // on, whatever the site's mode (decision 0090).
+  const [keptHere, setKeptHere] = useState(false);
+  const direct = uploads === 'direct' && !keptHere;
   const slot = files?.slot ?? entrySlot(entryToken, kind);
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
@@ -230,7 +234,18 @@ export function DocumentStep({
     if (!picked) return;
     lastPicked.current = picked;
     if (direct) {
-      const next = await startUpload(picked);
+      let next: Awaited<ReturnType<typeof startUpload>>;
+      try {
+        next = await startUpload(picked);
+      } catch {
+        // The sending code itself could not be fetched: no connection.
+        if (onNoConnection) {
+          onNoConnection();
+          setKeptHere(true);
+          await readInline(picked);
+        } else setSendFailed(true);
+        return;
+      }
       uploadSlots.set(slot, next);
       if (isDay(expiresOn)) next.ensure(expiresOn, source);
       const failed = await next.ready();
@@ -260,12 +275,29 @@ export function DocumentStep({
       // file itself to arrive: that goes on in the background.
       setReading(true);
       upload.ensure(expiresOn, source);
-      void upload.ticketed().then(async (uploadId) => {
+      // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+      // connection too: a request on weak Wi-Fi may hang rather than fail.
+      const ticket = onNoConnection
+        ? Promise.race([
+            upload.ticketed(),
+            new Promise<'slow'>((resolve) =>
+              setTimeout(() => {
+                resolve('slow');
+              }, FALLBACK_MS),
+            ),
+          ])
+        : upload.ticketed();
+      void ticket.then(async (uploadId) => {
         setReading(false);
-        if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error === 'network' && onNoConnection && lastPicked.current) {
+        if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+        else if (
+          (uploadId === 'slow' || upload.state.error === 'network') &&
+          onNoConnection &&
+          lastPicked.current
+        ) {
           // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
           onNoConnection();
+          setKeptHere(true);
           const data = await readInline(lastPicked.current);
           if (data) onNext({ kind, expiresOn, data });
         } else if (upload.state.error !== 'cap') setSendFailed(true);

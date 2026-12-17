@@ -79,13 +79,13 @@ export const lastVisit = {
  * answer throws: the pass is offered, as before.
  */
 export async function passClosed(entryToken: string, passToken: string): Promise<boolean> {
-  // A sign-in this phone kept with no signal (decision 0091): the site does
+  // A sign-in this phone kept with no signal (decision 0093): the site does
   // not have it yet, so its answer says nothing. Open until a sign-out is kept.
   if (keptSignIn(entryToken, passToken))
     return keptSignOuts(entryToken).some((s) => s.passToken === passToken);
   try {
     const closed = (await api.pass(entryToken, passToken)).signedOutAt !== null;
-    // Signed out by staff or by the site meanwhile: the phone's copy goes now (decision 0091).
+    // Signed out by staff or by the site meanwhile: the phone's copy goes now (decision 0093).
     if (closed) dropPassCopyFor(entryToken, passToken);
     return closed;
   } catch (e) {

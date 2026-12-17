@@ -1,5 +1,5 @@
 // The check-in page opens with no signal on a kiosk tablet (decision 0090), and
-// on a visitor's own phone after its first scan (decision 0091): a tablet that
+// on a visitor's own phone after its first scan (decision 0093): a tablet that
 // reloads at a gate, or a phone that scans the poster again, with no signal
 // still signs people in and out. Registered by the page's on-demand offline
 // part only, never in the first download, for /e/ only (never the staff app).

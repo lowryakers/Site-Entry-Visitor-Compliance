@@ -1,4 +1,4 @@
-// A visitor's own phone with no signal (decision 0091). Never in the first
+// A visitor's own phone with no signal (decision 0093). Never in the first
 // download: the check-in page fetches it with the kiosk's offline part, and
 // the pass page with its own file.
 //
