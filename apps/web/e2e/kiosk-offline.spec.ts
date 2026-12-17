@@ -338,7 +338,7 @@ test('a tablet clock an hour behind: the record shows the tablet’s time and th
     await page.request.get(`/api/staff/exports/visits.csv?from=${yesterday}&to=${tomorrow}`)
   ).text();
   const [head = '', row = ''] = csv.replace(/^\uFEFF/, '').split('\r\n');
-  expect(head).toContain('Recorded offline (the tablet’s clock)');
+  expect(head).toContain('Recorded offline (the device’s clock)');
   // A row's times in sheet form: the first is when it was signed in (received),
   // the only other is the tablet's clock when it was finished.
   const [signedIn = '', recorded = ''] = row.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g) ?? [];

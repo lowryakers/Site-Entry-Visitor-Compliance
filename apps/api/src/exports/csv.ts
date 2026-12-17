@@ -33,6 +33,7 @@ const COLUMNS: ExportLabel[] = [
   'csv.documents',
   'csv.id',
   'csv.recordedOffline',
+  'csv.signedOutOffline',
   'csv.covered',
 ];
 
@@ -70,6 +71,7 @@ export function visitsCsv(records: ExportRecords, language: Language): string {
     v.documents.map((d) => documentText(t, d, v.timezone)).join('; '),
     v.id,
     v.recordedOfflineAt ? sheetTime(v.timezone, v.recordedOfflineAt) : '',
+    v.signedOutOfflineAt ? sheetTime(v.timezone, v.signedOutOfflineAt) : '',
     v.covered
       .map(
         (c) =>

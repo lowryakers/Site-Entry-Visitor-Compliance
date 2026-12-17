@@ -1,6 +1,6 @@
 // Sign-ins finished with no signal, kept on the device and sent in order when
-// the signal is back (decision 0090). Written for a kiosk tablet; nothing here
-// knows it is one, so a visitor's own phone can use the same queue later.
+// the signal is back. Written for a kiosk tablet (decision 0090); nothing here
+// knows it is one, and a visitor's own phone uses it as it is (decision 0094).
 //
 // The rules:
 // - A sign-in is kept with an id made here, before anything is sent. The
@@ -109,10 +109,16 @@ const expired = (k: KeptSignIn, now: number) =>
  * clock, with its files, whatever its state: waiting, or refused by the
  * server. Nothing a visitor gave stays on the device longer than that.
  */
-export async function expireOld(token: string): Promise<void> {
+export async function expireOld(
+  token: string,
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just deletes it. */
+  onExpired?: (k: KeptSignIn) => void,
+): Promise<void> {
   const now = Date.now();
-  for (const k of read(token).filter((x) => expired(x, now)))
+  for (const k of read(token).filter((x) => expired(x, now))) {
+    onExpired?.(k);
     await forget(token, k.request.clientId);
+  }
 }
 
 let sending: Promise<'sent' | 'later'> | null = null;
@@ -122,11 +128,16 @@ let sending: Promise<'sent' | 'later'> | null = null;
  * 'later': it stopped for want of a connection or a working server.
  * One flush at a time; a second call shares the first.
  */
-export function flush(token: string, send: Send): Promise<'sent' | 'later'> {
+export function flush(
+  token: string,
+  send: Send,
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
+  onExpired?: (k: KeptSignIn) => void,
+): Promise<'sent' | 'later'> {
   sending ??= (async () => {
     try {
       for (;;) {
-        await expireOld(token);
+        await expireOld(token, onExpired);
         const open = read(token).filter((k) => !k.refused);
         const first = open[0];
         if (!first) return 'sent';
