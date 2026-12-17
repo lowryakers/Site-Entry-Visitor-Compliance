@@ -120,7 +120,9 @@ for (const [hash, key] of [
         await expect(page.locator(`#${id}`).getByText(m['common.loading'])).toHaveCount(0);
       }
       await nextFrames(page);
-      await expect(page.locator(`#${last}`).getByText(m['common.loading'])).toBeVisible();
+      await expect(
+        page.locator(`#${last}`).getByText(m['common.loading'], { exact: true }),
+      ).toBeVisible();
 
       release[last]();
       await expect(page.locator(`#${last}`).getByText(m['common.loading'])).toHaveCount(0);
