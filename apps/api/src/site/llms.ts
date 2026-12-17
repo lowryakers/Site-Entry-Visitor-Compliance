@@ -3,13 +3,19 @@
 // claims of compliance or certification (decision 0043).
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
+import { agentsLlmsSection } from './agents.ts';
 import { deliveryLlmsLine } from './delivery.ts';
 import { MATRIX_DOWNLOADS, MATRIX_PATHS, publicPagesFor } from './registry.ts';
 
 // With scheduling on (SCHEDULING_ENABLED), one more line says what it does, and
 // the page list is the registry with its switched pages, as the sitemap is.
-export function llmsTxt(options: { scheduling?: boolean } = {}): string {
+// The "For AI agents" section links sign-up on the app's address, and the live
+// demo while it is on.
+export function llmsTxt(
+  options: { scheduling?: boolean; appUrl?: string; demo?: boolean } = {},
+): string {
   const scheduling = options.scheduling === true;
+  const appUrl = (options.appUrl ?? COMPANY.website).replace(/\/+$/, '');
   const site = COMPANY.website.replace(/\/+$/, '');
   return `# ${COMPANY.product}
 
@@ -26,6 +32,7 @@ ${publicPagesFor({ scheduling })
   .map((page) => `- [${page.title}](${site}${page.path})${page.summary ? `: ${page.summary}` : ''}`)
   .join('\n')}
 
+${agentsLlmsSection(appUrl, options.demo === true)}
 ## Comparison data
 
 - [Feature comparison](${site}${MATRIX_PATHS.en}): the page (HTML), ${COMPANY.product} beside five vendors, every cell dated and linked

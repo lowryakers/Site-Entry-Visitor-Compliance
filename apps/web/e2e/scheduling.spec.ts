@@ -435,11 +435,8 @@ test('booking notice and privacy link on both pages', async ({ page }, info) => 
     // Step 3: under the Book button.
     await page.goto(bookingPath);
     await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
-    await page
-      .getByRole('region', { name: b['booking.time.today'] })
-      .getByRole('button')
-      .first()
-      .click();
+    // Booked below (English), so never the first time, which may start in seconds.
+    await bookableTime(page, language).click();
     await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeVisible();
     const notice = page.getByText(b['booking.notice'].split('{site}')[0] ?? '');
     await expect(notice).toBeVisible();

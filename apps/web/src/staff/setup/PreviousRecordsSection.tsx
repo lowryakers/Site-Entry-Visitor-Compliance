@@ -3,7 +3,7 @@
 // listed in the audit packet, never mixed into Entrisa's own records.
 import type { PreviousRecord } from '@app/shared';
 import { useEffect, useId, useState } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
@@ -35,7 +35,7 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
 
   useEffect(() => {
     let live = true;
-    api
+    staffApi
       .previousRecords()
       .then((list) => {
         if (live) setRecords(list);
@@ -107,7 +107,7 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
     setBusy(true);
     setStatus(null);
     try {
-      setRecords(await api.deletePreviousRecord(record.id));
+      setRecords(await staffApi.deletePreviousRecord(record.id));
       setConfirming(null);
       setStatus({ tone: 'info', text: t('previous.deleted', { name: record.filename }) });
     } catch (err) {
@@ -137,7 +137,7 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <span className="min-w-0">
                   <a
-                    href={api.previousRecordUrl(r.id)}
+                    href={staffApi.previousRecordUrl(r.id)}
                     download={r.filename}
                     aria-label={t('previous.download', { name: r.filename })}
                     className="inline-flex min-h-(--spacing-touch) items-center font-semibold break-all text-accent underline underline-offset-4"

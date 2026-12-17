@@ -13,7 +13,8 @@ import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react
 import { ApiError } from '../api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';
 import { inviteApi } from '../invite-api.ts';
-import { AgreementStep, type Signature } from '../entry/EntryPage.tsx';
+import { AgreementStep } from '../entry/AgreementStep.tsx';
+import type { Signature } from '../entry/EntryPage.tsx';
 import { DocumentStep, type GivenDocument } from '../entry/DocumentStep.tsx';
 import { heldInvite } from '../entry/invite-store.ts';
 import { retryableImport } from '../ui/retryable-import.ts';
