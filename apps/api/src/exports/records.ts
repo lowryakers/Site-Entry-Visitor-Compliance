@@ -33,6 +33,11 @@ export interface ExportVisit {
   language: Language;
   answers: VisitDetail['answers'];
   signedInAt: Date;
+  /**
+   * A kiosk sign-in kept with no signal (decision 0090): the tablet's clock
+   * when it was finished. signedInAt is when the server received it.
+   */
+  recordedOfflineAt: Date | null;
   signedOutAt: Date | null;
   signedOutMethod: SignedOutMethod | null;
   signedOutBy: string | null;
@@ -185,6 +190,7 @@ export async function loadExport(
       'v.language',
       'v.answers',
       'v.signed_in_at',
+      'v.offline_recorded_at',
       'v.signed_out_at',
       'v.signed_out_method',
       'v.signed_out_by',
@@ -348,6 +354,7 @@ export async function loadExport(
       language: v.language as Language,
       answers: v.answers as VisitDetail['answers'],
       signedInAt: v.signed_in_at,
+      recordedOfflineAt: v.offline_recorded_at,
       signedOutAt: v.signed_out_at,
       signedOutMethod: v.signed_out_method as SignedOutMethod | null,
       signedOutBy: v.signed_out_by,

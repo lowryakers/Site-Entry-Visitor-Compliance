@@ -118,6 +118,7 @@ export const en = {
     "This site can't take any more uploaded documents today. Show your certificate to the person you're visiting, or try again tomorrow.",
   'signIn.rateLimited': 'Too many attempts. Wait a minute and try again.',
   'blocked.title': 'Please don’t enter yet',
+  'blocked.contact': 'Please contact your host or the front desk.',
   // ── Files sent straight to the file store (decision 0058) ──
   'upload.preparing': 'Getting the file ready…',
   'upload.uploading': 'Uploading… {percent}%',

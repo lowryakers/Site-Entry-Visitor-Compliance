@@ -21,6 +21,8 @@ import {
   type PreviewSignInResponse,
   type ReturningRequest,
   type ReturningResponse,
+  type ScreeningData,
+  type ScreeningResponse,
   shownQuestions,
   type Question,
   type SignInData,
@@ -43,6 +45,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
+import { claimClientId } from './offline-sign-in.ts';
 import { recordInviteArrival, takeInvite, type InviteTaken } from './invites.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
@@ -106,7 +109,7 @@ export async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
     .execute() as Promise<(CurrentRevision & { visitorTypeId: string })[]>;
 }
 
-const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
+export const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
   const r = await sql<{ hash: string | null }>`
     SELECT app.revision_content_hash(title, body, ${language}) AS hash
     FROM agreement_revisions WHERE id = ${revisionId}`.execute(tx);
@@ -114,7 +117,7 @@ const contentHash = async (tx: TenantTx, revisionId: string, language: Language)
 };
 
 /** The language an agreement is actually shown in: the visitor's, if it has that wording. */
-const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
+export const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
   wanted === 'es' && rev.body.es !== undefined ? 'es' : 'en';
 
 export async function toEntryAgreement(
@@ -346,6 +349,94 @@ export function stopMessage(blockedBy: Question): LocalizedText {
       };
 }
 
+/** Tells the chosen host, if any, that the visitor arrived or was stopped. */
+const hostAlert =
+  (
+    tx: TenantTx,
+    entry: EntryContext,
+    host: Awaited<ReturnType<typeof chosenHost>> | null,
+    type: { name: unknown },
+    request: Pick<ScreeningData, 'person'>,
+  ) =>
+  (arrival: Arrival) =>
+    host
+      ? queueHostAlert(
+          tx,
+          entry,
+          host,
+          {
+            name: `${request.person.firstName} ${request.person.lastName}`,
+            company: request.person.company ?? null,
+            visitorType: type.name as LocalizedText,
+          },
+          arrival,
+        )
+      : Promise.resolve();
+
+/**
+ * A sign-in stopped by a screening answer: recorded, because a refused entry is
+ * part of the site's record too, and the host is told someone is waiting.
+ * Only that it stopped (decision 0021, 0091): never which question or answer.
+ */
+async function recordScreeningStop(
+  tx: TenantTx,
+  entry: EntryContext,
+  type: { id: string },
+  request: Pick<ScreeningData, 'person'>,
+  alertHost: (arrival: Arrival) => Promise<void>,
+  /** A kiosk's id for the sign-in (decision 0090): one refusal per id. */
+  clientId: { clientId?: string } = {},
+) {
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: entry.orgId,
+      actor_type: 'visitor',
+      action: 'visit.blocked',
+      subject_type: 'visitor_type',
+      subject_id: type.id,
+      data: JSON.stringify({
+        name: `${request.person.firstName} ${request.person.lastName}`,
+        email: request.person.email ?? null,
+        entryPointId: entry.entryPointId,
+        ...clientId,
+      }),
+    })
+    .execute();
+  await alertHost({ outcome: 'stopped' });
+}
+
+/**
+ * The screening answers alone, when the visitor continues from the questions
+ * (decision 0091): the same check as signIn, before any document, agreement or
+ * signature. A stop is recorded and the host told exactly as at sign-in; a
+ * pass writes nothing, and signIn checks the answers again.
+ */
+export async function checkScreening(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: ScreeningData,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  if (!blockedBy) return { outcome: 'passed' };
+  await recordScreeningStop(tx, entry, type, request, hostAlert(tx, entry, host, type, request));
+  return { outcome: 'blocked', message: stopMessage(blockedBy) };
+}
+
+/** The same check for a staff preview (decision 0057): nothing is written. */
+export async function previewScreening(
+  tx: TenantTx,
+  request: Pick<ScreeningData, 'visitorTypeId' | 'answers'>,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  return blockedBy
+    ? { outcome: 'blocked', message: stopMessage(blockedBy) }
+    : { outcome: 'passed' };
+}
+
 interface SignatureToRecord {
   revision: CurrentRevision;
   language: Language;
@@ -482,46 +573,21 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
+  // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
+  if (request.clientId && (await claimClientId(tx, entry, request.clientId)))
+    throw new HttpError(409, 'already_received', 'This sign-in was already received.');
+  const clientId = request.clientId ? { clientId: request.clientId } : {};
   const type = await offeredType(tx, request.visitorTypeId);
   const documentsRequired = type.documents as DocumentKind[];
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
-  const alertHost = (arrival: Arrival) =>
-    host
-      ? queueHostAlert(
-          tx,
-          entry,
-          host,
-          {
-            name: `${request.person.firstName} ${request.person.lastName}`,
-            company: request.person.company ?? null,
-            visitorType: type.name as LocalizedText,
-          },
-          arrival,
-        )
-      : Promise.resolve();
+  const alertHost = hostAlert(tx, entry, host, type, request);
 
   const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
   const visitorName = `${request.person.firstName} ${request.person.lastName}`;
 
+  // Checked again here, whatever the phone did at the questions (decision 0091).
   if (blockedBy) {
-    // Recorded, because a refused entry is part of the site's record too.
-    await tx
-      .insertInto('audit_log')
-      .values({
-        org_id: entry.orgId,
-        actor_type: 'visitor',
-        action: 'visit.blocked',
-        subject_type: 'visitor_type',
-        subject_id: type.id,
-        data: JSON.stringify({
-          name: visitorName,
-          email: request.person.email ?? null,
-          question: blockedBy.key,
-          entryPointId: entry.entryPointId,
-        }),
-      })
-      .execute();
-    await alertHost({ outcome: 'stopped' });
+    await recordScreeningStop(tx, entry, type, request, alertHost, clientId);
     return { outcome: 'blocked', message: stopMessage(blockedBy) };
   }
 
@@ -644,6 +710,7 @@ export async function signIn(
           email: request.person.email ?? null,
           documents: stopping,
           entryPointId: entry.entryPointId,
+          ...clientId,
         }),
       })
       .execute();
@@ -683,6 +750,7 @@ export async function signIn(
       documents_required: documentsRequired,
       returning_token_id: returning?.id ?? null,
       uploads_refused: refused,
+      client_id: request.clientId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();

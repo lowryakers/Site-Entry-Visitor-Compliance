@@ -210,6 +210,16 @@ export const staffEs: StaffMessages = {
   'rollCall.back': 'Volver a quién está en el sitio',
   // Roll call with no signal (decision 0071).
   // es: needs a native read
+  // es: needs a native read
+  'onSite.notSent': 'Aún no enviado',
+  // es: needs a native read
+  'visit.videoOffline': 'Video de seguridad no visto (sin conexión)',
+  // es: needs a native read
+  'onSite.notSentNote':
+    'Se registró en esta tableta sin señal a las {time}. Se envía cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.notSent':
+    'Aún no están en esta lista: se registraron en esta tableta sin señal. Búsquelos también: {names}.',
   'onSite.saved':
     'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',
   // es: needs a native read
@@ -276,6 +286,8 @@ export const staffEs: StaffMessages = {
   'previous.keep': 'Conservar',
   'previous.deleted': 'Se eliminó {name}.',
   'setup.nav.previous': 'Sistema anterior',
+  // es: needs a native read
+  'setup.nav.paper': 'Hojas en papel',
   'visit.notFound': 'Esta visita no es de este sitio.',
   'staff.notFound': 'Página no encontrada',
   'staff.notFound.back': 'Ir a En el sitio',
@@ -1307,4 +1319,56 @@ export const staffEs: StaffMessages = {
   'visit.video.gate': 'En la entrada',
   // es: needs a native read
   'visit.video.earlier': 'En una visita anterior, con el mismo teléfono',
+  // es: needs a native read (paper sheets, decision 0087, below)
+  'paper.title': 'Hojas en papel',
+  'paper.hint':
+    'Después de un día en que las personas se registraron en papel, agregue una foto o un PDF de cada hoja. Se guarda con sus registros como respaldo en papel, con una huella, y aparece en el paquete de auditoría aparte de las visitas firmadas. Nunca se cuenta como una visita.',
+  // es: needs a native read
+  'paper.print': 'Imprimir una hoja en blanco',
+  // es: needs a native read
+  'paper.empty': 'No se ha agregado ninguna hoja en papel.',
+  // es: needs a native read
+  'paper.listLabel': 'Hojas en papel agregadas',
+  // es: needs a native read
+  'paper.covers': 'Del {from} al {to}',
+  // es: needs a native read
+  'paper.by': 'Agregada el {date} por {name}',
+  // es: needs a native read
+  'paper.names': '{n} nombres escritos',
+  // es: needs a native read
+  'paper.noNames': 'No se escribieron nombres',
+  // es: needs a native read
+  'paper.download': 'Descargar {name}',
+  // es: needs a native read
+  'paper.dates': 'Días que cubre esta hoja',
+  // es: needs a native read
+  'paper.from': 'Primer día',
+  // es: needs a native read
+  'paper.to': 'Último día',
+  // es: needs a native read
+  'paper.datesInvalid':
+    'Indique el primer y el último día; el primero no puede ser después del último.',
+  // es: needs a native read
+  'paper.datesFuture': 'Una hoja solo puede cubrir días que ya pasaron.',
+  // es: needs a native read
+  'paper.datesTooLong': 'Una hoja cubre {days} días como máximo. Agregue cada hoja por separado.',
+  // es: needs a native read
+  'paper.namesLabel': 'Nombres en la hoja (opcional)',
+  // es: needs a native read
+  'paper.namesHint': 'Uno por línea. Se muestran con la hoja, nunca como visitas.',
+  // es: needs a native read
+  'paper.namesTooMany': 'Escriba {max} nombres como máximo.',
+  // es: needs a native read
+  'paper.stays':
+    'Una hoja que usted agregue se queda con sus registros hasta que termine su periodo de registros. No se puede quitar, así que revise la foto antes.',
+  // es: needs a native read
+  'paper.add': 'Agregar hoja en papel',
+  // es: needs a native read
+  'paper.adding': 'Agregando…',
+  // es: needs a native read
+  'paper.added': 'Se agregó la hoja en papel.',
+  // es: needs a native read
+  'paper.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'paper.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
 };

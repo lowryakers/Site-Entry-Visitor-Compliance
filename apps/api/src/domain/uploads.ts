@@ -93,7 +93,7 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite' | 'video';
+  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite' | 'video' | 'paper_sheet';
   kind: string;
   contentType: UploadContentType | 'video/mp4';
   size: number;
@@ -103,6 +103,12 @@ export interface NewUpload {
   visitId?: string | null;
   bookingId?: string | null;
   addedBy?: string | null;
+  /**
+   * Held this many days before an unused upload is swept, instead of 15
+   * minutes: a kiosk tablet may keep the sign-in that names it until the
+   * signal is back (decision 0090).
+   */
+  heldDays?: number;
 }
 
 /** Step 1, inside the caller's short transaction: the row, with a fresh key. */
@@ -128,6 +134,9 @@ export async function insertPending(
       visit_id: u.visitId ?? null,
       booking_id: u.bookingId ?? null,
       added_by: u.addedBy ?? null,
+      ...(u.heldDays
+        ? { expires_at: sql<Date>`now() + make_interval(days => ${u.heldDays})` }
+        : {}),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -182,7 +191,11 @@ export async function retryUpload(
     // this is refused) or waits for it.
     const moved = await tx
       .updateTable('pending_uploads')
-      .set({ expires_at: sql<Date>`now() + interval '15 minutes'`, next_check_at: new Date() })
+      // Never shorter than it was: a kiosk's upload is held for days (decision 0090).
+      .set({
+        expires_at: sql<Date>`greatest(expires_at, now() + interval '15 minutes')`,
+        next_check_at: new Date(),
+      })
       .where('id', '=', found.id)
       .where('state', '=', 'issued')
       .where('submitted_at', 'is', null)
@@ -507,6 +520,7 @@ export async function markAttached(
     setupFormId?: string;
     paperFormDraftId?: string;
     safetyVideoId?: string;
+    paperSheetId?: string;
     visitId?: string;
   },
 ): Promise<boolean> {
@@ -520,6 +534,7 @@ export async function markAttached(
       setup_form_id: to.setupFormId ?? null,
       paper_form_draft_id: to.paperFormDraftId ?? null,
       safety_video_id: to.safetyVideoId ?? null,
+      paper_sheet_id: to.paperSheetId ?? null,
       ...(to.visitId ? { visit_id: to.visitId } : {}),
     })
     .where('id', '=', uploadId)

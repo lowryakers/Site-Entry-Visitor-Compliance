@@ -22,6 +22,7 @@ import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
+import { paperSheetRoutes } from './routes/paper-sheets.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { auditorRoutes } from './routes/auditor.ts';
@@ -258,6 +259,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(auditorRoutes(deps.db, publicUrl));
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
+  await app.register(paperSheetRoutes({ db: deps.db, storage }));
   await app.register(procedureRoutes(deps.db));
   await app.register(
     teamRoutes({

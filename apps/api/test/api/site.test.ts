@@ -580,10 +580,9 @@ describe('the legal documents', () => {
       "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
     const added = [tablet, deleted, file, phone, phoneDeleted, pass];
     // /privacy serves a later version since 2026-12-11; 2026-12-10 itself still reads so.
-    expect(legalSource('privacy', '2026-12-10').replace(/\s+/g, ' ')).toContain(
-      `Version 2026-12-10.** Effective date: December 15, 2026.`,
-    );
-    expect(legalSource('privacy', '2026-12-10').replace(/\s+/g, ' ')).toContain(
+    const source = legalSource('privacy', '2026-12-10').replace(/\s+/g, ' ');
+    expect(source).toContain('Version 2026-12-10.** Effective date: December 17, 2026.');
+    expect(source).toContain(
       `is kept on that device until it is sent to Entrisa. ${added.join(' ')} A visitor's own phone can remember`,
     );
     const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
@@ -592,11 +591,14 @@ describe('the legal documents', () => {
       `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')}`,
     );
     // Nothing else changed from 2026-12-9: take the six sentences out and the two read the same.
-    // The changes are the version line and the kiosk and phone sentences (Lowry, Dec 15).
+    // The changes are the version line (effective December 17, when S merged) and the kiosk and phone sentences (Lowry, Dec 15).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
     expect(
       flat('2026-12-10')
-        .replace('Version 2026-12-10.**', 'Version 2026-12-9.**')
+        .replace(
+          'Version 2026-12-10.** Effective date: December 17, 2026.',
+          'Version 2026-12-9.** Effective date: December 15, 2026.',
+        )
         .replace(` ${added.join(' ')}`, ''),
     ).toBe(flat('2026-12-9'));
   });
@@ -611,7 +613,7 @@ describe('the legal documents', () => {
     const remembered =
       "A visitor's own phone can remember their certificate of insurance, so it can be offered again at their next visit.";
     const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-11.');
+    expect(html).toContain('Version 2026-12-11.</strong> Effective date: December 17, 2026.');
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;').replaceAll('"', '&quot;');
     expect(text).toContain(
@@ -620,13 +622,16 @@ describe('the legal documents', () => {
     expect(text).not.toContain(served(remembered));
     // Nothing else changed from 2026-12-10: take the new sentence out, put the old
     // "can remember" sentence back, and the two read the same. The changes are the
-    // version line, the certificate sentence (Lowry, Dec 15) and the reworded
-    // reference sentence (Lowry, Dec 17).
+    // version line (effective the day it merges with U, December 17 for now), the
+    // certificate sentence (Lowry, Dec 15) and the reworded reference sentence (Lowry, Dec 17).
     const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
     expect(flat('2026-12-10')).toContain(remembered);
     expect(
       flat('2026-12-11')
-        .replace('Version 2026-12-11.**', 'Version 2026-12-10.**')
+        .replace(
+          'Version 2026-12-11.** Effective date: December 17, 2026.',
+          'Version 2026-12-10.** Effective date: December 17, 2026.',
+        )
         .replace(` ${certificate}`, '')
         .replace(reference, remembered),
     ).toBe(flat('2026-12-10'));

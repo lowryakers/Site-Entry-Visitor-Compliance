@@ -17,7 +17,7 @@ import { call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
-import { WatchTracker } from './watch-tracker.ts';
+import { STALL_MS, WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
   | { kind: 'entry'; token: string }
@@ -37,6 +37,17 @@ const playbackPath = (s: VideoSource) =>
 
 /** A new link this many times in a row, then Try again. */
 const MAX_RELOADS = 3;
+
+/**
+ * Whether the visitor is waiting on the load: nothing to show yet (no
+ * metadata), or playing was asked for and there is not enough to play on
+ * (below HAVE_FUTURE_DATA). A paused player with its metadata is not waiting:
+ * with preload="metadata" a phone (iOS Safari always) stops there until play
+ * is tapped, and someone reading the intro is not a slow load.
+ */
+const waitingOnLoad = (v: HTMLVideoElement) =>
+  v.readyState < HTMLMediaElement.HAVE_METADATA ||
+  (!v.paused && v.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
 
 // ── What this phone remembers ────────────────────────────────────────────────
 // The id of the site's video this phone watched at its last sign-in there,
@@ -103,8 +114,14 @@ export function SafetyVideoStep({
   const tracker = useRef(new WatchTracker());
   const resumeAt = useRef(0);
   const reloads = useRef(0);
+  /** Each load is a new player, even when the new link is the same as the last. */
+  const [attempt, setAttempt] = useState(0);
   const [playback, setPlayback] = useState<SafetyVideoPlayback | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Waited STALL_MS with no progress: Try again is offered; the player keeps loading. */
+  const [slow, setSlow] = useState(false);
+  const stall = useRef<number | undefined>(undefined);
+  const lastTime = useRef(0);
   const [done, setDone] = useState(false);
   const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
   const [saving, setSaving] = useState(false);
@@ -116,9 +133,51 @@ export function SafetyVideoStep({
     });
   }, [path]);
   useEffect(fetchLink, [fetchLink]);
+
+  const stopStallTimer = () => {
+    window.clearTimeout(stall.current);
+    stall.current = undefined;
+  };
+  useEffect(() => stopStallTimer, []);
+  /**
+   * After each media event: one timer, started when the visitor begins waiting
+   * on the load and restarted by progress (the position moved, or the state
+   * rose); stopped once they are not waiting. It only offers Try again: it
+   * never fails the load or counts anything.
+   */
+  const watchLoad = (v: HTMLVideoElement, progressed: boolean) => {
+    if (progressed) setSlow(false);
+    if (!waitingOnLoad(v)) {
+      stopStallTimer();
+      setSlow(false);
+      return;
+    }
+    if (stall.current !== undefined && !progressed) return;
+    stopStallTimer();
+    stall.current = window.setTimeout(() => {
+      stall.current = undefined;
+      if (waitingOnLoad(v)) setSlow(true);
+    }, STALL_MS);
+  };
+
   const load = () => {
+    stopStallTimer();
+    setSlow(false);
     setFailed(false);
+    setAttempt((n) => n + 1);
     fetchLink();
+  };
+  /** Try again: a new link, from where it was. */
+  const retry = () => {
+    resumeAt.current = tracker.current.furthest;
+    load();
+  };
+
+  /** At the end ("ended", or a timeupdate at the duration): counts if nothing was skipped. */
+  const reachedEnd = (v: HTMLVideoElement) => {
+    if (!tracker.current.complete(v.duration)) return;
+    setDone(true);
+    setNote(null);
   };
 
   const finish = async () => {
@@ -172,18 +231,19 @@ export function SafetyVideoStep({
       <p>{t('video.intro')}</p>
       {!video.atGate && source.kind === 'invite' && <p>{t('video.beforeArrival')}</p>}
       {failed ? (
-        <Notice tone="warning">
-          <span className="flex flex-col gap-3">
-            <span>{t('video.failed')}</span>
-            <Button variant="secondary" onClick={load}>
-              {t('video.retry')}
-            </Button>
-          </span>
-        </Notice>
+        <RetryBox
+          message={t('video.failed')}
+          retry={t('video.retry')}
+          onRetry={retry}
+          hint={t('video.frontDesk')}
+        />
       ) : playback ? (
         <video
           ref={player}
-          key={playback.url}
+          // A link signed in the same second is the same text: keyed on the
+          // URL alone, a failed player would not load again, and never fail
+          // again either, so it would sit there without "Try again".
+          key={`${String(attempt)} ${playback.url}`}
           src={playback.url}
           controls
           playsInline
@@ -192,13 +252,34 @@ export function SafetyVideoStep({
           disablePictureInPicture
           data-watched={done ? 'true' : 'false'}
           className="aspect-video max-h-[60vh] w-full rounded-(--radius-control) bg-black"
+          onLoadStart={(e) => {
+            lastTime.current = e.currentTarget.currentTime;
+            watchLoad(e.currentTarget, false);
+          }}
           onLoadedMetadata={(e) => {
             if (resumeAt.current > 0) e.currentTarget.currentTime = resumeAt.current;
+            watchLoad(e.currentTarget, true);
+          }}
+          onCanPlay={(e) => {
+            watchLoad(e.currentTarget, true);
+          }}
+          onPlay={(e) => {
+            watchLoad(e.currentTarget, false);
+          }}
+          onWaiting={(e) => {
+            watchLoad(e.currentTarget, false);
+          }}
+          onPause={(e) => {
+            watchLoad(e.currentTarget, false);
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
+            const moved = v.currentTime !== lastTime.current;
+            lastTime.current = v.currentTime;
+            watchLoad(v, moved);
             if (!v.seeking) tracker.current.played(v.currentTime);
             reloads.current = 0;
+            if (WatchTracker.atEnd(v)) reachedEnd(v);
           }}
           onSeeking={(e) => {
             const v = e.currentTarget;
@@ -214,16 +295,16 @@ export function SafetyVideoStep({
           onEnded={(e) => {
             const v = e.currentTarget;
             tracker.current.played(v.currentTime);
-            if (tracker.current.complete(v.duration)) {
-              setDone(true);
-              setNote(null);
-            }
+            reachedEnd(v);
           }}
           onError={() => {
             // Most often the link ran out: a new one, from where it was.
             resumeAt.current = tracker.current.furthest;
-            if (++reloads.current > MAX_RELOADS) setFailed(true);
-            else load();
+            if (++reloads.current > MAX_RELOADS) {
+              stopStallTimer();
+              setSlow(false);
+              setFailed(true);
+            } else load();
           }}
         >
           {playback.captions.map((c) => (
@@ -240,11 +321,44 @@ export function SafetyVideoStep({
       ) : (
         <p>{t('video.loading')}</p>
       )}
+      {slow && !failed && (
+        <RetryBox
+          message={t('video.slow')}
+          retry={t('video.retry')}
+          onRetry={retry}
+          hint={t('video.frontDesk')}
+        />
+      )}
       <p role="status" className="text-sm text-ink-muted" data-testid="video-status">
         {status}
       </p>
       {notice && <Notice tone="warning">{notice}</Notice>}
     </Screen>
+  );
+}
+
+/** What went wrong with the load, Try again, and where to go if that does not help. */
+function RetryBox({
+  message,
+  retry,
+  onRetry,
+  hint,
+}: {
+  message: string;
+  retry: string;
+  onRetry: () => void;
+  hint: string;
+}) {
+  return (
+    <Notice tone="warning">
+      <span className="flex flex-col gap-3" data-testid="video-retry-box">
+        <span>{message}</span>
+        <Button variant="secondary" onClick={onRetry}>
+          {retry}
+        </Button>
+        <span>{hint}</span>
+      </span>
+    </Notice>
   );
 }
 
@@ -262,11 +376,18 @@ export function VideoFirst({
   logo,
   onBack,
   entryToken,
+  kiosk,
   onWatched,
   busy = false,
   notice,
 }: Chrome & {
   entryToken: string;
+  /**
+   * The site's shared tablet at the door: a code for the visitor's own phone.
+   * Otherwise the visitor is already on their own device (the poster's code):
+   * a button that opens the video in a new tab, so this sign-in stays put.
+   */
+  kiosk: boolean;
   /** Watched on the phone: the ticket's token, for the sign-in. */
   onWatched: (ticket: string) => void;
   busy?: boolean;
@@ -299,14 +420,20 @@ export function VideoFirst({
         () => undefined,
       );
     };
+    // Every 3 seconds, which a browser may slow down while this tab is
+    // hidden; and at once when it is looked at again (back from the video's tab).
     const timer = setInterval(ask, POLL_MS);
     const onShow = () => {
       if (document.visibilityState === 'visible') ask();
     };
     document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', ask);
+    window.addEventListener('pageshow', ask);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', ask);
+      window.removeEventListener('pageshow', ask);
     };
   }, [ticket, state, base]);
 
@@ -318,6 +445,17 @@ export function VideoFirst({
       title={t('video.first.title')}
       footer={
         <>
+          {!kiosk && url && state === 'waiting' && (
+            <Button
+              onClick={() => {
+                // A new tab, cut off from this one (noopener): the sign-in stays here.
+                window.open(url, '_blank', 'noopener');
+              }}
+              testId="video-watch"
+            >
+              {t('video.first.watch')}
+            </Button>
+          )}
           {state === 'watched' && ticket && (
             <Button
               onClick={() => {
@@ -342,8 +480,8 @@ export function VideoFirst({
         </>
       }
     >
-      <p className="text-lg">{t('video.first.body')}</p>
-      {url && state !== 'watched' && state !== 'ended' && (
+      <p className="text-lg">{t(kiosk ? 'video.first.body' : 'video.first.bodyPhone')}</p>
+      {kiosk && url && state !== 'watched' && state !== 'ended' && (
         <div className="flex flex-col items-center gap-3">
           <QrCode text={url} label={t('video.first.qrLabel')} className="w-full max-w-60" />
           <p className="self-stretch">{t('video.first.link')}</p>

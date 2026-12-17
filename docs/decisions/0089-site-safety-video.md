@@ -102,6 +102,20 @@ their phone (`place = 'phone'`). Without it the sign-in is still refused
 (409 `video_before_arrival`), and playing it at the gate's own step does not
 count while the switch is off.
 
+**Addendum (owner, December 15, 2026): on the visitor's own phone, a button.**
+At the poster's code the visitor is already holding the phone that should play
+the video, so telling them to scan a code with it makes no sense. There the
+gate shows no code: it says "This site asks visitors to watch its safety video
+before signing in. Watch it to the end, then come back here to sign in." and a
+"Watch the safety video" button that opens `/w/<token>` in a new tab
+(`noopener`), so the sign-in tab stays where it was. The site's kiosk (its
+shared tablet) still shows the code and the link. The choice is made by the
+entry point (`kiosk`, from the server), never by screen width or the browser's
+name: a kiosk must always show the code, and a visitor at the poster must
+always get the button, whatever size their screen is. The sign-in tab asks
+every 3 seconds as before, and also at once when it is shown or focused again,
+since a browser may slow a hidden tab's timers.
+
 The link is a **watch ticket** (`video_watch_tickets`): 192 random bits, only
 its SHA-256 kept, made for this entry point and the video's current version.
 It works an hour to watch and two hours from when it was made to sign in with,
