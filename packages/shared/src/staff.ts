@@ -64,6 +64,11 @@ export const VisitSummary = z.object({
    * (decision 0085). False when nobody was alerted.
    */
   hostAlertFailed: z.boolean(),
+  /**
+   * The site's safety video was not watched, and why (decision 0090): only
+   * 'offline', a kiosk sign-in kept with no signal. Null otherwise.
+   */
+  videoNotWatched: z.enum(['offline']).nullable().default(null),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
