@@ -166,6 +166,8 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/entry/:entryToken/uploads/retry',
     // A phone holding an invite asking whether it is for this site (decision 0088).
     'POST /api/entry/:entryToken/invite',
+    // Sign-ins a kiosk kept with no signal (decision 0090); kiosk tokens only.
+    'POST /api/entry/:entryToken/offline-visits',
   ],
 };
 

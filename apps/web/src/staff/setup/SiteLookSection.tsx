@@ -14,7 +14,7 @@ import {
   WHITE,
 } from '@app/shared/brand-color';
 import { useId, useState } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { SaveRow, SaveStatus } from '../parts.tsx';
@@ -198,7 +198,7 @@ function ColorSettings({
           <SmallButton
             disabled={busy}
             onClick={() =>
-              void save(() => saved.run(() => api.saveBranding({ brandColor: null }))).then(
+              void save(() => saved.run(() => staffApi.saveBranding({ brandColor: null }))).then(
                 (ok) => {
                   if (ok) setText('');
                 },
@@ -212,7 +212,9 @@ function ColorSettings({
       <SaveRow changed={pending} save={saved.state}>
         <Button
           disabled={busy || !color || !choice?.ok || !changed}
-          onClick={() => void save(() => saved.run(() => api.saveBranding({ brandColor: color })))}
+          onClick={() =>
+            void save(() => saved.run(() => staffApi.saveBranding({ brandColor: color })))
+          }
         >
           {t('branding.color.save')}
         </Button>
@@ -298,7 +300,7 @@ function WelcomeSettings({
           <SmallButton
             disabled={busy}
             onClick={() =>
-              void save(() => savedNow.run(() => api.saveBranding({ welcome: null }))).then(
+              void save(() => savedNow.run(() => staffApi.saveBranding({ welcome: null }))).then(
                 (ok) => {
                   if (ok) setValue({ en: '' });
                 },
@@ -314,7 +316,9 @@ function WelcomeSettings({
           disabled={busy || !checked.ok || !changed}
           onClick={() =>
             void save(() =>
-              savedNow.run(() => api.saveBranding({ welcome: checked.ok ? checked.value : null })),
+              savedNow.run(() =>
+                staffApi.saveBranding({ welcome: checked.ok ? checked.value : null }),
+              ),
             )
           }
         >
@@ -403,7 +407,7 @@ function FallbackSettings({
           onClick={() =>
             void save(() =>
               savedNow.run(() =>
-                api.saveBranding({
+                staffApi.saveBranding({
                   fallback: checked.ok ? checked.value : null,
                   fallbackPhone: checkedPhone.ok ? checkedPhone.value : null,
                 }),
@@ -460,7 +464,7 @@ function EntrisaLinkSetting({
           aria-describedby={`${id}-hint`}
           onChange={(e) => {
             const showEntrisaLink = e.target.checked;
-            void save(() => savedNow.run(() => api.saveBranding({ showEntrisaLink })));
+            void save(() => savedNow.run(() => staffApi.saveBranding({ showEntrisaLink })));
           }}
           className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-6 before:rounded-full before:bg-paper before:shadow before:transition-transform checked:bg-accent checked:before:translate-x-5 disabled:cursor-wait disabled:opacity-60"
         />

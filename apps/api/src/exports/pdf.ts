@@ -414,7 +414,15 @@ function visitBlocks(p: Packet, visit: ExportVisit, language: Language, t: Trans
     .filter(Boolean)
     .join(' · ');
   const details: [string, string][] = [
-    [t('signedIn'), at(visit.signedInAt)],
+    [
+      t('signedIn'),
+      visit.recordedOfflineAt
+        ? t('recordedOffline', {
+            recorded: at(visit.recordedOfflineAt),
+            received: at(visit.signedInAt),
+          })
+        : at(visit.signedInAt),
+    ],
     [t('signedOut'), signedOut],
   ];
   if (visit.hostName) details.push([t('host'), visit.hostName]);
