@@ -89,10 +89,27 @@ export function SetupPage({
   const webhooksLoaded = useCallback(() => {
     setWebhooksIn(true);
   }, []);
+  // The video, paper sheets and previous records cards are always shown, so
+  // the page waits for them too.
+  const [videoIn, setVideoIn] = useState(false);
+  const videoLoaded = useCallback(() => {
+    setVideoIn(true);
+  }, []);
+  const [paperIn, setPaperIn] = useState(false);
+  const paperLoaded = useCallback(() => {
+    setPaperIn(true);
+  }, []);
+  const [previousIn, setPreviousIn] = useState(false);
+  const previousLoaded = useCallback(() => {
+    setPreviousIn(true);
+  }, []);
   const allIn =
     lookIn &&
     teamIn &&
     packIn &&
+    videoIn &&
+    paperIn &&
+    previousIn &&
     (!scheduling || schedulingIn) &&
     (!webhooks || webhooksIn) &&
     (!isOwner || emailsIn);
@@ -263,7 +280,7 @@ export function SetupPage({
 
           {/* The site's safety video (decision 0089). */}
           <section id="video" aria-labelledby="video-title" className={CARD}>
-            <SafetyVideoSection />
+            <SafetyVideoSection onLoaded={videoLoaded} />
           </section>
 
           <div id="team" className={CARD}>
@@ -291,12 +308,12 @@ export function SetupPage({
 
           {/* Paper sheets added after a paper day (decision 0087); optional. */}
           <div id="paper" className={CARD}>
-            <PaperSheetsSection uploads={uploads} />
+            <PaperSheetsSection uploads={uploads} onLoaded={paperLoaded} />
           </div>
 
           {/* Records from the site's previous system (decision 0060); optional. */}
           <div id="previous" className={CARD}>
-            <PreviousRecordsSection />
+            <PreviousRecordsSection onLoaded={previousLoaded} />
           </div>
 
           {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
