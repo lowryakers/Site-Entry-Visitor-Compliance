@@ -4,7 +4,7 @@
 import { siteLabel } from './site-label.ts';
 import type { VisitPass } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
@@ -26,8 +26,6 @@ import {
   keepSending,
   keepSignOut,
   keptPass,
-  keptSignIn,
-  keptSignOuts,
   passCopy,
   unsent,
   videoMissed,
@@ -74,9 +72,21 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
   // What this phone kept with no signal (decision 0094), re-read when it changes.
-  useKeptOnPhone(entryToken);
-  const queued = keptSignIn(entryToken, passToken);
-  const keptOut = keptSignOuts(entryToken).find((o) => o.passToken === passToken);
+  // Read when it changes, never on the clock's every second (decision 0094).
+  const keptState = useKeptOnPhone(entryToken);
+  const queued = keptState.signIns.find((k) => k.request.passToken === passToken);
+  const keptOut = keptState.signOuts.find((o) => o.passToken === passToken);
+  const [fromSiteSeen, setFromSiteSeen] = useState(0);
+  // The pass as the phone kept it, read again only when what is kept changes.
+  const local = useMemo(
+    () => ({
+      pass: keptPass(entryToken, passToken),
+      copy: passCopy(entryToken, passToken),
+      video: videoMissed(entryToken, passToken),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keptState and fromSiteSeen mark a change in what is kept
+    [entryToken, passToken, keptState, fromSiteSeen],
+  );
   // The address says something was kept here: if the phone no longer has it,
   // that is said, never passed over (Safari may clear a site's data).
   const [marker, setMarker] = useState(() =>
@@ -106,6 +116,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         setFromSite(p);
         setOffline(false);
         keepPassCopy(entryToken, passToken, p);
+        setFromSiteSeen((n) => n + 1);
         if (marker === 'out' && p.signedOutAt === null && !waitingOut)
           setNotSent('signOut.cleared');
         else if (marker && !waitingOut) forgetMarker();
@@ -170,10 +181,10 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     );
   // The pass as this phone has it, with no signal: kept with the sign-in, or as the site last showed it.
   const shown =
-    (waitingIn ? keptPass(entryToken, passToken) : null) ??
+    (waitingIn ? local.pass : null) ??
     fromSite ??
-    (offline || queued ? passCopy(entryToken, passToken) : null) ??
-    (queued ? keptPass(entryToken, passToken) : null);
+    (offline || queued ? local.copy : null) ??
+    (queued ? local.pass : null);
   if (!shown) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
   // A sign-out kept here shows as signed out, at the phone's time, until the site has it.
   const pass =
@@ -209,6 +220,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         if (answer === 'kept') keepOut();
         else {
           setFromSite(answer);
+          setFromSiteSeen((n) => n + 1);
           passStore.clear(entryToken);
           dropPassCopy(entryToken);
           if (marker) forgetMarker();
@@ -261,7 +273,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         }
       >
         {notSent === 'signOut.cleared' && <NotSentNote what={notSent} />}
-        {waitingIn && !signedOut && videoMissed(entryToken, passToken) && <VideoMissedNote />}
+        {waitingIn && !signedOut && local.video && <VideoMissedNote />}
         {!signedOut && <AlreadySignedNotes notes={notes} />}
         {!signedOut && sent.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>

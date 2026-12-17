@@ -24,12 +24,20 @@ export function useKeptOnPhone(token: string) {
         setState(read());
       };
       const stop = subscribe(update);
-      // Storage the browser clears, or another tab changes in the same moment,
-      // sends no event every time: what is said on screen is read again often.
-      const timer = setInterval(update, 2_000);
+      // No timer (decision 0094, a phone's battery): read again when the page
+      // is shown again, since the browser may have cleared its data or another
+      // tab changed it while it was away.
+      const shown = () => {
+        if (document.visibilityState === 'visible') update();
+      };
+      window.addEventListener('pageshow', update);
+      window.addEventListener('focus', update);
+      document.addEventListener('visibilitychange', shown);
       return () => {
         stop();
-        clearInterval(timer);
+        window.removeEventListener('pageshow', update);
+        window.removeEventListener('focus', update);
+        document.removeEventListener('visibilitychange', shown);
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read depends on token only

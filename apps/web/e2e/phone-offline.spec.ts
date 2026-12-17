@@ -840,3 +840,71 @@ test('a kept sign-out past 7 days is deleted with no signal while a younger sign
     PHONE.en['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
   );
 });
+
+/**
+ * Counts the phone's reads of what it keeps (entrisa:kiosk:* and
+ * entrisa:phone:*), from before the app starts: the work a timer would do.
+ */
+async function countKeptReads(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { keptReads: number };
+    w.keptReads = 0;
+    const get = Object.getOwnPropertyDescriptor(Storage.prototype, 'getItem')?.value as (
+      this: Storage,
+      key: string,
+    ) => string | null;
+    Storage.prototype.getItem = function (this: Storage, key: string) {
+      if (key.startsWith('entrisa:kiosk:') || key.startsWith('entrisa:phone:')) w.keptReads++;
+      return get.call(this, key);
+    };
+  });
+}
+const keptReads = (page: Page) =>
+  page.evaluate(() => (window as unknown as { keptReads: number }).keptReads);
+const resetKeptReads = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { keptReads: number }).keptReads = 0;
+  });
+
+test('with nothing waiting, an open page does no work every 2 or 15 seconds, only the 15-minute cleanup', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phidle-${info.project.name}`);
+  await countKeptReads(page);
+  await page.clock.install();
+  await firstVisit(page, site.qrPath, 'en');
+  await expect.poll(() => passKept(page)).toHaveLength(1);
+  // The pass page, open, nothing waiting: a minute of its clock.
+  await resetKeptReads(page);
+  await page.clock.runFor(60_000);
+  expect(await keptReads(page)).toBe(0);
+  // The check-in page ("You're signed in here"), open, nothing waiting: the same.
+  await page.goto(site.qrPath);
+  await expect(
+    page.getByRole('heading', { name: CATALOG.en['entry.alreadySignedIn'] }),
+  ).toBeVisible();
+  await resetKeptReads(page);
+  await page.clock.runFor(60_000);
+  expect(await keptReads(page)).toBe(0);
+  // Within 15 minutes the slow cleanup runs.
+  await page.clock.runFor(15 * 60_000);
+  expect(await keptReads(page)).toBeGreaterThan(0);
+});
+
+test('a pass page left open past 7 days with nothing waiting deletes the expired pass within 15 minutes', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phidle7d-${info.project.name}`);
+  await page.clock.install();
+  await firstVisit(page, site.qrPath, 'en');
+  await expect.poll(() => passKept(page)).toHaveLength(1);
+  // Ten minutes short of 7 days, the page still open and never touched: kept.
+  await page.clock.fastForward(7 * 86_400_000 - 10 * 60_000);
+  expect(await passKept(page)).toHaveLength(1);
+  // The 7 days pass; within 15 minutes of that, it is gone.
+  await page.clock.runFor(15 * 60_000);
+  await expect.poll(() => passKept(page)).toEqual([]);
+  expect(await everythingKept(page)).not.toContain('Ana Phone');
+});

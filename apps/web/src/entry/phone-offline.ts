@@ -325,17 +325,51 @@ export function dropPassCopy(token: string) {
   }
 }
 
-/** While a page is open: send what waits now, when the browser says it is online, and every 15 s. */
-export function keepSending(token: string): () => void {
-  const send = () => {
-    void sendWaiting(token);
+/** How often a phone tries again while something waits to be sent. */
+export const SEND_RETRY_MS = 15_000;
+/** How often a phone with nothing waiting runs only the 7-day cleanup (decision 0094). */
+export const CLEANUP_MS = 15 * 60_000;
+
+/**
+ * While a page is open on a visitor's own phone (decision 0094): runs `run`
+ * (the 7-day cleanup, then sending) now, when the browser says it is online,
+ * when the page is shown again or focused, and on a timer: every 15 seconds
+ * while something waits to be sent, every 15 minutes while nothing does. With
+ * nothing waiting the phone does no other work on a timer. The cleanup is in
+ * every run, so it never depends on sending.
+ */
+export function keepSending(
+  token: string,
+  run: () => Promise<unknown> = () => sendWaiting(token),
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const schedule = () => {
+    if (stopped) return;
+    clearTimeout(timer);
+    timer = setTimeout(tick, waiting(token) ? SEND_RETRY_MS : CLEANUP_MS);
   };
-  send();
-  const timer = setInterval(send, 15_000);
-  window.addEventListener('online', send);
+  function tick() {
+    void run().finally(schedule);
+  }
+  const shown = () => {
+    if (document.visibilityState === 'visible') tick();
+  };
+  tick();
+  // Something new to send: the quick pace starts now.
+  const stopWatching = subscribe(schedule);
+  window.addEventListener('online', tick);
+  window.addEventListener('focus', tick);
+  window.addEventListener('pageshow', tick);
+  document.addEventListener('visibilitychange', shown);
   return () => {
-    clearInterval(timer);
-    window.removeEventListener('online', send);
+    stopped = true;
+    clearTimeout(timer);
+    stopWatching();
+    window.removeEventListener('online', tick);
+    window.removeEventListener('focus', tick);
+    window.removeEventListener('pageshow', tick);
+    document.removeEventListener('visibilitychange', shown);
   };
 }
 

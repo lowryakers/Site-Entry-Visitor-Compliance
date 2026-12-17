@@ -190,6 +190,25 @@ the case where the browser's data was cleared). With no signal and nothing left
 on the phone, it says it cannot check and offers no new sign-in, which could be
 a second one.
 
+**A phone's battery (Lowry, December 17).** With nothing waiting to be sent,
+an open check-in or pass page does no work on a timer except a cleanup every
+15 minutes. What the phone keeps is read again only when it changes (here or
+in another tab) or when the page is shown again, focused or reopened, never on
+a poll. Sending is tried every 15 seconds only while something waits, and at
+once when the browser says it is online. The 7-day cleanup (sign-ins,
+sign-outs, the open pass) runs on page open, focus, being shown again,
+'online', and on that 15-minute timer, so it never depends on sending. The pass
+page's own live clock no longer re-reads anything kept. Found while checking a
+slower iPhone CI job: a bisect on scratch branches showed the job times
+followed CI load, not this code (the same commit took 23 to 26 minutes as the
+pull request's run and 20 minutes as a branch push), but a phone polling every
+2 seconds and trying to send every 15 with nothing to send costs battery all
+the same. Checked: with nothing waiting, a minute on the open pass page and a
+minute on the check-in page read nothing kept, and the 15-minute cleanup does
+run; a pass page left open, untouched, deletes its pass within 15 minutes of
+its 7 days. Broken on purpose: the 2-second poll back, or the 15-second loop
+with nothing waiting, fails the first; no 15-minute timer fails both.
+
 ## Checked
 
 - API (`phone-offline.test.ts`): a phone's kept sign-in sent four times, two at

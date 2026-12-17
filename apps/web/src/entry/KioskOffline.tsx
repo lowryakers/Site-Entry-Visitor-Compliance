@@ -34,7 +34,7 @@ import {
   type KeptSignIn,
   type Send,
 } from './kiosk-queue.ts';
-import { askToKeep, newPassToken, sendWaiting } from './phone-offline.ts';
+import { askToKeep, keepSending, newPassToken, sendWaiting } from './phone-offline.ts';
 import { PhoneStatus } from './PhoneOffline.tsx';
 
 export type { KeptSignIn };
@@ -239,10 +239,13 @@ export async function keepFrom(
  * Everything the tablet needs with no signal is fetched now, while it has one.
  */
 export function startKiosk(token: string, phone = false): () => void {
-  void sendNow(token, phone);
-  const timer = setInterval(() => void sendNow(token, phone), RETRY_MS);
-  const online = () => void sendNow(token, phone);
-  window.addEventListener('online', online);
+  // A visitor's own phone keeps its battery: the quick retry only while
+  // something waits, else the 15-minute cleanup (decision 0094).
+  const stopPhone = phone ? keepSending(token, () => sendNow(token, true)) : null;
+  if (!phone) void sendNow(token);
+  const timer = phone ? undefined : setInterval(() => void sendNow(token), RETRY_MS);
+  const online = () => void sendNow(token);
+  if (!phone) window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal. A phone's visitor already
   // has the language they use (an English one never downloads Spanish).
   if (!phone) void loadCatalog('es').catch(() => undefined);
@@ -266,6 +269,7 @@ export function startKiosk(token: string, phone = false): () => void {
       })
       .catch(() => undefined);
   return () => {
+    stopPhone?.();
     clearInterval(timer);
     window.removeEventListener('online', online);
   };
