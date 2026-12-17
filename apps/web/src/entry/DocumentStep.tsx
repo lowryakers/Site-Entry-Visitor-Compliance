@@ -9,7 +9,15 @@ import type {
   UploadMode,
   UploadTicket,
 } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -24,6 +32,7 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { entrySlot } from './upload-notes.ts';
+import { FALLBACK_MS } from './fallback.tsx';
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -56,6 +65,7 @@ export function DocumentStep({
   uploads = 'inline',
   notice,
   onCapReached,
+  onNoConnection,
   noUpload,
   files,
   onBack,
@@ -83,6 +93,12 @@ export function DocumentStep({
   notice?: ReactNode;
   /** direct only: the site would not take the file today (decision 0048). */
   onCapReached?: (canContinue: boolean) => void;
+  /**
+   * direct only, on a kiosk tablet (decision 0090): the file could not be sent
+   * for want of a connection. The tablet then keeps the file itself, and the
+   * step goes on with it as if it had been chosen with no signal.
+   */
+  onNoConnection?: (() => void) | undefined;
   /**
    * No upload here, and this said instead of the file field: the live demo
    * (decision 0049) and a staff preview (decision 0057) take no files.
@@ -116,7 +132,10 @@ export function DocumentStep({
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
-  const direct = uploads === 'direct';
+  // A kiosk that found it has no connection keeps the file itself from then
+  // on, whatever the site's mode (decision 0090).
+  const [keptHere, setKeptHere] = useState(false);
+  const direct = uploads === 'direct' && !keptHere;
   const slot = files?.slot ?? entrySlot(entryToken, kind);
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
@@ -185,13 +204,51 @@ export function DocumentStep({
   };
   const blockedHere = expired && policy === 'block';
 
+  // The file last chosen: a kiosk that loses its signal keeps it itself (decision 0090).
+  const lastPicked = useRef<File | null>(null);
+  /** The file read for sending inside the sign-in, or null with the reason shown. */
+  const readInline = async (picked: File): Promise<string | null> => {
+    setReading(true);
+    try {
+      const prepared = await prepareDocument(picked);
+      if ('error' in prepared) {
+        setFile(null);
+        setFileError(
+          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
+        return null;
+      }
+      const data = await toBase64(prepared.blob);
+      setFile({ name: picked.name, data });
+      return data;
+    } catch {
+      setFile(null);
+      setFileError(t('document.fileUnreadable'));
+      return null;
+    } finally {
+      setReading(false);
+    }
+  };
+
   const choose = async (picked: File | undefined) => {
     setFileError(null);
     setSendFailed(false);
     if (!picked) return;
     setPickedName(picked.name);
+    lastPicked.current = picked;
     if (direct) {
-      const next = await startUpload(picked);
+      let next: Awaited<ReturnType<typeof startUpload>>;
+      try {
+        next = await startUpload(picked);
+      } catch {
+        // The sending code itself could not be fetched: no connection.
+        if (onNoConnection) {
+          onNoConnection();
+          setKeptHere(true);
+          await readInline(picked);
+        } else setSendFailed(true);
+        return;
+      }
       uploadSlots.set(slot, next);
       if (isDay(expiresOn)) next.ensure(expiresOn, source);
       const failed = await next.ready();
@@ -203,23 +260,7 @@ export function DocumentStep({
       }
       return;
     }
-    setReading(true);
-    try {
-      const prepared = await prepareDocument(picked);
-      if ('error' in prepared) {
-        setFile(null);
-        setFileError(
-          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
-        );
-        return;
-      }
-      setFile({ name: picked.name, data: await toBase64(prepared.blob) });
-    } catch {
-      setFile(null);
-      setFileError(t('document.fileUnreadable'));
-    } finally {
-      setReading(false);
-    }
+    await readInline(picked);
   };
 
   const submit = (e: SyntheticEvent) => {
@@ -237,10 +278,32 @@ export function DocumentStep({
       // file itself to arrive: that goes on in the background.
       setReading(true);
       upload.ensure(expiresOn, source);
-      void upload.ticketed().then((uploadId) => {
+      // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+      // connection too: a request on weak Wi-Fi may hang rather than fail.
+      const ticket = onNoConnection
+        ? Promise.race([
+            upload.ticketed(),
+            new Promise<'slow'>((resolve) =>
+              setTimeout(() => {
+                resolve('slow');
+              }, FALLBACK_MS),
+            ),
+          ])
+        : upload.ticketed();
+      void ticket.then(async (uploadId) => {
         setReading(false);
-        if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error !== 'cap') setSendFailed(true);
+        if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+        else if (
+          (uploadId === 'slow' || upload.state.error === 'network') &&
+          onNoConnection &&
+          lastPicked.current
+        ) {
+          // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
+          onNoConnection();
+          setKeptHere(true);
+          const data = await readInline(lastPicked.current);
+          if (data) onNext({ kind, expiresOn, data });
+        } else if (upload.state.error !== 'cap') setSendFailed(true);
       });
       return;
     }
