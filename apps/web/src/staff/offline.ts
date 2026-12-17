@@ -8,7 +8,15 @@
 //
 // Taps not yet sent stay where they always were (rollcall:<id>, decision 0018):
 // visit ids and true/false, no names.
-import type { RollCall, RollCallPerson, SessionInfo, VisitSummary } from '@app/shared';
+import type {
+  LocalizedText,
+  RollCall,
+  RollCallPerson,
+  SessionInfo,
+  VisitSummary,
+} from '@app/shared';
+import { KIOSK_QUEUE } from '../entry/kiosk-keys.ts';
+import type { KeptSignIn } from '../entry/kiosk-queue.ts';
 
 const PREFIX = 'entrisa:';
 const key = (kind: 'session' | 'on-site' | 'roll-call', userId: string) =>
@@ -127,4 +135,34 @@ export function forget(userId: string) {
   if (local) remove(`rollcall:${local.id}`);
   for (const kind of ['session', 'on-site', 'roll-call'] as const) remove(key(kind, userId));
   if (read(CURRENT) === userId) remove(CURRENT);
+}
+
+/** Someone signed in on this device's kiosk with no signal, not yet on the server (decision 0090). */
+export interface UnsentPerson {
+  clientId: string;
+  visitorName: string;
+  company: string | null;
+  visitorTypeName: LocalizedText;
+  /** This device's clock when they finished. */
+  recordedAt: string;
+}
+
+/**
+ * The kiosk sign-ins kept on this device and not yet sent: the tablet's own
+ * On site now shows them, and its roll call warns about them. Refusals are
+ * not here: they are not on site. Never a screening answer: the queue has none.
+ */
+export function unsentOnThisDevice(): UnsentPerson[] {
+  return keys()
+    .filter((k) => k.startsWith(KIOSK_QUEUE))
+    .flatMap((k) => (read(k) as KeptSignIn[] | null) ?? [])
+    .filter((s) => s.request.screening === 'passed')
+    .map((s) => ({
+      clientId: s.request.clientId,
+      visitorName: `${s.request.person.firstName} ${s.request.person.lastName}`.trim(),
+      company: s.request.person.company?.trim() || null,
+      visitorTypeName: s.typeName,
+      recordedAt: s.request.recordedAt,
+    }))
+    .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
 }

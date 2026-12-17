@@ -45,6 +45,7 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
+import { claimClientId } from './offline-sign-in.ts';
 import { recordInviteArrival, takeInvite, type InviteTaken } from './invites.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
@@ -108,7 +109,7 @@ export async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
     .execute() as Promise<(CurrentRevision & { visitorTypeId: string })[]>;
 }
 
-const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
+export const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
   const r = await sql<{ hash: string | null }>`
     SELECT app.revision_content_hash(title, body, ${language}) AS hash
     FROM agreement_revisions WHERE id = ${revisionId}`.execute(tx);
@@ -116,7 +117,7 @@ const contentHash = async (tx: TenantTx, revisionId: string, language: Language)
 };
 
 /** The language an agreement is actually shown in: the visitor's, if it has that wording. */
-const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
+export const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
   wanted === 'es' && rev.body.es !== undefined ? 'es' : 'en';
 
 export async function toEntryAgreement(
@@ -383,6 +384,8 @@ async function recordScreeningStop(
   type: { id: string },
   request: Pick<ScreeningData, 'person'>,
   alertHost: (arrival: Arrival) => Promise<void>,
+  /** A kiosk's id for the sign-in (decision 0090): one refusal per id. */
+  clientId: { clientId?: string } = {},
 ) {
   await tx
     .insertInto('audit_log')
@@ -396,6 +399,7 @@ async function recordScreeningStop(
         name: `${request.person.firstName} ${request.person.lastName}`,
         email: request.person.email ?? null,
         entryPointId: entry.entryPointId,
+        ...clientId,
       }),
     })
     .execute();
@@ -569,6 +573,10 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
+  // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
+  if (request.clientId && (await claimClientId(tx, entry, request.clientId)))
+    throw new HttpError(409, 'already_received', 'This sign-in was already received.');
+  const clientId = request.clientId ? { clientId: request.clientId } : {};
   const type = await offeredType(tx, request.visitorTypeId);
   const documentsRequired = type.documents as DocumentKind[];
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
@@ -579,7 +587,7 @@ export async function signIn(
 
   // Checked again here, whatever the phone did at the questions (decision 0091).
   if (blockedBy) {
-    await recordScreeningStop(tx, entry, type, request, alertHost);
+    await recordScreeningStop(tx, entry, type, request, alertHost, clientId);
     return { outcome: 'blocked', message: stopMessage(blockedBy) };
   }
 
@@ -702,6 +710,7 @@ export async function signIn(
           email: request.person.email ?? null,
           documents: stopping,
           entryPointId: entry.entryPointId,
+          ...clientId,
         }),
       })
       .execute();
@@ -741,6 +750,7 @@ export async function signIn(
       documents_required: documentsRequired,
       returning_token_id: returning?.id ?? null,
       uploads_refused: refused,
+      client_id: request.clientId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
