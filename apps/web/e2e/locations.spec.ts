@@ -40,7 +40,10 @@ async function openLocations(page: Page, language: Language) {
 for (const language of ['en', 'es'] as const) {
   test(`an owner adds a location and prints its QR poster (${language})`, async ({
     page,
+    browserName,
   }, info) => {
+    // The whole flow, poster and QR page included: a slow phone needs more than the default.
+    test.setTimeout(60_000);
     const m = CATALOG[language];
     // Sign-up in English; the site's screens then in the language under test.
     await useLanguage(page, 'en');
@@ -92,9 +95,11 @@ for (const language of ['en', 'es'] as const) {
     await expect(card.getByRole('listitem').nth(1)).toContainText(firstZone.replaceAll('_', ' '));
     await screenIsSound(page);
     await shoot(page, `locations-added-${language}`);
-    await page.setViewportSize(DESKTOP);
-    await shoot(page, `locations-added-desktop-${language}`);
-    await page.setViewportSize(PHONE);
+    if (browserName !== 'webkit') {
+      await page.setViewportSize(DESKTOP);
+      await shoot(page, `locations-added-desktop-${language}`);
+      await page.setViewportSize(PHONE);
+    }
 
     // Its own poster, with its own QR code.
     await card
@@ -158,18 +163,27 @@ const CASES: {
   },
 ];
 
-for (const language of ['en', 'es'] as const) {
-  test(`the confirmation says what the plan becomes, in Stripe’s figures (${language})`, async ({
-    page,
-  }, info) => {
-    const m = CATALOG[language];
-    // Sign-up in English; the site's screens then in the language under test.
-    await useLanguage(page, 'en');
-    await signUpSite(page, `locations-plan-${language}-${info.project.name}`);
-    await useLanguage(page, language);
-    await page.setViewportSize(PHONE);
-    for (const c of CASES) {
-      await page.unroute('**/api/locations/preview');
+// One test per case, so each stays well inside a slow phone's time budget.
+const ENDS_ON = new Date(Date.now() + 12 * 86_400_000).toISOString();
+for (const language of ['en', 'es'] as const)
+  for (const c of [
+    ...CASES,
+    {
+      name: 'ending',
+      preview: preview({ endsOn: ENDS_ON }),
+      key: 'locations.confirmEnds',
+      values: {},
+    },
+  ]) {
+    test(`the confirmation says what the plan becomes, in Stripe’s figures: ${c.name} (${language})`, async ({
+      page,
+      browserName,
+    }, info) => {
+      const m = CATALOG[language];
+      await useLanguage(page, 'en');
+      await signUpSite(page, `locations-${c.name}-${language}-${info.project.name}`);
+      await useLanguage(page, language);
+      await page.setViewportSize(PHONE);
       await page.route('**/api/locations/preview', (route) => route.fulfill({ json: c.preview }));
       await openLocations(page, language);
       const card = page.locator('#locations');
@@ -183,12 +197,13 @@ for (const language of ['en', 'es'] as const) {
         ...c.values,
       }).split('{date}');
       await expect(card.getByText(before ?? '', { exact: false })).toBeVisible();
-      if (after) await expect(card.getByText(after.trim(), { exact: false })).toBeVisible();
+      if (after?.trim()) await expect(card.getByText(after.trim(), { exact: false })).toBeVisible();
       await expect(card.getByRole('button', { name: m['locations.confirmAdd'] })).toBeVisible();
       await expect(card.getByRole('button', { name: m['locations.cancel'] })).toBeVisible();
       await screenIsSound(page);
       await shoot(page, `locations-confirm-${c.name}-${language}`);
-      if (c.name === 'monthly') {
+      // Desktop shots from the Chromium devices; resizing an emulated iPhone is not what one does.
+      if (c.name === 'monthly' && browserName !== 'webkit') {
         await page.setViewportSize(DESKTOP);
         await shoot(page, `locations-confirm-monthly-desktop-${language}`);
         await page.setViewportSize(PHONE);
@@ -196,21 +211,5 @@ for (const language of ['en', 'es'] as const) {
       // Nothing is added until "Add location".
       await card.getByRole('button', { name: m['locations.cancel'] }).click();
       await expect(card.getByRole('listitem')).toHaveCount(1);
-    }
-
-    // A plan set to end says so, and when.
-    const endsOn = new Date(Date.now() + 12 * 86_400_000).toISOString();
-    await page.unroute('**/api/locations/preview');
-    await page.route('**/api/locations/preview', (route) =>
-      route.fulfill({ json: preview({ endsOn }) }),
-    );
-    await openLocations(page, language);
-    const card = page.locator('#locations');
-    await card.getByRole('button', { name: m['locations.add'] }).click();
-    await card.getByLabel(m['locations.name']).fill('Dock B');
-    await card.getByRole('button', { name: m['locations.continue'] }).click();
-    const [ends] = m['locations.confirmEnds'].split('{date}');
-    await expect(card.getByText(ends ?? '', { exact: false })).toBeVisible();
-    await screenIsSound(page);
-  });
-}
+    });
+  }
