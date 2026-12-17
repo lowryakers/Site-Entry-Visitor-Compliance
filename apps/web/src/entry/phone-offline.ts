@@ -331,7 +331,7 @@ export function keepSending(token: string): () => void {
     void sendWaiting(token);
   };
   send();
-  const timer = setInterval(send, 15_000);
+  const timer = setInterval(send, 1e9); // DIAG-3
   window.addEventListener('online', send);
   return () => {
     clearInterval(timer);

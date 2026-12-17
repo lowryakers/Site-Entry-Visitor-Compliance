@@ -26,7 +26,7 @@ export function useKeptOnPhone(token: string) {
       const stop = subscribe(update);
       // Storage the browser clears, or another tab changes in the same moment,
       // sends no event every time: what is said on screen is read again often.
-      const timer = setInterval(update, 2_000);
+      const timer = setInterval(update, 2_000_000); // DIAG-3
       return () => {
         stop();
         clearInterval(timer);

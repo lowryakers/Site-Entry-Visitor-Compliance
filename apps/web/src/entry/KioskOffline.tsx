@@ -240,7 +240,7 @@ export async function keepFrom(
  */
 export function startKiosk(token: string, phone = false): () => void {
   void sendNow(token, phone);
-  const timer = setInterval(() => void sendNow(token, phone), RETRY_MS);
+  const timer = setInterval(() => void sendNow(token, phone), phone ? 1e9 : RETRY_MS); // DIAG-3
   const online = () => void sendNow(token, phone);
   window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal. A phone's visitor already
