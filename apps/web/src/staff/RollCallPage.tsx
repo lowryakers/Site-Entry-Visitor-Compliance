@@ -18,6 +18,7 @@ import {
   localRollCall,
   saveOnSite,
   savedOnSite,
+  unsentOnThisDevice,
 } from './offline.ts';
 
 const SYNC_MS = 4000;
@@ -56,6 +57,16 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
   const { t, language } = useStaffI18n();
   // Started here with no signal: on screen at once, sent by the next sync.
   const [startedHere] = useState(() => localRollCall(userId));
+  // Kiosk sign-ins this tablet kept with no signal (decision 0090); read again each poll.
+  const [unsent, setUnsent] = useState(unsentOnThisDevice);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setUnsent(unsentOnThisDevice());
+    }, 5_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
   const [call, setCall] = useState<RollCall | null | undefined>(() =>
     startedHere ? asRollCall(startedHere) : undefined,
   );
@@ -288,6 +299,12 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
       {notice === 'noSaved' && <Notice tone="warning">{t('rollCall.noSaved')}</Notice>}
       {notice === 'notKept' && <Notice tone="warning">{t('rollCall.notKept')}</Notice>}
       {notice === 'joined' && <Notice tone="info">{t('rollCall.joined')}</Notice>}
+      {/* Kiosk sign-ins this tablet has not sent yet are on no server list (decision 0090). */}
+      {unsent.length > 0 && (
+        <Notice tone="warning">
+          {t('rollCall.notSent', { names: unsent.map((p) => p.visitorName).join(', ') })}
+        </Notice>
+      )}
 
       {!call || call.finishedAt ? (
         <>
