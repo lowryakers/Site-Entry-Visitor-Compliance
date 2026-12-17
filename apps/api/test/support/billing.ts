@@ -7,8 +7,11 @@ import type {
   BillingProvider,
   CheckoutInput,
   PortalInput,
+  QuantityInput,
+  QuantityPreview,
   SubscriptionSnapshot,
 } from '../../src/billing/provider.ts';
+import type { Plan, SubscriptionStatus } from '@app/shared';
 import { PlanEndedError, WebhookSignatureError } from '../../src/billing/provider.ts';
 import type { CouponFacts } from '../../src/billing/retention.ts';
 import {
@@ -32,6 +35,18 @@ export interface FakeInvoice {
   paidAt: Date;
   amountPaidCents: number;
   payments: { target: RefundTarget; amountPaidCents: number; refunds: FakeRefund[] }[];
+}
+
+/** A stand-in subscription "in Stripe", for quantity changes (decision 0093). */
+export interface FakeSubscription {
+  status: SubscriptionStatus;
+  plan: Plan;
+  unitAmountCents: number;
+  quantity: number;
+  trialEnd: Date | null;
+  currentPeriodEnd: Date | null;
+  cancelAt: Date | null;
+  cancelAtPeriodEnd: boolean;
 }
 
 export class FakeBilling implements BillingProvider {
@@ -235,6 +250,100 @@ export class FakeBilling implements BillingProvider {
       );
     this.cancelledNow.push(subscriptionId);
     return Promise.resolve();
+  }
+
+  // ── Adding a location (decision 0093) ─────────────────────────────────────
+  /** Subscriptions "in Stripe", by id; a quantity call for any other id fails like Stripe's 404. */
+  readonly subscriptions = new Map<string, FakeSubscription>();
+  /** Every setQuantity call, in order, as asked. */
+  readonly quantityCalls: QuantityInput[] = [];
+  /** Every previewQuantity call, in order. */
+  readonly previewCalls: { subscriptionId: string; quantity: number }[] = [];
+  /**
+   * How the next setQuantity calls fail, one entry per call: 'before' (Stripe
+   * refused, nothing changed) or 'after' (Stripe changed it, then the answer
+   * was lost). Empty: they succeed.
+   */
+  quantityFailures: ('before' | 'after')[] = [];
+  /** What the preview's proration lines add up to, per location added, outside a trial. */
+  prorationPerLocationCents = 2_417;
+  private readonly quantityKeys = new Map<string, boolean>();
+
+  addSubscription(id: string, sub: Partial<FakeSubscription> = {}): FakeSubscription {
+    const made: FakeSubscription = {
+      status: 'active',
+      plan: 'monthly',
+      unitAmountCents: 4_900,
+      quantity: 1,
+      trialEnd: null,
+      currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000),
+      cancelAt: null,
+      cancelAtPeriodEnd: false,
+      ...sub,
+    };
+    this.subscriptions.set(id, made);
+    return made;
+  }
+
+  private liveSubscription(id: string): FakeSubscription {
+    const sub = this.subscriptions.get(id);
+    if (!sub)
+      throw new Stripe.errors.StripeInvalidRequestError({
+        message: `No such subscription: '${id}'`,
+        code: 'resource_missing',
+        statusCode: 404,
+      });
+    if (sub.status === 'canceled' || sub.status === 'incomplete_expired')
+      throw new PlanEndedError('This plan has ended.');
+    return sub;
+  }
+
+  previewQuantity(subscriptionId: string, quantity: number): Promise<QuantityPreview> {
+    this.previewCalls.push({ subscriptionId, quantity });
+    try {
+      const sub = this.liveSubscription(subscriptionId);
+      return Promise.resolve({
+        status: sub.status,
+        plan: sub.plan,
+        unitAmountCents: sub.unitAmountCents,
+        quantity: sub.quantity,
+        // Stripe prorates a trial at $0.
+        prorationCents:
+          sub.status === 'trialing'
+            ? 0
+            : (quantity - sub.quantity) * this.prorationPerLocationCents,
+        trialEnd: sub.status === 'trialing' ? sub.trialEnd : null,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        endsAt: sub.cancelAt ?? (sub.cancelAtPeriodEnd ? sub.currentPeriodEnd : null),
+      });
+    } catch (err) {
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+
+  setQuantity(input: QuantityInput): Promise<boolean> {
+    this.quantityCalls.push(input);
+    const failure = this.quantityFailures.shift();
+    const down = () =>
+      new Stripe.errors.StripeAPIError({
+        message: 'An error occurred with our connection to Stripe.',
+        code: 'api_connection_error',
+        statusCode: 500,
+      });
+    if (failure === 'before') return Promise.reject(down());
+    // Stripe's idempotency: the same key answers as the first time, changing nothing.
+    const replay = this.quantityKeys.get(input.idempotencyKey);
+    if (replay !== undefined) return Promise.resolve(replay);
+    try {
+      const sub = this.liveSubscription(input.subscriptionId);
+      const changed = sub.quantity !== input.quantity;
+      sub.quantity = input.quantity;
+      this.quantityKeys.set(input.idempotencyKey, changed);
+      if (failure === 'after') return Promise.reject(down());
+      return Promise.resolve(changed);
+    } catch (err) {
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

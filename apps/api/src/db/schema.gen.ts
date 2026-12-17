@@ -307,6 +307,7 @@ export interface LegalAcceptances {
 }
 
 export interface Locations {
+  add_key: string | null;
   auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;

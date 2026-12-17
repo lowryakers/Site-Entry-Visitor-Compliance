@@ -1361,4 +1361,69 @@ export const staffEs: StaffMessages = {
   'paper.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
   // es: needs a native read
   'paper.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'locations.title': 'Ubicaciones',
+  // es: needs a native read
+  'locations.hint': 'Cada ubicación tiene su propio código QR. Su plan se cobra por ubicación.',
+  // es: needs a native read
+  'locations.countOne': '{n} ubicación',
+  // es: needs a native read
+  'locations.countMany': '{n} ubicaciones',
+  // es: needs a native read
+  'locations.added': 'Agregada el {date}',
+  // es: needs a native read
+  'locations.poster': 'Cartel QR',
+  // es: needs a native read
+  'locations.posterOf': 'Cartel QR de {name}',
+  // es: needs a native read
+  'locations.add': 'Agregar una ubicación',
+  // es: needs a native read
+  'locations.newTitle': 'Nueva ubicación',
+  // es: needs a native read
+  'locations.name': 'Nombre de la ubicación',
+  // es: needs a native read
+  'locations.sameSetup':
+    'Usa los tipos de visitante, acuerdos y reglas de este sitio, y tiene su propio código QR.',
+  // es: needs a native read
+  'locations.continue': 'Continuar',
+  // es: needs a native read
+  'locations.cancel': 'Cancelar',
+  // es: needs a native read
+  'locations.confirmTitle': 'Revise antes de agregar',
+  // es: needs a native read
+  'locations.confirmMonth':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al mes. Stripe agrega {prorated} por el resto de este período de facturación en su próxima factura.',
+  // es: needs a native read
+  'locations.confirmYear':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al año. Stripe agrega {prorated} por el resto de este período de facturación en su próxima factura.',
+  // es: needs a native read
+  'locations.confirmTrialMonth':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al mes, a partir del primer cobro después de que termine su prueba gratis el {date}. No se cobra nada ahora.',
+  // es: needs a native read
+  'locations.confirmTrialYear':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al año, a partir del primer cobro después de que termine su prueba gratis el {date}. No se cobra nada ahora.',
+  // es: needs a native read
+  'locations.confirmEnds':
+    'Su plan está programado para terminar el {date}. Agregar una ubicación no cambia eso.',
+  // es: needs a native read
+  'locations.confirmNone':
+    '¿Agregar {name}? No se cobra nada ahora. Su plan se cobra por ubicación, así que cuando empiece contará {count}.',
+  // es: needs a native read
+  'locations.confirmAdd': 'Agregar ubicación',
+  // es: needs a native read
+  'locations.adding': 'Agregando…',
+  // es: needs a native read
+  'locations.done': 'Se agregó {name}.',
+  // es: needs a native read
+  'locations.newTotalMonth': 'Su plan ahora es de {total} al mes.',
+  // es: needs a native read
+  'locations.newTotalYear': 'Su plan ahora es de {total} al año.',
+  // es: needs a native read
+  'locations.printPoster': 'Imprimir el cartel QR de {name}',
+  // es: needs a native read
+  'locations.addAnother': 'Agregar otra ubicación',
+  // es: needs a native read
+  'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
+  // es: needs a native read
+  'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
 };

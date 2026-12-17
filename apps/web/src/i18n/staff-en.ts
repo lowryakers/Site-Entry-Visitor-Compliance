@@ -1005,6 +1005,43 @@ export const staffEn = {
   'paper.added': 'The paper sheet was added.',
   'paper.tooLarge': 'That file is over 8 MB. Try a smaller photo or PDF.',
   'paper.unreadable': 'That file could not be read. Try a photo or a PDF.',
+  // Locations (decision 0093).
+  'locations.title': 'Locations',
+  'locations.hint': 'Each location has its own QR code. Your plan is charged per location.',
+  'locations.countOne': '{n} location',
+  'locations.countMany': '{n} locations',
+  'locations.added': 'Added {date}',
+  'locations.poster': 'QR poster',
+  'locations.posterOf': 'QR poster for {name}',
+  'locations.add': 'Add a location',
+  'locations.newTitle': 'New location',
+  'locations.name': 'Location name',
+  'locations.sameSetup':
+    'It uses this site’s visitor types, agreements and rules, and gets its own QR code.',
+  'locations.continue': 'Continue',
+  'locations.cancel': 'Cancel',
+  'locations.confirmTitle': 'Check before adding',
+  'locations.confirmMonth':
+    'Add {name}? Your plan goes from {from} to {to}: {total} per month. Stripe adds {prorated} for the rest of this billing period on your next invoice.',
+  'locations.confirmYear':
+    'Add {name}? Your plan goes from {from} to {to}: {total} per year. Stripe adds {prorated} for the rest of this billing period on your next invoice.',
+  'locations.confirmTrialMonth':
+    'Add {name}? Your plan goes from {from} to {to}: {total} per month, starting with the first charge after your free trial ends on {date}. Nothing is charged now.',
+  'locations.confirmTrialYear':
+    'Add {name}? Your plan goes from {from} to {to}: {total} per year, starting with the first charge after your free trial ends on {date}. Nothing is charged now.',
+  'locations.confirmEnds':
+    'Your plan is set to end on {date}. Adding a location doesn’t change that.',
+  'locations.confirmNone':
+    'Add {name}? Nothing is charged now. Your plan is charged per location, so when it starts it counts {count}.',
+  'locations.confirmAdd': 'Add location',
+  'locations.adding': 'Adding…',
+  'locations.done': '{name} is added.',
+  'locations.newTotalMonth': 'Your plan is now {total} per month.',
+  'locations.newTotalYear': 'Your plan is now {total} per year.',
+  'locations.printPoster': 'Print the QR poster for {name}',
+  'locations.addAnother': 'Add another location',
+  'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
+  'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

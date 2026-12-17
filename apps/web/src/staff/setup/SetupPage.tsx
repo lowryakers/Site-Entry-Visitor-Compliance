@@ -15,6 +15,7 @@ import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PackUpdateCard } from './PackUpdatePage.tsx';
 import { IntegrationsSection } from './IntegrationsSection.tsx';
+import { LocationsSection } from './LocationsSection.tsx';
 import { PaperSheetsSection } from './PaperSheetsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
@@ -64,6 +65,10 @@ export function SetupPage({
   // height only when all are in.
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
+  const [locationsIn, setLocationsIn] = useState(false);
+  const locationsLoaded = useCallback(() => {
+    setLocationsIn(true);
+  }, []);
   const [schedulingIn, setSchedulingIn] = useState(false);
   // Emails are the owner's alone (decision 0085): nobody else loads them.
   const isOwner = myRole === 'owner';
@@ -91,6 +96,7 @@ export function SetupPage({
   const allIn =
     lookIn &&
     teamIn &&
+    locationsIn &&
     packIn &&
     (!scheduling || schedulingIn) &&
     (!webhooks || webhooksIn) &&
@@ -124,6 +130,7 @@ export function SetupPage({
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'video', label: t('setup.nav.video') },
     { id: 'team', label: t('team.title') },
+    { id: 'locations', label: t('locations.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
     ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
@@ -265,6 +272,11 @@ export function SetupPage({
 
           <div id="team" className={CARD}>
             <TeamSection myRole={myRole} onLoaded={teamLoaded} />
+          </div>
+
+          {/* Adding a location after sign-up (decision 0093). */}
+          <div id="locations" className={CARD}>
+            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
           </div>
 
           <div id="hosts" className={CARD}>

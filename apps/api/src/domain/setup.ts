@@ -40,6 +40,41 @@ export function isTimeZone(zone: string): boolean {
   }
 }
 
+/**
+ * A location and its "Main entrance" QR entry point: at sign-up, and when a
+ * location is added later (decision 0093), so both are made the same way.
+ */
+export async function insertLocation(
+  tx: TenantTx,
+  orgId: string,
+  input: { name: string; timezone: string; entryToken?: string; addKey?: string },
+): Promise<{ id: string; entryPointId: string }> {
+  const entryToken = input.entryToken ?? newToken();
+  const location = await tx
+    .insertInto('locations')
+    .values({
+      org_id: orgId,
+      name: input.name,
+      timezone: input.timezone,
+      add_key: input.addKey ?? null,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const point = await tx
+    .insertInto('entry_points')
+    .values({
+      org_id: orgId,
+      location_id: location.id,
+      kind: 'qr',
+      label: 'Main entrance',
+      token: entryToken,
+      token_hash: hashToken(entryToken),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return { id: location.id, entryPointId: point.id };
+}
+
 export async function createCustomer(db: Database, input: NewCustomer): Promise<CreatedCustomer> {
   if (!isTimeZone(input.timezone)) throw new Error(`Unknown time zone ${input.timezone}`);
   const orgId = randomUUID();
@@ -49,22 +84,11 @@ export async function createCustomer(db: Database, input: NewCustomer): Promise<
       .insertInto('organizations')
       .values({ id: orgId, name: input.organizationName })
       .execute();
-    const location = await tx
-      .insertInto('locations')
-      .values({ org_id: orgId, name: input.locationName, timezone: input.timezone })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    await tx
-      .insertInto('entry_points')
-      .values({
-        org_id: orgId,
-        location_id: location.id,
-        kind: 'qr',
-        label: 'Main entrance',
-        token: entryToken,
-        token_hash: hashToken(entryToken),
-      })
-      .execute();
+    const location = await insertLocation(tx, orgId, {
+      name: input.locationName,
+      timezone: input.timezone,
+      entryToken,
+    });
     await applyPack(tx, orgId, input.pack, input.setup ?? 'full');
     const owner = input.owner
       ? await tx
