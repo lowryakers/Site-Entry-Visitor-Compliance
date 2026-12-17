@@ -646,6 +646,10 @@ test('a sign-in with no answer in 8 seconds is kept on the phone, and a late ans
   await context.route('**/api/entry/*/visits', (route) => {
     held.push(route);
   });
+  // The kept copy is sent at once through its own address: no signal there
+  // either, until the test has seen it waiting.
+  const noSignalForKept = (route: Route) => route.abort('internetdisconnected');
+  await context.route('**/api/entry/*/offline-visits', noSignalForKept);
   await page.getByLabel(m['agreement.typedOnly']).check();
   await page.getByRole('button', { name: m['agreement.sign'] }).click();
   await page.getByLabel(m['agreement.typedOnly']).check();
@@ -659,6 +663,7 @@ test('a sign-in with no answer in 8 seconds is kept on the phone, and a late ans
   await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
   await expect(page.getByTestId('send-fallback')).toHaveCount(0);
   // The held sign-in reaches the site after all: the kept copy goes, one visit.
+  await context.unroute('**/api/entry/*/offline-visits', noSignalForKept);
   for (const r of held) await r.continue();
   await expect.poll(() => waitingOnPhone(page)).toEqual([]);
   await expect(page.getByTestId('phone-waiting')).toHaveCount(0);
