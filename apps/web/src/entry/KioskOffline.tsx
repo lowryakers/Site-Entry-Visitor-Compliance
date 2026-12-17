@@ -248,7 +248,7 @@ export function startKiosk(token: string, phone = false): () => void {
   if (!phone) void loadCatalog('es').catch(() => undefined);
   // The code that sends a photo to the bucket, so choosing one never needs the network.
   void import('../ui/upload-engine.ts').catch(() => undefined);
-  if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  if (!phone && import.meta.env.PROD && 'serviceWorker' in navigator) // DIAG-2
     navigator.serviceWorker
       .register('/entry-sw.js', { scope: '/e/' })
       .then(() => navigator.serviceWorker.ready)
