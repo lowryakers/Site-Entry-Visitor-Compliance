@@ -6,7 +6,7 @@ import { localize } from '@app/shared/locale';
 import { REUSE_DEFAULT_MONTHS, REUSE_MAX_MONTHS, type AgreementReuse } from '@app/shared/reuse';
 import { useId, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
@@ -81,7 +81,7 @@ function AgreementForm({
   const create = () =>
     run(async () => {
       const next = await saved.run(() =>
-        api.createAgreement({
+        staffApi.createAgreement({
           title: cleanText(title),
           body: cleanText(body),
           requireSignature,
@@ -100,13 +100,13 @@ function AgreementForm({
       const next = await saved.run(async () => {
         let latest: SiteContent | null = null;
         if (wordingChanged) {
-          latest = await api.reviseAgreement(existing.id, {
+          latest = await staffApi.reviseAgreement(existing.id, {
             title: cleanText(title),
             body: cleanText(body),
           });
         }
         if (settingsChanged) {
-          latest = await api.agreementSettings(existing.id, {
+          latest = await staffApi.agreementSettings(existing.id, {
             requireSignature,
             retired: existing.retired,
             ...rule(),
@@ -122,7 +122,7 @@ function AgreementForm({
       if (!existing) return;
       setContent(
         await trackSave(() =>
-          api.agreementSettings(existing.id, {
+          staffApi.agreementSettings(existing.id, {
             requireSignature: existing.requireSignature,
             retired,
             // Retiring keeps the rule as it is.
