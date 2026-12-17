@@ -1,6 +1,6 @@
 # 0093 visits.answers stays: the other questions' answers, screening kept as "passed"
 
-**Status: Proposed (awaiting the owner, December 17, 2026).** No migration, no
+**Status: Accepted (owner, December 17, 2026).** No migration, no
 change to what is written or read.
 
 **Question:** decision 0021 keeps a screening answer as "passed", never the
@@ -70,7 +70,7 @@ The single-path tests stay too: `test/api/retention.test.ts` ("screening
 answers are kept as passed") and the invite at the gate in
 `test/api/invites.test.ts`.
 
-**Not answered here (for the owner):**
+**Caveats, and one question left open:**
 
 - Production's count is `runScreeningCheck`, as printed in the deploy logs
   before 0031 (`docs/screening-scrub.md`). It was not read for this note.
