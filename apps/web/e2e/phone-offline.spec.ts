@@ -849,18 +849,39 @@ async function countKeptReads(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { keptReads: number };
     w.keptReads = 0;
+    (window as unknown as { phoneReads: number }).phoneReads = 0;
     const get = Object.getOwnPropertyDescriptor(Storage.prototype, 'getItem')?.value as (
       this: Storage,
       key: string,
     ) => string | null;
     Storage.prototype.getItem = function (this: Storage, key: string) {
       if (key.startsWith('entrisa:kiosk:') || key.startsWith('entrisa:phone:')) w.keptReads++;
+      if (key.startsWith('entrisa:phone:'))
+        (window as unknown as { phoneReads: number }).phoneReads++;
       return get.call(this, key);
     };
   });
 }
 const keptReads = (page: Page) =>
   page.evaluate(() => (window as unknown as { keptReads: number }).keptReads);
+/**
+ * Waits until the phone's offline code is running and its page-open pass is
+ * done: it has read what it keeps, and the reads stop changing across a
+ * second of the page's clock.
+ */
+async function settled(page: Page) {
+  // The phone's own code has read what it keeps at least once.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { phoneReads: number }).phoneReads))
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () => {
+      const before = await keptReads(page);
+      await page.clock.runFor(1_000);
+      return (await keptReads(page)) - before;
+    })
+    .toBe(0);
+}
 const resetKeptReads = (page: Page) =>
   page.evaluate(() => {
     (window as unknown as { keptReads: number }).keptReads = 0;
@@ -877,7 +898,7 @@ test('with nothing waiting, an open page does no work every 2 or 15 seconds, onl
   await expect.poll(() => passKept(page)).toHaveLength(1);
   // The pass page, open, nothing waiting: once its page-open pass is done, a
   // minute of its clock.
-  await page.clock.runFor(5_000);
+  await settled(page);
   await resetKeptReads(page);
   await page.clock.runFor(60_000);
   expect(await keptReads(page)).toBe(0);
@@ -886,7 +907,7 @@ test('with nothing waiting, an open page does no work every 2 or 15 seconds, onl
   await expect(
     page.getByRole('heading', { name: CATALOG.en['entry.alreadySignedIn'] }),
   ).toBeVisible();
-  await page.clock.runFor(5_000);
+  await settled(page);
   await resetKeptReads(page);
   await page.clock.runFor(60_000);
   expect(await keptReads(page)).toBe(0);
