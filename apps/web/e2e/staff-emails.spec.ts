@@ -8,12 +8,24 @@
 // (EMAIL_TRANSPORT=log) never refuses; the API suite proves the note from a real
 // refused send (apps/api/test/api/staff-emails.test.ts). Here the API's answer
 // is marked, to check what the note looks like and that it reads well.
+//
+// One test per thing proved. Sign-up and the driver's visit are not these
+// tests' subject (signUpSite's and the visitor suites' are): each test sets
+// them up with the requests the form and the phone send, so the browser's work
+// is the screen under test.
 import { mkdirSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import type {
+  EntryConfig,
+  SignInRequest,
+  SignInResponse,
+  StaffEmailSettingsUpdate,
+} from '@app/shared';
+import { shownQuestions } from '@app/shared/rules';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
-import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
-import { CATALOG } from './packs.ts';
+import { signUpSiteByRequest, type Site } from './accounts.ts';
+import { E2E_PHONE, screenIsSound, useLanguage } from './flows.ts';
+import { CATALOG, PACKS } from './packs.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
@@ -37,14 +49,68 @@ async function markAnswer(page: Page, path: string, edit: (json: unknown) => unk
   });
 }
 
+const origin = () => ({ origin: new URL(test.info().project.use.baseURL ?? '').origin });
+
+/**
+ * A driver on site: the sign-in the visitor's phone sends at the site's QR
+ * code (the details, answers that let them in, each agreement signed), which
+ * driverArrives drives through the screens.
+ */
+async function driverOnSite(page: Page, site: Site, first: string) {
+  const key = PACKS.find((p) => p.id === 'starter')?.visitorTypes.find(
+    (t) => t.key === 'driver',
+  )?.key;
+  if (!key) throw new Error('starter pack has no driver');
+  const token = site.qrPath.split('/').pop() ?? '';
+  const config = (await (await page.request.get(`/api/entry/${token}`)).json()) as EntryConfig;
+  const type = config.visitorTypes.find((v) => v.key === key);
+  if (!type) throw new Error('the site has no driver');
+  const answers: Record<string, string> = {};
+  for (const q of type.questions)
+    if (shownQuestions(type.questions, answers).includes(q))
+      answers[q.key] =
+        q.type === 'yes_no'
+          ? (q.allowedAnswer ?? 'no')
+          : q.type === 'choice'
+            ? (q.options[0]?.value ?? '')
+            : 'Line 3';
+  const request: SignInRequest = {
+    visitorTypeId: type.id,
+    language: 'en',
+    person: { firstName: first, lastName: 'Muster', phone: E2E_PHONE },
+    answers,
+    signatures: type.agreements.map((a) => ({
+      revisionId: a.revisionId,
+      contentHash: a.contentHash.en ?? '',
+      signedName: `${first} Muster`,
+    })),
+    documents: [],
+  };
+  const sent = await page.request.post(`/api/entry/${token}/visits`, {
+    data: request,
+    headers: origin(),
+  });
+  expect(sent.status(), `the sign-in answered ${await sent.text()}`).toBe(200);
+  expect(((await sent.json()) as SignInResponse).outcome).toBe('signed_in');
+}
+
 for (const language of ['en', 'es'] as const) {
-  test(`${language}: the owner's emails, the red notes, and Help`, async ({ page }, info) => {
-    const m = CATALOG[language];
-    const device = info.project.name;
+  const m = CATALOG[language];
+
+  /** A new site, signed in as its owner, with a driver on site, in `language`. */
+  async function siteWithADriver(page: Page, label: string) {
     await useLanguage(page, 'en');
-    const site = await signUpSite(page, `staff-emails-${language}-${device}`);
-    await driverArrives(page, site.qrPath, 'Rosa');
+    const site = await signUpSiteByRequest(page, label);
+    await driverOnSite(page, site, 'Rosa');
     await useLanguage(page, language);
+    return site;
+  }
+
+  test(`${language}: the owner's emails, weekly on, the daily log on and off, saved`, async ({
+    page,
+  }, info) => {
+    const device = info.project.name;
+    await siteWithADriver(page, `staff-emails-${language}-${device}`);
 
     // Setup, Emails: the weekly line on, the daily log off until an address is typed.
     await page.goto('/app/setup#emails');
@@ -69,19 +135,39 @@ for (const language of ['en', 'es'] as const) {
     await page.reload();
     await expect(emails.getByRole('switch', { name: m['emails.weekly'] })).not.toBeChecked();
     await expect(emails.getByLabel(m['emails.dailyTo'])).toHaveValue('');
+  });
+
+  test(`${language}: Hosts, the red note when a host's alert did not go through`, async ({
+    page,
+  }, info) => {
+    const device = info.project.name;
+    await siteWithADriver(page, `staff-emails-hosts-${language}-${device}`);
+    // Setup as the emails test above leaves it: the weekly line off, no daily log
+    // (the PUT the Emails section sends).
+    const update: StaffEmailSettingsUpdate = { weeklySummary: false, dailyLogTo: null, language };
+    const saved = await page.request.put('/api/staff/email-settings', {
+      data: update,
+      headers: origin(),
+    });
+    expect(saved.status(), `email settings answered ${await saved.text()}`).toBe(200);
 
     // Hosts: the owner's address, its last alert marked as not through.
     await markAnswer(page, '/api/staff/content', (json) => {
       const content = json as { hosts: { alertFailed: boolean }[] };
       return { ...content, hosts: content.hosts.map((h) => ({ ...h, alertFailed: true })) };
     });
-    // Only the hash changes from the page above, so it is loaded again.
     await page.goto('/app/setup#hosts');
-    await page.reload();
     const hosts = page.locator('#hosts');
     await expect(hosts.getByText(m['hosts.alertFailed'])).toBeVisible();
     await screenIsSound(page);
     await shoot(page, hosts, `hosts-${language}-${device}`);
+  });
+
+  test(`${language}: On site now, the red note on a visitor whose host was not told`, async ({
+    page,
+  }, info) => {
+    const device = info.project.name;
+    await siteWithADriver(page, `staff-emails-on-site-${language}-${device}`);
 
     // On site: the visitor whose host was not told.
     await markAnswer(page, '/api/staff/on-site', (json) =>
@@ -92,10 +178,17 @@ for (const language of ['en', 'es'] as const) {
     await expect(note).toBeVisible();
     await screenIsSound(page);
     await shoot(page, page.locator('main'), `on-site-${language}-${device}`);
+  });
+
+  test(`${language}: Help after a refused request, the email names the site, page and error`, async ({
+    page,
+  }, info) => {
+    const device = info.project.name;
+    const label = `staff-emails-help-${language}-${device}`;
+    await siteWithADriver(page, label);
 
     // Help, after a request the API refused: the email names the site, the
     // page and that refusal's id, and the panel says when a reply comes.
-    await page.unrouteAll();
     const refused = page.waitForResponse((r) => r.url().includes('/api/staff/visits/'));
     await page.goto('/app/visits/00000000-0000-4000-8000-000000000000');
     const errorId = ((await (await refused).json()) as { error: { id: string } }).error.id;
@@ -112,7 +205,7 @@ for (const language of ['en', 'es'] as const) {
     const href = (await link.getAttribute('href')) ?? '';
     expect(href.startsWith('mailto:hello@entrisa.com?')).toBe(true);
     const mail = new URLSearchParams(href.slice(href.indexOf('?') + 1));
-    expect(mail.get('subject')).toContain(`staff-emails-${language}-${device}`);
+    expect(mail.get('subject')).toContain(label);
     expect(mail.get('body')).toContain('/app/visits/00000000-0000-4000-8000-000000000000');
     expect(mail.get('body')).toContain(errorId);
     await screenIsSound(page);
