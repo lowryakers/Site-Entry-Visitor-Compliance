@@ -275,7 +275,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
             phone: c.site.fallback.phone,
           });
         if (current) setConfig(c);
-        // A kiosk, or a visitor's own phone (decision 0093), keeps its form and
+        // A kiosk, or a visitor's own phone (decision 0094), keeps its form and
         // fetches its offline part while it has signal. Never the demo.
         if (!load && !c.site.demo)
           loadKiosk().then(
@@ -772,7 +772,7 @@ function SignInFlow({
     // The tablet could not keep it either: the paper sheet (decision 0072).
     if (stop === 'failed') setSendFailed(true);
     else if (stop) setStep({ name: 'blocked', message: stop });
-    // A visitor's own phone (decision 0093): its pass, saying it is not sent yet.
+    // A visitor's own phone (decision 0094): its pass, saying it is not sent yet.
     else if (kept.passToken) toPass(vt, kept.passToken, '?kept=in');
     else
       setStep({
@@ -843,7 +843,7 @@ function SignInFlow({
         if (e !== kiosk.KEEP) kiosk.markOffline();
         const stop = await kiosk
           .keepFrom(entryToken, vt, {
-            // On a visitor's own phone the refusal carries its pass too (decision 0093).
+            // On a visitor's own phone the refusal carries its pass too (decision 0094).
             ...kiosk.newIds(!config.site.kiosk),
             request: { ...screeningRequest(vt), signatures: [] },
             given: {},
@@ -954,7 +954,7 @@ function SignInFlow({
         return;
       }
       // The sign-in's own id (decision 0090), and on a phone its pass
-      // (decision 0093): sent now, and kept with it if the answer does not
+      // (decision 0094): sent now, and kept with it if the answer does not
       // come, so the two are one visit with one pass.
       const ids = keeps ? kiosk.newIds(!config.site.kiosk) : null;
       kept = ids ? { ...ids, request, given, videoWatched: watchedNow.current } : null;

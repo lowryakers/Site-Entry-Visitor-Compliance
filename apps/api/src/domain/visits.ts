@@ -574,7 +574,7 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
-  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0093).
+  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0094).
   if (request.passToken && !request.clientId)
     throw badRequest('A pass is sent with its sign-in id');
   // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
@@ -736,7 +736,7 @@ export async function signIn(
   // Which phone this visit was signed in on: the token it showed, or a new one.
   const returning = await tokenForVisit(tx, entry, personId, presented, request.person.email);
 
-  // A phone's own pass, made with its id (decision 0093), else a new one.
+  // A phone's own pass, made with its id (decision 0094), else a new one.
   const passToken = request.passToken ?? newToken();
   const visit = await tx
     .insertInto('visits')
@@ -1012,7 +1012,7 @@ export async function signOutSelf(
 }
 
 /**
- * A sign-out the visitor's own phone kept with no signal (decision 0093),
+ * A sign-out the visitor's own phone kept with no signal (decision 0094),
  * arriving later. The visit closes when the server receives it, as any
  * sign-out, so On site now and every list stay on one clock; the phone's
  * time is kept beside it. A visit already closed (by staff, at the end of the

@@ -523,7 +523,7 @@ export const entryRoutes =
       },
     );
 
-    // A sign-out the visitor's own phone kept with no signal (decision 0093),
+    // A sign-out the visitor's own phone kept with no signal (decision 0094),
     // sent when it has one: closed now, with the phone's time beside it. Sent
     // again, it changes nothing. 404 while the server has no such pass.
     app.post(

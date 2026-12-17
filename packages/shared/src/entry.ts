@@ -240,7 +240,7 @@ export const SignInRequest = z.strictObject({
   clientId: z.uuid().optional(),
   /**
    * A visitor's own phone's pass for this sign-in, made on the phone with its
-   * id (decision 0093): the same pass whether the sign-in arrives now or is
+   * id (decision 0094): the same pass whether the sign-in arrives now or is
    * kept and sent later, so the phone can show it and sign out with it before
    * the server has answered. 192 random bits, as a pass the server makes.
    * Only with clientId; never from a kiosk.
@@ -460,7 +460,7 @@ export const OfflineBatchResponse = z.object({
 export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;
 
 /**
- * A sign-out a visitor's own phone made with no signal (decision 0093), sent
+ * A sign-out a visitor's own phone made with no signal (decision 0094), sent
  * later to its pass: the phone's clock when they tapped Sign out, and when it
  * sent it. The visit is closed when the server receives it; the phone's time
  * is kept beside it.

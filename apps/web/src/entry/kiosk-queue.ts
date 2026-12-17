@@ -1,6 +1,6 @@
 // Sign-ins finished with no signal, kept on the device and sent in order when
 // the signal is back. Written for a kiosk tablet (decision 0090); nothing here
-// knows it is one, and a visitor's own phone uses it as it is (decision 0093).
+// knows it is one, and a visitor's own phone uses it as it is (decision 0094).
 //
 // The rules:
 // - A sign-in is kept with an id made here, before anything is sent. The
@@ -111,7 +111,7 @@ const expired = (k: KeptSignIn, now: number) =>
  */
 export async function expireOld(
   token: string,
-  /** A visitor's own phone says so on screen (decision 0093); a kiosk just deletes it. */
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just deletes it. */
   onExpired?: (k: KeptSignIn) => void,
 ): Promise<void> {
   const now = Date.now();
@@ -131,7 +131,7 @@ let sending: Promise<'sent' | 'later'> | null = null;
 export function flush(
   token: string,
   send: Send,
-  /** A visitor's own phone says so on screen (decision 0093); a kiosk just drops it. */
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
   onExpired?: (k: KeptSignIn) => void,
 ): Promise<'sent' | 'later'> {
   sending ??= (async () => {

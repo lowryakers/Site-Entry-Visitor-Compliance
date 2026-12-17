@@ -276,7 +276,7 @@ it('an agreement re-issued since the tablet loaded it: the revision signed is re
   expect(rows.map((r) => r.agreement_revision_id)).toContain(signed);
 });
 
-it('a phone’s kept sign-in carries its own pass, and a kiosk’s never does (decision 0093)', async () => {
+it('a phone’s kept sign-in carries its own pass, and a kiosk’s never does (decision 0094)', async () => {
   const k = await newKiosk();
   // At a QR poster, without the pass the phone made: refused, nothing stored.
   const qr = await results(k, [kept(k, 1)]).then(() =>

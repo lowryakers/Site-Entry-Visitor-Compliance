@@ -375,7 +375,7 @@ test('a returning visitor on their own phone does less than on the first visit',
   expect(closed.status()).toBe(200);
 
   // Nothing of the answers stays on the phone (decision 0021): the kept form
-  // is exactly the server's (decision 0093), and nothing else names a question
+  // is exactly the server's (decision 0094), and nothing else names a question
   // (kept-storage.ts, the same rule as a kiosk's).
   await expect
     .poll(() =>

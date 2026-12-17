@@ -1,5 +1,5 @@
 // What a visitor's own phone says about sign-ins and sign-outs kept with no
-// signal (decision 0093): plainly, on the check-in page and the pass, while
+// signal (decision 0094): plainly, on the check-in page and the pass, while
 // anything waits to be sent, and once anything was given up unsent. Never in
 // the first download.
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';

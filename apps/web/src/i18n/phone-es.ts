@@ -1,4 +1,4 @@
-// es: needs a native read (every string in this file is new, decision 0093).
+// es: needs a native read (every string in this file is new, decision 0094).
 import type { PhoneMessageKey } from './phone-en.ts';
 
 export const phoneEs: Record<PhoneMessageKey, string> = {

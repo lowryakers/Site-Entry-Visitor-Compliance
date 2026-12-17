@@ -73,7 +73,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
-  // What this phone kept with no signal (decision 0093), re-read when it changes.
+  // What this phone kept with no signal (decision 0094), re-read when it changes.
   useKeptOnPhone(entryToken);
   const queued = keptSignIn(entryToken, passToken);
   const keptOut = keptSignOuts(entryToken).find((o) => o.passToken === passToken);
@@ -229,7 +229,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     // "Visitor sign-in by Entrisa" under the pass (decision 0055), if the site shows it.
     <EntrisaLinkProvider place={pass.entrisaLink ? 'visitor-pass' : null}>
       {demo && <DemoBanner />}
-      {/* What waits to be sent from this phone, and what was not sent (decision 0093). */}
+      {/* What waits to be sent from this phone, and what was not sent (decision 0094). */}
       <PhoneStatus token={entryToken} />
       <Screen
         eyebrow={siteLabel(pass)}

@@ -1,4 +1,4 @@
-# 0093 A second visit and a sign-out with no signal on a visitor's own phone
+# 0094 A second visit and a sign-out with no signal on a visitor's own phone
 
 **Status: Accepted (owner, December 15, 2026)** (PR-T of the December 14 build
 plan). Builds on decision 0090 (sign-in with no signal on a kiosk tablet) and

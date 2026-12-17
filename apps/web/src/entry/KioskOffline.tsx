@@ -1,5 +1,5 @@
 // A kiosk tablet with no signal (decision 0090), and a visitor's own phone
-// after its first scan (decision 0093): fetched only once the form has loaded,
+// after its first scan (decision 0094): fetched only once the form has loaded,
 // never in a visitor's first download. It
 // - keeps the sign-in form this tablet last loaded, so the tablet opens and
 //   signs people in with none;
@@ -54,7 +54,7 @@ export function keptConfig(token: string): EntryConfig | null {
   try {
     const text = localStorage.getItem(KIOSK_CONFIG + token);
     const config = text ? (JSON.parse(text) as EntryConfig) : null;
-    // A kiosk's, or a visitor's own phone's (decision 0093); never the demo's.
+    // A kiosk's, or a visitor's own phone's (decision 0094); never the demo's.
     return config && !config.site.demo ? config : null;
   } catch {
     return null;
@@ -89,7 +89,7 @@ const sender =
  * Deletes what is past the device's 7 days, whatever its state (refused ones
  * too), then sends what is waiting. Runs when the page opens, when the signal
  * comes back, after each new sign-in, and every 15 seconds. On a phone, its
- * sign-outs too, and it says what it deleted unsent (decision 0093).
+ * sign-outs too, and it says what it deleted unsent (decision 0094).
  */
 export async function sendNow(token: string, phone = false): Promise<void> {
   if (phone) {
@@ -104,7 +104,7 @@ export async function sendNow(token: string, phone = false): Promise<void> {
 
 /**
  * A new sign-in's id, made before it is sent (decision 0090), and on a
- * visitor's own phone its pass too (decision 0093), so the phone can show the
+ * visitor's own phone its pass too (decision 0094), so the phone can show the
  * pass and sign out with it whether the sign-in is sent now or later.
  */
 export const newIds = (phone: boolean): { clientId: string; passToken?: string } => ({
@@ -126,7 +126,7 @@ export async function keepSignIn(
 /** A sign-in on its way, as it would be kept if no answer comes. */
 export interface KeptRequest {
   clientId: string;
-  /** A visitor's own phone's pass (decision 0093). */
+  /** A visitor's own phone's pass (decision 0094). */
   passToken?: string | undefined;
   request: PreviewSignInRequest;
   given: Record<string, GivenDocument>;
@@ -253,7 +253,7 @@ export function startKiosk(token: string, phone = false): () => void {
       .register('/entry-sw.js', { scope: '/e/' })
       .then(() => navigator.serviceWorker.ready)
       // A phone fetches every screen of a second visit and a sign-out now,
-      // while it has signal (decision 0093): the worker keeps what was fetched.
+      // while it has signal (decision 0094): the worker keeps what was fetched.
       .then((registration) => (phone ? fetchScreens().then(() => registration) : registration))
       .then((registration) => {
         // The files this page loaded before the worker was there to see them.

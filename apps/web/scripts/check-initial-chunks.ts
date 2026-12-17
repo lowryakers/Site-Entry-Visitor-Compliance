@@ -34,7 +34,7 @@ const parts = {
   invite: Object.keys(inviteEn),
   // A kiosk tablet with no signal (decision 0090).
   kiosk: Object.keys(kioskEn),
-  // A visitor's own phone with no signal (decision 0093).
+  // A visitor's own phone with no signal (decision 0094).
   phone: Object.keys(phoneEn),
   staff: Object.keys(staffEn),
   // The site's safety video player (decision 0089).
@@ -64,7 +64,7 @@ const ON_DEMAND = [
   'WelcomeBack',
   'SafetyVideo',
   'KioskOffline',
-  // A visitor's own phone with no signal (decision 0093): its screens and its queue.
+  // A visitor's own phone with no signal (decision 0094): its screens and its queue.
   'PhoneOffline',
   'phone-offline',
 ];

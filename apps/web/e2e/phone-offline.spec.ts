@@ -1,5 +1,5 @@
 // A second visit and a sign-out with no signal on a visitor's own phone
-// (decision 0093). After the first scan the phone keeps the site's form; with
+// (decision 0094). After the first scan the phone keeps the site's form; with
 // no signal it signs in from it, shows its pass marked "Not sent yet", signs
 // out the same way, and sends both, in order, when the signal is back. What
 // the phone drops unsent (Safari clearing its data, 7 days without signal) is
@@ -725,7 +725,7 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-/** The open pass this phone keeps for the link (decision 0093), if any. */
+/** The open pass this phone keeps for the link (decision 0094), if any. */
 const passKept = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
 

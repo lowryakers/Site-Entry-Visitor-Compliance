@@ -1,5 +1,5 @@
 // A sign-in a kiosk tablet (decision 0090) or a visitor's own phone (decision
-// 0093) finished with no signal, arriving when the signal is back. The person is already inside: what the tablet
+// 0094) finished with no signal, arriving when the signal is back. The person is already inside: what the tablet
 // recorded is recorded, with the tablet's clock beside the server's. It is
 // never refused for a rule that changed after the tablet loaded the form (new
 // wording, a document rule, the day's upload limit); only a request that could
@@ -50,7 +50,7 @@ export const NOT_KEPT = () =>
   new HttpError(403, 'forbidden', 'The demo keeps nothing with no signal.');
 
 /**
- * A pass the phone made itself (decision 0093) that another visit already
+ * A pass the phone made itself (decision 0094) that another visit already
  * has: never by chance (192 random bits), so a request that could not have
  * come from the phone's own code.
  */
@@ -78,7 +78,7 @@ export function recordedOnServerClock(
 }
 
 /**
- * A kept sign-in or sign-out (decisions 0090, 0093): never sent before it was
+ * A kept sign-in or sign-out (decisions 0090, 0094): never sent before it was
  * made, and refused once older than the device keeps one, by the server's
  * clock (410 offline_expired).
  */
@@ -114,7 +114,7 @@ export async function signInOffline(
   // The demo keeps nothing (decision 0049).
   if (entry.demo) throw NOT_KEPT();
   // A visitor's own phone made its pass with the sign-in, to show it and sign
-  // out with it before this arrived (decision 0093). A shared tablet is never
+  // out with it before this arrived (decision 0094). A shared tablet is never
   // given one.
   if ((point.kind === 'qr') !== (request.passToken !== undefined))
     throw badRequest(
@@ -263,7 +263,7 @@ export async function signInOffline(
       host_name: host?.name ?? request.hostName ?? null,
       answers: JSON.stringify(records),
       questions_sha256: createHash('sha256').update(JSON.stringify(type.questions)).digest('hex'),
-      // The phone's own pass (decision 0093); a kiosk is never given one.
+      // The phone's own pass (decision 0094); a kiosk is never given one.
       pass_token_hash: hashToken(request.passToken ?? newToken()),
       documents_required: required,
       uploads_refused: refused,
