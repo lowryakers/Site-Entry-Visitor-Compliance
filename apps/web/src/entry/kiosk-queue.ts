@@ -1,0 +1,187 @@
+// Sign-ins finished with no signal, kept on the device and sent in order when
+// the signal is back. Written for a kiosk tablet (decision 0090); nothing here
+// knows it is one, and a visitor's own phone uses it as it is (decision 0094).
+//
+// The rules:
+// - A sign-in is kept with an id made here, before anything is sent. The
+//   server stores one visit (or one refusal) per id, so sending again after
+//   a lost answer is always safe.
+// - Never a screening answer: only "passed" or "stopped" (decision 0021).
+//   The type below has no field that could hold one.
+// - Sent oldest first; files kept here go one sign-in at a time, others up to
+//   25 at once. A file already in the bucket is named by its upload id only.
+// - Removed, with its files, as soon as the server has it. Removed unsent once
+//   it is older than OFFLINE_EXPIRE_DAYS by this device's clock.
+// - One the server refused for good (it could not have come from the form)
+//   stays, marked, and is not sent again: staff see it as not sent.
+import type {
+  DocumentKind,
+  ErrorCode,
+  LocalizedText,
+  OfflineBatchResponse,
+  OfflineSignInRequest,
+} from '@app/shared';
+import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
+import { KIOSK_QUEUE } from './kiosk-keys.ts';
+import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
+
+export interface KeptSignIn {
+  request: Omit<OfflineSignInRequest, 'sentAt' | 'documents'>;
+  /**
+   * Its documents: a file waiting in IndexedDB, sent with it, or one that
+   * reached the bucket before the signal dropped, named by its upload id.
+   */
+  files: ({ kind: DocumentKind; expiresOn: string } | { kind: DocumentKind; uploadId: string })[];
+  /** For this device's On site now (staff, decision 0090): the type's name. */
+  typeName: LocalizedText;
+  /** The server refused it for a reason a resend will not change. */
+  refused?: ErrorCode;
+}
+
+const BATCH = 25;
+const DAY_MS = 86_400_000;
+
+export type Send = (signIns: OfflineSignInRequest[]) => Promise<OfflineBatchResponse>;
+
+function read(token: string): KeptSignIn[] {
+  try {
+    const text = localStorage.getItem(KIOSK_QUEUE + token);
+    return text ? (JSON.parse(text) as KeptSignIn[]) : [];
+  } catch {
+    return [];
+  }
+}
+function write(token: string, list: KeptSignIn[]) {
+  if (list.length) localStorage.setItem(KIOSK_QUEUE + token, JSON.stringify(list));
+  else localStorage.removeItem(KIOSK_QUEUE + token);
+}
+
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const l of listeners) l();
+};
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  // Another tab of this device (the staff app) changed it.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key?.startsWith(KIOSK_QUEUE)) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export const kept = (token: string): KeptSignIn[] => read(token);
+
+/**
+ * Keeps a finished sign-in. Its files first: a sign-in is in the list only
+ * once everything it needs is kept. Throws if the device cannot keep it.
+ */
+export async function keep(
+  token: string,
+  signIn: KeptSignIn,
+  files: { kind: DocumentKind; data: string }[],
+): Promise<void> {
+  for (const f of files) await keepFile(signIn.request.clientId, f.kind, f.data);
+  const list = read(token);
+  if (!list.some((k) => k.request.clientId === signIn.request.clientId)) list.push(signIn);
+  write(token, list);
+  changed();
+}
+
+/** The server has it (by another way, e.g. an answer that came late): it goes. */
+export async function forget(token: string, clientId: string): Promise<void> {
+  write(
+    token,
+    read(token).filter((k) => k.request.clientId !== clientId),
+  );
+  await dropFiles(clientId).catch(() => undefined);
+  changed();
+}
+
+const expired = (k: KeptSignIn, now: number) =>
+  now - Date.parse(k.request.recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
+
+/**
+ * Deletes every kept sign-in older than OFFLINE_EXPIRE_DAYS by this device's
+ * clock, with its files, whatever its state: waiting, or refused by the
+ * server. Nothing a visitor gave stays on the device longer than that.
+ */
+export async function expireOld(
+  token: string,
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just deletes it. */
+  onExpired?: (k: KeptSignIn) => void,
+): Promise<void> {
+  const now = Date.now();
+  for (const k of read(token).filter((x) => expired(x, now))) {
+    onExpired?.(k);
+    await forget(token, k.request.clientId);
+  }
+}
+
+let sending: Promise<'sent' | 'later'> | null = null;
+
+/**
+ * Sends what is kept, oldest first, until all is sent or one send fails.
+ * 'later': it stopped for want of a connection or a working server.
+ * One flush at a time; a second call shares the first.
+ */
+export function flush(
+  token: string,
+  send: Send,
+  /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
+  onExpired?: (k: KeptSignIn) => void,
+): Promise<'sent' | 'later'> {
+  sending ??= (async () => {
+    try {
+      for (;;) {
+        await expireOld(token, onExpired);
+        const open = read(token).filter((k) => !k.refused);
+        const first = open[0];
+        if (!first) return 'sent';
+        // A sign-in with files kept here goes alone; others go together, up to the next one.
+        const heavy = (k: KeptSignIn) => k.files.some((f) => !('uploadId' in f));
+        const withFiles = open.findIndex(heavy);
+        const sendNow = heavy(first)
+          ? [first]
+          : open.slice(0, withFiles === -1 ? BATCH : Math.min(BATCH, withFiles));
+        const signIns: OfflineSignInRequest[] = [];
+        for (const k of sendNow) {
+          const documents = [];
+          for (const f of k.files) {
+            if ('uploadId' in f) {
+              documents.push(f);
+              continue;
+            }
+            const data = await keptFile(k.request.clientId, f.kind);
+            if (data) documents.push({ ...f, data });
+          }
+          signIns.push({ ...k.request, sentAt: new Date().toISOString(), documents });
+        }
+        let answer: OfflineBatchResponse;
+        try {
+          answer = await send(signIns);
+        } catch {
+          return 'later';
+        }
+        for (const r of answer.results) {
+          if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
+          else {
+            write(
+              token,
+              read(token).map((k) =>
+                k.request.clientId === r.clientId ? { ...k, refused: r.error.code } : k,
+              ),
+            );
+            changed();
+          }
+        }
+      }
+    } finally {
+      sending = null;
+    }
+  })();
+  return sending;
+}

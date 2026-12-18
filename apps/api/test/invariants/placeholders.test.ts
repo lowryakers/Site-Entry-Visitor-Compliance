@@ -40,6 +40,28 @@ describe('placeholders match between English and Spanish', () => {
     expect(mismatches(english, spanish)).toEqual([]);
   });
 
+  // Every catalog pair in the web app's i18n folder, found by name (x-en.ts and
+  // x-es.ts), so a catalog added later is checked without listing it here.
+  it('every web catalog pair, found by file name', async () => {
+    const dir = fileURLToPath(new URL('../../../web/src/i18n/', import.meta.url));
+    const pairs = readdirSync(dir)
+      .map((f) => /^(\w+)-en\.ts$/.exec(f)?.[1])
+      .filter((name): name is string => name !== undefined);
+    expect(pairs).toContain('kiosk');
+    const only = async (file: string) =>
+      Object.values((await import(join(dir, file))) as Record<string, unknown>).find(
+        (v): v is Record<string, string> => typeof v === 'object' && v !== null,
+      ) ?? {};
+    for (const name of pairs) {
+      const english = await only(`${name}-en.ts`);
+      const spanish = await only(`${name}-es.ts`);
+      expect(Object.keys(spanish).sort(), `${name}-es.ts has every key`).toEqual(
+        Object.keys(english).sort(),
+      );
+      expect(mismatches(english, spanish), name).toEqual([]);
+    }
+  });
+
   it('every { en, es } pair exported from the API source', async () => {
     const src = fileURLToPath(new URL('../../src/', import.meta.url));
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' })

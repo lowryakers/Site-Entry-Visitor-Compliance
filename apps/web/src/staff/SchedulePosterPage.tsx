@@ -2,7 +2,7 @@
 // the check-in poster, with the booking link's QR code.
 import type { Branding, ScheduleSettings } from '@app/shared';
 import { useEffect, useState } from 'react';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { schedulingApi } from '../scheduling-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
@@ -14,7 +14,7 @@ export function SchedulePosterPage({ organizationName }: { organizationName: str
   const [branding, setBranding] = useState<Branding | null>(null);
   useEffect(() => {
     void schedulingApi.scheduleSettings().then(setSettings);
-    api.branding().then(setBranding, () => {
+    staffApi.branding().then(setBranding, () => {
       setBranding({
         logoUrl: null,
         brandColor: null,

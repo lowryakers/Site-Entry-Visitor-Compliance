@@ -3,7 +3,8 @@
 import type { BillingState, SessionInfo } from '@app/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
@@ -134,7 +135,10 @@ function StaffShell() {
   const helpButton = useRef<HTMLButtonElement>(null);
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
-  const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
+  const refreshBilling = useCallback(
+    () => staffApi.billing().then(setBilling, () => undefined),
+    [],
+  );
 
   // Back from a Checkout started on "Your site is ready": on to the next step,
   // the poster (decision 0073), not Billing.
@@ -147,12 +151,12 @@ function StaffShell() {
   }, [navigate]);
 
   useEffect(() => {
-    api.me().then(
+    staffApi.me().then(
       (s) => {
         setSession(s);
         rememberSession(s);
         // Billing state decides the banner and the Billing link; without it the app still works.
-        api.billing().then(setBilling, () => {
+        staffApi.billing().then(setBilling, () => {
           setBilling(null);
           setBillingFailed(true);
         });
@@ -206,7 +210,7 @@ function StaffShell() {
   const signOut = async () => {
     // What this staff member kept on the phone goes first, signal or not.
     forget(session.user.id);
-    await api.logout().catch(() => undefined);
+    await staffApi.logout().catch(() => undefined);
     navigate('~/login', { replace: true });
   };
 

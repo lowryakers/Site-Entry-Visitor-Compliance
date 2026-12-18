@@ -106,6 +106,16 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     footer: true,
     summary: 'what is kept, who can see it, how it is protected',
   },
+  // The setup guide for AI assistants: a plain page and its Markdown copy.
+  // Not in the footer.
+  {
+    path: '/agents',
+    title: 'Setup guide for AI assistants',
+    group: 'help',
+    footer: false,
+    summary:
+      'how an AI assistant can help an owner set up, step by step, and what it must never do',
+  },
   // Our own check-in record (decision 0075): totals across every site, daily.
   // Not in the footer until it publishes numbers.
   {

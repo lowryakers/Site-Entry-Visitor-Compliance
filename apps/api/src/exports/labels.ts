@@ -21,6 +21,10 @@ const en = {
   host: 'Visiting',
   contact: 'Contact',
   signedIn: 'Signed in',
+  // A sign-in kept with no signal on a kiosk tablet or a visitor's phone (decisions 0090, 0094): both clocks.
+  recordedOffline: 'Recorded offline {recorded} (the device’s clock), received at {received}',
+  // A sign-out kept with no signal on a visitor's phone (decision 0094): both clocks.
+  signedOutOffline: 'Signed out offline {recorded} (the phone’s clock), received at {received}',
   signedOut: 'Signed out',
   language: 'Language',
   answers: 'Answers',
@@ -42,6 +46,8 @@ const en = {
   'video.phone': 'On their own phone, from the code at the gate',
   'video.earlier': 'On an earlier visit, with the same phone',
   'csv.covered': 'Agreements covered by an earlier signature',
+  'csv.recordedOffline': 'Recorded offline (the device’s clock)',
+  'csv.signedOutOffline': 'Signed out offline (the phone’s clock)',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
   visitId: 'Record',
@@ -163,6 +169,12 @@ const es: Record<ExportLabel, string> = {
   host: 'Visita a',
   contact: 'Contacto',
   signedIn: 'Entrada',
+  // es: needs a native read
+  recordedOffline:
+    'Registrado sin conexión {recorded} (reloj del dispositivo), recibido a las {received}',
+  // es: needs a native read
+  signedOutOffline:
+    'Salida registrada sin conexión {recorded} (reloj del teléfono), recibida a las {received}',
   signedOut: 'Salida',
   language: 'Idioma',
   answers: 'Respuestas',
@@ -189,6 +201,10 @@ const es: Record<ExportLabel, string> = {
   // es: needs a native read
   'video.earlier': 'En una visita anterior, con el mismo teléfono',
   'csv.covered': 'Acuerdos cubiertos por una firma anterior',
+  // es: needs a native read
+  'csv.recordedOffline': 'Registrado sin conexión (reloj del dispositivo)',
+  // es: needs a native read
+  'csv.signedOutOffline': 'Salida registrada sin conexión (reloj del teléfono)',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
   visitId: 'Registro',
