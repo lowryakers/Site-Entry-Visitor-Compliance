@@ -879,6 +879,27 @@ export const staffEn = {
   'help.subject': 'Help with {site}',
   'help.mailBody': 'Site: {site}\nPage: {page}\nLast error code: {id}\n\nWhat happened:\n',
   'help.noError': 'none',
+  // Request a feature (decision 0101).
+  'feature.button': 'Request a feature',
+  'feature.title': 'Request a feature',
+  'feature.label': 'What would make Entrisa easier for your floor?',
+  'feature.left': '{n} characters left',
+  'feature.over': '{n} characters over the limit',
+  'feature.empty': 'Write what would make Entrisa easier, then press Send.',
+  'feature.tooLong': 'That is longer than {max} characters. Shorten it, then press Send.',
+  'feature.send': 'Send',
+  'feature.sending': 'Sending…',
+  'feature.cancel': 'Cancel',
+  'feature.thanks': 'Thanks, we read every one.',
+  'feature.offline':
+    'Not sent: there is no connection. Your text is still here. Check your connection, then press Send again.',
+  'feature.wait':
+    'Not sent: that was several in a minute. Your text is still here. Wait a minute, then press Send again.',
+  'feature.dailyCap':
+    'Not sent: your site has sent as many requests as it can today. Your text is still here. Copy it and send it tomorrow, or email it to {email}.',
+  'feature.signedOut': 'Not sent: you are signed out. Copy your text, sign in again, then send it.',
+  'feature.failed':
+    'Not sent: something went wrong on our side. Your text is still here. Press Send again, or email it to {email}.',
   'hosts.alertFailed': 'The last alert to this address didn’t go through. Check the email.',
   'onSite.alertFailed': '{host} wasn’t told: the alert email didn’t go through.',
   'setup.nav.emails': 'Emails',

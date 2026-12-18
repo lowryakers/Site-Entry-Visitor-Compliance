@@ -114,6 +114,16 @@ const CancelFeedbackData = z.object({
   text: z.string().min(1).max(1000),
 });
 type CancelFeedbackData = z.infer<typeof CancelFeedbackData>;
+/** To the company's own inbox: what would make Entrisa easier (decision 0101). */
+const FeatureRequestData = z.strictObject({
+  organizationName: z.string(),
+  senderName: z.string(),
+  senderEmail: z.email(),
+  role: z.enum(['owner', 'admin', 'staff']),
+  page: z.string(),
+  text: z.string().min(1),
+});
+type FeatureRequestData = z.infer<typeof FeatureRequestData>;
 /** The owner's reason, in the words the cancel page showed them. */
 const CANCEL_REASON = {
   missing_feature: {
@@ -613,6 +623,19 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the company's own inbox (decision 0101): read by Entrisa, so English
+  // whatever language the sender uses the app in.
+  feature_request: {
+    data: FeatureRequestData,
+    render: (d: FeatureRequestData): RenderedEmail => {
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      return {
+        subject: `Feature request from ${site}`,
+        text: `${d.senderName} (${d.senderEmail}), ${d.role} at ${d.organizationName}, asked:\n\n${d.text}\n\nSent from: ${d.page}\n\nReply to ${d.senderEmail}.`,
+      };
+    },
+  },
   // To the owner who asked for the 60-day refund (decision 0080), in their language.
   guarantee_refunded: {
     data: GuaranteeData,
@@ -722,6 +745,7 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.certificate_expiring.render(TEMPLATES.certificate_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>
     TEMPLATES.cancel_feedback.render(TEMPLATES.cancel_feedback.data.parse(d), l),
+  feature_request: (d) => TEMPLATES.feature_request.render(TEMPLATES.feature_request.data.parse(d)),
   booking_confirmed: (d, l) =>
     TEMPLATES.booking_confirmed.render(TEMPLATES.booking_confirmed.data.parse(d), l),
   booking_requested: (d, l) =>
