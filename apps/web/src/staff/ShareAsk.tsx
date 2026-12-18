@@ -1,6 +1,6 @@
-// "Tell another plant manager" (decision 0098): one quiet, dismissible card on
+// "Tell another plant manager" (decision 0100): one quiet, dismissible card on
 // On site for owners and admins once the site is set up. The server decides
-// whether it shows and hands over the site's referral link (decision 0097).
+// whether it shows and hands over the site's referral link (decision 0098).
 // Entrisa sends nothing: "Email" opens the person's own mail app, LinkedIn gets
 // only the link, and the server learns which was clicked, never a recipient.
 import type { ShareChannel, SharePromptState } from '@app/shared';

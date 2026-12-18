@@ -1,4 +1,4 @@
-// Terms 2026-12-8 and Privacy 2026-12-13 (decision 0097): the Referral Program
+// Terms 2026-12-8 and Privacy 2026-12-13 (decision 0098): the Referral Program
 // as Lowry approved it on 2026-12-16, and nothing else. Each new file is its
 // predecessor with exactly the listed changes, so a stray edit fails here.
 import { LEGAL_VERSIONS } from '@app/shared/legal';
@@ -13,7 +13,7 @@ import { adminClient, runtimeDatabase } from '../support/db.ts';
 import { closeOutbox } from '../support/outbox.ts';
 
 /** Where each new version came from. */
-const FROM = { terms: '2026-12-6', privacy: '2026-12-11' } as const;
+const FROM = { terms: '2026-12-7', privacy: '2026-12-12' } as const;
 
 /** The approved section, word for word (Lowry, 2026-12-16), as the file wraps it. */
 const REFERRAL_SECTION = `## 5. Referral Program
@@ -77,9 +77,9 @@ describe('Terms 2026-12-8', () => {
     expect(versionLine('terms')).toMatch(/^\*\*Version 2026-12-8\.\*\* Effective date: /);
   });
 
-  it('is 2026-12-6 with section 5 added, the later sections renumbered, and nothing else', () => {
+  it('is 2026-12-7 with section 5 added, the later sections renumbered, and nothing else', () => {
     let expected = legalSource('terms', FROM.terms)
-      .replace(/\*\*Version 2026-12-6\.\*\* Effective date: [^\n]+/, versionLine('terms') ?? '')
+      .replace(/\*\*Version 2026-12-7\.\*\* Effective date: [^\n]+/, versionLine('terms') ?? '')
       .replace(/^## (\d+)\. /gm, (m, n: string) =>
         Number(n) >= 5 ? `## ${String(Number(n) + 1)}. ` : m,
       )
@@ -128,21 +128,25 @@ describe('Terms 2026-12-8', () => {
   });
 });
 
+// Privacy 2026-12-14 (decision 0099) is in force now; 2026-12-13 stays on file as published.
+const privacy13 = () => legalSource('privacy', '2026-12-13');
+const versionLine13 = () =>
+  /\*\*Version [^*]+\.\*\* Effective date: [A-Z][a-z]+ \d{1,2}, \d{4}\./.exec(privacy13())?.[0];
+
 describe('Privacy 2026-12-13', () => {
-  it('is in force', () => {
-    expect(LEGAL_VERSIONS.privacy).toBe('2026-12-13');
-    expect(versionLine('privacy')).toMatch(/^\*\*Version 2026-12-13\.\*\* Effective date: /);
+  it('is on file as published', () => {
+    expect(versionLine13()).toMatch(/^\*\*Version 2026-12-13\.\*\* Effective date: /);
   });
 
-  it('is 2026-12-11 with the two paragraphs at the end of section 3, and nothing else', () => {
+  it('is 2026-12-12 with the two paragraphs at the end of section 3, and nothing else', () => {
     const source = legalSource('privacy', FROM.privacy).replace(
-      /\*\*Version 2026-12-11\.\*\* Effective date: [^\n]+/,
-      versionLine('privacy') ?? '',
+      /\*\*Version 2026-12-12\.\*\* Effective date: [^\n]+/,
+      versionLine13() ?? '',
     );
     const at = source.indexOf('\n## 4. ');
     expect(at).toBeGreaterThan(0);
     const before = source.slice(0, at);
-    expect(legalSource('privacy')).toBe(`${before}${PRIVACY_PARAGRAPHS}${source.slice(at)}`);
+    expect(privacy13()).toBe(`${before}${PRIVACY_PARAGRAPHS}${source.slice(at)}`);
     // Section 3 is "How information is used".
     expect(before).toMatch(/## 3\. How information is used[\s\S]*$/);
   });
@@ -168,7 +172,7 @@ describe('around the new versions', () => {
         [site.email],
       );
       expect(rows).toEqual([
-        { document: 'privacy', version: '2026-12-13' },
+        { document: 'privacy', version: LEGAL_VERSIONS.privacy },
         { document: 'terms', version: '2026-12-8' },
       ]);
     } finally {

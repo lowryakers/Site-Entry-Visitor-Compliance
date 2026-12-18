@@ -1,4 +1,4 @@
-// Every rule of "Tell another plant manager" (decision 0098), one at a time.
+// Every rule of "Tell another plant manager" (decision 0100), one at a time.
 import { describe, expect, it } from 'vitest';
 import { sharePromptDecision, type SharePromptFacts } from '../../src/domain/share-prompt.ts';
 

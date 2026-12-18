@@ -351,7 +351,7 @@ export class FakeBilling implements BillingProvider {
     }
   }
 
-  // ── Referral credits (decision 0097) ──────────────────────────────────────
+  // ── Referral credits (decision 0098) ──────────────────────────────────────
   /** Each customer's balance transactions "in Stripe", by customer id (negative: credit). */
   readonly balances = new Map<
     string,

@@ -1,4 +1,4 @@
--- Give a month, get a month (decision 0097): referral codes, who referred
+-- Give a month, get a month (decision 0098): referral codes, who referred
 -- whom, and the free-month credits made in Stripe.
 --
 -- Four tenant tables. A referral joins two customers, and each keeps its own

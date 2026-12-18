@@ -7,7 +7,7 @@ import { localize } from '@app/shared/locale';
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
-import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
+import { Button, EntrisaLinkProvider, Notice, Screen, useNewScreen } from '../ui/ui.tsx';
 import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
@@ -170,6 +170,20 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       new Date(b.startsAt),
     );
 
+  // The pass as this phone has it, with no signal: kept with the sign-in, or as the site last showed it.
+  const shown =
+    (waitingIn ? local.pass : null) ??
+    fromSite ??
+    (offline || queued ? local.copy : null) ??
+    (queued ? local.pass : null);
+  // Signed out from this page (or kept here to send, with no signal): the
+  // "Signed out" screen starts at the top, its heading focused, never under
+  // the demo's banner. A pass already signed out when the page opens is left as it opens.
+  const outNow = shown !== null && (shown.signedOutAt !== null || keptOut !== undefined);
+  const [wasLive, setWasLive] = useState(false);
+  if (!wasLive && shown !== null && !outNow) setWasLive(true);
+  useNewScreen(wasLive && outNow);
+
   if (invalid) return <Screen title={t('pass.invalid')} />;
   // One heading ("Not sent"), the message itself on the page, and Sign in again.
   if (notSent === 'signIn.cleared' || notSent === 'unknown' || notSent === 'given')
@@ -196,12 +210,6 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
         </Screen>
       </>
     );
-  // The pass as this phone has it, with no signal: kept with the sign-in, or as the site last showed it.
-  const shown =
-    (waitingIn ? local.pass : null) ??
-    fromSite ??
-    (offline || queued ? local.copy : null) ??
-    (queued ? local.pass : null);
   if (!shown) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
   // A sign-out kept here shows as signed out, at the phone's time, until the site has it.
   const pass =

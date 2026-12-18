@@ -71,7 +71,7 @@ export const staffApi = {
   packs: () => call<PackChoice[]>('GET', '/api/packs'),
   leadsConfig: () => call<LeadsConfig>('GET', '/api/leads/config'),
   signUp: (request: SignUpRequest) => call<{ sent: true }>('POST', '/api/signup', request),
-  /** Whether a ?ref= code is a site's (decision 0097): yes or no. */
+  /** Whether a ?ref= code is a site's (decision 0098): yes or no. */
   referralCheck: (code: string) =>
     call<{ valid: boolean }>('GET', `/api/referrals/check?code=${encodeURIComponent(code)}`),
   requestLogin: (request: LoginRequest) => call<{ sent: true }>('POST', '/api/auth/login', request),
@@ -174,7 +174,7 @@ export const staffApi = {
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
-  // "Tell another plant manager" on On site (decision 0098).
+  // "Tell another plant manager" on On site (decision 0100).
   sharePrompt: () => call<SharePromptState>('GET', '/api/staff/share-prompt'),
   answerSharePrompt: (answer: SharePromptAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/staff/share-prompt', answer),

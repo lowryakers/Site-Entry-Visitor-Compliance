@@ -66,11 +66,13 @@ jobs:
   e2e:
     # One job per Playwright project, in parallel. Together they run exactly
     # what the single job ran (the whole suite on three devices); each has its
-    # own 30-minute limit. The single job reached its 25-minute limit at ~24
-    # minutes for the full suite.
+    # own limit. The single job reached its 25-minute limit at ~24 minutes for
+    # the full suite. The iPhone (WebKit) job runs 20-29 minutes and once ran
+    # out of time while uploading its results with no test failing, so it gets
+    # 45 minutes; the others keep 30.
     name: Browser tests (${{ matrix.project }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.project == 'phone-iphone' && 45 || 30 }}
     strategy:
       fail-fast: false
       matrix:

@@ -24,6 +24,10 @@ const REVIEWED = [
   // demo for 30 days, and how many sites are behind them. No row, no site.
   'app.check_in_record(p_through date)',
   'app.close_stale_visits()',
+  // Contractor certificate emails (decision 0099): which certificates are due
+  // a contractor email, at every site but the demo. Ids only, never a name or
+  // an address; the email is written in the site's own transaction.
+  'app.contractor_certificates_due(p_days integer)',
   'app.delete_ended_organizations(p_billing_enabled boolean)',
   'app.delete_organization(p_org uuid)',
   // The live demo (decision 0049): its one site, its daily count, its marking, its wipe.
@@ -48,7 +52,7 @@ const REVIEWED = [
   // Paper sheets past their site's period, with their bucket objects (decision 0087).
   'app.purge_expired_paper_sheets()',
   'app.queue_document_reminders(p_days integer)',
-  // Give a month, get a month (decision 0097): sign-up's lookup of a code
+  // Give a month, get a month (decision 0098): sign-up's lookup of a code
   // (the referrer's organization id, nothing else), and the jobs loop's ids of
   // referrals with work due again.
   'app.referrer_for_code(p_code text)',
@@ -60,6 +64,9 @@ const REVIEWED = [
   'app.seal_records()',
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
+  // A contractor's certificate link or its opt-out, opened before the org is
+  // known (decision 0099): which link, and which of its two tokens.
+  'app.resolve_certificate_link(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
   // An invite link, opened before the org is known (decision 0088).
   'app.resolve_invite_token(p_token_hash text)',

@@ -77,6 +77,11 @@ const UNAUTHENTICATED_ROUTES = {
     // The setup guide for AI assistants, as a page and as Markdown.
     'GET /agents',
     'GET /agents.md',
+    // Where "Visitor sign-in by Entrisa" leads (decision 0097): a page kept out
+    // of search, and the app's redirect to it that counts per place and day
+    // (no visitor data), both rate-limited.
+    'GET /for-your-site',
+    'GET /r/site-link/:place',
     'GET /api/packs',
     // A pack's visitor screens from sign-up's "See what visitors will see"
     // (decision 0078): built from the pack file, no database, rate-limited.
@@ -97,7 +102,7 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/auth/login',
     'POST /api/billing/webhook',
     'POST /api/signup',
-    // Whether a ?ref= code is a site's (decision 0097): yes or no, nothing else; rate-limited.
+    // Whether a ?ref= code is a site's (decision 0098): yes or no, nothing else; rate-limited.
     'GET /api/referrals/check',
     // Appointment scheduling (decision 0047): 404 unless SCHEDULING_ENABLED and the site has it on.
     // The site's booking page, its logo, its open times, and making a booking.
@@ -140,6 +145,14 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/video-tickets/:token/safety-video/captions/:language',
     'GET /api/video-tickets/:token/safety-video/file',
     'POST /api/video-tickets/:token/watched',
+    // A contractor's certificate link from the expiry email (decision 0099):
+    // the page (first name and site name only) and one upload, until 30 days
+    // after the old certificate's last day. Never signs anyone in.
+    'GET /api/certificate-links/:token',
+    'POST /api/certificate-links/:token',
+    // The same email's opt-out: a page with one button, and its post.
+    'GET /certificates/stop/:token',
+    'POST /certificates/stop/:token',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -224,6 +237,8 @@ describe('the server', () => {
     'POST /api/billing/webhook',
     // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
     'POST /leads/unsubscribe/:token',
+    // The same for contractor certificate emails (decision 0099); the random token is the proof.
+    'POST /certificates/stop/:token',
     // Lead replies, forwarded by the mail host; the secret in the path is the proof.
     'POST /api/leads/email/inbound/:secret',
     // Texts back from leads; the SMS provider's signature is the proof.

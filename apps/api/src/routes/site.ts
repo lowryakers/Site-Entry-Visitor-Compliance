@@ -9,7 +9,8 @@ import { homePage } from '../site/home.ts';
 import { comparePages } from '../site/compare.ts';
 import { costGuidePages } from '../site/cost-guide.ts';
 import { matrixJson, matrixMarkdown, matrixPages } from '../site/compare-matrix.ts';
-import { MATRIX_DOWNLOADS } from '../site/registry.ts';
+import { FOR_YOUR_SITE_PATH, MATRIX_DOWNLOADS } from '../site/registry.ts';
+import { forYourSitePage } from '../site/for-your-site.ts';
 import { quickstartPage, securityPage } from '../site/guides.ts';
 import { escapeHtml, legalPage, notFoundPage } from '../site/pages.ts';
 import { publicPagesFor } from '../site/registry.ts';
@@ -113,6 +114,19 @@ export const siteRoutes =
             .send(page.body),
       );
     }
+
+    // Where "Visitor sign-in by Entrisa" leads (decision 0097): a page like the
+    // others, kept out of search, rate-limited like the pages above.
+    const forYourSite = html(forYourSitePage(appUrl, demo));
+    app.get(
+      FOR_YOUR_SITE_PATH,
+      { config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
+      async (_request, reply) =>
+        reply
+          .headers({ 'cache-control': forYourSite['cache-control'], 'x-robots-tag': 'noindex' })
+          .type(forYourSite['content-type'])
+          .send(forYourSite.body),
+    );
 
     // The feature comparison's data (decision 0066), for people and AI tools:
     // readable from any site, limited like the pages.

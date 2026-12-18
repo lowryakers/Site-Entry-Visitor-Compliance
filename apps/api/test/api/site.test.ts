@@ -24,6 +24,9 @@ import { runtimeDatabase } from '../support/db.ts';
 import { reviewedParts } from './fixtures/extract-reviewed.ts';
 
 const APP = 'https://app.entrisa.test';
+/** The mailing address, typed out here so a change to COMPANY is a change to this test too. */
+const ADDRESS = '30 E Broadway, Suite 203, Salt Lake City, UT 84111';
+const POSTAL = `Clinker Software LLC, ${ADDRESS}`;
 /** A script that runs: any <script> but a JSON-LD data block (decision 0043). */
 const EXECUTABLE_SCRIPT = /<script\b(?![^>]*type="application\/ld\+json")[^>]*>[\s\S]*?<\/script>/g;
 const jsonLdBlocks = (html: string) =>
@@ -84,8 +87,10 @@ describe('the front page', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
     const html = res.body;
-    // Business name and where it is.
-    expect(html).toContain('Entrisa is a product of Clinker Software LLC, Vineyard, Utah');
+    // Business name and its mailing address.
+    expect(html).toContain(
+      'Entrisa is a product of Clinker Software LLC, 30 E Broadway, Suite 203, Salt Lake City, UT 84111.',
+    );
     // Prices and the trial.
     expect(html).toContain(`$${String(PRICES.monthly)}`);
     expect(html).toContain('per location per month');
@@ -302,6 +307,17 @@ describe('every public page', () => {
     }
   });
 
+  it('gives the mailing address in the footer, and no page names the old town', async () => {
+    for (const url of PAGES) {
+      const html = (await get(url)).body;
+      const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
+      expect(footer.replace(/\s+/g, ' '), url).toContain(
+        `Entrisa is a product of ${POSTAL}. Support: <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>`,
+      );
+      expect(html, url).not.toContain('Vineyard');
+    }
+  });
+
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
     // A Spanish page's footer is the same English footer, marked lang="en" (decision 0063).
     const footer = (html: string) =>
@@ -488,7 +504,7 @@ describe('the legal documents', () => {
           ' keeping uploaded files in a private file store reached only through short-lived links made after an access check,',
           '',
         );
-    expect(rest(LEGAL_VERSIONS.dpa)).toBe(rest('2026-12-2'));
+    expect(rest('2026-12-4')).toBe(rest('2026-12-2'));
   });
 
   it('keeps every earlier version on file, and no unpublished draft', () => {
@@ -500,13 +516,16 @@ describe('the legal documents', () => {
       '2026-12-4.md',
       '2026-12-5.md',
       '2026-12-6.md',
+      '2026-12-7.md',
       '2026-12-8.md',
       '2026-12.md',
     ]);
     expect(files('privacy')).toEqual([
       '2026-12-10.md',
       '2026-12-11.md',
+      '2026-12-12.md',
       '2026-12-13.md',
+      '2026-12-14.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -516,7 +535,7 @@ describe('the legal documents', () => {
       '2026-12-9.md',
       '2026-12.md',
     ]);
-    expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12.md']);
+    expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12-5.md', '2026-12.md']);
     for (const doc of LEGAL_DOCUMENTS)
       for (const file of files(doc))
         expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
@@ -567,6 +586,56 @@ describe('the legal documents', () => {
     ).toBe(flat('2026-12-8'));
   });
 
+  it('gives the mailing address in each document, and changes nothing else (Privacy 2026-12-12, Terms 2026-12-7, DPA 2026-12-5)', async () => {
+    const OLD = 'of Vineyard, Utah';
+    const NEW = `of ${ADDRESS}`;
+    const versionLine = (doc: string, v: string) =>
+      /\*\*Version [^\n]*\n/.exec(legalSource(doc as 'terms', v))?.[0] ?? '';
+    // Each new version, with the old words put back, reads the same as the one it was copied from.
+    for (const [doc, from, to, lines] of [
+      [
+        'privacy',
+        '2026-12-11',
+        '2026-12-12',
+        [
+          [
+            `- **Anyone** may contact hello@entrisa.com or write to ${POSTAL}.`,
+            '- **Anyone** may contact hello@entrisa.com.',
+          ],
+        ],
+      ],
+      [
+        'terms',
+        '2026-12-6',
+        '2026-12-7',
+        [
+          [
+            `- **Contact:** hello@entrisa.com · ${POSTAL}.`,
+            '- **Contact:** hello@entrisa.com · Clinker Software LLC, Vineyard, Utah.',
+          ],
+        ],
+      ],
+      ['dpa', '2026-12-4', '2026-12-5', []],
+    ] as const) {
+      // /terms and /privacy serve later versions since decision 0098 (Terms
+      // 2026-12-8, Privacy 2026-12-13), built on these; they keep the address.
+      const source = legalSource(doc, to);
+      expect(source, doc).toContain(NEW);
+      expect(source, doc).not.toContain('Vineyard');
+      let back = source.replace(versionLine(doc, to), versionLine(doc, from)).replace(NEW, OLD);
+      for (const [now, before] of lines) {
+        expect(source, doc).toContain(now);
+        back = back.replace(now, before);
+      }
+      expect(back, `${doc} ${to} against ${from}`).toBe(legalSource(doc, from));
+      // And the page serves it.
+      const text = (await get(`/${doc}`)).body.replace(/\s+/g, ' ');
+      expect(text, doc).toContain(`Version ${LEGAL_VERSIONS[doc]}.`);
+      expect(text, doc).toContain(ADDRESS);
+      expect(legalSource(doc), doc).not.toContain('Vineyard');
+    }
+  });
+
   it("says what a kiosk tablet and a visitor's own phone keep with no signal, and for how long (Privacy 2026-12-10)", async () => {
     const tablet =
       "A site's tablet keeps such a sign-in (including the visitor's name, contact details and whether they passed or were stopped, but never their screening answers) until it is sent, or for up to 7 days.";
@@ -614,11 +683,11 @@ describe('the legal documents', () => {
       "A visitor's own phone also keeps a reference to the copy a site already holds, so that site can offer it again at the next visit.";
     const remembered =
       "A visitor's own phone can remember their certificate of insurance, so it can be offered again at their next visit.";
-    const html = (await get('/privacy')).body;
-    // /privacy serves a later version since 2026-12-13 (decision 0097); 2026-12-11 still reads so.
+    // /privacy serves a later version since 2026-12-12; 2026-12-11 itself still reads so.
     expect(legalSource('privacy', '2026-12-11')).toContain(
-      'Version 2026-12-11.** Effective date: December 17, 2026.',
+      '**Version 2026-12-11.** Effective date: December 17, 2026.',
     );
+    const html = (await get('/privacy')).body;
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;').replaceAll('"', '&quot;');
     expect(text).toContain(
@@ -725,6 +794,28 @@ describe('help and the guides (decision 0039)', () => {
     expect(res.body).toContain('href="/terms#refunds"');
     // No promise of how fast we reply, in either language (Lowry, 2026-12-10).
     expect(res.body).not.toMatch(/business day|día hábil|we reply|respondemos/i);
+  });
+
+  it('gives the mailing address on /support in English and Spanish, and under the front page Questions?', async () => {
+    const support = (await get('/support')).body;
+    const section = (lang: 'en' | 'es') =>
+      new RegExp(
+        `<section${lang === 'es' ? ' lang="es"' : ''} aria-labelledby="help-${lang}">[\\s\\S]*?</section>`,
+      ).exec(support)?.[0] ?? '';
+    expect(section('en')).toContain(
+      '<p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
+        `<p>Mail by post: ${POSTAL}.</p>`,
+    );
+    expect(section('es')).toContain(
+      '<p>Escríbanos a <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
+        `<p>Por correo postal: ${POSTAL}.</p>`,
+    );
+    const home = (await get('/')).body;
+    const contact = /<section aria-labelledby="contact">[\s\S]*?<\/section>/.exec(home)?.[0] ?? '';
+    expect(contact).toContain(
+      '<p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
+        `  <p>Mail by post: ${POSTAL}.</p>`,
+    );
   });
 
   it('links the two guides from /support, and serves each as a page with its PDF', async () => {

@@ -149,6 +149,8 @@ export function DocumentStep({
     initial && 'expiresOn' in initial ? initial.expiresOn : '',
   );
   const [fileError, setFileError] = useState<string | null>(null);
+  // The chosen file's name, shown in the page's language (not the browser's).
+  const [pickedName, setPickedName] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
@@ -319,6 +321,7 @@ export function DocumentStep({
     setFileError(null);
     setSendFailed(false);
     if (!picked) return;
+    setPickedName(picked.name);
     lastPicked.current = picked;
     if (direct) {
       const started: Promise<Chosen> = startUpload(picked).then(
@@ -583,18 +586,33 @@ export function DocumentStep({
             )}
             <p>{t(`document.${kind}.intro`)}</p>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={fileId} className="text-sm font-medium">
+              <label id={`${fileId}-label`} htmlFor={fileId} className="text-sm font-medium">
                 {t('document.file')}
               </label>
-              <input
-                id={fileId}
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={(e) => void choose(e.target.files?.[0])}
-                aria-invalid={showErrors && errors.file ? true : undefined}
-                aria-describedby={`${fileId}-error`}
-                className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
-              />
+              {/* The browser words its own file field in the browser's language:
+                  the real field is kept, visually hidden in this label, worded in the page's. */}
+              <label className="relative flex min-h-(--spacing-touch) w-full min-w-0 cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field bg-paper p-2 text-base has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                <span
+                  id={`${fileId}-choose`}
+                  aria-hidden
+                  className="shrink-0 rounded-(--radius-control) bg-surface px-3 py-2 font-medium"
+                >
+                  {t('document.chooseFile')}
+                </span>
+                <span id={`${fileId}-name`} className="min-w-0 truncate">
+                  {(!fileError && pickedName) || t('document.noFile')}
+                </span>
+                <input
+                  id={fileId}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => void choose(e.target.files?.[0])}
+                  aria-invalid={showErrors && errors.file ? true : undefined}
+                  aria-labelledby={`${fileId}-label ${fileId}-choose`}
+                  aria-describedby={`${fileId}-name ${fileId}-error`}
+                  className="sr-only"
+                />
+              </label>
               <FieldError
                 id={`${fileId}-error`}
                 message={fileError ?? (showErrors ? errors.file : undefined)}

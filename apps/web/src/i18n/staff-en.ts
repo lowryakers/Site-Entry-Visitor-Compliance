@@ -680,7 +680,7 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
-  // "Tell another plant manager" once a site is set up (decision 0098).
+  // "Tell another plant manager" once a site is set up (decision 0100).
   'tellAPlant.title': 'Tell another plant manager',
   'tellAPlant.text':
     'Know a plant still signing visitors in on paper? Send them your link. If they become a paying customer, you both get one free month for one location.',
@@ -893,6 +893,9 @@ export const staffEn = {
   'emails.dailyStart': 'Start the daily log',
   'emails.dailyOn': 'Each morning, yesterday’s log goes to',
   'emails.dailyStop': 'Stop the daily log',
+  'emails.contractor': 'Certificate reminders to contractors',
+  'emails.contractorHint':
+    'When a contractor’s certificate of insurance expires within 14 days, they get an email with a link to upload the new one. They can unsubscribe. Owners and admins get their own list either way.',
   'paperForm.open': 'Start from your current form',
   'paperForm.openHint':
     'Send a photo, PDF or the text of a blank copy of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',
@@ -1065,7 +1068,7 @@ export const staffEn = {
   'locations.addAnother': 'Add another location',
   'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
   'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
-  // Setup, Refer a plant (decision 0097).
+  // Setup, Refer a plant (decision 0098).
   'refer.title': 'Refer a plant',
   'refer.intro':
     'When a plant you refer becomes a paying customer, you both get one free month for one location as a credit on your next invoice.',

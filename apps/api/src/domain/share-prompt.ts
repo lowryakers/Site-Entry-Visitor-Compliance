@@ -1,6 +1,6 @@
-// "Tell another plant manager" on On site (decision 0098): once a site is set
+// "Tell another plant manager" on On site (decision 0100): once a site is set
 // up, owners and admins get a quiet, dismissible way to pass on the site's
-// referral link (decision 0097). Worked out on each load of On site. Entrisa
+// referral link (decision 0098). Worked out on each load of On site. Entrisa
 // sends nothing: the page opens the person's own mail app or LinkedIn, or
 // copies the link, and the server only records which of those was clicked.
 import type { SharePromptAnswer, SharePromptState } from '@app/shared';

@@ -1,4 +1,4 @@
-// Give a month, get a month (decision 0097), against the billing double: the
+// Give a month, get a month (decision 0098), against the billing double: the
 // code and link, who may see them, attribution at sign-up, every self-referral
 // check, the first paid invoice, the amounts, the yearly cap, Stripe failures
 // and retries, and the 60-day refund taking unused credit back. Stripe itself

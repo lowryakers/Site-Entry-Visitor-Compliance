@@ -78,13 +78,15 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
   video_watch_tickets: 'org_id',
+  certificate_links: 'org_id',
+  certificate_email_opt_outs: 'org_id',
   referral_codes: 'org_id',
   referrals: 'org_id',
   referred_sites: 'org_id',
   referral_credits: 'org_id',
 };
 
-/** A referral code: 8 characters from the alphabet without look-alikes (decision 0097). */
+/** A referral code: 8 characters from the alphabet without look-alikes (decision 0098). */
 export const referralCodeFor = () =>
   Array.from(randomBytes(8), (b) => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[b % 31]).join('');
 
@@ -303,7 +305,7 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
-  // Give a month, get a month (decision 0097). The other customer in a
+  // Give a month, get a month (decision 0098). The other customer in a
   // referral is a stranger's id here: its rows carry no key to it.
   referral_codes: (tx, orgId) =>
     tx.insertInto('referral_codes').values({ org_id: orgId, code: referralCodeFor() }).execute(),
@@ -624,6 +626,36 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         visit_id: await makeVisit(tx, orgId),
         document_id: await makeDocument(tx, orgId),
         current: true,
+      })
+      .execute(),
+  // Contractor certificate emails (decision 0099).
+  certificate_links: async (tx, orgId) => {
+    const document = await tx
+      .selectFrom('documents')
+      .select(['id', 'person_id'])
+      .where('id', '=', await makeDocument(tx, orgId))
+      .executeTakeFirstOrThrow();
+    return tx
+      .insertInto('certificate_links')
+      .values({
+        org_id: orgId,
+        person_id: document.person_id,
+        document_id: document.id,
+        location_id: await makeLocation(tx, orgId),
+        language: 'en',
+        token_hash: hex64(),
+        stop_token_hash: hex64(),
+        expires_at: inAnHour(),
+      })
+      .execute();
+  },
+  certificate_email_opt_outs: async (tx, orgId) =>
+    tx
+      .insertInto('certificate_email_opt_outs')
+      .values({
+        org_id: orgId,
+        person_id: await makePerson(tx, orgId),
+        location_id: await makeLocation(tx, orgId),
       })
       .execute(),
   document_notices: async (tx, orgId) =>

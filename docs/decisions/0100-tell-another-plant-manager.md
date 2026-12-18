@@ -1,9 +1,9 @@
-# 0098 "Tell another plant manager" once a site is set up
+# 0100 "Tell another plant manager" once a site is set up
 
-**Status: Proposed.** For the owner to accept. Builds on 0097 (referral
+**Status: Proposed.** For the owner to accept. Builds on 0098 (referral
 credits) and must merge after it.
 
-**Problem:** The referral link (decision 0097) lives in Setup, Refer a plant,
+**Problem:** The referral link (decision 0098) lives in Setup, Refer a plant,
 which an owner opens rarely once the site is running. The moment an owner is
 most likely to recommend Entrisa is just after it starts working for them: the
 first visitor has signed in.
@@ -35,10 +35,10 @@ first visitor has signed in.
   now". Escape inside the card is "Not now"; focus then moves to the screen's
   title. The card sits in a polite `role="status"` region filled once. Strings
   in `staff-en.ts` and `staff-es.ts` (`tellAPlant.*`).
-- **The link.** The site's referral link from 0097. Showing the card makes the
+- **The link.** The site's referral link from 0098. Showing the card makes the
   site's code the first time, exactly as opening Setup, Refer a plant does.
-- **Storage.** No new table: one column on 0097's `referral_codes`,
-  `share_prompt_dismissed_at` (migration 0056), set once by "Not now". The
+- **Storage.** No new table: one column on 0098's `referral_codes`,
+  `share_prompt_dismissed_at` (migration 0057), set once by "Not now". The
   code row always exists before the card can show. It is a preference, not
   evidence, so it is an ordinary column.
 - **Audit.** `share_prompt.dismissed` (once per organization) and

@@ -1,4 +1,4 @@
-// "Tell another plant manager" on On site (decision 0098): owners and admins,
+// "Tell another plant manager" on On site (decision 0100): owners and admins,
 // once the first visitor has signed in, never staff (the demo: unit test), never beside
 // the review banner, and "Not now" ends it for the organization.
 import { EntryConfig, SharePromptState, SignInResponse } from '@app/shared';

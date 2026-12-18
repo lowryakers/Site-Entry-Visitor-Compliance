@@ -752,7 +752,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // «Cuénteselo a otro gerente de planta» con el sitio ya listo (decisión 0098).
+  // «Cuénteselo a otro gerente de planta» con el sitio ya listo (decisión 0100).
   // es: needs a native read
   'tellAPlant.title': 'Cuénteselo a otro gerente de planta',
   // es: needs a native read
@@ -1155,6 +1155,11 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'emails.dailyStop': 'Detener el registro diario',
   // es: needs a native read
+  'emails.contractor': 'Avisos de certificados a contratistas',
+  // es: needs a native read
+  'emails.contractorHint':
+    'Cuando el certificado de seguro de un contratista vence en 14 días o menos, recibe un correo con un enlace para subir el nuevo. Puede darse de baja. Los dueños y administradores reciben su propia lista de todas formas.',
+  // es: needs a native read
   'paperForm.open': 'Empezar con su formulario actual',
   // es: needs a native read
   'paperForm.openHint':
@@ -1464,7 +1469,7 @@ export const staffEs: StaffMessages = {
   'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
   // es: needs a native read
   'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
-  // Setup, Recomendar una planta (decision 0097).
+  // Setup, Recomendar una planta (decision 0098).
   // es: needs a native read
   'refer.title': 'Recomendar una planta',
   // es: needs a native read

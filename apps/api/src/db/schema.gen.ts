@@ -137,6 +137,28 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CertificateEmailOptOuts {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  org_id: string;
+  person_id: string;
+}
+
+export interface CertificateLinks {
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  new_document_id: string | null;
+  org_id: string;
+  person_id: string;
+  stop_token_hash: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+}
+
 export interface CheckInCounts {
   day: Timestamp;
   errors: Generated<number>;
@@ -208,6 +230,12 @@ export interface GrowthLeads {
   status: Generated<string>;
   stop_reason: string | null;
   timezone: string;
+}
+
+export interface GrowthSiteLinkClicks {
+  count: Generated<number>;
+  day: Timestamp;
+  place: string;
 }
 
 export interface GrowthSuppressions {
@@ -309,6 +337,7 @@ export interface LegalAcceptances {
 export interface Locations {
   add_key: string | null;
   auto_sign_out_hours: Generated<number>;
+  contractor_certificate_emails: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
@@ -844,12 +873,15 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  certificate_email_opt_outs: CertificateEmailOptOuts;
+  certificate_links: CertificateLinks;
   check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
   "growth.lead_events": GrowthLeadEvents;
   "growth.leads": GrowthLeads;
+  "growth.site_link_clicks": GrowthSiteLinkClicks;
   "growth.suppressions": GrowthSuppressions;
   "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;

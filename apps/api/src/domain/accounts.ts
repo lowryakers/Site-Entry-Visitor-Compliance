@@ -36,7 +36,7 @@ export interface AccountsContext {
   paperFormDrafts?: boolean;
   /** A site's sign-ins can go to a webhook (decision 0077): the server has its key. */
   webhooks?: boolean;
-  /** Where a step after sign-up that must not fail it reports (decision 0097). */
+  /** Where a step after sign-up that must not fail it reports (decision 0098). */
   log?: {
     warn: (data: object, message: string) => void;
     error: (data: object, message: string) => void;
@@ -92,7 +92,7 @@ export interface SignUp {
   email: string;
   language: Language;
   acceptedLegal: { terms: string; privacy: string };
-  /** The referral code from ?ref= (decision 0097); anything but a site's code is ignored. */
+  /** The referral code from ?ref= (decision 0098); anything but a site's code is ignored. */
   ref?: string | undefined;
 }
 
@@ -186,7 +186,7 @@ export async function signUp(
           data: JSON.stringify({ pack: pack.id, packVersion: pack.version, setup: input.setup }),
         })
         .execute();
-      // Give a month, get a month (decision 0097): in the same transaction.
+      // Give a month, get a month (decision 0098): in the same transaction.
       if (input.ref)
         referral.made =
           (await attributeReferral(

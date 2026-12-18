@@ -56,11 +56,11 @@ export interface BillingEvent {
   created: Date;
   /** Present for subscription events this product acts on. */
   subscription: SubscriptionSnapshot | null;
-  /** Present for invoice.paid on a site's subscription (referral credits, decision 0097). */
+  /** Present for invoice.paid on a site's subscription (referral credits, decision 0098). */
   invoice?: PaidInvoiceEvent | null;
 }
 
-/** invoice.paid, as referral credits read it (decision 0097). */
+/** invoice.paid, as referral credits read it (decision 0098). */
 export interface PaidInvoiceEvent {
   orgId: string;
   invoiceId: string;
@@ -424,7 +424,7 @@ export interface BillingProvider {
    * something. Throws PlanEndedError when the subscription has ended.
    */
   setQuantity(input: QuantityInput): Promise<boolean>;
-  // ── Referral credits (decision 0097) ──────────────────────────────────────
+  // ── Referral credits (decision 0098) ──────────────────────────────────────
   /**
    * Adds a free month to the customer's balance: a negative balance
    * transaction under the given key. A retry, even days later, finds the
@@ -478,7 +478,7 @@ const SUBSCRIPTION_EVENTS = new Set([
 ]);
 
 /**
- * The invoice event referral credits listen for (decision 0097). invoice.paid
+ * The invoice event referral credits listen for (decision 0098). invoice.paid
  * rather than invoice.payment_succeeded: it also fires for an invoice marked
  * paid without a charge, which amount_paid then shows as 0. The webhook
  * endpoint (test and live) must be subscribed to it.

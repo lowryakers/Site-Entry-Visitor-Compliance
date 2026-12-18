@@ -137,7 +137,7 @@ export function OnSitePage({
     <>
       {/* The owner only (decision 0064); the server also refuses anyone else. */}
       {isOwner && <ReviewAsk />}
-      {/* Owners and admins once set up (decision 0098): never beside Getting
+      {/* Owners and admins once set up (decision 0100): never beside Getting
           Started, and the server holds it back while the review banner shows. */}
       {canEdit && hadVisitors === true && <ShareAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (

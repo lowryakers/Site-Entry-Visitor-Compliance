@@ -6,8 +6,8 @@ export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 
 export const LEGAL_VERSIONS: Record<LegalDocument, string> = {
   terms: '2026-12-8',
-  privacy: '2026-12-13',
-  dpa: '2026-12-4',
+  privacy: '2026-12-14',
+  dpa: '2026-12-5',
 };
 
 /** Accepted at sign-up. The DPA is offered to customers who ask for one, not clicked through. */
@@ -17,7 +17,7 @@ export const ACCEPTED_AT_SIGNUP: readonly LegalDocument[] = ['terms', 'privacy']
 export const COMPANY = {
   product: 'Entrisa',
   legalName: 'Clinker Software LLC',
-  place: 'Vineyard, Utah',
+  mailingAddress: '30 E Broadway, Suite 203, Salt Lake City, UT 84111',
   email: 'hello@entrisa.com',
   website: 'https://entrisa.com',
 } as const;

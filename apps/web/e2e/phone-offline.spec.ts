@@ -760,6 +760,58 @@ test('the kept pass is deleted once the visitor’s own sign-out is sent', async
   expect(await everythingKept(page)).not.toContain('Ana Phone');
 });
 
+for (const kept of ['sign-in', 'sign-out'] as const)
+  test(`the signal back while a kept ${kept} is on its way: sent again at once, not 15 seconds later`, async ({
+    page,
+    context,
+  }, info) => {
+    await useLanguage(page, 'en');
+    const site = await signUpSiteByRequest(page, `phmid-${kept}-${info.project.name}`);
+    await firstVisit(page, site.qrPath, 'en');
+    await expect.poll(() => passKept(page)).toHaveLength(1);
+    if (kept === 'sign-in') {
+      // Signed out with signal; the next visit with none.
+      await signOut(page, 'en');
+      await noSignal(context);
+      await page.goto(site.qrPath);
+      await secondVisit(page, 'en');
+    } else {
+      await noSignal(context);
+      await signOut(page, 'en');
+    }
+    // The page opens with no signal and tries to send what is kept: held on its way.
+    let held: Route | undefined;
+    const onItsWay = new Promise<void>((resolve) => {
+      void context.route(
+        kept === 'sign-in'
+          ? '**/api/entry/*/offline-visits'
+          : '**/api/entry/*/passes/*/offline-sign-out',
+        (route) => {
+          if (held) return route.continue();
+          held = route;
+          resolve();
+        },
+      );
+    });
+    await page.goto(site.qrPath);
+    await onItsWay;
+    // The signal comes back while it is on its way. Everything before the
+    // send is the phone's own storage, so once the page's tasks have run, the
+    // browser's "online" has reached the send already under way.
+    await context.unroute('**/api/**');
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('online'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // That send had left before the signal came back: it fails.
+    await held?.abort('internetdisconnected');
+    // Sent again at once (the next retry would be 15 seconds away).
+    await expect.poll(() => waitingOnPhone(page), { timeout: 5_000 }).toEqual([]);
+    if (kept === 'sign-out')
+      await expect.poll(() => passKept(page), { timeout: 5_000 }).toEqual([]);
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
 test('the kept pass is deleted once the phone hears staff signed the visit out', async ({
   page,
   context,

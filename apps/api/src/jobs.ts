@@ -5,6 +5,7 @@
 import { sql } from 'kysely';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from './db/database.ts';
+import { queueContractorCertificateEmails } from './domain/certificate-links.ts';
 import { queueStaffEmails } from './domain/staff-emails.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
@@ -42,7 +43,7 @@ export function startJobs(
     sweepDryRun?: boolean;
     /** The sign-in webhook (decision 0077); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
-    /** Stripe, for referral credits it refused once (decision 0097); none without billing. */
+    /** Stripe, for referral credits it refused once (decision 0098); none without billing. */
     billing?: BillingProvider | null;
   },
 ): Jobs {
@@ -90,6 +91,25 @@ export function startJobs(
       }
     } catch (err) {
       log.error({ err }, 'queueing document reminders failed');
+    }
+    // The contractor's own email (decision 0099): its own notice and its own
+    // step, so one failing never stops the other.
+    try {
+      const n = await queueContractorCertificateEmails(
+        db,
+        options.publicUrl,
+        DOCUMENT_REMINDER_DAYS,
+        log,
+      );
+      if (n) {
+        log.info({ contractorEmails: n }, 'queued contractor certificate emails');
+        void sendEmail();
+      }
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.contractor_certificates_due' },
+        'queueing contractor certificate emails failed',
+      );
     }
   };
   // Retention (decision 0021): records past each site's period, and sites whose
@@ -279,7 +299,7 @@ export function startJobs(
       sendingWebhooks = false;
     }
   };
-  // Referral credits (decision 0097): a paid invoice whose handling did not
+  // Referral credits (decision 0098): a paid invoice whose handling did not
   // finish, and a credit or reversal Stripe refused, tried again with backoff
   // (5 minutes, doubling, at most a day apart; 12 tries). One run at a time.
   let retryingReferrals = false;

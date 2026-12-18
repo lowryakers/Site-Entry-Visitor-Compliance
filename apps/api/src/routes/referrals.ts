@@ -1,4 +1,4 @@
-// Give a month, get a month (decision 0097): Setup, Refer a plant, for owners
+// Give a month, get a month (decision 0098): Setup, Refer a plant, for owners
 // and admins (staff get 403), and the sign-up page's check of a ?ref= code.
 import { ReferralCheck, ReferralSection } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
