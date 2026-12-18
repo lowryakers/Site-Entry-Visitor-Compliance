@@ -237,6 +237,12 @@ export class DirectUploadEngine implements DirectUpload {
     return this.current;
   }
 
+  /** The exact bytes sent (after shrinking), for the phone to keep (decision 0096). */
+  sentFile = async (): Promise<Blob | null> => {
+    const p = await this.prepared;
+    return 'error' in p ? null : p.blob;
+  };
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {

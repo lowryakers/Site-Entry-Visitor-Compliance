@@ -372,11 +372,14 @@ export async function signUpSiteByRequest(
   label: string,
   packId = 'starter',
   company = `Site ${label}`,
+  /** The site's own time zone; the browser's when not given. */
+  zone?: string,
 ): Promise<Site> {
   const pack = PACKS.find((p) => p.id === packId);
   if (!pack) throw new Error(`no pack ${packId}`);
   const email = `owner-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
-  const timezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const timezone =
+    zone ?? (await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
   const headers = { origin: new URL(test.info().project.use.baseURL ?? '').origin };
   const request: SignUpRequest = {
     organizationName: company,

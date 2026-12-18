@@ -12,6 +12,7 @@ import { AlreadySignedNotes } from './EntryPage.tsx';
 import { bookedNote, coveredNotes, demoPass, passStore } from './pass-store.ts';
 import { DemoBanner, DemoPassEnd, useNoIndex } from './Demo.tsx';
 import { uploadNotes, type UploadNote } from './upload-notes.ts';
+import type * as KeptUi from './KeptFile.tsx';
 import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { dayColor } from './day-badge.ts';
@@ -67,6 +68,22 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   // Files sent to the file store with this sign-in (decision 0058), while this page is open.
   const [sent] = useState(() => uploadNotes.get(passToken));
   useNoIndex(demo);
+  // A file this sign-in kept on the phone for another site (decision 0096),
+  // said here with "Forget my files". Its code is fetched only here.
+  const [kept, setKept] = useState<typeof KeptUi | null>(null);
+  useEffect(() => {
+    if (demo) return;
+    let current = true;
+    import('./KeptFile.tsx').then(
+      (m) => {
+        if (current) setKept(m);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [demo]);
   const [invalid, setInvalid] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -297,6 +314,7 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
           <p className="text-ink-muted">{t('pass.keep')}</p>
         )}
         {failed && <Notice tone="warning">{t('signIn.failed')}</Notice>}
+        {!signedOut && !demo && kept && <kept.KeptNote passToken={passToken} />}
         {demo && <DemoPassEnd />}
       </Screen>
     </EntrisaLinkProvider>
