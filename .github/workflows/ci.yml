@@ -78,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [phone-iphone]
-        diag: ['wcag22-x40', 'full-suite']
+        diag: ['full-1', 'full-2', 'full-3', 'leak-x40', 'noleak-x40']
     # Playwright's own image has the browsers and their system packages
     # preinstalled, so the job never waits on an apt mirror (one took 18 min
     # and cancelled PR #35). The tag must match @playwright/test in
@@ -147,7 +147,9 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          if [ "${{ matrix.diag }}" = wcag22-x40 ]; then
+          if [ "${{ matrix.diag }}" = leak-x40 ]; then
+            DIAG_LEAK=1 pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/wcag22.spec.ts --repeat-each=40
+          elif [ "${{ matrix.diag }}" = noleak-x40 ]; then
             pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/wcag22.spec.ts --repeat-each=40
           else
             pnpm --filter @app/web e2e --project=${{ matrix.project }}

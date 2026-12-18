@@ -20,6 +20,38 @@ export function makeLog(info: TestInfo) {
   return { log, lines };
 }
 
+/** Every context and page still open in this worker's browser. */
+export function logOpen(page: Page, log: (s: string) => void) {
+  const browser = page.context().browser();
+  if (!browser) return;
+  const contexts = browser.contexts();
+  const pages = contexts.flatMap((c) => c.pages());
+  const paths = pages.map((p) => {
+    try {
+      return new URL(p.url()).pathname;
+    } catch {
+      return p.url();
+    }
+  });
+  log(
+    `open: ${String(contexts.length)} contexts, ${String(pages.length)} pages: ${paths.join(' ')}`.slice(
+      0,
+      1500,
+    ),
+  );
+}
+
+/** DIAG_LEAK: leave pages open, as the specs that open their own contexts do. */
+export async function leak(page: Page) {
+  const browser = page.context().browser();
+  if (!process.env.DIAG_LEAK || !browser) return;
+  for (const path of ['/e/e2e_starter_entry_token', '/']) {
+    const context = await browser.newContext({ baseURL: 'http://localhost:4173' });
+    const p = await context.newPage();
+    await p.goto(path);
+  }
+}
+
 export async function watchPage(page: Page, log: (s: string) => void) {
   let lastBeat = 0;
   page.on('console', (m) => {

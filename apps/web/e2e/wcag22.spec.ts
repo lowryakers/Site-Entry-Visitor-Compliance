@@ -6,7 +6,7 @@ import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
-import { diagAxe, makeLog, watchPage } from './diag.ts';
+import { diagAxe, leak, logOpen, makeLog, watchPage } from './diag.ts';
 
 const m = CATALOG.en;
 
@@ -17,6 +17,8 @@ for (const language of ['en', 'es'] as const) {
     const l = CATALOG[language];
     const { log } = makeLog(info);
     const { sinceBeat } = await watchPage(page, log);
+    await leak(page);
+    logOpen(page, log);
     await useLanguage(page, language);
     // The public pages are English; checked once each.
     for (const path of ['/', '/privacy']) {
