@@ -1,4 +1,4 @@
-// The owner's testimonial prompt (decision 0097), against the real server: a
+// The owner's testimonial prompt (decision 0103), against the real server: a
 // new owner never sees it. For the prompt itself the server's "show" is set in
 // flight, as a qualifying site gets it (21 days live, 25 check-ins, a paid
 // plan); every answer still goes to the real server. Each step at 390px wide,

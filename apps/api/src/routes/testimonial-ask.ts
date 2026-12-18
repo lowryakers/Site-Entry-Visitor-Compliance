@@ -1,4 +1,4 @@
-// The owner's testimonial prompt (decision 0097). The page asks whether to
+// The owner's testimonial prompt (decision 0103). The page asks whether to
 // show it; the server decides, and answers no, or yes with the owner's name
 // and the site's name to pre-fill. On whatever the G2 banner's settings: they
 // are read only so the two never show together.

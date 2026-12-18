@@ -8,6 +8,9 @@ export const staffEs: StaffMessages = {
   'signup.title': 'Configure su sitio',
   'signup.trial': 'Prueba gratuita de {days} días. Cancele cuando quiera.',
   'signup.intro': 'Toma unos minutos. Le enviaremos un enlace por correo para confirmar.',
+  // es: needs a native read
+  'signup.referred':
+    'Recomendado por otro sitio de Entrisa. Ambos reciben un mes gratis después de su primer pago.',
   'signup.company': 'Nombre de la empresa',
   'signup.location': 'Nombre del sitio',
   'signup.defaultLocation': 'Sitio principal',
@@ -749,7 +752,7 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
-  // La petición de un testimonio al propietario (decisión 0097).
+  // La petición de un testimonio al propietario (decisión 0103).
   // es: needs a native read
   'testimonial.question': '¿Cómo le funciona Entrisa en su planta?',
   // es: needs a native read
@@ -791,6 +794,31 @@ export const staffEs: StaffMessages = {
   'testimonial.close': 'Cerrar',
   // es: needs a native read
   'testimonial.failed': 'No se envió. Revise su conexión e intente de nuevo.',
+  // «Cuénteselo a otro gerente de planta» con el sitio ya listo (decisión 0100).
+  // es: needs a native read
+  'tellAPlant.title': 'Cuénteselo a otro gerente de planta',
+  // es: needs a native read
+  'tellAPlant.text':
+    '¿Conoce una planta que todavía registra a sus visitantes en papel? Envíele su enlace. Si se convierte en cliente de pago, ambos reciben un mes gratis por una ubicación.',
+  // es: needs a native read
+  'tellAPlant.email': 'Correo',
+  // es: needs a native read
+  'tellAPlant.linkedin': 'Compartir en LinkedIn',
+  // es: needs a native read
+  'tellAPlant.newTab': '(se abre en una pestaña nueva)',
+  // es: needs a native read
+  'tellAPlant.copy': 'Copiar enlace',
+  // es: needs a native read
+  'tellAPlant.copied': 'Enlace copiado',
+  // es: needs a native read
+  'tellAPlant.copyFailed': 'No se pudo copiar. Su enlace: {link}',
+  // es: needs a native read
+  'tellAPlant.notNow': 'Ahora no',
+  // es: needs a native read
+  'tellAPlant.emailSubject': 'El registro de visitantes que usamos',
+  // es: needs a native read
+  'tellAPlant.emailBody':
+    'Usamos Entrisa para el registro de visitantes y contratistas. Si quiere probarlo, aquí está mi enlace: {link}',
   // Paquetes después de elegir en el registro (decisión 0078).
   // es: needs a native read
   'signup.packPreview': 'Ver lo que verán los visitantes',
@@ -1142,6 +1170,43 @@ export const staffEs: StaffMessages = {
   'help.mailBody': 'Sitio: {site}\nPágina: {page}\nCódigo del último error: {id}\n\nQué pasó:\n',
   // es: needs a native read
   'help.noError': 'ninguno',
+  // Request a feature (decision 0101).
+  // es: needs a native read
+  'feature.button': 'Sugerir una mejora',
+  // es: needs a native read
+  'feature.title': 'Sugerir una mejora',
+  // es: needs a native read
+  'feature.label': '¿Qué haría Entrisa más fácil en su planta?',
+  // es: needs a native read
+  'feature.left': 'Quedan {n} caracteres',
+  // es: needs a native read
+  'feature.over': '{n} caracteres de más',
+  // es: needs a native read
+  'feature.empty': 'Escriba qué haría Entrisa más fácil y luego toque Enviar.',
+  // es: needs a native read
+  'feature.tooLong': 'Tiene más de {max} caracteres. Acórtelo y luego toque Enviar.',
+  // es: needs a native read
+  'feature.send': 'Enviar',
+  // es: needs a native read
+  'feature.sending': 'Enviando…',
+  // es: needs a native read
+  'feature.cancel': 'Cancelar',
+  // es: needs a native read
+  'feature.thanks': 'Gracias, leemos cada una.',
+  // es: needs a native read
+  'feature.offline':
+    'No se envió: no hay conexión. Su texto sigue aquí. Revise su conexión y toque Enviar otra vez.',
+  // es: needs a native read
+  'feature.wait':
+    'No se envió: fueron varias en un minuto. Su texto sigue aquí. Espere un minuto y toque Enviar otra vez.',
+  // es: needs a native read
+  'feature.dailyCap':
+    'No se envió: su sitio ya envió todas las sugerencias que puede hoy. Su texto sigue aquí. Cópielo y envíelo mañana, o escríbalo a {email}.',
+  // es: needs a native read
+  'feature.signedOut': 'No se envió: su sesión terminó. Copie su texto, vuelva a entrar y envíelo.',
+  // es: needs a native read
+  'feature.failed':
+    'No se envió: algo falló de nuestro lado. Su texto sigue aquí. Toque Enviar otra vez o escríbalo a {email}.',
   // es: needs a native read
   'hosts.alertFailed': 'El último aviso a este correo no llegó. Revise el correo.',
   // es: needs a native read
@@ -1168,6 +1233,11 @@ export const staffEs: StaffMessages = {
   'emails.dailyOn': 'Cada mañana, el registro de ayer se envía a',
   // es: needs a native read
   'emails.dailyStop': 'Detener el registro diario',
+  // es: needs a native read
+  'emails.contractor': 'Avisos de certificados a contratistas',
+  // es: needs a native read
+  'emails.contractorHint':
+    'Cuando el certificado de seguro de un contratista vence en 14 días o menos, recibe un correo con un enlace para subir el nuevo. Puede darse de baja. Los dueños y administradores reciben su propia lista de todas formas.',
   // es: needs a native read
   'paperForm.open': 'Empezar con su formulario actual',
   // es: needs a native read
@@ -1478,4 +1548,50 @@ export const staffEs: StaffMessages = {
   'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
   // es: needs a native read
   'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
+  // Setup, Recomendar una planta (decision 0098).
+  // es: needs a native read
+  'refer.title': 'Recomendar una planta',
+  // es: needs a native read
+  'refer.intro':
+    'Cuando una planta que usted recomiende se convierta en cliente de pago, ambos reciben un mes gratis por una ubicación como crédito en su próxima factura.',
+  // es: needs a native read
+  'refer.capLine': 'Puede ganar hasta {cap} meses gratis por año calendario.',
+  // es: needs a native read
+  'refer.cashLine': 'Los créditos no son dinero en efectivo y no se pueden cambiar por dinero.',
+  // es: needs a native read
+  'refer.terms': 'Condiciones del programa de recomendaciones (en inglés)',
+  // es: needs a native read
+  'refer.link': 'Su enlace para recomendar',
+  // es: needs a native read
+  'refer.copy': 'Copiar enlace',
+  // es: needs a native read
+  'refer.copied': 'Copiado',
+  // es: needs a native read
+  'refer.selectHint': 'No se pudo copiar aquí. El enlace está seleccionado: cópielo del cuadro.',
+  // es: needs a native read
+  'refer.counts.referred': 'Sitios recomendados',
+  // es: needs a native read
+  'refer.counts.paying': 'Ya pagan',
+  // es: needs a native read
+  'refer.counts.months': 'Meses gratis este año',
+  // es: needs a native read
+  'refer.monthsOf': '{n} de {cap}',
+  // es: needs a native read
+  'refer.sitesTitle': 'Sitios que recomendó',
+  // es: needs a native read
+  'refer.none': 'Todavía no se ha registrado ningún sitio con su enlace.',
+  // es: needs a native read
+  'refer.siteLine': 'Sitio registrado el {date}',
+  // es: needs a native read
+  'refer.status.signed_up': 'Registrado',
+  // es: needs a native read
+  'refer.status.in_trial': 'En prueba',
+  // es: needs a native read
+  'refer.status.credit_added': 'Crédito agregado',
+  // es: needs a native read
+  'refer.status.paying_no_credit': 'Paga, sin crédito (límite anual)',
+  // es: needs a native read
+  'refer.status.not_eligible': 'No elegible',
+  // es: needs a native read
+  'refer.status.refunded': 'Reembolsado',
 };

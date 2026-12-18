@@ -13,7 +13,7 @@ export type ReviewAskState = z.infer<typeof ReviewAskState>;
 export const ReviewAskAnswer = z.object({ action: z.enum(['dismissed', 'clicked']) });
 export type ReviewAskAnswer = z.infer<typeof ReviewAskAnswer>;
 
-// ── The testimonial prompt (decision 0097) ──
+// ── The testimonial prompt (decision 0103) ──
 
 /** Whether to show it, with the owner's name and the site's name to pre-fill. */
 export const TestimonialAskState = z.discriminatedUnion('show', [

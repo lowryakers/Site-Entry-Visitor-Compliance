@@ -1,6 +1,9 @@
-# 0097 Ask happy owners for a quote we can publish by hand
+# 0103 Ask happy owners for a quote we can publish by hand
 
 **Status: Proposed.** For the owner to accept.
+
+**Changes decision 0100:** "Tell another plant manager" also waits while this
+prompt shows.
 
 **Problem:** entrisa.com has no customer quotes. The owners best placed to give
 one are the same owners the G2 banner (decision 0064) waits for: a site that
@@ -19,10 +22,16 @@ exists, so it cannot be the way we ask.
 - **On without the G2 settings.** It does not read `REVIEW_ASK_ENABLED` or
   `REVIEW_ASK_URL` to decide whether it shows, and has no switch of its own: an
   eligible owner sees it with the G2 banner off, which is production today.
-- **Never with the G2 banner.** When the G2 banner would show, it goes first and
-  this prompt waits; it also waits 30 days after the owner last answered the G2
-  banner, so no owner is asked twice in a row. The G2 banner is unchanged and
-  reads nothing from this prompt. With the G2 banner off, neither applies.
+- **One prompt at a time on On site: the G2 banner, then this, then "Tell
+  another plant manager" (decision 0100).** When the G2 banner would show, it
+  goes first and this prompt waits; it also waits 30 days after the owner last
+  answered the G2 banner, so no owner is asked twice in a row. The G2 banner is
+  unchanged and reads nothing from this prompt. With the G2 banner off, neither
+  applies. The share card, already held back while the G2 banner shows, is now
+  also held back while this prompt shows (`sharePromptDecision`). Each screen
+  shows one: an admin is never asked for a testimonial, so an admin's card
+  never waits. An API test walks a site through every state with the G2 banner
+  on and off and checks that one prompt shows at a time, and which.
 - **The G2 link: left to the G2 banner, never in this prompt.** Decision 0064
   asks every eligible owner the same way, because G2 forbids review gating
   (asking only happy customers). Offering the G2 link after a positive rating
@@ -64,7 +73,7 @@ exists, so it cannot be the way we ask.
   ends it for good. A send ends it for good. An answer counts only while the
   prompt is showing, with the row locked first, so a double tap or a second tab
   counts once and sends one email (as `answerReviewAsk` does).
-- **What is stored.** Three columns on `review_asks` (migration 0054):
+- **What is stored.** Three columns on `review_asks` (migration 0058):
   `testimonial_dismissals`, `testimonial_hidden_until`, `testimonial_sent_at`.
   The audit log gets `testimonial_ask.dismissed` (with the count) and
   `testimonial_ask.sent` (empty). The rating, the quote, the feedback and the

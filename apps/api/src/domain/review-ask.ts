@@ -40,7 +40,7 @@ export interface ReviewAskFacts {
   completedCheckIns: number;
   /** The owner's earlier answers; null when never answered. */
   answers: { dismissals: number; hiddenUntil: Date | null; clickedAt: Date | null } | null;
-  /** The owner's earlier answers to the testimonial prompt (decision 0097); null when never answered. */
+  /** The owner's earlier answers to the testimonial prompt (decision 0103); null when never answered. */
   testimonial: { dismissals: number; hiddenUntil: Date | null; sentAt: Date | null } | null;
 }
 
@@ -72,7 +72,7 @@ export type ReviewAskReason =
 
 /**
  * Who may be asked at all, the same for the G2 banner and the testimonial
- * prompt (decision 0097): the owner, never the demo, a paid plan in good
+ * prompt (decision 0103): the owner, never the demo, a paid plan in good
  * standing, live 21+ days, 25+ completed check-ins. Pure, so every rule is
  * unit-tested on its own (test/unit/review-ask.test.ts).
  */

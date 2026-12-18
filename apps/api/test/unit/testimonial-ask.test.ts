@@ -1,4 +1,4 @@
-// The testimonial prompt's rules (decision 0097). Who is asked is the G2
+// The testimonial prompt's rules (decision 0103). Who is asked is the G2
 // banner's rule set, reused whole: checked here against every one of its
 // rules, so a rule added to one later is a failure until the other agrees.
 // Then the prompt's own dismiss, cooldown and end, and how it keeps out of the

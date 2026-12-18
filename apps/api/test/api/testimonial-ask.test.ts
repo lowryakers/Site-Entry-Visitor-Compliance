@@ -1,4 +1,4 @@
-// The owner's testimonial prompt through the API (decision 0097): the G2
+// The owner's testimonial prompt through the API (decision 0103): the G2
 // banner's owners exactly, on whether or not the G2 banner is, one email to the
 // company's inbox per send, and the owner's answers kept per account. The demo
 // has no owner to sign in (decision 0049); its rule is in the unit tests.
@@ -426,5 +426,60 @@ describe('with the G2 banner on', () => {
       states.push(g2.json());
     }
     expect(states).toEqual(Array(4).fill({ show: true, url: G2_URL }));
+  });
+});
+
+describe('one prompt at a time: the G2 banner, then this, then "Tell another plant manager"', () => {
+  /** Which of the three On site prompts the owner is shown now. */
+  async function prompts(server: FastifyInstance, cookie: string) {
+    const get = async (url: string) =>
+      (await server.inject({ method: 'GET', url, headers: { cookie } })).json<{ show: boolean }>()
+        .show;
+    const all = {
+      g2: await get('/api/review-ask'),
+      testimonial: await get('/api/testimonial-ask'),
+      share: await get('/api/staff/share-prompt'),
+    };
+    return Object.entries(all)
+      .filter(([, shown]) => shown)
+      .map(([name]) => name);
+  }
+
+  it('with the G2 banner on', async () => {
+    const site = await qualifyingSite(withG2);
+    expect(await prompts(withG2, site.cookie)).toEqual(['g2']);
+    await withG2.inject({
+      method: 'POST',
+      url: '/api/review-ask',
+      headers: { ...fromOurSite, cookie: site.cookie },
+      payload: { action: 'clicked' },
+      remoteAddress: nextIp(),
+    });
+    // The testimonial prompt waits 30 days after the G2 answer; the card does not.
+    expect(await prompts(withG2, site.cookie)).toEqual(['share']);
+    later(30);
+    expect(await prompts(withG2, site.cookie)).toEqual(['testimonial']);
+    expect(await recorded(withG2, site.cookie, GOOD)).toBe(true);
+    expect(await prompts(withG2, site.cookie)).toEqual(['share']);
+  });
+
+  it('with the G2 banner off', async () => {
+    const site = await qualifyingSite();
+    expect(await prompts(app, site.cookie)).toEqual(['testimonial']);
+    expect(await recorded(app, site.cookie, NOT_NOW)).toBe(true);
+    expect(await prompts(app, site.cookie)).toEqual(['share']);
+    // An admin is never asked for a testimonial, so the card is theirs meanwhile.
+    later(60);
+    expect(await prompts(app, site.cookie)).toEqual(['testimonial']);
+    const admin = await staffMemberOf(db, site, 'admin');
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/staff/share-prompt',
+          headers: { cookie: admin },
+        })
+      ).json(),
+    ).toMatchObject({ show: true });
   });
 });

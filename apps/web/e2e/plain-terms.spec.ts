@@ -4,6 +4,7 @@
 // and the included / not-included lists are there and readable, the Plain
 // terms page links each line to a Terms section that exists, and WCAG 2.2 AA
 // holds on each. Screenshots go to the test's output (CI artifacts).
+import { LEGAL_VERSIONS } from '@app/shared/legal';
 import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -44,7 +45,8 @@ test('plain terms: every line links to a section of the Terms that exists', asyn
 for (const [path, heading] of [
   ['/terms', 'Records promise:'],
   ['/privacy', 'Auditor links.'],
-  ['/dpa', 'Version 2026-12-4.'],
+  // The version in force, so a new DPA version is checked too.
+  ['/dpa', `Version ${LEGAL_VERSIONS.dpa}.`],
 ] as const) {
   test(`${path}: the new version reads and passes WCAG 2.2 AA`, async ({ page }, info) => {
     await page.goto(path);

@@ -1,4 +1,4 @@
--- The owner's testimonial prompt (decision 0097) keeps its answers next to the
+-- The owner's testimonial prompt (decision 0103) keeps its answers next to the
 -- G2 ask's, in the same one-row-per-organization table (migration 0029). The
 -- columns hold only what hiding and ending the prompt need: how many times it
 -- was put off, until when it is hidden, and when it was sent. The rating, the

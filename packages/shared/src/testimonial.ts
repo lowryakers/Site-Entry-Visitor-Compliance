@@ -1,4 +1,4 @@
-// The owner's testimonial prompt (decision 0097). Plain values with no
+// The owner's testimonial prompt (decision 0103). Plain values with no
 // validation library, so the web app can read them; the request schema is
 // TestimonialAnswer in review-ask.ts.
 
