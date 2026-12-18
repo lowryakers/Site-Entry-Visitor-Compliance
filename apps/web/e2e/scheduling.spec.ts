@@ -22,6 +22,11 @@ const before = (s: string) => s.split('{')[0] ?? s;
 // A booking attaches to a check-in on the site's own day, so the browser (and
 // so the site, which takes the browser's zone at sign-up) runs in a zone where
 // it is not late evening now: the tests never straddle the site's midnight.
+// No later than 19:59 there: a delivery holds the dock for an hour, so a test
+// that books twice (the booking notice, in English then Spanish) still finds a
+// second time today after the first booking blocks its neighbours. At 20:xx
+// it did not (CI, 03:45 UTC, America/Denver). London, Denver, Tokyo or
+// Auckland is always between 01:00 and 19:59.
 const ZONES = ['America/Denver', 'Asia/Tokyo', 'Europe/London', 'Pacific/Auckland'];
 const hourIn = (zone: string) =>
   Number(
@@ -29,7 +34,7 @@ const hourIn = (zone: string) =>
       new Date(),
     ),
   );
-const zone = ZONES.find((z) => hourIn(z) >= 1 && hourIn(z) <= 20) ?? 'America/Denver';
+const zone = ZONES.find((z) => hourIn(z) >= 1 && hourIn(z) <= 19) ?? 'America/Denver';
 test.use({ timezoneId: zone });
 
 /** The owner turns booking on in Setup: every day open, no minimum notice. */
@@ -83,7 +88,8 @@ async function turnOnBookingByRequest(page: Page): Promise<string> {
  * hour, so a booking made a few seconds before it (CI: 20:29:59) reaches the
  * site after it has begun and is rightly refused as no longer offered. The
  * second is always at least 30 minutes away. Hours run to 23:30 and the zone is
- * one where it is not past 20:59, so today always has a second time.
+ * one where it is not past 19:59, so today always has a second time, also after
+ * a first booking holds the dock.
  */
 const bookableTime = (page: Page, language: Language) =>
   page
