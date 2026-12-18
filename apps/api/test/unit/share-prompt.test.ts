@@ -7,6 +7,7 @@ const ready: SharePromptFacts = {
   isDemo: false,
   hadVisitor: true,
   reviewAskShowing: false,
+  testimonialShowing: false,
   dismissed: false,
 };
 
@@ -20,6 +21,7 @@ describe('sharePromptDecision', () => {
     [{ isDemo: true }, 'demo'],
     [{ hadVisitor: false }, 'not_set_up'],
     [{ reviewAskShowing: true }, 'review_ask'],
+    [{ testimonialShowing: true }, 'testimonial'],
     [{ dismissed: true }, 'dismissed'],
   ] as const)('%o: %s', (change, reason) => {
     expect(sharePromptDecision({ ...ready, ...change })).toBe(reason);

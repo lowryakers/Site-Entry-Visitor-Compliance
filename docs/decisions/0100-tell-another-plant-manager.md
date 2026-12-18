@@ -3,6 +3,10 @@
 **Status: Proposed.** For the owner to accept. Builds on 0098 (referral
 credits) and must merge after it.
 
+**Changed by decision 0103:** the card is also held back while the owner's
+testimonial prompt shows. The order is the G2 banner, then the testimonial
+prompt, then this card. Everything else below stands.
+
 **Problem:** The referral link (decision 0098) lives in Setup, Refer a plant,
 which an owner opens rarely once the site is running. The moment an owner is
 most likely to recommend Entrisa is just after it starts working for them: the

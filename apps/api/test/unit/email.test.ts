@@ -106,6 +106,38 @@ describe('templates', () => {
     }
   });
 
+  it('render a testimonial: consent spelled out, a quote without it marked not OK, one-line subject', () => {
+    const base = {
+      organizationName: 'Mesa\r\nFoods',
+      ownerName: 'Sam Owner',
+      ownerEmail: 'sam@mesa.example',
+      action: 'sent',
+    };
+    const good = { ...base, rating: 'good', quote: 'Sign-in takes a minute.', okToPublish: false };
+    for (const language of ['en', 'es'] as const) {
+      const mail = renderEmail('testimonial', good, language);
+      expect(mail.subject).not.toMatch(/[\r\n]/);
+      for (const part of ['Sam Owner', 'sam@mesa.example', 'Sign-in takes a minute.'])
+        expect(mail.text).toContain(part);
+    }
+    expect(renderEmail('testimonial', good, 'en').text).toContain('NOT OK to publish');
+    expect(renderEmail('testimonial', good, 'en').subject).toContain('(not OK to publish)');
+    expect(renderEmail('testimonial', { ...good, okToPublish: true }, 'en').text).toContain(
+      'OK to publish on entrisa.com: YES',
+    );
+    expect(renderEmail('testimonial', good, 'es').text).toContain('NO se puede publicar');
+    const poor = { ...base, rating: 'poor', feedback: 'Bigger poster.' };
+    const text = renderEmail('testimonial', poor, 'en').text;
+    expect(text).toContain('Bigger poster.');
+    expect(text).toContain('not for publishing');
+    expect(text).not.toMatch(/OK to publish/);
+    // A rating that is not positive carries nothing about publishing.
+    expect(() => renderEmail('testimonial', { ...good, rating: 'okay' }, 'en')).not.toThrow();
+    expect(renderEmail('testimonial', { ...good, rating: 'okay' }, 'en').text).not.toMatch(
+      /OK to publish/,
+    );
+  });
+
   it('refuse data a template cannot render', () => {
     expect(() => renderEmail('login_link', { link: 'not a url' }, 'en')).toThrow();
     expect(() => renderEmail('nope', {}, 'en')).toThrow(/Unknown email template/);

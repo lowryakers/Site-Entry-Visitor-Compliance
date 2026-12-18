@@ -48,6 +48,8 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  TestimonialAnswer,
+  TestimonialAskState,
   SharePromptAnswer,
   SharePromptState,
   WebhookSave,
@@ -174,6 +176,10 @@ export const staffApi = {
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
+  // The owner's testimonial prompt (decision 0103).
+  testimonialAsk: () => call<TestimonialAskState>('GET', '/api/testimonial-ask'),
+  answerTestimonialAsk: (answer: TestimonialAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/testimonial-ask', answer),
   // "Tell another plant manager" on On site (decision 0100).
   sharePrompt: () => call<SharePromptState>('GET', '/api/staff/share-prompt'),
   answerSharePrompt: (answer: SharePromptAnswer) =>

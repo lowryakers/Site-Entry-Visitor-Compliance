@@ -7,7 +7,8 @@ import type { SharePromptAnswer, SharePromptState } from '@app/shared';
 import { referralSection } from '../billing/referrals.ts';
 import type { TenantTx } from '../db/tenant.ts';
 import type { UserRole } from '../http/access.ts';
-import { reviewAskState, type ReviewAskSettings } from './review-ask.ts';
+import { reviewAskDecision, reviewAskFacts, type ReviewAskSettings } from './review-ask.ts';
+import { testimonialAskDecision } from './testimonial-ask.ts';
 
 export const AUDIT = {
   dismissed: 'share_prompt.dismissed',
@@ -21,11 +22,13 @@ export interface SharePromptFacts {
   hadVisitor: boolean;
   /** The G2 review banner (decision 0064) is showing: one prompt at a time. */
   reviewAskShowing: boolean;
+  /** The testimonial prompt (decision 0103) is showing: it goes before this one. */
+  testimonialShowing: boolean;
   dismissed: boolean;
 }
 
 export type SharePromptReason =
-  'not_editor' | 'demo' | 'not_set_up' | 'review_ask' | 'dismissed' | 'show';
+  'not_editor' | 'demo' | 'not_set_up' | 'review_ask' | 'testimonial' | 'dismissed' | 'show';
 
 /** Whether the prompt shows, and the first rule that says no. Pure. */
 export function sharePromptDecision(f: SharePromptFacts): SharePromptReason {
@@ -33,6 +36,7 @@ export function sharePromptDecision(f: SharePromptFacts): SharePromptReason {
   if (f.isDemo) return 'demo';
   if (!f.hadVisitor) return 'not_set_up';
   if (f.reviewAskShowing) return 'review_ask';
+  if (f.testimonialShowing) return 'testimonial';
   if (f.dismissed) return 'dismissed';
   return 'show';
 }
@@ -54,19 +58,21 @@ async function facts(
     .selectFrom('referral_codes')
     .select('share_prompt_dismissed_at')
     .executeTakeFirst();
-  const review =
-    deps.reviewAsk && visit
-      ? await reviewAskState(tx, deps.reviewAsk, {
-          now: input.now,
-          role: input.role,
-          billingEnabled: deps.billingEnabled,
-        })
-      : { show: false };
+  // The owner's asks, in order (G2, then the testimonial), read for the one
+  // viewing: an admin is never asked either, so an admin's card never waits.
+  const asks = visit
+    ? await reviewAskFacts(tx, {
+        now: input.now,
+        role: input.role,
+        billingEnabled: deps.billingEnabled,
+      })
+    : null;
   return {
     role: input.role,
     isDemo: org.is_demo,
     hadVisitor: visit !== undefined,
-    reviewAskShowing: review.show,
+    reviewAskShowing: asks !== null && reviewAskDecision(deps.reviewAsk, asks) === 'show',
+    testimonialShowing: asks !== null && testimonialAskDecision(deps.reviewAsk, asks) === 'show',
     dismissed: Boolean(code?.share_prompt_dismissed_at),
   };
 }

@@ -594,6 +594,9 @@ export interface ReviewAsks {
   dismissals: Generated<number>;
   hidden_until: Timestamp | null;
   org_id: string;
+  testimonial_dismissals: Generated<number>;
+  testimonial_hidden_until: Timestamp | null;
+  testimonial_sent_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
 }
 
