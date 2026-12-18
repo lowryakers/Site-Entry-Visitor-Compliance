@@ -1436,4 +1436,29 @@ export const staffEs: StaffMessages = {
   'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
   // es: needs a native read
   'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
+  // Per-location permissions (decision 0097).
+  // es: needs a native read
+  'team.locations': 'Ubicaciones',
+  // es: needs a native read
+  'team.locationsOf': 'Ubicaciones de {name}',
+  // es: needs a native read
+  'team.allLocations': 'Todas las ubicaciones',
+  // es: needs a native read
+  'team.someLocations': 'Ubicaciones específicas',
+  // es: needs a native read
+  'team.pickLocation': 'Marque al menos una ubicación.',
+  // es: needs a native read
+  'team.changeLocations': 'Cambiar las ubicaciones de {name}',
+  // es: needs a native read
+  'team.saveLocations': 'Guardar ubicaciones',
+  // es: needs a native read
+  'team.atLocations': 'Ubicaciones: {names}',
+  // es: needs a native read
+  'onSite.yourLocations': 'Sus ubicaciones: {names}',
+  // es: needs a native read
+  'rollCall.yourLocations':
+    'Usted ve a las personas de sus ubicaciones: {names}. Alguien con todas las ubicaciones termina el pase de lista.',
+  // es: needs a native read
+  'setup.someLocations':
+    'Usted tiene algunas de las ubicaciones ({names}). Los cambios aquí aplican a todas las ubicaciones, así que los hace un propietario o un administrador con todas las ubicaciones.',
 };

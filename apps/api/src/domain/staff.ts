@@ -158,6 +158,11 @@ export async function refusals(
       j.on(sql<boolean>`t.id::text = a.subject_id`).on('a.subject_type', '=', 'visitor_type'),
     )
     .where('a.action', '=', 'visit.blocked')
+    // A person with some of the locations (decision 0097): refusals at their entry points.
+    .where(
+      sql<boolean>`(app.location_scope() IS NULL OR EXISTS (
+        SELECT 1 FROM entry_points e WHERE e.id::text = a.data ->> 'entryPointId'))`,
+    )
     .select([
       sql<string>`a.id::text`.as('id'),
       sql<string>`coalesce(a.data->>'name', '')`.as('name'),

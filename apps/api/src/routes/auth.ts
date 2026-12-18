@@ -163,7 +163,7 @@ export const authRoutes =
 
     app.post(
       '/api/auth/logout',
-      { config: { access: 'user' }, schema: { response: { 200: SignedOut } } },
+      { config: { access: 'user', locations: 'scoped' }, schema: { response: { 200: SignedOut } } },
       async (request, reply) => {
         const user = userOf(request);
         await withTenant(ctx.db, user.orgId, (tx) => endSession(tx, user.sessionId, user.userId));

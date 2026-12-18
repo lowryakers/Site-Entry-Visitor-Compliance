@@ -82,14 +82,14 @@ export const inviteRoutes =
     // ── Staff ─────────────────────────────────────────────────────────────
     app.get(
       '/api/staff/invites',
-      { config: { access: 'user' }, schema: { response: { 200: InviteList } } },
+      { config: { access: 'user', locations: 'first' }, schema: { response: { 200: InviteList } } },
       async (request) => withTenant(db, userOf(request).orgId, listInvites),
     );
 
     app.post(
       '/api/staff/invites',
       {
-        config: { access: 'user', ...limit(30) },
+        config: { access: 'user', locations: 'first', ...limit(30) },
         schema: { body: InviteCreateRequest, response: { 200: InviteSummary } },
       },
       async (request) => {
@@ -110,7 +110,7 @@ export const inviteRoutes =
     app.post(
       '/api/staff/invites/:inviteId/cancel',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'first' },
         schema: { params: InviteParams, response: { 200: InviteSummary } },
       },
       async (request) => {

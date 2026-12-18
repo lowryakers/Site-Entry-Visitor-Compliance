@@ -30,10 +30,13 @@ type Step =
 export function LocationsSection({
   myRole,
   onLoaded,
+  onAdded,
 }: {
   myRole: Role;
   /** Called once the list has loaded (or failed to), so the page knows its height. */
   onLoaded?: () => void;
+  /** A location was added: Team offers its location choices from now (decision 0097). */
+  onAdded?: () => void;
 }) {
   const { t, language } = useStaffI18n();
   const zoneId = useId();
@@ -96,6 +99,7 @@ export function LocationsSection({
         locationsApi.add({ key: step.key, name: name.trim(), timezone: zone }),
       );
       setLocations(added.locations);
+      onAdded?.();
       setStep({ at: 'added', added });
     } catch (err) {
       setError(t('locations.addFailed', { reason: failureReason(err) }));

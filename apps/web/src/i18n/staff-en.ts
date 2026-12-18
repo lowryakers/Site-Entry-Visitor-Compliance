@@ -1049,6 +1049,20 @@ export const staffEn = {
   'locations.addAnother': 'Add another location',
   'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
   'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
+  // Per-location permissions (decision 0097).
+  'team.locations': 'Locations',
+  'team.locationsOf': 'Locations for {name}',
+  'team.allLocations': 'All locations',
+  'team.someLocations': 'Specific locations',
+  'team.pickLocation': 'Tick at least one location.',
+  'team.changeLocations': 'Change locations for {name}',
+  'team.saveLocations': 'Save locations',
+  'team.atLocations': 'Locations: {names}',
+  'onSite.yourLocations': 'Your locations: {names}',
+  'rollCall.yourLocations':
+    'You see the people at your locations: {names}. Someone with all locations finishes the roll call.',
+  'setup.someLocations':
+    'You have some of the locations ({names}). Changes here apply to every location, so an owner, or an admin with all locations, makes them.',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

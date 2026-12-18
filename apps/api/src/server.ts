@@ -8,7 +8,13 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { Database } from './db/database.ts';
-import { applyRouteAccess, type Authenticators, type RouteAccess } from './http/access.ts';
+import {
+  applyRouteAccess,
+  locationRuleFor,
+  type Authenticators,
+  type LocationRule,
+  type RouteAccess,
+} from './http/access.ts';
 import { entryAuthenticator } from './http/entry-auth.ts';
 import { redirectWww } from './http/canonical-host.ts';
 import { registerErrorHandling } from './http/errors.ts';
@@ -66,6 +72,8 @@ export interface RouteRecord {
   access: RouteAccess;
   rateLimited: boolean;
   roles: readonly string[] | null;
+  /** For 'user' routes: what a person with some of the locations may do (decision 0097). */
+  locations: LocationRule | null;
   signedWebhook: boolean;
   websiteForm: boolean;
 }
@@ -181,6 +189,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         access,
         rateLimited: route.config?.rateLimit !== undefined,
         roles: route.config?.roles ?? null,
+        locations: access === 'user' ? locationRuleFor(route.config?.locations, method) : null,
         signedWebhook: route.config?.signedWebhook === true,
         websiteForm: route.config?.websiteForm === true,
       });

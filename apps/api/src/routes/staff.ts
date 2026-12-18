@@ -21,6 +21,7 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
+import { siteWide } from '../db/location-scope.ts';
 import { withTenant } from '../db/tenant.ts';
 import {
   addLateDocument,
@@ -147,7 +148,7 @@ export const staffRoutes =
     app.post(
       '/api/staff/visits/:visitId/sign-out',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'scoped' },
         schema: { params: VisitParams, response: { 200: VisitDetail } },
       },
       async (request) =>
@@ -159,7 +160,8 @@ export const staffRoutes =
     app.post(
       '/api/staff/entry-points/kiosk',
       {
-        config: { access: 'user', roles: ['owner', 'admin'] },
+        // The kiosk is the first location's (decision 0095).
+        config: { access: 'user', roles: ['owner', 'admin'], locations: 'first' },
         schema: { response: { 200: EntryPointInfos } },
       },
       async (request) => {
@@ -179,7 +181,7 @@ export const staffRoutes =
     app.post(
       '/api/staff/visits/:visitId/documents/:kind',
       {
-        config: { access: 'user', roles: ['owner', 'admin'] },
+        config: { access: 'user', roles: ['owner', 'admin'], locations: 'scoped' },
         schema: {
           params: LateDocumentParams,
           querystring: LateDocumentQuery,
@@ -262,7 +264,7 @@ export const staffRoutes =
     app.post(
       '/api/staff/visits/:visitId/documents/:kind/uploads',
       {
-        config: { access: 'user', roles: ['owner', 'admin'] },
+        config: { access: 'user', roles: ['owner', 'admin'], locations: 'scoped' },
         schema: {
           params: LateDocumentParams,
           body: LateUploadRequest,
@@ -300,7 +302,7 @@ export const staffRoutes =
     app.post(
       '/api/staff/visits/:visitId/documents/:kind/uploads/retry',
       {
-        config: { access: 'user', roles: ['owner', 'admin'] },
+        config: { access: 'user', roles: ['owner', 'admin'], locations: 'scoped' },
         schema: {
           params: LateDocumentParams,
           body: UploadRetryRequest,
@@ -366,12 +368,19 @@ export const staffRoutes =
     app.post(
       '/api/staff/roll-calls',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'scoped' },
         // No body from a phone that started it online and made no id.
         schema: { body: RollCallStart.nullish(), response: { 200: RollCall } },
       },
-      async (request) =>
-        asUser(request, (tx) => startRollCall(tx, actor(request), request.body ?? {})),
+      async (request) => {
+        // The list is everyone on site at every location, whoever starts it
+        // (decision 0018); a person with some of the locations then sees and
+        // marks the people at theirs (decision 0097).
+        const started = await siteWide(() =>
+          asUser(request, (tx) => startRollCall(tx, actor(request), request.body ?? {})),
+        );
+        return asUser(request, (tx) => readRollCall(tx, started.id));
+      },
     );
 
     app.get(
@@ -386,7 +395,7 @@ export const staffRoutes =
     app.post(
       '/api/staff/roll-calls/:rollCallId/marks',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'scoped' },
         schema: { params: RollCallParams, body: RollCallMark, response: { 200: RollCall } },
       },
       async (request) =>

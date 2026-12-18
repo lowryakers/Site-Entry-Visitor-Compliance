@@ -32,6 +32,7 @@ export function OnSitePage({
   organizationName,
   uploads = 'inline',
   userId,
+  locations = null,
 }: {
   canEdit: boolean;
   isOwner: boolean;
@@ -45,6 +46,8 @@ export function OnSitePage({
   uploads?: UploadMode;
   /** Whose phone this is: the list is kept for them alone (decision 0071). */
   userId: string;
+  /** The names of this person's locations when they have some of them (decision 0097). */
+  locations?: string[] | null;
 }) {
   const { t, language } = useStaffI18n();
   const [visits, setVisits] = useState<VisitSummary[] | null>(null);
@@ -149,6 +152,11 @@ export function OnSitePage({
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle title={t('onSite.title')}>
+          {locations && (
+            <p className="text-ink-muted">
+              {t('onSite.yourLocations', { names: locations.join(', ') })}
+            </p>
+          )}
           {visits && (
             <p className="text-lg text-ink-muted tabular-nums" role="status">
               {t('onSite.count', { n: visits.length + unsent.length })}

@@ -37,6 +37,8 @@ export async function listLocations(tx: TenantTx): Promise<LocationInfo[]> {
         .limit(1)
         .as('poster'),
     ])
+    // A person with some of the locations sees theirs (decision 0097).
+    .where(sql<boolean>`app.in_location_scope(l.id)`)
     .orderBy('l.created_at')
     .orderBy('l.id')
     .execute();

@@ -78,6 +78,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
   video_watch_tickets: 'org_id',
+  user_locations: 'org_id',
 };
 
 const hex64 = () => randomBytes(32).toString('hex');
@@ -295,6 +296,16 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  // A person given one location (decision 0097).
+  user_locations: async (tx, orgId) =>
+    tx
+      .insertInto('user_locations')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        location_id: await makeLocation(tx, orgId),
+      })
+      .execute(),
   auditor_links: async (tx, orgId) =>
     tx
       .insertInto('auditor_links')

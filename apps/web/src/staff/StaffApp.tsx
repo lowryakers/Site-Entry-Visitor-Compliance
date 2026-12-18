@@ -146,6 +146,10 @@ function StaffShell() {
   const canEdit = session.user.role === 'owner' || session.user.role === 'admin';
   // Billing is the owner's alone (decision 0022); the API enforces it too.
   const isOwner = session.user.role === 'owner';
+  // Someone with some of the locations (decision 0097): their names. Scheduling,
+  // invites and the kiosk are the first location's, so need it.
+  const myLocations = session.user.locations?.names ?? null;
+  const firstLocation = session.user.locations?.includesFirst ?? true;
 
   // Owners and admins only, like the API; anyone else finds no such page.
   if (previewing && canEdit) return <PreviewPage entryPointId={preview.entryPointId} />;
@@ -208,9 +212,11 @@ function StaffShell() {
             className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
           >
             <NavLink href="/">{t('nav.onSite')}</NavLink>
-            {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
+            {session.scheduling.enabled && firstLocation && (
+              <NavLink href="/schedule">{t('nav.schedule')}</NavLink>
+            )}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
-            <NavLink href="/invites">{t('nav.invites')}</NavLink>
+            {firstLocation && <NavLink href="/invites">{t('nav.invites')}</NavLink>}
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
             {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
@@ -285,6 +291,7 @@ function StaffShell() {
               organizationName={session.organization.name}
               uploads={session.uploads}
               userId={session.user.id}
+              locations={myLocations}
             />
           </Route>
           {session.scheduling.available && (
@@ -298,7 +305,11 @@ function StaffShell() {
             </>
           )}
           <Route path="/roll-call">
-            <RollCallPage userId={session.user.id} userName={session.user.name} />
+            <RollCallPage
+              userId={session.user.id}
+              userName={session.user.name}
+              locations={myLocations}
+            />
           </Route>
           <Route path="/visits">
             <VisitLogPage canExport={canEdit} />
@@ -310,7 +321,7 @@ function StaffShell() {
             {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}
           </Route>
           <Route path="/qr">
-            <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} />
+            <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} kiosk={firstLocation} />
           </Route>
           <Route path="/billing">
             {/* Always routed, so the page shows "Loading…" rather than nothing while
@@ -371,6 +382,7 @@ function StaffShell() {
                   paperForms={session.paperFormDrafts}
                   webhooks={session.webhooks}
                   uploads={session.uploads}
+                  locations={myLocations}
                 />
               </Route>
               {/* Only while the server has the model key (decision 0083); off, no such page. */}

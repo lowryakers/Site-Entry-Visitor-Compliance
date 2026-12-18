@@ -439,7 +439,7 @@ export const schedulingRoutes =
     app.get(
       '/api/staff/schedule',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'first' },
         schema: { querystring: ScheduleQuery, response: { 200: ScheduleDay } },
       },
       async (request) => asUser(request, (tx) => scheduleDay(tx, request.query.date)),
@@ -447,14 +447,17 @@ export const schedulingRoutes =
 
     app.get(
       '/api/staff/schedule/settings',
-      { config: { access: 'user', ...editors }, schema: { response: { 200: ScheduleSettings } } },
+      {
+        config: { access: 'user', locations: 'first', ...editors },
+        schema: { response: { 200: ScheduleSettings } },
+      },
       async (request) => asUser(request, (tx) => getSettings(tx, actor(request).orgId, publicUrl)),
     );
 
     app.put(
       '/api/staff/schedule/settings',
       {
-        config: { access: 'user', ...editors },
+        config: { access: 'user', locations: 'first', ...editors },
         schema: { body: ScheduleSettingsUpdate, response: { 200: ScheduleSettings } },
       },
       async (request) =>
@@ -463,14 +466,17 @@ export const schedulingRoutes =
 
     app.post(
       '/api/staff/schedule/settings/new-link',
-      { config: { access: 'user', ...editors }, schema: { response: { 200: ScheduleSettings } } },
+      {
+        config: { access: 'user', locations: 'first', ...editors },
+        schema: { response: { 200: ScheduleSettings } },
+      },
       async (request) => asUser(request, (tx) => newPageLink(tx, actor(request), publicUrl)),
     );
 
     app.post(
       '/api/staff/schedule/:bookingId/:action',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'first' },
         schema: { params: ActionParams, response: { 200: z.object({ ok: z.literal(true) }) } },
       },
       async (request) => {
@@ -485,7 +491,7 @@ export const schedulingRoutes =
     app.put(
       '/api/staff/schedule/:bookingId/door',
       {
-        config: { access: 'user' },
+        config: { access: 'user', locations: 'first' },
         schema: {
           params: BookingParams,
           body: DoorUpdate,
@@ -503,7 +509,10 @@ export const schedulingRoutes =
     // A carrier's uploaded file, opened by staff: as the documents route, never scripted.
     app.get(
       '/api/staff/booking-files/:fileId',
-      { config: { access: 'user', file: true }, schema: { params: FileParams } },
+      {
+        config: { access: 'user', locations: 'first', file: true },
+        schema: { params: FileParams },
+      },
       async (request, reply) => {
         const file = await asUser(request, (tx) => bookingFile(tx, request.params.fileId));
         // In the bucket (decision 0058): after the transaction, a 60-second link.

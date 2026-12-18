@@ -74,6 +74,13 @@ export const SessionInfo = z.object({
     name: z.string(),
     email: z.string(),
     role: Role,
+    /**
+     * The locations this person may see, when they have some of a site's
+     * locations (decision 0097): their names, oldest first, and whether the
+     * site's first location (scheduling, invites, the kiosk) is one of them.
+     * null: every location.
+     */
+    locations: z.object({ names: z.array(z.string()), includesFirst: z.boolean() }).nullable(),
   }),
   organization: z.object({ name: z.string() }),
   /** Booking (decision 0047): offered by this server, and switched on at a site of the org. */
@@ -103,9 +110,22 @@ export const TeamMember = z.object({
   you: z.boolean(),
   /** Entrisa, invited by an owner to help (decision 0074): when its access ends. Else null. */
   helperUntil: z.iso.datetime({ offset: true }).nullable(),
+  /**
+   * The locations this person may see, oldest first, when they have some of
+   * a site's locations (decision 0097). null: every location.
+   */
+  locations: z.array(z.object({ id: z.uuid(), name: z.string() })).nullable(),
 });
 export type TeamMember = z.infer<typeof TeamMember>;
 export const Team = z.array(TeamMember);
+
+/**
+ * Which locations an admin or staff member may see (decision 0097): null for
+ * every location (the default, and the one choice at a site with one), or
+ * some of them, at least one.
+ */
+export const TeamLocations = z.array(z.uuid()).min(1).max(200).nullable();
+export type TeamLocations = z.infer<typeof TeamLocations>;
 
 export const TeamInvite = z.strictObject({
   name: noLinks(120),
@@ -113,8 +133,14 @@ export const TeamInvite = z.strictObject({
   role: Role,
   /** The language of the invitation email. */
   language: Language,
+  /** Left out: every location. */
+  locations: TeamLocations.optional(),
 });
 export type TeamInvite = z.input<typeof TeamInvite>;
 
-export const TeamRoleChange = z.strictObject({ role: Role });
+export const TeamRoleChange = z.strictObject({
+  role: Role,
+  /** Left out: unchanged. A new owner always has every location. */
+  locations: TeamLocations.optional(),
+});
 export type TeamRoleChange = z.input<typeof TeamRoleChange>;

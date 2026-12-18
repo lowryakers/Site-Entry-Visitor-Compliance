@@ -82,10 +82,30 @@ describe('catalog', () => {
   });
 
   it('has no other policies that could widen access', async () => {
-    const { rows } = await owner.query<{ tablename: string; policyname: string }>(
-      `SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND policyname <> 'tenant_isolation'`,
+    // A RESTRICTIVE policy is ANDed with tenant_isolation, so it can only
+    // narrow what an org sees. The one kind allowed is location_scope
+    // (decision 0097), on these tables; anything else, or a permissive one, fails.
+    const { rows } = await owner.query<{ tablename: string; policyname: string; kind: string }>(
+      `SELECT tablename, policyname, permissive AS kind FROM pg_policies
+       WHERE schemaname = 'public' AND policyname <> 'tenant_isolation' ORDER BY tablename`,
     );
-    expect(rows).toEqual([]);
+    const LOCATION_SCOPED = [
+      'bookings',
+      'entry_points',
+      'invites',
+      'paper_sheets',
+      'pending_uploads',
+      'previous_records',
+      'roll_call_people',
+      'visits',
+    ];
+    expect(rows).toEqual(
+      LOCATION_SCOPED.map((tablename) => ({
+        tablename,
+        policyname: 'location_scope',
+        kind: 'RESTRICTIVE',
+      })),
+    );
   });
 
   it('keeps every foreign key between tenant tables inside one tenant', async () => {

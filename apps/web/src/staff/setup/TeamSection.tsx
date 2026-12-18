@@ -2,13 +2,25 @@
 // invite by email; only an owner can make or change an owner; nobody changes
 // or removes themselves. An owner can invite Entrisa as a helper for a few
 // days (decision 0074); its row says when its access ends.
-import type { PeopleListRequest, Role, SetupForm, TeamMember } from '@app/shared';
+//
+// At a site with two or more locations, an admin or staff member can be given
+// some of them (decision 0097): "All locations" stays the default. Someone with
+// every location sets it; at a site with one location nothing here changes.
+import type {
+  LocationInfo,
+  PeopleListRequest,
+  Role,
+  SetupForm,
+  TeamLocations,
+  TeamMember,
+} from '@app/shared';
 import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
-import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { staffApi } from '../../staff-api.ts';
+import { locationsApi } from '../locations-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, Notice, TextField } from '../../ui/ui.tsx';
+import { Button, ChoiceGroup, FieldError, Notice, TextField } from '../../ui/ui.tsx';
 import { formatDate } from '../format.ts';
 import { SetupFormList } from '../SetupHelp.tsx';
 import { PeopleListImport } from './PeopleListImport.tsx';
@@ -17,11 +29,115 @@ import { failureReason } from './SetupPage.tsx';
 const SELECT =
   'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
+/** Everyone's locations, or some of them: at least one ticked (decision 0097). */
+function LocationChoice({
+  legend,
+  locations,
+  value,
+  onChange,
+}: {
+  legend: string;
+  locations: LocationInfo[];
+  /** null: every location. */
+  value: string[] | null;
+  onChange: (value: string[] | null) => void;
+}) {
+  const { t } = useStaffI18n();
+  const errorId = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <ChoiceGroup
+        legend={legend}
+        options={[
+          { value: 'all', label: t('team.allLocations') },
+          { value: 'some', label: t('team.someLocations') },
+        ]}
+        value={value === null ? 'all' : 'some'}
+        onChange={(v) => {
+          onChange(v === 'all' ? null : []);
+        }}
+      />
+      {value !== null && (
+        <fieldset
+          className="flex flex-col gap-2 pl-4"
+          aria-describedby={value.length ? undefined : errorId}
+        >
+          <legend className="sr-only">{t('team.someLocations')}</legend>
+          {locations.map((l) => (
+            <label
+              key={l.id}
+              className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-2 text-base break-words has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+            >
+              <input
+                type="checkbox"
+                checked={value.includes(l.id)}
+                onChange={(e) => {
+                  onChange(e.target.checked ? [...value, l.id] : value.filter((id) => id !== l.id));
+                }}
+                className="size-5 shrink-0 accent-(--color-accent)"
+              />
+              <span className="min-w-0">{l.name}</span>
+            </label>
+          ))}
+          <FieldError id={errorId} message={value.length ? undefined : t('team.pickLocation')} />
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+/** A member's locations, changed on their own (decision 0097). */
+function MemberLocations({
+  member,
+  locations,
+  busy,
+  save,
+}: {
+  member: TeamMember;
+  locations: LocationInfo[];
+  busy: boolean;
+  save: (locations: TeamLocations) => Promise<boolean>;
+}) {
+  const { t } = useStaffI18n();
+  const current = member.locations?.map((l) => l.id) ?? null;
+  const [value, setValue] = useState<string[] | null>(current);
+  const changed = JSON.stringify(value) !== JSON.stringify(current);
+  return (
+    <details className="w-full">
+      <summary className="flex min-h-(--spacing-touch) cursor-pointer items-center text-sm font-medium text-accent underline underline-offset-4">
+        {t('team.changeLocations', { name: member.name })}
+      </summary>
+      <div className="flex flex-col gap-3 pt-2 pb-1">
+        <LocationChoice
+          legend={t('team.locationsOf', { name: member.name })}
+          locations={locations}
+          value={value}
+          onChange={setValue}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy || !changed || value?.length === 0}
+          onClick={() => void save(value)}
+        >
+          {t('team.saveLocations')}
+        </Button>
+      </div>
+    </details>
+  );
+}
+
 export function TeamSection({
   myRole,
+  allLocations = true,
+  locationsChanged = 0,
   onLoaded,
 }: {
   myRole: Role;
+  /** Whether the person looking has every location: only they change anyone's (decision 0097). */
+  allLocations?: boolean;
+  /** Goes up when a location is added on this page: the choices are read again. */
+  locationsChanged?: number;
   /** Called once the team has loaded (or failed to), so the page knows its height. */
   onLoaded?: () => void;
 }) {
@@ -30,11 +146,20 @@ export function TeamSection({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('staff');
+  const [inviteLocations, setInviteLocations] = useState<string[] | null>(null);
+  // Location choices appear at a site with two or more, to someone with all of them.
+  const [siteLocations, setSiteLocations] = useState<LocationInfo[]>([]);
+  const choosesLocations = allLocations && siteLocations.length > 1;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const roles: Role[] = myRole === 'owner' ? ['owner', 'admin', 'staff'] : ['admin', 'staff'];
   const [forms, setForms] = useState<SetupForm[]>([]);
   const helper = team?.find((m) => m.helperUntil !== null);
+
+  useEffect(() => {
+    if (!allLocations) return;
+    locationsApi.list().then(setSiteLocations, () => undefined);
+  }, [allLocations, locationsChanged]);
 
   useEffect(() => {
     // Forms sent with "Want us to set this up?", for the helper to find here.
@@ -78,6 +203,8 @@ export function TeamSection({
   const invite = async (e: SyntheticEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || hasWebAddress(name)) return;
+    const locations = choosesLocations && role !== 'owner' ? inviteLocations : null;
+    if (locations?.length === 0) return;
     const ok = await run(
       () =>
         staffApi.invite({
@@ -85,12 +212,14 @@ export function TeamSection({
           email: email.trim(),
           role,
           language,
+          ...(locations ? { locations } : {}),
         }),
       t('team.sent', { email: email.trim() }),
     );
     if (ok) {
       setName('');
       setEmail('');
+      setInviteLocations(null);
     }
   };
 
@@ -143,6 +272,13 @@ export function TeamSection({
                     {m.email}
                     {m.invited && ` · ${t('team.invited')}`}
                   </span>
+                  {m.locations && (
+                    <span className="block text-sm break-words text-ink-muted">
+                      {t('team.atLocations', {
+                        names: m.locations.map((l) => l.name).join(', '),
+                      })}
+                    </span>
+                  )}
                 </span>
                 {locked ? (
                   <span className="text-sm font-medium">{t(`team.role.${m.role}`)}</span>
@@ -176,6 +312,18 @@ export function TeamSection({
                       {t('question.remove')}
                     </button>
                   </span>
+                )}
+                {choosesLocations && !locked && m.role !== 'owner' && (
+                  <MemberLocations
+                    // A fresh form after each save, from what the server kept.
+                    key={JSON.stringify(m.locations)}
+                    member={m}
+                    locations={siteLocations}
+                    busy={busy}
+                    save={(locations) =>
+                      run(() => staffApi.changeRole(m.id, { role: m.role, locations }))
+                    }
+                  />
                 )}
               </li>
             );
@@ -223,7 +371,25 @@ export function TeamSection({
             {t(`team.roleHint.${role}`)}
           </p>
         </div>
-        <Button type="submit" variant="secondary" disabled={busy || !name.trim() || !email.trim()}>
+        {/* Owners always have every location: no choice for them. */}
+        {choosesLocations && role !== 'owner' && (
+          <LocationChoice
+            legend={t('team.locations')}
+            locations={siteLocations}
+            value={inviteLocations}
+            onChange={setInviteLocations}
+          />
+        )}
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={
+            busy ||
+            !name.trim() ||
+            !email.trim() ||
+            (choosesLocations && role !== 'owner' && inviteLocations?.length === 0)
+          }
+        >
           {t('team.invite')}
         </Button>
       </form>

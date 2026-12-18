@@ -48,9 +48,12 @@ export function SetupPage({
   paperForms = false,
   webhooks = false,
   uploads = 'inline',
+  locations = null,
 }: {
   organizationName: string;
   myRole: Role;
+  /** The names of this person's locations when they have some of them (decision 0097). */
+  locations?: string[] | null;
   /** How files are sent: straight to the bucket, or inside the request (decision 0058). */
   uploads?: UploadMode;
   scheduling?: boolean;
@@ -67,6 +70,11 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [locationsIn, setLocationsIn] = useState(false);
+  // Counts locations added here, so Team reads them again (decision 0097).
+  const [locationsAdded, setLocationsAdded] = useState(0);
+  const locationAdded = useCallback(() => {
+    setLocationsAdded((n) => n + 1);
+  }, []);
   const locationsLoaded = useCallback(() => {
     setLocationsIn(true);
   }, []);
@@ -166,6 +174,9 @@ export function SetupPage({
   return (
     <>
       <PageTitle title={t('setup.title')} />
+      {/* Setup is the whole site's: someone with some of the locations sees it,
+          and the server refuses their changes (decision 0097). */}
+      {locations && <Notice>{t('setup.someLocations', { names: locations.join(', ') })}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
       {/* A newer version of the site's pack (decision 0078): above the sections, while one waits. */}
       <PackUpdateCard onLoaded={packLoaded} />
@@ -291,12 +302,17 @@ export function SetupPage({
           </section>
 
           <div id="team" className={CARD}>
-            <TeamSection myRole={myRole} onLoaded={teamLoaded} />
+            <TeamSection
+              myRole={myRole}
+              allLocations={!locations}
+              locationsChanged={locationsAdded}
+              onLoaded={teamLoaded}
+            />
           </div>
 
           {/* Adding a location after sign-up (decision 0095). */}
           <div id="locations" className={CARD}>
-            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
+            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} onAdded={locationAdded} />
           </div>
 
           <div id="hosts" className={CARD}>

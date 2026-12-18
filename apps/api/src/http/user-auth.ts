@@ -2,6 +2,7 @@
 import { sql } from 'kysely';
 import type { FastifyRequest } from 'fastify';
 import type { Database } from '../db/database.ts';
+import { userLocations } from '../db/location-scope.ts';
 import { hashToken } from '../domain/tokens.ts';
 import type { Authenticator, UserRole } from './access.ts';
 import { HttpError } from './http-error.ts';
@@ -13,6 +14,10 @@ export interface UserContext {
   userId: string;
   sessionId: string;
   role: UserRole;
+  /** The locations this person may see (decision 0097); null for every location. */
+  locations: readonly string[] | null;
+  /** Whether the site's first location is theirs: scheduling, invites, kiosk, paper sheets. */
+  hasFirstLocation: boolean;
 }
 
 declare module 'fastify' {
@@ -44,11 +49,20 @@ export function userAuthenticator(db: Database, now: () => Date = () => new Date
     const row = rows[0];
     if (!row) throw signInRequired();
     if (row.helper_until && row.helper_until.getTime() <= now().getTime()) throw signInRequired();
+    // Worked out here, once per request, from the database alone (decision 0097).
+    const scope = await userLocations(db, {
+      orgId: row.org_id,
+      userId: row.user_id,
+      role: row.role,
+      helper: row.helper_until !== null,
+    });
     request.user = {
       orgId: row.org_id,
       userId: row.user_id,
       sessionId: row.session_id,
       role: row.role,
+      locations: scope.locations,
+      hasFirstLocation: scope.hasFirstLocation,
     };
   };
 }

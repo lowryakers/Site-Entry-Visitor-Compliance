@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { Database } from './database.ts';
 import type { DB } from './schema.gen.ts';
 import { markTenantTx } from '../storage/guard.ts';
+import { locationIdsFor } from './location-scope.ts';
 
 declare const tenantScoped: unique symbol;
 
@@ -26,6 +27,11 @@ export async function withTenant<T>(
   const id = OrgId.parse(orgId);
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.org_id', ${id}, true)`.execute(trx);
+    // A person scoped to some locations (decision 0097): the location_scope
+    // policies hide the others for this transaction only.
+    const locations = locationIdsFor(id);
+    if (locations)
+      await sql`SELECT set_config('app.location_ids', ${locations}, true)`.execute(trx);
     // Marked, so a bucket call made inside throws in tests (decision 0058).
     return markTenantTx(() => work(trx as TenantTx));
   });

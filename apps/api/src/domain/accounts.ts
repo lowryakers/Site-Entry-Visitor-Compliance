@@ -11,6 +11,7 @@ export type StaffSession = Omit<SessionInfo, 'uploads' | 'paperFormDrafts' | 'we
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
+import { scopedLocations } from '../db/location-scope.ts';
 import { HttpError } from '../http/http-error.ts';
 import type { TemplateName } from '../email/templates.ts';
 import { createCustomer, isTimeZone } from './setup.ts';
@@ -295,14 +296,22 @@ export async function sessionInfo(
     .selectFrom('users as u')
     .innerJoin('organizations as o', 'o.id', 'u.org_id')
     .where('u.id', '=', userId)
-    .select(['u.id', 'u.name', 'u.email', 'u.role', 'o.name as org_name'])
+    .select(['u.id', 'u.name', 'u.email', 'u.role', 'u.helper_until', 'o.name as org_name'])
     .executeTakeFirstOrThrow();
+  const scoped = await scopedLocations(tx, {
+    userId: row.id,
+    role: row.role,
+    helper: row.helper_until !== null,
+  });
   return {
     user: {
       id: row.id,
       name: row.name,
       email: row.email,
       role: row.role as SessionInfo['user']['role'],
+      locations: scoped
+        ? { names: scoped.locations.map((l) => l.name), includesFirst: scoped.hasFirstLocation }
+        : null,
     },
     organization: { name: row.org_name },
     scheduling: {

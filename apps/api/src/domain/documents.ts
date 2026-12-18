@@ -499,6 +499,13 @@ export async function documentFile(tx: TenantTx, documentId: string) {
     .selectFrom('documents')
     .select(['content_type', 'data', 'kind', 'storage_key'])
     .where('id', '=', documentId)
+    // A person with some of the locations (decision 0097): a file on a visit
+    // they can see, at one of their locations. Otherwise it is not found.
+    .where(
+      sql<boolean>`(app.location_scope() IS NULL OR EXISTS (
+        SELECT 1 FROM visit_documents vd JOIN visits v ON v.id = vd.visit_id
+        WHERE vd.document_id = documents.id))`,
+    )
     .executeTakeFirst();
   if (!row) throw notFound('No such document');
   return row;
