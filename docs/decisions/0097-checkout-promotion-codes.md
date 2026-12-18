@@ -14,13 +14,17 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
 
 ## Decided
 
-- **Checkout shows Stripe's "Add promotion code" field**
-  (`allow_promotion_codes: true` in `checkoutSessionParams`). Nothing else
-  about the session changes: the card is still asked for
-  (`payment_method_collection: 'always'`) even when a code makes the amount due
-  $0, and the trial, the language and Managed Payments off are as before. The
-  charge sentence (0042) gains "before any promotion code" (Lowry's review,
-  below). A unit test compares the whole session with the one before.
+- **Monthly Checkout shows Stripe's "Add promotion code" field**
+  (`allow_promotion_codes: true` in `checkoutSessionParams`, monthly only).
+  Pilot codes apply to monthly plans only; yearly Checkout takes no promotion
+  code (Lowry, December 18, 2026). Stripe limits a coupon by product, not by
+  price, and both plans are one product, so this is enforced in Checkout
+  rather than in Stripe. Nothing else about the session changes: the card is
+  still asked for (`payment_method_collection: 'always'`) even when a code
+  makes the amount due $0, and the trial, the language and Managed Payments
+  off are as before. The monthly charge sentence (0042) gains "before any
+  promotion code" (Lowry's review, below). A unit test compares the whole
+  session with the one before: yearly is exactly as it was.
 - **Codes are Lowry's, made in Stripe.** The app never creates, applies,
   changes or removes a coupon or code, and no code or coupon id is in the
   code. Nobody can change a discount from inside Entrisa.
@@ -76,28 +80,36 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   invoice made while it lasts. On the yearly plan the first invoice is the
   whole year, so a six-month 100% code makes the first year free (Stripe's own
   Checkout says "100% off for a year"). The same happens if a pilot site on a
-  six-month code switches to yearly in the portal while the code lasts. No
-  code change (Lowry, December 18, 2026): he scopes pilot coupons when he
-  makes them in Stripe. Stripe limits a coupon by product, not by price, and
-  both plans are one product, so in practice that means a separate code for
-  each plan.
+  six-month code switches to yearly in the portal while the code lasts. So
+  yearly Checkout takes no code (above). The portal switch stays open (below).
 - **Trial.** The months count from Checkout, not from the trial's end, but
   Stripe still applies a 100% six-month code to six monthly invoices after a
   14-day trial. A "once" code is not used up by the trial's $0 invoice; it
   comes off the first real charge.
+- **Switching to yearly in the portal (open).** The "manage" portal lets a
+  customer switch between the two current prices (decision 0041; the app
+  finds or makes a configuration listing exactly those). Checked in test
+  mode on a test-clock subscription with a 100% six-month code, switched
+  monthly to yearly as that portal does (`always_invoice`): the discount
+  stays on the subscription, and the switch invoice charged $0 for the rest
+  of the first year ("Remaining time on Entrisa (with 100.0% off)"); the
+  first $490 came at the next yearly renewal. Not changed; Lowry decides.
 - **Referral credits.** Not merged when this was written. A customer-balance
   credit is applied by Stripe to an invoice after any discount; Billing shows
   the discount line only and says nothing about a balance.
 
 ## Lowry's review (December 18, 2026)
 
-- **Charge sentence (amends 0042).** The sentence above Subscribe now says
-  the price is before any promotion code: "After your 14-day free trial, your
-  payment method is charged $49 per location every month, before any
-  promotion code, until you cancel. You can cancel any time on the Billing
-  page in Entrisa." (and "…every year…", and in Spanish "…cada mes, antes de
-  cualquier código promocional, hasta que cancele…"). Still sent only with a
-  trial, and within Stripe's limit. Decision 0042 itself is left as written.
+- **Charge sentence (amends 0042).** On the monthly plan, the sentence above
+  Subscribe now says the price is before any promotion code: "After your
+  14-day free trial, your payment method is charged $49 per location every
+  month, before any promotion code, until you cancel. You can cancel any time
+  on the Billing page in Entrisa." (in Spanish "…cada mes, antes de cualquier
+  código promocional, hasta que cancele…"). The yearly sentence is as it was,
+  since no code can be entered there. Still sent only with a trial, and
+  within Stripe's limit. Decision 0042 itself is left as written.
 - **Add-location confirmation.** Shows the discount line, as above.
 - **Refund window.** Confirmed as it is, as above.
-- **Yearly plan.** No code change, as above.
+- **Yearly plan.** Pilot codes apply to monthly plans only; yearly Checkout
+  takes no promotion code. No new Stripe product or price, and no portal or
+  Railway change.

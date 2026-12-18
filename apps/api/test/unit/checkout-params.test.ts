@@ -35,11 +35,11 @@ const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
 const EXPECTED = {
   en: {
     monthly: `After your 14-day free trial, your payment method is charged $${m} per location every month, before any promotion code, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
-    yearly: `After your 14-day free trial, your payment method is charged $${y} per location every year, before any promotion code, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    yearly: `After your 14-day free trial, your payment method is charged $${y} per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   },
   es: {
     monthly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${m} por ubicación cada mes, antes de cualquier código promocional, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
-    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${y} por ubicación cada año, antes de cualquier código promocional, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    yearly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${y} por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
   },
 } as const;
 
@@ -115,10 +115,12 @@ describe('chargeSentence', () => {
         expect(sentence).toContain(`$${String(PRICES[plan])}`);
         expect(sentence).toContain(String(TRIAL_DAYS));
         expect(sentence.length).toBeLessThanOrEqual(CHECKOUT_TEXT_MAX);
-        // The published price, said to be before a code entered on the same page (decision 0097).
-        expect(sentence).toContain(
-          language === 'en' ? 'before any promotion code' : 'antes de cualquier código promocional',
-        );
+        // Monthly Checkout takes a promotion code, so its price is said to be
+        // before any; yearly takes none, so it says nothing of codes (decision 0097).
+        const phrase =
+          language === 'en' ? 'before any promotion code' : 'antes de cualquier código promocional';
+        if (plan === 'monthly') expect(sentence).toContain(phrase);
+        else expect(sentence).not.toMatch(/promotion|promocional/);
       }
     expect(chargeSentence('en', 'monthly', 30)).toContain('30-day');
   });

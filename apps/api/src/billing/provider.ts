@@ -74,9 +74,11 @@ export function checkoutSessionParams(
     mode: 'subscription',
     line_items: [{ price: options.prices[input.plan].id, quantity: input.quantity }],
     payment_method_collection: 'always',
-    // Stripe's "Add promotion code" field: pilot and deal codes Lowry makes in
-    // Stripe (decision 0097). The price stays the published one.
-    allow_promotion_codes: true,
+    // Stripe's "Add promotion code" field, on monthly Checkout only: pilot and
+    // deal codes Lowry makes in Stripe (decision 0097). A coupon cannot be
+    // limited to one of the two prices (they share a product), and a months-long
+    // code would take a whole yearly invoice, so yearly takes no code.
+    ...(input.plan === 'monthly' ? { allow_promotion_codes: true } : {}),
     customer_email: input.email,
     client_reference_id: input.orgId,
     metadata: { orgId: input.orgId },

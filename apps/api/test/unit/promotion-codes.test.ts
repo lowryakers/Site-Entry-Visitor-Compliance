@@ -59,11 +59,17 @@ function before(
   };
 }
 
-describe('Checkout with promotion codes', () => {
+/** chargeSentence as it was on main before this change (2383fc1). */
+const sentenceBefore = (language: 'en' | 'es', plan: 'monthly' | 'yearly', days: number) =>
+  language === 'en'
+    ? `After your ${String(days)}-day free trial, your payment method is charged $${String(PRICES[plan])} per location every ${plan === 'monthly' ? 'month' : 'year'} until you cancel. You can cancel any time on the Billing page in Entrisa.`
+    : `Después de su prueba gratuita de ${String(days)} días, se cobrará a su método de pago $${String(PRICES[plan])} por ubicación cada ${plan === 'monthly' ? 'mes' : 'año'} hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`;
+
+describe('Checkout with promotion codes: monthly only (decision 0097)', () => {
   for (const withTrial of [true, false])
     for (const language of ['en', 'es'] as const)
       for (const plan of ['monthly', 'yearly'] as const)
-        it(`${plan}, ${language}, ${withTrial ? 'with' : 'without'} the trial: the code field is on and nothing else changed`, () => {
+        it(`${plan}, ${language}, ${withTrial ? 'with' : 'without'} the trial`, () => {
           const input: CheckoutInput = {
             orgId: '00000000-0000-4000-8000-000000000001',
             email: 'owner@example.com',
@@ -74,13 +80,26 @@ describe('Checkout with promotion codes', () => {
             cancelUrl: 'https://app.example/app/billing',
             language,
           };
-          const { allow_promotion_codes, ...rest } = checkoutSessionParams(input, options);
-          expect(allow_promotion_codes).toBe(true);
-          expect(rest).toEqual(before(input, options));
+          const params = checkoutSessionParams(input, options);
+          const old = before(input, options);
+          if (plan === 'yearly') {
+            // Yearly takes no code: exactly the session it was before this change.
+            expect(params).not.toHaveProperty('allow_promotion_codes');
+            const submit = params.custom_text?.submit;
+            expect(submit && typeof submit === 'object' ? submit.message : undefined).toBe(
+              withTrial ? sentenceBefore(language, plan, TRIAL_DAYS) : undefined,
+            );
+            expect(params).toEqual(old);
+            return;
+          }
+          const { allow_promotion_codes: allowed, ...others } = params;
+          expect(allowed).toBe(true);
+          // Everything else as before; the charge sentence (0042) says "before any code".
+          expect(others).toEqual(old);
           // The card is still asked for even when a code makes the amount due $0.
-          expect(rest.payment_method_collection).toBe('always');
+          expect(others.payment_method_collection).toBe('always');
           // No code or coupon is ever set by the app.
-          expect(rest).not.toHaveProperty('discounts');
+          expect(others).not.toHaveProperty('discounts');
         });
 });
 

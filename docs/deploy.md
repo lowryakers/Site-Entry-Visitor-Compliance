@@ -115,10 +115,9 @@ Billing is off until these are set; QR codes stay live meanwhile.
 
    Pilot and deal discounts are Stripe promotion codes (decision 0097):
    Product catalog → Coupons → a coupon (percent or amount off, "repeating"
-   for a number of months), then a promotion code for it. Checkout shows the
-   code field; nothing is set in Railway or in code. A months-long coupon on
-   the yearly plan takes the whole first yearly invoice, so make yearly deals
-   their own code.
+   for a number of months), then a promotion code for it. Monthly Checkout
+   shows the code field; yearly Checkout takes no code (a months-long coupon
+   would take a whole yearly invoice). Nothing is set in Railway or in code.
 
    The cancel page's retention offers (decision 0038) use two coupons that
    must exist in Stripe, in test and live: `entrisa_retention_50_3mo` (50%
