@@ -7,7 +7,7 @@
 import type { Browser, Page, Route } from '@playwright/test';
 import type { BillingState, Discount, Language } from '@app/shared';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 
 const DAY = 86_400_000;
@@ -110,7 +110,7 @@ for (const language of ['en', 'es'] as const)
     for (const c of CASES)
       test(`${c.name}: said plainly, next to the site’s own price`, async ({ page }) => {
         await useLanguage(page, 'en');
-        await signUpSite(
+        await signUpSiteByRequest(
           page,
           `discount-${language}-${c.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 20)}`,
         );
@@ -125,7 +125,7 @@ for (const language of ['en', 'es'] as const)
 
     test('no discount: no discount line, and the plain first charge', async ({ page }) => {
       await useLanguage(page, 'en');
-      await signUpSite(page, `discount-${language}-none`);
+      await signUpSiteByRequest(page, `discount-${language}-none`);
       await useLanguage(page, language);
       await billingWith(page, trialing(null));
       await expect(
@@ -143,7 +143,7 @@ for (const language of ['en', 'es'] as const)
 
     test('an admin reads the same discount line, and cannot change it', async ({ page }) => {
       await useLanguage(page, 'en');
-      await signUpSite(page, `discount-${language}-admin`);
+      await signUpSiteByRequest(page, `discount-${language}-admin`);
       await useLanguage(page, language);
       await page.route('**/api/me', async (route: Route) => {
         const res = await route.fetch();
@@ -198,7 +198,7 @@ async function shoot(
     'x-forwarded-for': `10.251.${file.length}.${language === 'en' ? 1 : 2}`,
   });
   await useLanguage(page, 'en');
-  await signUpSite(page, `promo-shot-${file}`, 'starter', 'Mesa Foods');
+  await signUpSiteByRequest(page, `promo-shot-${file}`, 'starter', 'Mesa Foods');
   await useLanguage(page, language);
   await billingWith(page, state);
   await expect(page.getByText(/^Pilot code|^20%/).first()).toBeVisible();
