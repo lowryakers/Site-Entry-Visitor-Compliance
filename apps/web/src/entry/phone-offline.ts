@@ -27,6 +27,7 @@ import {
   expireOld,
   flush,
   kept,
+  oneAtATime,
   subscribe as subscribeQueue,
   type KeptSignIn,
 } from './kiosk-queue.ts';
@@ -218,8 +219,6 @@ const sendSignIns = (token: string) => (signIns: Parameters<Parameters<typeof fl
     signIns,
   });
 
-let sendingOuts: Promise<'sent' | 'later'> | null = null;
-
 /**
  * Sends everything this phone keeps for the link, oldest first: sign-ins,
  * then sign-outs. 'later' when it stopped for want of a connection or a
@@ -232,53 +231,51 @@ export async function sendWaiting(token: string): Promise<'sent' | 'later' | 'id
   if (!waiting(token)) return 'idle';
   const signIns = await flush(token, sendSignIns(token));
   if (signIns === 'later') return 'later';
-  sendingOuts ??= (async () => {
-    try {
-      for (const out of keptSignOuts(token)) {
-        const signIn = keptSignIn(token, out.passToken);
-        // Its sign-in was refused and is still on the phone: that is said, not this.
-        if (signIn) {
-          if (!signIn.refused) return 'later';
-          dropSignOut(token, out.passToken);
-          continue;
-        }
-        if (older(out.recordedAt)) {
-          giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
-          dropSignOut(token, out.passToken);
-          continue;
-        }
-        try {
-          await call(
-            'POST',
-            `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
-            { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
-          );
-        } catch (e) {
-          if (
-            !(e instanceof ApiError) ||
-            e.code === 'network' ||
-            e.code === 'internal' ||
-            e.code === 'rate_limited'
-          )
-            return 'later';
-          // The site has no such visit, or would not take it: said, then dropped.
-          giveUp(token, {
-            what: 'signOut',
-            recordedAt: out.recordedAt,
-            why: e.code === 'offline_expired' ? 'expired' : 'refused',
-          });
-        }
-        dropSignOut(token, out.passToken);
-        // Sent (or given up): the visit has ended for this phone.
-        dropPassCopyFor(token, out.passToken);
-      }
-      return 'sent';
-    } finally {
-      sendingOuts = null;
-    }
-  })();
-  return sendingOuts;
+  return sendSignOuts(token);
 }
+
+/** The kept sign-outs, oldest first, once every sign-in is sent. One run at a time. */
+const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'> => {
+  for (const out of keptSignOuts(token)) {
+    const signIn = keptSignIn(token, out.passToken);
+    // Its sign-in was refused and is still on the phone: that is said, not this.
+    if (signIn) {
+      if (!signIn.refused) return 'later';
+      dropSignOut(token, out.passToken);
+      continue;
+    }
+    if (older(out.recordedAt)) {
+      giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
+      dropSignOut(token, out.passToken);
+      continue;
+    }
+    try {
+      await call(
+        'POST',
+        `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
+        { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
+      );
+    } catch (e) {
+      if (
+        !(e instanceof ApiError) ||
+        e.code === 'network' ||
+        e.code === 'internal' ||
+        e.code === 'rate_limited'
+      )
+        return 'later';
+      // The site has no such visit, or would not take it: said, then dropped.
+      giveUp(token, {
+        what: 'signOut',
+        recordedAt: out.recordedAt,
+        why: e.code === 'offline_expired' ? 'expired' : 'refused',
+      });
+    }
+    dropSignOut(token, out.passToken);
+    // Sent (or given up): the visit has ended for this phone.
+    dropPassCopyFor(token, out.passToken);
+  }
+  return 'sent';
+});
 
 /** Whether anything is waiting to be sent from this phone for the link. */
 export const waiting = (token: string) =>
