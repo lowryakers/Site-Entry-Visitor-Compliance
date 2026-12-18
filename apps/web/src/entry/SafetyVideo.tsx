@@ -124,6 +124,7 @@ export function SafetyVideoStep({
   /** Stuck with the data in hand (WatchTracker.stuck): a seek to where it is. */
   const stuckTimer = useRef<number | undefined>(undefined);
   const nudges = useRef(0);
+  const playOnLoad = useRef(false);
   const lastTime = useRef(0);
   const [done, setDone] = useState(false);
   const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
@@ -194,9 +195,20 @@ export function SafetyVideoStep({
       stuckTimer.current = undefined;
       if (!WatchTracker.stuck(v) || v.currentTime !== at || nudges.current >= MAX_NUDGES) return;
       nudges.current += 1;
-      v.currentTime = at;
-          dlog('NUDGE', v, `n=${String(nudges.current)}`);
-      watchStuck(v);
+      dlog('NUDGE', v, `n=${String(nudges.current)}`);
+      if (nudges.current === 1) {
+        v.pause();
+        v.play().then(
+          () => { dlog('NUDGE-play-ok', v); },
+          (err: unknown) => { dlog('NUDGE-play-err', v, String(err)); },
+        );
+        watchStuck(v);
+      } else {
+        v.pause();
+        playOnLoad.current = true;
+        dlog('NUDGE-reload', v);
+        retry();
+      }
     }, STUCK_MS);
   };
 
@@ -303,6 +315,15 @@ export function SafetyVideoStep({
           }}
           onCanPlay={(e) => {
             dlog('onCanPlay', e.currentTarget);
+            if (playOnLoad.current) {
+              playOnLoad.current = false;
+              const pv = e.currentTarget;
+              pv.muted = true;
+              pv.play().then(
+                () => { dlog('RELOAD-play-ok', pv); },
+                (err: unknown) => { dlog('RELOAD-play-err', pv, String(err)); },
+              );
+            }
             watchLoad(e.currentTarget, true);
           }}
           onPlay={(e) => {
