@@ -97,15 +97,14 @@ file or the words are in the first download.
     A's token, pass, upload id, revision ids, document token or returning
     token; "Forget my files" on the pass leaves nothing. Broken: the record
     naming its site (fails on the fields); A's returning token sent at B
-    (fails); B asking about A's document token (the request scan fails).
+    (fails); B asking about A's document token (the request scan fails); a question's key beside the certificate, with the field check taken out (the storage check fails on its own).
   - "Forget my files" from the offer (ES): IndexedDB empty, no `document:`
     key. Broken: not clearing IndexedDB; not clearing the tokens (each fails).
   - On a kiosk: no offer, its code never fetched, a file given there not kept.
     Broken: offering on a kiosk; keeping on a kiosk (each fails).
   - Expiry by the site's date: a phone in Pago Pago (UTC−11) with a
     certificate whose last day is today there; offered at a site in Pago
-    Pago, not offered (and deleted) at a site in Kiritimati (UTC+14). Broken:
-    counting by the phone's date (fails).
+    Pago, not offered (and deleted) at a site in Kiritimati (UTC+14). Broken: counting every date of the kept file by the phone's date (fails). The offer's own date check is now a second line: the deletion on page open, by the site's date, removes the file first, so breaking the offer's check alone is not seen.
   - Deleted once expired: a certificate whose last day is tomorrow; the
     browser's clock moved to tomorrow (still kept), then two days on, the
     page opened at "You're signed in here" (no document step): IndexedDB is
