@@ -60,7 +60,7 @@ async function watchedOrDump(page: Page) {
   const info = test.info();
   try {
     await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
-    if (info.repeatEachIndex < 2)
+    if (info.repeatEachIndex < 1)
       console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
   } catch (e) {
     console.log(`VLOG FAIL ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
@@ -633,3 +633,60 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
   await owner.getByRole('link', { name: /Bea/ }).first().click();
   await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
 });
+
+// DIAG: force each ordering of the visitor's play against the refused skip.
+for (const when of ['during-forward-seek', 'during-seek-back', 'after-seeked'] as const) {
+  test(`RACE ${when}`, async ({ page: owner, browser }, info) => {
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-race-${when}-${info.project.name}`, 'starter');
+    await addVideoByRequest(owner);
+    const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+    await driverDetails(page, site.qrPath, 'en', {
+      first: 'Rae',
+      email: `video-race-${when}-${Date.now()}@example.com`,
+    });
+    await expect
+      .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+      .toBeGreaterThan(0);
+    await player(page).evaluate(async (v: HTMLVideoElement, w: string) => {
+      v.muted = true;
+      const log = (s: string) =>
+        ((window as unknown as { __vlog?: string[] }).__vlog ??= []).push(
+          `${performance.now().toFixed(0)} TEST ${s} ct=${String(v.currentTime)} seeking=${String(v.seeking)}`,
+        );
+      if (w === 'during-forward-seek') {
+        v.currentTime = 2.8;
+        log('play()');
+        await v.play();
+      } else if (w === 'during-seek-back') {
+        const started = new Promise<void>((resolve) => {
+          const on = () => {
+            if (v.currentTime < 1) {
+              v.removeEventListener('seeking', on);
+              log('play() in seeking back');
+              void v.play().then(() => resolve());
+            }
+          };
+          v.addEventListener('seeking', on);
+        });
+        v.currentTime = 2.8;
+        await started;
+      } else {
+        const back = new Promise<void>((resolve) => {
+          const on = () => {
+            if (!v.seeking && v.currentTime < 1) {
+              v.removeEventListener('seeked', on);
+              resolve();
+            }
+          };
+          v.addEventListener('seeked', on);
+        });
+        v.currentTime = 2.8;
+        await back;
+        log('play() after seeked');
+        await v.play();
+      }
+    }, when);
+    await watchedOrDump(page);
+  });
+}
