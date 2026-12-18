@@ -504,6 +504,7 @@ describe('the legal documents', () => {
     ]);
     expect(files('privacy')).toEqual([
       '2026-12-10.md',
+      '2026-12-11.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -578,12 +579,16 @@ describe('the legal documents', () => {
     const pass =
       "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
     const added = [tablet, deleted, file, phone, phoneDeleted, pass];
-    const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-10.</strong> Effective date: December 17, 2026.');
-    const text = html.replace(/\s+/g, ' ');
+    // /privacy serves a later version since 2026-12-11; 2026-12-10 itself still reads so.
+    const source = legalSource('privacy', '2026-12-10').replace(/\s+/g, ' ');
+    expect(source).toContain('Version 2026-12-10.** Effective date: December 17, 2026.');
+    expect(source).toContain(
+      `is kept on that device until it is sent to Entrisa. ${added.join(' ')} A visitor's own phone can remember`,
+    );
+    const text = (await get('/privacy')).body.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;');
     expect(text).toContain(
-      `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')} A visitor&#39;s own phone can remember`,
+      `is kept on that device until it is sent to Entrisa. ${added.map(served).join(' ')}`,
     );
     // Nothing else changed from 2026-12-9: take the six sentences out and the two read the same.
     // The changes are the version line (effective December 17, when S merged) and the kiosk and phone sentences (Lowry, Dec 15).
@@ -596,6 +601,40 @@ describe('the legal documents', () => {
         )
         .replace(` ${added.join(' ')}`, ''),
     ).toBe(flat('2026-12-9'));
+  });
+
+  it("says a visitor's own phone keeps their certificate of insurance to send to another site (Privacy 2026-12-11)", async () => {
+    const pass =
+      "The phone also keeps the visitor's pass until the visit ends, or for up to 7 days, then deletes it the next time the sign-in page is open.";
+    const certificate =
+      'If a visitor gives a certificate of insurance on their own phone, the phone keeps that file and its expiry date (never on a site\'s tablet) so the visitor can choose to send it to another site that uses Entrisa. That site receives its own copy, and Entrisa does not link a visitor\'s visits to different sites. The phone deletes the file the next time the sign-in page is open after it has expired, and the visitor can delete it at any time with "Forget my files".';
+    const reference =
+      "A visitor's own phone also keeps a reference to the copy a site already holds, so that site can offer it again at the next visit.";
+    const remembered =
+      "A visitor's own phone can remember their certificate of insurance, so it can be offered again at their next visit.";
+    const html = (await get('/privacy')).body;
+    expect(html).toContain('Version 2026-12-11.</strong> Effective date: December 17, 2026.');
+    const text = html.replace(/\s+/g, ' ');
+    const served = (s: string) => s.replaceAll("'", '&#39;').replaceAll('"', '&quot;');
+    expect(text).toContain(
+      `${served(pass)} ${served(certificate)} ${served(reference)} A staff member&#39;s phone keeps`,
+    );
+    expect(text).not.toContain(served(remembered));
+    // Nothing else changed from 2026-12-10: take the new sentence out, put the old
+    // "can remember" sentence back, and the two read the same. The changes are the
+    // version line (effective the day it merges with U, December 17 for now), the
+    // certificate sentence (Lowry, Dec 15) and the reworded reference sentence (Lowry, Dec 17).
+    const flat = (v: string) => legalSource('privacy', v).replace(/\s+/g, ' ');
+    expect(flat('2026-12-10')).toContain(remembered);
+    expect(
+      flat('2026-12-11')
+        .replace(
+          'Version 2026-12-11.** Effective date: December 17, 2026.',
+          'Version 2026-12-10.** Effective date: December 17, 2026.',
+        )
+        .replace(` ${certificate}`, '')
+        .replace(reference, remembered),
+    ).toBe(flat('2026-12-10'));
   });
 
   it('names every subprocessor in the privacy policy', async () => {
