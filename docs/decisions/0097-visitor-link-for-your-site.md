@@ -38,9 +38,16 @@ anyone follows it. And its 24px target is small for a thumb.
   20 a minute, then 429 without counting. A person follows the link once; a
   script cannot raise a day's count without bound. The counts are a rough
   signal, not a metric anyone is paid on.
-- **The server's request log is unchanged.** Like every request, the count's
-  request is logged with its method, path, host and the caller's address (IP);
-  nothing more is written for it. The count itself holds no address.
+- **Not in the request log** (Lowry's review, December 18, 2026). Every other
+  request is logged with its method, path, host and the caller's address (IP).
+  This route is `logLevel: 'silent'`, so Fastify writes neither its "incoming
+  request" nor its "request completed" line, for any answer (302, 404, 429),
+  and nothing about the request (address, user agent, path with the place) is
+  logged. A count that fails to write is logged through the server's logger with
+  the error only, never the request. This keeps the Privacy line "We do not
+  record who tapped it." strictly true. A test captures the logger's output for
+  every answer and finds no address, user agent or `/r/site-link` in it, and
+  shows the same capture does hold another page's address.
 - **The page.** `/for-your-site` is served like the other site pages, with the
   site's header and footer, in English. "Want this at your site?", a short
   pitch, the prices and trial, "Start a free trial" (`/signup?from=for-your-site`)
@@ -59,6 +66,9 @@ noindex`, and in no list (not the sitemap, /llms.txt, the footer or the guides
 
 - _Counting in the browser, or with a third-party analytics script._ It would
   run on a visitor's phone and could carry far more than a count.
+- _Leaving the route in the request log, as every other route is._ The count
+  would hold no address, but the log would, next to the path that says what was
+  tapped.
 - _Keeping the IP address to drop repeats._ The rate limit is enough for a rough
   signal, and a count that holds no address cannot leak one.
 - _Counting per site._ It would tell Entrisa which site a visitor came from,

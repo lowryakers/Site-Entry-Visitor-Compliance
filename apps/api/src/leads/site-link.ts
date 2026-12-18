@@ -40,6 +40,11 @@ export const siteLinkRoutes =
       {
         schema: { params: z.object({ place: z.string().max(40) }) },
         config: { access: 'public', file: true, rateLimit: SITE_LINK_RATE_LIMIT },
+        // Not in the request log (decision 0097): Fastify's own "incoming
+        // request" and "request completed" lines carry the caller's address and
+        // the path, so this route writes none, so that "we do not record who
+        // tapped it" holds.
+        logLevel: 'silent',
       },
       async (request, reply) => {
         const { place } = request.params;
@@ -62,7 +67,9 @@ export const siteLinkRoutes =
               .execute();
           } catch (error) {
             // A rough signal: never worth holding the person up for.
-            request.log.warn({ err: error }, 'site link count not written');
+            // The server's logger, not the request's: the error and nothing
+            // about who asked.
+            app.log.warn({ err: error }, 'site link count not written');
           }
         return reply.header('cache-control', 'no-store').redirect(siteLinkDestination(place), 302);
       },

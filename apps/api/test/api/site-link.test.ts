@@ -1,5 +1,6 @@
 // "Visitor sign-in by Entrisa" (decision 0097): the app's counting redirect
 // /r/site-link/:place and the page it leads to, /for-your-site.
+import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -126,6 +127,44 @@ describe('/r/site-link/:place', () => {
     expect(routes).toEqual([
       expect.objectContaining({ method: 'GET', access: 'public', rateLimited: true }),
     ]);
+  });
+});
+
+describe('the request log', () => {
+  it('has no line for /r/site-link, whatever the answer: no address, user agent or place', async () => {
+    const lines: string[] = [];
+    const logStream = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const logged = await buildServer({ db, logLevel: 'info', logStream, publicUrl: APP, now: NOW });
+    const remoteAddress = '198.51.100.77';
+    const userAgent = 'TapperPhone/9.9 (site-link-log-test)';
+    const ask = (method: 'GET' | 'HEAD', url: string) =>
+      logged.inject({ method, url, remoteAddress, headers: { 'user-agent': userAgent } });
+    try {
+      // Counted, HEAD, unknown place, and past the rate limit (429).
+      const statuses = new Set<number>();
+      for (const place of SITE_LINK_PLACES)
+        statuses.add((await ask('GET', `/r/site-link/${place}`)).statusCode);
+      statuses.add((await ask('HEAD', '/r/site-link/check-in')).statusCode);
+      statuses.add((await ask('GET', '/r/site-link/elsewhere')).statusCode);
+      for (let i = 0; i <= SITE_LINK_RATE_LIMIT.max; i++)
+        statuses.add((await ask('GET', '/r/site-link/visitor-pass')).statusCode);
+      expect([...statuses].sort()).toEqual([302, 404, 429]);
+      const fromLink = lines.join('');
+      expect(fromLink).not.toContain(remoteAddress);
+      expect(fromLink).not.toContain('site-link-log-test');
+      expect(fromLink).not.toContain('/r/site-link');
+
+      // The capture works: another page's request is logged with its address.
+      await ask('GET', '/quickstart');
+      expect(lines.join('')).toContain(remoteAddress);
+    } finally {
+      await logged.close();
+    }
   });
 });
 
