@@ -41,7 +41,7 @@ try {
         .execute(),
     );
   }
-  // Contractor certificate emails (decision 0097): a site whose contractors'
+  // Contractor certificate emails (decision 0099): a site whose contractors'
   // certificates expire in a week, one per browser project and language. The
   // API's job emails each of them when it starts; e2e/certificate-emails.spec.ts
   // reads the email from the log and follows its links.

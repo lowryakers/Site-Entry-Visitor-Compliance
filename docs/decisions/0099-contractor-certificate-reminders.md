@@ -1,6 +1,6 @@
-# 0097 Contractor certificate reminders
+# 0099 Contractor certificate reminders
 
-**Status: Proposed**, as PR 6 of the December 17 brief. Migration 0055. The
+**Status: Proposed**, as PR 6 of the December 17 brief. Migration 0056. The
 number is the next free one at the time of writing; it moves if another
 decision takes it first.
 
@@ -105,6 +105,11 @@ CASCADE`). Its `new_document_id` is set to null if the replacement is purged
 - **Telling staff when a contractor uploads through the link.** Today the new
   certificate is on file, and the owners' list simply stops naming the old one.
 
-**Privacy Policy:** this is a new email to visitors and a new upload link.
-Lowry approved a line for a new Privacy version, added once the referral PRs
-(#169, #168) have merged.
+**Privacy Policy:** Privacy 2026-12-14 (effective December 18, 2026) is
+2026-12-13 with one line in section 3, approved by Lowry on December 18: "If a
+contractor's certificate of insurance on file with a site is about to expire, we
+may email the contractor, on the site's behalf, a reminder with a single-use
+link to upload the new certificate; the email has a link to stop these reminders
+from that site." No published version is edited, and no notice email goes out.
+`test/api/contractor-legal.test.ts` checks the new file is the old one plus that
+line and nothing else.

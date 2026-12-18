@@ -44,7 +44,7 @@ const parts = {
   staff: Object.keys(staffEn),
   // The site's safety video player (decision 0089).
   video: Object.keys(videoEn),
-  // The contractor's certificate upload page (decision 0097).
+  // The contractor's certificate upload page (decision 0099).
   certificate: Object.keys(certificateEn),
 };
 let failed = false;

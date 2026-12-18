@@ -76,7 +76,7 @@ export const PLAIN_TERMS_LINES: readonly Line[] = [
     es: 'Después de cancelar, puede iniciar sesión y descargar sus registros durante 30 días. Luego se borran los datos de su sitio.',
   },
   {
-    section: 5,
+    section: 6,
     en: 'Your data and your visitors’ data are yours. We use it to run Entrisa for you.',
     es: 'Sus datos y los de sus visitantes son suyos. Los usamos para hacer funcionar Entrisa para usted.',
   },
@@ -86,12 +86,12 @@ export const PLAIN_TERMS_LINES: readonly Line[] = [
     es: 'Usted decide qué pregunta su registro y qué dicen sus acuerdos. Los paquetes son un punto de partida, no asesoría legal.',
   },
   {
-    section: 8,
+    section: 9,
     en: 'If something goes wrong, our total liability is limited to what you paid us in the 12 months before the claim.',
     es: 'Si algo sale mal, nuestra responsabilidad total se limita a lo que nos pagó en los 12 meses anteriores al reclamo.',
   },
   {
-    section: 10,
+    section: 11,
     en: 'We give at least 30 days’ notice of changes to the Terms that affect you.',
     es: 'Avisamos con al menos 30 días de anticipación de los cambios a los Términos que le afecten.',
   },

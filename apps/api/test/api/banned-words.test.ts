@@ -30,7 +30,7 @@ import { buildServer } from '../../src/server.ts';
 import { MATRIX } from '../../src/site/feature-matrix.ts';
 import { PLAIN_TERMS_LINES, PLAIN_TERMS_TEXT } from '../../src/site/plain-terms.ts';
 import { PRICING_TEXT } from '../../src/site/pricing.ts';
-import { publicPagesFor } from '../../src/site/registry.ts';
+import { NOINDEX_PAGES, publicPagesFor } from '../../src/site/registry.ts';
 import { BANNED as BANNED_PHRASES } from '../support/banned-phrases.ts';
 import { runtimeDatabase } from '../support/db.ts';
 
@@ -109,7 +109,7 @@ describe('copy rules (decision 0079)', () => {
     let checked = 0;
     for (const [i, app] of apps.entries()) {
       const paths = [
-        ...publicPagesFor({ scheduling: variants[i]?.scheduling ?? false })
+        ...[...publicPagesFor({ scheduling: variants[i]?.scheduling ?? false }), ...NOINDEX_PAGES]
           .map((p) => p.path)
           .filter((path) => !LEGAL_PATHS.has(path)),
         '/llms.txt',

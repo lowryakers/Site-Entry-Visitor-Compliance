@@ -1,4 +1,4 @@
-// Certificate reminders to contractors (decision 0097): per location, on
+// Certificate reminders to contractors (decision 0099): per location, on
 // until an owner or admin turns it off. The owners' own list is not changed.
 import type { ContractorEmailSettings, ContractorEmailUpdate } from '@app/shared';
 import { useEffect, useId, useState } from 'react';

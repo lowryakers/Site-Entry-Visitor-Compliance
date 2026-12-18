@@ -20,6 +20,7 @@ import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { referralRoutes } from './routes/referrals.ts';
 import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
@@ -30,6 +31,7 @@ import { auditorRoutes } from './routes/auditor.ts';
 import { samplePacketRoutes } from './routes/sample-packet.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
+import { siteLinkRoutes } from './leads/site-link.ts';
 import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { setupHelpRoutes } from './routes/setup-help.ts';
@@ -294,7 +296,13 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
-  await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    billingWebhookRoute(deps.db, deps.billing ?? null, {
+      publicUrl,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(referralRoutes(deps.db, publicUrl));
   await app.register(
     locationRoutes(deps.db, deps.billing ?? null, publicUrl, {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
@@ -330,7 +338,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       storage,
     }),
   );
-  // Contractor certificate emails (decision 0097): the upload link, the opt-out, the setting.
+  // Contractor certificate emails (decision 0099): the upload link, the opt-out, the setting.
   await app.register(
     certificateLinkRoutes({
       db: deps.db,
@@ -346,6 +354,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
+  // "Visitor sign-in by Entrisa": a count per place and day, then /for-your-site (decision 0097).
+  await app.register(siteLinkRoutes(deps.db, deps.now));
   await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
   await app.register(
     recordRoutes(deps.db, publicUrl, {

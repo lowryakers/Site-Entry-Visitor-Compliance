@@ -234,6 +234,24 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
 ];
 
+/** The page "Visitor sign-in by Entrisa" leads to, through the app's counting
+ * redirect (decision 0097). */
+export const FOR_YOUR_SITE_PATH = '/for-your-site';
+
+/** Pages served like the others but kept out of search and every list: not in
+ * the sitemap, /llms.txt, the footer or the guides row, and marked noindex.
+ * Reached only from a link of our own. */
+export const NOINDEX_PAGES: readonly PublicPage[] = [
+  // Beside /agents in spirit: a page for one kind of reader, linked from one
+  // place. Here, a visitor who followed "Visitor sign-in by Entrisa".
+  {
+    path: FOR_YOUR_SITE_PATH,
+    title: 'Visitor sign-in for your site',
+    group: 'product',
+    footer: false,
+  },
+];
+
 /** Pages that exist only while a server switch is on: in the sitemap only
  * then, and the ordinary 404 otherwise. */
 export const SCHEDULING_PAGES: readonly PublicPage[] = [
@@ -255,4 +273,4 @@ export const SITEMAP_PATHS: readonly string[] = PUBLIC_PAGES.map((page) => page.
 
 /** The registry's row for a path, if it has one. */
 export const publicPage = (path: string): PublicPage | undefined =>
-  [...PUBLIC_PAGES, ...SCHEDULING_PAGES].find((page) => page.path === path);
+  [...PUBLIC_PAGES, ...SCHEDULING_PAGES, ...NOINDEX_PAGES].find((page) => page.path === path);

@@ -13,6 +13,8 @@ import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
 import { nightlySweep, processDeletions, verifyPendingUploads } from './storage/jobs.ts';
 import type { Storage } from './storage/index.ts';
 import { dispatchDueWebhooks } from './webhooks/deliveries.ts';
+import type { BillingProvider } from './billing/provider.ts';
+import { retryReferrals } from './billing/referrals.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 
 /** How far ahead the site is told a visitor's document is about to expire (decision 0016). */
@@ -41,6 +43,8 @@ export function startJobs(
     sweepDryRun?: boolean;
     /** The sign-in webhook (decision 0077); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
+    /** Stripe, for referral credits it refused once (decision 0098); none without billing. */
+    billing?: BillingProvider | null;
   },
 ): Jobs {
   const outbox = sqlOutbox(db);
@@ -88,7 +92,7 @@ export function startJobs(
     } catch (err) {
       log.error({ err }, 'queueing document reminders failed');
     }
-    // The contractor's own email (decision 0097): its own notice and its own
+    // The contractor's own email (decision 0099): its own notice and its own
     // step, so one failing never stops the other.
     try {
       const n = await queueContractorCertificateEmails(
@@ -295,7 +299,29 @@ export function startJobs(
       sendingWebhooks = false;
     }
   };
+  // Referral credits (decision 0098): a paid invoice whose handling did not
+  // finish, and a credit or reversal Stripe refused, tried again with backoff
+  // (5 minutes, doubling, at most a day apart; 12 tries). One run at a time.
+  let retryingReferrals = false;
+  const billingProvider = options.billing ?? null;
+  const referralRetries = async () => {
+    if (retryingReferrals || !billingProvider) return;
+    retryingReferrals = true;
+    try {
+      await retryReferrals(db, {
+        provider: billingProvider,
+        publicUrl: options.publicUrl,
+        emailQueued: () => void sendEmail(),
+        log,
+      });
+    } catch (err) {
+      log.error({ err, fn: 'app.claim_referral_retries' }, 'referral retries failed');
+    } finally {
+      retryingReferrals = false;
+    }
+  };
   const timers = [
+    setInterval(() => void referralRetries(), 5 * 60_000),
     setInterval(() => void sendWebhooks(), 10_000),
     setInterval(() => void verifyUploads(), 60_000),
     setInterval(() => void deleteObjects(), 5 * 60_000),

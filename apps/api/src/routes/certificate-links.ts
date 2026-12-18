@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0097): the upload page's API, the
+// Contractor certificate emails (decision 0099): the upload page's API, the
 // opt-out page (and the email's one-click unsubscribe), and the location's
 // setting on Setup.
 import {

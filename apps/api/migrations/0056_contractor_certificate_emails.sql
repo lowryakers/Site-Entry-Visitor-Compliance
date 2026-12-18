@@ -1,4 +1,4 @@
--- Contractor certificate emails (decision 0097). When a contractor's
+-- Contractor certificate emails (decision 0099). When a contractor's
 -- certificate of insurance is about to expire, the contractor is emailed too,
 -- with a link to upload the new one. The owners' list (0007, 0022) is
 -- unchanged: it keeps its own notice, so neither email can stop the other.

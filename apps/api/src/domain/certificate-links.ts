@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0097). When a certificate of
+// Contractor certificate emails (decision 0099). When a certificate of
 // insurance is within DOCUMENT_REMINDER_DAYS of expiring, the contractor is
 // emailed too (the owners' list is decision 0016's, unchanged), with a link to
 // upload the new one and a link to stop these emails from that location.

@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0097), in English and Spanish. The
+// Contractor certificate emails (decision 0099), in English and Spanish. The
 // e2e seed gives a site ("North Yard") contractors whose certificates expire
 // in a week, one per browser project and language; the API's job emails them
 // when it starts. Here the contractor reads that email, opens the upload link

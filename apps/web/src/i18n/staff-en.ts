@@ -8,6 +8,8 @@ export const staffEn = {
   'signup.title': 'Set up your site',
   'signup.trial': '{days}-day free trial. Cancel any time.',
   'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
+  'signup.referred':
+    'Referred by another Entrisa site. You both get a free month after your first payment.',
   'signup.company': 'Company name',
   'signup.location': 'Site name',
   'signup.defaultLocation': 'Main site',
@@ -1052,6 +1054,30 @@ export const staffEn = {
   'locations.addAnother': 'Add another location',
   'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
   'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
+  // Setup, Refer a plant (decision 0098).
+  'refer.title': 'Refer a plant',
+  'refer.intro':
+    'When a plant you refer becomes a paying customer, you both get one free month for one location as a credit on your next invoice.',
+  'refer.capLine': 'You can earn up to {cap} free months each calendar year.',
+  'refer.cashLine': 'Credits are not cash and can’t be exchanged for money.',
+  'refer.terms': 'Referral Program terms',
+  'refer.link': 'Your referral link',
+  'refer.copy': 'Copy link',
+  'refer.copied': 'Copied',
+  'refer.selectHint': 'Copying didn’t work here. The link is selected: copy it from the box.',
+  'refer.counts.referred': 'Sites referred',
+  'refer.counts.paying': 'Became paying',
+  'refer.counts.months': 'Free months this year',
+  'refer.monthsOf': '{n} of {cap}',
+  'refer.sitesTitle': 'Sites you referred',
+  'refer.none': 'No site has signed up through your link yet.',
+  'refer.siteLine': 'Site signed up {date}',
+  'refer.status.signed_up': 'Signed up',
+  'refer.status.in_trial': 'In trial',
+  'refer.status.credit_added': 'Credit added',
+  'refer.status.paying_no_credit': 'Paying, no credit (yearly limit)',
+  'refer.status.not_eligible': 'Not eligible',
+  'refer.status.refunded': 'Refunded',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0097): the page the emailed upload
+// Contractor certificate emails (decision 0099): the page the emailed upload
 // link opens, and the location's setting on Setup.
 import { z } from 'zod';
 import { DocumentKind, Language } from './content.ts';

@@ -23,7 +23,7 @@ const AuditorPage = lazy(() =>
 const TicketWatchPage = lazy(() =>
   import('../entry/SafetyVideo.tsx').then((m) => ({ default: m.TicketWatchPage })),
 );
-// A contractor's new certificate, from the expiry email's link (decision 0097).
+// A contractor's new certificate, from the expiry email's link (decision 0099).
 const CertificatePage = lazy(() =>
   import('../certificate/CertificatePage.tsx').then((m) => ({ default: m.CertificatePage })),
 );
