@@ -727,3 +727,41 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
   await owner.getByRole('link', { name: /Bea/ }).first().click();
   await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
 });
+
+// DIAG: force each ordering of the visitor's play against the refused skip.
+for (const when of ['during-forward-seek', 'during-seek-back', 'after-seeked'] as const) {
+  test(`RACE ${when}`, async ({ page: owner, browser }, info) => {
+    await useLanguage(owner, 'en');
+    const site = await signUpSiteByRequest(owner, `video-race-${when}-${info.project.name}`, 'starter');
+    await addVideoByRequest(owner);
+    const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+    await driverDetails(page, site.qrPath, 'en', { first: 'Rae', email: `video-race-${when}-${Date.now()}@example.com` });
+    await expect.poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState)).toBeGreaterThan(0);
+    await player(page).evaluate(async (v: HTMLVideoElement, w: string) => {
+      v.muted = true;
+      const g = window as unknown as { __restarts: number };
+      g.__restarts = 0;
+      v.addEventListener('pause', () => { if (!v.ended) g.__restarts += 1; });
+      if (w === 'during-forward-seek') {
+        v.currentTime = 2.8;
+        await v.play();
+      } else if (w === 'during-seek-back') {
+        await new Promise<void>((resolve) => {
+          const on = () => { if (v.currentTime < 1) { v.removeEventListener('seeking', on); void v.play().then(() => resolve()); } };
+          v.addEventListener('seeking', on);
+          v.currentTime = 2.8;
+        });
+      } else {
+        await new Promise<void>((resolve) => {
+          const on = () => { if (!v.seeking && v.currentTime < 1) { v.removeEventListener('seeked', on); resolve(); } };
+          v.addEventListener('seeked', on);
+          v.currentTime = 2.8;
+        });
+        await v.play();
+      }
+    }, when);
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    const n = await page.evaluate(() => (window as unknown as { __restarts: number }).__restarts);
+    if (n > 0) console.log(`RESTARTED ${when} #${String(info.repeatEachIndex)} n=${String(n)}`);
+  });
+}
