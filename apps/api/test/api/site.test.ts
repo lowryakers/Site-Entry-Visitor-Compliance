@@ -616,7 +616,7 @@ describe('the legal documents', () => {
       ],
       ['dpa', '2026-12-4', '2026-12-5', []],
     ] as const) {
-      // /terms and /privacy serve later versions since decision 0097 (Terms
+      // /terms and /privacy serve later versions since decision 0098 (Terms
       // 2026-12-8, Privacy 2026-12-13), built on these; they keep the address.
       const source = legalSource(doc, to);
       expect(source, doc).toContain(NEW);

@@ -1,5 +1,5 @@
 // Contracts for Setup, Refer a plant, and the sign-up page's referral check
-// (decision 0097). The referrer sees counts and a status per site it referred,
+// (decision 0098). The referrer sees counts and a status per site it referred,
 // never a referred site's name, email or account.
 import { z } from 'zod';
 

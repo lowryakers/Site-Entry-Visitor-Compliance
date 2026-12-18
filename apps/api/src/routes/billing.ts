@@ -177,7 +177,7 @@ export const billingRoutes =
         );
         options.emailQueued();
         // A referred site's refund takes its unused referral credit back, on
-        // both sides (decision 0097). After the refund, never a reason for it to fail.
+        // both sides (decision 0098). After the refund, never a reason for it to fail.
         try {
           await reverseReferral(
             db,
@@ -203,7 +203,7 @@ export const billingWebhookRoute =
   (
     db: Database,
     provider: BillingProvider | null,
-    /** For referral credits (decision 0097), which follow each event. */
+    /** For referral credits (decision 0098), which follow each event. */
     referrals: { publicUrl: string; emailQueued: () => void } | null = null,
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
@@ -241,7 +241,7 @@ export const billingWebhookRoute =
         }
         const outcome = await applyBillingEvent(db, event);
         request.log.info({ eventId: event.id, type: event.type, outcome }, 'billing webhook');
-        // Referral credits (decision 0097): after the event is applied, and never
+        // Referral credits (decision 0098): after the event is applied, and never
         // a reason to fail it (what is left undone, the jobs loop retries).
         if (referrals) {
           const referral = await referralAfterEvent(

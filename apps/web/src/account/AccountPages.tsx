@@ -230,7 +230,7 @@ export function SignUpPage() {
   const [phone, setPhone] = useState('');
   const [smsConsent, setSmsConsent] = useState(false);
   const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
-  // A referral link (?ref=, decision 0097): read from this page's address, never
+  // A referral link (?ref=, decision 0098): read from this page's address, never
   // kept in a cookie. A code that is not a site's changes nothing, silently.
   const [ref] = useState(() =>
     normalizeReferralCode(new URLSearchParams(window.location.search).get('ref')),

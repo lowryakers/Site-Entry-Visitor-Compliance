@@ -1,4 +1,4 @@
-// Setup, Refer a plant (decision 0097), for owners and admins: the site's
+// Setup, Refer a plant (decision 0098), for owners and admins: the site's
 // referral link with a Copy button, how its referrals went (counts, and a line
 // per site with no name), and the plain rules, pointing to the Terms.
 import type { ReferralSection, ReferredSiteStatus } from '@app/shared';

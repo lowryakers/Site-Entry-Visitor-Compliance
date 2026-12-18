@@ -1,4 +1,4 @@
-// Terms 2026-12-8 and Privacy 2026-12-13 (decision 0097): the Referral Program
+// Terms 2026-12-8 and Privacy 2026-12-13 (decision 0098): the Referral Program
 // as Lowry approved it on 2026-12-16, and nothing else. Each new file is its
 // predecessor with exactly the listed changes, so a stray edit fails here.
 import { LEGAL_VERSIONS } from '@app/shared/legal';

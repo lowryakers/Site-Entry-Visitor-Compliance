@@ -42,7 +42,7 @@ export function startJobs(
     sweepDryRun?: boolean;
     /** The sign-in webhook (decision 0077); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
-    /** Stripe, for referral credits it refused once (decision 0097); none without billing. */
+    /** Stripe, for referral credits it refused once (decision 0098); none without billing. */
     billing?: BillingProvider | null;
   },
 ): Jobs {
@@ -279,7 +279,7 @@ export function startJobs(
       sendingWebhooks = false;
     }
   };
-  // Referral credits (decision 0097): a paid invoice whose handling did not
+  // Referral credits (decision 0098): a paid invoice whose handling did not
   // finish, and a credit or reversal Stripe refused, tried again with backoff
   // (5 minutes, doubling, at most a day apart; 12 tries). One run at a time.
   let retryingReferrals = false;

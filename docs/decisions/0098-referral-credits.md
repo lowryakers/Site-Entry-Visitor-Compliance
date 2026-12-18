@@ -1,4 +1,4 @@
-# 0097 Give a month, get a month: referral credits
+# 0098 Give a month, get a month: referral credits
 
 **Status: Proposed (December 18, 2026).** PR B of the referral work. Adds
 Terms 2026-12-8 (section 5, Referral Program; on Terms 2026-12-7) and Privacy
@@ -46,7 +46,7 @@ cash rewards.
   with a status (Signed up, In trial, Credit added, Paying with no credit
   because of the yearly limit, Not eligible, Refunded). Never a referred
   site's name or email.
-- **Storage** (0054), four tenant tables, each customer holding its own side:
+- **Storage** (0055), four tenant tables, each customer holding its own side:
   `referral_codes`; `referrals` in the referred site (referrer id, code,
   status, reason, the referrer's outcome, the first paid invoice, the card
   fingerprint and whether the card check ran); `referred_sites` in the

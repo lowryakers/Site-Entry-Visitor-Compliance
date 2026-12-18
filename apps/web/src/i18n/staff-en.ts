@@ -1051,7 +1051,7 @@ export const staffEn = {
   'locations.addAnother': 'Add another location',
   'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
   'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
-  // Setup, Refer a plant (decision 0097).
+  // Setup, Refer a plant (decision 0098).
   'refer.title': 'Refer a plant',
   'refer.intro':
     'When a plant you refer becomes a paying customer, you both get one free month for one location as a credit on your next invoice.',

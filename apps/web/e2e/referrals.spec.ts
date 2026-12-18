@@ -1,4 +1,4 @@
-// Give a month, get a month (decision 0097): Setup, Refer a plant, for an owner
+// Give a month, get a month (decision 0098): Setup, Refer a plant, for an owner
 // and for an admin, in English and Spanish, on a phone and a desktop; and the
 // sign-up page's one quiet line for a referral link. WCAG 2.2 AA and no
 // sideways scrolling on each. The credits themselves need Stripe and are

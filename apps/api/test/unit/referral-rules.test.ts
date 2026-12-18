@@ -1,4 +1,4 @@
-// Give a month, get a month (decision 0097): the rules that need no database or
+// Give a month, get a month (decision 0098): the rules that need no database or
 // Stripe, and reading Stripe's invoice.paid.
 import { normalizeReferralCode, referralLink, REFERRAL_CODE_ALPHABET } from '@app/shared/referrals';
 import { describe, expect, it } from 'vitest';

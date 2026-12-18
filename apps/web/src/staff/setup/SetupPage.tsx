@@ -109,7 +109,7 @@ export function SetupPage({
   const previousLoaded = useCallback(() => {
     setPreviousIn(true);
   }, []);
-  // Refer a plant (decision 0097): Setup is owners' and admins' already.
+  // Refer a plant (decision 0098): Setup is owners' and admins' already.
   const [referIn, setReferIn] = useState(false);
   const referLoaded = useCallback(() => {
     setReferIn(true);
@@ -187,7 +187,7 @@ export function SetupPage({
             <BrandingSection organizationName={organizationName} onLoaded={lookLoaded} />
           </Card>
 
-          {/* Give a month, get a month (decision 0097). */}
+          {/* Give a month, get a month (decision 0098). */}
           <section id="refer" aria-labelledby="refer-title" className={CARD}>
             <ReferSection onLoaded={referLoaded} />
           </section>

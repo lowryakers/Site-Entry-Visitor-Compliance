@@ -48,7 +48,7 @@ const REVIEWED = [
   // Paper sheets past their site's period, with their bucket objects (decision 0087).
   'app.purge_expired_paper_sheets()',
   'app.queue_document_reminders(p_days integer)',
-  // Give a month, get a month (decision 0097): sign-up's lookup of a code
+  // Give a month, get a month (decision 0098): sign-up's lookup of a code
   // (the referrer's organization id, nothing else), and the jobs loop's ids of
   // referrals with work due again.
   'app.referrer_for_code(p_code text)',

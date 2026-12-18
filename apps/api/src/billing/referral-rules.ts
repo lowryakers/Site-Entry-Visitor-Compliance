@@ -1,4 +1,4 @@
-// The rules of a referral (decision 0097) that need no database and no Stripe:
+// The rules of a referral (decision 0098) that need no database and no Stripe:
 // the code, the amount, and the address comparisons of the self-referral checks.
 import { randomInt } from 'node:crypto';
 import type { Plan } from '@app/shared';

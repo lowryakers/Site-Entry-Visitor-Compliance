@@ -84,7 +84,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   referral_credits: 'org_id',
 };
 
-/** A referral code: 8 characters from the alphabet without look-alikes (decision 0097). */
+/** A referral code: 8 characters from the alphabet without look-alikes (decision 0098). */
 export const referralCodeFor = () =>
   Array.from(randomBytes(8), (b) => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[b % 31]).join('');
 
@@ -303,7 +303,7 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
-  // Give a month, get a month (decision 0097). The other customer in a
+  // Give a month, get a month (decision 0098). The other customer in a
   // referral is a stranger's id here: its rows carry no key to it.
   referral_codes: (tx, orgId) =>
     tx.insertInto('referral_codes').values({ org_id: orgId, code: referralCodeFor() }).execute(),

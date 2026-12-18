@@ -111,7 +111,7 @@ const GuaranteeData = z.object({
 });
 type GuaranteeData = z.infer<typeof GuaranteeData>;
 const GuaranteeNoticeData = GuaranteeData.extend({ ownerName: z.string(), ownerEmail: z.email() });
-/** A free month added as credit (decision 0097): to the owners of the site credited. */
+/** A free month added as credit (decision 0098): to the owners of the site credited. */
 const ReferralCreditData = z.strictObject({
   organizationName: z.string(),
   /** The site that was referred: in the referrer's email alone. */
@@ -121,7 +121,7 @@ const ReferralCreditData = z.strictObject({
 });
 type ReferralCreditData = z.infer<typeof ReferralCreditData>;
 
-/** The postal footer of the referral emails (decision 0097). */
+/** The postal footer of the referral emails (decision 0098). */
 export const POSTAL_FOOTER: Record<Language, string> = {
   en: `${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.`,
   // es: needs a native read

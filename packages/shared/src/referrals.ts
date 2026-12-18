@@ -1,4 +1,4 @@
-// Give a month, get a month (decision 0097): the referral code's format and the
+// Give a month, get a month (decision 0098): the referral code's format and the
 // link built from it. No validation library, so the web app can use these as
 // values (the sign-up page reads ?ref=, Setup shows the link).
 

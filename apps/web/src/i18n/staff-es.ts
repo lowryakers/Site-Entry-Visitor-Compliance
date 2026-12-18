@@ -1439,7 +1439,7 @@ export const staffEs: StaffMessages = {
   'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
   // es: needs a native read
   'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
-  // Setup, Recomendar una planta (decision 0097).
+  // Setup, Recomendar una planta (decision 0098).
   // es: needs a native read
   'refer.title': 'Recomendar una planta',
   // es: needs a native read

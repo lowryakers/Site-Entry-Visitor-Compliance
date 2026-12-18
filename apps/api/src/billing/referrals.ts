@@ -1,8 +1,8 @@
-// Give a month, get a month (decision 0097). Every account has a referral link
+// Give a month, get a month (decision 0098). Every account has a referral link
 // in Setup. A site that signs up through it and pays its first real invoice
 // earns both sites one free month, as credit on their Stripe customer balance.
 //
-// A referral joins two customers, and each keeps its own side (0054): the
+// A referral joins two customers, and each keeps its own side (0055): the
 // referred site's `referrals` row, the referrer's `referred_sites` line, and
 // each side's `referral_credits`. Code here opens one customer at a time with
 // withTenant, by the referrer id the referred site's row carries (as the

@@ -97,7 +97,7 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/auth/login',
     'POST /api/billing/webhook',
     'POST /api/signup',
-    // Whether a ?ref= code is a site's (decision 0097): yes or no, nothing else; rate-limited.
+    // Whether a ?ref= code is a site's (decision 0098): yes or no, nothing else; rate-limited.
     'GET /api/referrals/check',
     // Appointment scheduling (decision 0047): 404 unless SCHEDULING_ENABLED and the site has it on.
     // The site's booking page, its logo, its open times, and making a booking.
