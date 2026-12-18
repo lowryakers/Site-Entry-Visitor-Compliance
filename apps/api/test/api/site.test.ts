@@ -500,11 +500,13 @@ describe('the legal documents', () => {
       '2026-12-4.md',
       '2026-12-5.md',
       '2026-12-6.md',
+      '2026-12-8.md',
       '2026-12.md',
     ]);
     expect(files('privacy')).toEqual([
       '2026-12-10.md',
       '2026-12-11.md',
+      '2026-12-13.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -613,7 +615,10 @@ describe('the legal documents', () => {
     const remembered =
       "A visitor's own phone can remember their certificate of insurance, so it can be offered again at their next visit.";
     const html = (await get('/privacy')).body;
-    expect(html).toContain('Version 2026-12-11.</strong> Effective date: December 17, 2026.');
+    // /privacy serves a later version since 2026-12-13 (decision 0097); 2026-12-11 still reads so.
+    expect(legalSource('privacy', '2026-12-11')).toContain(
+      'Version 2026-12-11.** Effective date: December 17, 2026.',
+    );
     const text = html.replace(/\s+/g, ' ');
     const served = (s: string) => s.replaceAll("'", '&#39;').replaceAll('"', '&quot;');
     expect(text).toContain(
