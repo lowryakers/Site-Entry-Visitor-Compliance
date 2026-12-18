@@ -1,5 +1,5 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
-import type { Role, SiteContent, UploadMode } from '@app/shared';
+import type { LocationInfo, Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -70,11 +70,8 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [locationsIn, setLocationsIn] = useState(false);
-  // Counts locations added here, so Team reads them again (decision 0097).
-  const [locationsAdded, setLocationsAdded] = useState(0);
-  const locationAdded = useCallback(() => {
-    setLocationsAdded((n) => n + 1);
-  }, []);
+  // The site's locations, as Locations loads them: Team's choices (decision 0097).
+  const [siteLocations, setSiteLocations] = useState<LocationInfo[]>([]);
   const locationsLoaded = useCallback(() => {
     setLocationsIn(true);
   }, []);
@@ -305,14 +302,18 @@ export function SetupPage({
             <TeamSection
               myRole={myRole}
               allLocations={!locations}
-              locationsChanged={locationsAdded}
+              siteLocations={siteLocations}
               onLoaded={teamLoaded}
             />
           </div>
 
           {/* Adding a location after sign-up (decision 0095). */}
           <div id="locations" className={CARD}>
-            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} onAdded={locationAdded} />
+            <LocationsSection
+              myRole={myRole}
+              onLoaded={locationsLoaded}
+              onList={setSiteLocations}
+            />
           </div>
 
           <div id="hosts" className={CARD}>

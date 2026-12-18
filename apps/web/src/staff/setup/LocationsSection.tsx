@@ -30,13 +30,13 @@ type Step =
 export function LocationsSection({
   myRole,
   onLoaded,
-  onAdded,
+  onList,
 }: {
   myRole: Role;
   /** Called once the list has loaded (or failed to), so the page knows its height. */
   onLoaded?: () => void;
-  /** A location was added: Team offers its location choices from now (decision 0097). */
-  onAdded?: () => void;
+  /** The list, each time it loads or grows: Team offers its location choices from it (decision 0097). */
+  onList?: (locations: LocationInfo[]) => void;
 }) {
   const { t, language } = useStaffI18n();
   const zoneId = useId();
@@ -53,11 +53,17 @@ export function LocationsSection({
   useEffect(() => {
     locationsApi
       .list()
-      .then(setLocations, () => {
-        setFailed(true);
-      })
+      .then(
+        (list) => {
+          setLocations(list);
+          onList?.(list);
+        },
+        () => {
+          setFailed(true);
+        },
+      )
       .finally(() => onLoaded?.());
-  }, [onLoaded]);
+  }, [onLoaded, onList]);
 
   const first = locations?.[0];
   const count = (n: number) => t(n === 1 ? 'locations.countOne' : 'locations.countMany', { n });
@@ -99,7 +105,7 @@ export function LocationsSection({
         locationsApi.add({ key: step.key, name: name.trim(), timezone: zone }),
       );
       setLocations(added.locations);
-      onAdded?.();
+      onList?.(added.locations);
       setStep({ at: 'added', added });
     } catch (err) {
       setError(t('locations.addFailed', { reason: failureReason(err) }));

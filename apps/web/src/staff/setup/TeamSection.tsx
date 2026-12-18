@@ -17,7 +17,6 @@ import type {
 import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
 import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { staffApi } from '../../staff-api.ts';
-import { locationsApi } from '../locations-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice, TextField } from '../../ui/ui.tsx';
@@ -130,14 +129,14 @@ function MemberLocations({
 export function TeamSection({
   myRole,
   allLocations = true,
-  locationsChanged = 0,
+  siteLocations = [],
   onLoaded,
 }: {
   myRole: Role;
   /** Whether the person looking has every location: only they change anyone's (decision 0097). */
   allLocations?: boolean;
-  /** Goes up when a location is added on this page: the choices are read again. */
-  locationsChanged?: number;
+  /** The site's locations, from Setup → Locations: the choices offered. */
+  siteLocations?: LocationInfo[];
   /** Called once the team has loaded (or failed to), so the page knows its height. */
   onLoaded?: () => void;
 }) {
@@ -148,18 +147,12 @@ export function TeamSection({
   const [role, setRole] = useState<Role>('staff');
   const [inviteLocations, setInviteLocations] = useState<string[] | null>(null);
   // Location choices appear at a site with two or more, to someone with all of them.
-  const [siteLocations, setSiteLocations] = useState<LocationInfo[]>([]);
   const choosesLocations = allLocations && siteLocations.length > 1;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   const roles: Role[] = myRole === 'owner' ? ['owner', 'admin', 'staff'] : ['admin', 'staff'];
   const [forms, setForms] = useState<SetupForm[]>([]);
   const helper = team?.find((m) => m.helperUntil !== null);
-
-  useEffect(() => {
-    if (!allLocations) return;
-    locationsApi.list().then(setSiteLocations, () => undefined);
-  }, [allLocations, locationsChanged]);
 
   useEffect(() => {
     // Forms sent with "Want us to set this up?", for the helper to find here.
