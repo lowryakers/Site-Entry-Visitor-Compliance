@@ -496,20 +496,27 @@ async function toVideoSite(owner: Page, browser: Browser, info: TestInfo, who: s
   return { page, site };
 }
 
-/** At the video step, the video downloaded: a skip ahead is sent back. */
+/**
+ * At the video step: a skip ahead is sent back, and then the first second is
+ * downloaded (WebKit with preload="metadata" fetches the video only once it
+ * is sought or played).
+ */
 async function skipAheadRefused(page: Page) {
   await expect(page.getByRole('heading', { name: VIDEO.en['video.title'] })).toBeVisible();
   await expect
-    .poll(() =>
-      player(page).evaluate((e: HTMLVideoElement) =>
-        e.buffered.length ? e.buffered.end(e.buffered.length - 1) : 0,
-      ),
-    )
-    .toBeGreaterThanOrEqual(1);
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
   await player(page).evaluate((e: HTMLVideoElement) => {
     e.currentTime = 2.8;
   });
   await expect(page.getByTestId('video-status')).toHaveText(VIDEO.en['video.noSkip']);
+  await expect
+    .poll(() =>
+      player(page).evaluate((e: HTMLVideoElement) =>
+        e.buffered.length && e.buffered.start(0) <= e.currentTime ? e.buffered.end(0) : 0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(1);
 }
 
 test('a player stuck in place after a refused skip is started again, and a full watch counts', async ({
