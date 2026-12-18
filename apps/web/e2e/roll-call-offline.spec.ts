@@ -29,9 +29,9 @@ const fromSaved = (page: Page) => page.getByText(m['rollCall.fromSaved'].split('
 /** On site now, loaded with signal: the phone keeps this list. */
 async function onSiteLoaded(page: Page, n: number) {
   await page.goto('/app');
-  await expect(page.getByRole('status').first()).toContainText(
-    m['onSite.count'].replace('{n}', String(n)),
-  );
+  // The count's own status region (On site can show other polite regions above it).
+  const count = m['onSite.count'].replace('{n}', String(n));
+  await expect(page.getByRole('status').filter({ hasText: count })).toContainText(count);
 }
 
 async function openRollCall(page: Page) {
@@ -334,9 +334,8 @@ for (const language of ['en', 'es'] as const) {
 
     await useLanguage(page, language);
     await page.goto('/app');
-    await expect(page.getByRole('status').first()).toContainText(
-      l['onSite.count'].replace('{n}', '2'),
-    );
+    const count = l['onSite.count'].replace('{n}', '2');
+    await expect(page.getByRole('status').filter({ hasText: count })).toContainText(count);
     await page.getByRole('link', { name: l['rollCall.start'] }).click();
     await expect(page.getByRole('button', { name: l['rollCall.begin'] })).toBeVisible();
 
