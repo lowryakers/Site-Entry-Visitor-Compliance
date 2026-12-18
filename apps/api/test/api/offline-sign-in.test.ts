@@ -276,11 +276,25 @@ it('an agreement re-issued since the tablet loaded it: the revision signed is re
   expect(rows.map((r) => r.agreement_revision_id)).toContain(signed);
 });
 
-it('only a kiosk keeps sign-ins with no signal: a QR poster is refused', async () => {
+it('a phone’s kept sign-in carries its own pass, and a kiosk’s never does (decision 0094)', async () => {
   const k = await newKiosk();
-  const res = await send(k, [kept(k, 1)], k.customer.entryToken);
-  expect(res.status).toBe(403);
-  expect(await visitsOf(k)).toHaveLength(0);
+  // At a QR poster, without the pass the phone made: refused, nothing stored.
+  const qr = await results(k, [kept(k, 1)]).then(() =>
+    send(k, [kept(k, 2)], k.customer.entryToken),
+  );
+  expect(qr.status).toBe(200);
+  expect(OfflineBatchResponse.parse(qr.body).results).toEqual([
+    expect.objectContaining({
+      error: expect.objectContaining({ code: 'invalid_request' }) as unknown,
+    }),
+  ]);
+  // At the tablet, with one: refused, nothing stored.
+  expect(await results(k, [kept(k, 3, { passToken: 'p'.repeat(32) })])).toEqual([
+    expect.objectContaining({
+      error: expect.objectContaining({ code: 'invalid_request' }) as unknown,
+    }),
+  ]);
+  expect((await visitsOf(k)).map((v) => v.client_id)).toHaveLength(1);
 });
 
 it('the receipts are unique per site, not across sites', async () => {

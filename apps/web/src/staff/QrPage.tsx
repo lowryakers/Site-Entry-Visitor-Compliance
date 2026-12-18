@@ -1,7 +1,7 @@
 import type { BillingState, EntryPointInfo } from '@app/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { COMPANY } from '@app/shared/legal';
 import { Notice } from '../ui/ui.tsx';
@@ -27,7 +27,7 @@ export function QrPage({
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
-    api.entryPoints().then(setPoints, () => {
+    staffApi.entryPoints().then(setPoints, () => {
       setPoints([]);
     });
   }, []);
@@ -193,7 +193,7 @@ function TabletCard({
           onClick={() => {
             setBusy(true);
             setFailed(false);
-            api.createKioskLink().then(onCreated, () => {
+            staffApi.createKioskLink().then(onCreated, () => {
               setFailed(true);
               setBusy(false);
             });

@@ -204,11 +204,16 @@ test('a question appears only when an earlier answer calls for it', async ({ pag
 
 test('a returning visitor’s details are remembered on their own phone, and can be cleared', async ({
   page,
-}) => {
+}, info) => {
   const pack = PACKS[0];
   const type = pack?.visitorTypes[0];
   if (!pack || !type) throw new Error('no visitor type');
   const m = CATALOG.en;
+  // The person is matched on email, and signing in again closes their earlier
+  // visit at the site. Every run shares the pack's fixture site, so each needs
+  // its own email: another run signing in as the same person would close this
+  // run's visit, and the phone would no longer hold an open pass.
+  const email = `rosa-${info.project.name}-${String(info.workerIndex)}@example.com`;
   await useLanguage(page, 'en');
 
   const signIn = async () => {
@@ -227,7 +232,7 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await page.getByRole('button', { name: type.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Rosa');
   await page.getByLabel(m['details.lastName']).fill('Diaz');
-  await fillContact(page, 'en', { phone: '+1 (435) 851-0275', email: 'rosa@example.com' });
+  await fillContact(page, 'en', { phone: '+1 (435) 851-0275', email });
   await page.getByLabel(m['details.company']).fill('Diaz Electric');
   await page.getByRole('button', { name: m['common.back'] }).click();
   await signIn();
@@ -241,7 +246,7 @@ test('a returning visitor’s details are remembered on their own phone, and can
   await expect(page.getByLabel(m['details.firstName'])).toHaveValue('Rosa');
   await expect(page.getByLabel(m['details.company'])).toHaveValue('Diaz Electric');
   await expect(page.getByLabel(m['details.phone'])).toHaveValue('+1 (435) 851-0275');
-  await expect(page.getByLabel(m['details.email'])).toHaveValue('rosa@example.com');
+  await expect(page.getByLabel(m['details.email'])).toHaveValue(email);
   await screenIsSound(page);
 
   // Someone else on the same phone starts fresh.

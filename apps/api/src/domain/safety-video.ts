@@ -89,7 +89,26 @@ export interface CurrentVideo {
   has_es: boolean;
 }
 
+/**
+ * The location the site's video and its "at the gate" switch are kept with:
+ * the site's first location, which Setup manages (decision 0089). They apply
+ * at every location (decision 0095), so a visitor at any location is asked
+ * for the same video, under the same switch, and a watch of it counts
+ * wherever it was made.
+ */
+async function videoHome(tx: TenantTx, at: string): Promise<string> {
+  const home = await tx
+    .selectFrom('locations')
+    .select('id')
+    .where('org_id', '=', (eb) => eb.selectFrom('locations').select('org_id').where('id', '=', at))
+    .orderBy('created_at')
+    .orderBy('id')
+    .executeTakeFirstOrThrow();
+  return home.id;
+}
+
 async function currentRow(tx: TenantTx, locationId: string): Promise<CurrentVideo | undefined> {
+  const home = await videoHome(tx, locationId);
   return tx
     .selectFrom('safety_videos')
     .select([
@@ -101,7 +120,7 @@ async function currentRow(tx: TenantTx, locationId: string): Promise<CurrentVide
       sql<boolean>`captions_en IS NOT NULL`.as('has_en'),
       sql<boolean>`captions_es IS NOT NULL`.as('has_es'),
     ])
-    .where('location_id', '=', locationId)
+    .where('location_id', '=', home)
     .where('replaced_at', 'is', null)
     .executeTakeFirst();
 }
@@ -110,7 +129,7 @@ async function atGate(tx: TenantTx, locationId: string): Promise<boolean> {
   const row = await tx
     .selectFrom('locations')
     .select('video_at_gate')
-    .where('id', '=', locationId)
+    .where('id', '=', await videoHome(tx, locationId))
     .executeTakeFirstOrThrow();
   return row.video_at_gate;
 }
@@ -362,7 +381,7 @@ export async function inlineVideoSize(tx: TenantTx, locationId: string): Promise
   const row = await tx
     .selectFrom('safety_videos')
     .select(sql<number>`octet_length(data)`.as('n'))
-    .where('location_id', '=', locationId)
+    .where('location_id', '=', await videoHome(tx, locationId))
     .where('replaced_at', 'is', null)
     .where('data', 'is not', null)
     .executeTakeFirst();
@@ -378,7 +397,7 @@ export async function inlineVideoRange(
   const row = await tx
     .selectFrom('safety_videos')
     .select(sql<Buffer>`substring(data from ${start + 1} for ${end - start + 1})`.as('part'))
-    .where('location_id', '=', locationId)
+    .where('location_id', '=', await videoHome(tx, locationId))
     .where('replaced_at', 'is', null)
     .executeTakeFirstOrThrow();
   return row.part;
@@ -392,7 +411,7 @@ export async function captionsText(
   const row = await tx
     .selectFrom('safety_videos')
     .select(['captions_en', 'captions_es'])
-    .where('location_id', '=', locationId)
+    .where('location_id', '=', await videoHome(tx, locationId))
     .where('replaced_at', 'is', null)
     .executeTakeFirst();
   return (language === 'es' ? row?.captions_es : row?.captions_en) ?? null;

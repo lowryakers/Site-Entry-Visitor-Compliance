@@ -565,3 +565,58 @@ test('a load that hangs, then arrives, plays on; only a full watch opens Continu
   await expect(page.getByText(v['video.slow'])).toHaveCount(0);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
+
+// Decision 0095: the site's one video applies at every location. A visitor at a
+// location added after sign-up gets the same step: skipping ahead is sent
+// back, Continue opens only at the end, and the record says it was watched.
+test('at a second location, the visitor gets the site’s video, cannot skip it, and a full watch counts', async ({
+  page: owner,
+  browser,
+}, info) => {
+  if (!rules) throw new Error('starter pack changed');
+  const l = CATALOG.en;
+  const v = VIDEO.en;
+  await useLanguage(owner, 'en');
+  await signUpSiteByRequest(owner, `video-dock-${info.project.name}`, 'starter');
+  await addVideoByRequest(owner);
+  const origin = new URL(info.project.use.baseURL ?? '').origin;
+  const added = await owner.request.post('/api/locations', {
+    headers: { origin },
+    data: { key: crypto.randomUUID(), name: 'Dock B', timezone: 'America/Chicago' },
+  });
+  expect(added.status(), await added.text()).toBe(200);
+  const points = (await (await owner.request.get('/api/staff/entry-points')).json()) as {
+    kind: string;
+    locationName: string;
+    url: string | null;
+  }[];
+  const dock = points.find((p) => p.kind === 'qr' && p.locationName === 'Dock B')?.url;
+  if (!dock) throw new Error('no QR code at the new location');
+
+  const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+  await driverDetails(page, new URL(dock).pathname, 'en', {
+    first: 'Bea',
+    email: `video-dock-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = 2.8;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await page.getByTestId('video-continue').click();
+  await expect(page.getByRole('heading', { name: rules.title.en })).toBeVisible();
+  await page.getByLabel(l['agreement.typedOnly']).check();
+  await page.getByRole('button', { name: l['agreement.sign'] }).click();
+  await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+
+  await owner.goto('/app/visits');
+  await owner.getByRole('link', { name: /Bea/ }).first().click();
+  await expect(owner.getByTestId('visit-video')).toContainText(l['visit.video.gate']);
+});

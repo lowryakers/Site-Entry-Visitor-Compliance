@@ -5,7 +5,7 @@
 import type { PeopleListRequest, Role, SetupForm, TeamMember } from '@app/shared';
 import { HELPER_DAYS, hasWebAddress } from '@app/shared/rules';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
@@ -48,7 +48,7 @@ export function TeamSection({
   }, []);
 
   useEffect(() => {
-    api.team().then(
+    staffApi.team().then(
       (members) => {
         setTeam(members);
         onLoaded?.();
@@ -80,7 +80,7 @@ export function TeamSection({
     if (!name.trim() || !email.trim() || hasWebAddress(name)) return;
     const ok = await run(
       () =>
-        api.invite({
+        staffApi.invite({
           name: name.trim(),
           email: email.trim(),
           role,
@@ -119,7 +119,7 @@ export function TeamSection({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void run(() => api.removeMember(m.id))}
+                    onClick={() => void run(() => staffApi.removeMember(m.id))}
                     aria-label={t('team.remove', { name: m.name })}
                     className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
                   >
@@ -156,7 +156,7 @@ export function TeamSection({
                       value={m.role}
                       disabled={busy}
                       onChange={(e) =>
-                        void run(() => api.changeRole(m.id, { role: e.target.value as Role }))
+                        void run(() => staffApi.changeRole(m.id, { role: e.target.value as Role }))
                       }
                       className={SELECT}
                     >
@@ -169,7 +169,7 @@ export function TeamSection({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void run(() => api.removeMember(m.id))}
+                      onClick={() => void run(() => staffApi.removeMember(m.id))}
                       aria-label={t('team.remove', { name: m.name })}
                       className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
                     >

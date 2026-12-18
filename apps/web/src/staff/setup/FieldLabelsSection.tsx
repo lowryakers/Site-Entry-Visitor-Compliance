@@ -3,7 +3,7 @@
 // office, a department). Folded away by default: most sites keep ours.
 import type { FieldLabels, LocalizedText, SiteContent } from '@app/shared';
 import { useState } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { cleanText, LocalizedFields } from './fields.tsx';
@@ -45,7 +45,7 @@ export function FieldLabelsSection({
     setBusy(true);
     setFailure(null);
     try {
-      onSaved(await saving.run(() => api.updateFieldLabels(toSave(draft))));
+      onSaved(await saving.run(() => staffApi.updateFieldLabels(toSave(draft))));
     } catch (err) {
       setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     } finally {
