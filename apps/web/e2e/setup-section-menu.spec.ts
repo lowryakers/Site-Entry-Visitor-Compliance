@@ -6,11 +6,12 @@ import { signUpSite } from './accounts.ts';
 import { useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 import { expectAccessible } from './support.ts';
+import { sectionMenu, whenLaidOut } from './setup-layout.ts';
 
 const m = CATALOG.en;
 const DESKTOP = { width: 1280, height: 800 };
 
-const menu = (page: Page) => page.getByRole('navigation', { name: m['setup.sections'] });
+const menu = sectionMenu;
 const item = (page: Page, label: string) =>
   menu(page).getByRole('link', { name: label, exact: true });
 const marked = (page: Page) => menu(page).locator('[aria-current]');
@@ -35,32 +36,6 @@ async function openSetup(page: Page, path = '/app/setup') {
   await expect(page.getByRole('heading', { name: m['setup.title'], level: 1 })).toBeVisible();
   await expect(menu(page)).toBeVisible();
   await whenLaidOut(page);
-}
-
-/**
- * Waits until every card the menu lists has loaded, so the page is its full
- * height before anything is scrolled. The cards load on their own after the
- * headings appear, and on a busy machine the page is still growing by
- * thousands of pixels then: a section scrolled to would be carried away.
- * Most cards say "Loading…" until their data is in; the look, team and emails
- * cards grow without one, so each is waited for by what it then shows.
- */
-async function whenLaidOut(page: Page) {
-  const ids = await menu(page)
-    .getByRole('link')
-    .evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).hash.slice(1)));
-  expect(ids.length).toBeGreaterThan(0);
-  for (const id of ids) {
-    const card = page.locator(`#${id}`);
-    await expect(card.locator('h2').first()).toBeVisible();
-    await expect(card.getByText(m['common.loading'])).toHaveCount(0);
-  }
-  await expect(
-    page.locator('#look').getByRole('heading', { name: m['branding.color.title'], exact: true }),
-  ).toBeVisible();
-  await expect(page.locator('#team li').first()).toBeVisible();
-  if (ids.includes('emails'))
-    await expect(page.locator('#emails').getByText(m['emails.weekly'])).toBeVisible();
 }
 
 test.beforeEach(async ({ page }, info) => {

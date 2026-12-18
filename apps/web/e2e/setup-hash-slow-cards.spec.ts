@@ -12,6 +12,7 @@ import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
+import { sectionMenu as menu, whenLaidOut } from './setup-layout.ts';
 
 const m = CATALOG.en;
 // A desktop monitor: tall enough that the last cards decide whether a section near the end can reach the top.
@@ -25,7 +26,6 @@ const SLOW = {
 type Slow = keyof typeof SLOW;
 const SLOW_IDS = Object.keys(SLOW) as Slow[];
 
-const menu = (page: Page) => page.getByRole('navigation', { name: m['setup.sections'] });
 const item = (page: Page, label: string) =>
   menu(page).getByRole('link', { name: label, exact: true });
 
@@ -103,15 +103,8 @@ for (const [hash, key] of [
       );
       await page.goto(`/app/setup#${hash}`);
       await expect(menu(page)).toBeVisible();
-      // Everything but the held cards is in: the look, the team, the owner's
-      // emails and the pack check.
-      await expect(
-        page
-          .locator('#look')
-          .getByRole('heading', { name: m['branding.color.title'], exact: true }),
-      ).toBeVisible();
-      await expect(page.locator('#team li').first()).toBeVisible();
-      await expect(page.locator('#emails').getByText(m['emails.weekly'])).toBeVisible();
+      // Everything but the held cards is in, and the pack check is done.
+      await whenLaidOut(page, { except: SLOW_IDS });
       await packChecked;
 
       // The other slow cards come in; this one is still loading.
@@ -125,7 +118,7 @@ for (const [hash, key] of [
       ).toBeVisible();
 
       release[last]();
-      await expect(page.locator(`#${last}`).getByText(m['common.loading'])).toHaveCount(0);
+      await whenLaidOut(page);
 
       // The section's top sits at the screen's top (or the page is at its end).
       await expect.poll(() => offFromSection(page, hash)).toBeLessThanOrEqual(2);
