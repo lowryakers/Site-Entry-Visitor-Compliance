@@ -104,6 +104,10 @@ for (const language of ['en', 'es'] as const) {
 
     const card = await openRefer(page, language);
     await expect(card.getByText(m['refer.intro'], { exact: true })).toBeVisible();
+    // One month for one location, as Terms §5 says (Lowry, Dec 18), in both languages.
+    expect(m['refer.intro']).toContain(
+      language === 'en' ? 'one free month for one location' : 'un mes gratis por una ubicación',
+    );
     await expect(
       card.getByText(m['refer.capLine'].replace('{cap}', '12'), { exact: true }),
     ).toBeVisible();

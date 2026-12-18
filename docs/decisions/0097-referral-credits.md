@@ -23,6 +23,8 @@ cash rewards.
   of section 3.
 - **No notice email** to existing customers about the new Terms, and no
   re-acceptance step. Sign-up records the versions in force, as before.
+  Lowry, December 18, 2026: adding an optional referral benefit is not an
+  adverse material change under Terms §11, so its 30 days' notice does not apply.
 
 ## Decided
 
@@ -35,7 +37,8 @@ cash rewards.
   (`referralLink` in `@app/shared/referrals`, used by the API and the browser).
 - **Where it lives and who sees it.** Setup → Refer a plant, after Site look,
   for owners and admins (Setup is theirs; `GET /api/staff/referrals` answers
-  staff 403). It shows the link with "Copy link" (48 px, "Copied" in a polite
+  staff 403). It says "you both get one free month for one location as a
+  credit on your next invoice" (Lowry, December 18, 2026), and shows the link with "Copy link" (48 px, "Copied" in a polite
   live region; the link is a selectable field when the clipboard is not
   available), the counts (sites referred, how many became paying, free months
   this year out of 12), and a line per referred site: "Site signed up <date>"
