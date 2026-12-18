@@ -1,9 +1,10 @@
 // The site's own app, loaded only after a staff member opens it, so none of it
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
@@ -51,6 +52,63 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+// Room kept beside the current tab when the row scrolls to it: clear of the fade.
+const TAB_MARGIN = 32;
+
+/**
+ * The tabs, one row on a phone: narrower tabs, and if they still do not fit (in
+ * Spanish, say), the row scrolls sideways on its own; the page never does. The
+ * padding keeps the focus ring inside the scrolling row. On every new page or
+ * language the row itself (never the page) moves to show the current tab, at
+ * once, and fades at the right edge while more tabs are hidden there.
+ */
+function TabRow({ label, children }: { label: string; children: ReactNode }) {
+  const { language } = useStaffI18n();
+  const [location] = useLocation();
+  const row = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector('[aria-current="page"]');
+    if (el && tab && el.scrollWidth > el.clientWidth) {
+      const r = el.getBoundingClientRect();
+      const b = tab.getBoundingClientRect();
+      if (b.left < r.left + TAB_MARGIN) el.scrollLeft -= r.left + TAB_MARGIN - b.left;
+      else if (b.right > r.right - TAB_MARGIN) el.scrollLeft += b.right - (r.right - TAB_MARGIN);
+    }
+    measure();
+  }, [location, language, measure]);
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    return () => {
+      resized.disconnect();
+    };
+  }, [measure]);
+
+  return (
+    <nav
+      ref={row}
+      aria-label={label}
+      onScroll={measure}
+      className={`-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0 sm:[mask-image:none] ${
+        more ? '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]' : ''
+      }`}
+    >
+      {children}
+    </nav>
+  );
+}
+
 // About 1040px on a desktop; the full width, less a margin, on a phone.
 const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 
@@ -77,7 +135,10 @@ function StaffShell() {
   const helpButton = useRef<HTMLButtonElement>(null);
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
-  const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
+  const refreshBilling = useCallback(
+    () => staffApi.billing().then(setBilling, () => undefined),
+    [],
+  );
 
   // Back from a Checkout started on "Your site is ready": on to the next step,
   // the poster (decision 0073), not Billing.
@@ -90,12 +151,12 @@ function StaffShell() {
   }, [navigate]);
 
   useEffect(() => {
-    api.me().then(
+    staffApi.me().then(
       (s) => {
         setSession(s);
         rememberSession(s);
         // Billing state decides the banner and the Billing link; without it the app still works.
-        api.billing().then(setBilling, () => {
+        staffApi.billing().then(setBilling, () => {
           setBilling(null);
           setBillingFailed(true);
         });
@@ -149,7 +210,7 @@ function StaffShell() {
   const signOut = async () => {
     // What this staff member kept on the phone goes first, signal or not.
     forget(session.user.id);
-    await api.logout().catch(() => undefined);
+    await staffApi.logout().catch(() => undefined);
     navigate('~/login', { replace: true });
   };
 
@@ -196,13 +257,7 @@ function StaffShell() {
           <p className="truncate text-sm font-medium text-ink-muted sm:hidden">
             {session.organization.name}
           </p>
-          {/* One row on a phone: narrower tabs, and if they still do not fit (in
-              Spanish, say), the row scrolls sideways on its own; the page never does.
-              The padding keeps the focus ring inside the scrolling row. */}
-          <nav
-            aria-label={session.organization.name}
-            className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] sm:m-0 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:p-0"
-          >
+          <TabRow label={session.organization.name}>
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
@@ -211,7 +266,7 @@ function StaffShell() {
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
             {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
             {canEdit && billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
-          </nav>
+          </TabRow>
           {helpOpen && (
             <HelpPanel
               site={session.organization.name}

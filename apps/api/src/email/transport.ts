@@ -12,7 +12,7 @@ export interface OutgoingEmail extends RenderedEmail {
   html?: string;
 }
 
-/** RFC 2369 and RFC 8058 (one-click): for an email someone can stop (decision 0093). */
+/** RFC 2369 and RFC 8058 (one-click): for an email someone can stop (decision 0097). */
 export const listUnsubscribeHeaders = (url: string) => ({
   'List-Unsubscribe': `<${url}>`,
   'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

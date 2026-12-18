@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0093): the page the emailed upload
+// Contractor certificate emails (decision 0097): the page the emailed upload
 // link opens, and the location's setting on Setup.
 import { z } from 'zod';
 import { DocumentKind, Language } from './content.ts';
@@ -30,8 +30,16 @@ export type CertificateLinkUpload = z.infer<typeof CertificateLinkUpload>;
 export const CertificateLinkUploaded = z.object({ expiresOn: z.iso.date() });
 export type CertificateLinkUploaded = z.infer<typeof CertificateLinkUploaded>;
 
-/** Per location, on unless an owner or admin turns it off. */
-export const ContractorEmailSettings = z.strictObject({
-  contractorCertificateEmails: z.boolean(),
+/** Per location, on unless an owner or admin turns it off; every location of the site. */
+export const ContractorEmailSettings = z.object({
+  locations: z.array(
+    z.object({ id: z.uuid(), name: z.string(), contractorCertificateEmails: z.boolean() }),
+  ),
 });
 export type ContractorEmailSettings = z.infer<typeof ContractorEmailSettings>;
+
+export const ContractorEmailUpdate = z.strictObject({
+  locationId: z.uuid(),
+  contractorCertificateEmails: z.boolean(),
+});
+export type ContractorEmailUpdate = z.infer<typeof ContractorEmailUpdate>;

@@ -88,7 +88,7 @@ export function startJobs(
     } catch (err) {
       log.error({ err }, 'queueing document reminders failed');
     }
-    // The contractor's own email (decision 0093): its own notice and its own
+    // The contractor's own email (decision 0097): its own notice and its own
     // step, so one failing never stops the other.
     try {
       const n = await queueContractorCertificateEmails(

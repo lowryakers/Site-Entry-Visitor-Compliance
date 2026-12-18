@@ -3,7 +3,8 @@ import type { Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api, ApiError } from '../../api.ts';
+import { ApiError } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
 import { Card, PageTitle, SaveStatus } from '../parts.tsx';
@@ -16,6 +17,7 @@ import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PackUpdateCard } from './PackUpdatePage.tsx';
 import { IntegrationsSection } from './IntegrationsSection.tsx';
+import { LocationsSection } from './LocationsSection.tsx';
 import { PaperSheetsSection } from './PaperSheetsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
@@ -27,7 +29,7 @@ export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api.content().then(setContent, () => {
+    staffApi.content().then(setContent, () => {
       setFailed(true);
     });
   }, []);
@@ -65,6 +67,10 @@ export function SetupPage({
   // height only when all are in.
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
+  const [locationsIn, setLocationsIn] = useState(false);
+  const locationsLoaded = useCallback(() => {
+    setLocationsIn(true);
+  }, []);
   const [schedulingIn, setSchedulingIn] = useState(false);
   // Emails are the owner's alone (decision 0085): nobody else loads them.
   const isOwner = myRole === 'owner';
@@ -72,7 +78,7 @@ export function SetupPage({
   const emailsLoaded = useCallback(() => {
     setEmailsIn(true);
   }, []);
-  // Certificate reminders to contractors (decision 0093): owners and admins.
+  // Certificate reminders to contractors (decision 0097): owners and admins.
   const canEmailContractors = myRole === 'owner' || myRole === 'admin';
   const [contractorIn, setContractorIn] = useState(false);
   const contractorLoaded = useCallback(() => {
@@ -95,10 +101,28 @@ export function SetupPage({
   const webhooksLoaded = useCallback(() => {
     setWebhooksIn(true);
   }, []);
+  // The video, paper sheets and previous records cards are always shown, so
+  // the page waits for them too.
+  const [videoIn, setVideoIn] = useState(false);
+  const videoLoaded = useCallback(() => {
+    setVideoIn(true);
+  }, []);
+  const [paperIn, setPaperIn] = useState(false);
+  const paperLoaded = useCallback(() => {
+    setPaperIn(true);
+  }, []);
+  const [previousIn, setPreviousIn] = useState(false);
+  const previousLoaded = useCallback(() => {
+    setPreviousIn(true);
+  }, []);
   const allIn =
     lookIn &&
     teamIn &&
+    locationsIn &&
     packIn &&
+    videoIn &&
+    paperIn &&
+    previousIn &&
     (!scheduling || schedulingIn) &&
     (!webhooks || webhooksIn) &&
     (!isOwner || emailsIn) &&
@@ -111,7 +135,9 @@ export function SetupPage({
     e.preventDefault();
     if (!newType.trim()) return;
     try {
-      const next = await trackSave(() => api.createVisitorType({ name: { en: newType.trim() } }));
+      const next = await trackSave(() =>
+        staffApi.createVisitorType({ name: { en: newType.trim() } }),
+      );
       setContent(next);
       setNewType('');
       const created = next.visitorTypes.at(-1);
@@ -132,6 +158,7 @@ export function SetupPage({
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'video', label: t('setup.nav.video') },
     { id: 'team', label: t('team.title') },
+    { id: 'locations', label: t('locations.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
     ...(canEmailContractors ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
@@ -268,11 +295,16 @@ export function SetupPage({
 
           {/* The site's safety video (decision 0089). */}
           <section id="video" aria-labelledby="video-title" className={CARD}>
-            <SafetyVideoSection />
+            <SafetyVideoSection onLoaded={videoLoaded} />
           </section>
 
           <div id="team" className={CARD}>
             <TeamSection myRole={myRole} onLoaded={teamLoaded} />
+          </div>
+
+          {/* Adding a location after sign-up (decision 0095). */}
+          <div id="locations" className={CARD}>
+            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
           </div>
 
           <div id="hosts" className={CARD}>
@@ -303,12 +335,12 @@ export function SetupPage({
 
           {/* Paper sheets added after a paper day (decision 0087); optional. */}
           <div id="paper" className={CARD}>
-            <PaperSheetsSection uploads={uploads} />
+            <PaperSheetsSection uploads={uploads} onLoaded={paperLoaded} />
           </div>
 
           {/* Records from the site's previous system (decision 0060); optional. */}
           <div id="previous" className={CARD}>
-            <PreviousRecordsSection />
+            <PreviousRecordsSection onLoaded={previousLoaded} />
           </div>
 
           {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
@@ -356,7 +388,7 @@ function DocumentSettings({
     try {
       onSaved(
         await saving.run(() =>
-          api.updateSettings({ ...content.settings, expiredDocuments: value }),
+          staffApi.updateSettings({ ...content.settings, expiredDocuments: value }),
         ),
       );
     } catch (err) {
@@ -395,7 +427,9 @@ function RetentionSettings({
     setFailure(null);
     try {
       onSaved(
-        await saving.run(() => api.updateSettings({ ...content.settings, retentionYears: years })),
+        await saving.run(() =>
+          staffApi.updateSettings({ ...content.settings, retentionYears: years }),
+        ),
       );
     } catch (err) {
       setFailure(t('setup.saveFailed', { reason: failureReason(err) }));

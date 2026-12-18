@@ -43,7 +43,14 @@ const base64Of = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-export function PaperSheetsSection({ uploads }: { uploads: UploadMode }) {
+/** onLoaded: called once the list has arrived (or failed), so the page knows its height. */
+export function PaperSheetsSection({
+  uploads,
+  onLoaded,
+}: {
+  uploads: UploadMode;
+  onLoaded?: () => void;
+}) {
   const { t, language } = useStaffI18n();
   const id = useId();
   const [sheets, setSheets] = useState<PaperSheet[] | null>(null);
@@ -55,20 +62,23 @@ export function PaperSheetsSection({ uploads }: { uploads: UploadMode }) {
 
   useEffect(() => {
     let live = true;
-    paperSheetsApi.list().then(
-      (list) => {
-        if (live) setSheets(list);
-      },
-      (err: unknown) => {
-        if (live) {
-          setSheets([]);
-          setStatus({
-            tone: 'warning',
-            text: t('setup.saveFailed', { reason: failureReason(err) }),
-          });
-        }
-      },
-    );
+    paperSheetsApi
+      .list()
+      .then(
+        (list) => {
+          if (live) setSheets(list);
+        },
+        (err: unknown) => {
+          if (live) {
+            setSheets([]);
+            setStatus({
+              tone: 'warning',
+              text: t('setup.saveFailed', { reason: failureReason(err) }),
+            });
+          }
+        },
+      )
+      .finally(() => onLoaded?.());
     return () => {
       live = false;
     };

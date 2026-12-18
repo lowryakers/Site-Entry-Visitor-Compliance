@@ -53,7 +53,8 @@ function FileButton({
   );
 }
 
-export function SafetyVideoSection() {
+/** onLoaded: called once the settings have arrived (or failed), so the page knows its height. */
+export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {}) {
   const { t, language } = useStaffI18n();
   const [settings, setSettings] = useState<SafetyVideoSettings | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -63,10 +64,13 @@ export function SafetyVideoSection() {
   const saving = useSave();
 
   useEffect(() => {
-    videoApi.settings().then(setSettings, () => {
-      setLoadFailed(true);
-    });
-  }, []);
+    videoApi
+      .settings()
+      .then(setSettings, () => {
+        setLoadFailed(true);
+      })
+      .finally(() => onLoaded?.());
+  }, [onLoaded]);
 
   const run = async (work: () => Promise<SafetyVideoSettings>) => {
     setError(null);

@@ -4,7 +4,7 @@ import type { EditableVisitorType, Question, SiteContent, VisitorTypeUpdate } fr
 import { localize } from '@app/shared/locale';
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
@@ -73,7 +73,7 @@ function TypeForm({
     setBusy(true);
     setStatus(null);
     try {
-      const { id, content: next } = await trackSave(() => api.duplicateVisitorType(typeId));
+      const { id, content: next } = await trackSave(() => staffApi.duplicateVisitorType(typeId));
       setContent(next);
       navigate(`/setup/types/${id}?copy`);
     } catch (err) {
@@ -109,7 +109,7 @@ function TypeForm({
       documents: draft.documents,
     };
     try {
-      const next = await justSaved.run(() => api.updateVisitorType(typeId, update));
+      const next = await justSaved.run(() => staffApi.updateVisitorType(typeId, update));
       setContent(next);
       const fresh = next.visitorTypes.find((v) => v.id === typeId);
       if (fresh) {

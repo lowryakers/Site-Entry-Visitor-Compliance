@@ -24,7 +24,7 @@ const REVIEWED = [
   // demo for 30 days, and how many sites are behind them. No row, no site.
   'app.check_in_record(p_through date)',
   'app.close_stale_visits()',
-  // Contractor certificate emails (decision 0093): which certificates are due
+  // Contractor certificate emails (decision 0097): which certificates are due
   // a contractor email, at every site but the demo. Ids only, never a name or
   // an address; the email is written in the site's own transaction.
   'app.contractor_certificates_due(p_days integer)',
@@ -60,7 +60,7 @@ const REVIEWED = [
   'app.resolve_booking_page(p_token_hash text)',
   'app.resolve_booking_token(p_token_hash text)',
   // A contractor's certificate link or its opt-out, opened before the org is
-  // known (decision 0093): which link, and which of its two tokens.
+  // known (decision 0097): which link, and which of its two tokens.
   'app.resolve_certificate_link(p_token_hash text)',
   'app.resolve_entry_point(p_token_hash text)',
   // An invite link, opened before the org is known (decision 0088).

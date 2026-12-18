@@ -6,11 +6,12 @@ import { signUpSite } from './accounts.ts';
 import { useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 import { expectAccessible } from './support.ts';
+import { sectionMenu, whenLaidOut } from './setup-layout.ts';
 
 const m = CATALOG.en;
 const DESKTOP = { width: 1280, height: 800 };
 
-const menu = (page: Page) => page.getByRole('navigation', { name: m['setup.sections'] });
+const menu = sectionMenu;
 const item = (page: Page, label: string) =>
   menu(page).getByRole('link', { name: label, exact: true });
 const marked = (page: Page) => menu(page).locator('[aria-current]');
@@ -33,9 +34,8 @@ async function readTo(page: Page, id: string) {
 async function openSetup(page: Page, path = '/app/setup') {
   await page.goto(path);
   await expect(page.getByRole('heading', { name: m['setup.title'], level: 1 })).toBeVisible();
-  // The cards load on their own; the last ones in are the team and the look.
-  await expect(page.locator('#team h2')).toBeVisible();
   await expect(menu(page)).toBeVisible();
+  await whenLaidOut(page);
 }
 
 test.beforeEach(async ({ page }, info) => {

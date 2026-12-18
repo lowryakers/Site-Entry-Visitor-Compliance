@@ -1,7 +1,13 @@
-// Contractor certificate emails (decision 0093): who gets one, once; the
+// Contractor certificate emails (decision 0097): who gets one, once; the
 // upload link; the opt-out; the location's setting; and two sites kept apart.
 // The job reads every site at once, so this file has a database of its own.
-import { EntryConfig, SignInResponse, type Language, type SignInRequest } from '@app/shared';
+import {
+  ContractorEmailSettings,
+  EntryConfig,
+  SignInResponse,
+  type Language,
+  type SignInRequest,
+} from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +20,7 @@ import {
 } from '../../src/domain/certificate-links.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import { resendTransport } from '../../src/email/transport.ts';
+import { insertLocation } from '../../src/domain/setup.ts';
 import { buildServer, DEFAULT_PUBLIC_URL } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
@@ -274,22 +281,28 @@ describe('who gets the contractor email', () => {
 
   it('the location setting off stops the contractor email and not the owners’', async () => {
     const site = await signUpAndSignIn(app);
-    const put = (on: boolean, cookie = site.cookie) =>
+    const get = (cookie = site.cookie) =>
+      app.inject({ method: 'GET', url: '/api/staff/contractor-emails', headers: { cookie } });
+    const first = ContractorEmailSettings.parse((await get()).json()).locations;
+    expect(first).toEqual([
+      { id: expect.any(String) as string, name: 'Plant 1', contractorCertificateEmails: true },
+    ]);
+    const plant1 = first[0]?.id ?? '';
+    const put = (locationId: string, on: boolean, cookie = site.cookie) =>
       app.inject({
         method: 'PUT',
         url: '/api/staff/contractor-emails',
         headers: { ...fromOurSite, cookie },
-        payload: { contractorCertificateEmails: on },
+        payload: { locationId, contractorCertificateEmails: on },
       });
-    const get = (cookie = site.cookie) =>
-      app.inject({ method: 'GET', url: '/api/staff/contractor-emails', headers: { cookie } });
-    expect((await get()).json()).toEqual({ contractorCertificateEmails: true });
     // Owners and admins; not staff.
     const adminCookie = await staffMemberOf(db, site, 'admin');
     const staffCookie = await staffMemberOf(db, site, 'staff');
     expect((await get(staffCookie)).statusCode).toBe(403);
-    expect((await put(false, staffCookie)).statusCode).toBe(403);
-    expect((await put(false, adminCookie)).json()).toEqual({ contractorCertificateEmails: false });
+    expect((await put(plant1, false, staffCookie)).statusCode).toBe(403);
+    expect((await put(plant1, false, adminCookie)).statusCode).toBe(200);
+    // Another site's location, or none: not found.
+    expect((await put('00000000-0000-4000-8000-000000000000', false)).statusCode).toBe(404);
 
     const person = contractor();
     await signsIn(site, person, day(5));
@@ -299,7 +312,7 @@ describe('who gets the contractor email', () => {
     expect(await ownerEmails(site)).toHaveLength(1);
 
     // On again: the certificate still due is emailed.
-    expect((await put(true)).json()).toEqual({ contractorCertificateEmails: true });
+    expect((await put(plant1, true)).statusCode).toBe(200);
     await runJob();
     expect(await contractorEmails(person.email)).toHaveLength(1);
     const { rows } = await admin.query<{ action: string }>(
@@ -308,6 +321,52 @@ describe('who gets the contractor email', () => {
       [site.email],
     );
     expect(rows).toHaveLength(2);
+  });
+
+  it('with two locations, the setting of the most recent visit’s location decides', async () => {
+    const site = await signUpAndSignIn(app);
+    const orgId =
+      (
+        await admin.query<{ org_id: string }>('SELECT org_id FROM users WHERE email = $1', [
+          site.email,
+        ])
+      ).rows[0]?.org_id ?? '';
+    const dockToken = `dock_${String(Date.now())}_entry_token`;
+    const dock = await withTenant(db, orgId, (tx) =>
+      insertLocation(tx, orgId, {
+        name: 'Dock B',
+        timezone: 'America/Denver',
+        entryToken: dockToken,
+      }),
+    );
+    const settings = ContractorEmailSettings.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/staff/contractor-emails',
+          headers: { cookie: site.cookie },
+        })
+      ).json(),
+    );
+    expect(settings.locations.map((l) => l.name)).toEqual(['Plant 1', 'Dock B']);
+    // Off at Dock B only.
+    await app.inject({
+      method: 'PUT',
+      url: '/api/staff/contractor-emails',
+      headers: { ...fromOurSite, cookie: site.cookie },
+      payload: { locationId: dock.id, contractorCertificateEmails: false },
+    });
+    // Last seen at Dock B: no email. Last seen at Plant 1 (after Dock B): emailed, naming Plant 1.
+    const atDock = contractor();
+    await signsIn(site, atDock, day(5));
+    await signsIn({ ...site, entryToken: dockToken }, atDock, null);
+    const backAtPlant = contractor();
+    await signsIn({ ...site, entryToken: dockToken }, backAtPlant, day(5));
+    await signsIn(site, backAtPlant, null);
+    await runJob();
+    expect(await contractorEmails(atDock.email)).toEqual([]);
+    const sent = await contractorEmails(backAtPlant.email);
+    expect(sent.map((e) => e.data.siteName)).toEqual(['Plant 1']);
   });
 
   it('a person who opted out gets none from that site', async () => {

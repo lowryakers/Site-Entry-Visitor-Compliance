@@ -14,6 +14,7 @@ import { localize } from '@app/shared/locale';
 import { shownQuestions } from '@app/shared/rules';
 import { mkdirSync } from 'node:fs';
 import { expect, test } from './test.ts';
+import { expectNoScreeningKept } from './kept-storage.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import {
   answer,
@@ -173,18 +174,9 @@ async function watchVideo(page: Page, language: Language) {
   await page.getByTestId('video-continue').click();
 }
 
-/** (c): nothing of the questions on the phone (decision 0021). */
+/** (c): nothing of the questions on the device beyond a kiosk's exact kept form (kept-storage.ts). */
 async function nothingKept(page: Page, type: Type) {
-  const kept = await page.evaluate(() =>
-    Object.keys(localStorage)
-      .map((k) => `${k}=${localStorage.getItem(k) ?? ''}`)
-      .join('\n')
-      .toLowerCase(),
-  );
-  for (const q of type.questions) {
-    expect(kept).not.toContain(`"${q.key.toLowerCase()}"`);
-    expect(kept).not.toContain(q.label.en.toLowerCase());
-  }
+  await expectNoScreeningKept(page, type.questions);
 }
 
 /** (c): the site keeps one refusal, a name and a type only, and no visit for it. */

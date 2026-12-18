@@ -1,4 +1,4 @@
-# 0093 Contractor certificate reminders
+# 0097 Contractor certificate reminders
 
 **Status: Proposed**, as PR 6 of the December 17 brief. Migration 0055. The
 number is the next free one at the time of writing; it moves if another
@@ -72,17 +72,17 @@ gate, where the sign-in asks for a certificate they don't have with them.
     `certificate_email_opt_outs`, a tenant table. The page is `noindex`.
 - **The setting.** `locations.contractor_certificate_emails` is on by default.
   Owners and admins see it in Setup, Emails, which is now shown to admins too.
-  Admins see only this switch: the weekly line and the daily log stay
-  owner-only. Turning it off changes nothing about the owners' list. Every
-  change goes in the audit log.
+  Admins see only these switches: the weekly line and the daily log stay
+  owner-only. A site with one location gets one switch. A site with several
+  (decision 0095) gets one switch per location, named by it. Turning one off
+  changes nothing about the owners' list. Every change goes in the audit log.
 - **The email** (`certificate_expiring`, English or Spanish by the language of
   the person's last visit) reads: "<Site>: your certificate of insurance expires
   on <date>. You can upload the new one here: <link>". It ends with a postal
-  footer in the lead emails' style: Clinker Software LLC, 30 E Broadway,
-  Suite 203, Salt Lake City, UT 84111, then the unsubscribe line. The address is
-  written once (`MAILING_ADDRESS` in `email/templates.ts`) until
-  `COMPANY.mailingAddress` lands with PR 3; then the template reads that. The
-  link is cleared from the outbox row once the email is sent.
+  footer in the lead emails' style: `COMPANY.legalName`, `COMPANY.mailingAddress`
+  (Clinker Software LLC, 30 E Broadway, Suite 203, Salt Lake City, UT 84111),
+  then the unsubscribe line. The link is cleared from the outbox row once the
+  email is sent.
 - **Retention.** A link goes with the certificate it was sent about (`ON DELETE
 CASCADE`). Its `new_document_id` is set to null if the replacement is purged
   first. An opt-out goes with the person. The purge, the organization delete

@@ -168,6 +168,8 @@ export class PlanEndedError extends Error {
 
 const ENDED: ReadonlySet<string> = new Set(['canceled', 'incomplete_expired']);
 
+const toDate = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000) : null);
+
 /**
  * Takes a scheduled cancellation off: reads the subscription, refuses one that
  * has ended, and writes only when something is scheduled. True when Stripe
@@ -190,6 +192,153 @@ export async function resumeWith(
   if (!params) return false;
   await subscriptions.update(subscriptionId, params);
   return true;
+}
+
+/**
+ * What a live subscription looks like in Stripe now, and what Stripe would add
+ * to its next invoice for the rest of the period at a new quantity (decision
+ * 0095). Read only: nothing is changed.
+ */
+export interface QuantityPreview {
+  status: SubscriptionStatus;
+  plan: Plan | null;
+  /** Per location, as charged on the subscription (an earlier price stays, decision 0067). */
+  unitAmountCents: number | null;
+  /** The quantity Stripe has now. */
+  quantity: number;
+  /** The sum of the preview's proration lines, in cents: Stripe's figure, never ours. */
+  prorationCents: number;
+  trialEnd: Date | null;
+  currentPeriodEnd: Date | null;
+  /** When the plan ends, if it is set to: cancel_at, or the period's end with cancel_at_period_end. */
+  endsAt: Date | null;
+}
+
+export interface QuantityInput {
+  subscriptionId: string;
+  /** The site's number of locations. */
+  quantity: number;
+  /** Stripe's idempotency key: a retry of the same add never changes the plan twice. */
+  idempotencyKey: string;
+}
+
+/**
+ * The only change to a subscription's items the app makes (decision 0095): the
+ * quantity of its one existing item, with Stripe's default prorations. Never a
+ * price, so what a site pays per location stays as it is (decision 0067).
+ */
+export function quantityParams(itemId: string, quantity: number): Stripe.SubscriptionUpdateParams {
+  return { items: [{ id: itemId, quantity }], proration_behavior: 'create_prorations' };
+}
+
+interface SubscriptionItemShape {
+  id: string;
+  quantity?: number | undefined;
+  current_period_end?: number;
+  price: { unit_amount: number | null; recurring: { interval: string } | null };
+}
+interface SubscriptionShape {
+  id: string;
+  status: string;
+  customer: string | { id: string };
+  trial_end: number | null;
+  cancel_at: number | null;
+  cancel_at_period_end: boolean;
+  items: { data: SubscriptionItemShape[] };
+}
+
+/** The one item a site's subscription is charged by. Any other shape is refused, never guessed at. */
+function onlyItem(sub: SubscriptionShape): SubscriptionItemShape {
+  const [item, ...more] = sub.items.data;
+  if (!item || more.length > 0)
+    throw new Error(`subscription ${sub.id} has ${String(sub.items.data.length)} items, not 1`);
+  return item;
+}
+
+/**
+ * Sets the subscription's quantity to the site's number of locations. Refuses
+ * one that has ended; writes nothing when Stripe already has that quantity.
+ * True when Stripe changed something.
+ */
+export async function setQuantityWith(
+  subscriptions: {
+    retrieve(id: string): PromiseLike<SubscriptionShape>;
+    update(
+      id: string,
+      params: Stripe.SubscriptionUpdateParams,
+      options: { idempotencyKey: string },
+    ): PromiseLike<unknown>;
+  },
+  input: QuantityInput,
+): Promise<boolean> {
+  const sub = await subscriptions.retrieve(input.subscriptionId);
+  if (ENDED.has(sub.status)) throw new PlanEndedError('This plan has ended.');
+  const item = onlyItem(sub);
+  if (item.quantity === input.quantity) return false;
+  const params = quantityParams(item.id, input.quantity);
+  await subscriptions.update(input.subscriptionId, params, {
+    idempotencyKey: input.idempotencyKey,
+  });
+  return true;
+}
+
+interface PreviewLine {
+  amount: number;
+  parent?: {
+    subscription_item_details?: { proration: boolean } | null;
+    invoice_item_details?: { proration: boolean } | null;
+  } | null;
+}
+
+/** The sum of an invoice preview's proration lines, in cents. */
+export function prorationOf(lines: readonly PreviewLine[]): number {
+  return lines
+    .filter(
+      (l) =>
+        l.parent?.subscription_item_details?.proration === true ||
+        l.parent?.invoice_item_details?.proration === true,
+    )
+    .reduce((sum, l) => sum + l.amount, 0);
+}
+
+/** Asks Stripe for its invoice preview of the subscription at a new quantity (read only). */
+export async function previewQuantityWith(
+  stripe: {
+    subscriptions: { retrieve(id: string): PromiseLike<SubscriptionShape> };
+    invoices: {
+      createPreview(
+        params: Stripe.InvoiceCreatePreviewParams,
+      ): PromiseLike<{ lines: { data: PreviewLine[]; has_more: boolean } }>;
+    };
+  },
+  subscriptionId: string,
+  quantity: number,
+): Promise<QuantityPreview> {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  if (ENDED.has(sub.status)) throw new PlanEndedError('This plan has ended.');
+  const item = onlyItem(sub);
+  const invoice = await stripe.invoices.createPreview({
+    customer: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
+    subscription: sub.id,
+    subscription_details: {
+      items: [{ id: item.id, quantity }],
+      proration_behavior: 'create_prorations',
+    },
+  });
+  // A preview has a handful of lines; more than a page would mean a shape this
+  // product never makes, so it is refused rather than half counted.
+  if (invoice.lines.has_more) throw new Error(`preview for ${sub.id} has more than one page`);
+  const periodEnd = toDate(item.current_period_end);
+  return {
+    status: sub.status as SubscriptionStatus,
+    plan: planOfPrice(item.price),
+    unitAmountCents: item.price.unit_amount,
+    quantity: item.quantity ?? 1,
+    prorationCents: prorationOf(invoice.lines.data),
+    trialEnd: sub.status === 'trialing' ? toDate(sub.trial_end) : null,
+    currentPeriodEnd: periodEnd,
+    endsAt: toDate(sub.cancel_at) ?? (sub.cancel_at_period_end ? periodEnd : null),
+  };
 }
 
 export interface BillingProvider {
@@ -243,6 +392,18 @@ export interface BillingProvider {
   refundPayment(input: GuaranteeRefundInput): Promise<{ refundId: string; amountCents: number }>;
   /** Ends the subscription now, without proration; one already ended is left alone. */
   cancelSubscriptionNow(subscriptionId: string): Promise<void>;
+  /**
+   * Stripe's own figures for the subscription at a new quantity (decision
+   * 0095), from its invoice preview. Read only. Throws PlanEndedError when the
+   * subscription has ended.
+   */
+  previewQuantity(subscriptionId: string, quantity: number): Promise<QuantityPreview>;
+  /**
+   * Sets the subscription's quantity (the number of locations), prorated by
+   * Stripe, under the given idempotency key. True when Stripe changed
+   * something. Throws PlanEndedError when the subscription has ended.
+   */
+  setQuantity(input: QuantityInput): Promise<boolean>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -282,8 +443,6 @@ const SUBSCRIPTION_EVENTS = new Set([
   'customer.subscription.paused',
   'customer.subscription.resumed',
 ]);
-
-const toDate = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000) : null);
 
 export function stripeProvider(options: StripeOptions): BillingProvider {
   const stripe = new Stripe(options.secretKey);
@@ -365,6 +524,14 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
 
     cancelSubscriptionNow(subscriptionId) {
       return cancelNowWith(stripe, subscriptionId);
+    },
+
+    previewQuantity(subscriptionId, quantity) {
+      return previewQuantityWith(stripe, subscriptionId, quantity);
+    },
+
+    setQuantity(input) {
+      return setQuantityWith(stripe.subscriptions, input);
     },
 
     parseWebhook(rawBody, signature) {

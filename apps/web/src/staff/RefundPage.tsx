@@ -5,7 +5,8 @@ import type { GuaranteeRefunded, GuaranteeState } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Redirect } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { dollars, siteDay } from './format.ts';
@@ -23,7 +24,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.billingGuarantee().then(setOffer, () => {
+    staffApi.billingGuarantee().then(setOffer, () => {
       setLoadFailed(true);
     });
   }, []);
@@ -36,7 +37,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.billingRefund({ language }));
+      setDone(await staffApi.billingRefund({ language }));
       void onRefresh();
     } catch (err) {
       setError(

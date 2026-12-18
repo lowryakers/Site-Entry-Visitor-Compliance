@@ -21,7 +21,7 @@ export const redactPathSecrets = (url: string): string =>
     .replace(/^(\/i\/|\/api\/invites\/)[^/?#]+/, '$1[redacted]')
     // A safety video watch ticket's link (decision 0089): the page and its API calls.
     .replace(/^(\/w\/|\/api\/video-tickets\/)[^/?#]+/, '$1[redacted]')
-    // A contractor's certificate links (decision 0093): the upload page, its API, the opt-out.
+    // A contractor's certificate links (decision 0097): the upload page, its API, the opt-out.
     .replace(/^(\/c\/|\/api\/certificate-links\/|\/certificates\/stop\/)[^/?#]+/, '$1[redacted]');
 
 function unsubscribePage(appUrl: string, action: string | null, done: boolean): string {

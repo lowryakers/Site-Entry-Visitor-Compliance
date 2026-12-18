@@ -1,6 +1,8 @@
 // A document the site asks for, such as a certificate of insurance: a photo or
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
-// before is offered again instead, while it is current (decision 0016).
+// before is offered again instead, while it is current (decision 0016). At
+// another site, a certificate kept on this phone is offered while current by
+// that site's date, and sent as that site's own copy (decision 0096).
 import type {
   DocumentKind,
   EntryDocument,
@@ -9,21 +11,37 @@ import type {
   UploadMode,
   UploadTicket,
 } from '@app/shared';
-import { useEffect, useId, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
 import { prepareDocument, toBase64 } from '../ui/document-file.ts';
 import { rememberedDocument } from './pass-store.ts';
 import {
+  prefetchUploadEngine,
   startUpload,
   uploadSlots,
   useUploadSlot,
   useUploadState,
+  type DirectUpload,
   type UploadSource,
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
+import type { KeptFile } from './kept-files.ts';
+import type * as KeptUi from './KeptFile.tsx';
 import { entrySlot } from './upload-notes.ts';
+
+type KeptModule = typeof KeptUi;
+import { FALLBACK_MS } from './fallback.tsx';
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -35,12 +53,22 @@ export type GivenDocument =
 
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-const today = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+/** Today by the site's own date, as the server counts expiry; the phone's without a zone. */
+const today = (timezone?: string) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat('en-CA').format(new Date());
+  }
+};
 
 const showDate = (language: string, day: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(`${day}T00:00:00Z`),
   );
+
+/** A chosen file once set up: its upload, kept on the tablet with no connection, or nothing. */
+type Chosen = DirectUpload | { data: string } | null;
 
 export function DocumentStep({
   eyebrow,
@@ -49,6 +77,7 @@ export function DocumentStep({
   kind,
   entryToken,
   remember,
+  timezone,
   policy,
   initial,
   capReached = false,
@@ -56,6 +85,7 @@ export function DocumentStep({
   uploads = 'inline',
   notice,
   onCapReached,
+  onNoConnection,
   noUpload,
   files,
   onBack,
@@ -68,6 +98,8 @@ export function DocumentStep({
   entryToken: string;
   /** False on a shared kiosk: nothing is looked up or kept between visitors. */
   remember: boolean;
+  /** The site's time zone: a document's expiry is counted by the site's date. */
+  timezone?: string | undefined;
   policy: ExpiredDocuments;
   initial: GivenDocument;
   /**
@@ -83,6 +115,12 @@ export function DocumentStep({
   notice?: ReactNode;
   /** direct only: the site would not take the file today (decision 0048). */
   onCapReached?: (canContinue: boolean) => void;
+  /**
+   * direct only, on a kiosk tablet (decision 0090): the file could not be sent
+   * for want of a connection. The tablet then keeps the file itself, and the
+   * step goes on with it as if it had been chosen with no signal.
+   */
+  onNoConnection?: (() => void) | undefined;
   /**
    * No upload here, and this said instead of the file field: the live demo
    * (decision 0049) and a staff preview (decision 0057) take no files.
@@ -111,14 +149,28 @@ export function DocumentStep({
     initial && 'expiresOn' in initial ? initial.expiresOn : '',
   );
   const [fileError, setFileError] = useState<string | null>(null);
+  // The chosen file's name, shown in the page's language (not the browser's).
+  const [pickedName, setPickedName] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
-  const direct = uploads === 'direct';
+  // A kiosk that found it has no connection keeps the file itself from then
+  // on, whatever the site's mode (decision 0090).
+  const [keptHere, setKeptHere] = useState(false);
+  const direct = uploads === 'direct' && !keptHere;
   const slot = files?.slot ?? entrySlot(entryToken, kind);
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
   const [sendFailed, setSendFailed] = useState(false);
+  // A file just chosen whose upload is still being set up (the sending code may
+  // still be on its way): Continue waits for it, never drops the tap
+  // (decision 0058, addendum).
+  const pending = useRef<Promise<Chosen> | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => {
+    // The sending code, fetched as the step opens rather than at the first file.
+    if (direct) prefetchUploadEngine();
+  }, [direct]);
   useEffect(() => {
     // A file from an earlier visitor on a shared tablet, or an earlier round:
     // not this one's. Forgotten here, never stopped.
@@ -126,16 +178,17 @@ export function DocumentStep({
     // Only on arrival at the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const source = useMemo<UploadSource>(
-    () =>
+  const sourceFor = useCallback(
+    (expiry: string): UploadSource =>
       files
-        ? { issue: (f) => files.issue({ kind, expiresOn, ...f }), reissue: files.reissue }
+        ? { issue: (f) => files.issue({ kind, expiresOn: expiry, ...f }), reissue: files.reissue }
         : {
-            issue: (f) => api.entryUpload(entryToken, { kind, expiresOn, ...f }),
+            issue: (f) => api.entryUpload(entryToken, { kind, expiresOn: expiry, ...f }),
             reissue: (uploadId) => api.entryUploadRetry(entryToken, uploadId),
           },
-    [entryToken, kind, expiresOn, files],
+    [entryToken, kind, files],
   );
+  const source = useMemo(() => sourceFor(expiresOn), [sourceFor, expiresOn]);
   // Issued once there is a file and a full date; again if the date changes
   // (the expiry is given with the upload). Briefly delayed while it is typed.
   useEffect(() => {
@@ -173,9 +226,63 @@ export function DocumentStep({
     };
   }, [entryToken, kind, remember]);
 
-  const onFileCurrent = onFile !== null && onFile.expiresOn >= today();
+  // A certificate kept on this phone from another site (decision 0096): only
+  // on a visitor's own phone, where this site holds none on file for it, and
+  // nothing was given yet. Its code and words are fetched only here.
+  const [kept, setKept] = useState<{ file: KeptFile; ui: KeptModule } | null>(null);
+  const [keptUi, setKeptUi] = useState<KeptModule | null>(null);
+  const [forgotten, setForgotten] = useState(false);
+  // Once the visitor starts on a file or a date, the offer never takes the screen.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!remember || !timezone || files || noUpload || initial) return;
+    if (rememberedDocument.get(entryToken, kind)) return;
+    let current = true;
+    import('./KeptFile.tsx').then(
+      (ui) =>
+        ui.offerable(kind, timezone).then((file) => {
+          if (current && file && !touched.current) setKept({ file, ui });
+        }),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+    // Only on arrival at the step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sendKept = async (k: KeptFile) => {
+    setSendFailed(false);
+    setExpiresOn(k.expiresOn);
+    setReading(true);
+    try {
+      const picked = new File([k.file], 'certificate', { type: k.file.type });
+      if (!direct) {
+        onNext({ kind, expiresOn: k.expiresOn, data: await toBase64(k.file) });
+        return;
+      }
+      // The normal upload, as if chosen now: the server hashes and keeps its own copy.
+      const next = await startUpload(picked);
+      uploadSlots.set(slot, next);
+      next.ensure(k.expiresOn, sourceFor(k.expiresOn));
+      const uploadId = await next.ticketed();
+      if (uploadId) {
+        onNext({ kind, expiresOn: k.expiresOn, uploadId });
+        return;
+      }
+      // Not sent: the form, with the file and its date in place, says why.
+      setKeptUi(kept?.ui ?? null);
+      setKept(null);
+      if (next.state.error !== 'cap') setSendFailed(true);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const onFileCurrent = onFile !== null && onFile.expiresOn >= today(timezone);
   const offerOnFile = onFile !== null && onFileCurrent && !replacing;
-  const expired = expiresOn !== '' && expiresOn < today();
+  const expired = expiresOn !== '' && expiresOn < today(timezone);
   const hasFile = direct ? upload !== undefined : file !== null;
   const errors = {
     file: hasFile ? undefined : t('document.fileRequired'),
@@ -183,14 +290,70 @@ export function DocumentStep({
   };
   const blockedHere = expired && policy === 'block';
 
+  // The file last chosen: a kiosk that loses its signal keeps it itself (decision 0090).
+  const lastPicked = useRef<File | null>(null);
+  /** The file read for sending inside the sign-in, or null with the reason shown. */
+  const readInline = async (picked: File): Promise<string | null> => {
+    setReading(true);
+    try {
+      const prepared = await prepareDocument(picked);
+      if ('error' in prepared) {
+        setFile(null);
+        setFileError(
+          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
+        );
+        return null;
+      }
+      const data = await toBase64(prepared.blob);
+      setFile({ name: picked.name, data });
+      return data;
+    } catch {
+      setFile(null);
+      setFileError(t('document.fileUnreadable'));
+      return null;
+    } finally {
+      setReading(false);
+    }
+  };
+
   const choose = async (picked: File | undefined) => {
+    touched.current = true;
     setFileError(null);
     setSendFailed(false);
     if (!picked) return;
+    setPickedName(picked.name);
+    lastPicked.current = picked;
     if (direct) {
-      const next = await startUpload(picked);
-      uploadSlots.set(slot, next);
-      if (isDay(expiresOn)) next.ensure(expiresOn, source);
+      const started: Promise<Chosen> = startUpload(picked).then(
+        (made) => {
+          uploadSlots.set(slot, made);
+          if (isDay(expiresOn)) made.ensure(expiresOn, source);
+          return made;
+        },
+        async () => {
+          // The sending code itself could not be fetched: no connection.
+          if (onNoConnection) {
+            onNoConnection();
+            setKeptHere(true);
+            const data = await readInline(picked);
+            return data ? { data } : null;
+          }
+          setSendFailed(true);
+          return null;
+        },
+      );
+      pending.current = started;
+      setPreparing(true);
+      let next: Chosen;
+      try {
+        next = await started;
+      } finally {
+        if (pending.current === started) {
+          pending.current = null;
+          setPreparing(false);
+        }
+      }
+      if (!next || 'data' in next) return;
       const failed = await next.ready();
       if (failed.error === 'tooLarge' || failed.error === 'unreadable') {
         uploadSlots.clear(slot);
@@ -200,23 +363,47 @@ export function DocumentStep({
       }
       return;
     }
-    setReading(true);
-    try {
-      const prepared = await prepareDocument(picked);
-      if ('error' in prepared) {
-        setFile(null);
-        setFileError(
-          t(prepared.error === 'tooLarge' ? 'document.fileTooLarge' : 'document.fileUnreadable'),
-        );
-        return;
-      }
-      setFile({ name: picked.name, data: await toBase64(prepared.blob) });
-    } catch {
-      setFile(null);
-      setFileError(t('document.fileUnreadable'));
-    } finally {
+    await readInline(picked);
+  };
+
+  /** The chosen file's upload: issued, then on to the next step. */
+  const send = (chosen: DirectUpload | undefined) => {
+    if (!chosen || errors.expiresOn || blockedHere) {
       setReading(false);
+      setShowErrors(true);
+      return;
     }
+    // Waits only for the upload to be issued (a quick answer), never for the
+    // file itself to arrive: that goes on in the background.
+    setReading(true);
+    chosen.ensure(expiresOn, source);
+    // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+    // connection too: a request on weak Wi-Fi may hang rather than fail.
+    const ticket = onNoConnection
+      ? Promise.race([
+          chosen.ticketed(),
+          new Promise<'slow'>((resolve) =>
+            setTimeout(() => {
+              resolve('slow');
+            }, FALLBACK_MS),
+          ),
+        ])
+      : chosen.ticketed();
+    void ticket.then(async (uploadId) => {
+      setReading(false);
+      if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+      else if (
+        (uploadId === 'slow' || chosen.state.error === 'network') &&
+        onNoConnection &&
+        lastPicked.current
+      ) {
+        // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
+        onNoConnection();
+        setKeptHere(true);
+        const data = await readInline(lastPicked.current);
+        if (data) onNext({ kind, expiresOn, data });
+      } else if (chosen.state.error !== 'cap') setSendFailed(true);
+    });
   };
 
   const submit = (e: SyntheticEvent) => {
@@ -226,19 +413,24 @@ export function DocumentStep({
       return;
     }
     if (direct) {
-      if (errors.file || errors.expiresOn || blockedHere || !upload) {
-        setShowErrors(true);
+      // A file chosen a moment ago and still being set up: go on once it is.
+      const waiting = pending.current;
+      if (waiting) {
+        setReading(true);
+        void waiting.then((made) => {
+          if (made && !('data' in made)) {
+            send(made);
+            return;
+          }
+          setReading(false);
+          // No connection on a kiosk: kept on the tablet instead (decision 0090).
+          if (!made) return;
+          if (errors.expiresOn || blockedHere) setShowErrors(true);
+          else onNext({ kind, expiresOn, data: made.data });
+        });
         return;
       }
-      // Waits only for the upload to be issued (a quick answer), never for the
-      // file itself to arrive: that goes on in the background.
-      setReading(true);
-      upload.ensure(expiresOn, source);
-      void upload.ticketed().then((uploadId) => {
-        setReading(false);
-        if (uploadId) onNext({ kind, expiresOn, uploadId });
-        else if (upload.state.error !== 'cap') setSendFailed(true);
-      });
+      send(upload);
       return;
     }
     if (errors.file || errors.expiresOn || blockedHere || !file) {
@@ -308,6 +500,33 @@ export function DocumentStep({
       </Screen>
     );
 
+  if (kept && !offerOnFile) {
+    const { KeptOffer } = kept.ui;
+    return (
+      <KeptOffer
+        eyebrow={eyebrow}
+        logo={logo}
+        progress={progress}
+        kept={kept.file}
+        busy={reading}
+        notice={notice}
+        onUse={() => void sendKept(kept.file)}
+        onOther={() => {
+          setKeptUi(kept.ui);
+          setKept(null);
+        }}
+        onForget={() => {
+          void kept.ui.forgetFiles().then(() => {
+            setKeptUi(kept.ui);
+            setForgotten(true);
+            setKept(null);
+          });
+        }}
+        onBack={onBack}
+      />
+    );
+  }
+
   return (
     <Screen
       eyebrow={eyebrow}
@@ -316,8 +535,14 @@ export function DocumentStep({
       title={t(`document.${kind}.title`)}
       footer={
         <>
-          <Button type="submit" form="document" disabled={reading || blockedHere}>
-            {t(offerOnFile ? 'document.useOnFile' : 'common.continue')}
+          <Button type="submit" form="document" disabled={reading || preparing || blockedHere}>
+            {t(
+              preparing
+                ? 'upload.preparing'
+                : offerOnFile
+                  ? 'document.useOnFile'
+                  : 'common.continue',
+            )}
           </Button>
           {offerOnFile && (
             <Button
@@ -347,6 +572,7 @@ export function DocumentStep({
     >
       <form id="document" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {notice && <Notice tone="warning">{notice}</Notice>}
+        {forgotten && keptUi && <keptUi.Forgotten />}
         {offerOnFile ? (
           <Notice tone="info">
             {t('document.onFile', { date: showDate(language, onFile.expiresOn) })}
@@ -360,18 +586,33 @@ export function DocumentStep({
             )}
             <p>{t(`document.${kind}.intro`)}</p>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={fileId} className="text-sm font-medium">
+              <label id={`${fileId}-label`} htmlFor={fileId} className="text-sm font-medium">
                 {t('document.file')}
               </label>
-              <input
-                id={fileId}
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={(e) => void choose(e.target.files?.[0])}
-                aria-invalid={showErrors && errors.file ? true : undefined}
-                aria-describedby={`${fileId}-error`}
-                className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
-              />
+              {/* The browser words its own file field in the browser's language:
+                  the real field is kept, visually hidden in this label, worded in the page's. */}
+              <label className="relative flex min-h-(--spacing-touch) w-full min-w-0 cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field bg-paper p-2 text-base has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                <span
+                  id={`${fileId}-choose`}
+                  aria-hidden
+                  className="shrink-0 rounded-(--radius-control) bg-surface px-3 py-2 font-medium"
+                >
+                  {t('document.chooseFile')}
+                </span>
+                <span id={`${fileId}-name`} className="min-w-0 truncate">
+                  {(!fileError && pickedName) || t('document.noFile')}
+                </span>
+                <input
+                  id={fileId}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => void choose(e.target.files?.[0])}
+                  aria-invalid={showErrors && errors.file ? true : undefined}
+                  aria-labelledby={`${fileId}-label ${fileId}-choose`}
+                  aria-describedby={`${fileId}-name ${fileId}-error`}
+                  className="sr-only"
+                />
+              </label>
               <FieldError
                 id={`${fileId}-error`}
                 message={fileError ?? (showErrors ? errors.file : undefined)}
@@ -402,7 +643,10 @@ export function DocumentStep({
               label={t('document.expiresOn')}
               hint={t('document.expiresOnHint')}
               value={expiresOn}
-              onChange={setExpiresOn}
+              onChange={(v) => {
+                touched.current = true;
+                setExpiresOn(v);
+              }}
               error={showErrors ? errors.expiresOn : undefined}
             />
             {expired && (

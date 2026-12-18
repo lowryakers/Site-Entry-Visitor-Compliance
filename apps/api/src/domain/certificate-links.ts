@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0093). When a certificate of
+// Contractor certificate emails (decision 0097). When a certificate of
 // insurance is within DOCUMENT_REMINDER_DAYS of expiring, the contractor is
 // emailed too (the owners' list is decision 0016's, unchanged), with a link to
 // upload the new one and a link to stop these emails from that location.
@@ -13,6 +13,7 @@ import {
   DOCUMENT_MAX_BYTES,
   type CertificateLinkPage,
   type CertificateLinkUpload,
+  type ContractorEmailSettings,
   type DocumentKind,
   type Language,
 } from '@app/shared';
@@ -365,29 +366,40 @@ export async function stopCertificateEmails(tx: TenantTx, linkId: string): Promi
 
 // ── The setting ─────────────────────────────────────────────────────────────
 
-export async function contractorEmailsSetting(
-  tx: TenantTx,
-  locationId: string,
-): Promise<{ contractorCertificateEmails: boolean }> {
-  const row = await tx
+/** Every location of the site, in the order they were added, with its switch. */
+export async function contractorEmailsSettings(tx: TenantTx): Promise<ContractorEmailSettings> {
+  const rows = await tx
     .selectFrom('locations')
-    .select('contractor_certificate_emails')
-    .where('id', '=', locationId)
-    .executeTakeFirstOrThrow();
-  return { contractorCertificateEmails: row.contractor_certificate_emails };
+    .select(['id', 'name', 'contractor_certificate_emails'])
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  return {
+    locations: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      contractorCertificateEmails: r.contractor_certificate_emails,
+    })),
+  };
 }
 
 export async function saveContractorEmailsSetting(
   tx: TenantTx,
-  actor: { orgId: string; userId: string; locationId: string },
-  on: boolean,
-): Promise<{ contractorCertificateEmails: boolean }> {
-  const before = await contractorEmailsSetting(tx, actor.locationId);
-  if (before.contractorCertificateEmails !== on) {
+  actor: { orgId: string; userId: string },
+  input: { locationId: string; contractorCertificateEmails: boolean },
+): Promise<ContractorEmailSettings> {
+  const before = await tx
+    .selectFrom('locations')
+    .select('contractor_certificate_emails')
+    .where('id', '=', input.locationId)
+    .executeTakeFirst();
+  if (!before) throw notFound('No such location');
+  const on = input.contractorCertificateEmails;
+  if (before.contractor_certificate_emails !== on) {
     await tx
       .updateTable('locations')
       .set({ contractor_certificate_emails: on })
-      .where('id', '=', actor.locationId)
+      .where('id', '=', input.locationId)
       .execute();
     await tx
       .insertInto('audit_log')
@@ -397,10 +409,10 @@ export async function saveContractorEmailsSetting(
         actor_id: actor.userId,
         action: 'contractor_emails.updated',
         subject_type: 'location',
-        subject_id: actor.locationId,
+        subject_id: input.locationId,
         data: JSON.stringify({ contractorCertificateEmails: on }),
       })
       .execute();
   }
-  return contractorEmailsSetting(tx, actor.locationId);
+  return contractorEmailsSettings(tx);
 }

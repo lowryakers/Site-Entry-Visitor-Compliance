@@ -74,6 +74,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /sitemap.xml',
     // A plain-text summary of the site for language-model tools (decision 0043).
     'GET /llms.txt',
+    // The setup guide for AI assistants, as a page and as Markdown.
+    'GET /agents',
+    'GET /agents.md',
     'GET /api/packs',
     // A pack's visitor screens from sign-up's "See what visitors will see"
     // (decision 0078): built from the pack file, no database, rate-limited.
@@ -135,7 +138,7 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/video-tickets/:token/safety-video/captions/:language',
     'GET /api/video-tickets/:token/safety-video/file',
     'POST /api/video-tickets/:token/watched',
-    // A contractor's certificate link from the expiry email (decision 0093):
+    // A contractor's certificate link from the expiry email (decision 0097):
     // the page (first name and site name only) and one upload, until 30 days
     // after the old certificate's last day. Never signs anyone in.
     'GET /api/certificate-links/:token',
@@ -171,6 +174,10 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/entry/:entryToken/uploads/retry',
     // A phone holding an invite asking whether it is for this site (decision 0088).
     'POST /api/entry/:entryToken/invite',
+    // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0094).
+    'POST /api/entry/:entryToken/offline-visits',
+    // A sign-out a phone kept with no signal, sent to its pass (decision 0094).
+    'POST /api/entry/:entryToken/passes/:passToken/offline-sign-out',
   ],
 };
 
@@ -223,7 +230,7 @@ describe('the server', () => {
     'POST /api/billing/webhook',
     // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
     'POST /leads/unsubscribe/:token',
-    // The same for contractor certificate emails (decision 0093); the random token is the proof.
+    // The same for contractor certificate emails (decision 0097); the random token is the proof.
     'POST /certificates/stop/:token',
     // Lead replies, forwarded by the mail host; the secret in the path is the proof.
     'POST /api/leads/email/inbound/:secret',

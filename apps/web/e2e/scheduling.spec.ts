@@ -83,7 +83,9 @@ async function turnOnBookingByRequest(page: Page): Promise<string> {
  * hour, so a booking made a few seconds before it (CI: 20:29:59) reaches the
  * site after it has begun and is rightly refused as no longer offered. The
  * second is always at least 30 minutes away. Hours run to 23:30 and the zone is
- * one where it is not past 20:59, so today always has a second time.
+ * one where it is not past 20:59, so today always has a second time, until a
+ * booking is made: a delivery holds the one door for an hour, so pick every time
+ * a test needs before it books (a move is fine: its own hour is not counted).
  */
 const bookableTime = (page: Page, language: Language) =>
   page
@@ -429,17 +431,17 @@ test('booking notice and privacy link on both pages', async ({ page }, info) => 
   await useLanguage(page, 'en');
   await signUpSite(page, `notice-${String(info.workerIndex)}`);
   const bookingPath = await turnOnBooking(page);
-  for (const language of ['en', 'es'] as const) {
+  // Spanish first: English books below, and a booking holds the only door for an
+  // hour, so after it today may have one time left (late evening: 22:30 only).
+  // Every pick here is made before that booking, like every other test's.
+  for (const language of ['es', 'en'] as const) {
     const b = BOOKING[language];
     await useLanguage(page, language);
     // Step 3: under the Book button.
     await page.goto(bookingPath);
     await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
-    await page
-      .getByRole('region', { name: b['booking.time.today'] })
-      .getByRole('button')
-      .first()
-      .click();
+    // Booked below (English), so never the first time, which may start in seconds.
+    await bookableTime(page, language).click();
     await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeVisible();
     const notice = page.getByText(b['booking.notice'].split('{site}')[0] ?? '');
     await expect(notice).toBeVisible();

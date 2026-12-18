@@ -20,6 +20,7 @@ import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
 import { paperSheetRoutes } from './routes/paper-sheets.ts';
@@ -295,6 +296,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
   await app.register(
+    locationRoutes(deps.db, deps.billing ?? null, publicUrl, {
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(
     reviewAskRoutes({
       db: deps.db,
       settings: deps.reviewAsk ?? null,
@@ -324,7 +330,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       storage,
     }),
   );
-  // Contractor certificate emails (decision 0093): the upload link, the opt-out, the setting.
+  // Contractor certificate emails (decision 0097): the upload link, the opt-out, the setting.
   await app.register(
     certificateLinkRoutes({
       db: deps.db,

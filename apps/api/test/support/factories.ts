@@ -595,7 +595,7 @@ export const FACTORIES: Record<TenantTable, Factory> = {
         current: true,
       })
       .execute(),
-  // Contractor certificate emails (decision 0093).
+  // Contractor certificate emails (decision 0097).
   certificate_links: async (tx, orgId) => {
     const document = await tx
       .selectFrom('documents')

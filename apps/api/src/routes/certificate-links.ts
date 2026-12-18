@@ -1,4 +1,4 @@
-// Contractor certificate emails (decision 0093): the upload page's API, the
+// Contractor certificate emails (decision 0097): the upload page's API, the
 // opt-out page (and the email's one-click unsubscribe), and the location's
 // setting on Setup.
 import {
@@ -6,6 +6,7 @@ import {
   CertificateLinkUpload,
   CertificateLinkUploaded,
   ContractorEmailSettings,
+  ContractorEmailUpdate,
   DOCUMENT_MAX_BYTES,
   type Language,
 } from '@app/shared';
@@ -15,7 +16,7 @@ import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import {
   certificateLinkPage,
-  contractorEmailsSetting,
+  contractorEmailsSettings,
   openUploadLink,
   resolveCertificateLink,
   saveContractorEmailsSetting,
@@ -23,7 +24,6 @@ import {
   stopLinkView,
   uploadThroughLink,
 } from '../domain/certificate-links.ts';
-import { primaryLocation } from '../domain/scheduling.ts';
 import { userOf } from '../http/user-auth.ts';
 import { escapeHtml, layout } from '../site/pages.ts';
 
@@ -176,30 +176,23 @@ export const certificateLinkRoutes =
       },
     );
 
-    // ── The setting (Setup, Emails) ───────────────────────────────────────
+    // ── The setting (Setup, Emails): every location, each with its own switch ──
     app.get(
       '/api/staff/contractor-emails',
       { config: ownersAndAdmins, schema: { response: { 200: ContractorEmailSettings } } },
-      async (request) =>
-        withTenant(db, userOf(request).orgId, async (tx) =>
-          contractorEmailsSetting(tx, await primaryLocation(tx)),
-        ),
+      async (request) => withTenant(db, userOf(request).orgId, contractorEmailsSettings),
     );
 
     app.put(
       '/api/staff/contractor-emails',
       {
         config: ownersAndAdmins,
-        schema: { body: ContractorEmailSettings, response: { 200: ContractorEmailSettings } },
+        schema: { body: ContractorEmailUpdate, response: { 200: ContractorEmailSettings } },
       },
       async (request) => {
         const { orgId, userId } = userOf(request);
-        return withTenant(db, orgId, async (tx) =>
-          saveContractorEmailsSetting(
-            tx,
-            { orgId, userId, locationId: await primaryLocation(tx) },
-            request.body.contractorCertificateEmails,
-          ),
+        return withTenant(db, orgId, (tx) =>
+          saveContractorEmailsSetting(tx, { orgId, userId }, request.body),
         );
       },
     );
