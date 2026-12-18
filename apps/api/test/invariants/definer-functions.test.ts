@@ -48,6 +48,11 @@ const REVIEWED = [
   // Paper sheets past their site's period, with their bucket objects (decision 0087).
   'app.purge_expired_paper_sheets()',
   'app.queue_document_reminders(p_days integer)',
+  // Give a month, get a month (decision 0097): sign-up's lookup of a code
+  // (the referrer's organization id, nothing else), and the jobs loop's ids of
+  // referrals with work due again.
+  'app.referrer_for_code(p_code text)',
+  'app.claim_referral_retries(p_limit integer)',
   // A booking page and a booking link, opened before the org is known (decision 0047).
   // An auditor's link (decision 0082), opened before the org is known; and
   // the nightly seal of each site's evidence, which emails its owners.

@@ -397,6 +397,8 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   legal_acceptances: 'account terms, not site records',
   // The 60-day refund's steps (decision 0080): billing, like billing_events.
   guarantee_refund_events: 'billing, not site records',
+  // Referral credits in Stripe (decision 0097): billing, like billing_events.
+  referral_credits: 'billing, not site records',
   // Which pack content a site started from (decision 0078): setup history.
   // The wording visitors sign is sealed as agreement_revisions.
   pack_baselines: 'setup history; signed wording is sealed as revisions',

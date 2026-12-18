@@ -21,6 +21,11 @@ import {
   type PaidPayment,
   type RefundTarget,
 } from '../../src/billing/guarantee-stripe.ts';
+import {
+  REFERRAL_METADATA,
+  type BalanceTransaction,
+  type BalanceTransactionInput,
+} from '../../src/billing/referral-stripe.ts';
 
 /** A stand-in Stripe refund on a payment. */
 export interface FakeRefund {
@@ -344,6 +349,88 @@ export class FakeBilling implements BillingProvider {
     } catch (err) {
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
+  }
+
+  // ── Referral credits (decision 0097) ──────────────────────────────────────
+  /** Each customer's balance transactions "in Stripe", by customer id (negative: credit). */
+  readonly balances = new Map<
+    string,
+    { id: string; amountCents: number; metadata: Record<string, string> }[]
+  >();
+  /** Every credit or reversal asked for, in order, as asked. */
+  readonly balanceCalls: (BalanceTransactionInput & { sign: -1 | 1 })[] = [];
+  /** How many of the next balance calls Stripe refuses (with code api_connection_error). */
+  failBalanceCalls = 0;
+  /** Card fingerprints by subscription id; missing: no card (a fingerprint cannot be read). */
+  readonly fingerprints = new Map<string, string>();
+  private balanceSeq = 0;
+
+  /** Credit left on a customer, in cents. */
+  creditLeft(customerId: string): number {
+    const sum = (this.balances.get(customerId) ?? []).reduce((s, t) => s + t.amountCents, 0);
+    return Math.max(0, -sum);
+  }
+
+  /** An invoice taking credit off the balance, as Stripe does at the next invoice. */
+  useCredit(customerId: string, amountCents: number): void {
+    const applied = Math.min(amountCents, this.creditLeft(customerId));
+    if (applied > 0)
+      this.balances.set(customerId, [
+        ...(this.balances.get(customerId) ?? []),
+        { id: `cbtxn_inv${String(++this.balanceSeq)}`, amountCents: applied, metadata: {} },
+      ]);
+  }
+
+  private balanceTransaction(
+    input: BalanceTransactionInput,
+    sign: -1 | 1,
+  ): Promise<BalanceTransaction> {
+    this.balanceCalls.push({ ...input, sign });
+    if (this.failBalanceCalls > 0) {
+      this.failBalanceCalls -= 1;
+      return Promise.reject(
+        new Stripe.errors.StripeAPIError({
+          message: 'An error occurred with our connection to Stripe. sk_test_secretbits',
+          code: 'api_connection_error',
+          statusCode: 500,
+        }),
+      );
+    }
+    const list = this.balances.get(input.customerId) ?? [];
+    const earlier = list.find((t) => t.metadata[REFERRAL_METADATA] === input.idempotencyKey);
+    if (earlier)
+      return Promise.resolve({
+        balanceTransactionId: earlier.id,
+        amountCents: Math.abs(earlier.amountCents),
+        currency: 'usd',
+      });
+    const made = {
+      id: `cbtxn_fake${String(++this.balanceSeq)}`,
+      amountCents: sign * input.amountCents,
+      metadata: { ...input.metadata, [REFERRAL_METADATA]: input.idempotencyKey },
+    };
+    this.balances.set(input.customerId, [...list, made]);
+    return Promise.resolve({
+      balanceTransactionId: made.id,
+      amountCents: input.amountCents,
+      currency: 'usd',
+    });
+  }
+
+  creditCustomerBalance(input: BalanceTransactionInput): Promise<BalanceTransaction> {
+    return this.balanceTransaction(input, -1);
+  }
+
+  reverseCustomerCredit(input: BalanceTransactionInput): Promise<BalanceTransaction> {
+    return this.balanceTransaction(input, 1);
+  }
+
+  unusedCredit(customerId: string): Promise<number> {
+    return Promise.resolve(this.creditLeft(customerId));
+  }
+
+  readCardFingerprint(subscriptionId: string): Promise<string | null> {
+    return Promise.resolve(this.fingerprints.get(subscriptionId) ?? null);
   }
 
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent {

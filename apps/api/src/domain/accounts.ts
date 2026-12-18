@@ -17,6 +17,7 @@ import { createCustomer, isTimeZone } from './setup.ts';
 import { hashToken, newToken } from './tokens.ts';
 import { badRequest } from '../http/http-error.ts';
 import { orgTakesBookings } from './scheduling.ts';
+import { attributeReferral, referralSignedUp } from '../billing/referrals.ts';
 
 export const LOGIN_LINK_MINUTES = 15;
 export const SESSION_DAYS = 30;
@@ -35,6 +36,11 @@ export interface AccountsContext {
   paperFormDrafts?: boolean;
   /** A site's sign-ins can go to a webhook (decision 0077): the server has its key. */
   webhooks?: boolean;
+  /** Where a step after sign-up that must not fail it reports (decision 0097). */
+  log?: {
+    warn: (data: object, message: string) => void;
+    error: (data: object, message: string) => void;
+  };
 }
 
 /** How long an invitation's link works: long enough to be opened the next working day. */
@@ -86,6 +92,8 @@ export interface SignUp {
   email: string;
   language: Language;
   acceptedLegal: { terms: string; privacy: string };
+  /** The referral code from ?ref= (decision 0097); anything but a site's code is ignored. */
+  ref?: string | undefined;
 }
 
 /** Whether this address already owns a site, anywhere. */
@@ -133,6 +141,7 @@ export async function signUp(
     return { orgId: null };
   }
   let orgId = '';
+  const referral = { made: false };
   await createCustomer(ctx.db, {
     organizationName: input.organizationName,
     locationName: input.locationName,
@@ -177,9 +186,19 @@ export async function signUp(
           data: JSON.stringify({ pack: pack.id, packVersion: pack.version, setup: input.setup }),
         })
         .execute();
+      // Give a month, get a month (decision 0097): in the same transaction.
+      if (input.ref)
+        referral.made =
+          (await attributeReferral(
+            tx,
+            { orgId: created.orgId, ownerId: created.ownerId },
+            input.ref,
+          )) !== null;
     },
   });
   ctx.emailQueued();
+  // The referrer's line, "Site signed up <date>": its own customer, so after commit.
+  if (referral.made) await referralSignedUp(ctx.db, { orgId }, ctx.log ?? console);
   return { orgId };
 }
 
