@@ -41,6 +41,7 @@ const summaries = (tx: TenantTx) =>
       'v.signed_out_by',
       'v.documents_required',
       'v.uploads_refused',
+      'v.video_not_watched',
     ])
     // The alert for this visit, if one was sent (decision 0085).
     .select((eb) =>
@@ -70,6 +71,7 @@ const toSummary = (r: SummaryRow, documents: VisitSummary['documents']): VisitSu
   documents,
   bookingStartsAt: r.booking_starts_at ? new Date(r.booking_starts_at).toISOString() : null,
   hostAlertFailed: r.host_alert_failed === true,
+  videoNotWatched: r.video_not_watched === 'offline' ? 'offline' : null,
 });
 
 /** Summaries with each visit's documents, read in one query for the whole list. */
@@ -289,7 +291,10 @@ export async function entryPoints(tx: TenantTx, publicUrl: string): Promise<Entr
     .innerJoin('locations as l', 'l.id', 'e.location_id')
     .where('e.revoked_at', 'is', null)
     .select(['e.id', 'e.label', 'e.kind', 'l.name as location_name', 'e.token'])
-    .orderBy('l.name')
+    // Oldest location first, so a location added later (decision 0095) never
+    // takes the place of the site's own QR code on setup screens.
+    .orderBy('l.created_at')
+    .orderBy('l.id')
     // QR posters first: the first one is "the" QR code on setup screens.
     .orderBy(sql`e.kind = 'kiosk'`)
     .orderBy('e.label')

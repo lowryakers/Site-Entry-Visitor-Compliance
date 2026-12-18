@@ -6,7 +6,8 @@ import type { PackChange, PackUpdate } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api, ApiError } from '../../api.ts';
+import { ApiError } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
@@ -18,7 +19,7 @@ export function PackUpdateCard({ onLoaded }: { onLoaded: () => void }) {
   const [update, setUpdate] = useState<PackUpdate | null>(null);
   useEffect(() => {
     // Setup works without it: a failed check shows no card.
-    api
+    staffApi
       .packUpdate()
       .then(setUpdate, () => undefined)
       .finally(onLoaded);
@@ -74,7 +75,7 @@ export function PackUpdatePage() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
   useEffect(() => {
-    api.packUpdate().then(setUpdate, () => {
+    staffApi.packUpdate().then(setUpdate, () => {
       setFailed(true);
     });
   }, []);
@@ -84,7 +85,7 @@ export function PackUpdatePage() {
     setBusy(true);
     setStatus(null);
     try {
-      const done = await api.applyPackUpdate({
+      const done = await staffApi.applyPackUpdate({
         fromVersion: update.fromVersion,
         toVersion: update.toVersion,
       });
@@ -95,7 +96,7 @@ export function PackUpdatePage() {
       });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'pack_update_changed') {
-        setUpdate(await api.packUpdate());
+        setUpdate(await staffApi.packUpdate());
         setStatus({ tone: 'warning', text: t('packUpdate.changed') });
       } else {
         setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });

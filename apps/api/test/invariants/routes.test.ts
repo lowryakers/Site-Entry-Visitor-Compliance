@@ -74,6 +74,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /sitemap.xml',
     // A plain-text summary of the site for language-model tools (decision 0043).
     'GET /llms.txt',
+    // The setup guide for AI assistants, as a page and as Markdown.
+    'GET /agents',
+    'GET /agents.md',
     'GET /api/packs',
     // A pack's visitor screens from sign-up's "See what visitors will see"
     // (decision 0078): built from the pack file, no database, rate-limited.
@@ -163,6 +166,10 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/entry/:entryToken/uploads/retry',
     // A phone holding an invite asking whether it is for this site (decision 0088).
     'POST /api/entry/:entryToken/invite',
+    // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0094).
+    'POST /api/entry/:entryToken/offline-visits',
+    // A sign-out a phone kept with no signal, sent to its pass (decision 0094).
+    'POST /api/entry/:entryToken/passes/:passToken/offline-sign-out',
   ],
 };
 

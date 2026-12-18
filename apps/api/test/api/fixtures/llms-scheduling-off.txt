@@ -17,6 +17,7 @@
 - [Plain terms](https://entrisa.com/plain-terms): the Terms of Service in plain words, each line linked to its section
 - [Quickstart](https://entrisa.com/quickstart): from sign-up to the first visitor
 - [Security & privacy](https://entrisa.com/security): what is kept, who can see it, how it is protected
+- [Setup guide for AI assistants](https://entrisa.com/agents): how an AI assistant can help an owner set up, step by step, and what it must never do
 - [Check-in record](https://entrisa.com/record): check-ins started, finished and ended on a server error, across all sites, last 30 days
 - [Food plant visitor sign-in](https://entrisa.com/food-plant-visitor-sign-in): illness screening that stops entry, signed food safety rules, audit records
 - [Visitor management for manufacturing](https://entrisa.com/visitor-management-for-manufacturing): safety rules signed on the phone, who is on site, roll call
@@ -35,6 +36,22 @@
 - [Costo del software de gestión de visitantes](https://entrisa.com/es/visitor-management-software-cost): the cost guide in Spanish
 - [Feature comparison](https://entrisa.com/compare): Entrisa beside five visitor sign-in vendors, what each plan costs for one site and what it includes, every cell dated and linked
 - [Comparación de funciones](https://entrisa.com/es/compare): the feature comparison in Spanish
+
+## For AI agents
+
+Entrisa is sign-in for visitors, contractors and drivers at small sites, on their own phone, in English or Spanish. An AI assistant can help an owner set it up today, in the browser, with the owner.
+
+- [Setup guide for AI assistants](https://entrisa.com/agents) ([Markdown](https://entrisa.com/agents.md)): the steps, and what an assistant must never do
+- [Sign up](https://app.entrisa.test/signup): the owner signs up and starts the 14-day trial themselves. An assistant may fill in the form, but never accepts the Terms or enters a card.
+- [Quickstart](https://entrisa.com/quickstart): from sign-up to the first visitor
+- [Pricing](https://entrisa.com/#pricing)
+- [Security & privacy](https://entrisa.com/security)
+- [Support](https://entrisa.com/support)
+
+- With the owner signed in, an assistant can walk them through Setup: visitor types and screening questions; site rules in English and Spanish (a person who reads Spanish well should read the Spanish); hosts and team lists ("Add a list"); agreements; the QR poster.
+- Or the owner can invite Entrisa as a helper for done-for-you setup (Setup, Your team; an owner's choice, not an admin's). Entrisa joins as an admin for 7 days and can be removed sooner.
+- Never ask for, type or keep anyone's answers to screening questions.
+- A direct connection for AI agents is coming. Until then there is no API.
 
 ## Comparison data
 

@@ -68,6 +68,16 @@ const ArrivalData = z.object({
 });
 type ArrivalData = z.infer<typeof ArrivalData>;
 
+/** To each owner, when an admin adds a location and so raises the plan (decision 0095). */
+const LocationAddedData = z.object({
+  organizationName: z.string(),
+  locationName: z.string(),
+  addedBy: z.string(),
+  locations: z.number().int().positive(),
+  link: z.url(),
+});
+type LocationAddedData = z.infer<typeof LocationAddedData>;
+
 const CancelFeedbackData = z.object({
   organizationName: z.string(),
   ownerName: z.string(),
@@ -558,6 +568,22 @@ export const TEMPLATES = {
           };
     },
   },
+  location_added: {
+    data: LocationAddedData,
+    render: (d: LocationAddedData, language: Language): RenderedEmail => {
+      const place = d.locationName.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `${d.addedBy.replace(/[\r\n]+/g, ' ')} agregó ${place} a ${d.organizationName.replace(/[\r\n]+/g, ' ')}`,
+            text: `${d.addedBy} agregó la ubicación ${d.locationName} a ${d.organizationName} en Entrisa. El sitio ahora tiene ${String(d.locations)} ubicaciones, y su plan se cobra por ubicación: Stripe ajusta el cobro por el resto de este período en su próxima factura.\n\nVea las ubicaciones y el código QR de la nueva:\n\n${d.link}\n\nSi no la quería, escríbanos respondiendo a este correo.`,
+          }
+        : {
+            subject: `${d.addedBy.replace(/[\r\n]+/g, ' ')} added ${place} to ${d.organizationName.replace(/[\r\n]+/g, ' ')}`,
+            text: `${d.addedBy} added the location ${d.locationName} to ${d.organizationName} on Entrisa. The site now has ${String(d.locations)} locations, and your plan is charged per location: Stripe adjusts the charge for the rest of this period on your next invoice.\n\nSee your locations and the new one's QR code:\n\n${d.link}\n\nIf you didn't want it, reply to this email and tell us.`,
+          };
+    },
+  },
   // To the company's own inbox: a site took the 60-day refund (decision 0080).
   guarantee_refund_notice: {
     data: GuaranteeNoticeData,
@@ -614,6 +640,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
   guarantee_refund_notice: (d, l) =>
     TEMPLATES.guarantee_refund_notice.render(TEMPLATES.guarantee_refund_notice.data.parse(d), l),
+  location_added: (d, l) =>
+    TEMPLATES.location_added.render(TEMPLATES.location_added.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {
