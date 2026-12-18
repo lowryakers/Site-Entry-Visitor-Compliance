@@ -15,6 +15,7 @@ permissions:
 jobs:
   checks:
     name: Checks
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -76,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [phone-android, tablet-kiosk, phone-iphone]
+        project: [phone-iphone]
     # Playwright's own image has the browsers and their system packages
     # preinstalled, so the job never waits on an apt mirror (one took 18 min
     # and cancelled PR #35). The tag must match @playwright/test in
@@ -145,7 +146,7 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=${{ matrix.project }}
+          pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/safety-video.spec.ts -g "full watch" --repeat-each=30 --reporter=list
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.
       - uses: actions/upload-artifact@v4

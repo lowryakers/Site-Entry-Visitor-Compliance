@@ -55,6 +55,19 @@ async function visitorScreen(page: Page, name: string) {
 
 const player = (page: Page) => page.locator('video');
 
+/** DIAG: waits for watched; prints the player's event log on failure (and on the first repeat). */
+async function watchedOrDump(page: Page) {
+  const info = test.info();
+  try {
+    await watchedOrDump(page);
+    if (info.repeatEachIndex < 2)
+      console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
+  } catch (e) {
+    console.log(`VLOG FAIL ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
+    throw e;
+  }
+}
+
 /**
  * Plays from where it is, muted (as a test may; a person taps play). Waits for
  * the browser's answer: a refused or failed start fails here, with its reason,
@@ -141,7 +154,7 @@ for (const language of ['en', 'es'] as const) {
 
     // Played to the end: Continue opens.
     await play(page);
-    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await watchedOrDump(page);
     await expect(page.getByTestId('video-status')).toHaveText(v['video.done']);
     await shot(page, `video-step-done-${language}-${device}`);
     await page.getByTestId('video-continue').click();
@@ -193,7 +206,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(player(page)).toHaveAttribute('data-watched', 'false');
     await expect(page.getByTestId('video-continue')).toBeDisabled();
     await play(page);
-    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await watchedOrDump(page);
     await expect(page.getByTestId('video-continue')).toBeEnabled();
   });
 
@@ -365,7 +378,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByRole('button', { name: v['video.later'] })).toBeVisible();
     await visitorScreen(page, `video-invite-${language}-${device}`);
     await play(page);
-    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await watchedOrDump(page);
     await page.getByTestId('video-continue').click();
     await expect(page.getByRole('heading', { name: i['invite.done.title'] })).toBeVisible();
     await expect(page.getByText(i['invite.video.watched'])).toBeVisible();
@@ -440,7 +453,7 @@ test('a full watch counts when the browser never reports "ended"', async ({
   await expect(player(page)).toHaveAttribute('data-watched', 'false');
 
   await play(page);
-  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await watchedOrDump(page);
   // As in WebKit: short of the duration, and never "ended".
   expect(
     await player(page).evaluate((e: HTMLVideoElement) => [e.currentTime < e.duration, e.ended]),
@@ -561,7 +574,7 @@ test('a load that hangs, then arrives, plays on; only a full watch opens Continu
   await expect(player(page)).toHaveAttribute('data-watched', 'false');
   await expect(page.getByTestId('video-continue')).toBeDisabled();
   await play(page);
-  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await watchedOrDump(page);
   await expect(page.getByText(v['video.slow'])).toHaveCount(0);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
