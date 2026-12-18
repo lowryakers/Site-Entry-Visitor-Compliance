@@ -121,15 +121,11 @@ const ReferralCreditData = z.strictObject({
 });
 type ReferralCreditData = z.infer<typeof ReferralCreditData>;
 
-/**
- * The postal footer of the referral emails. The address exactly as PR #159
- * defines it; becomes COMPANY.mailingAddress once that is on main.
- */
-const MAILING_ADDRESS = '30 E Broadway, Suite 203, Salt Lake City, UT 84111';
+/** The postal footer of the referral emails (decision 0097). */
 export const POSTAL_FOOTER: Record<Language, string> = {
-  en: `${COMPANY.product} is a product of ${COMPANY.legalName}, ${MAILING_ADDRESS}.`,
+  en: `${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.`,
   // es: needs a native read
-  es: `${COMPANY.product} es un producto de ${COMPANY.legalName}, ${MAILING_ADDRESS}.`,
+  es: `${COMPANY.product} es un producto de ${COMPANY.legalName}, ${COMPANY.mailingAddress}.`,
 };
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;

@@ -1,7 +1,8 @@
 # 0097 Give a month, get a month: referral credits
 
 **Status: Proposed (December 18, 2026).** PR B of the referral work. Adds
-Terms 2026-12-8 (section 5, Referral Program) and Privacy 2026-12-13. Does not
+Terms 2026-12-8 (section 5, Referral Program; on Terms 2026-12-7) and Privacy
+2026-12-13 (on Privacy 2026-12-12). Does not
 change decisions 0022, 0038, 0067, 0080 or 0095; how it meets each is below.
 
 ## What it is
@@ -165,8 +166,7 @@ cash rewards.
   takes it off your next invoice.", with the link to Setup → Refer a plant),
   the referred site's "Your free month has been added". Both end with the
   postal footer "Entrisa is a product of Clinker Software LLC, 30 E Broadway,
-  Suite 203, Salt Lake City, UT 84111." (the address as #159 defines it, to
-  become `COMPANY.mailingAddress` once that is on main). Queued through
+  Suite 203, Salt Lake City, UT 84111." (`COMPANY.mailingAddress`, from #159). Queued through
   `outbound_emails`, once per credit. Nothing else is sent; no notice of the
   new Terms.
 - **Audit.** `referral.code_created`, `referral.attributed` (the owner),

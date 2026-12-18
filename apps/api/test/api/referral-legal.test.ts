@@ -13,7 +13,7 @@ import { adminClient, runtimeDatabase } from '../support/db.ts';
 import { closeOutbox } from '../support/outbox.ts';
 
 /** Where each new version came from. */
-const FROM = { terms: '2026-12-6', privacy: '2026-12-11' } as const;
+const FROM = { terms: '2026-12-7', privacy: '2026-12-12' } as const;
 
 /** The approved section, word for word (Lowry, 2026-12-16), as the file wraps it. */
 const REFERRAL_SECTION = `## 5. Referral Program
@@ -77,9 +77,9 @@ describe('Terms 2026-12-8', () => {
     expect(versionLine('terms')).toMatch(/^\*\*Version 2026-12-8\.\*\* Effective date: /);
   });
 
-  it('is 2026-12-6 with section 5 added, the later sections renumbered, and nothing else', () => {
+  it('is 2026-12-7 with section 5 added, the later sections renumbered, and nothing else', () => {
     let expected = legalSource('terms', FROM.terms)
-      .replace(/\*\*Version 2026-12-6\.\*\* Effective date: [^\n]+/, versionLine('terms') ?? '')
+      .replace(/\*\*Version 2026-12-7\.\*\* Effective date: [^\n]+/, versionLine('terms') ?? '')
       .replace(/^## (\d+)\. /gm, (m, n: string) =>
         Number(n) >= 5 ? `## ${String(Number(n) + 1)}. ` : m,
       )
@@ -134,9 +134,9 @@ describe('Privacy 2026-12-13', () => {
     expect(versionLine('privacy')).toMatch(/^\*\*Version 2026-12-13\.\*\* Effective date: /);
   });
 
-  it('is 2026-12-11 with the two paragraphs at the end of section 3, and nothing else', () => {
+  it('is 2026-12-12 with the two paragraphs at the end of section 3, and nothing else', () => {
     const source = legalSource('privacy', FROM.privacy).replace(
-      /\*\*Version 2026-12-11\.\*\* Effective date: [^\n]+/,
+      /\*\*Version 2026-12-12\.\*\* Effective date: [^\n]+/,
       versionLine('privacy') ?? '',
     );
     const at = source.indexOf('\n## 4. ');
