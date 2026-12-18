@@ -36,7 +36,16 @@ describe('every follow-up email, in English and Spanish', () => {
   it.each(every)(
     '$key / $language: postal address and an unsubscribe link that works',
     ({ text }) => {
-      expect(text).toContain('Clinker Software LLC, 58 N 300 E, Vineyard, UT 84059');
+      // Ends with the sender's mailing address, then the unsubscribe line.
+      const lines = text.trimEnd().split('\n');
+      expect(lines.at(-3)).toBe('--');
+      expect(lines.at(-2)).toBe(
+        'Clinker Software LLC, 30 E Broadway, Suite 203, Salt Lake City, UT 84111',
+      );
+      expect(lines.at(-1)).toMatch(
+        /^(?:Don't want these emails\? Unsubscribe|¿No quiere recibir estos correos\? Darse de baja): https:\/\/app\.entrisa\.test\/leads\/unsubscribe\//,
+      );
+      expect(text).not.toContain('Vineyard');
       const link = /https:\/\/app\.entrisa\.test\/leads\/unsubscribe\/([\w.-]+)/.exec(text);
       expect(link).not.toBeNull();
       expect(verifyUnsubscribeToken(SECRET, link?.[1] ?? '')).toMatch(/^[0-9a-f]{64}$/);

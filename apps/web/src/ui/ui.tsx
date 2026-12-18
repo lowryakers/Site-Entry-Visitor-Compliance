@@ -1,6 +1,14 @@
 // The handful of building blocks every screen is made of. Phone first: one
 // column, large type, touch targets at least 48px, nothing that scrolls sideways.
-import { createContext, useContext, useId, type CSSProperties, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { contrastRatio, pickTextColor, WHITE } from '@app/shared/brand-color';
 import { useI18n } from '../i18n/i18n.tsx';
 
@@ -105,6 +113,25 @@ export function LanguageToggle({ onBar = false }: { onBar?: boolean }) {
   );
 }
 
+/**
+ * A new screen in place of the last one (each time `key` changes, never on the
+ * first render): back to the top at once, never animated, and the new screen's
+ * heading focused so a screen reader says where the visitor is now.
+ * `always`: to the top on the first render too (a staff preview, decision 0057).
+ */
+export function useNewScreen(key: unknown, always = false) {
+  const first = useRef(true);
+  useEffect(() => {
+    const initial = first.current;
+    first.current = false;
+    if (initial && !always) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (!initial) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    // Only when the screen changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
 export function Screen({
   eyebrow,
   eyebrowHref,
@@ -157,7 +184,13 @@ export function Screen({
         {/* Customer text: a text node, never markup. */}
         {welcome && <p className="text-lg text-ink">{welcome}</p>}
         {progress && <p className="-mb-3 text-sm text-ink-muted">{progress}</p>}
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+        {/* Focusable from code only: a new screen moves focus here (useNewScreen). */}
+        <h1
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight text-balance outline-none"
+        >
+          {title}
+        </h1>
         {children}
       </main>
       {footer && <footer className="flex flex-col gap-3 pt-6">{footer}</footer>}

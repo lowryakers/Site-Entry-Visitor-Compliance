@@ -544,7 +544,7 @@ ${body}
 <div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
 ${footerNav(demo)}
 <footer class="bottom">
-  <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
+  <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
   <nav aria-label="Legal">
     <a href="/terms">Terms of Service</a>
