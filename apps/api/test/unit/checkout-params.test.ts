@@ -124,4 +124,14 @@ describe('chargeSentence', () => {
       }
     expect(chargeSentence('en', 'monthly', 30)).toContain('30-day');
   });
+
+  // The 60-day refund is promised elsewhere (PR-L), not on Checkout: the line
+  // above Subscribe says only the trial, the charge and how to cancel.
+  it('says nothing about a refund, in either language', () => {
+    for (const language of ['en', 'es'] as const)
+      for (const plan of ['monthly', 'yearly'] as const)
+        expect(chargeSentence(language, plan, TRIAL_DAYS)).not.toMatch(
+          /refund|money.back|reembols|devoluci|garant|60/i,
+        );
+  });
 });
