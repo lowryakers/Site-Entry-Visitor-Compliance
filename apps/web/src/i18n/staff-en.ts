@@ -683,7 +683,7 @@ export const staffEn = {
   // "Tell another plant manager" once a site is set up (decision 0098).
   'tellAPlant.title': 'Tell another plant manager',
   'tellAPlant.text':
-    'Know a plant still signing visitors in on paper? Send them your link. If they become a paying customer, you both get a free month.',
+    'Know a plant still signing visitors in on paper? Send them your link. If they become a paying customer, you both get one free month for one location.',
   'tellAPlant.email': 'Email',
   'tellAPlant.linkedin': 'Share on LinkedIn',
   'tellAPlant.newTab': '(opens in a new tab)',

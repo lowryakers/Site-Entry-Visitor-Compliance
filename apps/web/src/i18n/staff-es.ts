@@ -757,7 +757,7 @@ export const staffEs: StaffMessages = {
   'tellAPlant.title': 'Cuénteselo a otro gerente de planta',
   // es: needs a native read
   'tellAPlant.text':
-    '¿Conoce una planta que todavía registra a sus visitantes en papel? Envíele su enlace. Si se convierte en cliente de pago, ambos reciben un mes gratis.',
+    '¿Conoce una planta que todavía registra a sus visitantes en papel? Envíele su enlace. Si se convierte en cliente de pago, ambos reciben un mes gratis por una ubicación.',
   // es: needs a native read
   'tellAPlant.email': 'Correo',
   // es: needs a native read
