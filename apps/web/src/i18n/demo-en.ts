@@ -1,0 +1,63 @@
+// The demo's tabs (decision 0097): the tab bar, then a sample booking, the
+// front desk and setup, all made-up and kept in the browser. Loaded only on the
+// demo, so a real site's check-in never downloads it. Use {name} for values.
+export const demoEn = {
+  'demoTab.tabs': 'Parts of the demo',
+  'demoTab.tab.visitor': 'Visitor sign-in',
+  'demoTab.tab.delivery': 'Delivery / appointment',
+  'demoTab.tab.front-desk': 'Front desk',
+  'demoTab.tab.setup': 'Setup',
+  'demoTab.visitor.sample': 'Sample: a real check-in at a made-up site.',
+  'demoTab.delivery.sample':
+    'Sample: what a driver sees when booking a dock time. Nothing is booked or sent.',
+  'demoTab.delivery.title': 'Schedule a delivery',
+  'demoTab.delivery.kind': 'What are you scheduling?',
+  'demoTab.delivery.kind.delivery': 'Delivery',
+  'demoTab.delivery.kind.pickup': 'Pickup',
+  'demoTab.delivery.kind.visit': 'Appointment',
+  'demoTab.delivery.time': 'Pick a time',
+  'demoTab.delivery.name': 'Name',
+  'demoTab.delivery.company': 'Company',
+  'demoTab.delivery.reference': 'PO or reference (optional)',
+  'demoTab.delivery.book': 'Book',
+  'demoTab.delivery.booked': 'You’re booked',
+  'demoTab.delivery.code': 'Confirmation code',
+  'demoTab.delivery.when': 'When',
+  'demoTab.delivery.where': 'Where',
+  'demoTab.delivery.next':
+    'In a real booking, the driver gets this by email and shows the code at check-in.',
+  'demoTab.delivery.again': 'Book another',
+  'demoTab.desk.sample':
+    'Sample: made-up visitors. Changes stay on this screen and are gone when you reload.',
+  'demoTab.desk.title': 'On site now',
+  'demoTab.desk.count': '{n} on site',
+  'demoTab.desk.since': 'Since {time}',
+  'demoTab.desk.host': 'Host: {name}',
+  'demoTab.desk.signOut': 'Sign out',
+  'demoTab.desk.confirmSignOut': 'Sign out {name}?',
+  'demoTab.desk.cancel': 'Cancel',
+  'demoTab.desk.empty': 'No one is on site. Reload to bring the sample visitors back.',
+  'demoTab.desk.rollCall': 'Roll call',
+  'demoTab.desk.rollCallTitle': 'Evacuation roll call',
+  'demoTab.desk.rollCallCount': '{n} of {total} accounted for',
+  'demoTab.desk.here': 'Here',
+  'demoTab.desk.tapWhenFound': 'Tap when found',
+  'demoTab.desk.back': 'Back to who is on site',
+  'demoTab.type.visitor': 'Visitor',
+  'demoTab.type.contractor': 'Contractor',
+  'demoTab.type.driver': 'Driver',
+  'demoTab.setup.sample':
+    'Sample: this site’s agreements and questions, read-only. In your own account you change them here.',
+  'demoTab.setup.title': 'Agreements & questions',
+  'demoTab.setup.questions': 'Questions',
+  'demoTab.setup.agreements': 'Agreements',
+  'demoTab.setup.noQuestions': 'No questions.',
+  'demoTab.setup.yesNo': 'Yes or no',
+  'demoTab.setup.text': 'Typed answer',
+  'demoTab.setup.choice': 'Choice',
+  'demoTab.setup.stops': 'Stops sign-in at the wrong answer',
+  'demoTab.setup.signed': 'Signed',
+  'demoTab.setup.read': 'Read',
+} as const;
+
+export type DemoMessageKey = keyof typeof demoEn;
