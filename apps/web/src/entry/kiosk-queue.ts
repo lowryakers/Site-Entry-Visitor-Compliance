@@ -121,67 +121,91 @@ export async function expireOld(
   }
 }
 
-let sending: Promise<'sent' | 'later'> | null = null;
+/**
+ * One run at a time. A call while one runs does not just share it: that run's
+ * request may have left before the signal came back and still fail, and the
+ * caller (the browser saying it is online, a new sign-in) would then wait for
+ * the next retry. It shares it and asks for one more run straight after.
+ * The later calls' arguments are the first call's, as before.
+ */
+export function oneAtATime<A extends unknown[], T>(
+  run: (...args: A) => Promise<T>,
+): (...args: A) => Promise<T> {
+  let running: Promise<T> | null = null;
+  let calls = 0;
+  return (...args) => {
+    calls++;
+    if (running) return running;
+    running = (async () => {
+      try {
+        for (;;) {
+          const seen = calls;
+          const result = await run(...args);
+          // Nobody called while it ran: done. Else once more, now.
+          if (calls === seen) return result;
+        }
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
+  };
+}
 
 /**
  * Sends what is kept, oldest first, until all is sent or one send fails.
  * 'later': it stopped for want of a connection or a working server.
- * One flush at a time; a second call shares the first.
+ * One flush at a time (oneAtATime).
  */
-export function flush(
-  token: string,
-  send: Send,
-  /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
-  onExpired?: (k: KeptSignIn) => void,
-): Promise<'sent' | 'later'> {
-  sending ??= (async () => {
-    try {
-      for (;;) {
-        await expireOld(token, onExpired);
-        const open = read(token).filter((k) => !k.refused);
-        const first = open[0];
-        if (!first) return 'sent';
-        // A sign-in with files kept here goes alone; others go together, up to the next one.
-        const heavy = (k: KeptSignIn) => k.files.some((f) => !('uploadId' in f));
-        const withFiles = open.findIndex(heavy);
-        const sendNow = heavy(first)
-          ? [first]
-          : open.slice(0, withFiles === -1 ? BATCH : Math.min(BATCH, withFiles));
-        const signIns: OfflineSignInRequest[] = [];
-        for (const k of sendNow) {
-          const documents = [];
-          for (const f of k.files) {
-            if ('uploadId' in f) {
-              documents.push(f);
-              continue;
-            }
-            const data = await keptFile(k.request.clientId, f.kind);
-            if (data) documents.push({ ...f, data });
+export const flush = oneAtATime(
+  async (
+    token: string,
+    send: Send,
+    /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
+    onExpired?: (k: KeptSignIn) => void,
+  ): Promise<'sent' | 'later'> => {
+    for (;;) {
+      await expireOld(token, onExpired);
+      const open = read(token).filter((k) => !k.refused);
+      const first = open[0];
+      if (!first) return 'sent';
+      // A sign-in with files kept here goes alone; others go together, up to the next one.
+      const heavy = (k: KeptSignIn) => k.files.some((f) => !('uploadId' in f));
+      const withFiles = open.findIndex(heavy);
+      const sendNow = heavy(first)
+        ? [first]
+        : open.slice(0, withFiles === -1 ? BATCH : Math.min(BATCH, withFiles));
+      const signIns: OfflineSignInRequest[] = [];
+      for (const k of sendNow) {
+        const documents = [];
+        for (const f of k.files) {
+          if ('uploadId' in f) {
+            documents.push(f);
+            continue;
           }
-          signIns.push({ ...k.request, sentAt: new Date().toISOString(), documents });
+          const data = await keptFile(k.request.clientId, f.kind);
+          if (data) documents.push({ ...f, data });
         }
-        let answer: OfflineBatchResponse;
-        try {
-          answer = await send(signIns);
-        } catch {
-          return 'later';
-        }
-        for (const r of answer.results) {
-          if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
-          else {
-            write(
-              token,
-              read(token).map((k) =>
-                k.request.clientId === r.clientId ? { ...k, refused: r.error.code } : k,
-              ),
-            );
-            changed();
-          }
+        signIns.push({ ...k.request, sentAt: new Date().toISOString(), documents });
+      }
+      let answer: OfflineBatchResponse;
+      try {
+        answer = await send(signIns);
+      } catch {
+        return 'later';
+      }
+      for (const r of answer.results) {
+        if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
+        else {
+          write(
+            token,
+            read(token).map((k) =>
+              k.request.clientId === r.clientId ? { ...k, refused: r.error.code } : k,
+            ),
+          );
+          changed();
         }
       }
-    } finally {
-      sending = null;
     }
-  })();
-  return sending;
-}
+  },
+);
