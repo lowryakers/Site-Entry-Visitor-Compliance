@@ -45,6 +45,11 @@ export const SignUpRequest = z.strictObject({
   smsConsent: z
     .strictObject({ granted: z.literal(true), textVersion: z.string().max(40) })
     .optional(),
+  /**
+   * The referral code from the link the person came by (?ref=, decision 0098).
+   * Anything that is not a site's code is ignored: sign-up goes ahead as usual.
+   */
+  ref: z.string().max(32).optional(),
 });
 export type SignUpRequest = z.input<typeof SignUpRequest>;
 

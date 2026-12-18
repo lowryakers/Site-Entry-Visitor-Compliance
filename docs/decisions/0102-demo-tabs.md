@@ -1,4 +1,4 @@
-# 0097 The demo's tabs
+# 0102 The demo's tabs
 
 **Status: Accepted (owner, December 17, 2026)** (PR 4 of the "five approved
 features" brief). Extends decision 0049 (the live demo). Keeps decisions 0021

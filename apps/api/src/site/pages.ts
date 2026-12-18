@@ -436,8 +436,11 @@ export function layout(
     signupFrom,
     lang = 'en',
     alternates,
+    noindex = false,
   }: {
     menuScript?: boolean;
+    /** Kept out of search results: <meta name="robots" content="noindex">. */
+    noindex?: boolean;
     /** The page's slug, so the header's Start free trial says where it came
      * from (signup?from=…). The sign-up page reads and keeps nothing from it. */
     signupFrom?: string;
@@ -500,7 +503,7 @@ export function layout(
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#036E7E">
 <meta name="description" content="${escapeHtml(description)}">
-${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
+${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
@@ -541,7 +544,7 @@ ${body}
 <div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
 ${footerNav(demo)}
 <footer class="bottom">
-  <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.place}.
+  <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
   <nav aria-label="Legal">
     <a href="/terms">Terms of Service</a>

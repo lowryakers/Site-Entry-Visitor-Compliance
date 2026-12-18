@@ -1,4 +1,4 @@
-// Every string here is new (decision 0097) and marked for a native read.
+// Every string here is new (decision 0102) and marked for a native read.
 import type { DemoMessageKey } from './demo-en.ts';
 
 export const demoEs: Record<DemoMessageKey, string> = {

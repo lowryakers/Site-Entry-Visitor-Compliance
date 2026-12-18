@@ -16,6 +16,8 @@ export function AgreementStep({
   progress,
   agreement,
   alreadySigned,
+  formOf,
+  saved,
   initial,
   submitting,
   notice,
@@ -28,6 +30,10 @@ export function AgreementStep({
   progress: string | undefined;
   agreement: EntryAgreement;
   alreadySigned: CoveredNote[];
+  /** "Form 2 of 3", while more than one agreement is left to sign. */
+  formOf?: string | undefined;
+  /** The agreement before this one was just signed: said so, by its title. */
+  saved?: string | undefined;
   initial: Signature;
   submitting: boolean;
   notice: string | null;
@@ -93,6 +99,8 @@ export function AgreementStep({
         </>
       }
     >
+      {formOf && <p className="-mt-3 text-sm font-medium text-ink-muted">{formOf}</p>}
+      {saved && <Notice>{saved}</Notice>}
       {notice && <Notice tone="warning">{notice}</Notice>}
       <AlreadySignedNotes notes={alreadySigned} />
       <div className="flex flex-col gap-1">

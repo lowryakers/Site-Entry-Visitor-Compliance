@@ -13,7 +13,9 @@
     "./leads": "./src/leads.ts",
     "./procedure": "./src/procedure.ts",
     "./reuse": "./src/reuse.ts",
-    "./retention": "./src/retention.ts"
+    "./retention": "./src/retention.ts",
+    "./referrals": "./src/referrals.ts",
+    "./feature-request": "./src/feature-request.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

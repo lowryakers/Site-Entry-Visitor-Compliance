@@ -1,4 +1,4 @@
-// The demo's tabs (decision 0097): the tab bar, then a sample booking, the
+// The demo's tabs (decision 0102): the tab bar, then a sample booking, the
 // front desk and setup, all made-up and kept in the browser. Loaded only on the
 // demo, so a real site's check-in never downloads it. Use {name} for values.
 export const demoEn = {

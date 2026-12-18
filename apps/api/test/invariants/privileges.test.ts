@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { ownerClient, runtimeDatabase, sqlstateOf } from '../support/db.ts';
 import { TEST_DB } from '../support/env.ts';
-import { GROWTH_APPEND_ONLY, GROWTH_TABLES } from '../support/growth.ts';
+import { GROWTH_APPEND_ONLY, GROWTH_COUNTERS, GROWTH_TABLES } from '../support/growth.ts';
 import { STORAGE_PRIVILEGES, STORAGE_TABLES } from '../support/storage-tables.ts';
 
 let db: Database;
@@ -59,7 +59,7 @@ it('has only row-level privileges on tenant tables', async () => {
   expect(rows).toEqual([]);
 });
 
-it('has only row-level privileges on lead data, and only add and read on its record', async () => {
+it('has only row-level privileges on lead data, only add and read on its record, and no delete on its counts', async () => {
   const { rows } = await owner.query<{ table: string; privilege: string }>(
     `SELECT n.nspname || '.' || c.relname AS table, p.privilege
      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'growth'
@@ -72,7 +72,9 @@ it('has only row-level privileges on lead data, and only add and read on its rec
   const expected = GROWTH_TABLES.flatMap((table) =>
     (GROWTH_APPEND_ONLY.includes(table as (typeof GROWTH_APPEND_ONLY)[number])
       ? ['INSERT', 'SELECT']
-      : ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
+      : GROWTH_COUNTERS.includes(table as (typeof GROWTH_COUNTERS)[number])
+        ? ['INSERT', 'SELECT', 'UPDATE']
+        : ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
     ).map((privilege) => ({ table, privilege })),
   );
   expect(rows).toEqual(expected);

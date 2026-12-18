@@ -1,4 +1,4 @@
-// The demo's tabs (decision 0097): the real check-in first, then a sample
+// The demo's tabs (decision 0102): the real check-in first, then a sample
 // booking, the front desk and setup, all kept in the browser. Strangers share
 // the demo site, so the three sample tabs must never reach the server: no staff
 // call, no write, nothing another demo visitor could see or change.

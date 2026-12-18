@@ -1,4 +1,4 @@
-// Translation for the demo's other tabs (decision 0097): their own catalog,
+// Translation for the demo's other tabs (decision 0102): their own catalog,
 // plus every visitor-flow key. Imported only by the tabs' lazily loaded file.
 import { useI18n } from './i18n.tsx';
 import type { MessageKey } from './en.ts';

@@ -29,6 +29,8 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'visit_video_watches',
   'legal_acceptances',
   'pack_baselines',
+  // Referral credits in Stripe, their failures and reversals (decision 0098).
+  'referral_credits',
   // Paper sheets added after a paper day (decision 0087): sealed the night
   // they are added, so never changed or removed before the period ends.
   'paper_sheets',

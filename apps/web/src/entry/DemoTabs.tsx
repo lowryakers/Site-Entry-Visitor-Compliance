@@ -1,4 +1,4 @@
-// The demo's tabs (decision 0097): the check-in, then a sample booking, the
+// The demo's tabs (decision 0102): the check-in, then a sample booking, the
 // front desk and setup. The check-in (children) is the first tab and is as it
 // always was; the others are samples kept in this browser (DemoSamples.tsx).
 // Fetched on the demo only, so a real site's first download never carries it.
