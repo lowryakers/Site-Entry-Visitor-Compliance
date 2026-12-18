@@ -9,6 +9,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
+import { answerTestimonialAsk } from '../../src/domain/testimonial-ask.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
@@ -283,6 +284,42 @@ describe('dismiss and cooldown', () => {
     ]);
     expect(both.map((r) => r.json<{ recorded: boolean }>().recorded).sort()).toEqual([false, true]);
     expect(await emailsOf(await orgOf(site))).toHaveLength(1);
+  });
+
+  it('a second answer waits for the first, then counts for nothing', async () => {
+    // Two transactions held open by hand, so the order is certain. The row
+    // exists already (a "Not now" 60 days ago), so its first-ever insert is not what keeps them apart.
+    const site = await qualifyingSite();
+    const orgId = await orgOf(site);
+    expect(await recorded(app, site.cookie, NOT_NOW)).toBe(true);
+    later(60);
+    const owner = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('users').select('id').where('role', '=', 'owner').executeTakeFirstOrThrow(),
+    );
+    const input = {
+      now: clock,
+      orgId,
+      userId: owner.id,
+      role: 'owner' as const,
+      billingEnabled: false,
+      answer: { action: 'sent' as const, rating: 'good' as const, okToPublish: false },
+    };
+    let second: Promise<{ recorded: boolean }> | undefined;
+    await withTenant(db, orgId, async (tx) => {
+      expect((await answerTestimonialAsk(tx, null, input)).recorded).toBe(true);
+      second = withTenant(db, orgId, (other) => answerTestimonialAsk(other, null, input));
+      const first = await Promise.race([
+        second.then(() => 'finished'),
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve('waiting');
+          }, 300);
+        }),
+      ]);
+      expect(first).toBe('waiting');
+    });
+    expect((await second)?.recorded).toBe(false);
+    expect(await emailsOf(orgId)).toHaveLength(1);
   });
 });
 
