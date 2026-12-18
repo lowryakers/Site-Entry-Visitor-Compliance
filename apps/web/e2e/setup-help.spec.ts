@@ -27,33 +27,62 @@ async function shoot(page: Page, part: Locator, name: string) {
   await part.screenshot({ path: new URL(`setup-help-${name}.png`, SHOTS).pathname });
 }
 
+/**
+ * Adds a list the way "Add a list" does (POST with add: true), for tests whose
+ * subject comes after it; the list itself is the subject of the tests above.
+ */
+async function addListByRequest(page: Page, to: 'hosts' | 'team', csv: string) {
+  const headers = { origin: new URL(test.info().project.use.baseURL ?? '').origin };
+  const sent = await page.request.post(`/api/staff/${to}/list`, {
+    data: { csv, language: 'en', add: true },
+    headers,
+  });
+  expect(sent.status(), `${to} list answered ${await sent.text()}`).toBe(200);
+  const { list } = (await sent.json()) as { list: { added: number } };
+  expect(list.added, `${to} list added`).toBe(csv.split('\n').length - 1);
+}
+
 for (const language of ['en', 'es'] as const) {
-  test(`${language}: hosts and team from a list, and Entrisa as helper`, async ({ page }, info) => {
+  // Sign-up is not these tests' subject (it is signUpSite's): each signs up
+  // with the same request the form sends, and sets up through the server
+  // whatever came before its subject, so the browser's work is the subject.
+  const tagOf = (info: { workerIndex: number }) =>
+    `${language}${String(info.workerIndex)}${Date.now().toString(36)}`;
+
+  test(`${language}: Setup, opened plainly and at a section, is sound`, async ({ page }, info) => {
     const m = CATALOG[language];
-    const tag = `${language}${String(info.workerIndex)}${Date.now().toString(36)}`;
     await useLanguage(page, 'en');
-    // Sign-up is not this test's subject (it is signUpSite's): the same request
-    // the form sends, so the browser's work here is the lists and the helper.
-    await signUpSiteByRequest(page, `setup-help-${language}-${info.project.name}`);
+    await signUpSiteByRequest(page, `setup-help-open-${language}-${info.project.name}`);
     await useLanguage(page, language);
     // Setup opened plainly, then at a section: neither scrolls sideways.
     await page.goto('/app/setup');
     await expect(
-      page.locator('#hosts').getByRole('button', { name: m['list.open'] }),
+      page.locator('#hosts').getByRole('button', { name: m['list.open'], exact: true }),
     ).toBeVisible();
     await screenIsSound(page);
     await page.goto('/app/setup#hosts');
     // Setup itself, before anything here is opened.
     await expect(
-      page.locator('#hosts').getByRole('button', { name: m['list.open'] }),
+      page.locator('#hosts').getByRole('button', { name: m['list.open'], exact: true }),
     ).toBeVisible();
     await screenIsSound(page);
+  });
 
-    // Hosts: a pasted list, one row named as bad and why, the rest added in one tap.
+  test(`${language}: hosts from a list, bad rows named, the rest added in one tap`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
+    const tag = tagOf(info);
+    await useLanguage(page, 'en');
+    await signUpSiteByRequest(page, `setup-help-hosts-${language}-${info.project.name}`);
+    await useLanguage(page, language);
+    await page.goto('/app/setup#hosts');
+
+    // A pasted list, one row named as bad and why, the rest added in one tap.
     const hosts = page.locator('#hosts');
-    await hosts.getByRole('button', { name: m['list.open'] }).click();
+    await hosts.getByRole('button', { name: m['list.open'], exact: true }).click();
     await hosts
-      .getByLabel(m['list.paste'])
+      .getByLabel(m['list.paste'], { exact: true })
       .fill(
         [
           'name,email,language',
@@ -63,30 +92,85 @@ for (const language of ['en', 'es'] as const) {
           `Dee Fox,dee-${tag}@example.com,fr`,
         ].join('\n'),
       );
-    const table = hosts.getByRole('table', { name: m['list.caption'] });
+    const table = hosts.getByRole('table', { name: m['list.caption'], exact: true });
     await expect(table).toBeVisible();
-    await expect(table.getByText(m['list.problem.name_missing'])).toBeVisible();
-    await expect(table.getByText(m['list.problem.language_invalid'])).toBeVisible();
-    await expect(hosts.getByText(fill(m['list.summary'], { good: 2, bad: 2 }))).toBeVisible();
+    await expect(table.getByText(m['list.problem.name_missing'], { exact: true })).toBeVisible();
+    await expect(
+      table.getByText(m['list.problem.language_invalid'], { exact: true }),
+    ).toBeVisible();
+    await expect(
+      hosts.getByText(fill(m['list.summary'], { good: 2, bad: 2 }), { exact: true }),
+    ).toBeVisible();
     await screenIsSound(page);
     await shoot(page, hosts, `hosts-${language}-${info.project.name}`);
-    await hosts.getByRole('button', { name: fill(m['list.add'], { n: 2 }) }).click();
-    await expect(hosts.getByText(fill(m['list.added'], { n: 2 }))).toBeVisible();
-    await expect(hosts.getByText(`ana-${tag}@example.com`)).toBeVisible();
-    await expect(hosts.getByText(`bo-${tag}@example.com`)).toBeVisible();
+    await hosts.getByRole('button', { name: fill(m['list.add'], { n: 2 }), exact: true }).click();
+    await expect(hosts.getByText(fill(m['list.added'], { n: 2 }), { exact: true })).toBeVisible();
+    // Each added host's row: its address, and the language its row gave.
+    await expect(
+      hosts.getByText(`ana-${tag}@example.com · ${m['visit.language.es']}`, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      hosts.getByText(`bo-${tag}@example.com · ${m['visit.language.en']}`, { exact: true }),
+    ).toBeVisible();
+  });
 
-    // Team: the same, each person invited as staff.
+  test(`${language}: team from a list, each person invited as staff`, async ({ page }, info) => {
+    const m = CATALOG[language];
+    const tag = tagOf(info);
+    await useLanguage(page, 'en');
+    await signUpSiteByRequest(page, `setup-help-team-${language}-${info.project.name}`);
+    await useLanguage(page, language);
+    await page.goto('/app/setup#team');
+
+    // Pasted from a spreadsheet (tabs), no header row.
     const team = page.locator('#team');
-    await team.getByRole('button', { name: m['list.open'] }).click();
+    await team.getByRole('button', { name: m['list.open'], exact: true }).click();
     await team
-      .getByLabel(m['list.paste'])
+      .getByLabel(m['list.paste'], { exact: true })
       .fill(`Cy Diaz\tcy-${tag}@example.com\ten\nEve Ng\teve-${tag}@example.com\tes`);
-    await expect(team.getByText(fill(m['list.summary'], { good: 2, bad: 0 }))).toBeVisible();
-    await team.getByRole('button', { name: fill(m['list.add'], { n: 2 }) }).click();
-    await expect(team.getByText(`cy-${tag}@example.com · ${m['team.invited']}`)).toBeVisible();
+    await expect(
+      team.getByText(fill(m['list.summary'], { good: 2, bad: 0 }), { exact: true }),
+    ).toBeVisible();
+    await team.getByRole('button', { name: fill(m['list.add'], { n: 2 }), exact: true }).click();
+    await expect(
+      team.getByText(`cy-${tag}@example.com · ${m['team.invited']}`, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      team.getByText(`eve-${tag}@example.com · ${m['team.invited']}`, { exact: true }),
+    ).toBeVisible();
+    // The screen with the list's "added" notice and the invited rows (the
+    // helper test below sets its team up through the server, without the notice).
+    await expect(team.getByText(fill(m['list.added'], { n: 2 }), { exact: true })).toBeVisible();
+    await screenIsSound(page);
+  });
 
-    // Entrisa as helper: the owner's one tap; its row says when its access ends.
-    await team.getByRole('button', { name: m['helper.invite'] }).click();
+  test(`${language}: Entrisa as helper, one tap, its row says when access ends`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
+    const tag = tagOf(info);
+    await useLanguage(page, 'en');
+    await signUpSiteByRequest(page, `setup-help-helper-${language}-${info.project.name}`);
+    // The screen as the lists above leave it: two hosts, two invited staff.
+    await addListByRequest(
+      page,
+      'hosts',
+      `name,email,language\nAna Ruiz,ana-${tag}@example.com,es\nBo Chen,bo-${tag}@example.com,en`,
+    );
+    await addListByRequest(
+      page,
+      'team',
+      `name,email,language\nCy Diaz,cy-${tag}@example.com,en\nEve Ng,eve-${tag}@example.com,es`,
+    );
+    await useLanguage(page, language);
+    await page.goto('/app/setup#team');
+
+    // The owner's one tap; its row says when its access ends.
+    const team = page.locator('#team');
+    await expect(
+      team.getByText(`cy-${tag}@example.com · ${m['team.invited']}`, { exact: true }),
+    ).toBeVisible();
+    await team.getByRole('button', { name: m['helper.invite'], exact: true }).click();
     const ends = new RegExp(`^${m['helper.until'].replace('{date}', '.+')}$`);
     await expect(team.getByText(ends)).toBeVisible();
     await expect(team.getByRole('button', { name: m['helper.invite'] })).toHaveCount(0);

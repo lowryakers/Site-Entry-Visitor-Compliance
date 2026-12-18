@@ -27,6 +27,7 @@ const BUTTON = {
   signIn: { en: 'Sign in to Entrisa', es: 'Iniciar sesión en Entrisa' },
   confirm: { en: 'Confirm email and sign in', es: 'Confirmar correo y entrar' },
   invite: { en: 'Accept invite', es: 'Aceptar invitación' },
+  visitorInvite: { en: 'Get ready for your visit', es: 'Prepare su visita' },
 } as const;
 const cta = (language: Language, label: { en: string; es: string }): Cta => ({
   label: label[language],
@@ -35,6 +36,15 @@ const cta = (language: Language, label: { en: string; es: string }): Cta => ({
 
 const LinkData = z.object({ link: z.url(), organizationName: z.string(), name: z.string() });
 const InviteData = LinkData.extend({ invitedBy: z.string() });
+// A visitor's invite (decision 0088): the link is cleared from the row once sent.
+const VisitorInviteData = z.strictObject({
+  link: z.url(),
+  name: z.string(),
+  organizationName: z.string(),
+  locationName: z.string(),
+  day: z.string(),
+  invitedBy: z.string(),
+});
 
 // To Entrisa (decision 0074): the site's name and where to look, nothing else.
 const SetupHelpData = z.strictObject({ organizationName: z.string(), link: z.url() });
@@ -57,6 +67,16 @@ const ArrivalData = z.object({
   notes: z.array(z.string()),
 });
 type ArrivalData = z.infer<typeof ArrivalData>;
+
+/** To each owner, when an admin adds a location and so raises the plan (decision 0095). */
+const LocationAddedData = z.object({
+  organizationName: z.string(),
+  locationName: z.string(),
+  addedBy: z.string(),
+  locations: z.number().int().positive(),
+  link: z.url(),
+});
+type LocationAddedData = z.infer<typeof LocationAddedData>;
 
 const CancelFeedbackData = z.object({
   organizationName: z.string(),
@@ -97,6 +117,86 @@ const day = (iso: string, timeZone: string, language: Language) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone }).format(new Date(iso));
 
 const who = (d: ArrivalData) => (d.company ? `${d.visitorName} (${d.company})` : d.visitorName);
+
+// ── Staff emails (decision 0085) ────────────────────────────────────────────
+// Names, counts and times only. Never a screening answer, a phone number or a
+// visitor's email: the daily log can go to an address outside the account.
+const AlertFailedData = z.strictObject({
+  organizationName: z.string(),
+  hosts: z.array(z.strictObject({ name: z.string(), email: z.string() })).min(1),
+  link: z.url(),
+});
+const WeeklyData = z.strictObject({
+  organizationName: z.string(),
+  /** The week's Monday, written out in the email's language. */
+  weekOf: z.string(),
+  signIns: z.number().int().min(0),
+  alertsSent: z.number().int().min(0),
+  alertsFailed: z.number().int().min(0),
+  /** The week's records seals, oldest first; a day not sealed is absent (decision 0082). */
+  seals: z
+    .array(z.strictObject({ day: z.iso.date(), hash: z.string().regex(/^[0-9a-f]{64}$/) }))
+    .max(7),
+  link: z.url(),
+});
+const DailyLogData = z.strictObject({
+  organizationName: z.string(),
+  /** The day, written out in the email's language. */
+  day: z.string(),
+  visits: z
+    .array(
+      z.strictObject({
+        in: z.string(),
+        out: z.string().nullable(),
+        outMethod: z.enum(['self', 'host', 'replaced', 'auto']).nullable(),
+        name: z.string(),
+        company: z.string().nullable(),
+        type: z.string(),
+        host: z.string().nullable(),
+        location: z.string().nullable(),
+      }),
+    )
+    .min(1),
+});
+type DailyLogData = z.infer<typeof DailyLogData>;
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The week's seals, one per line: the day, then its whole SHA-256. */
+function sealLines(seals: z.infer<typeof WeeklyData>['seals'], language: Language): string {
+  const es = language === 'es';
+  if (!seals.length)
+    return es
+      ? 'Sellos de los registros: ningún día de esta semana tiene sello todavía.'
+      : 'Records seals: no day of this week is sealed yet.';
+  const day = new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const lines = seals.map((x) => `- ${day.format(new Date(`${x.day}T00:00:00Z`))}: ${x.hash}`);
+  return `${es ? 'Sellos de los registros de la semana' : 'The week’s records seals'}:\n${lines.join('\n')}`;
+}
+
+function logLine(v: DailyLogData['visits'][number], language: Language): string {
+  const es = language === 'es';
+  const out =
+    v.out === null
+      ? es
+        ? 'sigue registrado'
+        : 'still signed in'
+      : v.outMethod === 'auto'
+        ? es
+          ? `cerrado automáticamente ${v.out}`
+          : `closed automatically ${v.out}`
+        : v.out;
+  const who = v.company ? `${v.name} (${v.company})` : v.name;
+  const parts = [`${v.in} – ${out}`, who, v.type];
+  if (v.host) parts.push(`${es ? 'anfitrión' : 'host'}: ${v.host}`);
+  if (v.location) parts.push(v.location);
+  return `- ${parts.join(', ')}`;
+}
 
 // ── Bookings (decision 0047) ────────────────────────────────────────────────
 const BookingEmailData = z.object({
@@ -214,6 +314,25 @@ export const TEMPLATES = {
             subject: `${d.invitedBy} invited you to ${d.organizationName} on Entrisa`,
             text: `Hi ${d.name},\n\n${d.invitedBy} invited you to see who is on site at ${d.organizationName} and its visit records, on Entrisa. Use this link to sign in. It works once, for 7 days.\n\n${d.link}\n\nAfter that, to sign in again, ask for a new link with this same email.`,
           },
+  },
+  visitor_invite: {
+    data: VisitorInviteData,
+    render: (d: z.infer<typeof VisitorInviteData>, language: Language): RenderedEmail => {
+      // A name may hold line breaks; a subject is one line.
+      const site = `${d.organizationName}, ${d.locationName}`.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            cta: cta('es', BUTTON.visitorInvite),
+            subject: `Su visita a ${site}: ${d.day}`,
+            text: `Hola ${d.name}:\n\n${d.invitedBy} le espera en ${site} el ${d.day}.\n\nAntes de llegar, use este enlace para dar sus datos, firmar los acuerdos del sitio y agregar los documentos que se pidan. Al llegar, escanee el código QR de la entrada con este mismo teléfono y conteste las preguntas de salud allí.\n\n${d.link}\n\nEl enlace funciona hasta el final del día siguiente a su visita.`,
+          }
+        : {
+            cta: cta('en', BUTTON.visitorInvite),
+            subject: `Your visit to ${site}: ${d.day}`,
+            text: `Hi ${d.name},\n\n${d.invitedBy} is expecting you at ${site} on ${d.day}.\n\nBefore you arrive, use this link to give your details, sign the site's agreements and add any documents it asks for. When you arrive, scan the QR code at the entrance with this same phone and answer the screening questions there.\n\n${d.link}\n\nThe link works until the end of the day after your visit.`,
+          };
+    },
   },
   setup_help_request: {
     data: SetupHelpData,
@@ -361,6 +480,57 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the owners (decision 0085): host alerts the outbox gave up on.
+  host_alert_failed: {
+    data: AlertFailedData,
+    render: (d: z.infer<typeof AlertFailedData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const lines = d.hosts.map((h) => `- ${h.name} (${h.email})`).join('\n');
+      return language === 'es'
+        ? {
+            subject: `${site}: un aviso a un anfitrión no llegó`,
+            text: `Estos avisos de ${d.organizationName} no se pudieron enviar, así que el anfitrión no supo que llegó su visitante:\n\n${lines}\n\nRevise cada correo en Configuración, Anfitriones, y corríjalo si está mal. Anfitriones y En el sitio muestran una nota roja hasta que un aviso llegue.\n\n${d.link}\n\nRecibe este correo porque es dueño de ${d.organizationName} en Entrisa. Para dejar de recibirlo, corrija o quite el anfitrión en Configuración, Anfitriones.`,
+          }
+        : {
+            subject: `${site}: an alert to a host didn't go through`,
+            text: `These alerts at ${d.organizationName} could not be sent, so the host was not told their visitor arrived:\n\n${lines}\n\nCheck each address in Setup, Hosts, and fix it if it is wrong. Hosts and On site show a red note until an alert goes through.\n\n${d.link}\n\nYou get this email because you own ${d.organizationName} on Entrisa. To stop it, fix or remove the host in Setup, Hosts.`,
+          };
+    },
+  },
+  // To the owners (decision 0085): last week in one line.
+  weekly_summary: {
+    data: WeeklyData,
+    render: (d: z.infer<typeof WeeklyData>, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            subject: `${site}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}`,
+            text: `${d.organizationName}, semana del ${d.weekOf}: ${count(d.signIns, 'registro', 'registros')}, ${count(d.alertsSent, 'aviso enviado', 'avisos enviados')} a anfitriones, ${count(d.alertsFailed, 'fallido', 'fallidos')}.\n\n${sealLines(d.seals, 'es')}\n\nPuede desactivar este correo semanal en Configuración, Correos:\n\n${d.link}`,
+          }
+        : {
+            subject: `${site}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}`,
+            text: `${d.organizationName}, week of ${d.weekOf}: ${count(d.signIns, 'sign-in', 'sign-ins')}, ${count(d.alertsSent, 'host alert', 'host alerts')} sent, ${d.alertsFailed} failed.\n\n${sealLines(d.seals, 'en')}\n\nTurn this weekly email off in Setup, Emails:\n\n${d.link}`,
+          };
+    },
+  },
+  // To the address an owner chose (decision 0085), which may be outside the
+  // site's team: yesterday's sign-ins, nothing a visitor answered.
+  daily_log: {
+    data: DailyLogData,
+    render: (d: DailyLogData, language: Language): RenderedEmail => {
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const lines = d.visits.map((v) => logLine(v, language)).join('\n');
+      return language === 'es'
+        ? {
+            subject: `${site}, registros del ${d.day}: ${count(d.visits.length, 'visita', 'visitas')}`,
+            text: `${d.organizationName}, ${d.day}: ${count(d.visits.length, 'visita', 'visitas')}.\n\n${lines}\n\nUn dueño de ${d.organizationName} pidió en Entrisa que este registro llegue a este correo cada mañana. Para dejar de recibirlo, pídale que lo cambie en Configuración, Correos.`,
+          }
+        : {
+            subject: `${site}, sign-ins on ${d.day}: ${count(d.visits.length, 'visit', 'visits')}`,
+            text: `${d.organizationName}, ${d.day}: ${count(d.visits.length, 'visit', 'visits')}.\n\n${lines}\n\nAn owner of ${d.organizationName} asked Entrisa to send this log to this address each morning. To stop it, ask them to change it in Setup, Emails.`,
+          };
+    },
+  },
   // To the company's own inbox: why an owner is cancelling, so it can be answered (decision 0038).
   cancel_feedback: {
     data: CancelFeedbackData,
@@ -398,6 +568,22 @@ export const TEMPLATES = {
           };
     },
   },
+  location_added: {
+    data: LocationAddedData,
+    render: (d: LocationAddedData, language: Language): RenderedEmail => {
+      const place = d.locationName.replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `${d.addedBy.replace(/[\r\n]+/g, ' ')} agregó ${place} a ${d.organizationName.replace(/[\r\n]+/g, ' ')}`,
+            text: `${d.addedBy} agregó la ubicación ${d.locationName} a ${d.organizationName} en Entrisa. El sitio ahora tiene ${String(d.locations)} ubicaciones, y su plan se cobra por ubicación: Stripe ajusta el cobro por el resto de este período en su próxima factura.\n\nVea las ubicaciones y el código QR de la nueva:\n\n${d.link}\n\nSi no la quería, escríbanos respondiendo a este correo.`,
+          }
+        : {
+            subject: `${d.addedBy.replace(/[\r\n]+/g, ' ')} added ${place} to ${d.organizationName.replace(/[\r\n]+/g, ' ')}`,
+            text: `${d.addedBy} added the location ${d.locationName} to ${d.organizationName} on Entrisa. The site now has ${String(d.locations)} locations, and your plan is charged per location: Stripe adjusts the charge for the rest of this period on your next invoice.\n\nSee your locations and the new one's QR code:\n\n${d.link}\n\nIf you didn't want it, reply to this email and tell us.`,
+          };
+    },
+  },
   // To the company's own inbox: a site took the 60-day refund (decision 0080).
   guarantee_refund_notice: {
     data: GuaranteeNoticeData,
@@ -429,6 +615,8 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   visitor_stopped: (d, l) =>
     TEMPLATES.visitor_stopped.render(TEMPLATES.visitor_stopped.data.parse(d), l),
   invite_link: (d, l) => TEMPLATES.invite_link.render(TEMPLATES.invite_link.data.parse(d), l),
+  visitor_invite: (d, l) =>
+    TEMPLATES.visitor_invite.render(TEMPLATES.visitor_invite.data.parse(d), l),
   setup_help_request: (d, l) =>
     TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
   documents_expiring: (d, l) =>
@@ -443,10 +631,17 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.booking_canceled.render(TEMPLATES.booking_canceled.data.parse(d), l),
   booking_request_staff: (d, l) =>
     TEMPLATES.booking_request_staff.render(TEMPLATES.booking_request_staff.data.parse(d), l),
+  host_alert_failed: (d, l) =>
+    TEMPLATES.host_alert_failed.render(TEMPLATES.host_alert_failed.data.parse(d), l),
+  weekly_summary: (d, l) =>
+    TEMPLATES.weekly_summary.render(TEMPLATES.weekly_summary.data.parse(d), l),
+  daily_log: (d, l) => TEMPLATES.daily_log.render(TEMPLATES.daily_log.data.parse(d), l),
   guarantee_refunded: (d, l) =>
     TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
   guarantee_refund_notice: (d, l) =>
     TEMPLATES.guarantee_refund_notice.render(TEMPLATES.guarantee_refund_notice.data.parse(d), l),
+  location_added: (d, l) =>
+    TEMPLATES.location_added.render(TEMPLATES.location_added.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

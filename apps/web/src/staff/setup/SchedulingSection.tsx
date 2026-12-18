@@ -6,6 +6,8 @@ import { Link } from 'wouter';
 import { schedulingApi } from '../../scheduling-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
+import { SaveStatus } from '../parts.tsx';
+import { useSave } from '../pending-saves.ts';
 
 const LENGTHS = [0, 15, 30, 45, 60, 90, 120, 180, 240];
 const NOTICE_HOURS = [0, 1, 2, 4, 8, 24, 48];
@@ -20,8 +22,9 @@ export function SchedulingSection({ onLoaded }: { onLoaded?: () => void } = {}) 
   const id = useId();
   const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   const [form, setForm] = useState<ScheduleSettingsUpdate | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const saving = useSave();
+  // "Copied" shares the save's status line, until the next save.
+  const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [confirmLink, setConfirmLink] = useState(false);
 
@@ -60,16 +63,12 @@ export function SchedulingSection({ onLoaded }: { onLoaded?: () => void } = {}) 
 
   const save = async (e: SyntheticEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setMessage(null);
     setFailed(false);
+    setCopied(false);
     try {
-      take(await schedulingApi.saveScheduleSettings(form));
-      setMessage(t('setup.saved'));
+      take(await saving.run(() => schedulingApi.saveScheduleSettings(form)));
     } catch {
       setFailed(true);
-    } finally {
-      setSaving(false);
     }
   };
   const instructionsEn = form.instructions?.en ?? '';
@@ -242,13 +241,11 @@ export function SchedulingSection({ onLoaded }: { onLoaded?: () => void } = {}) 
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-full sm:w-auto sm:min-w-56">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving.state.saving}>
             {t('scheduling.save')}
           </Button>
         </div>
-        <p role="status" className="text-sm text-ink-muted">
-          {message}
-        </p>
+        <SaveStatus save={saving.state} otherwise={copied ? t('scheduling.copied') : ''} />
       </div>
       {failed && <Notice tone="warning">{t('scheduling.failed')}</Notice>}
 
@@ -262,7 +259,8 @@ export function SchedulingSection({ onLoaded }: { onLoaded?: () => void } = {}) 
             type="button"
             onClick={() => {
               void navigator.clipboard.writeText(settings.bookingUrl).then(() => {
-                setMessage(t('scheduling.copied'));
+                saving.reset();
+                setCopied(true);
               });
             }}
             className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-4 font-semibold hover:bg-surface"

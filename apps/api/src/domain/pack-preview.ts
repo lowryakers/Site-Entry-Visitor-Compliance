@@ -16,6 +16,8 @@ import {
   type Pack,
   type PreviewSignInData,
   type PreviewSignInResponse,
+  type ScreeningData,
+  type ScreeningResponse,
   type Setup,
 } from '@app/shared';
 import { badRequest } from '../http/http-error.ts';
@@ -55,7 +57,10 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       entrisaLink: true,
       fieldLabels: {},
       // No site, so no site's own sentence or number: the default sentence.
+      safetyVideo: null,
       fallback: { sentence: null, phone: null },
+      // No site, so no site's zone; a preview keeps no files and offers none.
+      timezone: 'UTC',
     },
     visitorTypes: pack.visitorTypes.map((t) => ({
       id: idFor(pack, `type:${t.key}`),
@@ -85,6 +90,22 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       }),
     })),
   };
+}
+
+/** The stop at the questions (decision 0091), as in a pack's preview. Nothing is kept. */
+export function packPreviewScreening(
+  source: Pack,
+  setup: Setup,
+  request: Pick<ScreeningData, 'visitorTypeId' | 'answers'>,
+): ScreeningResponse {
+  const type = packPreviewConfig(source, setup).visitorTypes.find(
+    (t) => t.id === request.visitorTypeId,
+  );
+  if (!type) throw badRequest('That visitor type is not available here');
+  const { blockedBy } = checkAnswers(type.questions, request.answers);
+  return blockedBy
+    ? { outcome: 'blocked', message: stopMessage(blockedBy) }
+    : { outcome: 'passed' };
 }
 
 /** The pass a visitor would get, or the pack's stop message. Nothing is kept. */

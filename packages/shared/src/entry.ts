@@ -12,9 +12,13 @@ import {
 } from './content.ts';
 import { looksLikePhone } from './rules.ts';
 import { SignInBooking } from './scheduling.ts';
+import { SiteSafetyVideo } from './safety-video.ts';
 import { UploadMode } from './uploads.ts';
+import { ErrorCode } from './errors.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+/** A pass token: 24 random bytes, base64url (the server's newToken, or a phone's own). */
+export const PassToken = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
 
 export { SIGNATURE_VIEWBOX } from './locale.ts';
 
@@ -111,6 +115,13 @@ export const EntryConfig = z.object({
      * when the network is not. sentence null: the default.
      */
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
+    /** The site's safety video (decision 0089); null when it has none. */
+    safetyVideo: SiteSafetyVideo.nullable(),
+    /**
+     * The site's time zone (IANA), so the page counts a document's expiry by
+     * the site's own date, as the server does (decision 0096).
+     */
+    timezone: z.string().min(1),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -218,6 +229,43 @@ export const SignInRequest = z.strictObject({
   returningToken: ReturningToken.optional(),
   /** A booking to attach this visit to: the details link's token, or the typed code (decision 0047). */
   booking: SignInBooking.optional(),
+  /**
+   * The invite this phone opened before arriving (decision 0088): the visit
+   * takes the agreements signed through it. Checked again here; never trusted.
+   */
+  inviteToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
+  /**
+   * A kiosk tablet's own id for this sign-in (decision 0090): sent with
+   * signal, and kept with it if the answer does not come, so the two can only
+   * ever be one visit.
+   */
+  clientId: z.uuid().optional(),
+  /**
+   * A visitor's own phone's pass for this sign-in, made on the phone with its
+   * id (decision 0094): the same pass whether the sign-in arrives now or is
+   * kept and sent later, so the phone can show it and sign out with it before
+   * the server has answered. 192 random bits, as a pass the server makes.
+   * Only with clientId; never from a kiosk.
+   */
+  passToken: PassToken.optional(),
+  /**
+   * The site's safety video, played to the end at the gate just now without
+   * skipping ahead (decision 0089): its id. Left out when it was watched
+   * before (the invite or an earlier visit, which the site checks itself).
+   */
+  safetyVideoWatched: z.uuid().optional(),
+  /**
+   * Watched on the visitor's own phone from the gate's code (decision 0089):
+   * the ticket's token. The site checks it was watched to the end, for the
+   * current version, at this site, and takes it once.
+   */
+  safetyVideoTicket: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,64}$/)
+    .optional(),
 });
 /** What the phone sends. */
 export type SignInRequest = z.input<typeof SignInRequest>;
@@ -285,14 +333,43 @@ export const SignInResponse = z.discriminatedUnion('outcome', [
 export type SignInResponse = z.infer<typeof SignInResponse>;
 
 /**
+ * The screening answers, checked when the visitor continues from the
+ * questions (decision 0091): the same check as at sign-in, before any
+ * document, agreement or signature. The person and host are only for the
+ * refusal's record and the host's notice, as at sign-in.
+ */
+export const ScreeningRequest = SignInRequest.pick({
+  visitorTypeId: true,
+  language: true,
+  person: true,
+  hostId: true,
+  hostName: true,
+  answers: true,
+});
+export type ScreeningRequest = z.input<typeof ScreeningRequest>;
+export type ScreeningData = z.output<typeof ScreeningRequest>;
+
+/** Go on, or the site's stop message. Never which question or answer stopped it. */
+export const ScreeningResponse = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('passed') }),
+  z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
+]);
+export type ScreeningResponse = z.infer<typeof ScreeningResponse>;
+
+/**
  * A staff preview of signing in (decision 0057): the visitor's request without
  * files, a returning phone or a booking. Strict, so a file sent anyway is refused.
  */
 export const PreviewSignInRequest = SignInRequest.omit({
+  clientId: true,
+  passToken: true,
   documents: true,
   uploadsRefused: true,
   returningToken: true,
   booking: true,
+  inviteToken: true,
+  safetyVideoWatched: true,
+  safetyVideoTicket: true,
 });
 export type PreviewSignInRequest = z.input<typeof PreviewSignInRequest>;
 export type PreviewSignInData = z.output<typeof PreviewSignInRequest>;
@@ -303,3 +380,98 @@ export const PreviewSignInResponse = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('blocked'), message: LocalizedText }),
 ]);
 export type PreviewSignInResponse = z.infer<typeof PreviewSignInResponse>;
+
+/**
+ * A sign-in a kiosk tablet finished with no signal and sends when the signal is
+ * back (decision 0090). It carries its own id, so a resend is the same sign-in,
+ * and the tablet's clock twice: when it was finished and when it was sent, so
+ * the API can show the tablet's time beside its own.
+ *
+ * Never a screening answer: only whether screening was passed or stopped
+ * (decision 0021). A refusal carries the visitor's name and contact, as a
+ * refusal online is recorded, and nothing else.
+ */
+export const OfflineSignInRequest = SignInRequest.omit({
+  clientId: true,
+  // A phone's ticket cannot be checked by a tablet with no signal (decision
+  // 0089). A video played to the end at the gate before the signal dropped is
+  // sent as online (safetyVideoWatched).
+  safetyVideoTicket: true,
+  documents: true,
+  uploadsRefused: true,
+  returningToken: true,
+  booking: true,
+  inviteToken: true,
+}).extend({
+  clientId: z.uuid(),
+  /** The tablet's clock when the visitor finished. */
+  recordedAt: z.iso.datetime({ offset: true }),
+  /** The tablet's clock when this was sent. */
+  sentAt: z.iso.datetime({ offset: true }),
+  screening: z.enum(['passed', 'stopped']),
+  /**
+   * Files kept on the tablet until now, sent inside the request, or files that
+   * reached the bucket before the signal dropped, named by their upload id.
+   */
+  documents: z
+    .array(
+      z.union([
+        z.strictObject({
+          kind: DocumentKind,
+          expiresOn: day,
+          data: z
+            .string()
+            .max(Math.ceil(DOCUMENT_MAX_BYTES / 3) * 4)
+            .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+        }),
+        z.strictObject({ kind: DocumentKind, uploadId: z.uuid() }),
+      ]),
+    )
+    .max(DOCUMENT_KINDS_MAX)
+    .default([]),
+});
+export type OfflineSignInRequest = z.input<typeof OfflineSignInRequest>;
+export type OfflineSignInData = z.output<typeof OfflineSignInRequest>;
+
+/** The same answer however many times one sign-in is sent. */
+export const OfflineSignInResponse = z.object({
+  clientId: z.uuid(),
+  outcome: z.enum(['signed_in', 'stopped']),
+  receivedAt: z.iso.datetime({ offset: true }),
+});
+export type OfflineSignInResponse = z.infer<typeof OfflineSignInResponse>;
+
+/** At most this many kept sign-ins in one request; one with a file goes alone. */
+export const OFFLINE_BATCH_MAX = 25;
+
+/** Kept sign-ins, oldest first. Each is stored, or refused, on its own. */
+export const OfflineBatchRequest = z.strictObject({
+  signIns: z.array(OfflineSignInRequest).min(1).max(OFFLINE_BATCH_MAX),
+});
+export type OfflineBatchRequest = z.input<typeof OfflineBatchRequest>;
+
+/** One answer per sign-in, in the order sent. */
+export const OfflineBatchResponse = z.object({
+  results: z.array(
+    z.union([
+      OfflineSignInResponse,
+      z.object({
+        clientId: z.uuid(),
+        error: z.object({ code: ErrorCode, message: z.string() }),
+      }),
+    ]),
+  ),
+});
+export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;
+
+/**
+ * A sign-out a visitor's own phone made with no signal (decision 0094), sent
+ * later to its pass: the phone's clock when they tapped Sign out, and when it
+ * sent it. The visit is closed when the server receives it; the phone's time
+ * is kept beside it.
+ */
+export const OfflineSignOutRequest = z.strictObject({
+  recordedAt: z.iso.datetime({ offset: true }),
+  sentAt: z.iso.datetime({ offset: true }),
+});
+export type OfflineSignOutRequest = z.infer<typeof OfflineSignOutRequest>;

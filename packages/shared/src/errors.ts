@@ -32,6 +32,18 @@ export const ErrorCode = z.enum([
   'upload_received',
   // A pack update that is no longer the one shown: applied already, or newer (decision 0078).
   'pack_update_changed',
+  // An invite link that was canceled, used, or is past the day after its date (decision 0088).
+  'invite_ended',
+  // A sign-in or sign-out kept with no signal for longer than the device keeps one (decisions 0090, 0094): 410.
+  'offline_expired',
+  // A kiosk sign-in whose id the server already has (decision 0090): 409. It was stored once.
+  'already_received',
+  // The site has a safety video this visitor has not watched, and they may
+  // watch it at the gate now (decision 0089): 409.
+  'video_needed',
+  // The same, where the site does not show it at the gate: watch it on the
+  // phone before arriving (from the invite), then sign in (decision 0089): 409.
+  'video_before_arrival',
   'internal',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -45,6 +57,11 @@ export const ErrorResponse = z.object({
      * without the file. False where the site blocks missing documents.
      */
     canContinue: z.boolean().optional(),
+    /**
+     * The request's id, as the server's log has it (decision 0085): the staff
+     * app's Help email carries the last one, so support can find what failed.
+     */
+    id: z.string().max(40).optional(),
   }),
 });
 export type ErrorResponse = z.infer<typeof ErrorResponse>;

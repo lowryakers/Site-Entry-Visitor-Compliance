@@ -244,3 +244,44 @@ upload, or one never sent, is refused as before
 (`test/api/bol-verifier-race.test.ts`, `test/api/direct-uploads.test.ts`).
 A sign-in's upload is not affected: it names its visit only in the sign-in's
 own transaction.
+
+## Addendum (December 15, 2026): the verifier's tests have databases of their own
+
+The verifier claims due uploads across every organization, and each test file
+runs it against its own in-process bucket. In the shared test database another
+file's verifier could claim this file's upload between its ticket and its PUT,
+find no object in its own bucket, and put the next check off a minute
+(`next_check_at`); this file's run then skipped it (Checks failed once on
+d0a061f, run 49463263236, "a late document ... the page attaches after the
+verifier recorded it"). Not a product fault: with one bucket the upload is
+checked again the next minute, and the page's own attach records it at once.
+`direct-uploads` and `storage-swap` now use `isolatedDatabase()`, and the
+purge-isolation invariant became `cross-tenant-job-isolation`: a test file that
+runs a job taking the whole database from a source file whose SQL claims or
+purges across organizations or works the storage schema (read from the source:
+the storage jobs, the email outbox, webhook deliveries, the job runner), or
+calls an `app.claim_*` or `app.purge_*` function itself, must have its own
+database. It also moved `paper-forms`, `webhooks` and `account-functions`
+(which claimed up to 1000 of every file's queued email) to their own.
+
+## Addendum, December 17, 2026: Continue waits for a file still being set up
+
+**Accepted (owner, December 17, 2026).**
+
+Choosing a file first loads the sending code (`upload-engine`) as its own
+chunk; until it has arrived the step has no upload for the file. A Continue in
+that moment was dropped: the step flashed "file required", then showed the
+file as "Saved" with nothing moved on, on every certificate step (the QR code,
+the kiosk, the invite page). A slow connection, or a busy CI runner, made it
+likely (it failed one browser run of #146).
+
+- While a chosen file is being set up, Continue reads "Getting the file
+  ready…" (the existing `upload.preparing` text, EN and ES) and is disabled.
+- A submit made in that moment (for example from the keyboard) waits for the
+  file and then goes on, rather than being dropped.
+- The sending code is fetched when a document step opens, not at the first
+  file. It stays out of the initial JavaScript.
+
+`e2e/document-step-pending.spec.ts` delays only that chunk by 3 seconds and
+checks that one tap reaches the next step, on the QR code, the kiosk and the
+invite page; it fails without this change.

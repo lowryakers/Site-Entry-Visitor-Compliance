@@ -10,8 +10,9 @@
 //
 // A failing test lists the API's error answers it got (status, route and
 // code and message), so a flake says what the server said: a 409 or a 429 is not a guess.
-// It also lists the API requests that never got an answer (failed, or still
-// on their way when the test ended) and the answers that took over two
+// It also lists the API requests that never got an answer (failed, left
+// behind when the page loaded another document, or still on their way when
+// the test ended) and the answers that took over two
 // seconds, so a timeout says whether the site was slow, silent or never asked.
 import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
 
@@ -31,6 +32,11 @@ let testStart = 0;
 /** An answer slower than this is listed when the test fails. Diagnostics only: it waits for nothing. */
 const SLOW_MS = 2000;
 
+/** The order requests were sent in, across every page. */
+let sent = 0;
+const nextSequence = () => ++sent;
+const sequence = new WeakMap<object, number>();
+
 function watchApi(context: BrowserContext) {
   const started = new Map<object, number>();
   const label = (request: Request) =>
@@ -39,6 +45,7 @@ function watchApi(context: BrowserContext) {
     )}ms)`;
   const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/');
   context.on('request', (request) => {
+    sequence.set(request, nextSequence());
     if (!isApi(request)) return;
     started.set(request, Date.now());
     open.set(request, label(request));
@@ -48,6 +55,34 @@ function watchApi(context: BrowserContext) {
     const took = Date.now() - (started.get(request) ?? Date.now());
     if (took > SLOW_MS) slow.push(`${label(request)} took ${String(took)}ms`);
     open.delete(request);
+  });
+  // A page that loads a new document leaves its open requests behind: the
+  // browser reports neither an answer nor a failure for them, so without this
+  // they would read as "no answer", as if the site had hung. Only requests sent
+  // before that navigation began count; the new document's own come after it.
+  context.on('page', (page) => {
+    let navigatedAt = 0;
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame())
+        navigatedAt = sequence.get(request) ?? nextSequence();
+    });
+    page.on('domcontentloaded', () => {
+      const at = Date.now() - testStart;
+      for (const [request, line] of open) {
+        if ((sequence.get(request) ?? Infinity) >= navigatedAt) continue;
+        let mine = false;
+        try {
+          mine = (request as Request).frame().page() === page;
+        } catch {
+          // A service worker's request has no frame.
+        }
+        if (!mine) continue;
+        unanswered.push(
+          `left behind: ${line} when the page loaded ${new URL(page.url()).pathname} at +${String(at)}ms; its answer was never read`,
+        );
+        open.delete(request);
+      }
+    });
   });
   context.on('requestfailed', (request) => {
     if (!isApi(request)) return;

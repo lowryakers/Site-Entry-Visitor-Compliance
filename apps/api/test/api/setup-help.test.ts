@@ -326,7 +326,10 @@ describe('Want us to set this up?', () => {
     const rendered = renderEmail('setup_help_request', mail?.data, 'en');
     expect(rendered.text).not.toContain('our form');
     expect(rendered.text).not.toContain(site.email);
-    expect(rendered.text).toContain('/setup#team');
+    // The staff app lives under /app (the app-links invariant checks every such link).
+    expect(new URL(String(mail?.data.link)).pathname + new URL(String(mail?.data.link)).hash).toBe(
+      '/app/setup#team',
+    );
     // The audit entry outlives the file, so it does not carry its name.
     const [entry] = await auditOf(orgId, 'setup_form.uploaded');
     expect(JSON.stringify(entry?.data)).not.toContain('our form');

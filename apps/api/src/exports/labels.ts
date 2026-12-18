@@ -21,6 +21,10 @@ const en = {
   host: 'Visiting',
   contact: 'Contact',
   signedIn: 'Signed in',
+  // A sign-in kept with no signal on a kiosk tablet or a visitor's phone (decisions 0090, 0094): both clocks.
+  recordedOffline: 'Recorded offline {recorded} (the device’s clock), received at {received}',
+  // A sign-out kept with no signal on a visitor's phone (decision 0094): both clocks.
+  signedOutOffline: 'Signed out offline {recorded} (the phone’s clock), received at {received}',
   signedOut: 'Signed out',
   language: 'Language',
   answers: 'Answers',
@@ -36,7 +40,14 @@ const en = {
   covered: 'Covered by an earlier signature',
   coveredBy: 'Covered by signature on {date}',
   coveredRecord: 'Signed in visit record {id}',
+  videoWatched: 'Safety video watched, version {n}, {at}',
+  'video.invite': 'On the invite page, before arriving',
+  'video.gate': 'At the gate',
+  'video.phone': 'On their own phone, from the code at the gate',
+  'video.earlier': 'On an earlier visit, with the same phone',
   'csv.covered': 'Agreements covered by an earlier signature',
+  'csv.recordedOffline': 'Recorded offline (the device’s clock)',
+  'csv.signedOutOffline': 'Signed out offline (the phone’s clock)',
   appendix: 'Agreement wording',
   page: 'Page {n} of {total}',
   visitId: 'Record',
@@ -83,6 +94,17 @@ const en = {
   'previous.noDates': 'Dates covered not given',
   'previous.uploaded': 'Uploaded {date} by {name}',
   'previous.fingerprint': 'File fingerprint (SHA-256)',
+  // Paper sheets added after a paper day (decision 0087).
+  'paper.title': 'Paper backup, not signed evidence',
+  'paper.note':
+    'The site filled in these sheets on paper and later added a photo or scan of each to Entrisa. No one signed them in Entrisa, and they are not counted as visits. The fingerprint shows whether a file has changed since it was added.',
+  'paper.covers': 'Covers {from} to {to}',
+  'paper.coversDay': 'Covers {from}',
+  'paper.added': 'Added {date} by {name}',
+  'paper.names': 'Names typed from the sheet ({n}): {names}',
+  'paper.noNames': 'No names typed from the sheet',
+  'paper.fingerprint': 'File fingerprint (SHA-256)',
+  'cover.paper': 'Paper backup sheets: {n} (not counted as visits)',
   // The cover's summary (decision 0070): counts, never reasons or names.
   'cover.summary': 'Summary',
   'cover.byType': 'Visits by visitor type',
@@ -95,7 +117,7 @@ const en = {
   'seal.title': 'Records seal',
   'seal.newest': 'Newest seal, for {day}:',
   'seal.note':
-    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident.',
+    'Each night Entrisa makes a SHA-256 fingerprint of the day’s signatures, agreement wording, documents, paper sheets added and audit log, chained to the day before. A record changed afterwards would no longer match its seal: the records are tamper-evident. Unless they turn it off, the site’s owners get the week’s seals by email each Monday: a copy kept outside Entrisa.',
   'seal.after': 'Days after {day} are not sealed yet.',
   'seal.none': 'No seal yet. The first is made the night after the site’s first day.',
   generatedByAuditor: 'an auditor’s link from {name}',
@@ -147,6 +169,12 @@ const es: Record<ExportLabel, string> = {
   host: 'Visita a',
   contact: 'Contacto',
   signedIn: 'Entrada',
+  // es: needs a native read
+  recordedOffline:
+    'Registrado sin conexión {recorded} (reloj del dispositivo), recibido a las {received}',
+  // es: needs a native read
+  signedOutOffline:
+    'Salida registrada sin conexión {recorded} (reloj del teléfono), recibida a las {received}',
   signedOut: 'Salida',
   language: 'Idioma',
   answers: 'Respuestas',
@@ -162,7 +190,21 @@ const es: Record<ExportLabel, string> = {
   covered: 'Cubiertos por una firma anterior',
   coveredBy: 'Cubierto por la firma del {date}',
   coveredRecord: 'Firmado en la visita con registro {id}',
+  // es: needs a native read
+  videoWatched: 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'video.gate': 'En la entrada',
+  // es: needs a native read
+  'video.phone': 'En su propio teléfono, con el código de la entrada',
+  // es: needs a native read
+  'video.earlier': 'En una visita anterior, con el mismo teléfono',
   'csv.covered': 'Acuerdos cubiertos por una firma anterior',
+  // es: needs a native read
+  'csv.recordedOffline': 'Registrado sin conexión (reloj del dispositivo)',
+  // es: needs a native read
+  'csv.signedOutOffline': 'Salida registrada sin conexión (reloj del teléfono)',
   appendix: 'Texto de los acuerdos',
   page: 'Página {n} de {total}',
   visitId: 'Registro',
@@ -207,6 +249,17 @@ const es: Record<ExportLabel, string> = {
   'previous.noDates': 'No se indicaron las fechas que cubre',
   'previous.uploaded': 'Subido el {date} por {name}',
   'previous.fingerprint': 'Huella del archivo (SHA-256)',
+  // es: needs a native read (paper sheets, decision 0087)
+  'paper.title': 'Respaldo en papel, no es evidencia firmada',
+  'paper.note':
+    'El sitio llenó estas hojas en papel y después agregó a Entrisa una foto o un escaneo de cada una. Nadie las firmó en Entrisa y no se cuentan como visitas. La huella muestra si un archivo cambió desde que se agregó.',
+  'paper.covers': 'Cubre del {from} al {to}',
+  'paper.coversDay': 'Cubre el {from}',
+  'paper.added': 'Agregada el {date} por {name}',
+  'paper.names': 'Nombres escritos de la hoja ({n}): {names}',
+  'paper.noNames': 'No se escribieron nombres de la hoja',
+  'paper.fingerprint': 'Huella del archivo (SHA-256)',
+  'cover.paper': 'Hojas de respaldo en papel: {n} (no se cuentan como visitas)',
   // es: needs a native read (the cover's summary and the roll calls, below)
   'cover.summary': 'Resumen',
   'cover.byType': 'Visitas por tipo de visitante',
@@ -218,8 +271,9 @@ const es: Record<ExportLabel, string> = {
   // es: needs a native read (the records seal and the auditor's link)
   'seal.title': 'Sello de los registros',
   'seal.newest': 'Sello más reciente, del {day}:',
+  // es: needs a native read (the last sentence, decision 0085)
   'seal.note':
-    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración.',
+    'Cada noche Entrisa calcula una huella SHA-256 de las firmas, los textos de los acuerdos, los documentos, las hojas en papel agregadas y el registro de auditoría del día, encadenada a la del día anterior. Un registro cambiado después ya no coincidiría con su sello: los registros muestran cualquier alteración. Salvo que lo desactiven, los dueños del sitio reciben cada lunes por correo los sellos de la semana: una copia que queda fuera de Entrisa.',
   'seal.after': 'Los días después del {day} aún no tienen sello.',
   'seal.none': 'Aún no hay sello. El primero se calcula la noche después del primer día del sitio.',
   generatedByAuditor: 'un enlace para auditor de {name}',

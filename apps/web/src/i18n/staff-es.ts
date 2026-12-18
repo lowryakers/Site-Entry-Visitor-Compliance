@@ -210,6 +210,16 @@ export const staffEs: StaffMessages = {
   'rollCall.back': 'Volver a quién está en el sitio',
   // Roll call with no signal (decision 0071).
   // es: needs a native read
+  // es: needs a native read
+  'onSite.notSent': 'Aún no enviado',
+  // es: needs a native read
+  'visit.videoOffline': 'Video de seguridad no visto (sin conexión)',
+  // es: needs a native read
+  'onSite.notSentNote':
+    'Se registró en esta tableta sin señal a las {time}. Se envía cuando vuelva la señal.',
+  // es: needs a native read
+  'rollCall.notSent':
+    'Aún no están en esta lista: se registraron en esta tableta sin señal. Búsquelos también: {names}.',
   'onSite.saved':
     'Sin señal. Esta es la lista guardada en este teléfono a las {time}: {n} en el sitio entonces.',
   // es: needs a native read
@@ -276,6 +286,8 @@ export const staffEs: StaffMessages = {
   'previous.keep': 'Conservar',
   'previous.deleted': 'Se eliminó {name}.',
   'setup.nav.previous': 'Sistema anterior',
+  // es: needs a native read
+  'setup.nav.paper': 'Hojas en papel',
   'visit.notFound': 'Esta visita no es de este sitio.',
   'staff.notFound': 'Página no encontrada',
   'staff.notFound.back': 'Ir a En el sitio',
@@ -361,6 +373,16 @@ export const staffEs: StaffMessages = {
   'setup.back': 'Volver a configuración',
   'setup.save': 'Guardar cambios',
   'setup.saved': 'Guardado',
+  // es: needs a native read
+  'setup.saving': 'Guardando…',
+  // es: needs a native read
+  'leaveWhileSaving.title': 'Todavía se está guardando',
+  // es: needs a native read
+  'leaveWhileSaving.body': 'Todavía se está guardando un cambio. Si sale ahora, puede perderse.',
+  // es: needs a native read
+  'leaveWhileSaving.stay': 'Permanecer en esta página',
+  // es: needs a native read
+  'leaveWhileSaving.leave': 'Salir de todos modos',
   'setup.noChanges': 'Sin cambios',
   'setup.saveFailed': 'No se guardó: {reason}',
   'setup.english': 'Inglés',
@@ -1005,4 +1027,413 @@ export const staffEs: StaffMessages = {
   'previous.uploadedMany': 'Se subieron {n} archivos.',
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
+  // es: needs a native read
+  'nav.invites': 'Invitaciones',
+  // es: needs a native read
+  'invites.title': 'Invitar a un visitante',
+  // es: needs a native read
+  'invites.intro':
+    'Recibe un correo con un enlace para dar sus datos, firmar los acuerdos y agregar un certificado antes de llegar. En el sitio escanea el código QR y contesta allí las preguntas de salud.',
+  // es: needs a native read
+  'invites.name': 'Nombre del visitante',
+  // es: needs a native read
+  'invites.email': 'Correo del visitante',
+  // es: needs a native read
+  'invites.type': 'Tipo de visitante',
+  // es: needs a native read
+  'invites.day': 'Día de la visita',
+  // es: needs a native read
+  'invites.dayHint': 'El enlace funciona hasta el final del día siguiente.',
+  // es: needs a native read
+  'invites.language': 'Idioma del correo',
+  // es: needs a native read
+  'invites.send': 'Enviar invitación',
+  // es: needs a native read
+  'invites.sending': 'Enviando…',
+  // es: needs a native read
+  'invites.sent': 'Invitación enviada a {email}.',
+  // es: needs a native read
+  'invites.failed': 'No se envió la invitación. Revise los datos e inténtelo de nuevo.',
+  // es: needs a native read
+  'invites.nameRequired': 'Escriba su nombre.',
+  // es: needs a native read
+  'invites.dayInvalid': 'Elija hoy o un día posterior.',
+  // es: needs a native read
+  'invites.listTitle': 'Invitados',
+  // es: needs a native read
+  'invites.none': 'No hay nadie invitado para hoy ni para después.',
+  // es: needs a native read
+  'invites.status.sent': 'Invitación enviada',
+  // es: needs a native read
+  'invites.status.ready': 'Listo: datos y acuerdos entregados',
+  // es: needs a native read
+  'invites.status.arrived': 'Llegó',
+  // es: needs a native read
+  'invites.status.canceled': 'Cancelada',
+  // es: needs a native read
+  'invites.status.ended': 'Terminada',
+  // es: needs a native read
+  'invites.cancel': 'Cancelar la invitación de {name}',
+  // es: needs a native read
+  'invites.openVisit': 'Abrir la visita',
+  // es: needs a native read
+  'invites.on': '{day} · {type}',
+  // es: needs a native read
+  'visit.beforeArrival': 'Firmado antes de llegar, con la invitación',
+  // Staff emails and Help (decision 0085).
+  // es: needs a native read
+  'help.button': 'Ayuda',
+  // es: needs a native read
+  'help.title': '¿Necesita ayuda?',
+  // es: needs a native read
+  'help.replies':
+    'Escríbanos. Respondemos en 1 día hábil, hora de Utah. Los fines de semana no hay respuesta.',
+  // es: needs a native read
+  'help.email': 'Escribir a {email}',
+  // es: needs a native read
+  'help.lastError': 'Código del último error: {id}',
+  // es: needs a native read
+  'help.close': 'Cerrar',
+  // es: needs a native read
+  'help.subject': 'Ayuda con {site}',
+  // es: needs a native read
+  'help.mailBody': 'Sitio: {site}\nPágina: {page}\nCódigo del último error: {id}\n\nQué pasó:\n',
+  // es: needs a native read
+  'help.noError': 'ninguno',
+  // es: needs a native read
+  'hosts.alertFailed': 'El último aviso a este correo no llegó. Revise el correo.',
+  // es: needs a native read
+  'onSite.alertFailed': '{host} no recibió el aviso: el correo no se pudo enviar.',
+  // es: needs a native read
+  'setup.nav.emails': 'Correos',
+  // es: needs a native read
+  'emails.title': 'Correos',
+  // es: needs a native read
+  'emails.weekly': 'Resumen semanal para los dueños',
+  // es: needs a native read
+  'emails.weeklyHint':
+    'Cada lunes por la mañana, una línea: los registros de la semana pasada, los avisos a anfitriones enviados y los que fallaron. Debajo, los sellos de los registros de la semana, una copia que queda fuera de Entrisa.',
+  // es: needs a native read
+  'emails.daily': 'Registro diario del sitio',
+  // es: needs a native read
+  'emails.dailyHint':
+    'Cada mañana, los registros de ayer se envían a un correo: nombres, empresas, tipo de visitante, anfitrión y horas. Nunca las respuestas de salud o seguridad. Los días sin registros no se envía nada. Ese correo no necesita una cuenta de Entrisa, así que quien lo lea verá los nombres de los visitantes.',
+  // es: needs a native read
+  'emails.dailyTo': 'Enviar el registro a',
+  // es: needs a native read
+  'emails.dailyStart': 'Empezar el registro diario',
+  // es: needs a native read
+  'emails.dailyOn': 'Cada mañana, el registro de ayer se envía a',
+  // es: needs a native read
+  'emails.dailyStop': 'Detener el registro diario',
+  // es: needs a native read
+  'paperForm.open': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.openHint':
+    'Envíe una foto, un PDF o el texto de una copia en blanco del formulario de registro que usa hoy, y reciba un borrador de sus tipos de visitante, preguntas y acuerdos para revisar.',
+  // es: needs a native read
+  'paperForm.back': 'Volver a Configuración',
+  // es: needs a native read
+  'paperForm.backToStart': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.title': 'Empezar con su formulario actual',
+  // es: needs a native read
+  'paperForm.sendTitle': 'Envíe su formulario',
+  // es: needs a native read
+  'paperForm.intro':
+    'Envíe una copia en blanco del formulario de registro que usa hoy: una foto, un PDF o su texto. Preparamos a partir de él un borrador de sus tipos de visitante, preguntas de sí o no y acuerdos, con sus palabras, y una versión en español. Nada cambia en su sitio hasta que vea la vista previa y agregue cada tipo de visitante.',
+  // es: needs a native read
+  'paperForm.privacy':
+    'Un modelo de IA de Anthropic lee su formulario para preparar el borrador. Borramos el formulario en cuanto el borrador está listo, o si no se puede preparar. El borrador se borra {hours} horas después de enviar el formulario.',
+  // es: needs a native read
+  'paperForm.blankTitle': 'Envíe solo un formulario en blanco',
+  // es: needs a native read
+  'paperForm.blankBody':
+    'Use una copia que ningún visitante haya llenado: sin nombres, firmas, teléfonos, fechas ni respuestas. Nunca envíe una copia llenada ni las respuestas de nadie a preguntas de salud. Si el formulario muestra los datos de un visitante, lo borramos sin preparar un borrador.',
+  // es: needs a native read
+  'paperForm.onlyHere':
+    'Borramos este formulario en cuanto el borrador estuvo listo. Solo se ve aquí hasta que salga de esta página. El borrador se guarda hasta el {date}.',
+  // es: needs a native read
+  'paperForm.formDeleted':
+    'Borramos su formulario en cuanto el borrador estuvo listo. El borrador se guarda hasta el {date}.',
+  // es: needs a native read
+  'paperForm.choose': 'Enviar una foto o un PDF',
+  // es: needs a native read
+  'paperForm.sending': 'Enviando…',
+  // es: needs a native read
+  'paperForm.paste': 'O pegue el texto de su formulario',
+  // es: needs a native read
+  'paperForm.draftText': 'Preparar con este texto',
+  // es: needs a native read
+  'paperForm.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'paperForm.unreadableFile': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'paperForm.drafts': 'Sus borradores',
+  // es: needs a native read
+  'paperForm.source.photo': 'Foto',
+  // es: needs a native read
+  'paperForm.source.pdf': 'PDF',
+  // es: needs a native read
+  'paperForm.source.text': 'Texto pegado',
+  // es: needs a native read
+  'paperForm.state.reading': 'Leyendo…',
+  // es: needs a native read
+  'paperForm.state.ready': 'Listo para revisar',
+  // es: needs a native read
+  'paperForm.state.failed': 'Sin borrador',
+  // es: needs a native read
+  'paperForm.deletes': 'Se borra el {date}',
+  // es: needs a native read
+  'paperForm.gone':
+    'Este borrador ya no está. Los borradores se borran un día después de enviar el formulario.',
+  // es: needs a native read
+  'paperForm.draftTitle': 'Su borrador',
+  // es: needs a native read
+  'paperForm.reading': 'Leyendo su formulario. Puede tardar un minuto.',
+  // es: needs a native read
+  'paperForm.failure.unreadable':
+    'No encontramos un formulario de registro en lo que envió. Pruebe con una foto más clara o pegue el texto.',
+  // es: needs a native read
+  'paperForm.failure.filled_in':
+    'Este formulario tiene los datos de un visitante, así que lo borramos sin preparar un borrador. Envíe una copia en blanco.',
+  // es: needs a native read
+  'paperForm.failure.invalid':
+    'No pudimos preparar un borrador que sirva para Entrisa con este formulario. Inténtelo de nuevo o pegue el texto.',
+  // es: needs a native read
+  'paperForm.failure.unavailable':
+    'No se pueden preparar borradores en este momento. Inténtelo de nuevo en unos minutos.',
+  // es: needs a native read
+  'paperForm.tryAgain': 'Intentar de nuevo',
+  // es: needs a native read
+  'paperForm.check':
+    'Compare cada parte con su formulario. El español se tradujo por usted: pida a una persona que hable español que lo lea antes que sus visitantes.',
+  // es: needs a native read
+  'paperForm.nativeRead': 'Necesita revisión de un hablante nativo',
+  // es: needs a native read
+  'paperForm.unsure': 'No estamos seguros:',
+  // es: needs a native read
+  'paperForm.original': 'Su formulario',
+  // es: needs a native read
+  'paperForm.photoAlt': 'La foto de su formulario',
+  // es: needs a native read
+  'paperForm.openPdf': 'Abrir su PDF',
+  // es: needs a native read
+  'paperForm.questions': 'Preguntas',
+  // es: needs a native read
+  'paperForm.noQuestions': 'Sin preguntas.',
+  // es: needs a native read
+  'paperForm.stops': 'Quien responda {answer} no puede entrar y ve: “{message}”',
+  // es: needs a native read
+  'paperForm.yes': 'Sí',
+  // es: needs a native read
+  'paperForm.no': 'No',
+  // es: needs a native read
+  'paperForm.agreements': 'Acuerdos',
+  // es: needs a native read
+  'paperForm.noAgreements': 'Sin acuerdos.',
+  // es: needs a native read
+  'paperForm.spanish': 'Versión en español',
+  // es: needs a native read
+  'paperForm.insurance': 'Pide un certificado de seguro.',
+  // es: needs a native read
+  'paperForm.preview': 'Vista previa como visitante',
+  // es: needs a native read
+  'paperForm.previewTitle': 'Lo que ve un visitante',
+  // es: needs a native read
+  'paperForm.previewLanguage': 'Idioma de la vista previa',
+  'paperForm.previewIn.en': 'English',
+  'paperForm.previewIn.es': 'Español',
+  'paperForm.previewYes.en': 'Yes',
+  'paperForm.previewYes.es': 'Sí',
+  'paperForm.previewNo.en': 'No',
+  'paperForm.previewNo.es': 'No',
+  // es: needs a native read
+  'paperForm.previewFirst': 'Véalo en vista previa antes de agregarlo.',
+  // es: needs a native read
+  'paperForm.approve': 'Agregar {name} a su sitio',
+  // es: needs a native read
+  'paperForm.added': '{name} ya está en su sitio.',
+  // es: needs a native read
+  'paperForm.edit': 'Cambiarlo',
+  // es: needs a native read
+  'paperForm.discard': 'Borrar este borrador ahora',
+  // The site's safety video (decision 0089).
+  // es: needs a native read
+  'setup.nav.video': 'Video de seguridad',
+  // es: needs a native read
+  'video.loadFailed':
+    'No cargó la configuración del video de seguridad. Actualice la página para intentarlo de nuevo.',
+  // es: needs a native read
+  'video.setup.title': 'Video de seguridad',
+  // es: needs a native read
+  'video.setup.intro':
+    'Los visitantes lo ven en su teléfono antes de llegar (desde su invitación) o en la entrada. Un MP4 de hasta {mb} MB, guardado de forma privada. Solo cuenta si el video se ve hasta el final sin adelantarlo.',
+  // es: needs a native read
+  'video.setup.none': 'Todavía no hay video de seguridad. No se pide a los visitantes ver uno.',
+  // es: needs a native read
+  'video.setup.current': 'Versión {n}, agregada el {date} ({mb} MB).',
+  // es: needs a native read
+  'video.setup.choose': 'Elegir un MP4',
+  // es: needs a native read
+  'video.setup.replace': 'Reemplazar el video',
+  // es: needs a native read
+  'video.setup.replaceNote':
+    'Un video nuevo reemplaza a este. A los visitantes que vieron esta versión se les pide ver la nueva.',
+  // es: needs a native read
+  'video.setup.remove': 'Quitar',
+  // es: needs a native read
+  'video.setup.tooLarge': 'Ese video pesa más de {mb} MB. Elija un MP4 más pequeño.',
+  // es: needs a native read
+  'video.setup.uploading': 'Carga en curso… {percent} %',
+  // es: needs a native read
+  'video.setup.captions': 'Subtítulos (opcional, .vtt)',
+  // es: needs a native read
+  'video.setup.captionsEn': 'Inglés',
+  // es: needs a native read
+  'video.setup.captionsEs': 'Español',
+  // es: needs a native read
+  'video.setup.captionsAdded': 'Agregados',
+  // es: needs a native read
+  'video.setup.captionsNone': 'Ninguno',
+  // es: needs a native read
+  'video.setup.captionsAdd': 'Agregar subtítulos',
+  // es: needs a native read
+  'video.setup.captionsReplace': 'Reemplazar subtítulos',
+  // es: needs a native read
+  'video.setup.removeEn': 'Quitar los subtítulos en inglés',
+  // es: needs a native read
+  'video.setup.removeEs': 'Quitar los subtítulos en español',
+  // es: needs a native read
+  'video.setup.atGate': 'Los visitantes también pueden verlo en la entrada',
+  // es: needs a native read
+  'video.setup.atGateNote':
+    'Si está apagado: a quien no lo haya visto se le pide verlo en su teléfono antes de registrarse.',
+  // es: needs a native read
+  'video.setup.preview': 'Ver el video',
+  // es: needs a native read
+  'visit.video': 'Video de seguridad visto, versión {n}, {at}',
+  // es: needs a native read
+  'visit.video.invite': 'En la página de la invitación, antes de llegar',
+  // es: needs a native read
+  'visit.video.gate': 'En la entrada',
+  // es: needs a native read
+  'visit.video.earlier': 'En una visita anterior, con el mismo teléfono',
+  // es: needs a native read (paper sheets, decision 0087, below)
+  'paper.title': 'Hojas en papel',
+  'paper.hint':
+    'Después de un día en que las personas se registraron en papel, agregue una foto o un PDF de cada hoja. Se guarda con sus registros como respaldo en papel, con una huella, y aparece en el paquete de auditoría aparte de las visitas firmadas. Nunca se cuenta como una visita.',
+  // es: needs a native read
+  'paper.print': 'Imprimir una hoja en blanco',
+  // es: needs a native read
+  'paper.empty': 'No se ha agregado ninguna hoja en papel.',
+  // es: needs a native read
+  'paper.listLabel': 'Hojas en papel agregadas',
+  // es: needs a native read
+  'paper.covers': 'Del {from} al {to}',
+  // es: needs a native read
+  'paper.by': 'Agregada el {date} por {name}',
+  // es: needs a native read
+  'paper.names': '{n} nombres escritos',
+  // es: needs a native read
+  'paper.noNames': 'No se escribieron nombres',
+  // es: needs a native read
+  'paper.download': 'Descargar {name}',
+  // es: needs a native read
+  'paper.dates': 'Días que cubre esta hoja',
+  // es: needs a native read
+  'paper.from': 'Primer día',
+  // es: needs a native read
+  'paper.to': 'Último día',
+  // es: needs a native read
+  'paper.datesInvalid':
+    'Indique el primer y el último día; el primero no puede ser después del último.',
+  // es: needs a native read
+  'paper.datesFuture': 'Una hoja solo puede cubrir días que ya pasaron.',
+  // es: needs a native read
+  'paper.datesTooLong': 'Una hoja cubre {days} días como máximo. Agregue cada hoja por separado.',
+  // es: needs a native read
+  'paper.namesLabel': 'Nombres en la hoja (opcional)',
+  // es: needs a native read
+  'paper.namesHint': 'Uno por línea. Se muestran con la hoja, nunca como visitas.',
+  // es: needs a native read
+  'paper.namesTooMany': 'Escriba {max} nombres como máximo.',
+  // es: needs a native read
+  'paper.stays':
+    'Una hoja que usted agregue se queda con sus registros hasta que termine su periodo de registros. No se puede quitar, así que revise la foto antes.',
+  // es: needs a native read
+  'paper.add': 'Agregar hoja en papel',
+  // es: needs a native read
+  'paper.adding': 'Agregando…',
+  // es: needs a native read
+  'paper.added': 'Se agregó la hoja en papel.',
+  // es: needs a native read
+  'paper.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
+  // es: needs a native read
+  'paper.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read
+  'locations.title': 'Ubicaciones',
+  // es: needs a native read
+  'locations.hint': 'Cada ubicación tiene su propio código QR. Su plan se cobra por ubicación.',
+  // es: needs a native read
+  'locations.countOne': '{n} ubicación',
+  // es: needs a native read
+  'locations.countMany': '{n} ubicaciones',
+  // es: needs a native read
+  'locations.added': 'Agregada el {date}',
+  // es: needs a native read
+  'locations.poster': 'Cartel QR',
+  // es: needs a native read
+  'locations.posterOf': 'Cartel QR de {name}',
+  // es: needs a native read
+  'locations.add': 'Agregar una ubicación',
+  // es: needs a native read
+  'locations.newTitle': 'Nueva ubicación',
+  // es: needs a native read
+  'locations.name': 'Nombre de la ubicación',
+  // es: needs a native read
+  'locations.sameSetup':
+    'Usa los tipos de visitante, acuerdos, reglas y video de seguridad de este sitio, y tiene su propio código QR.',
+  // es: needs a native read
+  'locations.continue': 'Continuar',
+  // es: needs a native read
+  'locations.cancel': 'Cancelar',
+  // es: needs a native read
+  'locations.confirmTitle': 'Revise antes de agregar',
+  // es: needs a native read
+  'locations.confirmMonth':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al mes. Stripe agrega {prorated} por el resto de este período de facturación en su próxima factura.',
+  // es: needs a native read
+  'locations.confirmYear':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al año. Stripe agrega {prorated} por el resto de este período de facturación en su próxima factura.',
+  // es: needs a native read
+  'locations.confirmTrialMonth':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al mes, a partir del primer cobro después de que termine su prueba gratis el {date}. No se cobra nada ahora.',
+  // es: needs a native read
+  'locations.confirmTrialYear':
+    '¿Agregar {name}? Su plan pasa de {from} a {to}: {total} al año, a partir del primer cobro después de que termine su prueba gratis el {date}. No se cobra nada ahora.',
+  // es: needs a native read
+  'locations.confirmEnds':
+    'Su plan está programado para terminar el {date}. Agregar una ubicación no cambia eso.',
+  // es: needs a native read
+  'locations.confirmNone':
+    '¿Agregar {name}? No se cobra nada ahora. Su plan se cobra por ubicación, así que cuando empiece contará {count}.',
+  // es: needs a native read
+  'locations.confirmAdd': 'Agregar ubicación',
+  // es: needs a native read
+  'locations.adding': 'Agregando…',
+  // es: needs a native read
+  'locations.done': 'Se agregó {name}.',
+  // es: needs a native read
+  'locations.newTotalMonth': 'Su plan ahora es de {total} al mes.',
+  // es: needs a native read
+  'locations.newTotalYear': 'Su plan ahora es de {total} al año.',
+  // es: needs a native read
+  'locations.printPoster': 'Imprimir el cartel QR de {name}',
+  // es: needs a native read
+  'locations.addAnother': 'Agregar otra ubicación',
+  // es: needs a native read
+  'locations.previewFailed': 'No se pudo revisar su plan: {reason}. No se agregó nada.',
+  // es: needs a native read
+  'locations.addFailed': 'No se pudo agregar la ubicación: {reason}. Inténtelo de nuevo.',
 };

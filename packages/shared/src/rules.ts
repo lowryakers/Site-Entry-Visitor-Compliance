@@ -78,9 +78,78 @@ export const HELPER_DAYS = 7;
 /** How long a form sent for setup help is kept. */
 export const SETUP_FORM_DAYS = 30;
 
+// ── Draft a setup from the paper form (decision 0083) ───────────────────────
+
+/** A draft is deleted this many hours after its form was sent (the form itself, once read). */
+export const PAPER_FORM_HOURS = 24;
+/** The longest pasted form, in characters. */
+export const PAPER_FORM_TEXT_MAX = 20_000;
+/** Forms one site may have read in a day: each reading is a paid call to the model. */
+export const PAPER_FORMS_PER_DAY = 10;
+
 // ── Auditor links (decision 0082) ───────────────────────────────────────────
 
 /** A link to share with an auditor works this many days unless changed. */
 export const AUDITOR_LINK_DAYS = 7;
 /** And never more than this many. */
 export const AUDITOR_LINK_MAX_DAYS = 30;
+
+/** A screening question: yes or no, with the one answer that lets a visitor in (decision 0021). */
+export interface ScreeningQuestion extends ConditionalQuestion {
+  type: string;
+  allowedAnswer?: 'yes' | 'no' | undefined;
+}
+
+const isScreening = (
+  q: ScreeningQuestion,
+): q is ScreeningQuestion & { allowedAnswer: 'yes' | 'no' } =>
+  q.type === 'yes_no' && q.allowedAnswer !== undefined;
+
+/**
+ * The first screening question asked whose answer stops entry, or null when
+ * every one asked was passed. A kiosk with no signal decides here, from the
+ * questions it last loaded (decision 0090); the API decides the same way.
+ */
+export function stoppedBy<Q extends ScreeningQuestion>(
+  questions: readonly Q[],
+  answers: Readonly<Record<string, string | undefined>>,
+): Q | null {
+  return (
+    shownQuestions(questions, answers).find(
+      (q) => isScreening(q) && (answers[q.key] ?? '').trim() !== q.allowedAnswer,
+    ) ?? null
+  );
+}
+
+/** Whether a question is a screening question, whose answer is never kept or sent offline. */
+export const isScreeningQuestion = (q: ScreeningQuestion): boolean => isScreening(q);
+
+/**
+ * The answers as they must have been for a sign-in that passed screening: the
+ * other answers as given, and each screening question asked answered with its
+ * allowed answer. An offline kiosk sends only "passed" (decision 0090); the API
+ * rebuilds which questions were asked from this, never from a sent answer.
+ */
+export function withPassedScreening(
+  questions: readonly ScreeningQuestion[],
+  answers: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const filled: Record<string, string> = { ...answers };
+  const asked = new Set<string>();
+  for (const q of questions) {
+    const condition = q.showIf;
+    if (
+      condition &&
+      !(asked.has(condition.question) && filled[condition.question] === condition.equals)
+    )
+      continue;
+    asked.add(q.key);
+    if (isScreening(q)) filled[q.key] = q.allowedAnswer;
+  }
+  return filled;
+}
+
+/** An offline kiosk sign-in not sent after this long: the tablet tells staff (decision 0090). */
+export const OFFLINE_ALERT_HOURS = 24;
+/** An offline kiosk sign-in not sent after this long is dropped from the tablet, and refused by the API. */
+export const OFFLINE_EXPIRE_DAYS = 7;

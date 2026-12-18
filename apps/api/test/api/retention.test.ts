@@ -151,13 +151,19 @@ describe('the nightly purge', () => {
     const site = await signUpAndSignIn(app);
     await guestSignsIn(site, 'Kept');
     const orgId = await orgOf(site);
-    const code = await sqlstateOf(() =>
-      withTenant(db, orgId, async (tx) => {
-        await sql`SELECT set_config('app.retention_purge', 'on', true)`.execute(tx);
-        await sql`DELETE FROM signatures`.execute(tx);
-      }),
-    );
-    expect(code).toBe('SEA01');
+    await withTenant(db, orgId, (tx) => FACTORIES.booking_files(tx, orgId));
+    const deleteWithFlag = (table: 'signatures' | 'booking_files') =>
+      sqlstateOf(() =>
+        withTenant(db, orgId, async (tx) => {
+          await sql`SELECT set_config('app.retention_purge', 'on', true)`.execute(tx);
+          await sql`DELETE FROM ${sql.table(table)}`.execute(tx);
+        }),
+      );
+    // A sealed table: the API's role holds no DELETE at all (0082, December 15).
+    expect(await deleteWithFlag('signatures')).toBe('42501');
+    // An append-only table outside the seal: the trigger refuses the flag
+    // from anyone but app_resolver.
+    expect(await deleteWithFlag('booking_files')).toBe('SEA01');
   });
 });
 

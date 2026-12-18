@@ -7,12 +7,14 @@ import type {
   SignedOutMethod,
   VisitDetail,
   VisitDocument,
+  VisitVideoWatch,
 } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { visitDocuments } from '../domain/documents.ts';
+import { visitWatches } from '../domain/safety-video.ts';
 
 /** More than a small site signs in in a year; past it, ask for a shorter range. */
 export const EXPORT_MAX_VISITS = 5000;
@@ -31,6 +33,17 @@ export interface ExportVisit {
   language: Language;
   answers: VisitDetail['answers'];
   signedInAt: Date;
+  /**
+   * A kiosk sign-in kept with no signal (decision 0090): the tablet's clock
+   * when it was finished. signedInAt is when the server received it.
+   */
+  recordedOfflineAt: Date | null;
+  /**
+   * A sign-out a visitor's phone kept with no signal (decision 0094): the
+   * phone's clock when they tapped Sign out. signedOutAt is when the server
+   * received it.
+   */
+  signedOutOfflineAt: Date | null;
   signedOutAt: Date | null;
   signedOutMethod: SignedOutMethod | null;
   signedOutBy: string | null;
@@ -38,6 +51,8 @@ export interface ExportVisit {
   /** Agreements covered by an earlier signature instead of a new one (decision 0035). */
   covered: ExportCover[];
   documents: VisitDocument[];
+  /** The site's safety video watch the visit was signed in with (decision 0089). */
+  safetyVideo: VisitVideoWatch | null;
 }
 
 /** The original signature a visit relied on, as it was made. */
@@ -181,6 +196,8 @@ export async function loadExport(
       'v.language',
       'v.answers',
       'v.signed_in_at',
+      'v.offline_recorded_at',
+      'v.offline_signed_out_at',
       'v.signed_out_at',
       'v.signed_out_method',
       'v.signed_out_by',
@@ -314,6 +331,10 @@ export async function loadExport(
     tx,
     visits.map((v) => ({ id: v.id, documentsRequired: v.documents_required })),
   );
+  const watches = await visitWatches(
+    tx,
+    visits.map((v) => v.id),
+  );
 
   return {
     organizationName: org.name,
@@ -340,12 +361,15 @@ export async function loadExport(
       language: v.language as Language,
       answers: v.answers as VisitDetail['answers'],
       signedInAt: v.signed_in_at,
+      recordedOfflineAt: v.offline_recorded_at,
+      signedOutOfflineAt: v.offline_signed_out_at,
       signedOutAt: v.signed_out_at,
       signedOutMethod: v.signed_out_method as SignedOutMethod | null,
       signedOutBy: v.signed_out_by,
       signatures: byVisit.get(v.id) ?? [],
       covered: coveredByVisit.get(v.id) ?? [],
       documents: documents.get(v.id) ?? [],
+      safetyVideo: watches.get(v.id) ?? null,
     })),
   };
 }

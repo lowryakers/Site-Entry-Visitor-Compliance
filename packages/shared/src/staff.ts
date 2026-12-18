@@ -1,5 +1,6 @@
 // Contracts for the site's own screens: who is on site, the visit log, one
 // visit in full, and the QR codes the site has.
+import { VisitVideoWatch } from './safety-video.ts';
 import { z } from 'zod';
 import { DocumentKind, Language, LocalizedText } from './content.ts';
 import { UploadStatus } from './uploads.ts';
@@ -57,6 +58,17 @@ export const VisitSummary = z.object({
   documents: z.array(VisitDocument),
   /** The booked time, when the visit came from a booking (decision 0047). */
   bookingStartsAt: instant.nullable(),
+  /**
+   * The email telling the host this visitor arrived did not go through: the
+   * provider refused it, and it is being retried or was given up on
+   * (decision 0085). False when nobody was alerted.
+   */
+  hostAlertFailed: z.boolean(),
+  /**
+   * The site's safety video was not watched, and why (decision 0090): only
+   * 'offline', a kiosk sign-in kept with no signal. Null otherwise.
+   */
+  videoNotWatched: z.enum(['offline']).nullable().default(null),
 });
 export type VisitSummary = z.infer<typeof VisitSummary>;
 export const VisitSummaries = z.array(VisitSummary);
@@ -126,6 +138,8 @@ export const VisitDetail = VisitSummary.extend({
       drawing: z.string().nullable(),
       contentSha256: z.string(),
       signedAt: instant,
+      /** Signed on the visitor's invite page, before they arrived (decision 0088). */
+      beforeArrival: z.boolean().default(false),
     }),
   ),
   /**
@@ -144,6 +158,8 @@ export const VisitDetail = VisitSummary.extend({
       signedInVisitId: z.uuid(),
     }),
   ),
+  /** The site's safety video watch the visit was signed in with (decision 0089). */
+  safetyVideo: VisitVideoWatch.nullable().default(null),
 });
 export type VisitDetail = z.infer<typeof VisitDetail>;
 

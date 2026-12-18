@@ -11,7 +11,8 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { Link } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
 import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
@@ -33,7 +34,7 @@ export function VisitPage({
   const [failed, setFailed] = useState<'missing' | 'failed' | null>(null);
 
   useEffect(() => {
-    api.visit(visitId).then(setVisit, (err: unknown) => {
+    staffApi.visit(visitId).then(setVisit, (err: unknown) => {
       setFailed(err instanceof ApiError && err.status === 404 ? 'missing' : 'failed');
     });
   }, [visitId]);
@@ -139,6 +140,32 @@ export function VisitPage({
         </section>
       )}
 
+      {visit.videoNotWatched === 'offline' && (
+        // Signed in on a kiosk with no signal: the video could not play (decision 0090).
+        <p className="font-semibold text-danger" data-testid="video-offline">
+          {t('visit.videoOffline')}
+        </p>
+      )}
+      {visit.safetyVideo && (
+        // The site's safety video watch it was signed in with (decision 0089).
+        <p data-testid="visit-video">
+          <span className="font-semibold">
+            {t('visit.video', {
+              n: visit.safetyVideo.version,
+              at: formatDateTime(language, visit.safetyVideo.watchedAt),
+            })}
+          </span>
+          <span className="block text-sm text-ink-muted">
+            {t(
+              visit.safetyVideo.earlierVisit
+                ? 'visit.video.earlier'
+                : visit.safetyVideo.place === 'invite'
+                  ? 'visit.video.invite'
+                  : 'visit.video.gate',
+            )}
+          </span>
+        </p>
+      )}
       {visit.signatures.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{t('visit.signatures')}</h2>
@@ -176,6 +203,7 @@ export function VisitPage({
               <p className="text-sm text-ink-muted tabular-nums">
                 {formatDateTime(language, s.signedAt)}
               </p>
+              {s.beforeArrival && <p className="text-sm font-medium">{t('visit.beforeArrival')}</p>}
               <p className="text-xs break-all text-ink-muted">
                 {t('visit.wordingHash')}: <code>{s.contentSha256}</code>
               </p>
@@ -369,7 +397,7 @@ function AddDocumentPanel({
       return;
     }
     try {
-      onSaved(await api.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
+      onSaved(await staffApi.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
     } catch {
       setFailed(true);
     } finally {
@@ -400,8 +428,8 @@ function AddDocumentPanel({
       upload?.cancel();
       const sending = await startUpload(picked);
       const source: UploadSource = {
-        issue: (f) => api.lateUpload(visitId, kind, { expiresOn, ...f }),
-        reissue: (uploadId) => api.lateUploadRetry(visitId, kind, uploadId),
+        issue: (f) => staffApi.lateUpload(visitId, kind, { expiresOn, ...f }),
+        reissue: (uploadId) => staffApi.lateUploadRetry(visitId, kind, uploadId),
       };
       setUpload(sending);
       sending.ensure(expiresOn, source);
@@ -409,7 +437,7 @@ function AddDocumentPanel({
       return;
     }
     try {
-      onSaved(await api.addLateDocument(visitId, kind, expiresOn, file));
+      onSaved(await staffApi.addLateDocument(visitId, kind, expiresOn, file));
     } catch {
       setFailed(true);
     } finally {

@@ -24,11 +24,15 @@ import type { Storage } from '../../src/storage/types.ts';
 import { nextIp, signUpAndSignIn, type SignedUp } from '../support/accounts.ts';
 import { adminClient, runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
+import { isolatedDatabase } from '../support/isolated.ts';
 import { closeOutbox } from '../support/outbox.ts';
 import { settingsFor, startS3Mock, type S3Mock } from '../support/s3-mock.ts';
 import { typeByKey, validSignIn } from '../support/sign-in.ts';
 import { day, fileRequest, htmlOf, pdfOf, putTo, ticketFrom } from '../support/uploads.ts';
 
+// The verifier works across every organization: with the shared database,
+// another file's verifier (its own bucket) would claim this file's uploads.
+isolatedDatabase('direct_uploads');
 let db: Database;
 let admin: pg.Client;
 let mock: S3Mock;
@@ -322,6 +326,7 @@ describe('a visitor document', () => {
         code: 'storage_unavailable',
         message:
           'No pudimos guardar su documento. Inténtelo de nuevo o pida a su anfitrión que le deje entrar.',
+        id: expect.any(String) as string,
       },
     });
     // Sent, it signs in.

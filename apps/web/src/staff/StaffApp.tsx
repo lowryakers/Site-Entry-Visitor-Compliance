@@ -1,9 +1,10 @@
 // The site's own app, loaded only after a staff member opens it, so none of it
 // is downloaded by a visitor scanning a QR code.
 import type { BillingState, SessionInfo } from '@app/shared';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Redirect, Route, Switch, useLocation, useRoute } from 'wouter';
-import { api, ApiError } from '../api.ts';
+import { ApiError } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { EntrisaLogo } from '../ui/EntrisaLogo.tsx';
 import { Screen, LanguageToggle } from '../ui/ui.tsx';
@@ -16,11 +17,13 @@ import {
   noteReturnFromCheckout,
 } from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
+import { HELP_PANEL_ID, HelpPanel } from './HelpPanel.tsx';
 import { forget, rememberSession, savedSession } from './offline.ts';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
+import { PaperFormReview, PaperFormStart } from './setup/PaperFormPages.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
@@ -31,6 +34,8 @@ import { SchedulePage } from './SchedulePage.tsx';
 import { SchedulePosterPage } from './SchedulePosterPage.tsx';
 import { VisitLogPage } from './VisitLogPage.tsx';
 import { VisitPage } from './VisitPage.tsx';
+import { InvitesPage } from './InvitesPage.tsx';
+import { LeaveGuard } from './leave-guard.tsx';
 import { PageTitle } from './parts.tsx';
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
@@ -50,7 +55,16 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 // About 1040px on a desktop; the full width, less a margin, on a phone.
 const COLUMN = 'mx-auto w-full max-w-[65rem] px-4 sm:px-6';
 
+// Asks before leaving while a save is on its way, for every screen below.
 export default function StaffApp() {
+  return (
+    <LeaveGuard>
+      <StaffShell />
+    </LeaveGuard>
+  );
+}
+
+function StaffShell() {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
   // The QR screen says a lapsed site's QR code is off itself; the banner would repeat it.
@@ -60,9 +74,14 @@ export default function StaffApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [billingFailed, setBillingFailed] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpButton = useRef<HTMLButtonElement>(null);
   // Read billing again (the Billing page asks after Stripe's portal, and when
   // the tab comes back): a failure keeps what is on screen.
-  const refreshBilling = useCallback(() => api.billing().then(setBilling, () => undefined), []);
+  const refreshBilling = useCallback(
+    () => staffApi.billing().then(setBilling, () => undefined),
+    [],
+  );
 
   // Back from a Checkout started on "Your site is ready": on to the next step,
   // the poster (decision 0073), not Billing.
@@ -75,12 +94,12 @@ export default function StaffApp() {
   }, [navigate]);
 
   useEffect(() => {
-    api.me().then(
+    staffApi.me().then(
       (s) => {
         setSession(s);
         rememberSession(s);
         // Billing state decides the banner and the Billing link; without it the app still works.
-        api.billing().then(setBilling, () => {
+        staffApi.billing().then(setBilling, () => {
           setBilling(null);
           setBillingFailed(true);
         });
@@ -134,7 +153,7 @@ export default function StaffApp() {
   const signOut = async () => {
     // What this staff member kept on the phone goes first, signal or not.
     forget(session.user.id);
-    await api.logout().catch(() => undefined);
+    await staffApi.logout().catch(() => undefined);
     navigate('~/login', { replace: true });
   };
 
@@ -155,6 +174,18 @@ export default function StaffApp() {
             </div>
             <div className="flex shrink-0 items-center">
               <LanguageToggle />
+              <button
+                ref={helpButton}
+                type="button"
+                aria-expanded={helpOpen}
+                aria-controls={HELP_PANEL_ID}
+                onClick={() => {
+                  setHelpOpen(!helpOpen);
+                }}
+                className="min-h-(--spacing-touch) rounded-(--radius-control) px-2.5 text-sm font-medium text-ink-muted hover:bg-paper hover:text-ink sm:px-3"
+              >
+                {t('help.button')}
+              </button>
               <button
                 type="button"
                 onClick={() => void signOut()}
@@ -179,11 +210,21 @@ export default function StaffApp() {
             <NavLink href="/">{t('nav.onSite')}</NavLink>
             {session.scheduling.enabled && <NavLink href="/schedule">{t('nav.schedule')}</NavLink>}
             <NavLink href="/visits">{t('nav.log')}</NavLink>
+            <NavLink href="/invites">{t('nav.invites')}</NavLink>
             <NavLink href="/qr">{t('nav.qr')}</NavLink>
             {canEdit && <NavLink href="/setup">{t('nav.setup')}</NavLink>}
             {/* Owners and admins (decision 0026); only an owner changes anything (0022). */}
             {canEdit && billing?.enabled && <NavLink href="/billing">{t('nav.billing')}</NavLink>}
           </nav>
+          {helpOpen && (
+            <HelpPanel
+              site={session.organization.name}
+              onClose={() => {
+                setHelpOpen(false);
+                helpButton.current?.focus();
+              }}
+            />
+          )}
         </div>
       </header>
       <main
@@ -262,6 +303,9 @@ export default function StaffApp() {
           <Route path="/visits">
             <VisitLogPage canExport={canEdit} />
           </Route>
+          <Route path="/invites">
+            <InvitesPage />
+          </Route>
           <Route path="/visits/:visitId">
             {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}
           </Route>
@@ -324,9 +368,22 @@ export default function StaffApp() {
                   organizationName={session.organization.name}
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
+                  paperForms={session.paperFormDrafts}
                   webhooks={session.webhooks}
+                  uploads={session.uploads}
                 />
               </Route>
+              {/* Only while the server has the model key (decision 0083); off, no such page. */}
+              {session.paperFormDrafts && (
+                <>
+                  <Route path="/setup/from-form">
+                    <PaperFormStart uploads={session.uploads} />
+                  </Route>
+                  <Route path="/setup/from-form/:draftId">
+                    {(p) => <PaperFormReview key={p.draftId} draftId={p.draftId} />}
+                  </Route>
+                </>
+              )}
               <Route path="/setup/procedure">
                 <ProcedurePage />
               </Route>

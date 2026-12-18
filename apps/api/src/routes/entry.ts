@@ -11,9 +11,16 @@ import {
   EntryDocument,
   ReturningRequest,
   ReturningResponse,
+  ScreeningRequest,
+  ScreeningResponse,
   SignInRequest,
   SignInResponse,
   VisitPass,
+  OfflineBatchRequest,
+  OfflineSignOutRequest,
+  OfflineBatchResponse,
+  OFFLINE_EXPIRE_DAYS,
+  type OfflineSignInData,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { sql } from 'kysely';
@@ -39,12 +46,21 @@ import {
 } from '../domain/uploads.ts';
 import { postgresStorage } from '../storage/postgres.ts';
 import type { Storage } from '../storage/index.ts';
-import { getPass, loadEntryConfig, returningCover, signIn, signOutSelf } from '../domain/visits.ts';
+import {
+  checkScreening,
+  getPass,
+  loadEntryConfig,
+  returningCover,
+  signIn,
+  signOutOffline,
+  signOutSelf,
+} from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
 import { hashToken } from '../domain/tokens.ts';
 import { clientAddress } from '../http/client-address.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { demoCaps } from '../domain/demo-caps.ts';
+import { alreadyReceived, signInOffline } from '../domain/offline-sign-in.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
 const DocumentParams = EntryParams.extend({
@@ -195,6 +211,136 @@ export const entryRoutes =
       },
     );
 
+    /**
+     * The files a kept sign-in names by upload id (decision 0090): sent to the
+     * bucket while there was signal, before the sign-in was kept. Each must be
+     * this site's, from a QR or kiosk page, of the kind named, and not attached
+     * to anything; then the bucket is asked, as for a sign-in with signal
+     * (decision 0058), and the server's own copy and hash are what is stored.
+     * A file the bucket refuses (not a photo or PDF) is left out: the person
+     * is already inside, and the visit shows the document as missing.
+     */
+    async function keptFiles(entry: ReturnType<typeof entryOf>, signIn: OfflineSignInData) {
+      const named = signIn.documents.flatMap((d) => ('uploadId' in d ? [d] : []));
+      const uploads: CheckedUploads = new Map();
+      if (!named.length) return { documents: signIn.documents, uploads };
+      requireDirect(storage);
+      const rows = await withTenant(db, entry.orgId, (tx) =>
+        openPending(
+          tx,
+          named.map((d) => d.uploadId),
+        ),
+      );
+      for (const d of named) {
+        const row = rows.find((r) => r.id === d.uploadId);
+        if (
+          !row ||
+          row.scope !== 'entry' ||
+          row.location_id !== entry.locationId ||
+          row.visit_id !== null ||
+          row.kind !== d.kind
+        )
+          throw UPLOAD_USED();
+      }
+      const checked = await confirmAll(storage, rows);
+      const refused = rows.filter((r) => checked.get(r.id)?.result === 'refused');
+      if (refused.length) await refuse(db, storage, refused, app.log);
+      for (const r of rows) {
+        const confirmation = checked.get(r.id);
+        if (confirmation && confirmation.result !== 'refused')
+          uploads.set(r.id, { row: r, confirmation });
+      }
+      const gone = new Set(refused.map((r) => r.id));
+      return {
+        documents: signIn.documents.filter((d) => !('uploadId' in d && gone.has(d.uploadId))),
+        uploads,
+      };
+    }
+
+    // Sign-ins a kiosk tablet finished with no signal, sent when the signal is
+    // back (decision 0090), oldest first. Each is stored in its own
+    // transaction: one refused does not hold back the rest. Sent again, each
+    // gives the same answer and is stored once.
+    app.post(
+      '/api/entry/:entryToken/offline-visits',
+      {
+        config: { access: 'entry', ...limit(30) },
+        bodyLimit: SIGN_IN_BODY_LIMIT,
+        schema: {
+          params: EntryParams,
+          body: OfflineBatchRequest,
+          response: { 200: OfflineBatchResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        const results: OfflineBatchResponse['results'] = [];
+        for (const signIn of request.body.signIns) {
+          try {
+            // Sent before: the same answer, without touching its files again.
+            const earlier = await withTenant(db, entry.orgId, (tx) =>
+              alreadyReceived(tx, signIn.clientId),
+            );
+            if (earlier) {
+              results.push(earlier);
+              continue;
+            }
+            const { documents, uploads } = await keptFiles(entry, signIn);
+            results.push(
+              await withTenant(db, entry.orgId, (tx) =>
+                signInOffline(
+                  tx,
+                  entry,
+                  { ...signIn, documents },
+                  { documentsMaxPerDay: options.documentsMaxPerDay ?? null },
+                  new Date(),
+                  uploads,
+                ),
+              ),
+            );
+          } catch (e) {
+            // The demo: nothing in the batch can be stored. Anything
+            // unexpected is the server's, and the device keeps the rest.
+            if (!(e instanceof HttpError) || e.statusCode === 403) throw e;
+            results.push({
+              clientId: signIn.clientId,
+              error: { code: e.code, message: e.message },
+            });
+          }
+        }
+        return { results };
+      },
+    );
+
+    // The screening answers, when the visitor continues from the questions
+    // (decision 0091): a stop ends the sign-in there, before any document,
+    // agreement or signature. The same check, record and host notice as a
+    // stop at sign-in, which still checks the answers again. Rate-limited as
+    // sign-in. A stop here is a check-in started and refused (decision 0075);
+    // one that passes is counted when it signs in.
+    app.post(
+      '/api/entry/:entryToken/screening',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: {
+          params: EntryParams,
+          body: ScreeningRequest,
+          response: { 200: ScreeningResponse },
+        },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        const result = await withTenant(db, entry.orgId, (tx) =>
+          checkScreening(tx, entry, request.body),
+        );
+        if (result.outcome === 'blocked') {
+          request.checkInStopped = true;
+          if (request.body.hostId) emailQueued();
+        }
+        return result;
+      },
+    );
+
     // A document's file, before sign-in (decision 0058): checked against the
     // same rules as at sign-in (the cap, the demo, the rate limit), then a
     // signed PUT straight to the bucket. The file never passes through here.
@@ -225,6 +371,13 @@ export const entryRoutes =
               options.documentsMaxPerDay,
               (await expiredDocumentsPolicy(tx)) !== 'block',
             );
+          // A kiosk may keep the sign-in that names this file until the
+          // signal is back: the file is held as long (decision 0090).
+          const point = await tx
+            .selectFrom('entry_points')
+            .select('kind')
+            .where('id', '=', entry.entryPointId)
+            .executeTakeFirstOrThrow();
           return insertPending(tx, {
             orgId: entry.orgId,
             locationId: entry.locationId,
@@ -234,6 +387,7 @@ export const entryRoutes =
             size: body.size,
             sha256: body.sha256,
             expiresOn: body.expiresOn,
+            ...(point.kind === 'kiosk' ? { heldDays: OFFLINE_EXPIRE_DAYS } : {}),
           });
         });
         return ticketFor(storage, {
@@ -365,6 +519,23 @@ export const entryRoutes =
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
           signOutSelf(tx, entry, request.params.passToken),
+        );
+      },
+    );
+
+    // A sign-out the visitor's own phone kept with no signal (decision 0094),
+    // sent when it has one: closed now, with the phone's time beside it. Sent
+    // again, it changes nothing. 404 while the server has no such pass.
+    app.post(
+      '/api/entry/:entryToken/passes/:passToken/offline-sign-out',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: { params: PassParams, body: OfflineSignOutRequest, response: { 200: VisitPass } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        return withTenant(db, entry.orgId, (tx) =>
+          signOutOffline(tx, entry, request.params.passToken, request.body),
         );
       },
     );

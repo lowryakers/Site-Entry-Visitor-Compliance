@@ -4,8 +4,9 @@
 // status and the receiver's answer code, never its reply.
 import type { WebhookDelivery, WebhookState } from '@app/shared';
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
+import { trackSave } from '../pending-saves.ts';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { formatDateTime } from '../format.ts';
 import { failureReason } from './SetupPage.tsx';
@@ -24,7 +25,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
 
   const reload = async () => {
     try {
-      setState(await api.webhook());
+      setState(await staffApi.webhook());
     } catch (err) {
       setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
     }
@@ -32,7 +33,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
 
   useEffect(() => {
     let live = true;
-    api
+    staffApi
       .webhook()
       .then((next) => {
         if (!live) return;
@@ -62,7 +63,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
     setSecret(null);
     setCopied(false);
     try {
-      const saved = await api.saveWebhook({ url: url.trim() });
+      const saved = await trackSave(() => staffApi.saveWebhook({ url: url.trim() }));
       if (saved.saved) {
         setState(saved.state);
         setSecret(saved.secret);
@@ -81,7 +82,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
     setStatus(null);
     setSecret(null);
     try {
-      setState(await api.removeWebhook());
+      setState(await trackSave(() => staffApi.removeWebhook()));
       setUrl('');
       setStatus({ tone: 'info', text: t('integrations.removed') });
     } catch (err) {

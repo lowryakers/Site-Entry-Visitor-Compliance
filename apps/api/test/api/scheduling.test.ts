@@ -32,6 +32,7 @@ import { isolatedDatabase } from '../support/isolated.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox, emailsTo } from '../support/outbox.ts';
 import { typeByKey, validSignIn } from '../support/sign-in.ts';
+import { slotsAfter } from '../support/slots.ts';
 import type pg from 'pg';
 
 const PDF = Buffer.from('%PDF-1.4\n% a bill of lading\n');
@@ -140,6 +141,16 @@ const slotList = async (
   if (res.statusCode !== 200) throw new Error(`slots: ${res.body}`);
   return SlotDays.parse(res.json()).days.flatMap((d) => d.slots.map((s) => s.startsAt));
 };
+/**
+ * Open times a test can book: those at least five minutes away. The first open
+ * time can start within seconds, and a booking sent after it begins is refused
+ * as started. slotList stays the whole list, for what is or is not offered.
+ */
+const bookable = async (
+  page: string,
+  kind: 'delivery' | 'pickup' | 'visit' = 'delivery',
+  server = app,
+) => slotsAfter(await slotList(page, kind, server));
 
 let emailN = 0;
 const booking = (startsAt: string, over: Partial<BookRequest> = {}): BookRequest => ({
@@ -229,7 +240,7 @@ describe('flags', () => {
     // The check-in pre-fill answers only for a booking today in the site's
     // zone, so the control below needs a slot that is today.
     const zone = await moveToMidday(site);
-    const [first] = await slotList(page);
+    const [first] = await bookable(page);
     if (!first) throw new Error('no slot');
     expect(siteDate(zone, new Date(first)).date).toBe(siteDate(zone, new Date()).date);
     const made = await booked(page, booking(first));
@@ -325,7 +336,7 @@ describe('flags', () => {
 
   it('site off: page and booking tokens return 404 with the global flag on', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const result = await booked(page, booking(start ?? ''));
     expect((await req(app, 'GET', `/api/bookings/manage/${result.manageToken}`)).statusCode).toBe(
       200,
@@ -356,7 +367,7 @@ describe('slots and capacity', () => {
   it('capacity: a full start is not offered and cannot be booked', async () => {
     for (const doors of [1, 2]) {
       const { page } = await setUp({ doors });
-      const [start] = await slotList(page);
+      const [start] = await bookable(page);
       for (let i = 0; i < doors; i++) await booked(page, booking(start ?? ''));
       expect(await slotList(page), `doors=${String(doors)}`).not.toContain(start);
       const full = await bookAt(page, booking(start ?? ''));
@@ -406,9 +417,10 @@ describe('slots and capacity', () => {
       error: {
         code: 'slot_started',
         message: 'That time has already started. Please pick a later time.',
+        id: expect.any(String) as string,
       },
     });
-    const [later] = await slotList(page);
+    const [later] = await bookable(page);
     const made = await booked(page, booking(later ?? ''));
     const moved = await req(app, 'POST', `/api/bookings/manage/${made.manageToken}/reschedule`, {
       startsAt: begun.toISOString(),
@@ -463,7 +475,7 @@ describe('slots and capacity', () => {
 
   it('visits do not use a door', async () => {
     const { page } = await setUp({ doors: 1 });
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     await booked(page, booking(start ?? ''));
     expect(await slotList(page, 'visit')).toContain(start);
     await booked(page, booking(start ?? '', { kind: 'visit' }));
@@ -540,7 +552,7 @@ describe('concurrency', () => {
   it('concurrency: 10 parallel bookings for one start with doors=1 give exactly 1 success and 9 slot_taken, doors=2 exactly 2', async () => {
     for (const doors of [1, 2]) {
       const { page } = await setUp({ doors });
-      const [start] = await slotList(page);
+      const [start] = await bookable(page);
       const results = await Promise.all(
         Array.from({ length: 10 }, () => bookAt(page, booking(start ?? ''))),
       );
@@ -562,7 +574,7 @@ describe('concurrency', () => {
 describe('check-in', () => {
   it('scenario: details added later', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const result = await booked(page, booking(start ?? ''));
     await moveToNow(site, result.code);
     const details = `/api/bookings/details/${result.detailsToken}`;
@@ -630,7 +642,7 @@ describe('check-in', () => {
 
   it('scenario: details never added', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     // Attached by company alone.
     const a = await booked(page, booking(start ?? '', { company: 'Ridge  Logistics' }));
     await moveToNow(site, a.code);
@@ -691,7 +703,7 @@ describe('check-in', () => {
 describe('company match', () => {
   it('company match: no code returned, outside the window or ambiguous attaches nothing', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const named = async (company: string) => {
       const res = SignInResponse.parse((await checkIn(site, { company })).json());
       if (res.outcome !== 'signed_in') throw new Error(res.outcome);
@@ -734,7 +746,7 @@ describe('company match', () => {
 describe('existing rules', () => {
   it('existing rules still apply on an attached check-in', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const result = await booked(page, booking(start ?? '', { kind: 'visit' }));
     await moveToNow(site, result.code);
     const config = await entryConfig(site);
@@ -802,7 +814,7 @@ describe('existing rules', () => {
 describe('tokens', () => {
   it('tokens: the details token can be forwarded but cannot cancel or reschedule; the manage token can', async () => {
     const { page } = await setUp();
-    const starts = await slotList(page);
+    const starts = await bookable(page);
     const result = await booked(page, booking(starts[0] ?? ''));
     const d = result.detailsToken;
     const m = result.manageToken;
@@ -832,7 +844,7 @@ describe('tokens', () => {
 
   it('tokens stop working after arrival, cancel, no-show and 12h after the slot', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const open = async (r: BookResult) => [
       (await req(app, 'GET', `/api/bookings/manage/${r.manageToken}`)).statusCode,
       (await req(app, 'GET', `/api/bookings/details/${r.detailsToken}`)).statusCode,
@@ -861,7 +873,7 @@ describe('tokens', () => {
 
   it('only token hashes are stored', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const result = await booked(page, booking(start ?? ''));
     const row = await rowOf(site, result.code);
     const dump = JSON.stringify(row);
@@ -874,7 +886,7 @@ describe('tokens', () => {
   it("a booking from another site's token is not reachable", async () => {
     const a = await setUp();
     const b = await setUp();
-    const [start] = await slotList(a.page);
+    const [start] = await bookable(a.page);
     const result = await booked(a.page, booking(start ?? ''));
     await moveToNow(a.site, result.code);
     // Another org's QR code cannot pre-fill or attach this booking.
@@ -921,7 +933,7 @@ describe('tokens', () => {
 describe('rate limits', () => {
   it('per-email limit holds under 8 parallel bookings', async () => {
     const { page } = await setUp({ doors: 10 });
-    const starts = (await slotList(page)).slice(0, 8);
+    const starts = (await bookable(page)).slice(0, 8);
     const email = `parallel-${String(Date.now())}@example.com`;
     const codes = (await Promise.all(starts.map((s) => bookAt(page, booking(s, { email }))))).map(
       (r) => r.statusCode,
@@ -932,7 +944,7 @@ describe('rate limits', () => {
 
   it('5 parallel bill-of-lading uploads to one booking store exactly 3', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const made = await booked(page, booking(start ?? ''));
     const codes = (
       await Promise.all(
@@ -961,7 +973,7 @@ describe('rate limits', () => {
 
   it('rate limits: per IP, per email, and the daily upload cap counts bills of lading', async () => {
     const { page } = await setUp({ doors: 50 });
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     // Per IP: 10 bookings a minute, the 11th is 429.
     const ip = '10.99.1.1';
     const fromOneIp = (n: number) =>
@@ -980,7 +992,11 @@ describe('rate limits', () => {
     const fourth = await bookAt(page, booking(start ?? '', { email }));
     expect(fourth.statusCode).toBe(429);
     expect(fourth.json()).toEqual({
-      error: { code: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' },
+      error: {
+        code: 'rate_limited',
+        message: 'Too many requests. Wait a moment and try again.',
+        id: expect.any(String) as string,
+      },
     });
     // Per IP on the details routes too.
     const r = await booked(page, booking(start ?? ''));
@@ -1004,7 +1020,7 @@ describe('rate limits', () => {
       documentsMaxPerDay: 1,
     });
     const s2 = await setUp({}, capped);
-    const [t2] = await slotList(s2.page, 'delivery', capped);
+    const [t2] = await bookable(s2.page, 'delivery', capped);
     const one = await booked(s2.page, booking(t2 ?? ''), capped);
     const bol = () =>
       capped.inject({
@@ -1027,7 +1043,7 @@ describe('rate limits', () => {
 describe('names and emails', () => {
   it('names, company, reference, driver name and trailer refuse web addresses', async () => {
     const { page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     for (const over of [
       { name: 'www.evil.example' },
       { company: 'Visit https://evil.example' },
@@ -1082,7 +1098,7 @@ describe('isolation', () => {
   it("RLS isolation: org A's staff never see or act on org B's bookings", async () => {
     const a = await setUp();
     const b = await setUp();
-    const [start] = await slotList(b.page);
+    const [start] = await bookable(b.page);
     const result = await booked(b.page, booking(start ?? ''));
     const bId = (await rowOf(b.site, result.code)).id;
     expect((await schedule(a.site)).bookings.map((x) => x.id)).not.toContain(bId);
@@ -1115,7 +1131,7 @@ describe('isolation', () => {
 describe('staff', () => {
   it('staff actions', async () => {
     const { site, page } = await setUp({ doors: 2 });
-    const starts = await slotList(page);
+    const starts = await bookable(page);
     const act = async (id: string, action: string) =>
       req(app, 'POST', `/api/staff/schedule/${id}/${action}`, undefined, { cookie: site.cookie });
     const make = async (i: number) => {
@@ -1144,7 +1160,7 @@ describe('staff', () => {
     // Approve and decline only a request; a request holds capacity.
     expect((await act(three.id, 'approve')).statusCode).toBe(400);
     const approval = await setUp({ doors: 1, requireApproval: true });
-    const [t] = await slotList(approval.page);
+    const [t] = await bookable(approval.page);
     const asked = await booked(approval.page, booking(t ?? ''));
     expect(asked.status).toBe('requested');
     expect(await slotList(approval.page)).not.toContain(t);
@@ -1207,7 +1223,7 @@ describe('staff', () => {
 describe('retention', () => {
   it('retention: purge removes never-arrived bookings after 90 days, keeps attached ones until the site period; delete_organization removes a site with bookings and files', async () => {
     const { site, page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     const orgId = await orgOf(site);
     const old = await booked(page, booking(start ?? ''));
     const kept = await booked(page, booking(start ?? '', { kind: 'visit' }));
@@ -1245,7 +1261,7 @@ describe('retention', () => {
 
     // A whole site with bookings and files deletes cleanly.
     const other = await setUp();
-    const [t2] = await slotList(other.page);
+    const [t2] = await bookable(other.page);
     const r2 = await booked(other.page, booking(t2 ?? ''));
     await app.inject({
       method: 'POST',
@@ -1269,7 +1285,7 @@ describe('retention', () => {
 describe('emails', () => {
   it('emails: confirmation in EN and ES contains the code, the site-time, and the three links on our origin; no email contains a token in anything but our own links', async () => {
     const { page } = await setUp();
-    const [start] = await slotList(page);
+    const [start] = await bookable(page);
     for (const language of ['en', 'es'] as const) {
       const r = await booked(page, booking(start ?? '', { kind: 'visit', language }));
       const [sent] = await emailsTo(r.email);

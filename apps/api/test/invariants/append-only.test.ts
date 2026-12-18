@@ -22,8 +22,16 @@ const APPEND_ONLY: readonly TenantTable[] = [
   'documents',
   'booking_files',
   'guarantee_refund_events',
+  // What a visitor signed on their invite page, before arriving (decision 0088).
+  'invite_signatures',
+  // Safety video watches (decision 0089): on the invite page, and the visit's own.
+  'invite_video_watches',
+  'visit_video_watches',
   'legal_acceptances',
   'pack_baselines',
+  // Paper sheets added after a paper day (decision 0087): sealed the night
+  // they are added, so never changed or removed before the period ends.
+  'paper_sheets',
   // The nightly records seal (decision 0082).
   'record_seals',
   'signature_reuses',
@@ -79,7 +87,17 @@ describe.each(APPEND_ONLY)('%s', (table) => {
     const del = await sqlstateOf(() =>
       withTenant(db, orgId, (tx) => sql`DELETE FROM ${sql.table(table)}`.execute(tx)),
     );
-    expect({ update, del }).toEqual({ update: APPEND_ONLY_VIOLATION, del: APPEND_ONLY_VIOLATION });
+    // A sealed table also takes UPDATE and DELETE away from the API's role
+    // (0082, December 15), which refuses first; the others reach the trigger.
+    const { rows } = await sql<{ update: boolean; del: boolean }>`
+      SELECT has_table_privilege(${table}, 'UPDATE') AS update,
+             has_table_privilege(${table}, 'DELETE') AS del`.execute(db);
+    const refusal = (held: boolean | undefined) =>
+      held ? APPEND_ONLY_VIOLATION : INSUFFICIENT_PRIVILEGE;
+    expect({ update, del }).toEqual({
+      update: refusal(rows[0]?.update),
+      del: refusal(rows[0]?.del),
+    });
   });
 
   it('the API cannot truncate it', async () => {

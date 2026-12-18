@@ -164,15 +164,38 @@ describe('behaviour', () => {
 
   it.each(tables)('%s: another org can neither update nor delete them', async (table) => {
     const key = TENANT_KEY[table];
-    const changed = await withTenant(db, orgB, async (tx) => {
-      const u = await sql`UPDATE ${sql.table(table)} SET ${sql.ref(key)} = ${sql.ref(key)}
-        WHERE ${sql.ref(key)} = ${orgA}`.execute(tx);
-      const d = await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(key)} = ${orgA}`.execute(
-        tx,
-      );
-      return Number(u.numAffectedRows ?? 0n) + Number(d.numAffectedRows ?? 0n);
+    // A table the API's role may not update or delete at all (a sealed one,
+    // 0082) refuses outright; any other must match none of orgA's rows.
+    const { rows: held } = await sql<{ update: boolean; del: boolean }>`
+      SELECT has_table_privilege(${table}, 'UPDATE') AS update,
+             has_table_privilege(${table}, 'DELETE') AS del`.execute(db);
+    // Each in its own transaction: a refused statement rolls its own back.
+    const attempt = async (
+      statement: (tx: Parameters<Parameters<typeof withTenant>[2]>[0]) => Promise<{
+        numAffectedRows?: bigint;
+      }>,
+    ) => {
+      try {
+        return await withTenant(db, orgB, async (tx) =>
+          Number((await statement(tx)).numAffectedRows ?? 0n),
+        );
+      } catch (err) {
+        return (err as { code?: string }).code ?? 'unknown';
+      }
+    };
+    const tried = {
+      update: await attempt((tx) =>
+        sql`UPDATE ${sql.table(table)} SET ${sql.ref(key)} = ${sql.ref(key)}
+          WHERE ${sql.ref(key)} = ${orgA}`.execute(tx),
+      ),
+      del: await attempt((tx) =>
+        sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(key)} = ${orgA}`.execute(tx),
+      ),
+    };
+    expect(tried).toEqual({
+      update: held[0]?.update ? 0 : '42501',
+      del: held[0]?.del ? 0 : '42501',
     });
-    expect(changed).toBe(0);
     expect(await countAs(orgA, table)).toBeGreaterThan(0);
   });
 

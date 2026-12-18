@@ -14,6 +14,11 @@ import { expectAccessible, expectNoHorizontalScroll, trackPageErrors } from './s
  */
 const PAGES: readonly string[] = publicPagesFor({ scheduling: true }).map((p) => p.path);
 
+/** Common phone widths, smallest to largest phone layout (the header's phone
+ * rules stop at 480px). A Spanish header once scrolled sideways at 375px only,
+ * between the two widths checked then. */
+const PHONE_WIDTHS = [320, 360, 375, 390, 414, 480];
+
 test('the page list checked here is exactly the sitemap', async ({ page }) => {
   const xml = await (await page.request.get('/sitemap.xml')).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] ?? '').pathname);
@@ -36,12 +41,14 @@ for (const path of PAGES) {
   test(`public page ${path} reads on a phone: accessible, and nothing scrolls sideways`, async ({
     page,
   }) => {
-    for (const width of [390, 320]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      if (width === 390) await expectAccessible(page);
-      await expectNoHorizontalScroll(page);
+    for (const width of PHONE_WIDTHS) {
+      await test.step(`${String(width)}px`, async () => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        if (width === 390) await expectAccessible(page);
+        await expectNoHorizontalScroll(page);
+      });
     }
   });
 }

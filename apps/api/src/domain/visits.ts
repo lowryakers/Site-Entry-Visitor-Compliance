@@ -7,6 +7,7 @@
 //     a mismatch (the agreement was re-issued meanwhile) refuses the sign-in
 //     rather than recording a signature against words the visitor never saw.
 //  2. How a visit ended is recorded as what happened, never inferred.
+import { recordVisitWatch, siteSafetyVideo, watchForSignIn } from './safety-video.ts';
 import {
   localize,
   Questions,
@@ -16,10 +17,13 @@ import {
   type EntryConfig,
   type Language,
   type LocalizedText,
+  type OfflineSignOutRequest,
   type PreviewSignInData,
   type PreviewSignInResponse,
   type ReturningRequest,
   type ReturningResponse,
+  type ScreeningData,
+  type ScreeningResponse,
   shownQuestions,
   type Question,
   type SignInData,
@@ -42,6 +46,8 @@ import {
   type DocumentCheck,
 } from './documents.ts';
 import { attachBooking, siteTakesBookings } from './scheduling.ts';
+import { checkKeptTimes, claimClientId, passTaken } from './offline-sign-in.ts';
+import { recordInviteArrival, takeInvite, type InviteTaken } from './invites.ts';
 import { chosenHost, listHosts, queueHostAlert, type Arrival } from './hosts.ts';
 import { getBranding } from './branding.ts';
 import { readFieldLabels } from './content.ts';
@@ -58,7 +64,7 @@ import {
 
 // ── Reading what a visitor is offered ───────────────────────────────────────
 
-interface CurrentRevision {
+export interface CurrentRevision {
   agreementId: string;
   key: string;
   requireSignature: boolean;
@@ -70,7 +76,7 @@ interface CurrentRevision {
 }
 
 /** The latest revision of every live agreement linked to the given visitor types. */
-async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
+export async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
   if (visitorTypeIds.length === 0) return [];
   return tx
     .selectFrom('visitor_type_agreements as vta')
@@ -104,7 +110,7 @@ async function currentRevisions(tx: TenantTx, visitorTypeIds: string[]) {
     .execute() as Promise<(CurrentRevision & { visitorTypeId: string })[]>;
 }
 
-const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
+export const contentHash = async (tx: TenantTx, revisionId: string, language: Language) => {
   const r = await sql<{ hash: string | null }>`
     SELECT app.revision_content_hash(title, body, ${language}) AS hash
     FROM agreement_revisions WHERE id = ${revisionId}`.execute(tx);
@@ -112,10 +118,13 @@ const contentHash = async (tx: TenantTx, revisionId: string, language: Language)
 };
 
 /** The language an agreement is actually shown in: the visitor's, if it has that wording. */
-const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
+export const displayLanguage = (rev: { body: LocalizedText }, wanted: Language): Language =>
   wanted === 'es' && rev.body.es !== undefined ? 'es' : 'en';
 
-async function toEntryAgreement(tx: TenantTx, rev: CurrentRevision): Promise<EntryAgreement> {
+export async function toEntryAgreement(
+  tx: TenantTx,
+  rev: CurrentRevision,
+): Promise<EntryAgreement> {
   const languages: Language[] = rev.body.es !== undefined ? ['en', 'es'] : ['en'];
   const contentHashes: Partial<Record<Language, string>> = {};
   for (const language of languages) {
@@ -150,7 +159,7 @@ export async function loadEntryConfig(
     .innerJoin('entry_points as e', 'e.location_id', 'l.id')
     .where('l.id', '=', entry.locationId)
     .where('e.id', '=', entry.entryPointId)
-    .select(['o.name as organizationName', 'l.name as locationName', 'e.kind'])
+    .select(['o.name as organizationName', 'l.name as locationName', 'l.timezone', 'e.kind'])
     .executeTakeFirstOrThrow();
   const types = await tx
     .selectFrom('visitor_types')
@@ -196,6 +205,9 @@ export async function loadEntryConfig(
       entrisaLink: showEntrisaLink && site.kind !== 'kiosk',
       fieldLabels: await readFieldLabels(tx),
       fallback: { sentence: fallback, phone: fallbackPhone },
+      // The demo never has one: the API refuses a video there (decision 0089).
+      safetyVideo: entry.demo ? null : await siteSafetyVideo(tx, entry.locationId),
+      timezone: site.timezone,
     },
     visitorTypes,
   };
@@ -339,6 +351,94 @@ export function stopMessage(blockedBy: Question): LocalizedText {
       };
 }
 
+/** Tells the chosen host, if any, that the visitor arrived or was stopped. */
+const hostAlert =
+  (
+    tx: TenantTx,
+    entry: EntryContext,
+    host: Awaited<ReturnType<typeof chosenHost>> | null,
+    type: { name: unknown },
+    request: Pick<ScreeningData, 'person'>,
+  ) =>
+  (arrival: Arrival) =>
+    host
+      ? queueHostAlert(
+          tx,
+          entry,
+          host,
+          {
+            name: `${request.person.firstName} ${request.person.lastName}`,
+            company: request.person.company ?? null,
+            visitorType: type.name as LocalizedText,
+          },
+          arrival,
+        )
+      : Promise.resolve();
+
+/**
+ * A sign-in stopped by a screening answer: recorded, because a refused entry is
+ * part of the site's record too, and the host is told someone is waiting.
+ * Only that it stopped (decision 0021, 0091): never which question or answer.
+ */
+async function recordScreeningStop(
+  tx: TenantTx,
+  entry: EntryContext,
+  type: { id: string },
+  request: Pick<ScreeningData, 'person'>,
+  alertHost: (arrival: Arrival) => Promise<void>,
+  /** A kiosk's id for the sign-in (decision 0090): one refusal per id. */
+  clientId: { clientId?: string } = {},
+) {
+  await tx
+    .insertInto('audit_log')
+    .values({
+      org_id: entry.orgId,
+      actor_type: 'visitor',
+      action: 'visit.blocked',
+      subject_type: 'visitor_type',
+      subject_id: type.id,
+      data: JSON.stringify({
+        name: `${request.person.firstName} ${request.person.lastName}`,
+        email: request.person.email ?? null,
+        entryPointId: entry.entryPointId,
+        ...clientId,
+      }),
+    })
+    .execute();
+  await alertHost({ outcome: 'stopped' });
+}
+
+/**
+ * The screening answers alone, when the visitor continues from the questions
+ * (decision 0091): the same check as signIn, before any document, agreement or
+ * signature. A stop is recorded and the host told exactly as at sign-in; a
+ * pass writes nothing, and signIn checks the answers again.
+ */
+export async function checkScreening(
+  tx: TenantTx,
+  entry: EntryContext,
+  request: ScreeningData,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  if (!blockedBy) return { outcome: 'passed' };
+  await recordScreeningStop(tx, entry, type, request, hostAlert(tx, entry, host, type, request));
+  return { outcome: 'blocked', message: stopMessage(blockedBy) };
+}
+
+/** The same check for a staff preview (decision 0057): nothing is written. */
+export async function previewScreening(
+  tx: TenantTx,
+  request: Pick<ScreeningData, 'visitorTypeId' | 'answers'>,
+): Promise<ScreeningResponse> {
+  const type = await offeredType(tx, request.visitorTypeId);
+  const { blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
+  return blockedBy
+    ? { outcome: 'blocked', message: stopMessage(blockedBy) }
+    : { outcome: 'passed' };
+}
+
 interface SignatureToRecord {
   revision: CurrentRevision;
   language: Language;
@@ -350,7 +450,7 @@ interface SignatureToRecord {
  * Every signature must be for a current revision of an agreement this type
  * requires, against the exact words the phone showed. Reads only.
  */
-async function checkSignatures(
+export async function checkSignatures(
   tx: TenantTx,
   typeId: string,
   request: Pick<SignInData, 'signatures' | 'language'>,
@@ -387,7 +487,7 @@ async function checkSignatures(
   return { revisions, toRecord, signedIds };
 }
 
-async function findOrCreatePerson(
+export async function findOrCreatePerson(
   tx: TenantTx,
   orgId: string,
   p: SignInData['person'],
@@ -475,46 +575,24 @@ export async function signIn(
   /** Files named by upload id, checked in the bucket before this transaction (decision 0058). */
   uploads: CheckedUploads = new Map(),
 ): Promise<SignInResponse> {
+  // A phone's own pass goes with its id: kept and sent later, it is the same sign-in (decision 0094).
+  if (request.passToken && !request.clientId)
+    throw badRequest('A pass is sent with its sign-in id');
+  // A kiosk's id for this sign-in (decision 0090): stored once, whichever way it arrives.
+  if (request.clientId && (await claimClientId(tx, entry, request.clientId)))
+    throw new HttpError(409, 'already_received', 'This sign-in was already received.');
+  const clientId = request.clientId ? { clientId: request.clientId } : {};
   const type = await offeredType(tx, request.visitorTypeId);
   const documentsRequired = type.documents as DocumentKind[];
   const host = request.hostId ? await chosenHost(tx, request.hostId) : null;
-  const alertHost = (arrival: Arrival) =>
-    host
-      ? queueHostAlert(
-          tx,
-          entry,
-          host,
-          {
-            name: `${request.person.firstName} ${request.person.lastName}`,
-            company: request.person.company ?? null,
-            visitorType: type.name as LocalizedText,
-          },
-          arrival,
-        )
-      : Promise.resolve();
+  const alertHost = hostAlert(tx, entry, host, type, request);
 
   const { records, blockedBy } = checkAnswers(Questions.parse(type.questions), request.answers);
   const visitorName = `${request.person.firstName} ${request.person.lastName}`;
 
+  // Checked again here, whatever the phone did at the questions (decision 0091).
   if (blockedBy) {
-    // Recorded, because a refused entry is part of the site's record too.
-    await tx
-      .insertInto('audit_log')
-      .values({
-        org_id: entry.orgId,
-        actor_type: 'visitor',
-        action: 'visit.blocked',
-        subject_type: 'visitor_type',
-        subject_id: type.id,
-        data: JSON.stringify({
-          name: visitorName,
-          email: request.person.email ?? null,
-          question: blockedBy.key,
-          entryPointId: entry.entryPointId,
-        }),
-      })
-      .execute();
-    await alertHost({ outcome: 'stopped' });
+    await recordScreeningStop(tx, entry, type, request, alertHost, clientId);
     return { outcome: 'blocked', message: stopMessage(blockedBy) };
   }
 
@@ -522,6 +600,22 @@ export async function signIn(
   // A returning visitor's earlier signatures, on this phone only (decision
   // 0035). Worked out here from the token; a phone never says what is covered.
   // The demo never vouches (decision 0049): no reuse forms at a made-up site.
+  // An invite opened on this phone before arriving (decision 0088): what was
+  // signed through it becomes this visit's own signature, for each agreement
+  // not signed now. Checked here from the token; the phone never says what is
+  // covered. The demo takes no invites.
+  const invite: InviteTaken | null =
+    request.inviteToken && !entry.demo
+      ? await takeInvite(
+          tx,
+          entry,
+          request.inviteToken,
+          type.id,
+          request.person.email,
+          revisions.filter((r) => !signedIds.has(r.revisionId)).map((r) => r.revisionId),
+        )
+      : null;
+  const fromInvite = new Set(invite?.signatures.map((s) => s.agreement_revision_id) ?? []);
   const presented = entry.demo
     ? null
     : await vouchingToken(tx, entry, request.returningToken, request.person.email);
@@ -530,13 +624,26 @@ export async function signIn(
         tx,
         entry,
         presented.id,
-        revisions.filter((r) => !signedIds.has(r.revisionId)),
+        revisions.filter((r) => !signedIds.has(r.revisionId) && !fromInvite.has(r.revisionId)),
       )
     : new Map<string, Cover>();
   const missing = revisions.find(
-    (r) => r.requireSignature && !signedIds.has(r.revisionId) && !covers.has(r.revisionId),
+    (r) =>
+      r.requireSignature &&
+      !signedIds.has(r.revisionId) &&
+      !fromInvite.has(r.revisionId) &&
+      !covers.has(r.revisionId),
   );
   if (missing) {
+    // Signed through the invite, but the wording has changed since: as with
+    // changed wording anywhere, the phone shows it again.
+    if (invite) {
+      throw new HttpError(
+        409,
+        'agreement_changed',
+        'An agreement was updated. Please review it again.',
+      );
+    }
     // The phone may have expected it to be covered (it had expired, or the
     // rule changed): the same answer as changed wording, so it asks again.
     if (isReusable(missing)) {
@@ -548,6 +655,18 @@ export async function signIn(
     }
     throw badRequest(`Please sign: ${localize(missing.title, request.language)}`);
   }
+
+  // The site's safety video (decision 0089): played to the end at the gate
+  // just now, or watched through the invite, or on an earlier visit signed in
+  // with this phone. Only the current version counts. The demo never has one.
+  const watch = entry.demo
+    ? null
+    : await watchForSignIn(tx, entry.locationId, {
+        watchedNow: request.safetyVideoWatched,
+        inviteId: invite?.inviteId ?? null,
+        ticket: request.safetyVideoTicket,
+        returningTokenId: presented?.id ?? null,
+      });
 
   // Documents: an expired or missing one is flagged for staff, or stops entry
   // if the site has chosen that (decision 0016).
@@ -596,6 +715,7 @@ export async function signIn(
           email: request.person.email ?? null,
           documents: stopping,
           entryPointId: entry.entryPointId,
+          ...clientId,
         }),
       })
       .execute();
@@ -617,7 +737,8 @@ export async function signIn(
   // Which phone this visit was signed in on: the token it showed, or a new one.
   const returning = await tokenForVisit(tx, entry, personId, presented, request.person.email);
 
-  const passToken = newToken();
+  // A phone's own pass, made with its id (decision 0094), else a new one.
+  const passToken = request.passToken ?? newToken();
   const visit = await tx
     .insertInto('visits')
     .values({
@@ -635,9 +756,11 @@ export async function signIn(
       documents_required: documentsRequired,
       returning_token_id: returning?.id ?? null,
       uploads_refused: refused,
+      client_id: request.clientId ?? null,
     })
     .returning('id')
-    .executeTakeFirstOrThrow();
+    .executeTakeFirstOrThrow()
+    .catch(passTaken);
 
   if (toRecord.length) {
     await tx
@@ -655,6 +778,8 @@ export async function signIn(
       )
       .execute();
   }
+  if (invite) await recordInviteArrival(tx, entry, visit.id, invite);
+  if (watch) await recordVisitWatch(tx, entry.orgId, visit.id, watch);
   if (covers.size) {
     await tx
       .insertInto('signature_reuses')
@@ -688,13 +813,34 @@ export async function signIn(
           signatureId: c.signatureId,
           signedAt: c.signedAt.toISOString(),
         })),
+        // The safety video watch it was signed in with (decision 0089).
+        ...(watch
+          ? {
+              safetyVideo: {
+                version: watch.version,
+                place: watch.place,
+                watchedAt: watch.watchedAt.toISOString(),
+                earlierVisit: watch.earlierVisit,
+              },
+            }
+          : {}),
         // Kinds the site would not store today (decision 0048).
         ...(refused.length ? { uploadsRefused: refused } : {}),
+        // Signed on the invite page before arriving (decision 0088).
+        ...(invite
+          ? {
+              inviteId: invite.inviteId,
+              signedBeforeArrival: invite.signatures.map((s) => ({
+                revisionId: s.agreement_revision_id,
+                signedAt: s.signed_at.toISOString(),
+              })),
+            }
+          : {}),
       }),
     })
     .execute();
 
-  await alertHost({ outcome: 'arrived', notes: documentNotes(documents) });
+  await alertHost({ outcome: 'arrived', notes: documentNotes(documents), visitId: visit.id });
 
   const issued = await recordDocuments(
     tx,
@@ -863,5 +1009,52 @@ export async function signOutSelf(
       })
       .execute();
   }
+  return getPass(tx, entry, passToken);
+}
+
+/**
+ * A sign-out the visitor's own phone kept with no signal (decision 0094),
+ * arriving later. The visit closes when the server receives it, as any
+ * sign-out, so On site now and every list stay on one clock; the phone's
+ * time is kept beside it. A visit already closed (by staff, at the end of the
+ * day, or by this same sign-out sent before) is left as it is: sent again, it
+ * changes nothing.
+ */
+export async function signOutOffline(
+  tx: TenantTx,
+  entry: EntryContext,
+  passToken: string,
+  kept: OfflineSignOutRequest,
+  receivedAt = new Date(),
+): Promise<VisitPass> {
+  checkKeptTimes(kept, receivedAt);
+  const closed = await tx
+    .updateTable('visits')
+    .set({
+      signed_out_at: receivedAt,
+      signed_out_method: 'self',
+      offline_signed_out_at: new Date(kept.recordedAt),
+    })
+    .where('pass_token_hash', '=', hashToken(passToken))
+    .where('signed_out_at', 'is', null)
+    .returning(['id', 'person_id'])
+    .executeTakeFirst();
+  if (closed)
+    await tx
+      .insertInto('audit_log')
+      .values({
+        org_id: entry.orgId,
+        actor_type: 'visitor',
+        actor_id: closed.person_id,
+        action: 'visit.signed_out',
+        subject_type: 'visit',
+        subject_id: closed.id,
+        data: JSON.stringify({
+          method: 'self',
+          entryPointId: entry.entryPointId,
+          offline: { recordedAt: kept.recordedAt, sentAt: kept.sentAt },
+        }),
+      })
+      .execute();
   return getPass(tx, entry, passToken);
 }

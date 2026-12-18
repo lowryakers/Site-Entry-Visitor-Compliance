@@ -58,6 +58,7 @@ describe('retention job', () => {
     const entries: Entry[] = [];
     const jobs = startJobs(db, new MemoryTransport(), recordingLog(entries), {
       billingEnabled: false,
+      publicUrl: 'http://localhost:5173',
     });
     try {
       for (let i = 0; i < 100 && !entries.some((e) => e.msg === 'retention applied'); i++)
@@ -72,10 +73,12 @@ describe('retention job', () => {
     expect(String(failed?.data.err)).toContain('purge broke on purpose');
     // The site deletions ran all the same.
     const applied = entries.find((e) => e.msg === 'retention applied');
-    // The site deletions, and the previous-system files' purge (decision 0060), ran all the same.
+    // The site deletions, the previous-system files' purge (decision 0060) and
+    // the paper sheets' purge (decision 0087) ran all the same.
     expect(applied?.data).toEqual({
       visitsPurged: null,
       previousRecordsPurged: 0,
+      paperSheetsPurged: 0,
       sitesDeleted: 0,
     });
   });

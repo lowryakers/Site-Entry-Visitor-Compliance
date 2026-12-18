@@ -1,28 +1,34 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
-import type { Role, SiteContent } from '@app/shared';
+import type { Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { api, ApiError } from '../../api.ts';
+import { ApiError } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
-import { Card, PageTitle } from '../parts.tsx';
+import { Card, PageTitle, SaveStatus } from '../parts.tsx';
+import { trackSave, useSave } from '../pending-saves.ts';
 import { useScrollRestore } from '../../ui/useScrollRestore.ts';
 import { BrandingSection } from './BrandingSection.tsx';
+import { EmailsSection } from './EmailsSection.tsx';
 import { FieldLabelsSection } from './FieldLabelsSection.tsx';
 import { HostsSection } from './HostsSection.tsx';
 import { PackUpdateCard } from './PackUpdatePage.tsx';
 import { IntegrationsSection } from './IntegrationsSection.tsx';
+import { LocationsSection } from './LocationsSection.tsx';
+import { PaperSheetsSection } from './PaperSheetsSection.tsx';
 import { PreviousRecordsSection } from './PreviousRecordsSection.tsx';
 import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
 import { SchedulingSection } from './SchedulingSection.tsx';
+import { SafetyVideoSection } from './SafetyVideoSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    api.content().then(setContent, () => {
+    staffApi.content().then(setContent, () => {
       setFailed(true);
     });
   }, []);
@@ -39,11 +45,17 @@ export function SetupPage({
   organizationName,
   myRole,
   scheduling = false,
+  paperForms = false,
   webhooks = false,
+  uploads = 'inline',
 }: {
   organizationName: string;
   myRole: Role;
+  /** How files are sent: straight to the bucket, or inside the request (decision 0058). */
+  uploads?: UploadMode;
   scheduling?: boolean;
+  /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
+  paperForms?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
 }) {
@@ -54,7 +66,17 @@ export function SetupPage({
   // height only when all are in.
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
+  const [locationsIn, setLocationsIn] = useState(false);
+  const locationsLoaded = useCallback(() => {
+    setLocationsIn(true);
+  }, []);
   const [schedulingIn, setSchedulingIn] = useState(false);
+  // Emails are the owner's alone (decision 0085): nobody else loads them.
+  const isOwner = myRole === 'owner';
+  const [emailsIn, setEmailsIn] = useState(false);
+  const emailsLoaded = useCallback(() => {
+    setEmailsIn(true);
+  }, []);
   const lookLoaded = useCallback(() => {
     setLookIn(true);
   }, []);
@@ -72,8 +94,31 @@ export function SetupPage({
   const webhooksLoaded = useCallback(() => {
     setWebhooksIn(true);
   }, []);
+  // The video, paper sheets and previous records cards are always shown, so
+  // the page waits for them too.
+  const [videoIn, setVideoIn] = useState(false);
+  const videoLoaded = useCallback(() => {
+    setVideoIn(true);
+  }, []);
+  const [paperIn, setPaperIn] = useState(false);
+  const paperLoaded = useCallback(() => {
+    setPaperIn(true);
+  }, []);
+  const [previousIn, setPreviousIn] = useState(false);
+  const previousLoaded = useCallback(() => {
+    setPreviousIn(true);
+  }, []);
   const allIn =
-    lookIn && teamIn && packIn && (!scheduling || schedulingIn) && (!webhooks || webhooksIn);
+    lookIn &&
+    teamIn &&
+    locationsIn &&
+    packIn &&
+    videoIn &&
+    paperIn &&
+    previousIn &&
+    (!scheduling || schedulingIn) &&
+    (!webhooks || webhooksIn) &&
+    (!isOwner || emailsIn);
   useScrollRestore(content !== null && allIn);
   const [newType, setNewType] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +127,9 @@ export function SetupPage({
     e.preventDefault();
     if (!newType.trim()) return;
     try {
-      const next = await api.createVisitorType({ name: { en: newType.trim() } });
+      const next = await trackSave(() =>
+        staffApi.createVisitorType({ name: { en: newType.trim() } }),
+      );
       setContent(next);
       setNewType('');
       const created = next.visitorTypes.at(-1);
@@ -101,11 +148,15 @@ export function SetupPage({
     { id: 'look', label: t('setup.nav.look') },
     { id: 'types', label: t('setup.types') },
     { id: 'agreements', label: t('setup.agreements') },
+    { id: 'video', label: t('setup.nav.video') },
     { id: 'team', label: t('team.title') },
+    { id: 'locations', label: t('locations.title') },
     { id: 'hosts', label: t('setup.nav.hosts') },
+    ...(isOwner ? [{ id: 'emails', label: t('setup.nav.emails') }] : []),
     // Only where appointment scheduling is available (decision 0047).
     ...(scheduling ? [{ id: 'scheduling', label: t('scheduling.title') }] : []),
     { id: 'records', label: t('setup.nav.records') },
+    { id: 'paper', label: t('setup.nav.paper') },
     { id: 'previous', label: t('setup.nav.previous') },
     // Only where the server has the webhook's key (decision 0077).
     ...(webhooks ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
@@ -185,6 +236,17 @@ export function SetupPage({
                 {t('setup.addType')}
               </button>
             </form>
+            {paperForms && (
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <Link
+                  href="/setup/from-form"
+                  className="flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+                >
+                  {t('paperForm.open')}
+                </Link>
+                <p className="text-sm text-ink-muted">{t('paperForm.openHint')}</p>
+              </div>
+            )}
             <DocumentSettings content={content} onSaved={setContent} />
             <FieldLabelsSection content={content} onSaved={setContent} />
           </Card>
@@ -223,13 +285,29 @@ export function SetupPage({
             </Link>
           </Card>
 
+          {/* The site's safety video (decision 0089). */}
+          <section id="video" aria-labelledby="video-title" className={CARD}>
+            <SafetyVideoSection onLoaded={videoLoaded} />
+          </section>
+
           <div id="team" className={CARD}>
             <TeamSection myRole={myRole} onLoaded={teamLoaded} />
+          </div>
+
+          {/* Adding a location after sign-up (decision 0095). */}
+          <div id="locations" className={CARD}>
+            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
           </div>
 
           <div id="hosts" className={CARD}>
             <HostsSection content={content} onSaved={setContent} />
           </div>
+
+          {isOwner && (
+            <div id="emails" className={CARD}>
+              <EmailsSection onLoaded={emailsLoaded} />
+            </div>
+          )}
 
           {scheduling && (
             <div id="scheduling" className={CARD}>
@@ -240,9 +318,14 @@ export function SetupPage({
             <RetentionSettings content={content} onSaved={setContent} />
           </div>
 
+          {/* Paper sheets added after a paper day (decision 0087); optional. */}
+          <div id="paper" className={CARD}>
+            <PaperSheetsSection uploads={uploads} onLoaded={paperLoaded} />
+          </div>
+
           {/* Records from the site's previous system (decision 0060); optional. */}
           <div id="previous" className={CARD}>
-            <PreviousRecordsSection />
+            <PreviousRecordsSection onLoaded={previousLoaded} />
           </div>
 
           {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
@@ -281,16 +364,20 @@ function DocumentSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   if (!content.visitorTypes.some((v) => v.documents.length > 0)) return null;
   const choose = async (value: string) => {
     if (value !== 'warn' && value !== 'block') return;
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, expiredDocuments: value }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() =>
+          staffApi.updateSettings({ ...content.settings, expiredDocuments: value }),
+        ),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -304,7 +391,8 @@ function DocumentSettings({
           { value: 'block', label: t('settings.block') },
         ]}
       />
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }
@@ -318,14 +406,18 @@ function RetentionSettings({
   onSaved: (content: SiteContent) => void;
 }) {
   const { t } = useStaffI18n();
-  const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const saving = useSave();
   const choose = async (years: number) => {
-    setStatus(null);
+    setFailure(null);
     try {
-      onSaved(await api.updateSettings({ ...content.settings, retentionYears: years }));
-      setStatus({ tone: 'info', text: t('settings.saved') });
+      onSaved(
+        await saving.run(() =>
+          staffApi.updateSettings({ ...content.settings, retentionYears: years }),
+        ),
+      );
     } catch (err) {
-      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+      setFailure(t('setup.saveFailed', { reason: failureReason(err) }));
     }
   };
   return (
@@ -347,7 +439,8 @@ function RetentionSettings({
           </option>
         ))}
       </select>
-      {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      <SaveStatus save={saving.state} saved="settings" />
+      {failure && <Notice tone="warning">{failure}</Notice>}
     </section>
   );
 }

@@ -74,11 +74,16 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /sitemap.xml',
     // A plain-text summary of the site for language-model tools (decision 0043).
     'GET /llms.txt',
+    // The setup guide for AI assistants, as a page and as Markdown.
+    'GET /agents',
+    'GET /agents.md',
     'GET /api/packs',
     // A pack's visitor screens from sign-up's "See what visitors will see"
     // (decision 0078): built from the pack file, no database, rate-limited.
     'GET /api/packs/:packId/preview',
     'POST /api/packs/:packId/preview/visits',
+    // Its stop at the questions (decision 0091): the same, no database, rate-limited.
+    'POST /api/packs/:packId/preview/screening',
     // Lead follow-up (decision 0023): whether sign-up offers the optional phone field.
     'GET /api/leads/config',
     // The unsubscribe link in every follow-up email, and its one-click POST.
@@ -114,12 +119,37 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/bookings/details/:token/bol/uploads/retry',
     // The file bucket's state for the uptime monitor: counts only (decision 0058).
     'GET /api/health/storage',
+    // A visitor's invite link (decision 0088): the page and its logo, the
+    // details and signatures, and a certificate sent straight to the bucket.
+    // 410 once canceled, used, or past the day after its date.
+    'GET /api/invites/:token',
+    'GET /api/invites/:token/logo',
+    'POST /api/invites/:token',
+    'POST /api/invites/:token/uploads',
+    'POST /api/invites/:token/uploads/retry',
+    // The site's safety video before arriving (decision 0089): only for an open invite.
+    'GET /api/invites/:token/safety-video',
+    'GET /api/invites/:token/safety-video/captions/:language',
+    'GET /api/invites/:token/safety-video/file',
+    'POST /api/invites/:token/safety-video/watched',
+    // The safety video on the visitor's own phone, from the gate's code (decision 0089).
+    'GET /api/video-tickets/:token',
+    'GET /api/video-tickets/:token/safety-video',
+    'GET /api/video-tickets/:token/safety-video/captions/:language',
+    'GET /api/video-tickets/:token/safety-video/file',
+    'POST /api/video-tickets/:token/watched',
   ],
   entry: [
     'GET /api/entry/:entryToken',
     'GET /api/entry/:entryToken/logo',
     'GET /api/entry/:entryToken/documents/:documentToken',
     'GET /api/entry/:entryToken/passes/:passToken',
+    // The site's safety video at the gate (decision 0089).
+    'GET /api/entry/:entryToken/safety-video',
+    'GET /api/entry/:entryToken/safety-video/captions/:language',
+    'GET /api/entry/:entryToken/safety-video/file',
+    'POST /api/entry/:entryToken/safety-video/tickets',
+    'POST /api/entry/:entryToken/safety-video/tickets/status',
     'POST /api/entry/:entryToken/passes/:passToken/sign-out',
     // A pending document's retry from the visitor's own pass (decision 0058).
     'POST /api/entry/:entryToken/passes/:passToken/uploads/retry',
@@ -128,10 +158,18 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/entry/:entryToken/bookings/:bookingToken',
     // A returning phone asking what it need not sign again (decision 0035).
     'POST /api/entry/:entryToken/returning',
+    // The screening answers as the visitor continues from them (decision 0091).
+    'POST /api/entry/:entryToken/screening',
     // A document's file, sent straight to the file bucket (decision 0058): a
     // signed PUT for it, and a new one for the same file after a failed send.
     'POST /api/entry/:entryToken/uploads',
     'POST /api/entry/:entryToken/uploads/retry',
+    // A phone holding an invite asking whether it is for this site (decision 0088).
+    'POST /api/entry/:entryToken/invite',
+    // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0094).
+    'POST /api/entry/:entryToken/offline-visits',
+    // A sign-out a phone kept with no signal, sent to its pass (decision 0094).
+    'POST /api/entry/:entryToken/passes/:passToken/offline-sign-out',
   ],
 };
 

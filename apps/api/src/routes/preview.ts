@@ -4,13 +4,19 @@
 // token, so billing does not matter and the public QR routes (and their rate
 // limits) are never touched. Nothing is written: every query here runs in a
 // read-only transaction, so a write would fail rather than land.
-import { EntryConfig, PreviewSignInRequest, PreviewSignInResponse } from '@app/shared';
+import {
+  EntryConfig,
+  PreviewSignInRequest,
+  PreviewSignInResponse,
+  ScreeningRequest,
+  ScreeningResponse,
+} from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
-import { loadEntryConfig, previewSignIn } from '../domain/visits.ts';
+import { loadEntryConfig, previewScreening, previewSignIn } from '../domain/visits.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
 import { notFound } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
@@ -83,6 +89,26 @@ export const previewRoutes =
         return readOnlyTenant(db, orgId, async (tx) => {
           const entry = await previewEntry(tx, orgId, request.params.entryPointId);
           return previewSignIn(tx, entry, request.body);
+        });
+      },
+    );
+
+    // The stop at the questions (decision 0091), as the visitor would meet it. Nothing written.
+    app.post(
+      '/api/staff/preview/:entryPointId/screening',
+      {
+        config: editors,
+        schema: {
+          params: PreviewParams,
+          body: ScreeningRequest,
+          response: { 200: ScreeningResponse },
+        },
+      },
+      async (request) => {
+        const { orgId } = userOf(request);
+        return readOnlyTenant(db, orgId, async (tx) => {
+          await previewEntry(tx, orgId, request.params.entryPointId);
+          return previewScreening(tx, request.body);
         });
       },
     );

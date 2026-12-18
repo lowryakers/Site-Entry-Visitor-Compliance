@@ -9,14 +9,23 @@
 // last visit, the checks with the site, and whether a pass kept on the phone
 // is still open. Fetched on demand, early: as soon as the page sees a
 // remembered visitor or a kept pass.
+//
+// An invited visitor (decision 0088) arrives here too: the invite page left
+// their details, the invite's type and host, and its certificates on the
+// phone. The greeting says they are expected; the agreements they signed
+// before arriving are covered, as the site confirms; the questions are asked
+// fresh, as for everyone.
 import type { CoveredAgreement, DocumentKind, EntryConfig, EntryVisitorType } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { looksLikeEmail, looksLikePhone, shownQuestions } from '@app/shared/rules';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { api, ApiError } from '../api.ts';
-import { useI18n } from '../i18n/i18n.tsx';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
+import { dropPassCopyFor, keptSignIn, keptSignOuts } from './phone-offline.ts';
+import { heldInvite } from './invite-store.ts';
+import { inviteApi } from '../invite-api.ts';
+import { useInviteI18n } from '../i18n/invite.tsx';
 import { Button, Notice, Screen } from '../ui/ui.tsx';
 import { Questions, unanswered } from './EntryPage.tsx';
 
@@ -70,10 +79,20 @@ export const lastVisit = {
  * answer throws: the pass is offered, as before.
  */
 export async function passClosed(entryToken: string, passToken: string): Promise<boolean> {
+  // A sign-in this phone kept with no signal (decision 0094): the site does
+  // not have it yet, so its answer says nothing. Open until a sign-out is kept.
+  if (keptSignIn(entryToken, passToken))
+    return keptSignOuts(entryToken).some((s) => s.passToken === passToken);
   try {
-    return (await api.pass(entryToken, passToken)).signedOutAt !== null;
+    const closed = (await api.pass(entryToken, passToken)).signedOutAt !== null;
+    // Signed out by staff or by the site meanwhile: the phone's copy goes now (decision 0094).
+    if (closed) dropPassCopyFor(entryToken, passToken);
+    return closed;
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'not_found') return true;
+    if (e instanceof ApiError && e.code === 'not_found') {
+      dropPassCopyFor(entryToken, passToken);
+      return true;
+    }
     throw e;
   }
 }
@@ -87,22 +106,29 @@ function welcomeFor(
   config: EntryConfig,
   entryToken: string,
   person: { firstName: string; lastName: string; email: string; phone: string },
-): (LastVisit & { type: EntryVisitorType }) | null {
+): (LastVisit & { type: EntryVisitorType; invited: boolean }) | null {
   const email = person.email.trim();
   const phone = person.phone.trim();
   if (!person.firstName.trim() || !person.lastName.trim() || (!email && !phone)) return null;
   if ((email && !looksLikeEmail(email)) || (phone && !looksLikePhone(phone))) return null;
-  const last = lastVisit.get(entryToken);
+  // An invite this phone holds (decision 0088) names the type and host; the
+  // site says at the check whether it is this site's.
+  const invite = heldInvite.get();
+  const invitedType = config.visitorTypes.find((v) => v.id === invite?.visitorTypeId);
+  const last = invite && invitedType ? invite : lastVisit.get(entryToken);
   const type =
     config.visitorTypes.find((v) => v.id === last?.visitorTypeId) ??
     (config.visitorTypes.length === 1 ? config.visitorTypes[0] : undefined);
   if (!type) return null;
   const hosts = config.site.hosts;
+  const hostId = last && hosts.some((h) => h.id === last.hostId) ? last.hostId : '';
   return {
     type,
+    invited: !!invitedType,
     visitorTypeId: type.id,
-    hostId: last && hosts.some((h) => h.id === last.hostId) ? last.hostId : '',
-    hostName: hosts.length === 0 ? (last?.hostName ?? '') : '',
+    hostId,
+    // The invite's host by name when not on the site's list: the person who invited them.
+    hostName: hosts.length === 0 || (invitedType && !hostId) ? (last?.hostName ?? '') : '',
   };
 }
 
@@ -120,8 +146,12 @@ let checks: {
   key: string;
   covered: Promise<CoveredAgreement[] | null>;
   onFile: Promise<Record<string, GivenDocument>>;
+  /** The invite's token, when the site said it is open here for this type (decision 0088). */
+  invite: Promise<string | null>;
   /** The covered answer has been used for a sign-in. */
   used: boolean;
+  /** The invite has been given to a sign-in. */
+  inviteUsed: boolean;
 } | null = null;
 
 function checksFor(
@@ -132,16 +162,40 @@ function checksFor(
 ) {
   const key = `${entryToken} ${vt.id} ${email}`;
   if (checks?.key === key) return checks;
-  const covered =
+  const returned =
     returningToken && email && vt.agreements.some((a) => a.reusable)
       ? api.returning(entryToken, { token: returningToken, email, visitorTypeId: vt.id }).then(
           (a) => a.covered,
           () => null,
         )
       : Promise.resolve([]);
+  // An invite for this type (decision 0088): is it this site's and still
+  // open, and what was signed through it? Ended: the phone forgets it.
+  const held = heldInvite.get();
+  const invited =
+    held && held.visitorTypeId === vt.id && email
+      ? inviteApi.check(entryToken, { token: held.token, visitorTypeId: vt.id }).then(
+          (r) => {
+            if (r.state === 'ended') heldInvite.clear();
+            return r.state === 'open' ? r.covered : null;
+          },
+          () => null,
+        )
+      : Promise.resolve(null);
+  const covered = Promise.all([invited, returned]).then(([fromInvite, fromPhone]) =>
+    fromInvite
+      ? [
+          ...fromInvite,
+          ...(fromPhone ?? []).filter(
+            (c) => !fromInvite.some((i) => i.revisionId === c.revisionId),
+          ),
+        ]
+      : fromPhone,
+  );
   const onFile = Promise.all(
     vt.documents.map(async (kind): Promise<[DocumentKind, GivenDocument]> => {
-      const token = rememberedDocument.get(entryToken, kind);
+      // One given at this QR code before, or added on the invite page.
+      const token = rememberedDocument.get(entryToken, kind) ?? held?.documents[kind];
       if (!token) return [kind, null];
       try {
         const d = await api.documentOnFile(entryToken, token);
@@ -153,7 +207,8 @@ function checksFor(
       }
     }),
   ).then((found) => Object.fromEntries(found.filter(([, d]) => d !== null)));
-  checks = { key, covered, onFile, used: false };
+  const invite = invited.then((r) => (r && held ? held.token : null));
+  checks = { key, covered, onFile, invite, used: false, inviteUsed: false };
   return checks;
 }
 
@@ -167,6 +222,35 @@ export function takeCovered(entryToken: string, typeId: string, email: string) {
   if (!c || c.used || c.key !== `${entryToken} ${typeId} ${email}`) return null;
   c.used = true;
   return c.covered;
+}
+
+/**
+ * The invite's token for the sign-in that used the covered answer above, once
+ * (decision 0088): only when the site said the invite is open here, for this
+ * type and email. A sign-in sent again (after "ended", or changed wording)
+ * goes without it, so the phone never repeats a refused invite.
+ */
+export async function takeInvite(): Promise<string | null> {
+  const c = checks;
+  if (!c?.used || c.inviteUsed) return null;
+  c.inviteUsed = true;
+  return c.invite;
+}
+
+/**
+ * After a sign-in at this QR code: what the phone keeps for next time (the
+ * type and host, never the answers), and, when the sign-in used the invite,
+ * its certificates kept for this QR code and the invite forgotten.
+ */
+export function signedIn(entryToken: string, last: LastVisit) {
+  lastVisit.set(entryToken, last);
+  const held = heldInvite.get();
+  if (held && checks?.inviteUsed && checks.key.startsWith(`${entryToken} `)) {
+    for (const [kind, token] of Object.entries(held.documents))
+      if (!rememberedDocument.get(entryToken, kind))
+        rememberedDocument.set(entryToken, kind, token);
+    heldInvite.clear();
+  }
 }
 
 export function WelcomeBack({
@@ -216,9 +300,11 @@ export function WelcomeBack({
   notice: string | null;
   trouble?: ReactNode;
 }) {
-  const { t, language } = useI18n();
+  const { t, language } = useInviteI18n();
   // Worked out once, from the details as they were when it opened.
   const [found] = useState(() => welcomeFor(config, entryToken, person));
+  // Expected today (decision 0088): until the site says the invite is not open here.
+  const [invited, setInvited] = useState(found?.invited === true);
   const [showErrors, setShowErrors] = useState(false);
   // What is new: null until the site has answered.
   const [covered, setCovered] = useState<CoveredAgreement[] | null>(null);
@@ -232,10 +318,11 @@ export function WelcomeBack({
     onReady(found);
     const c = checksFor(entryToken, found.type, person.email.trim(), returningToken);
     let current = true;
-    void Promise.all([c.covered, c.onFile]).then(([cv, f]) => {
+    void Promise.all([c.covered, c.onFile, c.invite]).then(([cv, f, invite]) => {
       if (!current) return;
       setCovered(cv);
       setOnFile(f);
+      setInvited(invite !== null);
     });
     return () => {
       current = false;
@@ -295,7 +382,9 @@ export function WelcomeBack({
       eyebrow={eyebrow}
       logo={logo}
       welcome={welcome}
-      title={t('welcome.title', { name: person.firstName.trim() })}
+      title={t(invited ? 'invite.welcome.title' : 'welcome.title', {
+        name: person.firstName.trim(),
+      })}
       footer={
         <>
           {trouble}
@@ -306,7 +395,15 @@ export function WelcomeBack({
       }
     >
       {notice && <Notice tone="warning">{notice}</Notice>}
-      <p className="text-lg">{t(company || host ? 'welcome.same' : 'welcome.sameDetails')}</p>
+      <p className="text-lg">
+        {t(
+          invited
+            ? 'invite.welcome.ready'
+            : company || host
+              ? 'welcome.same'
+              : 'welcome.sameDetails',
+        )}
+      </p>
       <dl className="flex min-w-0 flex-col gap-2 rounded-(--radius-control) border border-line bg-surface px-4 py-3">
         {company && (
           <div>

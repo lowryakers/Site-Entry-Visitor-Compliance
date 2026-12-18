@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
@@ -19,8 +20,10 @@ import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
+import { paperSheetRoutes } from './routes/paper-sheets.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
 import { auditorRoutes } from './routes/auditor.ts';
@@ -40,7 +43,10 @@ import { reviewAskRoutes } from './routes/review-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
+import { inviteRoutes } from './routes/invites.ts';
+import { safetyVideoRoutes } from './routes/safety-video.ts';
 import { staffRoutes } from './routes/staff.ts';
+import { staffEmailRoutes } from './routes/staff-emails.ts';
 import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
@@ -50,6 +56,8 @@ import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 import { postgresStorage } from './storage/postgres.ts';
 import type { ReviewAskSettings } from './domain/review-ask.ts';
 import type { Storage } from './storage/index.ts';
+import type { PaperFormReader } from './paper-forms/reader.ts';
+import { paperFormRoutes } from './routes/paper-forms.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -111,6 +119,13 @@ export interface ServerDeps {
   storage?: Storage;
   /** The owner's G2 review banner (decision 0064). Absent or null: off, nothing renders. */
   reviewAsk?: ReviewAskSettings | null;
+  /**
+   * "Start from your current form" (on with ANTHROPIC_API_KEY, decision 0083): the
+   * reader that drafts a setup. Absent or null: off, every route a 404.
+   */
+  paperFormReader?: PaperFormReader | null;
+  /** Tests only: told of each paper-form reading started, to wait for it. */
+  onPaperFormReading?: (reading: Promise<void>) => void;
   /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
@@ -134,6 +149,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
+    // Unique across restarts and instances, unlike Fastify's counter, so an
+    // error id a staff member sends with Help finds one request (decision 0085).
+    genReqId: () => randomBytes(6).toString('base64url'),
     logger: {
       level: deps.logLevel ?? 'info',
       ...(deps.logStream ? { stream: deps.logStream } : {}),
@@ -216,6 +234,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         emailQueued: deps.onEmailQueued ?? (() => undefined),
         schedulingEnabled,
         uploads: storage.mode,
+        paperFormDrafts: Boolean(deps.paperFormReader),
         webhooks: Boolean(deps.webhooks),
       },
       offeredPacks,
@@ -232,6 +251,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ),
   );
   await app.register(staffRoutes(deps.db, publicUrl, storage));
+  await app.register(staffEmailRoutes(deps.db));
   await app.register(previewRoutes(deps.db));
   await app.register(packRoutes(deps.db, allPacks, offeredPacks));
   await app.register(contentRoutes(deps.db));
@@ -240,6 +260,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(auditorRoutes(deps.db, publicUrl));
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
+  await app.register(paperSheetRoutes({ db: deps.db, storage }));
   await app.register(procedureRoutes(deps.db));
   await app.register(
     teamRoutes({
@@ -258,6 +279,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(
+    paperFormRoutes({
+      db: deps.db,
+      storage,
+      reader: deps.paperFormReader ?? null,
+      ...(deps.onPaperFormReading ? { onReading: deps.onPaperFormReading } : {}),
+    }),
+  );
+  await app.register(
     billingRoutes(deps.db, deps.billing ?? null, publicUrl, {
       coupons: deps.retentionCoupons ?? NO_COUPONS,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
@@ -265,6 +294,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    locationRoutes(deps.db, deps.billing ?? null, publicUrl, {
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
   await app.register(
     reviewAskRoutes({
       db: deps.db,
@@ -283,6 +317,21 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
     }),
+  );
+  // Pre-registration invites (decision 0088).
+  await app.register(
+    inviteRoutes({
+      db: deps.db,
+      publicUrl,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      storage,
+    }),
+  );
+  // The site's safety video (decision 0089).
+  await app.register(
+    safetyVideoRoutes({ db: deps.db, storage, billingEnabled: Boolean(deps.billing) }),
   );
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),

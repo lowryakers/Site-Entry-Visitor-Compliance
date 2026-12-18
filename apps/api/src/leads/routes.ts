@@ -15,7 +15,12 @@ const TokenParams = z.object({ token: z.string().max(120) });
 
 /** For logs: the reply webhook's path secret, masked. */
 export const redactPathSecrets = (url: string): string =>
-  url.replace(/(\/api\/leads\/email\/inbound\/)[^/?#]+/, '$1[redacted]');
+  url
+    .replace(/(\/api\/leads\/email\/inbound\/)[^/?#]+/, '$1[redacted]')
+    // An invite link (decision 0088): the page and its API calls.
+    .replace(/^(\/i\/|\/api\/invites\/)[^/?#]+/, '$1[redacted]')
+    // A safety video watch ticket's link (decision 0089): the page and its API calls.
+    .replace(/^(\/w\/|\/api\/video-tickets\/)[^/?#]+/, '$1[redacted]');
 
 function unsubscribePage(appUrl: string, action: string | null, done: boolean): string {
   const body = done

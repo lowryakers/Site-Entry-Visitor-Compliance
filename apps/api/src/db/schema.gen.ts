@@ -31,6 +31,7 @@ export interface AgreementRevisions {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   org_id: string;
+  recorded_at: Timestamp | null;
   revision: number;
   title: Json;
 }
@@ -54,6 +55,7 @@ export interface AuditLog {
   id: Generated<Int8>;
   occurred_at: Generated<Timestamp>;
   org_id: string;
+  recorded_at: Timestamp | null;
   subject_id: string | null;
   subject_type: string | null;
 }
@@ -160,6 +162,7 @@ export interface Documents {
   kind: string;
   org_id: string;
   person_id: string;
+  recorded_at: Timestamp | null;
   sha256: string;
   size_bytes: number | null;
   storage_key: string | null;
@@ -249,6 +252,51 @@ export interface Hosts {
   org_id: string;
 }
 
+export interface Invites {
+  arrived_at: Timestamp | null;
+  canceled_at: Timestamp | null;
+  company: string | null;
+  created_at: Generated<Timestamp>;
+  email: string;
+  first_name: string;
+  host_id: string | null;
+  host_name: string | null;
+  id: Generated<string>;
+  invited_by: string;
+  language: string;
+  last_name: string;
+  location_id: string;
+  org_id: string;
+  phone: string | null;
+  ready_at: Timestamp | null;
+  token_hash: string;
+  visit_id: string | null;
+  visit_on: Timestamp;
+  visitor_type_id: string;
+}
+
+export interface InviteSignatures {
+  agreement_revision_id: string;
+  content_sha256: Generated<string>;
+  drawing_svg_path: string | null;
+  id: Generated<string>;
+  invite_id: string;
+  language: string;
+  method: string;
+  org_id: string;
+  signed_at: Generated<Timestamp>;
+  signed_name: string;
+}
+
+export interface InviteVideoWatches {
+  id: Generated<string>;
+  invite_id: string;
+  org_id: string;
+  video_id: string;
+  video_version: number;
+  watched_at: Generated<Timestamp>;
+}
+
 export interface LegalAcceptances {
   accepted_at: Generated<Timestamp>;
   document: string;
@@ -259,12 +307,14 @@ export interface LegalAcceptances {
 }
 
 export interface Locations {
+  add_key: string | null;
   auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
   org_id: string;
   timezone: string;
+  video_at_gate: Generated<boolean>;
 }
 
 export interface LoginTokens {
@@ -318,6 +368,7 @@ export interface OutboundEmails {
   sent_at: Timestamp | null;
   template: string;
   to_address: string;
+  visit_id: string | null;
 }
 
 export interface PackBaselines {
@@ -329,6 +380,44 @@ export interface PackBaselines {
   pack_version: number | null;
   reason: string;
   setup: string | null;
+}
+
+export interface PaperFormDrafts {
+  added_agreements: Generated<Json>;
+  approved: Generated<Json>;
+  content: Json | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  data: Buffer | null;
+  failure: string | null;
+  id: Generated<string>;
+  org_id: string;
+  previewed: Generated<string[]>;
+  read_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  source_text: string | null;
+  state: Generated<string>;
+  storage_key: string | null;
+}
+
+export interface PaperSheets {
+  content_type: string;
+  covered_from: Timestamp;
+  covered_to: Timestamp;
+  data: Buffer | null;
+  id: Generated<string>;
+  location_id: string;
+  names: Generated<string[]>;
+  org_id: string;
+  original_filename: string;
+  recorded_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_at: Generated<Timestamp>;
+  uploaded_by: string;
 }
 
 export interface PendingUploads {
@@ -346,12 +435,15 @@ export interface PendingUploads {
   location_id: string;
   next_check_at: Generated<Timestamp>;
   org_id: string;
+  paper_form_draft_id: string | null;
+  paper_sheet_id: string | null;
   retries_in_window: Generated<number>;
   retry_window_started_at: Timestamp | null;
+  safety_video_id: string | null;
   scope: string;
   settled_at: Timestamp | null;
   setup_form_id: string | null;
-  sha256: string;
+  sha256: string | null;
   size_bytes: number;
   state: Generated<string>;
   storage_key: string;
@@ -445,6 +537,23 @@ export interface RollCalls {
   started_by: string;
 }
 
+export interface SafetyVideos {
+  captions_en: string | null;
+  captions_es: string | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  data: Buffer | null;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  replaced_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string | null;
+  uploaded_by: string;
+  version: number;
+}
+
 export interface Sessions {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
@@ -472,6 +581,7 @@ export interface SignatureReuses {
   agreement_revision_id: string;
   created_at: Generated<Timestamp>;
   org_id: string;
+  recorded_at: Timestamp | null;
   reuse_months: number | null;
   reuse_rule: string;
   signature_id: string;
@@ -486,9 +596,26 @@ export interface Signatures {
   language: string;
   method: string;
   org_id: string;
+  recorded_at: Timestamp | null;
   signed_at: Generated<Timestamp>;
+  signed_before_arrival: Generated<boolean>;
   signed_name: string;
   visit_id: string;
+}
+
+export interface StaffEmailRuns {
+  created_at: Generated<Timestamp>;
+  key: string;
+  kind: string;
+  org_id: string;
+}
+
+export interface StaffEmailSettings {
+  daily_log_to: string | null;
+  language: Generated<string>;
+  org_id: string;
+  updated_at: Generated<Timestamp>;
+  weekly_summary: Generated<boolean>;
 }
 
 export interface StorageBackfillState {
@@ -550,12 +677,26 @@ export interface Users {
   role: string;
 }
 
+export interface VideoWatchTickets {
+  created_at: Generated<Timestamp>;
+  entry_point_id: string;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+  video_id: string;
+  visit_id: string | null;
+  watched_at: Timestamp | null;
+}
+
 export interface VisitDocuments {
   added_at: Timestamp | null;
   added_by: string | null;
   current: boolean;
   document_id: string;
   org_id: string;
+  recorded_at: Timestamp | null;
   source: Generated<string>;
   visit_id: string;
 }
@@ -581,6 +722,7 @@ export interface VisitorTypes {
 
 export interface Visits {
   answers: Generated<Json>;
+  client_id: string | null;
   documents_required: Generated<string[]>;
   entry_point_id: string;
   host_id: string | null;
@@ -588,6 +730,9 @@ export interface Visits {
   id: Generated<string>;
   language: string;
   location_id: string;
+  offline_recorded_at: Timestamp | null;
+  offline_sent_at: Timestamp | null;
+  offline_signed_out_at: Timestamp | null;
   org_id: string;
   pass_token_hash: string;
   person_id: string;
@@ -598,7 +743,21 @@ export interface Visits {
   signed_out_by: string | null;
   signed_out_method: string | null;
   uploads_refused: Generated<string[]>;
+  video_not_watched: string | null;
   visitor_type_id: string;
+}
+
+export interface VisitVideoWatches {
+  created_at: Generated<Timestamp>;
+  earlier_visit: Generated<boolean>;
+  id: Generated<string>;
+  org_id: string;
+  place: string;
+  recorded_at: Timestamp | null;
+  video_id: string;
+  video_version: number;
+  visit_id: string;
+  watched_at: Timestamp;
 }
 
 export interface WebhookDeliveries {
@@ -646,6 +805,9 @@ export interface DB {
   "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
   hosts: Hosts;
+  invite_signatures: InviteSignatures;
+  invite_video_watches: InviteVideoWatches;
+  invites: Invites;
   legal_acceptances: LegalAcceptances;
   locations: Locations;
   login_tokens: LoginTokens;
@@ -654,6 +816,8 @@ export interface DB {
   organizations: Organizations;
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
+  paper_form_drafts: PaperFormDrafts;
+  paper_sheets: PaperSheets;
   pending_uploads: PendingUploads;
   people: People;
   previous_records: PreviousRecords;
@@ -663,16 +827,21 @@ export interface DB {
   review_asks: ReviewAsks;
   roll_call_people: RollCallPeople;
   roll_calls: RollCalls;
+  safety_videos: SafetyVideos;
   sessions: Sessions;
   setup_forms: SetupForms;
   signature_reuses: SignatureReuses;
   signatures: Signatures;
+  staff_email_runs: StaffEmailRuns;
+  staff_email_settings: StaffEmailSettings;
   "storage.backfill_state": StorageBackfillState;
   "storage.deletions": StorageDeletions;
   "storage.sweeps": StorageSweeps;
   subscriptions: Subscriptions;
   users: Users;
+  video_watch_tickets: VideoWatchTickets;
   visit_documents: VisitDocuments;
+  visit_video_watches: VisitVideoWatches;
   visitor_type_agreements: VisitorTypeAgreements;
   visitor_types: VisitorTypes;
   visits: Visits;

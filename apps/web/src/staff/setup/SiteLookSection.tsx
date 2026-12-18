@@ -14,10 +14,11 @@ import {
   WHITE,
 } from '@app/shared/brand-color';
 import { useId, useState } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
-import { SaveRow } from '../parts.tsx';
+import { SaveRow, SaveStatus } from '../parts.tsx';
+import { useSave } from '../pending-saves.ts';
 import { LocalizedFields, SmallButton } from './fields.tsx';
 import { failureReason } from './SetupPage.tsx';
 
@@ -85,10 +86,10 @@ function ColorSettings({
   const { t } = useStaffI18n();
   const id = useId();
   const [text, setTextValue] = useState(branding.brandColor ?? '');
-  const [saved, setSaved] = useState(false);
+  const saved = useSave();
   const setText = (value: string) => {
     setTextValue(value);
-    setSaved(false);
+    saved.reset();
   };
   const color = normalizeBrandColor(text);
   // Nothing chosen and nothing saved: an empty swatch, not a made-up color.
@@ -197,19 +198,23 @@ function ColorSettings({
           <SmallButton
             disabled={busy}
             onClick={() =>
-              void save(() => api.saveBranding({ brandColor: null })).then((ok) => {
-                if (ok) setText('');
-              })
+              void save(() => saved.run(() => staffApi.saveBranding({ brandColor: null }))).then(
+                (ok) => {
+                  if (ok) setText('');
+                },
+              )
             }
           >
             {t('branding.color.reset')}
           </SmallButton>
         )}
       </div>
-      <SaveRow changed={pending} saved={saved}>
+      <SaveRow changed={pending} save={saved.state}>
         <Button
           disabled={busy || !color || !choice?.ok || !changed}
-          onClick={() => void save(() => api.saveBranding({ brandColor: color })).then(setSaved)}
+          onClick={() =>
+            void save(() => saved.run(() => staffApi.saveBranding({ brandColor: color })))
+          }
         >
           {t('branding.color.save')}
         </Button>
@@ -239,10 +244,10 @@ function WelcomeSettings({
   const { t } = useStaffI18n();
   const id = useId();
   const [value, setWelcome] = useState<LocalizedText>(branding.welcome ?? { en: '' });
-  const [savedNow, setSavedNow] = useState(false);
+  const savedNow = useSave();
   const setValue = (next: LocalizedText) => {
     setWelcome(next);
-    setSavedNow(false);
+    savedNow.reset();
   };
   const checked = normalizeWelcome(value);
   const saved = branding.welcome;
@@ -295,21 +300,25 @@ function WelcomeSettings({
           <SmallButton
             disabled={busy}
             onClick={() =>
-              void save(() => api.saveBranding({ welcome: null })).then((ok) => {
-                if (ok) setValue({ en: '' });
-              })
+              void save(() => savedNow.run(() => staffApi.saveBranding({ welcome: null }))).then(
+                (ok) => {
+                  if (ok) setValue({ en: '' });
+                },
+              )
             }
           >
             {t('branding.welcome.remove')}
           </SmallButton>
         </div>
       )}
-      <SaveRow changed={!checked.ok || changed} saved={savedNow}>
+      <SaveRow changed={!checked.ok || changed} save={savedNow.state}>
         <Button
           disabled={busy || !checked.ok || !changed}
           onClick={() =>
-            void save(() => api.saveBranding({ welcome: checked.ok ? checked.value : null })).then(
-              setSavedNow,
+            void save(() =>
+              savedNow.run(() =>
+                staffApi.saveBranding({ welcome: checked.ok ? checked.value : null }),
+              ),
             )
           }
         >
@@ -345,14 +354,14 @@ function FallbackSettings({
   const id = useId();
   const [value, setSentence] = useState<LocalizedText>(branding.fallback ?? { en: '' });
   const [phone, setPhoneValue] = useState(branding.fallbackPhone ?? '');
-  const [savedNow, setSavedNow] = useState(false);
+  const savedNow = useSave();
   const setValue = (next: LocalizedText) => {
     setSentence(next);
-    setSavedNow(false);
+    savedNow.reset();
   };
   const setPhone = (next: string) => {
     setPhoneValue(next);
-    setSavedNow(false);
+    savedNow.reset();
   };
   const checked = normalizeFallback(value);
   const checkedPhone = normalizeFallbackPhone(phone);
@@ -392,16 +401,18 @@ function FallbackSettings({
         maxLength={40}
         error={checkedPhone.ok ? undefined : t('branding.fallback.phoneInvalid')}
       />
-      <SaveRow changed={!valid || changed} saved={savedNow}>
+      <SaveRow changed={!valid || changed} save={savedNow.state}>
         <Button
           disabled={busy || !valid || !changed}
           onClick={() =>
             void save(() =>
-              api.saveBranding({
-                fallback: checked.ok ? checked.value : null,
-                fallbackPhone: checkedPhone.ok ? checkedPhone.value : null,
-              }),
-            ).then(setSavedNow)
+              savedNow.run(() =>
+                staffApi.saveBranding({
+                  fallback: checked.ok ? checked.value : null,
+                  fallbackPhone: checkedPhone.ok ? checkedPhone.value : null,
+                }),
+              ),
+            )
           }
         >
           {t('branding.fallback.save')}
@@ -440,7 +451,7 @@ function EntrisaLinkSetting({
 }) {
   const { t } = useStaffI18n();
   const id = useId();
-  const [savedNow, setSavedNow] = useState(false);
+  const savedNow = useSave();
   return (
     <section className="flex flex-col gap-2">
       <label className="flex min-h-(--spacing-touch) cursor-pointer items-center justify-between gap-4">
@@ -453,8 +464,7 @@ function EntrisaLinkSetting({
           aria-describedby={`${id}-hint`}
           onChange={(e) => {
             const showEntrisaLink = e.target.checked;
-            setSavedNow(false);
-            void save(() => api.saveBranding({ showEntrisaLink })).then(setSavedNow);
+            void save(() => savedNow.run(() => staffApi.saveBranding({ showEntrisaLink })));
           }}
           className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-6 before:rounded-full before:bg-paper before:shadow before:transition-transform checked:bg-accent checked:before:translate-x-5 disabled:cursor-wait disabled:opacity-60"
         />
@@ -462,9 +472,7 @@ function EntrisaLinkSetting({
       <p id={`${id}-hint`} className="text-sm text-ink-muted">
         {t('branding.link.hint')}
       </p>
-      <p role="status" className="text-sm text-ink-muted">
-        {savedNow ? t('setup.saved') : ''}
-      </p>
+      <SaveStatus save={savedNow.state} />
     </section>
   );
 }

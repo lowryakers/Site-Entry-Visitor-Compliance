@@ -2,7 +2,7 @@
 // arrives for them (decision 0017). The owner is on the list from sign-up.
 import type { Language, PeopleListRequest, SiteContent } from '@app/shared';
 import { useCallback, useState, type SyntheticEvent } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice, TextField } from '../../ui/ui.tsx';
@@ -50,7 +50,7 @@ export function HostsSection({
   const add = async (e: SyntheticEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
-    if (await run(() => api.addHost({ name: name.trim(), email: email.trim(), language }))) {
+    if (await run(() => staffApi.addHost({ name: name.trim(), email: email.trim(), language }))) {
       setName('');
       setEmail('');
     }
@@ -73,11 +73,17 @@ export function HostsSection({
                 <span className="block text-sm break-all text-ink-muted">
                   {h.email} · {t(`visit.language.${h.language}`)}
                 </span>
+                {/* The newest alert to this address did not go through (decision 0085). */}
+                {h.alertFailed && (
+                  <span className="block text-sm font-semibold text-danger">
+                    {t('hosts.alertFailed')}
+                  </span>
+                )}
               </span>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run(() => api.removeHost(h.id))}
+                onClick={() => void run(() => staffApi.removeHost(h.id))}
                 aria-label={t('hosts.remove', { name: h.name })}
                 className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line"
               >

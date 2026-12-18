@@ -10,6 +10,7 @@
 // If the bucket is slow, the upload stays pending, linked to its visit or
 // booking, and the verifier job (jobs.ts) finishes step 3 and 4 later.
 import type { UploadContentType, UploadTicket } from '@app/shared';
+import { SAFETY_VIDEO_MAX_BYTES } from '@app/shared';
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -19,6 +20,7 @@ import { retireUploadedObject } from '../storage/retire.ts';
 export { retireUploadedObject };
 import { StorageNotFound, StorageUnavailable, type Storage } from '../storage/index.ts';
 import { detectDocumentType } from './documents.ts';
+import { isMp4, largeObjectBudgetMs } from './safety-video.ts';
 
 /** A signed PUT works this long. */
 export const PUT_TTL_SECONDS = 600;
@@ -36,7 +38,7 @@ export type PendingRow = {
   storage_key: string;
   content_type: string;
   size_bytes: number;
-  sha256: string;
+  sha256: string | null;
   expires_on: string | null;
   visit_id: string | null;
   booking_id: string | null;
@@ -91,15 +93,22 @@ export async function openPending(tx: TenantTx, ids: string[]): Promise<PendingR
 export interface NewUpload {
   orgId: string;
   locationId: string;
-  scope: 'entry' | 'late' | 'booking' | 'setup';
+  scope: 'entry' | 'late' | 'booking' | 'setup' | 'paper_form' | 'invite' | 'video' | 'paper_sheet';
   kind: string;
-  contentType: UploadContentType;
+  contentType: UploadContentType | 'video/mp4';
   size: number;
-  sha256: string;
+  /** The browser's, for a photo or PDF; none for the video (the server works one out). */
+  sha256: string | null;
   expiresOn?: string | null;
   visitId?: string | null;
   bookingId?: string | null;
   addedBy?: string | null;
+  /**
+   * Held this many days before an unused upload is swept, instead of 15
+   * minutes: a kiosk tablet may keep the sign-in that names it until the
+   * signal is back (decision 0090).
+   */
+  heldDays?: number;
 }
 
 /** Step 1, inside the caller's short transaction: the row, with a fresh key. */
@@ -120,9 +129,14 @@ export async function insertPending(
       size_bytes: u.size,
       sha256: u.sha256,
       expires_on: u.expiresOn ?? null,
+      // The video's upload may take long on a slow line: its slot stays open an hour.
+      ...(u.scope === 'video' ? { expires_at: sql<Date>`now() + interval '1 hour'` } : {}),
       visit_id: u.visitId ?? null,
       booking_id: u.bookingId ?? null,
       added_by: u.addedBy ?? null,
+      ...(u.heldDays
+        ? { expires_at: sql<Date>`now() + make_interval(days => ${u.heldDays})` }
+        : {}),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -177,7 +191,11 @@ export async function retryUpload(
     // this is refused) or waits for it.
     const moved = await tx
       .updateTable('pending_uploads')
-      .set({ expires_at: sql<Date>`now() + interval '15 minutes'`, next_check_at: new Date() })
+      // Never shorter than it was: a kiosk's upload is held for days (decision 0090).
+      .set({
+        expires_at: sql<Date>`greatest(expires_at, now() + interval '15 minutes')`,
+        next_check_at: new Date(),
+      })
       .where('id', '=', found.id)
       .where('state', '=', 'issued')
       .where('submitted_at', 'is', null)
@@ -277,19 +295,30 @@ export type Confirmation =
   /** There, but not what was declared, or not a photo or PDF. The object is deleted. */
   | { result: 'refused'; reason: string };
 
+/** The largest object an upload of this kind may be: 8 MB, or 200 MB for the safety video. */
+export const uploadMaxBytes = (row: Pick<PendingRow, 'kind'>) =>
+  row.kind === 'safety_video' ? SAFETY_VIDEO_MAX_BYTES : 8 * 1024 * 1024;
+
+/** What its own first bytes say the file is: a photo or PDF, or (video slots only) an MP4. */
+function detectedType(row: Pick<PendingRow, 'kind'>, first: Buffer): string | null {
+  if (row.kind === 'safety_video') return isMp4(first) ? 'video/mp4' : null;
+  return detectDocumentType(first);
+}
+
 /** Is this object the declared size and type, by its own first bytes? */
 async function checkObject(
   storage: Storage,
   key: string,
-  row: Pick<PendingRow, 'size_bytes' | 'content_type'>,
+  row: Pick<PendingRow, 'size_bytes' | 'content_type' | 'kind'>,
 ): Promise<'ok' | 'missing' | 'size' | 'content_type' | 'bytes'> {
   const head = await storage.head(key);
   if (!head) return 'missing';
-  if (head.size !== row.size_bytes || head.size < 1 || head.size > 8 * 1024 * 1024) return 'size';
+  if (head.size !== row.size_bytes || head.size < 1 || head.size > uploadMaxBytes(row))
+    return 'size';
   if ((head.contentType ?? '').split(';')[0]?.trim().toLowerCase() !== row.content_type)
     return 'content_type';
   const first = await storage.readRange(key, 0, SNIFF_BYTES - 1);
-  const detected = detectDocumentType(first);
+  const detected = detectedType(row, first);
   if (!detected || detected !== row.content_type) return 'bytes';
   return 'ok';
 }
@@ -308,16 +337,19 @@ async function checkObject(
  */
 export async function confirmUpload(
   storage: Storage,
-  row: Pick<PendingRow, 'org_id' | 'storage_key' | 'size_bytes' | 'content_type'>,
+  row: Pick<PendingRow, 'org_id' | 'storage_key' | 'size_bytes' | 'content_type' | 'kind'>,
   budgetMs = CONFIRM_BUDGET_MS,
 ): Promise<Confirmation> {
+  // The copy and the hash of a large object (the safety video, never a
+  // visitor's file) get time in proportion to its size (decision 0089).
+  const transferMs = row.kind === 'safety_video' ? largeObjectBudgetMs(row.size_bytes) : undefined;
   const check = async (): Promise<Confirmation> => {
     const uploaded = await checkObject(storage, row.storage_key, row);
     if (uploaded === 'missing') return { result: 'waiting', reason: 'missing' };
     if (uploaded !== 'ok') return { result: 'refused', reason: uploaded };
     const key = newObjectKey(row.org_id);
     try {
-      await storage.copy(row.storage_key, key);
+      await storage.copy(row.storage_key, key, transferMs);
     } catch (err) {
       if (err instanceof StorageNotFound) return { result: 'waiting', reason: 'missing' };
       throw err;
@@ -329,7 +361,7 @@ export async function confirmUpload(
         ? { result: 'waiting', reason: 'unavailable' }
         : { result: 'refused', reason: copied };
     }
-    const sha256 = await storage.sha256(key);
+    const sha256 = await storage.sha256(key, transferMs);
     return { result: 'verified', stored: { key, sha256 } };
   };
   let timer: NodeJS.Timeout | undefined;
@@ -482,7 +514,15 @@ export async function lockForPageAttach(
 export async function markAttached(
   tx: TenantTx,
   uploadId: string,
-  to: { documentId?: string; bookingFileId?: string; setupFormId?: string; visitId?: string },
+  to: {
+    documentId?: string;
+    bookingFileId?: string;
+    setupFormId?: string;
+    paperFormDraftId?: string;
+    safetyVideoId?: string;
+    paperSheetId?: string;
+    visitId?: string;
+  },
 ): Promise<boolean> {
   const r = await tx
     .updateTable('pending_uploads')
@@ -492,6 +532,9 @@ export async function markAttached(
       document_id: to.documentId ?? null,
       booking_file_id: to.bookingFileId ?? null,
       setup_form_id: to.setupFormId ?? null,
+      paper_form_draft_id: to.paperFormDraftId ?? null,
+      safety_video_id: to.safetyVideoId ?? null,
+      paper_sheet_id: to.paperSheetId ?? null,
       ...(to.visitId ? { visit_id: to.visitId } : {}),
     })
     .where('id', '=', uploadId)
