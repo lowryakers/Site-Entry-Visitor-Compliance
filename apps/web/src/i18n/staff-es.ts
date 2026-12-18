@@ -749,6 +749,48 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // La petición de un testimonio al propietario (decisión 0097).
+  // es: needs a native read
+  'testimonial.question': '¿Cómo le funciona Entrisa en su planta?',
+  // es: needs a native read
+  'testimonial.good': 'Funciona bien',
+  // es: needs a native read
+  'testimonial.okay': 'Más o menos',
+  // es: needs a native read
+  'testimonial.poor': 'No funciona bien',
+  // es: needs a native read
+  'testimonial.notNow': 'Ahora no',
+  // es: needs a native read
+  'testimonial.goodTitle': '¡Qué bueno! ¿Nos daría una frase que podamos citar?',
+  // es: needs a native read
+  'testimonial.goodHint':
+    'Todos los campos son opcionales. No se publica nada si no marca la casilla, y en ese caso lo publicamos a mano.',
+  // es: needs a native read
+  'testimonial.quote': 'En una frase, ¿qué ha cambiado Entrisa para usted?',
+  // es: needs a native read
+  'testimonial.name': 'Su nombre',
+  // es: needs a native read
+  'testimonial.title': 'Su cargo',
+  // es: needs a native read
+  'testimonial.company': 'Empresa',
+  // es: needs a native read
+  'testimonial.optional': '(opcional)',
+  // es: needs a native read
+  'testimonial.publish': 'Se puede publicar en entrisa.com',
+  // es: needs a native read
+  'testimonial.send': 'Enviar',
+  // es: needs a native read
+  'testimonial.sending': 'Enviando…',
+  // es: needs a native read
+  'testimonial.badTitle': '¿Qué podríamos mejorar?',
+  // es: needs a native read
+  'testimonial.badHint': 'Esto le llega al equipo de Entrisa y nunca se publica.',
+  // es: needs a native read
+  'testimonial.thanks': 'Gracias. Su mensaje le llegó al equipo de Entrisa.',
+  // es: needs a native read
+  'testimonial.close': 'Cerrar',
+  // es: needs a native read
+  'testimonial.failed': 'No se envió. Revise su conexión e intente de nuevo.',
   // Paquetes después de elegir en el registro (decisión 0078).
   // es: needs a native read
   'signup.packPreview': 'Ver lo que verán los visitantes',

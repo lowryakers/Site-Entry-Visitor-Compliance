@@ -48,6 +48,8 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  TestimonialAnswer,
+  TestimonialAskState,
   WebhookSave,
   WebhookSaved,
   WebhookState,
@@ -169,6 +171,10 @@ export const staffApi = {
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
+  // The owner's testimonial prompt (decision 0097).
+  testimonialAsk: () => call<TestimonialAskState>('GET', '/api/testimonial-ask'),
+  answerTestimonialAsk: (answer: TestimonialAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/testimonial-ask', answer),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),

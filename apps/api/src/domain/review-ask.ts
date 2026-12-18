@@ -12,7 +12,7 @@ import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { UserRole } from '../http/access.ts';
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 export const LIVE_DAYS = 21;
 export const MIN_CHECK_INS = 25;
 export const SNOOZE_DAYS = 60;
@@ -40,7 +40,20 @@ export interface ReviewAskFacts {
   completedCheckIns: number;
   /** The owner's earlier answers; null when never answered. */
   answers: { dismissals: number; hiddenUntil: Date | null; clickedAt: Date | null } | null;
+  /** The owner's earlier answers to the testimonial prompt (decision 0097); null when never answered. */
+  testimonial: { dismissals: number; hiddenUntil: Date | null; sentAt: Date | null } | null;
 }
+
+/** Why an owner is not (yet) asked anything: the rules both asks share. */
+export type OwnerAskIneligible =
+  | 'not_owner'
+  | 'demo'
+  | 'no_subscription'
+  | 'trialing'
+  | 'billing_problem'
+  | 'not_active'
+  | 'too_new'
+  | 'too_few_check_ins';
 
 export type ReviewAskReason =
   | 'off'
@@ -58,14 +71,12 @@ export type ReviewAskReason =
   | 'show';
 
 /**
- * Whether the banner shows, and the first rule that says no. Pure, so every
- * rule is unit-tested on its own (test/unit/review-ask.test.ts).
+ * Who may be asked at all, the same for the G2 banner and the testimonial
+ * prompt (decision 0097): the owner, never the demo, a paid plan in good
+ * standing, live 21+ days, 25+ completed check-ins. Pure, so every rule is
+ * unit-tested on its own (test/unit/review-ask.test.ts).
  */
-export function reviewAskDecision(
-  settings: ReviewAskSettings | null,
-  f: ReviewAskFacts,
-): ReviewAskReason {
-  if (!settings || !settings.url) return 'off';
+export function ownerAskEligibility(f: ReviewAskFacts): OwnerAskIneligible | 'eligible' {
   if (f.role !== 'owner') return 'not_owner';
   if (f.isDemo) return 'demo';
 
@@ -88,6 +99,20 @@ export function reviewAskDecision(
   }
   if (f.now.getTime() - liveSince.getTime() < LIVE_DAYS * DAY_MS) return 'too_new';
   if (f.completedCheckIns < MIN_CHECK_INS) return 'too_few_check_ins';
+  return 'eligible';
+}
+
+/**
+ * Whether the banner shows, and the first rule that says no. Pure, so every
+ * rule is unit-tested on its own (test/unit/review-ask.test.ts).
+ */
+export function reviewAskDecision(
+  settings: ReviewAskSettings | null,
+  f: ReviewAskFacts,
+): ReviewAskReason {
+  if (!settings || !settings.url) return 'off';
+  const eligible = ownerAskEligibility(f);
+  if (eligible !== 'eligible') return eligible;
 
   const a = f.answers;
   if (a?.clickedAt) return 'clicked';
@@ -113,7 +138,16 @@ export async function reviewAskFacts(
   // Counted only up to the threshold: the answer is "25 or more", never a full scan.
   const checkIns = await sql<{ n: number }>`
     SELECT count(*)::int AS n FROM (SELECT 1 FROM visits LIMIT ${MIN_CHECK_INS}) v`.execute(tx);
-  let answers = tx.selectFrom('review_asks').select(['dismissals', 'hidden_until', 'clicked_at']);
+  let answers = tx
+    .selectFrom('review_asks')
+    .select([
+      'dismissals',
+      'hidden_until',
+      'clicked_at',
+      'testimonial_dismissals',
+      'testimonial_hidden_until',
+      'testimonial_sent_at',
+    ]);
   if (input.forUpdate) answers = answers.forUpdate();
   const row = await answers.executeTakeFirst();
   return {
@@ -127,6 +161,13 @@ export async function reviewAskFacts(
     completedCheckIns: checkIns.rows[0]?.n ?? 0,
     answers: row
       ? { dismissals: row.dismissals, hiddenUntil: row.hidden_until, clickedAt: row.clicked_at }
+      : null,
+    testimonial: row
+      ? {
+          dismissals: row.testimonial_dismissals,
+          hiddenUntil: row.testimonial_hidden_until,
+          sentAt: row.testimonial_sent_at,
+        }
       : null,
   };
 }

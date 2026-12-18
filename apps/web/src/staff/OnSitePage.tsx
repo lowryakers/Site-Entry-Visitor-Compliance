@@ -19,6 +19,7 @@ import {
 } from './offline.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 import { ReviewAsk } from './ReviewAsk.tsx';
+import { TestimonialAsk } from './TestimonialAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
@@ -134,8 +135,10 @@ export function OnSitePage({
 
   return (
     <>
-      {/* The owner only (decision 0064); the server also refuses anyone else. */}
+      {/* The owner only (decisions 0064, 0097); the server also refuses anyone else,
+          and never says yes to both. */}
       {isOwner && <ReviewAsk />}
+      {isOwner && <TestimonialAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted
           billing={billing}

@@ -40,6 +40,7 @@ import { recordRoutes } from './routes/record.ts';
 import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
 import { reviewAskRoutes } from './routes/review-ask.ts';
+import { testimonialAskRoutes } from './routes/testimonial-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
@@ -304,6 +305,15 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       db: deps.db,
       settings: deps.reviewAsk ?? null,
       billingEnabled: Boolean(deps.billing),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
+  await app.register(
+    testimonialAskRoutes({
+      db: deps.db,
+      g2: deps.reviewAsk ?? null,
+      billingEnabled: Boolean(deps.billing),
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );

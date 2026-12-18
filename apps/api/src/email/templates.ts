@@ -2,6 +2,7 @@
 // every inbox, and a sign-in link needs nothing more.
 import type { Language } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
+import { ATTRIBUTION_MAX, FEEDBACK_MAX, QUOTE_MAX } from '@app/shared/testimonial';
 import { z } from 'zod';
 
 export interface RenderedEmail {
@@ -96,6 +97,38 @@ const CANCEL_REASON = {
   switching: { en: 'We’re switching to another tool', es: 'Estamos cambiando a otra herramienta' },
   other: { en: 'Something else', es: 'Otro motivo' },
 } as const;
+// The owner's testimonial prompt (decision 0097), to the company's inbox.
+const testimonialText = (max: number) => z.string().min(1).max(max).optional();
+const TestimonialData = z.discriminatedUnion('rating', [
+  z.object({
+    organizationName: z.string(),
+    ownerName: z.string(),
+    ownerEmail: z.email(),
+    action: z.literal('sent'),
+    rating: z.literal('good'),
+    quote: testimonialText(QUOTE_MAX),
+    name: testimonialText(ATTRIBUTION_MAX),
+    title: testimonialText(ATTRIBUTION_MAX),
+    company: testimonialText(ATTRIBUTION_MAX),
+    okToPublish: z.boolean(),
+  }),
+  z.object({
+    organizationName: z.string(),
+    ownerName: z.string(),
+    ownerEmail: z.email(),
+    action: z.literal('sent'),
+    rating: z.enum(['okay', 'poor']),
+    feedback: testimonialText(FEEDBACK_MAX),
+  }),
+]);
+type TestimonialData = z.infer<typeof TestimonialData>;
+/** The owner's choice, in the words the prompt showed them. */
+const TESTIMONIAL_RATING = {
+  good: { en: 'Working well', es: 'Funciona bien' },
+  okay: { en: 'It’s OK', es: 'Más o menos' },
+  poor: { en: 'Not well', es: 'No funciona bien' },
+} as const;
+
 const PLAN_NAME = {
   monthly: { en: 'monthly', es: 'mensual' },
   yearly: { en: 'yearly', es: 'anual' },
@@ -549,6 +582,51 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the company's own inbox: an owner's answer to the testimonial prompt
+  // (decision 0097). Publishing is by hand: the email says plainly whether the
+  // owner ticked "OK to publish", and a quote without it is marked not OK.
+  testimonial: {
+    data: TestimonialData,
+    render: (d: TestimonialData, language: Language): RenderedEmail => {
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const rating = TESTIMONIAL_RATING[d.rating][language];
+      if (language === 'es') {
+        const who = `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, respondió «¿Cómo le funciona Entrisa en su planta?».`;
+        if (d.rating === 'good') {
+          const consent = d.okToPublish
+            ? 'Se puede publicar en entrisa.com: SÍ, el dueño marcó la casilla.'
+            : 'NO se puede publicar: el dueño no marcó la casilla. Manténgalo privado.';
+          return {
+            // es: needs a native read
+            subject: `${site}: testimonio, ${rating}${d.okToPublish ? ' (se puede publicar)' : ' (no publicar)'}`,
+            // es: needs a native read
+            text: `${who}\n\nRespuesta: ${rating}\nCita: ${d.quote ? `«${d.quote}»` : '(ninguna)'}\nNombre: ${d.name ?? '—'}\nCargo: ${d.title ?? '—'}\nEmpresa: ${d.company ?? '—'}\n\n${consent}\n\nNo se publicó nada. Publicar es a mano.\n\nResponda a ${d.ownerEmail}.`,
+          };
+        }
+        return {
+          // es: needs a native read
+          subject: `${site}: comentarios privados, ${rating}`,
+          // es: needs a native read
+          text: `${who}\n\nRespuesta: ${rating}\n¿Qué podríamos mejorar?\n${d.feedback ?? '(no escribió nada)'}\n\nComentarios privados: no se publican.\n\nResponda a ${d.ownerEmail}.`,
+        };
+      }
+      const who = `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, answered "How’s Entrisa working for your plant?"`;
+      if (d.rating === 'good') {
+        const consent = d.okToPublish
+          ? 'OK to publish on entrisa.com: YES, the owner ticked the box.'
+          : 'NOT OK to publish: the owner did not tick the box. Keep it private.';
+        return {
+          subject: `${site}: testimonial, ${rating}${d.okToPublish ? ' (OK to publish)' : ' (not OK to publish)'}`,
+          text: `${who}\n\nAnswer: ${rating}\nQuote: ${d.quote ? `"${d.quote}"` : '(none)'}\nName: ${d.name ?? '—'}\nTitle: ${d.title ?? '—'}\nCompany: ${d.company ?? '—'}\n\n${consent}\n\nNothing was published. Publishing is by hand.\n\nReply to ${d.ownerEmail}.`,
+        };
+      }
+      return {
+        subject: `${site}: private feedback, ${rating}`,
+        text: `${who}\n\nAnswer: ${rating}\nWhat could we do better?\n${d.feedback ?? '(nothing written)'}\n\nPrivate feedback: not for publishing.\n\nReply to ${d.ownerEmail}.`,
+      };
+    },
+  },
   // To the owner who asked for the 60-day refund (decision 0080), in their language.
   guarantee_refunded: {
     data: GuaranteeData,
@@ -636,6 +714,7 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   weekly_summary: (d, l) =>
     TEMPLATES.weekly_summary.render(TEMPLATES.weekly_summary.data.parse(d), l),
   daily_log: (d, l) => TEMPLATES.daily_log.render(TEMPLATES.daily_log.data.parse(d), l),
+  testimonial: (d, l) => TEMPLATES.testimonial.render(TEMPLATES.testimonial.data.parse(d), l),
   guarantee_refunded: (d, l) =>
     TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
   guarantee_refund_notice: (d, l) =>
