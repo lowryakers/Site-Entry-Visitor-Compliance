@@ -15,8 +15,8 @@ export const sectionMenu = (page: Page) =>
  * height before anything is scrolled. The cards load on their own after the
  * headings appear, and on a busy machine the page is still growing by
  * thousands of pixels then: a section scrolled to would be carried away.
- * Most cards say "Loading…" until their data is in; the look, team and emails
- * cards grow without one, so each is waited for by what it then shows.
+ * Most cards say "Loading…" until their data is in; the look, team, locations
+ * and emails cards grow without one, so each is waited for by what it then shows.
  * `except`: cards a test is holding back on purpose, not waited for.
  */
 export async function whenLaidOut(
@@ -37,6 +37,8 @@ export async function whenLaidOut(
     page.locator('#look').getByRole('heading', { name: m['branding.color.title'], exact: true }),
   ).toBeVisible();
   await expect(page.locator('#team li').first()).toBeVisible();
+  // Every site has its first location from sign-up.
+  if (ids.includes('locations')) await expect(page.locator('#locations li').first()).toBeVisible();
   if (ids.includes('emails'))
     await expect(page.locator('#emails').getByText(m['emails.weekly'])).toBeVisible();
 }
