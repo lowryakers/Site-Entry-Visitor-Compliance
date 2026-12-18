@@ -17,6 +17,19 @@ export const END_EPSILON_S = 0.001;
 export const STALL_MS = 20_000;
 /** The end, give or take the last frame. */
 export const END_SLACK_S = 1;
+/**
+ * Asked to play, with the next second already downloaded, and still in the
+ * same place after this long: the player is stuck, not loading (decision 0105).
+ */
+export const STUCK_MS = 1_000;
+/** Started again this many times in a row at most; then Try again (STALL_MS) is what is left. */
+export const MAX_RESTARTS = 3;
+
+interface Ranges {
+  readonly length: number;
+  start(index: number): number;
+  end(index: number): number;
+}
 
 export class WatchTracker {
   furthest = 0;
@@ -43,6 +56,33 @@ export class WatchTracker {
       video.ended ||
       (Number.isFinite(video.duration) && video.currentTime >= video.duration - END_EPSILON_S)
     );
+  }
+
+  /**
+   * Whether the player is stuck rather than loading or playing: asked to
+   * play (not paused, seeking or ended), still at `at`, where it was STUCK_MS
+   * ago, although the next second (or everything to the end) is already
+   * downloaded. WebKit can sit like this for good when play starts while it
+   * sends a skip back (decision 0105), at any ready state. A slow network
+   * has nothing downloaded ahead, so it is never this; playing moves.
+   */
+  static stuck(
+    video: {
+      paused: boolean;
+      seeking: boolean;
+      ended: boolean;
+      currentTime: number;
+      duration: number;
+      buffered: Ranges;
+    },
+    at: number,
+  ): boolean {
+    if (video.paused || video.seeking || video.ended || video.currentTime !== at) return false;
+    if (!Number.isFinite(video.duration)) return false;
+    const want = Math.min(video.duration, at + 1) - END_EPSILON_S;
+    for (let i = 0; i < video.buffered.length; i++)
+      if (video.buffered.start(i) <= at && video.buffered.end(i) >= want) return true;
+    return false;
   }
 
   /** At the end: whether everything up to it was played. */
