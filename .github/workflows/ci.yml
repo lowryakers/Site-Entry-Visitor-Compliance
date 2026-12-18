@@ -146,6 +146,7 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
+          for i in 1 2 3; do node -e 'for(;;){}' & done
           pnpm --filter @app/web e2e --project=${{ matrix.project }} e2e/safety-video.spec.ts -g "full watch" --repeat-each=30 --reporter=list
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.

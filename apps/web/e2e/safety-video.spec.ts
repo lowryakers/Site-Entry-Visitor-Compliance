@@ -622,7 +622,7 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
   await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
   await expect(page.getByTestId('video-continue')).toBeDisabled();
   await play(page);
-  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await watchedOrDump(page);
   await page.getByTestId('video-continue').click();
   await expect(page.getByRole('heading', { name: rules.title.en })).toBeVisible();
   await page.getByLabel(l['agreement.typedOnly']).check();
