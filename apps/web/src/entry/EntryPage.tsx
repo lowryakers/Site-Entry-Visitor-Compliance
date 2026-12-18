@@ -91,7 +91,7 @@ import {
   rememberedReturning,
   type CoveredNote,
 } from './pass-store.ts';
-import { DemoBanner, useNoIndex } from './Demo.tsx';
+import { DemoBanner, DemoTabs, useNoIndex } from './Demo.tsx';
 import { uploadSlots, useUploadState, type DirectUpload } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { entrySlot, uploadNotes } from './upload-notes.ts';
@@ -430,23 +430,26 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       </SiteBrandProvider>
     );
   }
+  const signIn = (
+    <SignInFlow
+      key={round}
+      kiosk={kiosk}
+      config={config}
+      entryToken={entryToken}
+      bookingToken={round === 0 ? bookingToken : null}
+      preview={preview}
+      onConfigChanged={setConfig}
+      onReset={() => {
+        setRound((n) => n + 1);
+      }}
+    />
+  );
   return (
     <SiteBrandProvider brand={brand}>
       <EntrisaLinkProvider place={linkPlace}>
         {config.site.demo && <DemoBanner />}
         {kiosk && <kiosk.QueueStatus token={entryToken} phone={phone} />}
-        <SignInFlow
-          key={round}
-          kiosk={kiosk}
-          config={config}
-          entryToken={entryToken}
-          bookingToken={round === 0 ? bookingToken : null}
-          preview={preview}
-          onConfigChanged={setConfig}
-          onReset={() => {
-            setRound((n) => n + 1);
-          }}
-        />
+        {config.site.demo ? <DemoTabs config={config}>{signIn}</DemoTabs> : signIn}
       </EntrisaLinkProvider>
     </SiteBrandProvider>
   );

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { auditorEn } from '../src/i18n/auditor-en.ts';
 import { bookingEn } from '../src/i18n/booking-en.ts';
 import { certificateEn } from '../src/i18n/certificate-en.ts';
+import { demoEn } from '../src/i18n/demo-en.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
@@ -33,6 +34,8 @@ const visitor = new Set(Object.keys(en));
 const parts = {
   auditor: Object.keys(auditorEn),
   booking: Object.keys(bookingEn),
+  // The demo's tabs: a real site's check-in never carries them (decision 0102).
+  demo: Object.keys(demoEn),
   // The invite page and the invited visitor's greeting (decision 0088).
   invite: Object.keys(inviteEn),
   // A kiosk tablet with no signal (decision 0090).
@@ -98,6 +101,9 @@ const ON_DEMAND = [
   // A certificate kept on the phone for another site (decision 0096): its screens and its store.
   'KeptFile',
   'kept-files',
+  // The demo's tabs, and their sample data (decision 0102).
+  'DemoTabs',
+  'DemoSamples',
 ];
 for (const part of ON_DEMAND) {
   const own = files.find((f) => f.startsWith(`${part}-`));
