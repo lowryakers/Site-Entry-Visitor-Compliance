@@ -3,6 +3,10 @@
 **Status: Proposed.** For the owner to accept. The owner can change the default
 in review.
 
+**Changed by decision 0097:** the link now goes to `/for-your-site` through a
+counting redirect on the app's address, and its target is 44px or more. The
+label, the switch and everything else below stand.
+
 **Problem:** every visitor who checks in at a customer's site is a person who
 works at, or visits, other plants and warehouses. Today nothing tells them what
 they just used. A small, quiet line naming the product is the usual way a

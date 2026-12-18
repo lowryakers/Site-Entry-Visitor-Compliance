@@ -1,7 +1,9 @@
-// "Visitor sign-in by Entrisa" under the visitor screens (decision 0055): a
-// muted link below every button, on the check-in and the pass, in English and
-// Spanish; switched off in Setup → Site look; never on a kiosk tablet, the
-// printed page or the poster; on the demo.
+// "Visitor sign-in by Entrisa" under the visitor screens (decisions 0055 and
+// 0097): a muted link below every button, on the check-in and the pass, in
+// English and Spanish, through the app's counting redirect to /for-your-site;
+// switched off in Setup → Site look; never on a kiosk tablet, the printed page
+// or the poster; on the demo.
+import { writeFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import type { Language } from '@app/shared/locale';
 import { expect, test } from './test.ts';
@@ -16,25 +18,25 @@ const linkOf = (page: Page, language: Language) =>
   page.getByRole('link', {
     name: `${CATALOG[language]['entrisaLink.text']} ${CATALOG[language]['entrisaLink.newTab']}`,
   });
-// Any form of it, in either language, by where it goes.
-const anyLink = (page: Page) => page.locator('a[href^="https://entrisa.com/?utm_source"]');
+// Any form of it, in either language, by where it goes: the counting redirect,
+// or anywhere on Entrisa's own site.
+const anyLink = (page: Page) => page.locator('a[href^="/r/site-link/"], a[href*="entrisa.com"]');
 
 /**
  * The link is there, goes to the same URL for everyone, opens a new tab, is a
- * 24px target, and sits under every control, outside the footer's buttons and
- * clear of them, so it is never tapped in place of Sign out.
+ * 44px target each way (decision 0097), and sits under every control, outside
+ * the footer's buttons and clear of them, so it is never tapped in place of
+ * Sign out.
  */
 async function linkIsRight(page: Page, language: Language, place: Place): Promise<Locator> {
   const link = linkOf(page, language);
   await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute(
-    'href',
-    `https://entrisa.com/?utm_source=entrisa-app&utm_medium=referral&utm_campaign=${place}`,
-  );
+  await expect(link).toHaveAttribute('href', `/r/site-link/${place}`);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener');
   const box = await link.boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
   const layout = await link.evaluate((el) => {
     const top = el.getBoundingClientRect().top;
     const controls = [...document.querySelectorAll('button, a, input, select, textarea')]
@@ -53,6 +55,15 @@ async function linkIsRight(page: Page, language: Language, place: Place): Promis
   return link;
 }
 
+/** Following it: the app counts and sends the person to /for-your-site. */
+async function leadsToForYourSite(page: Page, place: Place) {
+  const res = await page.request.get(`/r/site-link/${place}`, { maxRedirects: 0 });
+  expect(res.status()).toBe(302);
+  expect(res.headers().location).toBe(
+    `https://entrisa.com/for-your-site?utm_source=entrisa-app&utm_medium=referral&utm_campaign=${place}`,
+  );
+}
+
 for (const language of ['en', 'es'] as const) {
   test(`${language}: the link is under the first check-in screen`, async ({ page }) => {
     await useLanguage(page, language);
@@ -61,6 +72,7 @@ for (const language of ['en', 'es'] as const) {
       page.getByRole('heading', { name: CATALOG[language]['entry.chooseType'] }),
     ).toBeVisible();
     await linkIsRight(page, language, 'check-in');
+    await leadsToForYourSite(page, 'check-in');
     // Nothing on the printed page.
     await page.emulateMedia({ media: 'print' });
     await expect(anyLink(page)).toBeHidden();
@@ -74,6 +86,7 @@ test('the pass shows it in both languages; switched off in Setup, it goes from e
   const site = await signUpSite(page, `link-${info.project.name}`);
   await driverArrives(page, site.qrPath, 'Lia');
   await linkIsRight(page, 'en', 'visitor-pass');
+  await leadsToForYourSite(page, 'visitor-pass');
   await page.getByRole('button', { name: m['language.switchTo'] }).click();
   await linkIsRight(page, 'es', 'visitor-pass');
   const passUrl = page.url();
@@ -117,6 +130,16 @@ test('the pass shows it in both languages; switched off in Setup, it goes from e
   await linkIsRight(page, 'en', 'visitor-pass');
 });
 
+test('the pass shows it once signed out too', async ({ page }, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSite(page, `link-out-${info.project.name}`);
+  await driverArrives(page, site.qrPath, 'Lia');
+  await page.getByRole('button', { name: m['pass.signOut'] }).click();
+  await page.getByRole('button', { name: m['pass.confirmSignOut'] }).click();
+  await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toBeVisible();
+  await linkIsRight(page, 'en', 'visitor-pass');
+});
+
 test('a shared kiosk tablet never shows it', async ({ page }) => {
   await useLanguage(page, 'en');
   await page.goto(kioskUrl('starter'));
@@ -140,34 +163,49 @@ test('the poster has no link of any kind to Entrisa’s site', async ({ page }, 
   await expect(anyLink(page)).toHaveCount(0);
 });
 
-// The pictures for review: at 390, the first screen and the pass in both
-// languages with the link, the pass with it off, and the Setup switch at 1280.
+// The pictures for review: the first screen and the pass in both languages at
+// 390 and 1280, the pass with it off, the Setup switch at 1280, and the page it
+// leads to at 390 and 1280. Each picture's page width is written beside them.
 test('screenshots', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone-android', 'one set is enough');
-  const shot = (name: string) =>
-    page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const language of ['en', 'es'] as const) {
-    await page.goto(entryUrl('starter'));
-    await page.evaluate((lang) => {
-      localStorage.setItem('language', lang);
-    }, language);
-    await page.reload();
-    await expect(linkOf(page, language)).toBeVisible();
-    await shot(`type-${language}`);
+  const widths: Record<string, number> = {};
+  const shot = async (name: string) => {
+    widths[name] = await page.evaluate(() => document.documentElement.scrollWidth);
+    await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+  };
+  const sizes = [
+    [390, 844],
+    [1280, 900],
+  ] as const;
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const language of ['en', 'es'] as const) {
+      await page.goto(entryUrl('starter'));
+      await page.evaluate((lang) => {
+        localStorage.setItem('language', lang);
+      }, language);
+      await page.reload();
+      await expect(linkOf(page, language)).toBeVisible();
+      await shot(`check-in-${language}-${String(width)}`);
+    }
   }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
     localStorage.setItem('language', 'en');
   });
   const site = await signUpSite(page, 'link-shots');
   await driverArrives(page, site.qrPath, 'Lia');
-  await expect(linkOf(page, 'en')).toBeVisible();
-  await shot('pass-en');
-  await page.getByRole('button', { name: m['language.switchTo'] }).click();
-  await expect(linkOf(page, 'es')).toBeVisible();
-  await shot('pass-es');
-  await page.getByRole('button', { name: CATALOG.es['language.switchTo'] }).click();
   const passUrl = page.url();
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.goto(passUrl);
+    await expect(linkOf(page, 'en')).toBeVisible();
+    await shot(`pass-en-${String(width)}`);
+    await page.getByRole('button', { name: m['language.switchTo'] }).click();
+    await expect(linkOf(page, 'es')).toBeVisible();
+    await shot(`pass-es-${String(width)}`);
+    await page.getByRole('button', { name: CATALOG.es['language.switchTo'] }).click();
+  }
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/app/setup');
@@ -181,5 +219,29 @@ test('screenshots', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(passUrl);
   await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
-  await shot('pass-en-off');
+  await shot('pass-en-off-390');
+
+  // Where the link leads, as served by the site.
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/for-your-site');
+    await expect(page.getByRole('heading', { name: 'Want this at your site?' })).toBeVisible();
+    await shot(`for-your-site-${String(width)}`);
+  }
+  await info.attach('scroll-widths', {
+    body: JSON.stringify(widths, null, 2),
+    contentType: 'application/json',
+  });
+  writeFileSync(info.outputPath('scroll-widths.json'), `${JSON.stringify(widths, null, 2)}\n`);
+});
+
+test('the page it leads to reads well on a phone and passes axe', async ({ page }) => {
+  await page.goto('/for-your-site');
+  await expect(page.getByRole('heading', { name: 'Want this at your site?' })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.getByRole('link', { name: 'Start a free trial' }).last()).toHaveAttribute(
+    'href',
+    /\/signup\?from=for-your-site$/,
+  );
+  await screenIsSound(page);
 });
