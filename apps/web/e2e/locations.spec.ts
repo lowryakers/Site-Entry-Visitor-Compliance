@@ -168,6 +168,7 @@ const preview = (overrides: Partial<LocationPreview>): LocationPreview => ({
   prorationCents: 2_417,
   trialEnd: null,
   endsOn: null,
+  discount: null,
   ...overrides,
 });
 
@@ -241,3 +242,48 @@ for (const language of ['en', 'es'] as const)
       await expect(card.getByRole('listitem')).toHaveCount(1);
     });
   }
+
+// A promotion code or coupon on the plan (decision 0097): the confirmation says
+// so in Billing's own words, under the total, which is before it. Without one,
+// no such line.
+const DISCOUNT_LINE: Record<Language, RegExp> = {
+  en: /^Pilot code: 100% off until \w+ \d+, \d{4}$/,
+  es: /^Pilot code: 100% de descuento hasta el /,
+};
+for (const language of ['en', 'es'] as const)
+  test(`${language}: the confirmation shows the plan's discount, and none without one`, async ({
+    page,
+  }) => {
+    const m = CATALOG[language];
+    await newSite(page, language, 'loc-discount');
+    let answer = preview({
+      prorationCents: 0,
+      discount: {
+        name: 'Pilot code',
+        percentOff: 100,
+        amountOffCents: null,
+        duration: 'repeating',
+        endsAt: new Date(Date.now() + 180 * 86_400_000).toISOString(),
+      },
+    });
+    await page.route('**/api/locations/preview', (route) => route.fulfill({ json: answer }));
+    const card = await openLocations(page, language);
+    await toConfirmation(page, language);
+    await expect(card.getByText(DISCOUNT_LINE[language])).toBeVisible();
+    await screenIsSound(page);
+    await shoot(page, `locations-confirm-discount-${language}`);
+    if (process.env.SCREENSHOTS && test.info().project.name === 'phone-android') {
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      console.log(`locations-confirm-discount-390-${language}: scrollWidth ${String(width)}`);
+      // The Locations card at 390 px, where the confirmation is.
+      await card.screenshot({
+        path: `../../docs/screenshots/pilot-promo-codes/locations-confirm-discount-390-${language}.png`,
+      });
+    }
+    await card.getByRole('button', { name: m['locations.cancel'] }).click();
+    answer = preview({});
+    await toConfirmation(page, language);
+    await expect(card.getByRole('button', { name: m['locations.confirmAdd'] })).toBeVisible();
+    await expect(card.getByText(DISCOUNT_LINE[language])).toHaveCount(0);
+    await expect(card.getByText(language === 'en' ? / off / : /de descuento/)).toHaveCount(0);
+  });

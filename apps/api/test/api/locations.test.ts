@@ -382,6 +382,7 @@ describe('what adding costs, from Stripe’s preview', () => {
       prorationCents: billing.prorationPerLocationCents,
       trialEnd: null,
       endsOn: null,
+      discount: null,
     });
     expect(billing.previewCalls.at(-1)).toEqual({ subscriptionId, quantity: 2 });
     // Reading it changes nothing.

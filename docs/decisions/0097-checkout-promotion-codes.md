@@ -1,7 +1,8 @@
 # 0097 Promotion codes at Checkout, and the discount on Billing
 
-**Status: Proposed (December 18, 2026).** Amends decision 0042 for one session
-setting (`allow_promotion_codes`). Decisions 0022, 0026, 0038, 0067, 0080 and
+**Status: Proposed (December 18, 2026); Lowry's review the same day is
+recorded below.** Amends decision 0042 for one session setting
+(`allow_promotion_codes`) and for the words of its charge sentence (below). Decisions 0022, 0026, 0038, 0067, 0080 and
 0095 stand unchanged; how each meets a discount is written down below.
 
 ## Why
@@ -17,8 +18,9 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   (`allow_promotion_codes: true` in `checkoutSessionParams`). Nothing else
   about the session changes: the card is still asked for
   (`payment_method_collection: 'always'`) even when a code makes the amount due
-  $0, the trial, the charge sentence (0042), the language and Managed Payments
-  off are as before. A unit test compares the whole session with the one before.
+  $0, and the trial, the language and Managed Payments off are as before. The
+  charge sentence (0042) gains "before any promotion code" (Lowry's review,
+  below). A unit test compares the whole session with the one before.
 - **Codes are Lowry's, made in Stripe.** The app never creates, applies,
   changes or removes a coupon or code, and no code or coupon id is in the
   code. Nobody can change a discount from inside Entrisa.
@@ -63,15 +65,22 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   before. The window opens at the first invoice with money on it: with six
   months free, at the first real charge in month seven, and runs 60 days from
   there. A partial code's first invoice has money on it, so its window starts
-  at once.
+  at once. Lowry confirmed this as it is (December 18, 2026): the window
+  starts at the first real paid charge.
 - **Adding a location (0095).** Stripe's proration in the confirmation is
   already net of the discount ($0 with 100% off). The "new total" is the
-  site's price times the locations, before any discount. See the open points.
+  site's price times the locations, before any discount, so the confirmation
+  also shows the discount line, in Billing's words, while one lasts
+  (`LocationPreview.discount`, from the stored row; decided below).
 - **Yearly plan.** A coupon that repeats for some months applies to every
   invoice made while it lasts. On the yearly plan the first invoice is the
   whole year, so a six-month 100% code makes the first year free (Stripe's own
   Checkout says "100% off for a year"). The same happens if a pilot site on a
-  six-month code switches to yearly in the portal while the code lasts.
+  six-month code switches to yearly in the portal while the code lasts. No
+  code change (Lowry, December 18, 2026): he scopes pilot coupons when he
+  makes them in Stripe. Stripe limits a coupon by product, not by price, and
+  both plans are one product, so in practice that means a separate code for
+  each plan.
 - **Trial.** The months count from Checkout, not from the trial's end, but
   Stripe still applies a 100% six-month code to six monthly invoices after a
   14-day trial. A "once" code is not used up by the trial's $0 invoice; it
@@ -80,14 +89,15 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   credit is applied by Stripe to an invoice after any discount; Billing shows
   the discount line only and says nothing about a balance.
 
-## Open points for Lowry
+## Lowry's review (December 18, 2026)
 
-1. The charge sentence above Subscribe (0042) still says the card is charged
-   $49 per location every month after the trial, even with a 100% code
-   applied. Stripe's summary beside it shows $0. Proposed: add "before any
-   promotion code" to the sentence, or leave it.
-2. The add-location confirmation's new total does not reflect a discount.
-   Proposed: show the discount line under it when the site has one.
-3. Make yearly pilot codes separately, or restrict pilot codes to the monthly
-   price in Stripe ("Limit to specific products" does not split prices, so a
-   separate code per plan is the practical way).
+- **Charge sentence (amends 0042).** The sentence above Subscribe now says
+  the price is before any promotion code: "After your 14-day free trial, your
+  payment method is charged $49 per location every month, before any
+  promotion code, until you cancel. You can cancel any time on the Billing
+  page in Entrisa." (and "…every year…", and in Spanish "…cada mes, antes de
+  cualquier código promocional, hasta que cancele…"). Still sent only with a
+  trial, and within Stripe's limit. Decision 0042 itself is left as written.
+- **Add-location confirmation.** Shows the discount line, as above.
+- **Refund window.** Confirmed as it is, as above.
+- **Yearly plan.** No code change, as above.

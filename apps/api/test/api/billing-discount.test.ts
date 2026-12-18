@@ -5,7 +5,7 @@
 // arrives late never brings back one that is gone. The cancel offer (decision
 // 0038) is not made on top of it, and cancelling still works.
 import { randomUUID } from 'node:crypto';
-import { BillingState, RedirectTo } from '@app/shared';
+import { BillingState, LocationPreview, RedirectTo } from '@app/shared';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -222,5 +222,31 @@ describe('cancelling a discounted plan (decision 0038)', () => {
     } finally {
       billing.hasDiscount = false;
     }
+  });
+});
+
+describe('adding a location on a discounted plan (decision 0095)', () => {
+  const previewOf = async (site: SignedUp) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/locations/preview',
+      remoteAddress: nextIp(),
+      headers: { cookie: site.cookie },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return LocationPreview.parse(res.json());
+  };
+
+  it('the confirmation carries the discount as Billing shows it, and none without one', async () => {
+    const { site, orgId } = await discountedSite();
+    billing.addSubscription(subOf(orgId));
+    const discounted = await previewOf(site);
+    expect(discounted.billing).toBe('billed');
+    expect(discounted.discount).toEqual((await billingOf(site.cookie)).discount);
+    expect(discounted.discount?.percentOff).toBe(100);
+
+    const plain = await discountedSite(null);
+    billing.addSubscription(subOf(plain.orgId));
+    expect((await previewOf(plain.site)).discount).toBeNull();
   });
 });
