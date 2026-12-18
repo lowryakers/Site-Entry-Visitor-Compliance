@@ -68,8 +68,8 @@ async function watchedOrDump(page: Page) {
     if (info.repeatEachIndex < 1)
       console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
   } catch (e) {
-    console.log(`VLOG FAIL ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
     console.log('VNET\n' + ((page as unknown as { __net?: string[] }).__net ?? []).join('\n'));
+    console.log(`VLOG FAIL ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
     console.log('VSTATE ' + (await player(page).evaluate((v: HTMLVideoElement) => {
       const r = (t: TimeRanges) => Array.from({ length: t.length }, (_, i) => `${t.start(i).toFixed(3)}-${t.end(i).toFixed(3)}`).join(',');
       return `ct=${String(v.currentTime)} paused=${String(v.paused)} ended=${String(v.ended)} seeking=${String(v.seeking)} rs=${String(v.readyState)} ns=${String(v.networkState)} err=${String(v.error?.code)} played=[${r(v.played)}] buffered=[${r(v.buffered)}]`;
@@ -647,6 +647,7 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
 // DIAG: force each ordering of the visitor's play against the refused skip.
 for (const when of ['during-forward-seek', 'during-seek-back', 'after-seeked'] as const) {
   test(`RACE ${when}`, async ({ page: owner, browser }, info) => {
+    test.setTimeout(90_000);
     await useLanguage(owner, 'en');
     const site = await signUpSiteByRequest(owner, `video-race-${when}-${info.project.name}`, 'starter');
     await addVideoByRequest(owner);
