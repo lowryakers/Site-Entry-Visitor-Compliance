@@ -29,6 +29,8 @@ const NOT_INDEXED: Record<string, string> = {
   'GET /leads/unsubscribe/:token': 'one person’s unsubscribe link',
   'GET /dock-scheduling':
     'a switched page (SCHEDULING_PAGES, decision 0051); the 404 page while scheduling is off',
+  'GET /for-your-site':
+    'where "Visitor sign-in by Entrisa" leads (NOINDEX_PAGES, decision 0097): noindex, in no list',
 };
 
 let db: Database;

@@ -77,6 +77,11 @@ const UNAUTHENTICATED_ROUTES = {
     // The setup guide for AI assistants, as a page and as Markdown.
     'GET /agents',
     'GET /agents.md',
+    // Where "Visitor sign-in by Entrisa" leads (decision 0097): a page kept out
+    // of search, and the app's redirect to it that counts per place and day
+    // (no visitor data), both rate-limited.
+    'GET /for-your-site',
+    'GET /r/site-link/:place',
     'GET /api/packs',
     // A pack's visitor screens from sign-up's "See what visitors will see"
     // (decision 0078): built from the pack file, no database, rate-limited.

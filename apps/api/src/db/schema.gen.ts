@@ -210,6 +210,12 @@ export interface GrowthLeads {
   timezone: string;
 }
 
+export interface GrowthSiteLinkClicks {
+  count: Generated<number>;
+  day: Timestamp;
+  place: string;
+}
+
 export interface GrowthSuppressions {
   at: Generated<Timestamp>;
   hash: string;
@@ -849,6 +855,7 @@ export interface DB {
   entry_points: EntryPoints;
   "growth.lead_events": GrowthLeadEvents;
   "growth.leads": GrowthLeads;
+  "growth.site_link_clicks": GrowthSiteLinkClicks;
   "growth.suppressions": GrowthSuppressions;
   "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
