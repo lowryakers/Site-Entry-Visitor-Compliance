@@ -5,6 +5,7 @@
 import { sql } from 'kysely';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Database } from './db/database.ts';
+import { queueContractorCertificateEmails } from './domain/certificate-links.ts';
 import { queueStaffEmails } from './domain/staff-emails.ts';
 import { dispatchDueEmails, sqlOutbox } from './email/dispatcher.ts';
 import type { EmailTransport } from './email/transport.ts';
@@ -90,6 +91,25 @@ export function startJobs(
       }
     } catch (err) {
       log.error({ err }, 'queueing document reminders failed');
+    }
+    // The contractor's own email (decision 0099): its own notice and its own
+    // step, so one failing never stops the other.
+    try {
+      const n = await queueContractorCertificateEmails(
+        db,
+        options.publicUrl,
+        DOCUMENT_REMINDER_DAYS,
+        log,
+      );
+      if (n) {
+        log.info({ contractorEmails: n }, 'queued contractor certificate emails');
+        void sendEmail();
+      }
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.contractor_certificates_due' },
+        'queueing contractor certificate emails failed',
+      );
     }
   };
   // Retention (decision 0021): records past each site's period, and sites whose

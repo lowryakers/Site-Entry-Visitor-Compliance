@@ -145,6 +145,14 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /api/video-tickets/:token/safety-video/captions/:language',
     'GET /api/video-tickets/:token/safety-video/file',
     'POST /api/video-tickets/:token/watched',
+    // A contractor's certificate link from the expiry email (decision 0099):
+    // the page (first name and site name only) and one upload, until 30 days
+    // after the old certificate's last day. Never signs anyone in.
+    'GET /api/certificate-links/:token',
+    'POST /api/certificate-links/:token',
+    // The same email's opt-out: a page with one button, and its post.
+    'GET /certificates/stop/:token',
+    'POST /certificates/stop/:token',
   ],
   entry: [
     'GET /api/entry/:entryToken',
@@ -229,6 +237,8 @@ describe('the server', () => {
     'POST /api/billing/webhook',
     // One-click unsubscribe (RFC 8058) posts from mail providers; the token is signed.
     'POST /leads/unsubscribe/:token',
+    // The same for contractor certificate emails (decision 0099); the random token is the proof.
+    'POST /certificates/stop/:token',
     // Lead replies, forwarded by the mail host; the secret in the path is the proof.
     'POST /api/leads/email/inbound/:secret',
     // Texts back from leads; the SMS provider's signature is the proof.

@@ -34,6 +34,8 @@ const SITE_PATHS = [
 ];
 const api = {
   '/api': target,
+  // The opt-out page of contractor certificate emails (decision 0099): served by the API.
+  '/certificates/stop/': target,
   [`^(${SITE_PATHS.map(escape).join('|')})$`]: target,
 };
 

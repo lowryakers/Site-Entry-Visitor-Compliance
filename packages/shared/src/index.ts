@@ -23,5 +23,6 @@ export * from './invites.ts';
 export * from './safety-video.ts';
 export * from './paper-sheets.ts';
 export * from './paper-sheet-rules.ts';
+export * from './certificate-links.ts';
 export * from './locations.ts';
 export * from './referral-contracts.ts';
