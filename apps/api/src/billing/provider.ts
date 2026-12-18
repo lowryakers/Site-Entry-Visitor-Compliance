@@ -6,6 +6,7 @@ import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
 import { priceResolver, type CurrentPrices, type PricesClient } from './prices.ts';
 import type { CouponFacts } from './retention.ts';
+import { discountWith, type DiscountFacts } from './discounts.ts';
 import {
   cancelNowWith,
   paidInvoicesFrom,
@@ -40,6 +41,8 @@ export interface SubscriptionSnapshot {
   cancelAtPeriodEnd: boolean;
   /** When Stripe will end the subscription, if a cancellation is scheduled. */
   cancelAt: Date | null;
+  /** Whether the event lists a discount: its facts are read from Stripe (decision 0097). */
+  hasDiscount: boolean;
 }
 
 export interface BillingEvent {
@@ -71,6 +74,9 @@ export function checkoutSessionParams(
     mode: 'subscription',
     line_items: [{ price: options.prices[input.plan].id, quantity: input.quantity }],
     payment_method_collection: 'always',
+    // Stripe's "Add promotion code" field: pilot and deal codes Lowry makes in
+    // Stripe (decision 0097). The price stays the published one.
+    allow_promotion_codes: true,
     customer_email: input.email,
     client_reference_id: input.orgId,
     metadata: { orgId: input.orgId },
@@ -360,6 +366,11 @@ export interface BillingProvider {
    */
   subscriptionHasDiscount(subscriptionId: string): Promise<boolean>;
   /**
+   * The subscription's promotion code or coupon, for Billing (decision 0097),
+   * or null when it has none. Read only; throws when Stripe cannot be read.
+   */
+  subscriptionDiscount(subscriptionId: string): Promise<DiscountFacts | null>;
+  /**
    * Takes a scheduled cancellation off the subscription. True when Stripe
    * changed something; false when nothing was scheduled. Throws PlanEndedError
    * when the subscription has already ended.
@@ -480,6 +491,10 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
       }
     },
 
+    subscriptionDiscount(subscriptionId) {
+      return discountWith(stripe.subscriptions, subscriptionId);
+    },
+
     resumeSubscription(subscriptionId) {
       return resumeWith(stripe.subscriptions, subscriptionId);
     },
@@ -561,6 +576,8 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
           currentPeriodEnd: toDate(item?.current_period_end),
           cancelAtPeriodEnd: sub.cancel_at_period_end || sub.cancel_at !== null,
           cancelAt: toDate(sub.cancel_at),
+          // Ids only in an event; an event without the field has none.
+          hasDiscount: ((sub.discounts as unknown[] | undefined) ?? []).length > 0,
         },
       };
     },

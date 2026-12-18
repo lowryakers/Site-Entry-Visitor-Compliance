@@ -23,6 +23,21 @@ export type SubscriptionStatus = z.infer<typeof SubscriptionStatus>;
 
 const instant = z.iso.datetime({ offset: true });
 
+/**
+ * A discount on the site's subscription: a Stripe promotion code or coupon
+ * (decision 0097), as Stripe reports it. Exactly one of percentOff and
+ * amountOffCents is set. endsAt is set for a repeating coupon; a forever one
+ * lasts as long as the plan runs and a once one applies to one charge.
+ */
+export const Discount = z.object({
+  name: z.string().nullable(),
+  percentOff: z.number().positive().max(100).nullable(),
+  amountOffCents: z.number().int().positive().nullable(),
+  duration: z.enum(['forever', 'once', 'repeating']),
+  endsAt: instant.nullable(),
+});
+export type Discount = z.infer<typeof Discount>;
+
 export const BillingState = z.object({
   /** False where billing is switched off (development, staging): QR codes are always live. */
   enabled: z.boolean(),
@@ -40,6 +55,8 @@ export const BillingState = z.object({
   cancelAtPeriodEnd: z.boolean(),
   /** When a scheduled cancellation takes effect, if Stripe gave a date. */
   cancelAt: instant.nullable(),
+  /** The discount Stripe applies to the plan, while it lasts (decision 0097). Read only. */
+  discount: Discount.nullable(),
   /** Whether visitors can sign in through this site's QR codes right now. */
   qrActive: z.boolean(),
   /** Whether starting checkout includes the free trial (only a site's first subscription does). */

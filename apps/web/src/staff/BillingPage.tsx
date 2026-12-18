@@ -13,6 +13,7 @@ import { formatDateTime, siteDay } from './format.ts';
 import { Badge, PageTitle } from './parts.tsx';
 import { forgetCheckoutFrom } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
+import { discountAtTrialEnd, discountLine } from './billing-discount.ts';
 
 const CARD =
   'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
@@ -178,6 +179,12 @@ export function BillingPage({
               {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
             </p>
           )}
+          {/* A promotion code or coupon (decision 0097): said next to the price, never folded into it. */}
+          {billing.discount && (
+            <p className="font-semibold text-accent-strong">
+              {discountLine(t, language, billing.discount, date)}
+            </p>
+          )}
           <p>
             {billing.status === 'trialing' && billing.trialEnd
               ? t('billing.status.trialing', { date: date(billing.trialEnd) })
@@ -193,10 +200,17 @@ export function BillingPage({
               ? billing.trialEnd &&
                 billing.plan && (
                   <p className="text-sm text-ink-muted">
-                    {t('billing.firstCharge', {
-                      price: planPrice(billing.plan, billing.priceCents),
-                      date: date(billing.trialEnd),
-                    })}
+                    {t(
+                      {
+                        covered: 'billing.firstChargeCovered' as const,
+                        less: 'billing.firstChargeDiscounted' as const,
+                        none: 'billing.firstCharge' as const,
+                      }[discountAtTrialEnd(billing) ?? 'none'],
+                      {
+                        price: planPrice(billing.plan, billing.priceCents),
+                        date: date(billing.trialEnd),
+                      },
+                    )}
                   </p>
                 )
               : billing.currentPeriodEnd && (

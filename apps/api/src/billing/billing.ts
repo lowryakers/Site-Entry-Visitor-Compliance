@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
 import { badRequest } from '../http/http-error.ts';
+import { discountColumns, discountState, type DiscountFacts } from './discounts.ts';
 import { PlanEndedError, type BillingEvent, type BillingProvider } from './provider.ts';
 import { couponFor, type RetentionCoupons } from './retention.ts';
 
@@ -29,6 +30,11 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
       'cancel_at_period_end',
       'cancel_at',
       'ended_at',
+      'discount_name',
+      'discount_percent_off',
+      'discount_amount_off_cents',
+      'discount_duration',
+      'discount_ends_at',
     ])
     .executeTakeFirst();
   const status = (sub?.status ?? null) as SubscriptionStatus | null;
@@ -42,6 +48,8 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     currentPeriodEnd: sub?.current_period_end?.toISOString() ?? null,
     cancelAtPeriodEnd: sub?.cancel_at_period_end ?? false,
     cancelAt: sub?.cancel_at?.toISOString() ?? null,
+    // A promotion code or coupon (decision 0097), only while the plan runs.
+    discount: sub && isLive(status) ? discountState(sub, new Date()) : null,
     qrActive: !enabled || isLive(status),
     trialAvailable: !sub,
     // The site's data is deleted 30 days after the subscription ends (decision 0021).
@@ -309,6 +317,8 @@ export { EXPORT_WINDOW_DAYS };
 export async function applyBillingEvent(
   db: Database,
   event: BillingEvent,
+  /** The subscription's discount as Stripe reports it (decision 0097); null when it has none. */
+  discount: DiscountFacts | null = null,
 ): Promise<'applied' | 'duplicate' | 'stale' | 'ignored'> {
   const snapshot = event.subscription;
   if (!snapshot) return 'ignored';
@@ -376,6 +386,8 @@ export async function applyBillingEvent(
       current_period_end: snapshot.currentPeriodEnd,
       cancel_at_period_end: snapshot.cancelAtPeriodEnd,
       cancel_at: snapshot.cancelAt,
+      // Under the same last_event_at guard as the rest: an older event never revives one.
+      ...discountColumns(discount),
       last_event_at: event.created,
       updated_at: new Date(),
       // When it ended, for the 30-day export window (decision 0021); cleared if it is live again.

@@ -222,7 +222,13 @@ export const billingWebhookRoute =
           if (err instanceof WebhookSignatureError) throw badRequest('Signature does not match');
           throw err;
         }
-        const outcome = await applyBillingEvent(db, event);
+        // The event lists only the discount's id: its facts come from Stripe
+        // (decision 0097). A failed read answers 500, so Stripe sends it again.
+        const sub = event.subscription;
+        const discount = sub?.hasDiscount
+          ? await provider.subscriptionDiscount(sub.subscriptionId)
+          : null;
+        const outcome = await applyBillingEvent(db, event, discount);
         request.log.info({ eventId: event.id, type: event.type, outcome }, 'billing webhook');
         return { received: true as const };
       },

@@ -457,6 +457,16 @@ export const staffEn = {
   'billing.endsNoCharge': 'Your plan ends {date}. You won’t be charged.',
   'billing.firstCharge':
     'Your payment method is charged ${price} on {date}, unless you cancel before then.',
+  'billing.discount.percent': '{percent}% off',
+  'billing.discount.amount': '${amount} off',
+  'billing.discount.until': '{off} until {date}',
+  'billing.discount.forever': '{off} for as long as the plan runs',
+  'billing.discount.once': '{off} the next charge',
+  'billing.discount.named': '{name}: {discount}',
+  'billing.firstChargeCovered':
+    'Nothing is charged when your free trial ends on {date}: your discount covers it.',
+  'billing.firstChargeDiscounted':
+    'Your payment method is charged ${price} per location, less your discount, on {date}, unless you cancel before then.',
   'billing.manageHint':
     'Your payment method, invoices and receipts are kept by Stripe, our payment processor; the button above opens them.',
   'billing.off': 'Billing is not switched on for this site.',
