@@ -10,7 +10,7 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export function makeLog(info: TestInfo) {
   const start = Date.now();
-  const id = `${info.title.slice(0, 3)}#${String(info.repeatEachIndex)}w${String(info.workerIndex)}`;
+  const id = `${info.title.replace('public scan ', 'z').slice(0, 3)}#${String(info.repeatEachIndex)}w${String(info.workerIndex)}`;
   const lines: string[] = [];
   const log = (s: string) => {
     const line = `DIAG ${id} +${String(Date.now() - start)}ms ${s}`;
@@ -45,7 +45,7 @@ export function logOpen(page: Page, log: (s: string) => void) {
 export async function leak(page: Page) {
   const browser = page.context().browser();
   if (!process.env.DIAG_LEAK || !browser) return;
-  for (const path of ['/e/e2e_starter_entry_token', '/']) {
+  for (const path of ['/e/e2e_starter_entry_token']) {
     const context = await browser.newContext({ baseURL: 'http://localhost:4173' });
     const p = await context.newPage();
     await p.goto(path);

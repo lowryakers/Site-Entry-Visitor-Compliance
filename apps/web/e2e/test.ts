@@ -17,6 +17,9 @@
 import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
 
 let counter = 0;
+
+/** The contexts the running test opened itself (DIAG_FIX: closed when it ends). */
+let opened: BrowserContext[] = [];
 const nextAddress = (workerIndex: number) => {
   counter += 1;
   return `10.${(workerIndex % 200) + 1}.${Math.floor(counter / 250) % 250}.${(counter % 250) + 1}`;
@@ -124,6 +127,7 @@ export const test = base.extend<{ errorAnswers: undefined }>({
           },
         });
         watchApi(context);
+        opened.push(context);
         return context;
       };
       await use(browser);
@@ -139,7 +143,13 @@ export const test = base.extend<{ errorAnswers: undefined }>({
       slow = [];
       open = new Map();
       testStart = Date.now();
+      opened = [];
       await use(undefined);
+      if (process.env.DIAG_FIX) {
+        const left = opened;
+        opened = [];
+        await Promise.all(left.map((c) => c.close().catch(() => undefined)));
+      }
       if (info.status === info.expectedStatus) return;
       if (errorAnswers.length)
         await info.attach('API answers of 400 and above', {
