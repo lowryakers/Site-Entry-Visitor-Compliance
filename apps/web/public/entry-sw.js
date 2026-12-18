@@ -1,8 +1,9 @@
-// The check-in page opens with no signal on a kiosk tablet (decision 0090): a
-// tablet that reloads, or is switched on, at a gate with no signal still signs
-// people in. Registered by the kiosk's own code only, for /e/ (a visitor's own
-// phone does not install it yet). The same pattern as the staff app's
-// /app-sw.js (decision 0071), for the check-in page.
+// The check-in page opens with no signal on a kiosk tablet (decision 0090), and
+// on a visitor's own phone after its first scan (decision 0094): a tablet that
+// reloads at a gate, or a phone that scans the poster again, with no signal
+// still signs people in and out. Registered by the page's on-demand offline
+// part only, never in the first download, for /e/ only (never the staff app).
+// The same pattern as the staff app's /app-sw.js (decision 0071).
 //
 // It keeps the page's own files and nothing else: never an /api answer, so
 // nothing a visitor typed is ever in it. The page is always fetched first and

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import {
   EntryConfig,
+  EntryPointInfos,
   ErrorResponse,
   InviteCheckResponse,
   InvitePage,
@@ -682,6 +683,113 @@ describe('a walk-in with "at the gate" off: watched on their own phone, from the
     );
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows[0])).not.toContain(ticket.token);
+  });
+});
+
+describe('at every location (decision 0095)', () => {
+  /** A second location, added from Setup; its own "Main entrance" gate, signed in as the same owner. */
+  async function secondGate(site: SignedUp): Promise<SignedUp> {
+    const added = await send('POST', '/api/locations', {
+      cookie: site.cookie,
+      payload: { key: crypto.randomUUID(), name: 'Dock B', timezone: 'America/Chicago' },
+    });
+    expect(added.statusCode, added.body).toBe(200);
+    const points = EntryPointInfos.parse(
+      (await send('GET', '/api/staff/entry-points', { cookie: site.cookie })).json(),
+    );
+    const dock = points.find((p) => p.kind === 'qr' && p.locationName === 'Dock B');
+    const token = dock?.url ? new URL(dock.url).pathname.split('/').at(-1) : undefined;
+    if (!token) throw new Error('no QR code at the new location');
+    expect(token).not.toBe(site.entryToken);
+    return { ...site, entryToken: token };
+  }
+
+  it('a visitor at the second location is asked for the site’s video, cannot skip it, and a full watch counts', async () => {
+    const { site, contractor, video } = await siteWithVideo();
+    const dock = await secondGate(site);
+    // The same video, the same switch, and it plays from the new gate.
+    expect((await configOf(dock)).site.safetyVideo).toEqual(video);
+    const play = SafetyVideoPlayback.parse(
+      (await send('GET', `/api/entry/${dock.entryToken}/safety-video`)).json(),
+    );
+    expect(play).toMatchObject({ videoId: video.id, version: 1 });
+    expect((await send('GET', play.url, { headers: { range: 'bytes=0-9' } })).statusCode).toBe(206);
+
+    // Not watched, or "watched" with any other id (skipping ahead never reports one): refused.
+    expect(code(await signIn(dock, contractor))).toBe('video_needed');
+    expect(
+      code(
+        await signIn(dock, contractor, {
+          safetyVideoWatched: '00000000-0000-4000-8000-000000000000',
+        }),
+      ),
+    ).toBe('video_needed');
+
+    const watched = await signIn(dock, contractor, { safetyVideoWatched: video.id });
+    expect(watched.statusCode, watched.body).toBe(200);
+    const { visitId } = await visitIdOf(dock, watched);
+    const record = await detail(site, visitId);
+    expect(record.locationName).toBe('Dock B');
+    expect(record.safetyVideo).toMatchObject({ version: 1, place: 'gate', earlierVisit: false });
+  });
+
+  it('a watch at one location covers the same phone at the other, until the video is replaced', async () => {
+    const { site, contractor, video } = await siteWithVideo();
+    const dock = await secondGate(site);
+    const email = uniqueEmail();
+    const first = await signIn(site, contractor, { email, safetyVideoWatched: video.id });
+    const { signed } = await visitIdOf(site, first);
+    if (!signed.returningToken) throw new Error('no token');
+    const again = await signIn(dock, contractor, { email, returningToken: signed.returningToken });
+    expect(again.statusCode, again.body).toBe(200);
+    const { visitId } = await visitIdOf(dock, again);
+    expect((await detail(site, visitId)).safetyVideo).toMatchObject({
+      version: 1,
+      earlierVisit: true,
+    });
+    // Replaced: the new version, at both gates, and the earlier watch no longer counts.
+    expect((await upload(site)).statusCode).toBe(200);
+    const v2 = (await configOf(dock)).site.safetyVideo;
+    expect(v2?.version).toBe(2);
+    expect((await configOf(site)).site.safetyVideo).toEqual(v2);
+    expect(
+      code(await signIn(dock, contractor, { email, returningToken: signed.returningToken })),
+    ).toBe('video_needed');
+  });
+
+  it('the gate rules hold at the second location: switch off, the walk-in’s own phone, its own gate’s code', async () => {
+    const { site, contractor, video } = await siteWithVideo();
+    const dock = await secondGate(site);
+    await send('PUT', '/api/staff/safety-video/at-gate', {
+      cookie: site.cookie,
+      payload: { atGate: false },
+    });
+    expect((await configOf(dock)).site.safetyVideo?.atGate).toBe(false);
+    // Off: nobody unwatched gets in, and playing it at the gate does not count.
+    expect(code(await signIn(dock, contractor))).toBe('video_before_arrival');
+    expect(code(await signIn(dock, contractor, { safetyVideoWatched: video.id }))).toBe(
+      'video_before_arrival',
+    );
+
+    // The walk-in's code from this gate, watched on their own phone, then signed in here.
+    const made = await send('POST', `/api/entry/${dock.entryToken}/safety-video/tickets`);
+    expect(made.statusCode, made.body).toBe(200);
+    const ticket = VideoTicket.parse(made.json());
+    expect(
+      (
+        await send('POST', `/api/video-tickets/${ticket.token}/watched`, {
+          payload: { videoId: video.id },
+        })
+      ).statusCode,
+    ).toBe(200);
+    // Another gate of the same site does not take this gate's code.
+    expect(code(await signIn(site, contractor, { safetyVideoTicket: ticket.token }))).toBe(
+      'video_before_arrival',
+    );
+    const res = await signIn(dock, contractor, { safetyVideoTicket: ticket.token });
+    expect(res.statusCode, res.body).toBe(200);
+    const { visitId } = await visitIdOf(dock, res);
+    expect((await detail(site, visitId)).safetyVideo).toMatchObject({ version: 1, place: 'phone' });
   });
 });
 

@@ -4,7 +4,7 @@
 import { siteLabel } from './site-label.ts';
 import type { VisitPass } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Button, EntrisaLinkProvider, Notice, Screen } from '../ui/ui.tsx';
@@ -15,6 +15,29 @@ import { uploadNotes, type UploadNote } from './upload-notes.ts';
 import { useUploadSlot, useUploadState } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { dayColor } from './day-badge.ts';
+import { useLocation } from 'wouter';
+import { usePhoneI18n } from '../i18n/phone.tsx';
+import {
+  askToKeep,
+  dismissUnsent,
+  dropPassCopy,
+  dropPassCopyFor,
+  keepPassCopy,
+  keepSending,
+  keepSignOut,
+  keptPass,
+  passCopy,
+  unsent,
+  videoMissed,
+} from './phone-offline.ts';
+import {
+  NotSentNote,
+  PhoneStatus,
+  SignInAgain,
+  UnsentList,
+  useKeptOnPhone,
+  VideoMissedNote,
+} from './PhoneOffline.tsx';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -31,8 +54,10 @@ export function useNow(): Date {
 
 export function PassPage({ entryToken, passToken }: { entryToken: string; passToken: string }) {
   const { t, language } = useI18n();
+  const [, navigate] = useLocation();
   const now = useNow();
-  const [pass, setPass] = useState<VisitPass | null>(null);
+  const [fromSite, setFromSite] = useState<VisitPass | null>(null);
+  const tp = usePhoneI18n();
   // Agreements this visit was covered for, said here when nothing was left to sign.
   const [notes] = useState(() => coveredNotes.get(passToken));
   // The booking this visit came from, if any (decision 0047).
@@ -46,15 +71,81 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
+  // What this phone kept with no signal (decision 0094), re-read when it changes.
+  // Read when it changes, never on the clock's every second (decision 0094).
+  const keptState = useKeptOnPhone(entryToken);
+  const queued = keptState.signIns.find((k) => k.request.passToken === passToken);
+  const keptOut = keptState.signOuts.find((o) => o.passToken === passToken);
+  const [fromSiteSeen, setFromSiteSeen] = useState(0);
+  // The pass as the phone kept it, read again only when what is kept changes.
+  const local = useMemo(
+    () => ({
+      pass: keptPass(entryToken, passToken),
+      copy: passCopy(entryToken, passToken),
+      video: videoMissed(entryToken, passToken),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keptState and fromSiteSeen mark a change in what is kept
+    [entryToken, passToken, keptState, fromSiteSeen],
+  );
+  // The address says something was kept here: if the phone no longer has it,
+  // that is said, never passed over (Safari may clear a site's data).
+  const [marker, setMarker] = useState(() =>
+    new URLSearchParams(window.location.search).get('kept'),
+  );
+  // 'given': the phone gave it up unsent (7 days, or refused), said by the status line.
+  const [notSent, setNotSent] = useState<
+    'signIn.cleared' | 'signOut.cleared' | 'unknown' | 'given' | null
+  >(null);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => keepSending(entryToken), [entryToken]);
+  const forgetMarker = () => {
+    setMarker(null);
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+  };
 
+  // The site's own pass, once it can have it: not while the sign-in waits on
+  // this phone, and again once a kept sign-out has been sent.
+  const waitingIn = queued !== undefined && !queued.refused;
+  const waitingOut = keptOut !== undefined;
   useEffect(() => {
-    api.pass(entryToken, passToken).then(setPass, (e: unknown) => {
-      if (e instanceof ApiError && e.code === 'not_found') {
-        passStore.clear(entryToken);
-        setInvalid(true);
-      } else setFailed(true);
-    });
-  }, [entryToken, passToken]);
+    if (waitingIn) return;
+    let current = true;
+    api.pass(entryToken, passToken).then(
+      (p) => {
+        if (!current) return;
+        setFromSite(p);
+        setOffline(false);
+        keepPassCopy(entryToken, passToken, p);
+        setFromSiteSeen((n) => n + 1);
+        if (marker === 'out' && p.signedOutAt === null && !waitingOut)
+          setNotSent('signOut.cleared');
+        else if (marker && !waitingOut) forgetMarker();
+      },
+      (e: unknown) => {
+        if (!current) return;
+        if (e instanceof ApiError && e.code === 'not_found') {
+          dropPassCopyFor(entryToken, passToken);
+          // A sign-in the site would not take is said by the status line above.
+          if (queued) return;
+          // Given up at 7 days, or refused: the line above says what and when.
+          if (marker && unsent(entryToken).length) setNotSent('given');
+          else if (marker) setNotSent('signIn.cleared');
+          else {
+            passStore.clear(entryToken);
+            setInvalid(true);
+          }
+        } else if (passCopy(entryToken, passToken)) setOffline(true);
+        // Given up at 7 days, or refused: the phone knows that much with no signal.
+        else if (marker && unsent(entryToken).length) setNotSent('given');
+        else if (marker) setNotSent('unknown');
+        else setFailed(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetched when what waits changes
+  }, [entryToken, passToken, waitingIn, waitingOut, queued !== undefined]);
 
   // The booking's time as the site keeps it, whatever zone the phone is in.
   const siteTime = (b: { startsAt: string; timezone: string }) =>
@@ -63,15 +154,82 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     );
 
   if (invalid) return <Screen title={t('pass.invalid')} />;
-  if (!pass) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
+  // One heading ("Not sent"), the message itself on the page, and Sign in again.
+  if (notSent === 'signIn.cleared' || notSent === 'unknown' || notSent === 'given')
+    return (
+      <>
+        <PhoneStatus token={entryToken} hideUnsent />
+        <Screen
+          title={tp('phone.notSent.title')}
+          footer={
+            // With no signal the phone cannot tell whether it was sent: a new
+            // sign-in now could be a second one, so none is offered.
+            notSent !== 'unknown' ? (
+              <SignInAgain
+                onClick={() => {
+                  dismissUnsent(entryToken);
+                  passStore.clear(entryToken);
+                  navigate(`/e/${entryToken}`);
+                }}
+              />
+            ) : undefined
+          }
+        >
+          {notSent === 'given' ? <UnsentList token={entryToken} /> : <NotSentNote what={notSent} />}
+        </Screen>
+      </>
+    );
+  // The pass as this phone has it, with no signal: kept with the sign-in, or as the site last showed it.
+  const shown =
+    (waitingIn ? local.pass : null) ??
+    fromSite ??
+    (offline || queued ? local.copy : null) ??
+    (queued ? local.pass : null);
+  if (!shown) return <Screen title={failed ? t('entry.loadFailed') : t('common.loading')} />;
+  // A sign-out kept here shows as signed out, at the phone's time, until the site has it.
+  const pass =
+    keptOut && shown.signedOutAt === null ? { ...shown, signedOutAt: keptOut.recordedAt } : shown;
 
+  const keepOut = () => {
+    try {
+      keepSignOut(entryToken, passToken);
+      passStore.clear(entryToken);
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}?kept=out`);
+      setMarker('out');
+      setNotSent(null);
+      askToKeep();
+    } catch {
+      setFailed(true);
+    }
+  };
   const signOut = async () => {
     setSigningOut(true);
     try {
-      setPass(await api.signOut(entryToken, passToken));
-      passStore.clear(entryToken);
-    } catch {
-      setFailed(true);
+      // Not at the site yet: the sign-out waits with it, in order.
+      if (queued) keepOut();
+      else {
+        const answer = await Promise.race([
+          api.signOut(entryToken, passToken),
+          // No answer in 8 seconds (decision 0072): kept. Sent twice, a sign-out changes nothing.
+          new Promise<'kept'>((resolve) => {
+            setTimeout(() => {
+              resolve('kept');
+            }, 8_000);
+          }),
+        ]);
+        if (answer === 'kept') keepOut();
+        else {
+          setFromSite(answer);
+          setFromSiteSeen((n) => n + 1);
+          passStore.clear(entryToken);
+          dropPassCopy(entryToken);
+          if (marker) forgetMarker();
+          setNotSent(null);
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code === 'network' || e.code === 'internal') keepOut();
+      else setFailed(true);
     } finally {
       setSigningOut(false);
       setConfirming(false);
@@ -83,6 +241,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     // "Visitor sign-in by Entrisa" under the pass (decision 0055), if the site shows it.
     <EntrisaLinkProvider place={pass.entrisaLink ? 'visitor-pass' : null}>
       {demo && <DemoBanner />}
+      {/* What waits to be sent from this phone, and what was not sent (decision 0094). */}
+      <PhoneStatus token={entryToken} />
       <Screen
         eyebrow={siteLabel(pass)}
         title={signedOut ? t('pass.signedOut') : t('pass.title')}
@@ -112,6 +272,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
           )
         }
       >
+        {notSent === 'signOut.cleared' && <NotSentNote what={notSent} />}
+        {waitingIn && !signedOut && local.video && <VideoMissedNote />}
         {!signedOut && <AlreadySignedNotes notes={notes} />}
         {!signedOut && sent.length > 0 && (
           <section className="flex flex-col gap-2" aria-label={t('upload.confirmTitle')}>
