@@ -1100,6 +1100,43 @@ export const staffEs: StaffMessages = {
   'help.mailBody': 'Sitio: {site}\nPágina: {page}\nCódigo del último error: {id}\n\nQué pasó:\n',
   // es: needs a native read
   'help.noError': 'ninguno',
+  // Request a feature (decision 0097).
+  // es: needs a native read
+  'feature.button': 'Sugerir una mejora',
+  // es: needs a native read
+  'feature.title': 'Sugerir una mejora',
+  // es: needs a native read
+  'feature.label': '¿Qué haría Entrisa más fácil en su planta?',
+  // es: needs a native read
+  'feature.left': 'Quedan {n} caracteres',
+  // es: needs a native read
+  'feature.over': '{n} caracteres de más',
+  // es: needs a native read
+  'feature.empty': 'Escriba qué haría Entrisa más fácil y luego toque Enviar.',
+  // es: needs a native read
+  'feature.tooLong': 'Tiene más de {max} caracteres. Acórtelo y luego toque Enviar.',
+  // es: needs a native read
+  'feature.send': 'Enviar',
+  // es: needs a native read
+  'feature.sending': 'Enviando…',
+  // es: needs a native read
+  'feature.cancel': 'Cancelar',
+  // es: needs a native read
+  'feature.thanks': 'Gracias, leemos cada una.',
+  // es: needs a native read
+  'feature.offline':
+    'No se envió: no hay conexión. Su texto sigue aquí. Revise su conexión y toque Enviar otra vez.',
+  // es: needs a native read
+  'feature.wait':
+    'No se envió: fueron varias en un minuto. Su texto sigue aquí. Espere un minuto y toque Enviar otra vez.',
+  // es: needs a native read
+  'feature.dailyCap':
+    'No se envió: su sitio ya envió todas las sugerencias que puede hoy. Su texto sigue aquí. Cópielo y envíelo mañana, o escríbalo a {email}.',
+  // es: needs a native read
+  'feature.signedOut': 'No se envió: su sesión terminó. Copie su texto, vuelva a entrar y envíelo.',
+  // es: needs a native read
+  'feature.failed':
+    'No se envió: algo falló de nuestro lado. Su texto sigue aquí. Toque Enviar otra vez o escríbalo a {email}.',
   // es: needs a native read
   'hosts.alertFailed': 'El último aviso a este correo no llegó. Revise el correo.',
   // es: needs a native read

@@ -33,6 +33,7 @@ import { siteRoutes } from './routes/site.ts';
 import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { setupHelpRoutes } from './routes/setup-help.ts';
+import { featureRequestRoutes } from './routes/feature-request.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { checkInCounter, type CheckInCounter } from './domain/check-in-counts.ts';
@@ -275,6 +276,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       db: deps.db,
       publicUrl,
       storage,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(
+    featureRequestRoutes({
+      db: deps.db,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
     }),
   );

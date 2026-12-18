@@ -3,6 +3,7 @@
 import { VisitVideoWatch } from './safety-video.ts';
 import { z } from 'zod';
 import { DocumentKind, Language, LocalizedText } from './content.ts';
+import { FEATURE_REQUEST_MAX, FEATURE_REQUEST_PAGE_MAX } from './feature-request.ts';
 import { UploadStatus } from './uploads.ts';
 
 const instant = z.iso.datetime({ offset: true });
@@ -359,3 +360,16 @@ export type PreviousRecord = z.infer<typeof PreviousRecord>;
 
 export const PreviousRecords = z.array(PreviousRecord);
 export type PreviousRecords = z.infer<typeof PreviousRecords>;
+
+/**
+ * "Request a feature" (decision 0097). The text is checked by the route, so a
+ * request that is empty or too long gets a plain message, not a schema error;
+ * this bound only keeps a runaway body out.
+ */
+export const FeatureRequest = z.strictObject({
+  text: z.string().max(FEATURE_REQUEST_MAX * 4),
+  page: z.string().max(FEATURE_REQUEST_PAGE_MAX),
+});
+export type FeatureRequest = z.infer<typeof FeatureRequest>;
+export const FeatureRequestSent = z.object({ sent: z.literal(true) });
+export type FeatureRequestSent = z.infer<typeof FeatureRequestSent>;

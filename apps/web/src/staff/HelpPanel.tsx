@@ -1,15 +1,32 @@
 // Help (decision 0085): an email to Entrisa, written for the staff member with
-// the site, the page and the last error's id, and what to expect back.
+// the site, the page and the last error's id, and what to expect back. Also
+// where "Request a feature" lives (decision 0097): the header has no room for
+// it on a phone, in Spanish least of all.
 import { COMPANY } from '@app/shared/legal';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lastErrorId } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
+import { FeatureRequestDialog } from './FeatureRequest.tsx';
 
 export const HELP_PANEL_ID = 'help-panel';
 
 export function HelpPanel({ site, onClose }: { site: string; onClose: () => void }) {
   const { t } = useStaffI18n();
   const heading = useRef<HTMLHeadingElement>(null);
+  const requestButton = useRef<HTMLButtonElement>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [thanked, setThanked] = useState(false);
+  const opened = useRef(false);
+  const closeRequest = (sent: boolean) => {
+    setRequesting(false);
+    setThanked(sent);
+  };
+  // Back to the control that opened it, once the modal is gone (while it is
+  // open, the page behind it takes no focus).
+  useEffect(() => {
+    if (requesting) opened.current = true;
+    else if (opened.current) requestButton.current?.focus();
+  }, [requesting]);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -41,6 +58,18 @@ export function HelpPanel({ site, onClose }: { site: string; onClose: () => void
           {t('help.email', { email: COMPANY.email })}
         </a>
         <button
+          ref={requestButton}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setThanked(false);
+            setRequesting(true);
+          }}
+          className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-surface px-3 text-sm font-medium text-ink hover:bg-line"
+        >
+          {t('feature.button')}
+        </button>
+        <button
           type="button"
           onClick={onClose}
           className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
@@ -48,6 +77,20 @@ export function HelpPanel({ site, onClose }: { site: string; onClose: () => void
           {t('help.close')}
         </button>
       </div>
+      {/* Always in the page, so a screen reader hears the thanks when it comes. */}
+      <p role="status" className="font-medium empty:hidden">
+        {thanked ? t('feature.thanks') : ''}
+      </p>
+      {requesting && (
+        <FeatureRequestDialog
+          onClose={() => {
+            closeRequest(false);
+          }}
+          onSent={() => {
+            closeRequest(true);
+          }}
+        />
+      )}
     </section>
   );
 }
