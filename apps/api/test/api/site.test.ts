@@ -517,12 +517,14 @@ describe('the legal documents', () => {
       '2026-12-5.md',
       '2026-12-6.md',
       '2026-12-7.md',
+      '2026-12-8.md',
       '2026-12.md',
     ]);
     expect(files('privacy')).toEqual([
       '2026-12-10.md',
       '2026-12-11.md',
       '2026-12-12.md',
+      '2026-12-13.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -614,7 +616,8 @@ describe('the legal documents', () => {
       ],
       ['dpa', '2026-12-4', '2026-12-5', []],
     ] as const) {
-      expect(LEGAL_VERSIONS[doc], doc).toBe(to);
+      // /terms and /privacy serve later versions since decision 0098 (Terms
+      // 2026-12-8, Privacy 2026-12-13), built on these; they keep the address.
       const source = legalSource(doc, to);
       expect(source, doc).toContain(NEW);
       expect(source, doc).not.toContain('Vineyard');
@@ -626,8 +629,9 @@ describe('the legal documents', () => {
       expect(back, `${doc} ${to} against ${from}`).toBe(legalSource(doc, from));
       // And the page serves it.
       const text = (await get(`/${doc}`)).body.replace(/\s+/g, ' ');
-      expect(text, doc).toContain(`Version ${to}.`);
+      expect(text, doc).toContain(`Version ${LEGAL_VERSIONS[doc]}.`);
       expect(text, doc).toContain(ADDRESS);
+      expect(legalSource(doc), doc).not.toContain('Vineyard');
     }
   });
 

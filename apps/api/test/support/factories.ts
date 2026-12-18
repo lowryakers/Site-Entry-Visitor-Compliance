@@ -78,7 +78,15 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
   video_watch_tickets: 'org_id',
+  referral_codes: 'org_id',
+  referrals: 'org_id',
+  referred_sites: 'org_id',
+  referral_credits: 'org_id',
 };
+
+/** A referral code: 8 characters from the alphabet without look-alikes (decision 0098). */
+export const referralCodeFor = () =>
+  Array.from(randomBytes(8), (b) => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[b % 31]).join('');
 
 const hex64 = () => randomBytes(32).toString('hex');
 const slug = (prefix: string) => `${prefix}_${randomUUID().slice(0, 8)}`;
@@ -295,6 +303,31 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  // Give a month, get a month (decision 0098). The other customer in a
+  // referral is a stranger's id here: its rows carry no key to it.
+  referral_codes: (tx, orgId) =>
+    tx.insertInto('referral_codes').values({ org_id: orgId, code: referralCodeFor() }).execute(),
+  referrals: (tx, orgId) =>
+    tx
+      .insertInto('referrals')
+      .values({ org_id: orgId, referrer_org_id: randomUUID(), code: referralCodeFor() })
+      .execute(),
+  referred_sites: (tx, orgId) =>
+    tx.insertInto('referred_sites').values({ org_id: orgId, referral_id: randomUUID() }).execute(),
+  referral_credits: (tx, orgId) =>
+    tx
+      .insertInto('referral_credits')
+      .values({
+        org_id: orgId,
+        referral_id: randomUUID(),
+        side: 'referred',
+        kind: 'credited',
+        amount_cents: 4_900,
+        currency: 'usd',
+        stripe_customer_id: 'cus_factory',
+        stripe_balance_transaction_id: `cbtxn_${randomUUID().replaceAll('-', '')}`,
+      })
+      .execute(),
   auditor_links: async (tx, orgId) =>
     tx
       .insertInto('auditor_links')

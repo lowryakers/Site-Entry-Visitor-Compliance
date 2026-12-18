@@ -20,6 +20,7 @@ import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { referralRoutes } from './routes/referrals.ts';
 import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
@@ -294,7 +295,13 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
-  await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    billingWebhookRoute(deps.db, deps.billing ?? null, {
+      publicUrl,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(referralRoutes(deps.db, publicUrl));
   await app.register(
     locationRoutes(deps.db, deps.billing ?? null, publicUrl, {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
