@@ -55,6 +55,14 @@ on-file token (decision 0016, `document:<site>:<kind>`) is not the file or its
 date and stays, so that site can still say its copy has expired; "Forget my
 files" and "Not you?" remove it.
 
+**Each location is its own site** (with decision 0095). A second location of
+the same organization has its own QR code and its own time zone: the phone's
+per-site tokens are by QR code, so there the kept certificate is offered and
+sent as a new upload, and its expiry is counted by that location's date
+(`EntryConfig.site.timezone` is the location's). A safety video (decision 0089) is set on the organization's first location only; the certificate code
+never reads or writes a video or a watch, and the offer sits inside the
+document step, so a site's video step is unchanged.
+
 **Never on a kiosk.** On a site with `kiosk: true` nothing is kept, nothing
 is looked up, and the offer's code is never fetched.
 
@@ -110,6 +118,12 @@ file or the words are in the first download.
     page opened at "You're signed in here" (no document step): IndexedDB is
     empty and localStorage holds nothing for it. Broken: no deletion on page
     open (fails); deleting on its last day (fails).
+
+  - Two locations of one organization (Pago Pago and Kiritimati): a
+    certificate given at the first is offered and used at the second; one
+    whose last day is today at the first is not offered (and is deleted) at
+    the second. Broken: the entry page giving the organization's first
+    location's zone instead of this location's (fails).
 
 ## Rejected
 

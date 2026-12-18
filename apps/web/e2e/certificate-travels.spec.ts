@@ -412,3 +412,66 @@ test('once expired, a kept certificate is deleted the next time a page opens', a
     [],
   );
 });
+
+test.describe('two locations of one site', () => {
+  // The phone in Pago Pago (UTC−11); the second location in Kiritimati (UTC+14).
+  test.use({ timezoneId: 'Pacific/Pago_Pago' });
+
+  test('each location is its own site: offered at the other, expiry by that location’s date', async ({
+    page,
+  }, info) => {
+    const m = CATALOG.en;
+    const f = FILES.en;
+    await useLanguage(page, 'en');
+    const behind = 'Pacific/Pago_Pago';
+    const ahead = 'Pacific/Kiritimati';
+    const first = await signUpSiteByRequest(
+      page,
+      `two-loc-${info.project.name}`,
+      'starter',
+      undefined,
+      behind,
+    );
+    // A second location of the same organization (decision 0095), with its own QR poster.
+    const origin = new URL(info.project.use.baseURL ?? '').origin;
+    const added = await page.request.post('/api/locations', {
+      headers: { origin },
+      data: { key: crypto.randomUUID(), name: 'Dock B', timezone: ahead },
+    });
+    expect(added.status(), await added.text()).toBe(200);
+    const { location } = (await added.json()) as { location: { posterEntryPointId: string } };
+    const points = (await (await page.request.get('/api/staff/entry-points')).json()) as {
+      id: string;
+      url: string | null;
+    }[];
+    const dockB = new URL(points.find((p) => p.id === location.posterEntryPointId)?.url ?? '')
+      .pathname;
+    expect(dockB).not.toBe(first.qrPath);
+
+    // Current at Dock B for months: given at the first location, offered at Dock B.
+    const later = dayIn(behind, 120);
+    await upToDocument(page, first.qrPath, 'en');
+    await giveFile(page, 'en', later);
+    await signAll(page, 'en');
+    await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+    await expect.poll(() => keptOnPhone(page)).toHaveLength(1);
+    await upToDocument(page, dockB, 'en');
+    await expect(page.getByRole('button', { name: f['files.use'] })).toBeVisible();
+    await page.getByRole('button', { name: f['files.use'] }).click();
+    await signAll(page, 'en');
+    await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+
+    // Its last day today at the first location: already over at Dock B.
+    await page.getByRole('button', { name: f['files.forget'] }).click();
+    await expect(page.getByText(f['files.forgotten'])).toBeVisible();
+    await upToDocument(page, first.qrPath, 'en');
+    await giveFile(page, 'en', dayIn(behind));
+    await signAll(page, 'en');
+    await expect(page.getByRole('heading', { name: m['pass.title'] })).toBeVisible();
+    await expect.poll(() => keptOnPhone(page)).toHaveLength(1);
+    await upToDocument(page, dockB, 'en');
+    await expect.poll(() => keptOnPhone(page)).toEqual([]);
+    await expect(page.getByRole('button', { name: f['files.use'] })).toHaveCount(0);
+    await expect(page.getByLabel(m['document.file'])).toBeVisible();
+  });
+});
