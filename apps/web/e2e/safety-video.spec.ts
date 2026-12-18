@@ -59,11 +59,21 @@ const player = (page: Page) => page.locator('video');
 async function watchedOrDump(page: Page) {
   const info = test.info();
   try {
-    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: info.title.startsWith('RACE') ? 45_000 : 15_000 });
+    if (info.title.startsWith('RACE')) {
+      const took = Date.now() - (page as unknown as { __t0: number }).__t0;
+      console.log(`RACE-TOOK ${info.title} #${String(info.repeatEachIndex)} ${String(took)}ms`);
+      if (took > 8000) throw new Error('slow: dump');
+    }
     if (info.repeatEachIndex < 1)
       console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
   } catch (e) {
     console.log(`VLOG FAIL ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
+    console.log('VNET\n' + ((page as unknown as { __net?: string[] }).__net ?? []).join('\n'));
+    console.log('VSTATE ' + (await player(page).evaluate((v: HTMLVideoElement) => {
+      const r = (t: TimeRanges) => Array.from({ length: t.length }, (_, i) => `${t.start(i).toFixed(3)}-${t.end(i).toFixed(3)}`).join(',');
+      return `ct=${String(v.currentTime)} paused=${String(v.paused)} ended=${String(v.ended)} seeking=${String(v.seeking)} rs=${String(v.readyState)} ns=${String(v.networkState)} err=${String(v.error?.code)} played=[${r(v.played)}] buffered=[${r(v.buffered)}]`;
+    })));
     throw e;
   }
 }
@@ -641,6 +651,14 @@ for (const when of ['during-forward-seek', 'during-seek-back', 'after-seeked'] a
     const site = await signUpSiteByRequest(owner, `video-race-${when}-${info.project.name}`, 'starter');
     await addVideoByRequest(owner);
     const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+    const net: string[] = [];
+    (page as unknown as { __net: string[] }).__net = net;
+    const t0 = Date.now();
+    const isMedia = (u: string) => u.includes(':4900/');
+    page.on('request', (r) => { if (isMedia(r.url())) net.push(`${String(Date.now() - t0)} REQ ${r.method()} range=${r.headers().range ?? '-'} ${new URL(r.url()).pathname.slice(-12)}`); });
+    page.on('response', (r) => { if (isMedia(r.url())) net.push(`${String(Date.now() - t0)} RES ${String(r.status())} range=${r.request().headers().range ?? '-'} cr=${r.headers()['content-range'] ?? '-'}`); });
+    page.on('requestfinished', (r) => { if (isMedia(r.url())) net.push(`${String(Date.now() - t0)} DONE range=${r.headers().range ?? '-'}`); });
+    page.on('requestfailed', (r) => { if (isMedia(r.url())) net.push(`${String(Date.now() - t0)} FAIL range=${r.headers().range ?? '-'} ${r.failure()?.errorText ?? ''}`); });
     await driverDetails(page, site.qrPath, 'en', {
       first: 'Rae',
       email: `video-race-${when}-${Date.now()}@example.com`,
@@ -687,6 +705,7 @@ for (const when of ['during-forward-seek', 'during-seek-back', 'after-seeked'] a
         await v.play();
       }
     }, when);
+    (page as unknown as { __t0: number }).__t0 = Date.now();
     await watchedOrDump(page);
   });
 }

@@ -304,6 +304,21 @@ export function SafetyVideoStep({
               setNote('noSkip');
             }
           }}
+          onProgress={(e) => {
+            dlog('onProgress', e.currentTarget);
+          }}
+          onStalled={(e) => {
+            dlog('onStalled', e.currentTarget);
+          }}
+          onSuspend={(e) => {
+            dlog('onSuspend', e.currentTarget);
+          }}
+          onAbort={(e) => {
+            dlog('onAbort', e.currentTarget);
+          }}
+          onEmptied={(e) => {
+            dlog('onEmptied', e.currentTarget);
+          }}
           onSeeked={(e) => {
             dlog('onSeeked', e.currentTarget);
           }}
