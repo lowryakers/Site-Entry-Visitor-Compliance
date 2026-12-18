@@ -59,7 +59,7 @@ const player = (page: Page) => page.locator('video');
 async function watchedOrDump(page: Page) {
   const info = test.info();
   try {
-    await watchedOrDump(page);
+    await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
     if (info.repeatEachIndex < 2)
       console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
   } catch (e) {
