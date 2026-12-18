@@ -43,6 +43,18 @@ function phoneOf(info: TestInfo, locale: string): BrowserContextOptions {
 /** The entry config's own address: GET /api/entry/<token>, nothing below it. */
 const isConfig = (url: URL) => /^\/api\/entry\/[^/]+$/.test(url.pathname);
 
+/**
+ * A phone that cannot keep a form or a sign-in: its offline part (decision
+ * 0094) is never fetched. Decision 0072's sentence and number are for that
+ * phone; one that can keeps the form and the sign-in instead, and says so
+ * (e2e/phone-offline.spec.ts).
+ */
+const withoutOfflinePart = (page: Page) =>
+  page.route(
+    (url) => /^\/assets\/KioskOffline-[^/]+\.js$/.test(url.pathname),
+    (route) => route.abort('internetdisconnected'),
+  );
+
 /** As the app counts (decision 0072): 8 seconds from opening the link. */
 const FALLBACK_MS = 8_000;
 
@@ -178,6 +190,7 @@ for (const language of ['en', 'es'] as const) {
     // A visitor's phone that loaded this link before, then lost the network.
     const earlier = await browser.newContext(phoneOf(info, language));
     const before = await earlier.newPage();
+    await withoutOfflinePart(before);
     await useLanguage(before, language);
     await before.goto(site.qrPath);
     await expect(before.getByRole('heading', { name: t['entry.chooseType'] })).toBeVisible();
@@ -245,6 +258,7 @@ for (const language of ['en', 'es'] as const) {
     const site = await ownerSetsFallback(page, `fallback-send-${language}-${info.project.name}`);
     const context = await browser.newContext(phoneOf(info, language));
     const visitor = await context.newPage();
+    await withoutOfflinePart(visitor);
     await useLanguage(visitor, language);
     await visitor.clock.install();
     await visitor.goto(site.qrPath);
@@ -314,6 +328,7 @@ test.describe('8 seconds from opening the link', () => {
     if (!driver) throw new Error('starter pack has no driver');
     const context = await browser.newContext(phoneOf(info, 'en'));
     const visitor = await context.newPage();
+    await withoutOfflinePart(visitor);
     await useLanguage(visitor, 'en');
     const held = await holdConfig(visitor);
     await openWithStillClock(visitor, entryUrl('starter'));

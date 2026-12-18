@@ -6,7 +6,6 @@ import type {
   DocumentKind,
   BookingPrefill,
   CoveredAgreement,
-  EntryAgreement,
   EntryConfig,
   EntryVisitorType,
   Language,
@@ -64,6 +63,12 @@ const importSafetyVideo = retryableImport(
   () => import('./SafetyVideo.tsx'),
   '__chunk:SafetyVideo__',
 );
+// Reading and signing an agreement: never the first screen, so not in the
+// first download. Fetched as a sign-in starts, with the document step.
+const importAgreementStep = retryableImport(
+  () => import('./AgreementStep.tsx'),
+  '__chunk:AgreementStep__',
+);
 // A kiosk tablet's sign-in with no signal (decision 0090): only a kiosk fetches it.
 type Kiosk = typeof KioskModule;
 const importKiosk = retryableImport(() => import('./KioskOffline.tsx'), '__chunk:KioskOffline__');
@@ -84,7 +89,6 @@ import {
   rememberedReturning,
   type CoveredNote,
 } from './pass-store.ts';
-import { SignaturePad } from './SignaturePad.tsx';
 import { DemoBanner, useNoIndex } from './Demo.tsx';
 import { uploadSlots, useUploadState, type DirectUpload } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
@@ -119,6 +123,8 @@ export const passPage = onDemand(() => importPassPage().then((m) => m.PassPage))
 // needs it, fetched as soon as the page sees one.
 const welcomeBack = onDemand(() => importWelcomeBack().then((m) => m.WelcomeBack));
 const WelcomeBack = welcomeBack.Component;
+const agreementStep = onDemand(() => importAgreementStep().then((m) => m.AgreementStep));
+const AgreementStep = agreementStep.Component;
 const VideoStep = onDemand(() => importSafetyVideo().then((m) => m.SafetyVideoStep)).Component;
 const VideoFirst = onDemand(() => importSafetyVideo().then((m) => m.VideoFirst)).Component;
 
@@ -275,8 +281,16 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
             phone: c.site.fallback.phone,
           });
         if (current) setConfig(c);
-        // A kiosk keeps its form and fetches its offline part while it has signal.
-        if (!load && c.site.kiosk)
+        // A certificate kept on this phone is deleted once expired by this
+        // site's date, whenever a site's page opens (decision 0096).
+        if (!load && !c.site.kiosk && !c.site.demo)
+          import('./kept-files.ts').then(
+            (m) => m.dropExpired(c.site.timezone),
+            () => undefined,
+          );
+        // A kiosk, or a visitor's own phone (decision 0094), keeps its form and
+        // fetches its offline part while it has signal. Never the demo.
+        if (!load && !c.site.demo)
           loadKiosk().then(
             (k) => {
               k.keepConfig(entryToken, c);
@@ -340,12 +354,14 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       current = false;
     };
   }, [useKept, entryToken]);
+  const phone = config?.site.kiosk === false;
   useEffect(() => {
     if (!kiosk) return;
-    // A kiosk fetches every screen it may need with no signal while it has one.
+    // Every screen it may need with no signal, fetched while it has one.
     documentStep.prefetch();
-    return kiosk.startKiosk(entryToken);
-  }, [kiosk, entryToken]);
+    agreementStep.prefetch();
+    return kiosk.startKiosk(entryToken, phone);
+  }, [kiosk, entryToken, phone]);
 
   if (loadError === 'not_found') {
     return (
@@ -395,6 +411,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
       <SiteBrandProvider brand={brand}>
         <EntrisaLinkProvider place={linkPlace}>
           {config.site.demo && <DemoBanner />}
+          {kiosk && <kiosk.QueueStatus token={entryToken} phone />}
           <AlreadySignedIn
             config={config}
             entryToken={entryToken}
@@ -414,10 +431,10 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
     <SiteBrandProvider brand={brand}>
       <EntrisaLinkProvider place={linkPlace}>
         {config.site.demo && <DemoBanner />}
-        {kiosk && config.site.kiosk && <kiosk.QueueStatus token={entryToken} />}
+        {kiosk && <kiosk.QueueStatus token={entryToken} phone={phone} />}
         <SignInFlow
           key={round}
-          kiosk={config.site.kiosk ? kiosk : null}
+          kiosk={kiosk}
           config={config}
           entryToken={entryToken}
           bookingToken={round === 0 ? bookingToken : null}
@@ -432,7 +449,7 @@ function EntryScreens({ entryToken, preview }: { entryToken: string; preview?: E
   );
 }
 
-type SiteLogo = { src: string; alt: string } | undefined;
+export type SiteLogo = { src: string; alt: string } | undefined;
 
 function siteLogo(config: EntryConfig): SiteLogo {
   return config.site.logoUrl
@@ -497,12 +514,13 @@ function SignInFlow({
 }) {
   const { t, language } = useI18n();
   const [, navigate] = useLocation();
-  // A sign-in has started: fetch the document step and the pass while the
-  // visitor reads, so neither waits on the network when it is reached.
+  // A sign-in has started: fetch the document step, the agreements and the
+  // pass while the visitor reads, so neither waits on the network when it is reached.
   useEffect(
     () =>
       whenIdle(() => {
         documentStep.prefetch();
+        agreementStep.prefetch();
         passPage.prefetch();
       }),
     [],
@@ -769,6 +787,8 @@ function SignInFlow({
     // The tablet could not keep it either: the paper sheet (decision 0072).
     if (stop === 'failed') setSendFailed(true);
     else if (stop) setStep({ name: 'blocked', message: stop });
+    // A visitor's own phone (decision 0094): its pass, saying it is not sent yet.
+    else if (kept.passToken) toPass(vt, kept.passToken, '?kept=in');
     else
       setStep({
         name: 'done',
@@ -838,7 +858,8 @@ function SignInFlow({
         if (e !== kiosk.KEEP) kiosk.markOffline();
         const stop = await kiosk
           .keepFrom(entryToken, vt, {
-            clientId: crypto.randomUUID(),
+            // On a visitor's own phone the refusal carries its pass too (decision 0094).
+            ...kiosk.newIds(!config.site.kiosk),
             request: { ...screeningRequest(vt), signatures: [] },
             given: {},
             videoWatched: null,
@@ -860,6 +881,24 @@ function SignInFlow({
       setSending(false);
       setSubmitting(false);
     }
+  }
+
+  /** On the visitor's own phone: kept for next time (never the answers), then the pass. */
+  function remember(vt: EntryVisitorType) {
+    rememberedPerson.set(person);
+    // The type and host, for "Welcome back" next time. Never the answers.
+    const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
+    importWelcomeBack().then(
+      (m) => {
+        m.signedIn(entryToken, last);
+      },
+      () => undefined,
+    );
+  }
+  function toPass(vt: EntryVisitorType, passToken: string, kept = '') {
+    remember(vt);
+    passStore.set(entryToken, passToken);
+    navigate(`/e/${entryToken}/pass/${passToken}${kept}`);
   }
 
   async function submit(
@@ -929,12 +968,13 @@ function SignInFlow({
         else setStep({ name: 'previewPass', pass: shown.pass });
         return;
       }
-      // A kiosk's own id for this sign-in (decision 0090): sent now, and kept
-      // with it if the answer does not come, so the two are one visit.
-      const clientId = keeps ? crypto.randomUUID() : null;
-      kept = clientId ? { clientId, request, given, videoWatched: watchedNow.current } : null;
+      // The sign-in's own id (decision 0090), and on a phone its pass
+      // (decision 0094): sent now, and kept with it if the answer does not
+      // come, so the two are one visit with one pass.
+      const ids = keeps ? kiosk.newIds(!config.site.kiosk) : null;
+      kept = ids ? { ...ids, request, given, videoWatched: watchedNow.current } : null;
       const sent = api.signIn(entryToken, {
-        ...(clientId ? { clientId } : {}),
+        ...ids,
         ...request,
         documents: vt.documents.flatMap((kind): SignInRequest['documents'] & object => {
           const d = given[kind];
@@ -957,8 +997,8 @@ function SignInFlow({
             : {}),
       });
       const result =
-        clientId && kiosk
-          ? await kiosk.answerOrKeep(entryToken, sent, clientId, stopWaiting)
+        ids && kiosk
+          ? await kiosk.answerOrKeep(entryToken, sent, ids.clientId, stopWaiting)
           : await sent;
       kiosk?.markOnline();
       if (result.outcome === 'blocked') {
@@ -977,16 +1017,17 @@ function SignInFlow({
       }
       if (config.site.demo) demoPass.set(result.passToken);
       else {
-        rememberedPerson.set(person);
-        // The type and host, for "Welcome back" next time. Never the answers.
-        const last = { visitorTypeId: vt.id, hostId: person.hostId, hostName: person.hostName };
-        importWelcomeBack().then(
+        remember(vt);
+        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
+        // A new file given here is kept on this phone for another site (decision 0096).
+        const passToken = result.passToken;
+        const timezone = config.site.timezone;
+        import('./kept-files.ts').then(
           (m) => {
-            m.signedIn(entryToken, last);
+            m.keepGiven(entryToken, passToken, given, timezone);
           },
           () => undefined,
         );
-        for (const d of result.documents) rememberedDocument.set(entryToken, d.kind, d.token);
         const video = config.site.safetyVideo;
         if (video && result.returningToken)
           importSafetyVideo().then(
@@ -1027,7 +1068,8 @@ function SignInFlow({
         if (e !== kiosk?.KEEP) kiosk?.markOffline();
         await keepOnTablet(vt, kept);
       } else if (kept && e instanceof ApiError && e.code === 'already_received') {
-        setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null });
+        if (kept.passToken) toPass(vt, kept.passToken);
+        else setStep({ name: 'done', firstName: person.firstName.trim(), hostName: null });
         // An invite that ended meanwhile (decision 0088) is handled as changed wording: ask again.
       } else if (
         e instanceof ApiError &&
@@ -1265,6 +1307,11 @@ function SignInFlow({
     rememberedPerson.clear();
     rememberedDocument.clearAll();
     rememberedReturning.clearAll();
+    // And the files kept for another site (decision 0096).
+    import('./kept-files.ts').then(
+      (m) => m.forgetFiles(),
+      () => undefined,
+    );
     // Without the details above, what it keeps is never used again.
     importWelcomeBack().then(
       (m) => {
@@ -1403,6 +1450,7 @@ function SignInFlow({
         kind={kind}
         entryToken={entryToken}
         remember={!config.site.kiosk && !preview}
+        timezone={config.site.timezone}
         policy={config.site.expiredDocuments}
         initial={documents[kind] ?? null}
         capReached={capKinds.includes(kind)}
@@ -1906,154 +1954,6 @@ export function Questions({
         }
       })}
     </>
-  );
-}
-
-export function AgreementStep({
-  eyebrow,
-  logo,
-  progress,
-  agreement,
-  alreadySigned,
-  initial,
-  submitting,
-  notice,
-  trouble,
-  onBack,
-  onSign,
-}: {
-  eyebrow: string;
-  logo: SiteLogo;
-  progress: string | undefined;
-  agreement: EntryAgreement;
-  alreadySigned: CoveredNote[];
-  initial: Signature;
-  submitting: boolean;
-  notice: string | null;
-  /** The sign-in is slow or failed: the site's sentence and number (decision 0072). */
-  trouble?: ReactNode;
-  onBack: () => void;
-  onSign: (s: Signature) => void;
-}) {
-  const { t, language } = useI18n();
-  const [signature, setSignature] = useState<Signature>(initial);
-  const [showErrors, setShowErrors] = useState(false);
-  // An agreement with no Spanish wording is shown, and signed, in English.
-  const shownIn = language === 'es' && agreement.body.es !== undefined ? 'es' : 'en';
-  const hasStroke = /L/.test(signature.drawing);
-  // Wording taller than its box says so, until the visitor reaches the end.
-  // Signing never waits for scrolling.
-  const box = useRef<HTMLDivElement>(null);
-  const [moreBelow, setMoreBelow] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const check = () => {
-      setMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
-    };
-    check();
-    el.addEventListener('scroll', check, { passive: true });
-    const resized = new ResizeObserver(check);
-    resized.observe(el);
-    return () => {
-      el.removeEventListener('scroll', check);
-      resized.disconnect();
-    };
-  }, []);
-  const errors = {
-    name: signature.signedName.trim() ? undefined : t('agreement.nameRequired'),
-    drawing: signature.typedOnly || hasStroke ? undefined : t('agreement.drawingRequired'),
-  };
-
-  const submit = (e: SyntheticEvent) => {
-    e.preventDefault();
-    if (errors.name || errors.drawing) {
-      setShowErrors(true);
-      return;
-    }
-    onSign(signature);
-  };
-
-  return (
-    <Screen
-      eyebrow={eyebrow}
-      logo={logo}
-      progress={progress}
-      title={localize(agreement.title, shownIn)}
-      footer={
-        <>
-          {trouble}
-          <Button type="submit" form="agreement" disabled={submitting}>
-            {t(submitting ? 'signIn.submitting' : 'agreement.sign')}
-          </Button>
-          <Button variant="secondary" onClick={onBack}>
-            {t('common.back')}
-          </Button>
-        </>
-      }
-    >
-      {notice && <Notice tone="warning">{notice}</Notice>}
-      <AlreadySignedNotes notes={alreadySigned} />
-      <div className="flex flex-col gap-1">
-        <div className="relative">
-          <div
-            ref={box}
-            lang={shownIn}
-            className="max-h-[45dvh] overflow-y-auto rounded-(--radius-control) border border-line bg-surface p-4 text-base leading-relaxed whitespace-pre-line"
-            tabIndex={0}
-          >
-            {localize(agreement.body, shownIn)}
-          </div>
-          {moreBelow && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-px bottom-px h-12 rounded-b-(--radius-control) bg-linear-to-t from-surface to-transparent"
-            />
-          )}
-        </div>
-        {moreBelow && (
-          <p className="text-sm font-medium text-ink-muted">↓ {t('agreement.scrollHint')}</p>
-        )}
-      </div>
-      <form id="agreement" onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <TextField
-          label={t('agreement.typeName')}
-          value={signature.signedName}
-          onChange={(signedName) => {
-            setSignature({ ...signature, signedName });
-          }}
-          autoComplete="name"
-          maxLength={160}
-          error={showErrors ? errors.name : undefined}
-        />
-        {!signature.typedOnly && (
-          <SignaturePad
-            label={t('agreement.draw')}
-            hint={t('agreement.drawHint')}
-            clearLabel={t('agreement.clear')}
-            value={signature.drawing}
-            invalid={showErrors && !!errors.drawing}
-            onChange={(drawing) => {
-              setSignature((s) => ({ ...s, drawing }));
-            }}
-          />
-        )}
-        <label className="flex min-h-(--spacing-touch) items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={signature.typedOnly}
-            onChange={(e) => {
-              setSignature({ ...signature, typedOnly: e.target.checked });
-            }}
-            className="size-5 shrink-0 accent-(--color-accent)"
-          />
-          {t('agreement.typedOnly')}
-        </label>
-        {showErrors && errors.drawing && (
-          <p className="text-sm font-medium text-danger">{errors.drawing}</p>
-        )}
-      </form>
-    </Screen>
   );
 }
 

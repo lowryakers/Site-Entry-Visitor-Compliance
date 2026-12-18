@@ -5,7 +5,7 @@ import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { api } from '../api.ts';
+import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
 import {
@@ -85,7 +85,7 @@ export function GettingStarted({
   const [branding, setBranding] = useBranding();
 
   useEffect(() => {
-    api.entryPoints().then(
+    staffApi.entryPoints().then(
       (points) => {
         setPoint(points.find((p) => p.url) ?? null);
         setPointIn(true);
@@ -118,7 +118,7 @@ export function GettingStarted({
     setCheckoutBusy(true);
     setCheckoutError(null);
     try {
-      const { url } = await api.checkout({ plan, language });
+      const { url } = await staffApi.checkout({ plan, language });
       rememberCheckoutFromStart(point?.id ?? null);
       window.location.assign(url);
     } catch {

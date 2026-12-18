@@ -17,6 +17,7 @@ import {
   SignInResponse,
   VisitPass,
   OfflineBatchRequest,
+  OfflineSignOutRequest,
   OfflineBatchResponse,
   OFFLINE_EXPIRE_DAYS,
   type OfflineSignInData,
@@ -51,6 +52,7 @@ import {
   loadEntryConfig,
   returningCover,
   signIn,
+  signOutOffline,
   signOutSelf,
 } from '../domain/visits.ts';
 import { entryOf } from '../http/entry-auth.ts';
@@ -297,8 +299,8 @@ export const entryRoutes =
               ),
             );
           } catch (e) {
-            // Not a kiosk: nothing in the batch can be stored. Anything
-            // unexpected is the server's, and the tablet keeps the rest.
+            // The demo: nothing in the batch can be stored. Anything
+            // unexpected is the server's, and the device keeps the rest.
             if (!(e instanceof HttpError) || e.statusCode === 403) throw e;
             results.push({
               clientId: signIn.clientId,
@@ -517,6 +519,23 @@ export const entryRoutes =
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
           signOutSelf(tx, entry, request.params.passToken),
+        );
+      },
+    );
+
+    // A sign-out the visitor's own phone kept with no signal (decision 0094),
+    // sent when it has one: closed now, with the phone's time beside it. Sent
+    // again, it changes nothing. 404 while the server has no such pass.
+    app.post(
+      '/api/entry/:entryToken/passes/:passToken/offline-sign-out',
+      {
+        config: { access: 'entry', ...limit(30) },
+        schema: { params: PassParams, body: OfflineSignOutRequest, response: { 200: VisitPass } },
+      },
+      async (request) => {
+        const entry = entryOf(request);
+        return withTenant(db, entry.orgId, (tx) =>
+          signOutOffline(tx, entry, request.params.passToken, request.body),
         );
       },
     );

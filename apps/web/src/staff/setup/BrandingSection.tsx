@@ -2,7 +2,7 @@
 // welcome line for the visitor check-in.
 import type { Branding } from '@app/shared';
 import { useEffect, useId, useState } from 'react';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
 import { SmallButton } from './fields.tsx';
@@ -15,7 +15,7 @@ const ACCEPTED = 'image/png,image/jpeg,image/webp';
 export function useBranding() {
   const [branding, setBranding] = useState<Branding | null>(null);
   useEffect(() => {
-    api.branding().then(setBranding, () => {
+    staffApi.branding().then(setBranding, () => {
       setBranding({
         logoUrl: null,
         brandColor: null,
@@ -89,12 +89,12 @@ export function LogoControl({
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) void run(() => api.uploadLogo(file));
+              if (file) void run(() => staffApi.uploadLogo(file));
             }}
           />
         </label>
         {branding?.logoUrl && (
-          <SmallButton disabled={busy} onClick={() => void run(() => api.removeLogo())}>
+          <SmallButton disabled={busy} onClick={() => void run(() => staffApi.removeLogo())}>
             {t('branding.remove')}
           </SmallButton>
         )}

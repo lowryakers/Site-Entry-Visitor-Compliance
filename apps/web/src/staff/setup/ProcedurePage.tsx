@@ -9,7 +9,7 @@ import {
 } from '@app/shared/procedure';
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { api } from '../../api.ts';
+import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
 import { PageTitle } from '../parts.tsx';
@@ -99,7 +99,7 @@ export function ProcedurePage() {
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
 
   useEffect(() => {
-    api.procedure().then(setData, () => {
+    staffApi.procedure().then(setData, () => {
       setFailed(true);
     });
   }, []);

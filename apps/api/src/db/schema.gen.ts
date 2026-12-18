@@ -307,6 +307,7 @@ export interface LegalAcceptances {
 }
 
 export interface Locations {
+  add_key: string | null;
   auto_sign_out_hours: Generated<number>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -731,6 +732,7 @@ export interface Visits {
   location_id: string;
   offline_recorded_at: Timestamp | null;
   offline_sent_at: Timestamp | null;
+  offline_signed_out_at: Timestamp | null;
   org_id: string;
   pass_token_hash: string;
   person_id: string;

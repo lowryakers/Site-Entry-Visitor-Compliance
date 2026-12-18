@@ -687,6 +687,7 @@ describe('for search engines', () => {
       'https://entrisa.com/plain-terms',
       'https://entrisa.com/quickstart',
       'https://entrisa.com/security',
+      'https://entrisa.com/agents',
       'https://entrisa.com/record',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),

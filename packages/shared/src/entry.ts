@@ -17,6 +17,8 @@ import { UploadMode } from './uploads.ts';
 import { ErrorCode } from './errors.ts';
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+/** A pass token: 24 random bytes, base64url (the server's newToken, or a phone's own). */
+export const PassToken = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
 
 export { SIGNATURE_VIEWBOX } from './locale.ts';
 
@@ -115,6 +117,11 @@ export const EntryConfig = z.object({
     fallback: z.object({ sentence: LocalizedText.nullable(), phone: z.string().nullable() }),
     /** The site's safety video (decision 0089); null when it has none. */
     safetyVideo: SiteSafetyVideo.nullable(),
+    /**
+     * The site's time zone (IANA), so the page counts a document's expiry by
+     * the site's own date, as the server does (decision 0096).
+     */
+    timezone: z.string().min(1),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
@@ -237,6 +244,14 @@ export const SignInRequest = z.strictObject({
    */
   clientId: z.uuid().optional(),
   /**
+   * A visitor's own phone's pass for this sign-in, made on the phone with its
+   * id (decision 0094): the same pass whether the sign-in arrives now or is
+   * kept and sent later, so the phone can show it and sign out with it before
+   * the server has answered. 192 random bits, as a pass the server makes.
+   * Only with clientId; never from a kiosk.
+   */
+  passToken: PassToken.optional(),
+  /**
    * The site's safety video, played to the end at the gate just now without
    * skipping ahead (decision 0089): its id. Left out when it was watched
    * before (the invite or an earlier visit, which the site checks itself).
@@ -347,6 +362,7 @@ export type ScreeningResponse = z.infer<typeof ScreeningResponse>;
  */
 export const PreviewSignInRequest = SignInRequest.omit({
   clientId: true,
+  passToken: true,
   documents: true,
   uploadsRefused: true,
   returningToken: true,
@@ -447,3 +463,15 @@ export const OfflineBatchResponse = z.object({
   ),
 });
 export type OfflineBatchResponse = z.infer<typeof OfflineBatchResponse>;
+
+/**
+ * A sign-out a visitor's own phone made with no signal (decision 0094), sent
+ * later to its pass: the phone's clock when they tapped Sign out, and when it
+ * sent it. The visit is closed when the server receives it; the phone's time
+ * is kept beside it.
+ */
+export const OfflineSignOutRequest = z.strictObject({
+  recordedAt: z.iso.datetime({ offset: true }),
+  sentAt: z.iso.datetime({ offset: true }),
+});
+export type OfflineSignOutRequest = z.infer<typeof OfflineSignOutRequest>;
