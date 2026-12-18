@@ -752,6 +752,31 @@ export const staffEs: StaffMessages = {
   'reviewAsk.leave': 'Dejar una reseña',
   'reviewAsk.newTab': '(se abre en una pestaña nueva)',
   'reviewAsk.notNow': 'Ahora no',
+  // «Cuénteselo a otro gerente de planta» con el sitio ya listo (decisión 0100).
+  // es: needs a native read
+  'tellAPlant.title': 'Cuénteselo a otro gerente de planta',
+  // es: needs a native read
+  'tellAPlant.text':
+    '¿Conoce una planta que todavía registra a sus visitantes en papel? Envíele su enlace. Si se convierte en cliente de pago, ambos reciben un mes gratis por una ubicación.',
+  // es: needs a native read
+  'tellAPlant.email': 'Correo',
+  // es: needs a native read
+  'tellAPlant.linkedin': 'Compartir en LinkedIn',
+  // es: needs a native read
+  'tellAPlant.newTab': '(se abre en una pestaña nueva)',
+  // es: needs a native read
+  'tellAPlant.copy': 'Copiar enlace',
+  // es: needs a native read
+  'tellAPlant.copied': 'Enlace copiado',
+  // es: needs a native read
+  'tellAPlant.copyFailed': 'No se pudo copiar. Su enlace: {link}',
+  // es: needs a native read
+  'tellAPlant.notNow': 'Ahora no',
+  // es: needs a native read
+  'tellAPlant.emailSubject': 'El registro de visitantes que usamos',
+  // es: needs a native read
+  'tellAPlant.emailBody':
+    'Usamos Entrisa para el registro de visitantes y contratistas. Si quiere probarlo, aquí está mi enlace: {link}',
   // Paquetes después de elegir en el registro (decisión 0078).
   // es: needs a native read
   'signup.packPreview': 'Ver lo que verán los visitantes',

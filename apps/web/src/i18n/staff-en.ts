@@ -680,6 +680,20 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
+  // "Tell another plant manager" once a site is set up (decision 0100).
+  'tellAPlant.title': 'Tell another plant manager',
+  'tellAPlant.text':
+    'Know a plant still signing visitors in on paper? Send them your link. If they become a paying customer, you both get one free month for one location.',
+  'tellAPlant.email': 'Email',
+  'tellAPlant.linkedin': 'Share on LinkedIn',
+  'tellAPlant.newTab': '(opens in a new tab)',
+  'tellAPlant.copy': 'Copy link',
+  'tellAPlant.copied': 'Link copied',
+  'tellAPlant.copyFailed': 'Couldn’t copy. Your link: {link}',
+  'tellAPlant.notNow': 'Not now',
+  'tellAPlant.emailSubject': 'Visitor sign-in we use',
+  'tellAPlant.emailBody':
+    'We use Entrisa for visitor and contractor sign-in. If you want to try it, here’s my link: {link}',
   // Packs after sign-up's choice (decision 0078).
   'signup.packPreview': 'See what visitors will see',
   'signup.packPreviewNewTab': '(opens in a new tab)',
