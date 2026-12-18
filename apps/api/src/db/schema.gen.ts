@@ -496,6 +496,7 @@ export interface ReferralCodes {
   code: string;
   created_at: Generated<Timestamp>;
   org_id: string;
+  share_prompt_dismissed_at: Timestamp | null;
 }
 
 export interface ReferralCredits {

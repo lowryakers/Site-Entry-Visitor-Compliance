@@ -25,3 +25,4 @@ export * from './paper-sheets.ts';
 export * from './paper-sheet-rules.ts';
 export * from './locations.ts';
 export * from './referral-contracts.ts';
+export * from './share-prompt.ts';

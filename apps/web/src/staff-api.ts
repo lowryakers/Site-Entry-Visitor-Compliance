@@ -48,6 +48,8 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  SharePromptAnswer,
+  SharePromptState,
   WebhookSave,
   WebhookSaved,
   WebhookState,
@@ -169,6 +171,10 @@ export const staffApi = {
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
+  // "Tell another plant manager" on On site (decision 0098).
+  sharePrompt: () => call<SharePromptState>('GET', '/api/staff/share-prompt'),
+  answerSharePrompt: (answer: SharePromptAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/staff/share-prompt', answer),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),
