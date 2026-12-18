@@ -1469,7 +1469,7 @@ export const staffEs: StaffMessages = {
   'refer.title': 'Recomendar una planta',
   // es: needs a native read
   'refer.intro':
-    'Cuando una planta que usted recomiende se convierta en cliente de pago, ambos reciben un mes gratis como crédito en su próxima factura.',
+    'Cuando una planta que usted recomiende se convierta en cliente de pago, ambos reciben un mes gratis por una ubicación como crédito en su próxima factura.',
   // es: needs a native read
   'refer.capLine': 'Puede ganar hasta {cap} meses gratis por año calendario.',
   // es: needs a native read

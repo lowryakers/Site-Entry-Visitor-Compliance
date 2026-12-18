@@ -1068,7 +1068,7 @@ export const staffEn = {
   // Setup, Refer a plant (decision 0097).
   'refer.title': 'Refer a plant',
   'refer.intro':
-    'When a plant you refer becomes a paying customer, you both get one free month as a credit on your next invoice.',
+    'When a plant you refer becomes a paying customer, you both get one free month for one location as a credit on your next invoice.',
   'refer.capLine': 'You can earn up to {cap} free months each calendar year.',
   'refer.cashLine': 'Credits are not cash and can’t be exchanged for money.',
   'refer.terms': 'Referral Program terms',
