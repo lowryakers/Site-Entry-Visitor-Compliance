@@ -709,7 +709,10 @@ describe('the 60-day refund', () => {
     expect((await actions(n.orgId)).some((a) => a.action === 'referral.refund_after_credit')).toBe(
       false,
     );
-    expect(await line(r.orgId)).toEqual([{ status: 'refunded', rewarded_at: expect.any(Date) }]);
+    const [refunded] = await line(r.orgId);
+    expect(refunded?.status).toBe('refunded');
+    // The month it earned still counts toward the yearly cap.
+    expect(refunded?.rewarded_at).toBeInstanceOf(Date);
     // Asking again changes nothing.
     const calls = billing.balanceCalls.length;
     await refund(n);
