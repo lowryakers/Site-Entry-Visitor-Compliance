@@ -23,6 +23,7 @@ import { SectionMenu } from './SectionMenu.tsx';
 import { TeamSection } from './TeamSection.tsx';
 import { SchedulingSection } from './SchedulingSection.tsx';
 import { SafetyVideoSection } from './SafetyVideoSection.tsx';
+import { ReferSection } from './ReferSection.tsx';
 
 export function useSiteContent() {
   const [content, setContent] = useState<SiteContent | null>(null);
@@ -108,6 +109,11 @@ export function SetupPage({
   const previousLoaded = useCallback(() => {
     setPreviousIn(true);
   }, []);
+  // Refer a plant (decision 0097): Setup is owners' and admins' already.
+  const [referIn, setReferIn] = useState(false);
+  const referLoaded = useCallback(() => {
+    setReferIn(true);
+  }, []);
   const allIn =
     lookIn &&
     teamIn &&
@@ -116,6 +122,7 @@ export function SetupPage({
     videoIn &&
     paperIn &&
     previousIn &&
+    referIn &&
     (!scheduling || schedulingIn) &&
     (!webhooks || webhooksIn) &&
     (!isOwner || emailsIn);
@@ -146,6 +153,7 @@ export function SetupPage({
   // a list of them stays beside the page, marking the one being read.
   const sections = [
     { id: 'look', label: t('setup.nav.look') },
+    { id: 'refer', label: t('refer.title') },
     { id: 'types', label: t('setup.types') },
     { id: 'agreements', label: t('setup.agreements') },
     { id: 'video', label: t('setup.nav.video') },
@@ -178,6 +186,11 @@ export function SetupPage({
             </h2>
             <BrandingSection organizationName={organizationName} onLoaded={lookLoaded} />
           </Card>
+
+          {/* Give a month, get a month (decision 0097). */}
+          <section id="refer" aria-labelledby="refer-title" className={CARD}>
+            <ReferSection onLoaded={referLoaded} />
+          </section>
 
           <Card id="types" labelledBy="types-title">
             <h2 id="types-title" className="text-xl">
