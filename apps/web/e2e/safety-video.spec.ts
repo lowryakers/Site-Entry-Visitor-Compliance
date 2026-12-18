@@ -65,6 +65,8 @@ async function watchedOrDump(page: Page) {
       console.log(`RACE-TOOK ${info.title} #${String(info.repeatEachIndex)} ${String(took)}ms`);
       if (took > 8000) throw new Error('slow: dump');
     }
+    const vl = await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'));
+    if (vl.includes('NUDGE')) console.log(`VLOG NUDGED ${info.title} #${String(info.repeatEachIndex)}\n${vl}`);
     if (info.repeatEachIndex < 1)
       console.log(`VLOG PASS ${info.title} #${String(info.repeatEachIndex)}\n` + (await page.evaluate(() => ((window as unknown as { __vlog?: string[] }).__vlog ?? []).join('\n'))));
   } catch (e) {

@@ -17,7 +17,7 @@ import { call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
-import { STALL_MS, WatchTracker } from './watch-tracker.ts';
+import { MAX_NUDGES, STALL_MS, STUCK_MS, WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
   | { kind: 'entry'; token: string }
@@ -121,6 +121,9 @@ export function SafetyVideoStep({
   /** Waited STALL_MS with no progress: Try again is offered; the player keeps loading. */
   const [slow, setSlow] = useState(false);
   const stall = useRef<number | undefined>(undefined);
+  /** Stuck with the data in hand (WatchTracker.stuck): a seek to where it is. */
+  const stuckTimer = useRef<number | undefined>(undefined);
+  const nudges = useRef(0);
   const lastTime = useRef(0);
   const [done, setDone] = useState(false);
   const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
@@ -144,6 +147,8 @@ export function SafetyVideoStep({
   const stopStallTimer = () => {
     window.clearTimeout(stall.current);
     stall.current = undefined;
+    window.clearTimeout(stuckTimer.current);
+    stuckTimer.current = undefined;
   };
   useEffect(() => stopStallTimer, []);
   /**
@@ -153,7 +158,11 @@ export function SafetyVideoStep({
    * never fails the load or counts anything.
    */
   const watchLoad = (v: HTMLVideoElement, progressed: boolean) => {
-    if (progressed) setSlow(false);
+    if (progressed) {
+      setSlow(false);
+      nudges.current = 0;
+    }
+    watchStuck(v);
     if (!waitingOnLoad(v)) {
       stopStallTimer();
       setSlow(false);
@@ -165,6 +174,30 @@ export function SafetyVideoStep({
       stall.current = undefined;
       if (waitingOnLoad(v)) setSlow(true);
     }, STALL_MS);
+  };
+
+  /**
+   * Playing was asked for and nothing comes although the next second is
+   * already here (WatchTracker.stuck): after STUCK_MS in the same place, a
+   * seek to that place, at most MAX_NUDGES times without progress. Never a
+   * step forward, so it changes nothing about what counts.
+   */
+  const watchStuck = (v: HTMLVideoElement) => {
+    if (!WatchTracker.stuck(v)) {
+      window.clearTimeout(stuckTimer.current);
+      stuckTimer.current = undefined;
+      return;
+    }
+    if (stuckTimer.current !== undefined) return;
+    const at = v.currentTime;
+    stuckTimer.current = window.setTimeout(() => {
+      stuckTimer.current = undefined;
+      if (!WatchTracker.stuck(v) || v.currentTime !== at || nudges.current >= MAX_NUDGES) return;
+      nudges.current += 1;
+      v.currentTime = at;
+          dlog('NUDGE', v, `n=${String(nudges.current)}`);
+      watchStuck(v);
+    }, STUCK_MS);
   };
 
   const load = () => {
