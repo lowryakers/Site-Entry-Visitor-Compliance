@@ -1,4 +1,4 @@
-// "Request a feature" (decision 0097): one box in the staff app, emailed to
+// "Request a feature" (decision 0101): one box in the staff app, emailed to
 // Entrisa. Plain values with no validation library, so the web app can show
 // the limit; the request schema is FeatureRequest in staff.ts.
 

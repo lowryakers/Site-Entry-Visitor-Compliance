@@ -1,4 +1,4 @@
-// "Request a feature" (decision 0097): one box, Send and Cancel, emailed to
+// "Request a feature" (decision 0101): one box, Send and Cancel, emailed to
 // Entrisa. A native modal <dialog>: the browser keeps focus inside it and
 // makes the page behind it inert; Escape is Cancel. Whoever opens it puts
 // focus back on the control that did.

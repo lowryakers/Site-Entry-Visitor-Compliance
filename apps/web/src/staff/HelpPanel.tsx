@@ -1,6 +1,6 @@
 // Help (decision 0085): an email to Entrisa, written for the staff member with
 // the site, the page and the last error's id, and what to expect back. Also
-// where "Request a feature" lives (decision 0097): the header has no room for
+// where "Request a feature" lives (decision 0101): the header has no room for
 // it on a phone, in Spanish least of all.
 import { COMPANY } from '@app/shared/legal';
 import { useEffect, useRef, useState } from 'react';

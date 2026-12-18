@@ -1,4 +1,4 @@
-// "Request a feature" (decision 0097): any signed-in staff member writes what
+// "Request a feature" (decision 0101): any signed-in staff member writes what
 // would make Entrisa easier, and it goes to Entrisa's inbox as an email. The
 // text is kept nowhere else: not in a table, not in the audit log, not in a log
 // line. The audit entry says only that one was sent, which is also what the

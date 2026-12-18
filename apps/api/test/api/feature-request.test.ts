@@ -1,4 +1,4 @@
-// "Request a feature" (decision 0097): any signed-in staff member, one box, an
+// "Request a feature" (decision 0101): any signed-in staff member, one box, an
 // email to Entrisa's inbox. The text lives in that queued email and nowhere
 // else; the site's day has a cap and each address a rate limit, both answered
 // in plain words.

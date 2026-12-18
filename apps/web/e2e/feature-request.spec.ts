@@ -1,4 +1,4 @@
-// "Request a feature" (decision 0097), in English and Spanish, on every device
+// "Request a feature" (decision 0101), in English and Spanish, on every device
 // the suite runs on: Help in the staff header, then the button in its panel,
 // opens one box in a modal dialog. Typed and sent, it closes with the thanks
 // and the email reaches Entrisa's inbox; Escape and Cancel close it and put

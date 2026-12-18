@@ -1,4 +1,4 @@
-# 0097 Request a feature
+# 0101 Request a feature
 
 **Status: Accepted (owner, December 17, 2026)**, as PR 2 of the "five approved
 features" brief. No migration.

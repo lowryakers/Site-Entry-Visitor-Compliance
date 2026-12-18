@@ -4,6 +4,7 @@ import { COMPANY, LEGAL_VERSIONS } from '@app/shared/legal';
 import { SMS_CONSENT, toNanpE164 } from '@app/shared/leads';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { hasWebAddress } from '@app/shared/rules';
+import { normalizeReferralCode } from '@app/shared/referrals';
 import type { PackChoice } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -229,6 +230,12 @@ export function SignUpPage() {
   const [phone, setPhone] = useState('');
   const [smsConsent, setSmsConsent] = useState(false);
   const textable = phone.trim() !== '' && toNanpE164(phone) !== null;
+  // A referral link (?ref=, decision 0098): read from this page's address, never
+  // kept in a cookie. A code that is not a site's changes nothing, silently.
+  const [ref] = useState(() =>
+    normalizeReferralCode(new URLSearchParams(window.location.search).get('ref')),
+  );
+  const [referred, setReferred] = useState(false);
 
   // A reload puts the person back where they were, once the industries are in.
   useScrollRestore(packs !== null || packsFailed);
@@ -250,13 +257,20 @@ export function SignUpPage() {
         setPacksFailed(true);
       },
     );
+    if (ref)
+      staffApi.referralCheck(ref).then(
+        (r) => {
+          setReferred(r.valid);
+        },
+        () => undefined,
+      );
     staffApi.leadsConfig().then(
       (c) => {
         setPhoneCapture(c.phoneCapture);
       },
       () => undefined,
     );
-  }, []);
+  }, [ref]);
 
   const unavailable = packsFailed || packs?.length === 0;
   // Ready once the industries are in: until then the form cannot be complete,
@@ -322,6 +336,8 @@ export function SignUpPage() {
         language,
         // The versions this page links to, accepted by submitting it (decision 0020).
         acceptedLegal: { terms: LEGAL_VERSIONS.terms, privacy: LEGAL_VERSIONS.privacy },
+        // The server looks the code up again and ignores one that is not a site’s.
+        ...(ref ? { ref } : {}),
         // A number without the ticked box is not sent at all.
         ...(texting
           ? { phone, smsConsent: { granted: true as const, textVersion: SMS_CONSENT.version } }
@@ -410,6 +426,11 @@ export function SignUpPage() {
     >
       <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
       <p className="text-ink-muted">{t('signup.intro')}</p>
+      {referred && (
+        <p className="text-sm text-ink-muted" data-testid="signup-referred">
+          {t('signup.referred')}
+        </p>
+      )}
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form
         id="signup"

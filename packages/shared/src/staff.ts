@@ -362,7 +362,7 @@ export const PreviousRecords = z.array(PreviousRecord);
 export type PreviousRecords = z.infer<typeof PreviousRecords>;
 
 /**
- * "Request a feature" (decision 0097). The text is checked by the route, so a
+ * "Request a feature" (decision 0101). The text is checked by the route, so a
  * request that is empty or too long gets a plain message, not a schema error;
  * this bound only keeps a runaway body out.
  */
