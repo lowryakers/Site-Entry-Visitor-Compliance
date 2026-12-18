@@ -96,10 +96,15 @@ CASCADE`). Its `new_document_id` is set to null if the replacement is purged
 
 - The upload page sends the file inline, not straight to the bucket (0058).
   Inline is accepted in both storage modes, and the backfill moves it later.
-- Staff are not told when a contractor uploads through the link. The new
-  certificate is on file, and the owners' list stops naming the old one.
-- The opt-out page uses the public site's layout, as the lead unsubscribe page
-  does. That includes its header link to start a free trial.
 
-**Privacy Policy:** this is a new email to visitors and a new upload link. A
-sentence is proposed to the orchestrator for Lowry; `legal/` is unchanged here.
+**Follow-ups** (Lowry, December 18: held for a later polish pass):
+
+- **A bare layout for the opt-out page.** It uses the public site's layout
+  today, as the lead unsubscribe page does, so a contractor sees the header's
+  "Start free trial" link.
+- **Telling staff when a contractor uploads through the link.** Today the new
+  certificate is on file, and the owners' list simply stops naming the old one.
+
+**Privacy Policy:** this is a new email to visitors and a new upload link.
+Lowry approved a line for a new Privacy version, added once the referral PRs
+(#169, #168) have merged.
