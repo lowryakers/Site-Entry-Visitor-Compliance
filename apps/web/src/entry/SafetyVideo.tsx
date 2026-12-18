@@ -126,6 +126,13 @@ export function SafetyVideoStep({
   const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
   const [saving, setSaving] = useState(false);
   const path = playbackPath(source);
+  // DIAG: event log
+  const dlog = (ev: string, v: HTMLVideoElement, extra = '') => {
+    const w = window as unknown as { __vlog?: string[] };
+    (w.__vlog ??= []).push(
+      `${performance.now().toFixed(0)} ${ev} ct=${v.currentTime.toFixed(3)} seeking=${String(v.seeking)} paused=${String(v.paused)} ended=${String(v.ended)} rs=${String(v.readyState)} dur=${v.duration.toFixed(3)} furthest=${tracker.current.furthest.toFixed(3)} ${extra}`,
+    );
+  };
 
   const fetchLink = useCallback(() => {
     call<SafetyVideoPlayback>('GET', path).then(setPlayback, () => {
@@ -257,22 +264,28 @@ export function SafetyVideoStep({
             watchLoad(e.currentTarget, false);
           }}
           onLoadedMetadata={(e) => {
+            dlog('onLoadedMetadata', e.currentTarget);
             if (resumeAt.current > 0) e.currentTarget.currentTime = resumeAt.current;
             watchLoad(e.currentTarget, true);
           }}
           onCanPlay={(e) => {
+            dlog('onCanPlay', e.currentTarget);
             watchLoad(e.currentTarget, true);
           }}
           onPlay={(e) => {
+            dlog('onPlay', e.currentTarget);
             watchLoad(e.currentTarget, false);
           }}
           onWaiting={(e) => {
+            dlog('onWaiting', e.currentTarget);
             watchLoad(e.currentTarget, false);
           }}
           onPause={(e) => {
+            dlog('onPause', e.currentTarget);
             watchLoad(e.currentTarget, false);
           }}
           onTimeUpdate={(e) => {
+            dlog('onTimeUpdate', e.currentTarget);
             const v = e.currentTarget;
             const moved = v.currentTime !== lastTime.current;
             lastTime.current = v.currentTime;
@@ -282,17 +295,26 @@ export function SafetyVideoStep({
             if (WatchTracker.atEnd(v)) reachedEnd(v);
           }}
           onSeeking={(e) => {
+            dlog('onSeeking', e.currentTarget);
             const v = e.currentTarget;
             const back = tracker.current.seekTarget(v.currentTime);
             if (back !== null) {
               v.currentTime = back;
+              dlog('sentBack', v, `to=${String(back)}`);
               setNote('noSkip');
             }
+          }}
+          onSeeked={(e) => {
+            dlog('onSeeked', e.currentTarget);
+          }}
+          onPlaying={(e) => {
+            dlog('onPlaying', e.currentTarget);
           }}
           onRateChange={(e) => {
             if (e.currentTarget.playbackRate > 1) e.currentTarget.playbackRate = 1;
           }}
           onEnded={(e) => {
+            dlog('onEnded', e.currentTarget);
             const v = e.currentTarget;
             tracker.current.played(v.currentTime);
             reachedEnd(v);
