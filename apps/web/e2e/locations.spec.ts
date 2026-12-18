@@ -243,7 +243,7 @@ for (const language of ['en', 'es'] as const)
     });
   }
 
-// A promotion code or coupon on the plan (decision 0097): the confirmation says
+// A promotion code or coupon on the plan (decision 0104): the confirmation says
 // so in Billing's own words, under the total, which is before it. Without one,
 // no such line.
 const DISCOUNT_LINE: Record<Language, RegExp> = {

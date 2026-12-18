@@ -19,6 +19,8 @@ import {
 } from './offline.ts';
 import { GettingStarted } from './GettingStarted.tsx';
 import { ReviewAsk } from './ReviewAsk.tsx';
+import { ShareAsk } from './ShareAsk.tsx';
+import { TestimonialAsk } from './TestimonialAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
@@ -134,8 +136,13 @@ export function OnSitePage({
 
   return (
     <>
-      {/* The owner only (decision 0064); the server also refuses anyone else. */}
+      {/* One prompt at a time, decided by the server: the G2 banner (decision
+          0064), then the testimonial prompt (0103), both the owner's only, then
+          "Tell another plant manager" (0100) for owners and admins once set up,
+          never beside Getting Started. */}
       {isOwner && <ReviewAsk />}
+      {isOwner && <TestimonialAsk />}
+      {canEdit && hadVisitors === true && <ShareAsk />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted
           billing={billing}

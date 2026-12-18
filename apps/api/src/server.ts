@@ -20,6 +20,7 @@ import { packRoutes } from './routes/packs.ts';
 import { authRoutes } from './routes/auth.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { billingRoutes, billingWebhookRoute } from './routes/billing.ts';
+import { referralRoutes } from './routes/referrals.ts';
 import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
@@ -30,9 +31,11 @@ import { auditorRoutes } from './routes/auditor.ts';
 import { samplePacketRoutes } from './routes/sample-packet.ts';
 import { procedureRoutes } from './routes/procedure.ts';
 import { siteRoutes } from './routes/site.ts';
+import { siteLinkRoutes } from './leads/site-link.ts';
 import { toolsRoutes } from './routes/tools.ts';
 import { teamRoutes } from './routes/team.ts';
 import { setupHelpRoutes } from './routes/setup-help.ts';
+import { featureRequestRoutes } from './routes/feature-request.ts';
 import { contentRoutes } from './routes/content.ts';
 import { entryRoutes } from './routes/entry.ts';
 import { checkInCounter, type CheckInCounter } from './domain/check-in-counts.ts';
@@ -40,9 +43,12 @@ import { recordRoutes } from './routes/record.ts';
 import { clientAddress } from './http/client-address.ts';
 import { ensureDemoSite } from './domain/demo.ts';
 import { reviewAskRoutes } from './routes/review-ask.ts';
+import { sharePromptRoutes } from './routes/share-prompt.ts';
+import { testimonialAskRoutes } from './routes/testimonial-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
+import { certificateLinkRoutes } from './routes/certificate-links.ts';
 import { inviteRoutes } from './routes/invites.ts';
 import { safetyVideoRoutes } from './routes/safety-video.ts';
 import { staffRoutes } from './routes/staff.ts';
@@ -279,6 +285,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     }),
   );
   await app.register(
+    featureRequestRoutes({
+      db: deps.db,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(
     paperFormRoutes({
       db: deps.db,
       storage,
@@ -293,7 +305,13 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
-  await app.register(billingWebhookRoute(deps.db, deps.billing ?? null));
+  await app.register(
+    billingWebhookRoute(deps.db, deps.billing ?? null, {
+      publicUrl,
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+    }),
+  );
+  await app.register(referralRoutes(deps.db, publicUrl));
   await app.register(
     locationRoutes(deps.db, deps.billing ?? null, publicUrl, {
       emailQueued: deps.onEmailQueued ?? (() => undefined),
@@ -303,6 +321,24 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     reviewAskRoutes({
       db: deps.db,
       settings: deps.reviewAsk ?? null,
+      billingEnabled: Boolean(deps.billing),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
+  await app.register(
+    testimonialAskRoutes({
+      db: deps.db,
+      g2: deps.reviewAsk ?? null,
+      billingEnabled: Boolean(deps.billing),
+      emailQueued: deps.onEmailQueued ?? (() => undefined),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
+  await app.register(
+    sharePromptRoutes({
+      db: deps.db,
+      publicUrl,
+      reviewAsk: deps.reviewAsk ?? null,
       billingEnabled: Boolean(deps.billing),
       ...(deps.now ? { now: deps.now } : {}),
     }),
@@ -329,6 +365,15 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       storage,
     }),
   );
+  // Contractor certificate emails (decision 0099): the upload link, the opt-out, the setting.
+  await app.register(
+    certificateLinkRoutes({
+      db: deps.db,
+      publicUrl,
+      billingEnabled: Boolean(deps.billing),
+      documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+    }),
+  );
   // The site's safety video (decision 0089).
   await app.register(
     safetyVideoRoutes({ db: deps.db, storage, billingEnabled: Boolean(deps.billing) }),
@@ -336,6 +381,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(
     siteRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
   );
+  // "Visitor sign-in by Entrisa": a count per place and day, then /for-your-site (decision 0097).
+  await app.register(siteLinkRoutes(deps.db, deps.now));
   await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
   await app.register(
     recordRoutes(deps.db, publicUrl, {

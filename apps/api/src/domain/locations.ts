@@ -119,7 +119,7 @@ export async function locationPreview(
     prorationCents: preview.prorationCents,
     trialEnd: preview.trialEnd?.toISOString() ?? null,
     endsOn: preview.endsAt?.toISOString() ?? null,
-    // As Billing shows it (decision 0097): the new total above is before it.
+    // As Billing shows it (decision 0104): the new total above is before it.
     discount: discountState(sub, new Date()),
   };
 }

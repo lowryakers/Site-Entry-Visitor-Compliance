@@ -1,4 +1,4 @@
-# 0097 Promotion codes at Checkout, and the discount on Billing
+# 0104 Promotion codes at Checkout, and the discount on Billing
 
 **Status: Proposed (December 18, 2026); Lowry's review the same day is
 recorded below.** Amends decision 0042 for one session setting
@@ -42,7 +42,7 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   events list only the discount's id (`discounts: ["di_…"]`, seen in test
   mode on API version 2026-11-18). When an event lists one, the webhook reads
   the subscription from Stripe with the discount expanded and stores five
-  columns on `subscriptions` (migration 0054) with the rest of the row. A read
+  columns on `subscriptions` (migration 0059) with the rest of the row. A read
   that fails answers 500 and records nothing, so Stripe sends the event again.
   Billing itself never calls Stripe: it stays as fast and as available as it
   was, for owners and admins alike.
@@ -94,9 +94,12 @@ per year (`PRICES`, decision 0067). No tier, no volume price, no new plan.
   stays on the subscription, and the switch invoice charged $0 for the rest
   of the first year ("Remaining time on Entrisa (with 100.0% off)"); the
   first $490 came at the next yearly renewal. Not changed; Lowry decides.
-- **Referral credits.** Not merged when this was written. A customer-balance
-  credit is applied by Stripe to an invoice after any discount; Billing shows
-  the discount line only and says nothing about a balance.
+- **Referral credits (0098).** Stripe takes the discount off first, then the
+  customer-balance credit (test mode, monthly, one $49 credit): with a 100%
+  code the invoice is $0 and the credit is untouched, waiting for the first
+  real charge; with a 20% code the credit pays the $39.20 and $9.80 carries
+  on. Billing shows the discount line only and nothing about a balance; the
+  credit is shown in Setup → Refer a plant (0098). Not changed here.
 
 ## Lowry's review (December 18, 2026)
 

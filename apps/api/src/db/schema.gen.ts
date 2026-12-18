@@ -137,6 +137,28 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CertificateEmailOptOuts {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  org_id: string;
+  person_id: string;
+}
+
+export interface CertificateLinks {
+  created_at: Generated<Timestamp>;
+  document_id: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  new_document_id: string | null;
+  org_id: string;
+  person_id: string;
+  stop_token_hash: string;
+  token_hash: string;
+  used_at: Timestamp | null;
+}
+
 export interface CheckInCounts {
   day: Timestamp;
   errors: Generated<number>;
@@ -208,6 +230,12 @@ export interface GrowthLeads {
   status: Generated<string>;
   stop_reason: string | null;
   timezone: string;
+}
+
+export interface GrowthSiteLinkClicks {
+  count: Generated<number>;
+  day: Timestamp;
+  place: string;
 }
 
 export interface GrowthSuppressions {
@@ -309,6 +337,7 @@ export interface LegalAcceptances {
 export interface Locations {
   add_key: string | null;
   auto_sign_out_hours: Generated<number>;
+  contractor_certificate_emails: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
@@ -492,6 +521,55 @@ export interface RecordSeals {
   timezone: string;
 }
 
+export interface ReferralCodes {
+  code: string;
+  created_at: Generated<Timestamp>;
+  org_id: string;
+  share_prompt_dismissed_at: Timestamp | null;
+}
+
+export interface ReferralCredits {
+  amount_cents: number | null;
+  created_at: Generated<Timestamp>;
+  currency: string | null;
+  error_code: string | null;
+  id: Generated<string>;
+  kind: string;
+  org_id: string;
+  referral_id: string;
+  side: string;
+  stripe_balance_transaction_id: string | null;
+  stripe_customer_id: string | null;
+}
+
+export interface Referrals {
+  attempts: Generated<number>;
+  card_check: string | null;
+  card_fingerprint: string | null;
+  code: string;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  id: Generated<string>;
+  invoice_id: string | null;
+  next_attempt_at: Timestamp | null;
+  org_id: string;
+  reason: string | null;
+  referrer_org_id: string;
+  referrer_outcome: string | null;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ReferredSites {
+  id: Generated<string>;
+  org_id: string;
+  referral_id: string;
+  rewarded_at: Timestamp | null;
+  signed_up_at: Generated<Timestamp>;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface RetentionEvents {
   coupon: string | null;
   created_at: Generated<Timestamp>;
@@ -516,6 +594,9 @@ export interface ReviewAsks {
   dismissals: Generated<number>;
   hidden_until: Timestamp | null;
   org_id: string;
+  testimonial_dismissals: Generated<number>;
+  testimonial_hidden_until: Timestamp | null;
+  testimonial_sent_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -800,12 +881,15 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  certificate_email_opt_outs: CertificateEmailOptOuts;
+  certificate_links: CertificateLinks;
   check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;
   entry_points: EntryPoints;
   "growth.lead_events": GrowthLeadEvents;
   "growth.leads": GrowthLeads;
+  "growth.site_link_clicks": GrowthSiteLinkClicks;
   "growth.suppressions": GrowthSuppressions;
   "growth.touches": GrowthTouches;
   guarantee_refund_events: GuaranteeRefundEvents;
@@ -827,6 +911,10 @@ export interface DB {
   people: People;
   previous_records: PreviousRecords;
   record_seals: RecordSeals;
+  referral_codes: ReferralCodes;
+  referral_credits: ReferralCredits;
+  referrals: Referrals;
+  referred_sites: ReferredSites;
   retention_events: RetentionEvents;
   returning_tokens: ReturningTokens;
   review_asks: ReviewAsks;

@@ -87,7 +87,7 @@ export const authRoutes =
         }
         // Checked first: a bad number or stale consent wording creates nothing.
         const contact = leadContactOf(request.body, leads.settings);
-        const { orgId } = await signUp(ctx, packs, request.body);
+        const { orgId } = await signUp({ ...ctx, log: request.log }, packs, request.body);
         if (orgId !== null) signups?.record();
         // An address that already owns a site was sent a sign-in link: no new lead.
         if (orgId === null) return { sent: true as const };

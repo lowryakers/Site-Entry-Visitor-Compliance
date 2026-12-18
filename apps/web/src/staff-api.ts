@@ -48,6 +48,10 @@ import type {
   PreviousRecord,
   ReviewAskAnswer,
   ReviewAskState,
+  TestimonialAnswer,
+  TestimonialAskState,
+  SharePromptAnswer,
+  SharePromptState,
   WebhookSave,
   WebhookSaved,
   WebhookState,
@@ -69,6 +73,9 @@ export const staffApi = {
   packs: () => call<PackChoice[]>('GET', '/api/packs'),
   leadsConfig: () => call<LeadsConfig>('GET', '/api/leads/config'),
   signUp: (request: SignUpRequest) => call<{ sent: true }>('POST', '/api/signup', request),
+  /** Whether a ?ref= code is a site's (decision 0098): yes or no. */
+  referralCheck: (code: string) =>
+    call<{ valid: boolean }>('GET', `/api/referrals/check?code=${encodeURIComponent(code)}`),
   requestLogin: (request: LoginRequest) => call<{ sent: true }>('POST', '/api/auth/login', request),
   useLink: (token: string) => call<SessionInfo>('POST', '/api/auth/consume', { token }),
   me: () => call<SessionInfo>('GET', '/api/me'),
@@ -169,6 +176,14 @@ export const staffApi = {
   reviewAsk: () => call<ReviewAskState>('GET', '/api/review-ask'),
   answerReviewAsk: (answer: ReviewAskAnswer) =>
     call<{ recorded: boolean }>('POST', '/api/review-ask', answer),
+  // The owner's testimonial prompt (decision 0103).
+  testimonialAsk: () => call<TestimonialAskState>('GET', '/api/testimonial-ask'),
+  answerTestimonialAsk: (answer: TestimonialAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/testimonial-ask', answer),
+  // "Tell another plant manager" on On site (decision 0100).
+  sharePrompt: () => call<SharePromptState>('GET', '/api/staff/share-prompt'),
+  answerSharePrompt: (answer: SharePromptAnswer) =>
+    call<{ recorded: boolean }>('POST', '/api/staff/share-prompt', answer),
   uploadLogo: (file: Blob) => send<Branding>('PUT', '/api/staff/logo', { file }),
   // Records from the site's previous system (decision 0060).
   previousRecords: () => call<PreviousRecord[]>('GET', '/api/staff/previous-records'),

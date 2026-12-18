@@ -28,6 +28,7 @@ const billed = (over: Partial<ReviewAskFacts> = {}): ReviewAskFacts => ({
   subscriptionStartedAt: daysAgo(30),
   completedCheckIns: 40,
   answers: null,
+  testimonial: null,
   ...over,
 });
 

@@ -113,7 +113,7 @@ Billing is off until these are set; QR codes stay live meanwhile.
    (decision 0067): the prices are found by lookup key. Set or not, they change
    nothing, and they may be deleted from Railway.
 
-   Pilot and deal discounts are Stripe promotion codes (decision 0097):
+   Pilot and deal discounts are Stripe promotion codes (decision 0104):
    Product catalog → Coupons → a coupon (percent or amount off, "repeating"
    for a number of months), then a promotion code for it. Monthly Checkout
    shows the code field; yearly Checkout takes no code (a months-long coupon

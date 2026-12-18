@@ -8,6 +8,8 @@ export const staffEn = {
   'signup.title': 'Set up your site',
   'signup.trial': '{days}-day free trial. Cancel any time.',
   'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',
+  'signup.referred':
+    'Referred by another Entrisa site. You both get a free month after your first payment.',
   'signup.company': 'Company name',
   'signup.location': 'Site name',
   'signup.defaultLocation': 'Main site',
@@ -688,6 +690,42 @@ export const staffEn = {
   'reviewAsk.leave': 'Leave a review',
   'reviewAsk.newTab': '(opens in a new tab)',
   'reviewAsk.notNow': 'Not now',
+  // The owner's testimonial prompt (decision 0103).
+  'testimonial.question': 'How’s Entrisa working for your plant?',
+  'testimonial.good': 'Working well',
+  'testimonial.okay': 'It’s OK',
+  'testimonial.poor': 'Not well',
+  'testimonial.notNow': 'Not now',
+  'testimonial.goodTitle': 'Glad to hear it. Would you share a sentence we could quote?',
+  'testimonial.goodHint':
+    'Every field is optional. Nothing is published unless you tick the box, and then we post it by hand.',
+  'testimonial.quote': 'In one sentence, what has Entrisa changed for you?',
+  'testimonial.name': 'Your name',
+  'testimonial.title': 'Your job title',
+  'testimonial.company': 'Company',
+  'testimonial.optional': '(optional)',
+  'testimonial.publish': 'OK to publish on entrisa.com',
+  'testimonial.send': 'Send',
+  'testimonial.sending': 'Sending…',
+  'testimonial.badTitle': 'What could we do better?',
+  'testimonial.badHint': 'This goes to the Entrisa team and is never published.',
+  'testimonial.thanks': 'Thank you. Your note went to the Entrisa team.',
+  'testimonial.close': 'Close',
+  'testimonial.failed': 'That didn’t send. Check your connection and try again.',
+  // "Tell another plant manager" once a site is set up (decision 0100).
+  'tellAPlant.title': 'Tell another plant manager',
+  'tellAPlant.text':
+    'Know a plant still signing visitors in on paper? Send them your link. If they become a paying customer, you both get one free month for one location.',
+  'tellAPlant.email': 'Email',
+  'tellAPlant.linkedin': 'Share on LinkedIn',
+  'tellAPlant.newTab': '(opens in a new tab)',
+  'tellAPlant.copy': 'Copy link',
+  'tellAPlant.copied': 'Link copied',
+  'tellAPlant.copyFailed': 'Couldn’t copy. Your link: {link}',
+  'tellAPlant.notNow': 'Not now',
+  'tellAPlant.emailSubject': 'Visitor sign-in we use',
+  'tellAPlant.emailBody':
+    'We use Entrisa for visitor and contractor sign-in. If you want to try it, here’s my link: {link}',
   // Packs after sign-up's choice (decision 0078).
   'signup.packPreview': 'See what visitors will see',
   'signup.packPreviewNewTab': '(opens in a new tab)',
@@ -873,6 +911,27 @@ export const staffEn = {
   'help.subject': 'Help with {site}',
   'help.mailBody': 'Site: {site}\nPage: {page}\nLast error code: {id}\n\nWhat happened:\n',
   'help.noError': 'none',
+  // Request a feature (decision 0101).
+  'feature.button': 'Request a feature',
+  'feature.title': 'Request a feature',
+  'feature.label': 'What would make Entrisa easier for your floor?',
+  'feature.left': '{n} characters left',
+  'feature.over': '{n} characters over the limit',
+  'feature.empty': 'Write what would make Entrisa easier, then press Send.',
+  'feature.tooLong': 'That is longer than {max} characters. Shorten it, then press Send.',
+  'feature.send': 'Send',
+  'feature.sending': 'Sending…',
+  'feature.cancel': 'Cancel',
+  'feature.thanks': 'Thanks, we read every one.',
+  'feature.offline':
+    'Not sent: there is no connection. Your text is still here. Check your connection, then press Send again.',
+  'feature.wait':
+    'Not sent: that was several in a minute. Your text is still here. Wait a minute, then press Send again.',
+  'feature.dailyCap':
+    'Not sent: your site has sent as many requests as it can today. Your text is still here. Copy it and send it tomorrow, or email it to {email}.',
+  'feature.signedOut': 'Not sent: you are signed out. Copy your text, sign in again, then send it.',
+  'feature.failed':
+    'Not sent: something went wrong on our side. Your text is still here. Press Send again, or email it to {email}.',
   'hosts.alertFailed': 'The last alert to this address didn’t go through. Check the email.',
   'onSite.alertFailed': '{host} wasn’t told: the alert email didn’t go through.',
   'setup.nav.emails': 'Emails',
@@ -887,6 +946,9 @@ export const staffEn = {
   'emails.dailyStart': 'Start the daily log',
   'emails.dailyOn': 'Each morning, yesterday’s log goes to',
   'emails.dailyStop': 'Stop the daily log',
+  'emails.contractor': 'Certificate reminders to contractors',
+  'emails.contractorHint':
+    'When a contractor’s certificate of insurance expires within 14 days, they get an email with a link to upload the new one. They can unsubscribe. Owners and admins get their own list either way.',
   'paperForm.open': 'Start from your current form',
   'paperForm.openHint':
     'Send a photo, PDF or the text of a blank copy of the sign-in form you use today, and get a draft of your visitor types, questions and agreements to check.',
@@ -1059,6 +1121,30 @@ export const staffEn = {
   'locations.addAnother': 'Add another location',
   'locations.previewFailed': 'Couldn’t check your plan: {reason}. Nothing was added.',
   'locations.addFailed': 'Couldn’t add the location: {reason}. Try again.',
+  // Setup, Refer a plant (decision 0098).
+  'refer.title': 'Refer a plant',
+  'refer.intro':
+    'When a plant you refer becomes a paying customer, you both get one free month for one location as a credit on your next invoice.',
+  'refer.capLine': 'You can earn up to {cap} free months each calendar year.',
+  'refer.cashLine': 'Credits are not cash and can’t be exchanged for money.',
+  'refer.terms': 'Referral Program terms',
+  'refer.link': 'Your referral link',
+  'refer.copy': 'Copy link',
+  'refer.copied': 'Copied',
+  'refer.selectHint': 'Copying didn’t work here. The link is selected: copy it from the box.',
+  'refer.counts.referred': 'Sites referred',
+  'refer.counts.paying': 'Became paying',
+  'refer.counts.months': 'Free months this year',
+  'refer.monthsOf': '{n} of {cap}',
+  'refer.sitesTitle': 'Sites you referred',
+  'refer.none': 'No site has signed up through your link yet.',
+  'refer.siteLine': 'Site signed up {date}',
+  'refer.status.signed_up': 'Signed up',
+  'refer.status.in_trial': 'In trial',
+  'refer.status.credit_added': 'Credit added',
+  'refer.status.paying_no_credit': 'Paying, no credit (yearly limit)',
+  'refer.status.not_eligible': 'Not eligible',
+  'refer.status.refunded': 'Refunded',
 } as const;
 
 export type StaffMessageKey = keyof typeof staffEn;

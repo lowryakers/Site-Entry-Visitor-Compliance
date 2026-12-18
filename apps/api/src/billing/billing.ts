@@ -48,7 +48,7 @@ export async function billingState(tx: TenantTx, enabled: boolean): Promise<Bill
     currentPeriodEnd: sub?.current_period_end?.toISOString() ?? null,
     cancelAtPeriodEnd: sub?.cancel_at_period_end ?? false,
     cancelAt: sub?.cancel_at?.toISOString() ?? null,
-    // A promotion code or coupon (decision 0097), only while the plan runs.
+    // A promotion code or coupon (decision 0104), only while the plan runs.
     discount: sub && isLive(status) ? discountState(sub, new Date()) : null,
     qrActive: !enabled || isLive(status),
     trialAvailable: !sub,
@@ -317,7 +317,7 @@ export { EXPORT_WINDOW_DAYS };
 export async function applyBillingEvent(
   db: Database,
   event: BillingEvent,
-  /** The subscription's discount as Stripe reports it (decision 0097); null when it has none. */
+  /** The subscription's discount as Stripe reports it (decision 0104); null when it has none. */
   discount: DiscountFacts | null = null,
 ): Promise<'applied' | 'duplicate' | 'stale' | 'ignored'> {
   const snapshot = event.subscription;

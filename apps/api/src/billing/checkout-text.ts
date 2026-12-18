@@ -2,7 +2,7 @@
 // starts with a free trial: that the payment method is charged automatically after it
 // (decision 0042). In both languages, with the prices from PRICES. On the
 // monthly plan, where Checkout takes a promotion code, it says the price is
-// before any code (decision 0097); yearly takes none, so it does not.
+// before any code (decision 0104); yearly takes none, so it does not.
 import type { Language, Plan } from '@app/shared';
 import { PRICES } from '@app/shared/plans';
 

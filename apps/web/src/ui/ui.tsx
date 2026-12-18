@@ -62,13 +62,19 @@ export function EntrisaLinkProvider({
   return <EntrisaLinkContext.Provider value={place}>{children}</EntrisaLinkContext.Provider>;
 }
 
-/** The same for every visitor and site: nothing about either is in the URL. */
-export const entrisaLinkUrl = (place: EntrisaLinkPlace) =>
-  `https://entrisa.com/?utm_source=entrisa-app&utm_medium=referral&utm_campaign=${place}`;
+/**
+ * The same for every visitor and site: nothing about either is in the URL. It
+ * goes through the app's own counting redirect, which adds one to that place's
+ * count for the day and sends the person on to entrisa.com/for-your-site
+ * (decision 0097).
+ */
+export const entrisaLinkUrl = (place: EntrisaLinkPlace) => `/r/site-link/${place}`;
 
 /**
- * A muted line under everything, outside the footer's buttons and spaced from
- * them, so it is never tapped in place of Sign out. Not printed.
+ * A muted line under everything, outside the footer's buttons and 32px below
+ * them, so it is never tapped in place of Sign out. Small text, but a full
+ * touch target (--spacing-touch: 48px, 56px on a tablet; Apple HIG, decision
+ * 0097). Not printed.
  */
 function EntrisaLink({ place }: { place: EntrisaLinkPlace }) {
   const { t } = useI18n();
@@ -78,7 +84,7 @@ function EntrisaLink({ place }: { place: EntrisaLinkPlace }) {
         href={entrisaLinkUrl(place)}
         target="_blank"
         rel="noopener"
-        className="inline-flex min-h-6 items-center px-1 py-0.5 text-ink-muted underline underline-offset-2 hover:text-ink"
+        className="inline-flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center justify-center px-3 text-ink-muted underline underline-offset-2 hover:text-ink"
       >
         {t('entrisaLink.text')}
         <span className="sr-only"> {t('entrisaLink.newTab')}</span>

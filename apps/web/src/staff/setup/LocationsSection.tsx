@@ -133,7 +133,7 @@ export function LocationsSection({
             prorated: dollars(p.prorationCents ?? 0),
           }),
     ];
-    // The plan's promotion code or coupon, worded as on Billing (decision 0097).
+    // The plan's promotion code or coupon, worded as on Billing (decision 0104).
     if (p.discount)
       lines.push(discountLine(t, language, p.discount, (iso) => formatDate(language, iso)));
     if (p.endsOn) lines.push(t('locations.confirmEnds', { date: formatDate(language, p.endsOn) }));

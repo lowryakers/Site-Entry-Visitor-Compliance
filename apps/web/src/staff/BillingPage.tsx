@@ -179,7 +179,7 @@ export function BillingPage({
               {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
             </p>
           )}
-          {/* A promotion code or coupon (decision 0097): said next to the price, never folded into it. */}
+          {/* A promotion code or coupon (decision 0104): said next to the price, never folded into it. */}
           {billing.discount && (
             <p className="font-semibold text-accent-strong">
               {discountLine(t, language, billing.discount, date)}

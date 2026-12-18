@@ -1,4 +1,4 @@
-// A promotion code or coupon on the site's subscription (decision 0097):
+// A promotion code or coupon on the site's subscription (decision 0104):
 // Stripe's event lists only the discount's id, so the webhook reads its facts
 // from Stripe and stores them with the rest of the row. Billing shows it to the
 // owner and to admins while it lasts, never after its end, and an event that

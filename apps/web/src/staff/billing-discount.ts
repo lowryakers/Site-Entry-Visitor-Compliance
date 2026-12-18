@@ -1,4 +1,4 @@
-// The discount line on Billing (decision 0097): a Stripe promotion code or
+// The discount line on Billing (decision 0104): a Stripe promotion code or
 // coupon, said plainly next to the plan's own price. Only Stripe's figures are
 // shown; nothing here works out what the site pays.
 import type { BillingState, Discount } from '@app/shared';

@@ -1,4 +1,4 @@
-// The discount on a site's subscription (decision 0097): a Stripe promotion
+// The discount on a site's subscription (decision 0104): a Stripe promotion
 // code or coupon that Lowry made, entered at Checkout. Entrisa never applies,
 // changes or removes one; it only reads what Stripe reports and shows it on
 // Billing. No money is worked out here: the percent or amount is Stripe's.

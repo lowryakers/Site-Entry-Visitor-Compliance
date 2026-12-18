@@ -1,4 +1,4 @@
-// A promotion code or coupon on the plan (decision 0097): Billing says so next
+// A promotion code or coupon on the plan (decision 0104): Billing says so next
 // to the site's own price, with what Stripe reports (the name, the percent or
 // amount, and when it ends), and a trial's first-charge line takes it into
 // account. English and Spanish, each screen sound (axe, no sideways scroll).

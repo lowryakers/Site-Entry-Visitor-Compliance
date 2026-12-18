@@ -1,4 +1,4 @@
-// Pilot and deal promotion codes (decision 0097): Checkout shows Stripe's
+// Pilot and deal promotion codes (decision 0104): Checkout shows Stripe's
 // "Add promotion code" field and is otherwise exactly as before; a discount is
 // read from Stripe's own shapes; an ended one is not shown; the 60-day refund
 // still skips invoices a 100% code paid.
@@ -65,7 +65,7 @@ const sentenceBefore = (language: 'en' | 'es', plan: 'monthly' | 'yearly', days:
     ? `After your ${String(days)}-day free trial, your payment method is charged $${String(PRICES[plan])} per location every ${plan === 'monthly' ? 'month' : 'year'} until you cancel. You can cancel any time on the Billing page in Entrisa.`
     : `Después de su prueba gratuita de ${String(days)} días, se cobrará a su método de pago $${String(PRICES[plan])} por ubicación cada ${plan === 'monthly' ? 'mes' : 'año'} hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`;
 
-describe('Checkout with promotion codes: monthly only (decision 0097)', () => {
+describe('Checkout with promotion codes: monthly only (decision 0104)', () => {
   for (const withTrial of [true, false])
     for (const language of ['en', 'es'] as const)
       for (const plan of ['monthly', 'yearly'] as const)

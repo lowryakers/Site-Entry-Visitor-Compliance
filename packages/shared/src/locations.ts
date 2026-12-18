@@ -42,7 +42,7 @@ export const LocationPreview = z.object({
   /** Set when the plan is set to end: the date it ends. Adding does not change that. */
   endsOn: instant.nullable(),
   /**
-   * The plan's promotion code or coupon while it lasts (decision 0097), as
+   * The plan's promotion code or coupon while it lasts (decision 0104), as
    * Billing shows it. The new total above is before it; Stripe's proration is not.
    */
   discount: Discount.nullable(),

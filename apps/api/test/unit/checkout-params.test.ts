@@ -116,7 +116,7 @@ describe('chargeSentence', () => {
         expect(sentence).toContain(String(TRIAL_DAYS));
         expect(sentence.length).toBeLessThanOrEqual(CHECKOUT_TEXT_MAX);
         // Monthly Checkout takes a promotion code, so its price is said to be
-        // before any; yearly takes none, so it says nothing of codes (decision 0097).
+        // before any; yearly takes none, so it says nothing of codes (decision 0104).
         const phrase =
           language === 'en' ? 'before any promotion code' : 'antes de cualquier código promocional';
         if (plan === 'monthly') expect(sentence).toContain(phrase);

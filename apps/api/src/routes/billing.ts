@@ -22,6 +22,7 @@ import {
 import { guaranteeState, requestGuaranteeRefund } from '../billing/guarantee.ts';
 import { WebhookSignatureError, type BillingProvider } from '../billing/provider.ts';
 import { NO_COUPONS, type RetentionCoupons } from '../billing/retention.ts';
+import { referralAfterEvent, reverseReferral } from '../billing/referrals.ts';
 import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
@@ -175,6 +176,17 @@ export const billingRoutes =
           now(),
         );
         options.emailQueued();
+        // A referred site's refund takes its unused referral credit back, on
+        // both sides (decision 0098). After the refund, never a reason for it to fail.
+        try {
+          await reverseReferral(
+            db,
+            { provider, publicUrl, emailQueued: options.emailQueued, log: request.log, now },
+            orgId,
+          );
+        } catch (err) {
+          request.log.error({ err }, 'referral: reversal after the refund failed');
+        }
         return result;
       },
     );
@@ -188,7 +200,12 @@ export const billingRoutes =
  * sends no Origin); its signature is its proof instead.
  */
 export const billingWebhookRoute =
-  (db: Database, provider: BillingProvider | null): FastifyPluginCallbackZod =>
+  (
+    db: Database,
+    provider: BillingProvider | null,
+    /** For referral credits (decision 0098), which follow each event. */
+    referrals: { publicUrl: string; emailQueued: () => void } | null = null,
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     app.addContentTypeParser(
       'application/json',
@@ -223,13 +240,24 @@ export const billingWebhookRoute =
           throw err;
         }
         // The event lists only the discount's id: its facts come from Stripe
-        // (decision 0097). A failed read answers 500, so Stripe sends it again.
+        // (decision 0104). A failed read answers 500, so Stripe sends it again.
         const sub = event.subscription;
         const discount = sub?.hasDiscount
           ? await provider.subscriptionDiscount(sub.subscriptionId)
           : null;
         const outcome = await applyBillingEvent(db, event, discount);
         request.log.info({ eventId: event.id, type: event.type, outcome }, 'billing webhook');
+        // Referral credits (decision 0098): after the event is applied, and never
+        // a reason to fail it (what is left undone, the jobs loop retries).
+        if (referrals) {
+          const referral = await referralAfterEvent(
+            db,
+            { provider, ...referrals, log: request.log },
+            event,
+          );
+          if (referral !== 'ignored' && referral !== 'none')
+            request.log.info({ eventId: event.id, referral }, 'referral after billing event');
+        }
         return { received: true as const };
       },
     );

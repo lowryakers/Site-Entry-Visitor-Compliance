@@ -4,7 +4,12 @@ import { defineConfig, type Plugin } from 'vite';
 // The API's own security headers, CSP included, so the built app runs under
 // exactly the production policy in the browser tests (vite preview serves it).
 import { pageSecurityHeaders } from '../api/src/http/security-headers.ts';
-import { MATRIX_DOWNLOADS, SCHEDULING_PAGES, SITEMAP_PATHS } from '../api/src/site/registry.ts';
+import {
+  MATRIX_DOWNLOADS,
+  NOINDEX_PAGES,
+  SCHEDULING_PAGES,
+  SITEMAP_PATHS,
+} from '../api/src/site/registry.ts';
 
 // The API's address in development and in browser tests (which run their own).
 // The public website (front page, legal pages, help and guides, /health, the
@@ -16,6 +21,10 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SITE_PATHS = [
   ...SITEMAP_PATHS,
   ...SCHEDULING_PAGES.map((page) => page.path),
+  ...NOINDEX_PAGES.map((page) => page.path),
+  // "Visitor sign-in by Entrisa": the count, then /for-your-site (decision 0097).
+  '/r/site-link/check-in',
+  '/r/site-link/visitor-pass',
   ...Object.values(MATRIX_DOWNLOADS),
   '/health',
   '/try',
@@ -25,6 +34,8 @@ const SITE_PATHS = [
 ];
 const api = {
   '/api': target,
+  // The opt-out page of contractor certificate emails (decision 0099): served by the API.
+  '/certificates/stop/': target,
   [`^(${SITE_PATHS.map(escape).join('|')})$`]: target,
 };
 

@@ -1,4 +1,4 @@
--- The discount on the site's subscription, if any (decision 0097): what a
+-- The discount on the site's subscription, if any (decision 0104): what a
 -- Stripe promotion code or coupon takes off, for the Billing page. Stripe's
 -- subscription events carry only the discount's id, so the webhook reads the
 -- discount from Stripe and stores these facts with the rest of the row, under

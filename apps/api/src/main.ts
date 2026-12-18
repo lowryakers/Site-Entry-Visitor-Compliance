@@ -202,6 +202,7 @@ const jobs: Jobs = startJobs(db, transport, app.log, {
   storage,
   sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   webhooks,
+  billing,
   leads: {
     settings: leads,
     sender: leadSender({
