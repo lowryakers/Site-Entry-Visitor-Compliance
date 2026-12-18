@@ -3,6 +3,7 @@
 // Plain text only: no images, no tracking pixels, no link tracking. No price,
 // ever (a test enforces it).
 import type { Language } from '@app/shared';
+import { COMPANY } from '@app/shared/legal';
 import type { EmailKey } from './rules.ts';
 
 export interface CopyVars {
@@ -136,12 +137,14 @@ Si necesita ayuda antes, solo responda.${SIGNATURE}`,
  * (docs/leads-setup.md). Appended to every lead email: the sender's postal
  * address and a working unsubscribe link. Approved wording replaces these lines.
  */
+const POSTAL_ADDRESS = `${COMPANY.legalName}, ${COMPANY.mailingAddress}`;
+
 export const UNSUBSCRIBE_FOOTER: Record<Language, string> = {
   en: `--
-Clinker Software LLC, 58 N 300 E, Vineyard, UT 84059
+${POSTAL_ADDRESS}
 Don't want these emails? Unsubscribe: {unsubscribe_url}`,
   es: `--
-Clinker Software LLC, 58 N 300 E, Vineyard, UT 84059
+${POSTAL_ADDRESS}
 ¿No quiere recibir estos correos? Darse de baja: {unsubscribe_url}`,
 };
 
