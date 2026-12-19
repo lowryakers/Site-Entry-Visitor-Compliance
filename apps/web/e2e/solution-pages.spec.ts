@@ -16,7 +16,7 @@ const SOLUTION_PATHS = [...PUBLIC_PAGES, ...SCHEDULING_PAGES]
 test('the solution pages pass WCAG 2.2 AA, fit a 320px phone and keep every target big enough', async ({
   page,
 }) => {
-  expect(SOLUTION_PATHS).toHaveLength(6);
+  expect(SOLUTION_PATHS).toHaveLength(8);
   for (const path of SOLUTION_PATHS) {
     await page.goto(path);
     await expect(page.locator('h1')).toHaveCount(1);
