@@ -2,6 +2,8 @@
 // value stops the process with a message naming it, instead of surfacing later
 // as an odd failure deep inside a request.
 import { z } from 'zod';
+import { AI_CAP_DEFAULTS, type AiCaps } from './ai/caps.ts';
+import { COVERED_MODEL, DEFAULT_AI_VISION_MODEL } from './ai/models.ts';
 
 const postgresUrl = z
   .string()
@@ -132,6 +134,50 @@ export const ServerConfig = z
     PAPER_FORM_PROVIDER: z.enum(['anthropic', 'fake']).default('anthropic'),
     /** The model that reads it: a current Claude model ID, replaceable without a release. */
     PAPER_FORM_MODEL: z.string().trim().min(1).default('claude-opus-5-5'),
+    // ── AI reading for the site (decision 0108): certificates of insurance and
+    // old paper sign-in sheets. On wherever ANTHROPIC_API_KEY is set; off (every
+    // route a 404, every button hidden, nothing sent) without it. ──
+    /** An override that only turns them off: 'false' hides both even with the key. Paper-form drafts keep PAPER_FORM_DRAFTS. */
+    AI_FEATURES: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    /** Who reads: Anthropic's Messages API, or the fake (development and tests only). */
+    AI_PROVIDER: z.enum(['anthropic', 'fake']).default('anthropic'),
+    /** The model that reads documents and photos: a current Claude Sonnet ID, replaceable without a release. */
+    AI_VISION_MODEL: z
+      .string()
+      .trim()
+      .min(1)
+      .default(DEFAULT_AI_VISION_MODEL)
+      .refine((m) => !COVERED_MODEL.test(m), 'must not be a Covered Model (Fable or Mythos)'),
+    /** How long one reading may take before the person enters it themselves. */
+    AI_READ_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(60_000),
+    /** Silent caps per location (decision 0108): readings a day and a month, in the site's time zone. 0 never reads. */
+    AI_COI_PER_DAY: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(100_000)
+      .default(AI_CAP_DEFAULTS.coi_reading.day),
+    AI_COI_PER_MONTH: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .default(AI_CAP_DEFAULTS.coi_reading.month),
+    AI_PAPER_SHEET_PER_DAY: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(100_000)
+      .default(AI_CAP_DEFAULTS.paper_sheet_reading.day),
+    AI_PAPER_SHEET_PER_MONTH: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .default(AI_CAP_DEFAULTS.paper_sheet_reading.month),
     // ── The in-app request for a G2 review (decision 0064). Off unless both are set. ──
     /** Show the owner's review banner. Off: nothing renders, and its routes answer 404. */
     REVIEW_ASK_ENABLED: flag,
@@ -164,6 +210,10 @@ export const ServerConfig = z
   .refine((c) => !(c.PAPER_FORM_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
     error: 'PAPER_FORM_PROVIDER=fake is for development and tests, never production',
     path: ['PAPER_FORM_PROVIDER'],
+  })
+  .refine((c) => !(c.AI_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
+    error: 'AI_PROVIDER=fake is for development and tests, never production',
+    path: ['AI_PROVIDER'],
   })
   .refine(
     (c) => c.BILLING_PROVIDER !== 'stripe' || (c.STRIPE_SECRET_KEY && c.STRIPE_WEBHOOK_SECRET),
@@ -263,6 +313,38 @@ export function paperFormSettings(
   if (!c.PAPER_FORM_DRAFTS || !c.ANTHROPIC_API_KEY) return null;
   if (c.PAPER_FORM_PROVIDER === 'fake') return { provider: 'fake' };
   return { provider: 'anthropic', apiKey: c.ANTHROPIC_API_KEY, model: c.PAPER_FORM_MODEL };
+}
+
+/** What every AI reading needs, whichever reader does it (decision 0108). */
+export interface AiCommonSettings {
+  model: string;
+  timeoutMs: number;
+  caps: AiCaps;
+}
+
+/**
+ * AI reading's settings (decision 0108): on when ANTHROPIC_API_KEY is set
+ * (the fake needs a stand-in value too, as paper-form drafts do), unless
+ * AI_FEATURES=false. Null is off: every route a 404, every button hidden,
+ * nothing sent anywhere. Paper-form drafts are separate (paperFormSettings).
+ */
+export function aiSettings(
+  c: ServerConfig,
+):
+  | (AiCommonSettings & { provider: 'fake' })
+  | (AiCommonSettings & { provider: 'anthropic'; apiKey: string })
+  | null {
+  if (!c.AI_FEATURES || !c.ANTHROPIC_API_KEY) return null;
+  const common: AiCommonSettings = {
+    model: c.AI_VISION_MODEL,
+    timeoutMs: c.AI_READ_TIMEOUT_MS,
+    caps: {
+      coi_reading: { day: c.AI_COI_PER_DAY, month: c.AI_COI_PER_MONTH },
+      paper_sheet_reading: { day: c.AI_PAPER_SHEET_PER_DAY, month: c.AI_PAPER_SHEET_PER_MONTH },
+    },
+  };
+  if (c.AI_PROVIDER === 'fake') return { provider: 'fake', ...common };
+  return { provider: 'anthropic', apiKey: c.ANTHROPIC_API_KEY, ...common };
 }
 
 export const MigrationConfig = z.object({

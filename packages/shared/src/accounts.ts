@@ -94,6 +94,8 @@ export const SessionInfo = z.object({
   uploads: UploadMode,
   /** "Start from your current form" is offered here (on with ANTHROPIC_API_KEY, decision 0083). */
   paperFormDrafts: z.boolean(),
+  /** AI reading of certificates and paper sheets is on here (decision 0108). Off: its buttons are hidden. */
+  aiReading: z.boolean(),
   /** Whether this server can send a site's sign-ins to a webhook (decision 0077). */
   webhooks: z.boolean(),
 });

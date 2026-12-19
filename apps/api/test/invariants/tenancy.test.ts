@@ -90,6 +90,8 @@ describe('catalog', () => {
        WHERE schemaname = 'public' AND policyname <> 'tenant_isolation' ORDER BY tablename`,
     );
     const LOCATION_SCOPED = [
+      // AI reading's usage record (decision 0108): one location's counts.
+      'ai_usage',
       'bookings',
       'certificate_email_opt_outs',
       'certificate_links',

@@ -3,12 +3,16 @@ import { stripeProvider } from './billing/provider.ts';
 import { checkRetentionCoupons, NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import {
   paperFormSettings,
+  aiSettings,
   parseConfig,
   reviewAskSettings,
   s3Settings,
   ServerConfig,
 } from './config.ts';
 import { anthropicReader } from './paper-forms/anthropic.ts';
+import { anthropicAiReader } from './ai/anthropic.ts';
+import { fakeAiReader } from './ai/reader.ts';
+import { createAiService, type AiLog, type AiService } from './ai/service.ts';
 import { fakeReader } from './paper-forms/reader.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
@@ -104,6 +108,21 @@ const paperFormReader =
     : paperForms?.provider === 'fake'
       ? fakeReader()
       : null;
+// AI reading (decision 0108): on wherever ANTHROPIC_API_KEY is set, unless
+// AI_FEATURES=false. The log is filled in once the server exists (below).
+const aiLog: AiLog = { info: () => undefined, warn: () => undefined };
+const ai = aiSettings(config);
+const aiService: AiService | null = ai
+  ? createAiService({
+      reader:
+        ai.provider === 'anthropic'
+          ? anthropicAiReader({ apiKey: ai.apiKey, model: ai.model })
+          : fakeAiReader(undefined, ai.model),
+      caps: ai.caps,
+      timeoutMs: ai.timeoutMs,
+      log: aiLog,
+    })
+  : null;
 const app = await buildServer({
   db,
   logLevel: config.LOG_LEVEL,
@@ -116,6 +135,7 @@ const app = await buildServer({
   demoEnabled: config.DEMO_ENABLED,
   reviewAsk: reviewAskSettings(config),
   paperFormReader,
+  ai: aiService,
   webhooks,
   storage,
   billing,
@@ -141,6 +161,17 @@ storageLog.warn = (obj, msg) => {
 };
 app.log.info({ storage: storage.driver, uploads: storage.mode }, 'file storage');
 app.log.info({ paperFormDrafts: paperFormReader?.provider ?? 'off' }, 'paper form drafts');
+aiLog.info = (obj, msg) => {
+  app.log.info(obj, msg);
+};
+aiLog.warn = (obj, msg) => {
+  app.log.warn(obj, msg);
+};
+// The model, never the key.
+app.log.info(
+  { aiReading: aiService ? { provider: aiService.provider, model: aiService.model } : 'off' },
+  'ai reading',
+);
 // Whether new checkouts can start (decision 0067): both prices found by lookup
 // key and equal to PRICES. A problem is logged at error level by the resolver;
 // the app starts either way, and checkout answers 502 until it is fixed.

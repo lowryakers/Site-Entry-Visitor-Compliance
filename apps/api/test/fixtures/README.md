@@ -15,3 +15,10 @@
   `+faststart`, made for the safety video's tests (decision 0089) with
   `ffmpeg -f lavfi -i testsrc=size=320x180:rate=15 -t 3 -c:v libx264 -pix_fmt yuv420p -profile:v baseline -movflags +faststart`.
   The browser tests upload it too.
+
+- `gps-photo.jpg`, `gps-photo.png`, `gps-photo.webp`: a made-up 120×80 picture
+  of two grey bars, each carrying metadata that must never reach an AI
+  provider (decision 0108): EXIF with a camera make and model ("MadeUpCam",
+  "TestModel-GPS"), Orientation 6 and GPS coordinates; XMP; a JPEG comment and
+  bytes after the JPEG's end marker; a PNG text chunk. Made with Pillow 13
+  (`Image.save(..., exif=..., xmp=..., comment=...)`); no real place or device.

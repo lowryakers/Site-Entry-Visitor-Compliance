@@ -85,6 +85,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   referrals: 'org_id',
   referred_sites: 'org_id',
   referral_credits: 'org_id',
+  ai_usage: 'org_id',
 };
 
 /** A referral code: 8 characters from the alphabet without look-alikes (decision 0098). */
@@ -767,6 +768,22 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .insertInto('guarantee_refund_events')
       // 'failed' may repeat; 'requested' and 'completed' are once per organization.
       .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
+      .execute(),
+  // Counts only (decision 0108): no file, reply, name or value read.
+  ai_usage: async (tx, orgId) =>
+    tx
+      .insertInto('ai_usage')
+      .values({
+        org_id: orgId,
+        location_id: await makeLocation(tx, orgId),
+        feature: 'coi_reading',
+        model: 'fake-model',
+        input_tokens: 1200,
+        output_tokens: 150,
+        estimated_cost_usd: '0.003900',
+        outcome: 'read',
+        duration_ms: 2100,
+      })
       .execute(),
   check_in_counts: async (tx, orgId) =>
     tx

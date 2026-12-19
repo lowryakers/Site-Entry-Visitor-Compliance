@@ -7,6 +7,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import type { AiService } from './ai/service.ts';
 import type { Database } from './db/database.ts';
 import {
   applyRouteAccess,
@@ -138,6 +139,12 @@ export interface ServerDeps {
    * reader that drafts a setup. Absent or null: off, every route a 404.
    */
   paperFormReader?: PaperFormReader | null;
+  /**
+   * AI reading for the site (decision 0108): certificates of insurance and old
+   * paper sign-in sheets. On with ANTHROPIC_API_KEY unless AI_FEATURES=false.
+   * Absent or null: off, every AI route a 404, every AI button hidden.
+   */
+  ai?: AiService | null;
   /** Tests only: told of each paper-form reading started, to wait for it. */
   onPaperFormReading?: (reading: Promise<void>) => void;
   /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
@@ -250,6 +257,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         schedulingEnabled,
         uploads: storage.mode,
         paperFormDrafts: Boolean(deps.paperFormReader),
+        aiReading: Boolean(deps.ai),
         webhooks: Boolean(deps.webhooks),
       },
       offeredPacks,

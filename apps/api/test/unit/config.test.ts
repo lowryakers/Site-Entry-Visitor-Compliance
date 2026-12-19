@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { paperFormSettings, parseConfig, ServerConfig } from '../../src/config.ts';
+import { aiSettings, paperFormSettings, parseConfig, ServerConfig } from '../../src/config.ts';
 
 it('refuses to start without a database URL, naming the setting', () => {
   expect(() => parseConfig(ServerConfig, {})).toThrow(/DATABASE_URL/);
@@ -125,5 +125,59 @@ it('paper-form drafts (decision 0083): on exactly when ANTHROPIC_API_KEY is set;
       ANTHROPIC_API_KEY: 'fake-key',
       PAPER_FORM_PROVIDER: 'fake',
     }),
+  ).toThrow(/never production/);
+});
+
+it('AI reading (decision 0108): on exactly when ANTHROPIC_API_KEY is set; AI_FEATURES=false turns it off and nothing else; never the fake in production', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  const parse = (env: Record<string, string>) => parseConfig(ServerConfig, { ...base, ...env });
+  const settings = (env: Record<string, string>) => aiSettings(parse(env));
+  // No key: off, whatever else is set. Nothing is built that could send.
+  expect(settings({})).toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: '' })).toBeNull();
+  expect(settings({ ANTHROPIC_API_KEY: '   ' })).toBeNull();
+  expect(settings({ AI_FEATURES: 'true', AI_PROVIDER: 'fake' })).toBeNull();
+  // The key alone turns it on, with the default model and caps, in production too.
+  expect(settings({ ANTHROPIC_API_KEY: 'k', NODE_ENV: 'production' })).toEqual({
+    provider: 'anthropic',
+    apiKey: 'k',
+    model: 'claude-sonnet-5-5',
+    timeoutMs: 60_000,
+    caps: {
+      coi_reading: { day: 50, month: 500 },
+      paper_sheet_reading: { day: 20, month: 200 },
+    },
+  });
+  // The override turns AI reading off, and leaves paper-form drafts as they are.
+  const off = parse({ ANTHROPIC_API_KEY: 'k', AI_FEATURES: 'false' });
+  expect(aiSettings(off)).toBeNull();
+  expect(paperFormSettings(off)).toEqual(paperFormSettings(parse({ ANTHROPIC_API_KEY: 'k' })));
+  // ...and PAPER_FORM_DRAFTS=false leaves AI reading on.
+  expect(settings({ ANTHROPIC_API_KEY: 'k', PAPER_FORM_DRAFTS: 'false' })).not.toBeNull();
+  // The model and caps are settings.
+  expect(
+    settings({
+      ANTHROPIC_API_KEY: 'k',
+      AI_VISION_MODEL: 'claude-sonnet-5',
+      AI_COI_PER_DAY: '5',
+      AI_COI_PER_MONTH: '60',
+      AI_PAPER_SHEET_PER_DAY: '0',
+      AI_PAPER_SHEET_PER_MONTH: '7',
+    }),
+  ).toMatchObject({
+    model: 'claude-sonnet-5',
+    caps: { coi_reading: { day: 5, month: 60 }, paper_sheet_reading: { day: 0, month: 7 } },
+  });
+  // Never a Covered Model.
+  for (const model of ['claude-fable-5-2', 'claude-mythos-5-2', 'Claude-Fable-5'])
+    expect(() => parse({ ANTHROPIC_API_KEY: 'k', AI_VISION_MODEL: model })).toThrow(
+      /AI_VISION_MODEL/,
+    );
+  // The fake needs a stand-in key too, and never runs in production.
+  expect(settings({ ANTHROPIC_API_KEY: 'fake-key', AI_PROVIDER: 'fake' })).toMatchObject({
+    provider: 'fake',
+  });
+  expect(() =>
+    parse({ NODE_ENV: 'production', ANTHROPIC_API_KEY: 'fake-key', AI_PROVIDER: 'fake' }),
   ).toThrow(/never production/);
 });
