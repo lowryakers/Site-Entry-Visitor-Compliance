@@ -105,6 +105,19 @@ const en = {
   'paper.noNames': 'No names typed from the sheet',
   'paper.fingerprint': 'File fingerprint (SHA-256)',
   'cover.paper': 'Paper backup sheets: {n} (not counted as visits)',
+  // Rows read from paper sheets and confirmed by the site (decision 0110).
+  'scanned.title': 'Scanned paper records — not digitally signed',
+  'scanned.note':
+    "These rows were read from the site's paper sign-in sheets and confirmed by the site. No one signed them in Entrisa, and they are not counted as visits.",
+  'scanned.label': 'Scanned paper record (not digitally signed in Entrisa)',
+  'scanned.sheet': 'Sheet covering {from} to {to}',
+  'scanned.sheetDay': 'Sheet covering {from}',
+  'scanned.confirmed': 'Rows confirmed {date} by {name}',
+  'scanned.company': 'Company',
+  'scanned.host': 'Host',
+  'scanned.in': 'In',
+  'scanned.out': 'Out',
+  'scanned.fingerprint': 'Sheet file fingerprint (SHA-256)',
   // The cover's summary (decision 0070): counts, never reasons or names.
   'cover.summary': 'Summary',
   'cover.byType': 'Visits by visitor type',
@@ -260,6 +273,29 @@ const es: Record<ExportLabel, string> = {
   'paper.noNames': 'No se escribieron nombres de la hoja',
   'paper.fingerprint': 'Huella del archivo (SHA-256)',
   'cover.paper': 'Hojas de respaldo en papel: {n} (no se cuentan como visitas)',
+  // es: needs a native read (rows read from paper sheets, decision 0110)
+  'scanned.title': 'Registros en papel escaneados — no firmados digitalmente',
+  // es: needs a native read
+  'scanned.note':
+    'Estas filas se leyeron de las hojas de registro en papel del sitio y el sitio las confirmó. Nadie las firmó en Entrisa y no se cuentan como visitas.',
+  // es: needs a native read
+  'scanned.label': 'Registro en papel escaneado (no firmado digitalmente en Entrisa)',
+  // es: needs a native read
+  'scanned.sheet': 'Hoja que cubre del {from} al {to}',
+  // es: needs a native read
+  'scanned.sheetDay': 'Hoja que cubre el {from}',
+  // es: needs a native read
+  'scanned.confirmed': 'Filas confirmadas el {date} por {name}',
+  // es: needs a native read
+  'scanned.company': 'Empresa',
+  // es: needs a native read
+  'scanned.host': 'Anfitrión',
+  // es: needs a native read
+  'scanned.in': 'Entrada',
+  // es: needs a native read
+  'scanned.out': 'Salida',
+  // es: needs a native read
+  'scanned.fingerprint': 'Huella del archivo de la hoja (SHA-256)',
   // es: needs a native read (the cover's summary and the roll calls, below)
   'cover.summary': 'Resumen',
   'cover.byType': 'Visitas por tipo de visitante',

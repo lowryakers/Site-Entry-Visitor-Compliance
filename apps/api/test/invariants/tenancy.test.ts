@@ -97,6 +97,10 @@ describe('catalog', () => {
       'certificate_links',
       'entry_points',
       'invites',
+      // Reading a paper sheet's names (decision 0110): the sheet's own location.
+      'paper_sheet_confirmations',
+      'paper_sheet_readings',
+      'paper_sheet_rows',
       'paper_sheets',
       'pending_uploads',
       'previous_records',

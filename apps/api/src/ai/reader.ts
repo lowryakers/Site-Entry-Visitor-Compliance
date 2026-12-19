@@ -59,9 +59,38 @@ export function fakeAiReply(request: AiRequest): string {
     case 'coi_reading':
       return '{}';
     case 'paper_sheet_reading':
-      return '{"rows": []}';
+      return JSON.stringify(FAKE_SHEET_READING);
   }
 }
+
+/**
+ * The fake's paper sheet (decision 0110): two people, one company it could not
+ * read, and a screening column it should never have returned, which the
+ * feature drops. The date is written nowhere on it, so a one-day sheet's own
+ * day is used.
+ */
+const FAKE_SHEET_READING = {
+  rows: [
+    {
+      date: { value: null, legibility: 'blank' },
+      visitor_name: { value: 'Ana Ruiz', legibility: 'clear' },
+      company: { value: 'Ruiz Hauling', legibility: 'clear' },
+      host: { value: 'Sam Lee', legibility: 'clear' },
+      time_in: { value: '8:15', legibility: 'clear' },
+      time_out: { value: '9:40', legibility: 'clear' },
+      feeling_ill: { value: 'no', legibility: 'clear' },
+    },
+    {
+      date: { value: null, legibility: 'blank' },
+      visitor_name: { value: 'José Peña', legibility: 'clear' },
+      company: { value: 'Pena Electric', legibility: 'unclear' },
+      host: { value: 'Sam Lee', legibility: 'clear' },
+      time_in: { value: '10:05', legibility: 'clear' },
+      time_out: { value: null, legibility: 'blank' },
+      feeling_ill: { value: 'no', legibility: 'clear' },
+    },
+  ],
+};
 
 export interface FakeAiReader extends AiReader {
   /** What it was asked to read, in order (tests check what reached it, byte for byte). */

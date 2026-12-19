@@ -81,6 +81,12 @@ const FIRST_LOCATION_ROUTES = [
   'POST /api/staff/paper-sheets',
   'GET /api/staff/paper-sheets/:sheetId',
   'POST /api/staff/paper-sheets/uploads',
+  // Reading a sheet's names (decision 0110), with the sheet.
+  'POST /api/staff/paper-sheets/:sheetId/reading',
+  'GET /api/staff/paper-sheets/:sheetId/scan',
+  'POST /api/staff/paper-sheets/:sheetId/rows',
+  'GET /api/staff/paper-sheets/:sheetId/view',
+  'GET /api/staff/paper-sheets/search',
   'GET /api/staff/previous-records',
   'POST /api/staff/previous-records',
   'GET /api/staff/previous-records/:recordId',

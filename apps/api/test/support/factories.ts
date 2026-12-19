@@ -63,6 +63,9 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   setup_forms: 'org_id',
   paper_form_drafts: 'org_id',
   paper_sheets: 'org_id',
+  paper_sheet_readings: 'org_id',
+  paper_sheet_confirmations: 'org_id',
+  paper_sheet_rows: 'org_id',
   review_asks: 'org_id',
   staff_email_settings: 'org_id',
   staff_email_runs: 'org_id',
@@ -102,6 +105,69 @@ async function makeLocation(tx: TenantTx, orgId: string): Promise<string> {
     .returning('id')
     .executeTakeFirstOrThrow();
   return row.id;
+}
+
+async function makePaperSheet(tx: TenantTx, orgId: string) {
+  const data = Buffer.from('%PDF-1.4 a paper sign-in sheet');
+  return tx
+    .insertInto('paper_sheets')
+    .values({
+      org_id: orgId,
+      location_id: await makeLocation(tx, orgId),
+      original_filename: 'sheet.pdf',
+      content_type: 'application/pdf',
+      size_bytes: data.length,
+      sha256: createHash('sha256').update(data).digest('hex'),
+      data,
+      covered_from: '2026-12-01',
+      covered_to: '2026-12-01',
+      names: ['Ana Ruiz'],
+      uploaded_by: await makeUser(tx, orgId),
+    })
+    .returning(['id', 'location_id', 'uploaded_by'])
+    .executeTakeFirstOrThrow();
+}
+
+async function makeSheetReading(tx: TenantTx, orgId: string) {
+  const sheet = await makePaperSheet(tx, orgId);
+  const clear = (value: string) => ({ value, state: 'clear' });
+  const blank = { value: null, state: 'blank' };
+  return tx
+    .insertInto('paper_sheet_readings')
+    .values({
+      org_id: orgId,
+      location_id: sheet.location_id,
+      paper_sheet_id: sheet.id,
+      rows: JSON.stringify([
+        {
+          date: clear('2026-12-01'),
+          visitorName: clear('Ana Ruiz'),
+          company: blank,
+          host: { value: null, state: 'unclear' },
+          timeIn: clear('8:15'),
+          timeOut: blank,
+        },
+      ]),
+      read_by: sheet.uploaded_by,
+    })
+    .returning(['id', 'location_id', 'paper_sheet_id', 'read_by'])
+    .executeTakeFirstOrThrow();
+}
+
+async function makeSheetConfirmation(tx: TenantTx, orgId: string) {
+  const reading = await makeSheetReading(tx, orgId);
+  return tx
+    .insertInto('paper_sheet_confirmations')
+    .values({
+      org_id: orgId,
+      location_id: reading.location_id,
+      paper_sheet_id: reading.paper_sheet_id,
+      reading_id: reading.id,
+      row_count: 1,
+      confirmed_by: reading.read_by,
+    })
+    .returning(['id', 'location_id', 'paper_sheet_id'])
+    .executeTakeFirstOrThrow();
 }
 
 async function makeEntryPoint(tx: TenantTx, orgId: string) {
@@ -521,22 +587,26 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute();
   },
-  paper_sheets: async (tx, orgId) => {
-    const data = Buffer.from('%PDF-1.4 a paper sign-in sheet');
+  paper_sheets: makePaperSheet,
+  // Reading a sheet's names (decision 0110): a reading, a confirmation and its rows.
+  paper_sheet_readings: makeSheetReading,
+  paper_sheet_confirmations: makeSheetConfirmation,
+  paper_sheet_rows: async (tx, orgId) => {
+    const c = await makeSheetConfirmation(tx, orgId);
     return tx
-      .insertInto('paper_sheets')
+      .insertInto('paper_sheet_rows')
       .values({
         org_id: orgId,
-        location_id: await makeLocation(tx, orgId),
-        original_filename: 'sheet.pdf',
-        content_type: 'application/pdf',
-        size_bytes: data.length,
-        sha256: createHash('sha256').update(data).digest('hex'),
-        data,
-        covered_from: '2026-12-01',
-        covered_to: '2026-12-01',
-        names: ['Ana Ruiz'],
-        uploaded_by: await makeUser(tx, orgId),
+        location_id: c.location_id,
+        paper_sheet_id: c.paper_sheet_id,
+        confirmation_id: c.id,
+        position: 1,
+        visit_date: '2026-12-01',
+        visitor_name: 'Ana Ruiz',
+        company: 'Ruiz Hauling',
+        host: null,
+        time_in: '8:15',
+        time_out: null,
       })
       .execute();
   },

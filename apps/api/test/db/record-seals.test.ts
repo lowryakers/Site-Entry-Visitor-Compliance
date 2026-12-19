@@ -402,6 +402,15 @@ const NOT_SEALED: Partial<Record<TenantTable, string>> = {
   // Which pack content a site started from (decision 0078): setup history.
   // The wording visitors sign is sealed as agreement_revisions.
   pack_baselines: 'setup history; signed wording is sealed as revisions',
+  // Reading a paper sheet's names (decision 0110): a typed copy the site
+  // confirmed, not evidence. The sheet's file fingerprint is sealed
+  // (paper_sheets), and each confirmation's count is sealed in the audit log.
+  // The rows go with their sheet; a seal over them would read that lawful
+  // purge as tampering when they were confirmed after the sheet was added.
+  paper_sheet_readings: 'a proposal to check, not a record; goes with its sheet',
+  paper_sheet_confirmations:
+    'a typed copy, not evidence; sealed as audit entries; goes with its sheet',
+  paper_sheet_rows: 'a typed copy, not evidence; sealed as audit entries; goes with its sheet',
   // The seals themselves.
   record_seals: 'the seal itself',
 };

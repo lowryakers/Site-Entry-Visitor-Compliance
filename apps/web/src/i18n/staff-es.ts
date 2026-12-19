@@ -1501,6 +1501,103 @@ export const staffEs: StaffMessages = {
   'paper.tooLarge': 'Ese archivo pasa de 8 MB. Pruebe con una foto o un PDF más pequeño.',
   // es: needs a native read
   'paper.unreadable': 'No se pudo leer ese archivo. Pruebe con una foto o un PDF.',
+  // es: needs a native read (decision 0110)
+  'paper.read': 'Leer los nombres de esta hoja',
+  // es: needs a native read (decision 0110)
+  'paper.reading': 'Leyendo la hoja…',
+  // es: needs a native read (decision 0110)
+  'paper.readManual': 'No se pudieron leer los nombres de esta hoja. La hoja se queda como está.',
+  // es: needs a native read (decision 0110)
+  'paper.readWaiting': 'Revisar los nombres leídos',
+  // es: needs a native read (decision 0110)
+  'paper.scannedOne': '1 fila confirmada',
+  // es: needs a native read (decision 0110)
+  'paper.scannedMany': '{n} filas confirmadas',
+  // es: needs a native read (decision 0110)
+  'paper.seeRows': 'Ver las filas',
+  // es: needs a native read (decision 0110)
+  'paper.searchLabel': 'Buscar en los registros en papel escaneados',
+  // es: needs a native read (decision 0110)
+  'paper.searchHint':
+    'Nombres, empresas y anfitriones confirmados de estas hojas. Las visitas firmadas están en el Registro de visitas.',
+  // es: needs a native read (decision 0110)
+  'paper.searchButton': 'Buscar',
+  // es: needs a native read (decision 0110)
+  'paper.searchShort': 'Escriba al menos 2 letras.',
+  // es: needs a native read (decision 0110)
+  'paper.searchNone': 'Ningún registro en papel escaneado coincide.',
+  // es: needs a native read (decision 0110)
+  'paper.searchResults': 'Registros en papel escaneados encontrados',
+  // es: needs a native read (decision 0110)
+  'scan.back': 'Volver a Hojas en papel',
+  // es: needs a native read (decision 0110)
+  'scan.title': 'Nombres en una hoja en papel',
+  // es: needs a native read (decision 0110)
+  'scan.covers': 'La hoja del {days}',
+  // es: needs a native read (decision 0110)
+  'scan.sheet': 'La hoja',
+  // es: needs a native read (decision 0110)
+  'scan.sheetAlt': 'Foto de la hoja de registro en papel',
+  // es: needs a native read (decision 0110)
+  'scan.openSheet': 'Abrir la hoja en tamaño completo',
+  // es: needs a native read (decision 0110)
+  'scan.pdfNote': 'Si el PDF no se ve aquí, ábralo junto a esta página.',
+  // es: needs a native read (decision 0110)
+  'scan.rows': 'Filas',
+  // es: needs a native read (decision 0110)
+  'scan.check':
+    'Revise cada fila con la hoja. Lo que no se pudo leer quedó en blanco: escriba lo que dice la hoja o déjelo vacío. Nada se guarda hasta que usted confirme.',
+  // es: needs a native read (decision 0110)
+  'scan.unclear': 'No se pudo leer, revise la hoja',
+  // es: needs a native read (decision 0110)
+  'scan.row': 'Fila {n}',
+  // es: needs a native read (decision 0110)
+  'scan.date': 'Fecha',
+  // es: needs a native read (decision 0110)
+  'scan.name': 'Nombre del visitante',
+  // es: needs a native read (decision 0110)
+  'scan.company': 'Empresa',
+  // es: needs a native read (decision 0110)
+  'scan.host': 'Anfitrión',
+  // es: needs a native read (decision 0110)
+  'scan.timeIn': 'Hora de entrada',
+  // es: needs a native read (decision 0110)
+  'scan.timeOut': 'Hora de salida',
+  // es: needs a native read (decision 0110)
+  'scan.remove': 'Quitar la fila {n}',
+  // es: needs a native read (decision 0110)
+  'scan.addRow': 'Agregar una fila',
+  // es: needs a native read (decision 0110)
+  'scan.confirm': 'Confirmar estas filas',
+  // es: needs a native read (decision 0110)
+  'scan.confirming': 'Confirmando…',
+  // es: needs a native read (decision 0110)
+  'scan.confirmed': 'Se confirmaron las filas.',
+  // es: needs a native read (decision 0110)
+  'scan.label': 'Registro en papel escaneado (no firmado digitalmente en Entrisa)',
+  // es: needs a native read (decision 0110)
+  'scan.labelNote':
+    'Se guarda con esta hoja y aparece en el paquete de auditoría aparte de las visitas. Nunca se cuenta como visita.',
+  // es: needs a native read (decision 0110)
+  'scan.confirmedBy': 'Confirmado el {date} por {name}',
+  // es: needs a native read (decision 0110)
+  'scan.change': 'Cambiar las filas',
+  // es: needs a native read (decision 0110)
+  'scan.cancel': 'Cancelar',
+  // es: needs a native read (decision 0110)
+  'scan.none': 'Todavía no hay filas confirmadas de esta hoja.',
+  // es: needs a native read (decision 0110)
+  'scan.typeRows': 'Escribir las filas usted mismo',
+  // es: needs a native read (decision 0110)
+  'scan.noRows': 'Sin filas. Al confirmar se guarda que esta hoja no tiene ninguna.',
+  // es: needs a native read (decision 0110)
+  'scan.needName': 'Fila {n}: agregue el nombre o quite la fila.',
+  // es: needs a native read (decision 0110)
+  'scan.needDate': 'Fila {n}: agregue la fecha, un día que cubra esta hoja.',
+  // es: needs a native read (decision 0110)
+  'scan.gone': 'No se encontró esta hoja en papel.',
+  // es: needs a native read (decision 0110)
+  'scan.listLabel': 'Filas confirmadas de esta hoja',
   // es: needs a native read
   'locations.title': 'Ubicaciones',
   // es: needs a native read

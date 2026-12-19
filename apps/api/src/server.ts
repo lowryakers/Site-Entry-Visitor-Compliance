@@ -31,6 +31,7 @@ import { referralRoutes } from './routes/referrals.ts';
 import { locationRoutes } from './routes/locations.ts';
 import { NO_COUPONS, type RetentionCoupons } from './billing/retention.ts';
 import { brandingRoutes } from './routes/branding.ts';
+import { paperSheetScanRoutes } from './routes/paper-sheet-scan.ts';
 import { paperSheetRoutes } from './routes/paper-sheets.ts';
 import { previousRecordRoutes } from './routes/previous-records.ts';
 import { exportRoutes } from './routes/exports.ts';
@@ -284,6 +285,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
   await app.register(previousRecordRoutes(deps.db));
   await app.register(paperSheetRoutes({ db: deps.db, storage }));
+  await app.register(paperSheetScanRoutes({ db: deps.db, storage, ai: deps.ai ?? null }));
   await app.register(procedureRoutes(deps.db));
   await app.register(
     teamRoutes({
