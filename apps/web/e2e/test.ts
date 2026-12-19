@@ -22,7 +22,11 @@
 // carried 24-40 live pages (passes, kiosks, visitor forms) still polling and
 // retrying. Twice, in the iPhone job's last minute, WebKit stopped answering
 // on a page of the WCAG scan (wcag22.spec.ts) with those pages open.
+//
+// A failed test also prints what each of its open pages showed and saves a
+// screenshot of each (e2e/failure-evidence.ts), before any page is closed.
 import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
+import { describeFailedPages } from './failure-evidence.ts';
 
 let counter = 0;
 const nextAddress = (workerIndex: number) => {
@@ -39,6 +43,9 @@ let open = new Map<object, string>();
 let testStart = 0;
 /** An answer slower than this is listed when the test fails. Diagnostics only: it waits for nothing. */
 const SLOW_MS = 2000;
+
+/** Failed tests whose pages the page fixture already described. */
+const described = new WeakSet<object>();
 
 /** The order requests were sent in, across every page. */
 let sent = 0;
@@ -141,9 +148,18 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
   // Declared before errorAnswers, so set up before it and torn down after it:
   // a failure's notes are written before closing cuts off what is still open.
   closeContexts: [
-    async ({ browser }, use) => {
+    async ({ browser }, use, info) => {
       const before = new Set(browser.contexts());
       await use(undefined);
+      // A test that never used `page` (only contexts it opened) is described here.
+      if (info.status !== info.expectedStatus && !described.has(info))
+        await describeFailedPages(
+          browser
+            .contexts()
+            .filter((context) => !before.has(context))
+            .flatMap((context) => context.pages()),
+          info,
+        );
       // Closing one Playwright or the test already closed is harmless.
       await Promise.all(
         browser
@@ -186,7 +202,7 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
     },
     { auto: true },
   ],
-  page: async ({ page }, use) => {
+  page: async ({ page }, use, info) => {
     // At a chosen hour (scripts/e2e-at.sh) this runner's clock is already moved
     // and the browser's is not: start the page's clock at the runner's time.
     if (process.env.FAKETIME) await page.clock.install({ time: new Date() });
@@ -206,6 +222,19 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
     });
 
     await use(page);
+    // Torn down before Playwright closes this page's context: every page the
+    // test opened, in any context, is still on screen.
+    if (info.status !== info.expectedStatus) {
+      described.add(info);
+      await describeFailedPages(
+        page
+          .context()
+          .browser()
+          ?.contexts()
+          .flatMap((context) => context.pages()) ?? [page],
+        info,
+      );
+    }
     expect(violations, 'Content Security Policy errors on this test’s pages').toEqual([]);
   },
 });
