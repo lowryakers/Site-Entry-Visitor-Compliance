@@ -500,6 +500,24 @@ export const staffEs: StaffMessages = {
   'billing.endsNoCharge': 'Su plan termina el {date}. No se le cobrará.',
   'billing.firstCharge':
     'Se cobrarán ${price} a su método de pago el {date}, a menos que cancele antes.',
+  // es: needs a native read
+  'billing.discount.percent': '{percent}% de descuento',
+  // es: needs a native read
+  'billing.discount.amount': '${amount} de descuento',
+  // es: needs a native read
+  'billing.discount.until': '{off} hasta el {date}',
+  // es: needs a native read
+  'billing.discount.forever': '{off} mientras dure el plan',
+  // es: needs a native read
+  'billing.discount.once': '{off} en el próximo cobro',
+  // es: needs a native read
+  'billing.discount.named': '{name}: {discount}',
+  // es: needs a native read
+  'billing.firstChargeCovered':
+    'No se cobra nada cuando termine su prueba gratuita el {date}: su descuento lo cubre.',
+  // es: needs a native read
+  'billing.firstChargeDiscounted':
+    'Se cobrarán ${price} por ubicación, menos su descuento, a su método de pago el {date}, a menos que cancele antes.',
   'billing.manageHint':
     'Su método de pago, facturas y recibos los guarda Stripe, nuestro procesador de pagos; el botón de arriba los abre.',
   'billing.off': 'La facturación no está activada para este sitio.',

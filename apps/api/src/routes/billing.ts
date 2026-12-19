@@ -239,7 +239,13 @@ export const billingWebhookRoute =
           if (err instanceof WebhookSignatureError) throw badRequest('Signature does not match');
           throw err;
         }
-        const outcome = await applyBillingEvent(db, event);
+        // The event lists only the discount's id: its facts come from Stripe
+        // (decision 0104). A failed read answers 500, so Stripe sends it again.
+        const sub = event.subscription;
+        const discount = sub?.hasDiscount
+          ? await provider.subscriptionDiscount(sub.subscriptionId)
+          : null;
+        const outcome = await applyBillingEvent(db, event, discount);
         request.log.info({ eventId: event.id, type: event.type, outcome }, 'billing webhook');
         // Referral credits (decision 0098): after the event is applied, and never
         // a reason to fail it (what is left undone, the jobs loop retries).

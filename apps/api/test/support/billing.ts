@@ -14,6 +14,7 @@ import type {
 import type { Plan, SubscriptionStatus } from '@app/shared';
 import { PlanEndedError, WebhookSignatureError } from '../../src/billing/provider.ts';
 import type { CouponFacts } from '../../src/billing/retention.ts';
+import type { DiscountFacts } from '../../src/billing/discounts.ts';
 import {
   GUARANTEE_METADATA,
   type GuaranteeRefundInput,
@@ -92,6 +93,21 @@ export class FakeBilling implements BillingProvider {
     this.discountChecks.push(subscriptionId);
     if (this.hasDiscount === 'throw') return Promise.reject(new Error('Stripe is unreachable'));
     return Promise.resolve(this.hasDiscount);
+  }
+
+  /**
+   * The discount "in Stripe" by subscription id (decision 0104), as the
+   * webhook reads it when an event lists one; 'throw' is a failed read.
+   */
+  readonly discounts = new Map<string, DiscountFacts | 'throw'>();
+  /** Every subscriptionDiscount call, in order. */
+  readonly discountReads: string[] = [];
+
+  subscriptionDiscount(subscriptionId: string): Promise<DiscountFacts | null> {
+    this.discountReads.push(subscriptionId);
+    const found = this.discounts.get(subscriptionId) ?? null;
+    if (found === 'throw') return Promise.reject(new Error('Stripe is unreachable'));
+    return Promise.resolve(found);
   }
 
   /** What resumeSubscription answers: true (Stripe changed something), false, or 'ended'. */
@@ -440,9 +456,10 @@ export class FakeBilling implements BillingProvider {
       subscription:
         | (Omit<
             SubscriptionSnapshot,
-            'trialEnd' | 'currentPeriodEnd' | 'cancelAt' | 'unitAmountCents'
+            'trialEnd' | 'currentPeriodEnd' | 'cancelAt' | 'unitAmountCents' | 'hasDiscount'
           > & {
             unitAmountCents?: number | null;
+            hasDiscount?: boolean;
             trialEnd: string | null;
             currentPeriodEnd: string | null;
             cancelAt?: string | null;
@@ -455,6 +472,7 @@ export class FakeBilling implements BillingProvider {
       subscription: parsed.subscription && {
         ...parsed.subscription,
         unitAmountCents: parsed.subscription.unitAmountCents ?? null,
+        hasDiscount: parsed.subscription.hasDiscount ?? false,
         trialEnd: parsed.subscription.trialEnd ? new Date(parsed.subscription.trialEnd) : null,
         currentPeriodEnd: parsed.subscription.currentPeriodEnd
           ? new Date(parsed.subscription.currentPeriodEnd)

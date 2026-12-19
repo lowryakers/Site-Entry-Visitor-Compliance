@@ -12,6 +12,7 @@ import type {
 } from '@app/shared';
 import { sql } from 'kysely';
 import { isLive } from '../billing/billing.ts';
+import { discountState } from '../billing/discounts.ts';
 import { PlanEndedError, type BillingProvider } from '../billing/provider.ts';
 import type { Database } from '../db/database.ts';
 import { withTenant, type TenantTx } from '../db/tenant.ts';
@@ -61,7 +62,17 @@ async function locationCount(tx: TenantTx): Promise<number> {
 async function liveSubscription(tx: TenantTx) {
   const sub = await tx
     .selectFrom('subscriptions')
-    .select(['stripe_subscription_id', 'status', 'plan', 'unit_amount_cents'])
+    .select([
+      'stripe_subscription_id',
+      'status',
+      'plan',
+      'unit_amount_cents',
+      'discount_name',
+      'discount_percent_off',
+      'discount_amount_off_cents',
+      'discount_duration',
+      'discount_ends_at',
+    ])
     .executeTakeFirst();
   return sub && isLive(sub.status as SubscriptionStatus) ? sub : null;
 }
@@ -86,6 +97,7 @@ export async function locationPreview(
     prorationCents: null,
     trialEnd: null,
     endsOn: null,
+    discount: null,
   };
   const sub = await liveSubscription(tx);
   if (!provider || !sub) return unbilled;
@@ -107,6 +119,8 @@ export async function locationPreview(
     prorationCents: preview.prorationCents,
     trialEnd: preview.trialEnd?.toISOString() ?? null,
     endsOn: preview.endsAt?.toISOString() ?? null,
+    // As Billing shows it (decision 0104): the new total above is before it.
+    discount: discountState(sub, new Date()),
   };
 }
 

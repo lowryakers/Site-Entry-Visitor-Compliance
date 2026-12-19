@@ -734,6 +734,11 @@ export interface Subscriptions {
   cancel_at: Timestamp | null;
   cancel_at_period_end: Generated<boolean>;
   current_period_end: Timestamp | null;
+  discount_amount_off_cents: number | null;
+  discount_duration: string | null;
+  discount_ends_at: Timestamp | null;
+  discount_name: string | null;
+  discount_percent_off: number | null;
   ended_at: Timestamp | null;
   last_event_at: Timestamp;
   org_id: string;
