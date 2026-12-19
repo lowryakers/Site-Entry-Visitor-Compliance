@@ -34,6 +34,11 @@ const APPEND_ONLY: readonly TenantTable[] = [
   // Paper sheets added after a paper day (decision 0087): sealed the night
   // they are added, so never changed or removed before the period ends.
   'paper_sheets',
+  // What was read from a sheet and the rows the site confirmed (decision 0110):
+  // a correction is a new confirmation, never an edit.
+  'paper_sheet_readings',
+  'paper_sheet_confirmations',
+  'paper_sheet_rows',
   // The nightly records seal (decision 0082).
   'record_seals',
   'signature_reuses',
