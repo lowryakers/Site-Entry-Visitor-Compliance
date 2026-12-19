@@ -435,6 +435,8 @@ main p,main li,.lead{text-wrap:pretty}
 .price-facts .sample-packet{margin:4px 0 0}
 .price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
+.price-facts .not-incl .why{color:var(--muted)}
+.price-facts li>span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 
@@ -821,16 +823,16 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
       </div>
       <div>
         <h3>Included</h3>
-        <ul class="incl"><li><svg aria-hidden="true"><use href="#i-check"/></svg>Setup by us for your first location</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Packs in English and Spanish</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Your written entry procedure</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>The audit packet</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>30 days of access to your records after you cancel</li></ul>
+        <ul class="incl"><li><svg aria-hidden="true"><use href="#i-check"/></svg>Setup by us for your first location</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Packs in English and Spanish</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Your written entry procedure</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>The audit packet</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Pre-registration invites</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>30 days of access to your records after you cancel</li></ul>
         <p class="sample-packet"><a href="/sample-audit-packet.pdf">See a sample audit packet</a></p>
       </div>
       <div>
         <h3>Not included</h3>
-        <ul class="not-incl"><li>Printed badges</li><li>Visitor photos</li><li>ID scans</li><li>Text-message alerts</li><li>Single sign-on (SSO)</li><li>Pre-registration</li></ul>
+        <ul class="not-incl"><li><span>Printed badges <span class="why">(visitors get a pass on their phone instead, so there's no badge printer to buy or unjam)</span></span></li><li><span>Visitor photos <span class="why">(keeps sign-in fast, with less personal data stored)</span></span></li><li><span>ID scans <span class="why">(less sensitive personal data for your site to store or protect)</span></span></li><li><span>Text-message alerts <span class="why">(email alerts to the host are included)</span></span></li><li><span>Single sign-on (SSO)</span></li></ul>
       </div>
     </div>
     <div class="price-note">
-<p><strong>14-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
+<p><strong>14-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.</p>
 <p class="cmp-link"><a href="/compare">How Entrisa compares</a> · <a href="/plain-terms">Plain terms</a></p>
     </div>
     <div class="actions"><a class="btn primary" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>

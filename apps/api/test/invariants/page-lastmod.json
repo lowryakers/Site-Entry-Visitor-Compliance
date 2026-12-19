@@ -1,7 +1,7 @@
 {
   "/": {
     "lastmod": "2026-12-19",
-    "sha256": "03b06b43c95173aedabc797f6803593799076306f20ca2c6667d92468c2d0600"
+    "sha256": "e412ba6e5e57ad8bf2ced750a1c9e8a83d706c5b79e7a2f08b9dbe98da012cda"
   },
   "/terms": {
     "lastmod": "2026-12-18",
@@ -28,8 +28,8 @@
     "sha256": "f3e78f5d4be1ac8a0eee5ffa7ba8c227eae395c75d3f296439fedc1b2c168e67"
   },
   "/security": {
-    "lastmod": "2026-12-15",
-    "sha256": "1c58caf24cb6cc7569631c392436be1c3c288974aee28b4d9fbdd5cf0748902e"
+    "lastmod": "2026-12-19",
+    "sha256": "4b487dac8b3a7ceeefd9cb5a2667160da94dc21ac6916fac2e18019d7f3b1a53"
   },
   "/agents": {
     "lastmod": "2026-12-17",
@@ -113,11 +113,11 @@
   },
   "/compare": {
     "lastmod": "2026-12-19",
-    "sha256": "3a1659ca76301fd131165b220ee4e2d078185843ab1fba228bcf9664e78956ca"
+    "sha256": "6c2203d42afe432640ef0eb43a8824a092fe6e93ddafee4bde61e2634079e44b"
   },
   "/es/compare": {
     "lastmod": "2026-12-19",
-    "sha256": "0b9c11251c9e9bde39ae61e39d345e5ac05b5d4575342ba8d0a35f552b526f36"
+    "sha256": "d371fdebe4257096d9c6ed6fa58f3f4b35824798176a8f0dd9afb8d36acff62a"
   },
   "/dock-scheduling": {
     "lastmod": "2026-12-15",

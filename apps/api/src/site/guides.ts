@@ -150,6 +150,7 @@ ${pdf('entrisa-security.pdf')}
 <li>Owners can change billing; no one else can.</li>
 </ul>
 <h2 id="subprocessors">Sub-processors</h2>
+<div class="table-scroll" role="region" aria-labelledby="subprocessors" tabindex="0">
 <table>
 <thead><tr><th scope="col">Sub-processor</th><th scope="col">What it does</th><th scope="col">What it handles</th></tr></thead>
 <tbody>
@@ -157,8 +158,10 @@ ${pdf('entrisa-security.pdf')}
 <tr><th scope="row">Resend</th><td>Sends email: sign-in links, arrival alerts, reminders</td><td>Email addresses, names, message contents</td></tr>
 <tr><th scope="row">Stripe</th><td>Takes subscription payments</td><td>Billing details (Stripe holds card numbers)</td></tr>
 <tr><th scope="row">Cloudflare</th><td>Domain name service and network protection for entrisa.com</td><td>Network traffic, IP addresses</td></tr>
+<tr><th scope="row">Anthropic</th><td>Reads and drafts text for a site’s setup, reads certificates of insurance, translates a site’s own questions, and reads rows from old paper sign-in sheets, for the features the site uses</td><td>Copies of blank forms and what an owner tells us about their site; the site’s own question wording; certificates of insurance; photos or PDFs of filled-out paper sign-in sheets, which can include visitors’ names, companies, hosts and times</td></tr>
 </tbody>
 </table>
+</div>
 <h2 id="report">Reporting a security issue</h2>
 <p>Email <a href="mailto:${email}">${email}</a> with what you found and how to reproduce it.</p>
 <p>Full details: <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/dpa">Data Processing Addendum</a></p>

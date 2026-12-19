@@ -147,7 +147,7 @@ describe('copy rules (decision 0079)', () => {
   });
 
   it('keeps the pricing and plain terms lines whole in English and Spanish, and within the rules', () => {
-    const pairs: [string, { en: string | readonly string[]; es: string | readonly string[] }][] = [
+    const pairs: [string, { en: unknown; es: unknown }][] = [
       ...Object.entries(PRICING_TEXT),
       ...Object.entries(PLAIN_TERMS_TEXT),
       ...PLAIN_TERMS_LINES.map((line, i): [string, { en: string; es: string }] => [
@@ -156,8 +156,10 @@ describe('copy rules (decision 0079)', () => {
       ]),
     ];
     for (const [key, pair] of pairs) {
-      const en = ([] as string[]).concat(pair.en);
-      const es = ([] as string[]).concat(pair.es);
+      // A "Not included" item is [item, why]: both halves are checked (decision 0111).
+      const lines = (v: unknown) => [v].flat(2).filter((x): x is string => typeof x === 'string');
+      const en = lines(pair.en);
+      const es = lines(pair.es);
       expect(es.length, key).toBe(en.length);
       for (const [j, line] of en.entries()) {
         expect(line.trim(), key).not.toBe('');

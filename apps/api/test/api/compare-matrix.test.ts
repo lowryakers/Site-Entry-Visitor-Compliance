@@ -692,3 +692,25 @@ describe('the alternative pages’ two-column table', () => {
     },
   );
 });
+
+describe('pre-registration invites (decisions 0088, 0111)', () => {
+  it('are included for Entrisa, with signing in, not among the gaps, on every format', async () => {
+    const row = MATRIX_FEATURES.find((f) => f.id === 'prereg');
+    expect(row?.entrisa.status).toBe('included');
+    expect(row?.group).toBe('signin');
+    expect(row?.entrisa.source_ref).toBe('decision 0088 (pre-registration invites)');
+    const json = JSON.parse(
+      (await app.inject({ method: 'GET', url: '/compare.json', headers: { host: 'entrisa.test' } }))
+        .body,
+    ) as { features: { id: string; group: string; entrisa: { status: string } }[] };
+    const served = json.features.find((f) => f.id === 'prereg');
+    expect(served?.group).toBe('signin');
+    expect(served?.entrisa.status).toBe('included');
+    for (const url of ['/compare', '/es/compare', '/compare.md']) {
+      const body = (await app.inject({ method: 'GET', url, headers: { host: 'entrisa.test' } }))
+        .body;
+      expect(body, url).not.toContain('Not offered today. A booking link');
+      expect(body, url).not.toContain('No se ofrece hoy. Hay un enlace de reservas');
+    }
+  });
+});
