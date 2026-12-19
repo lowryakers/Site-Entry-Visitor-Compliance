@@ -1,11 +1,13 @@
 // INVARIANT: no test sends a form, real or made up, to a model provider
-// (decision 0083). Every test file runs with test/support/no-model-calls.ts,
-// the browser suites run the fake reader, and the one adapter test hands the
-// SDK its own fetch. Customer files (fixtures/private) are never read by a test.
+// (decisions 0083 and 0108). Every test file runs with
+// test/support/no-model-calls.ts, the browser suites run the fake readers, and
+// every adapter test hands the SDK its own fetch. Customer files
+// (fixtures/private) are never read by a test. And in the app itself, every AI
+// call goes through one of the two reviewed clients, inline Messages API only.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 // Not imported from the guard: importing it would install it, and this test
 // must see whether vitest.config.ts installs it for every file.
@@ -37,7 +39,7 @@ it('every Anthropic reader a test builds is handed its own fetch', () => {
     filesUnder(d),
   );
   const offenders = tests.filter((f) => {
-    const calls = readFileSync(f, 'utf8').match(/anthropicReader\(\{[^}]*\}/g) ?? [];
+    const calls = readFileSync(f, 'utf8').match(/anthropic(Ai)?Reader\(\{[^}]*\}/g) ?? [];
     return calls.some((c) => !/\bfetch\b/.test(c));
   });
   expect(offenders).toEqual([]);
@@ -46,6 +48,7 @@ it('every Anthropic reader a test builds is handed its own fetch', () => {
 it('the browser suites run the fake reader, with a stand-in key', () => {
   const config = readFileSync(join(repo, 'apps/web/playwright.config.ts'), 'utf8');
   expect(config).toMatch(/PAPER_FORM_PROVIDER: 'fake'/);
+  expect(config).toMatch(/AI_PROVIDER: 'fake'/);
   // The key only switches the feature on there; any value given is a stand-in.
   const keys = [...config.matchAll(/ANTHROPIC_API_KEY:\s*'([^']*)'/g)].map((m) => m[1]);
   expect(keys.length).toBeGreaterThan(0);
@@ -62,4 +65,37 @@ it('no test reads a customer file', () => {
       !f.endsWith('no-model-calls.test.ts') && readFileSync(f, 'utf8').includes('fixtures/private'),
   );
   expect(offenders).toEqual([]);
+});
+
+describe('the app', () => {
+  const src = join(repo, 'apps/api/src');
+  const files = filesUnder(src).map((f) => ({
+    path: relative(src, f),
+    text: readFileSync(f, 'utf8'),
+  }));
+  const SDK_IMPORT = /from '@anthropic-ai\/sdk/;
+  const where = (re: RegExp) =>
+    files
+      .filter((f) => re.test(f.text))
+      .map((f) => f.path)
+      .sort();
+
+  it('builds an Anthropic client in the two reviewed adapters alone, and the AI reader in main.ts alone', () => {
+    // Paper-form drafts (0083) and the shared client every AI feature uses (0108).
+    expect(where(SDK_IMPORT)).toEqual(['ai/anthropic.ts', 'paper-forms/anthropic.ts']);
+    expect(where(/new Anthropic\(/)).toEqual(['ai/anthropic.ts', 'paper-forms/anthropic.ts']);
+    expect(where(/\banthropicAiReader\(/)).toEqual(['ai/anthropic.ts', 'main.ts']);
+    // A feature reads through the service, never a reader of its own.
+    expect(where(/\.send\(\s*\{\s*feature/)).toEqual(['ai/service.ts']);
+  });
+
+  it('uses the inline Messages API only: never the Files API, the Batch API, or a file by reference', () => {
+    // The SDK is imported by those two files alone (above), so they are the ones to check.
+    const clients = files.filter((f) => SDK_IMPORT.test(f.text));
+    expect(clients.length).toBe(2);
+    for (const f of clients) {
+      expect(f.text, f.path).not.toMatch(/\.files\b|\bbatches\b|file_id|type:\s*'(file|url)'/);
+      expect(f.text, f.path).toMatch(/client\.messages\s*\.stream\(/);
+    }
+  });
 });

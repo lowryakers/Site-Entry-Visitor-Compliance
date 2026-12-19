@@ -139,6 +139,7 @@ export const authRoutes =
           ...info,
           uploads: ctx.uploads ?? 'inline',
           paperFormDrafts: ctx.paperFormDrafts === true,
+          aiReading: ctx.aiReading === true,
           webhooks: ctx.webhooks === true,
         };
       },
@@ -156,6 +157,7 @@ export const authRoutes =
           ...info,
           uploads: ctx.uploads ?? 'inline',
           paperFormDrafts: ctx.paperFormDrafts === true,
+          aiReading: ctx.aiReading === true,
           webhooks: ctx.webhooks === true,
         };
       },

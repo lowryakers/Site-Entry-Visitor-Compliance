@@ -84,6 +84,8 @@ export default defineConfig({
         // Here: a stand-in key with the fake reader, so no form leaves the machine.
         ANTHROPIC_API_KEY: 'fake-key-not-real',
         PAPER_FORM_PROVIDER: 'fake',
+        // AI reading (decision 0108) is on with the same key: the fake reader here too.
+        AI_PROVIDER: 'fake',
         // The sign-in webhook (decision 0077) is off without its key; a made-up one here
         // (the text "e2e-webhook-key-not-real-32-byte", base64).
         WEBHOOK_SECRET_KEY: 'ZTJlLXdlYmhvb2sta2V5LW5vdC1yZWFsLTMyLWJ5dGU=',

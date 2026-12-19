@@ -23,6 +23,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface AgreementRevisions {
@@ -45,6 +47,20 @@ export interface Agreements {
   retired_at: Timestamp | null;
   reuse: Generated<string>;
   reuse_months: number | null;
+}
+
+export interface AiUsage {
+  created_at: Generated<Timestamp>;
+  duration_ms: Generated<number>;
+  estimated_cost_usd: Generated<Numeric>;
+  feature: string;
+  id: Generated<string>;
+  input_tokens: Generated<number>;
+  location_id: string;
+  model: string;
+  org_id: string;
+  outcome: string;
+  output_tokens: Generated<number>;
 }
 
 export interface AuditLog {
@@ -882,6 +898,7 @@ export interface WebhookEndpoints {
 export interface DB {
   agreement_revisions: AgreementRevisions;
   agreements: Agreements;
+  ai_usage: AiUsage;
   audit_log: AuditLog;
   auditor_links: AuditorLinks;
   billing_events: BillingEvents;
