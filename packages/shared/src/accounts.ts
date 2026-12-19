@@ -45,6 +45,11 @@ export const SignUpRequest = z.strictObject({
   smsConsent: z
     .strictObject({ granted: z.literal(true), textVersion: z.string().max(40) })
     .optional(),
+  /**
+   * The referral code from the link the person came by (?ref=, decision 0098).
+   * Anything that is not a site's code is ignored: sign-up goes ahead as usual.
+   */
+  ref: z.string().max(32).optional(),
 });
 export type SignUpRequest = z.input<typeof SignUpRequest>;
 
@@ -76,7 +81,7 @@ export const SessionInfo = z.object({
     role: Role,
     /**
      * The locations this person may see, when they have some of a site's
-     * locations (decision 0097): their names, oldest first, and whether the
+     * locations (decision 0106): their names, oldest first, and whether the
      * site's first location (scheduling, invites, the kiosk) is one of them.
      * null: every location.
      */
@@ -112,7 +117,7 @@ export const TeamMember = z.object({
   helperUntil: z.iso.datetime({ offset: true }).nullable(),
   /**
    * The locations this person may see, oldest first, when they have some of
-   * a site's locations (decision 0097). null: every location.
+   * a site's locations (decision 0106). null: every location.
    */
   locations: z.array(z.object({ id: z.uuid(), name: z.string() })).nullable(),
 });
@@ -120,7 +125,7 @@ export type TeamMember = z.infer<typeof TeamMember>;
 export const Team = z.array(TeamMember);
 
 /**
- * Which locations an admin or staff member may see (decision 0097): null for
+ * Which locations an admin or staff member may see (decision 0106): null for
  * every location (the default, and the one choice at a site with one), or
  * some of them, at least one.
  */

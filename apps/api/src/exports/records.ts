@@ -485,7 +485,7 @@ async function countRefusals(
     )
     .leftJoin('locations as l', 'l.id', 'e.location_id')
     .where('a.action', '=', 'visit.blocked')
-    // A person with some of the locations (decision 0097): refusals at their entry points.
+    // A person with some of the locations (decision 0106): refusals at their entry points.
     .where(sql<boolean>`(app.location_scope() IS NULL OR e.id IS NOT NULL)`)
     // A day either side, for any zone, so the index on time is used.
     .where('a.occurred_at', '>=', sql<Date>`${range.from}::date - interval '1 day'`)

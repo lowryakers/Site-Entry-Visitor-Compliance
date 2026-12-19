@@ -27,7 +27,7 @@ export async function withTenant<T>(
   const id = OrgId.parse(orgId);
   return db.transaction().execute(async (trx) => {
     await sql`SELECT set_config('app.org_id', ${id}, true)`.execute(trx);
-    // A person scoped to some locations (decision 0097): the location_scope
+    // A person scoped to some locations (decision 0106): the location_scope
     // policies hide the others for this transaction only.
     const locations = locationIdsFor(id);
     if (locations)

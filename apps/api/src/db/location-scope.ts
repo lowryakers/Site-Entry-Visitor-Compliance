@@ -1,11 +1,11 @@
-// Per-location permissions (decision 0097): which of a site's locations the
+// Per-location permissions (decision 0106): which of a site's locations the
 // signed-in person's request may see.
 //
 // Worked out once per request, server-side, when the session is checked
 // (http/user-auth.ts), never from anything the browser sends. Every 'user'
 // route's handler then runs inside that scope (http/access.ts), and withTenant
 // hands it to Postgres for each transaction it opens, where the location_scope
-// policies (migration 0054) hide other locations' visits, entry points, roll
+// policies (migration 0060) hide other locations' visits, entry points, roll
 // call people, invites, bookings, paper sheets, previous records and pending
 // uploads. No route has to remember it, including routes added later.
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -53,7 +53,7 @@ export const ALL_LOCATIONS: UserLocations = { locations: null, hasFirstLocation:
 
 /**
  * A person's locations, oldest first, with their names. Owners and the helper
- * always have every location (decision 0097); so does everyone at a site with
+ * always have every location (decision 0106); so does everyone at a site with
  * one location, and anyone with no rows in user_locations. null: every location.
  */
 export async function scopedLocations(

@@ -23,7 +23,7 @@ import { userOf } from '../http/user-auth.ts';
 
 const PreviewParams = z.object({ entryPointId: z.uuid() });
 // The people who set the site up; plain staff run the gate, not the setup.
-// A preview of one entry point: a scoped admin's own entry points (decision 0097).
+// A preview of one entry point: a scoped admin's own entry points (decision 0106).
 const editors = { access: 'user', roles: ['owner', 'admin'], locations: 'scoped' } as const;
 
 /** One of the site's own live entry points, as a QR scan would have resolved it. */

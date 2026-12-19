@@ -84,13 +84,15 @@ describe('catalog', () => {
   it('has no other policies that could widen access', async () => {
     // A RESTRICTIVE policy is ANDed with tenant_isolation, so it can only
     // narrow what an org sees. The one kind allowed is location_scope
-    // (decision 0097), on these tables; anything else, or a permissive one, fails.
+    // (decision 0106), on these tables; anything else, or a permissive one, fails.
     const { rows } = await owner.query<{ tablename: string; policyname: string; kind: string }>(
       `SELECT tablename, policyname, permissive AS kind FROM pg_policies
        WHERE schemaname = 'public' AND policyname <> 'tenant_isolation' ORDER BY tablename`,
     );
     const LOCATION_SCOPED = [
       'bookings',
+      'certificate_email_opt_outs',
+      'certificate_links',
       'entry_points',
       'invites',
       'paper_sheets',

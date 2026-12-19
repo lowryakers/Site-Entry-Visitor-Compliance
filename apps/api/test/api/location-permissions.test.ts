@@ -1,4 +1,4 @@
-// Per-location permissions (decision 0097): an admin or staff member given
+// Per-location permissions (decision 0106): an admin or staff member given
 // some of a site's locations sees and changes only those locations' visits,
 // documents, roll call people, entry points and exports; another location's
 // visit is "not found"; site-wide Setup and team changes are refused to them;
@@ -348,6 +348,36 @@ describe('an admin given Dock B', () => {
       expect(res.statusCode, `${method} ${url}`).toBe(403);
       expect(res.json<{ error: { message: string } }>().error.message).not.toMatch(/only/i);
     }
+  });
+
+  it('sets contractor certificate emails for Dock B alone; Plant 1 is not found', async () => {
+    const settings = (await get(scoped.cookie, '/api/staff/contractor-emails')).json<{
+      locations: { id: string; name: string }[];
+    }>();
+    expect(settings.locations.map((l) => l.name)).toEqual(['Dock B']);
+    const set = (locationId: string) =>
+      call(scoped.cookie, 'PUT', '/api/staff/contractor-emails', {
+        locationId,
+        contractorCertificateEmails: false,
+      });
+    expect((await set(a.dock)).statusCode).toBe(200);
+    expect((await set(a.plant)).statusCode).toBe(404);
+    const owners = (await get(a.cookie, '/api/staff/contractor-emails')).json<{
+      locations: { name: string; contractorCertificateEmails: boolean }[];
+    }>();
+    expect(owners.locations).toEqual([
+      expect.objectContaining({ name: 'Plant 1', contractorCertificateEmails: true }),
+      expect.objectContaining({ name: 'Dock B', contractorCertificateEmails: false }),
+    ]);
+  });
+
+  it('is not offered the site-wide share prompt, and may request a feature', async () => {
+    expect((await get(scoped.cookie, '/api/staff/share-prompt')).json()).toEqual({ show: false });
+    const sent = await call(scoped.cookie, 'POST', '/api/staff/feature-requests', {
+      text: 'A per-location roll call, please.',
+      page: '/app',
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
   });
 
   it('cannot widen their own access, or change anyone’s locations', async () => {

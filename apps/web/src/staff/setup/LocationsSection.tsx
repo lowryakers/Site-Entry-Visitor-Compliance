@@ -8,6 +8,7 @@ import { ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { dollars, formatDate } from '../format.ts';
+import { discountLine } from '../billing-discount.ts';
 import { locationsApi } from '../locations-api.ts';
 import { trackSave } from '../pending-saves.ts';
 import { failureReason } from './SetupPage.tsx';
@@ -35,7 +36,7 @@ export function LocationsSection({
   myRole: Role;
   /** Called once the list has loaded (or failed to), so the page knows its height. */
   onLoaded?: () => void;
-  /** The list, each time it loads or grows: Team offers its location choices from it (decision 0097). */
+  /** The list, each time it loads or grows: Team offers its location choices from it (decision 0106). */
   onList?: (locations: LocationInfo[]) => void;
 }) {
   const { t, language } = useStaffI18n();
@@ -142,6 +143,9 @@ export function LocationsSection({
             prorated: dollars(p.prorationCents ?? 0),
           }),
     ];
+    // The plan's promotion code or coupon, worded as on Billing (decision 0104).
+    if (p.discount)
+      lines.push(discountLine(t, language, p.discount, (iso) => formatDate(language, iso)));
     if (p.endsOn) lines.push(t('locations.confirmEnds', { date: formatDate(language, p.endsOn) }));
     return lines;
   };

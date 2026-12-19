@@ -47,7 +47,7 @@ import { userOf } from '../http/user-auth.ts';
 import type { Storage } from '../storage/index.ts';
 import { attachment } from './previous-records.ts';
 
-// Paper sheets are filed under the first location (decision 0097: 'first').
+// Paper sheets are filed under the first location (decision 0106: 'first').
 const keepers = { access: 'user', roles: ['owner', 'admin'], locations: 'first' } as const;
 const Params = z.object({ sheetId: z.uuid() });
 /** The file inside the request, base64, with the sheet's details around it. */

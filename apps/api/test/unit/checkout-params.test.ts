@@ -34,11 +34,11 @@ const input = (over: Partial<CheckoutInput>): CheckoutInput => ({
 // Built from PRICES: today "$49 per location every month" and "$490 per location every year".
 const EXPECTED = {
   en: {
-    monthly: `After your 14-day free trial, your payment method is charged $${m} per location every month until you cancel. You can cancel any time on the Billing page in Entrisa.`,
+    monthly: `After your 14-day free trial, your payment method is charged $${m} per location every month, before any promotion code, until you cancel. You can cancel any time on the Billing page in Entrisa.`,
     yearly: `After your 14-day free trial, your payment method is charged $${y} per location every year until you cancel. You can cancel any time on the Billing page in Entrisa.`,
   },
   es: {
-    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${m} por ubicación cada mes hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
+    monthly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${m} por ubicación cada mes, antes de cualquier código promocional, hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
     yearly: `Después de su prueba gratuita de 14 días, se cobrará a su método de pago $${y} por ubicación cada año hasta que cancele. Puede cancelar en cualquier momento en la página de facturación de Entrisa.`,
   },
 } as const;
@@ -115,7 +115,23 @@ describe('chargeSentence', () => {
         expect(sentence).toContain(`$${String(PRICES[plan])}`);
         expect(sentence).toContain(String(TRIAL_DAYS));
         expect(sentence.length).toBeLessThanOrEqual(CHECKOUT_TEXT_MAX);
+        // Monthly Checkout takes a promotion code, so its price is said to be
+        // before any; yearly takes none, so it says nothing of codes (decision 0104).
+        const phrase =
+          language === 'en' ? 'before any promotion code' : 'antes de cualquier código promocional';
+        if (plan === 'monthly') expect(sentence).toContain(phrase);
+        else expect(sentence).not.toMatch(/promotion|promocional/);
       }
     expect(chargeSentence('en', 'monthly', 30)).toContain('30-day');
+  });
+
+  // The 60-day refund is promised elsewhere (PR-L), not on Checkout: the line
+  // above Subscribe says only the trial, the charge and how to cancel.
+  it('says nothing about a refund, in either language', () => {
+    for (const language of ['en', 'es'] as const)
+      for (const plan of ['monthly', 'yearly'] as const)
+        expect(chargeSentence(language, plan, TRIAL_DAYS)).not.toMatch(
+          /refund|money.back|reembols|devoluci|garant|60/i,
+        );
   });
 });

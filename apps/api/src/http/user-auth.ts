@@ -14,7 +14,7 @@ export interface UserContext {
   userId: string;
   sessionId: string;
   role: UserRole;
-  /** The locations this person may see (decision 0097); null for every location. */
+  /** The locations this person may see (decision 0106); null for every location. */
   locations: readonly string[] | null;
   /** Whether the site's first location is theirs: scheduling, invites, kiosk, paper sheets. */
   hasFirstLocation: boolean;
@@ -49,7 +49,7 @@ export function userAuthenticator(db: Database, now: () => Date = () => new Date
     const row = rows[0];
     if (!row) throw signInRequired();
     if (row.helper_until && row.helper_until.getTime() <= now().getTime()) throw signInRequired();
-    // Worked out here, once per request, from the database alone (decision 0097).
+    // Worked out here, once per request, from the database alone (decision 0106).
     const scope = await userLocations(db, {
       orgId: row.org_id,
       userId: row.user_id,

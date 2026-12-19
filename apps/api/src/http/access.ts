@@ -21,10 +21,10 @@ export type RouteAccess = (typeof ROUTE_ACCESS)[number];
 export type UserRole = 'owner' | 'admin' | 'staff';
 
 /**
- * What a person scoped to some locations may do on a 'user' route (decision 0097):
+ * What a person scoped to some locations may do on a 'user' route (decision 0106):
  *
  *   scoped  allowed; they see and change their locations' records alone (the
- *           location_scope policies, migration 0054)
+ *           location_scope policies, migration 0060)
  *   first   kept at the site's first location (scheduling, invites, kiosk,
  *           paper sheets, previous records): allowed when it is one of theirs
  *   all     affects every location (Setup, team, billing, finishing a roll
@@ -57,7 +57,7 @@ declare module 'fastify' {
     file?: true;
     /** For 'user' routes: only these roles may call it. */
     roles?: readonly UserRole[];
-    /** For 'user' routes: what a person with some of the locations may do (decision 0097). */
+    /** For 'user' routes: what a person with some of the locations may do (decision 0106). */
     locations?: LocationRule;
     /**
      * A webhook proven by its signature instead of by coming from our site:

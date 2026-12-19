@@ -268,7 +268,7 @@ describe('sign-up', () => {
       (await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).json(),
     );
     expect(me).toEqual({
-      // An owner always has every location (decision 0097).
+      // An owner always has every location (decision 0106).
       user: {
         id: expect.any(String) as string,
         name: 'Sam Lee',

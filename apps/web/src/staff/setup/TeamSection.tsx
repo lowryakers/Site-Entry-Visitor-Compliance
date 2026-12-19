@@ -4,7 +4,7 @@
 // days (decision 0074); its row says when its access ends.
 //
 // At a site with two or more locations, an admin or staff member can be given
-// some of them (decision 0097): "All locations" stays the default. Someone with
+// some of them (decision 0106): "All locations" stays the default. Someone with
 // every location sets it; at a site with one location nothing here changes.
 import type {
   LocationInfo,
@@ -28,7 +28,7 @@ import { failureReason } from './SetupPage.tsx';
 const SELECT =
   'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base';
 
-/** Everyone's locations, or some of them: at least one ticked (decision 0097). */
+/** Everyone's locations, or some of them: at least one ticked (decision 0106). */
 function LocationChoice({
   legend,
   locations,
@@ -85,7 +85,7 @@ function LocationChoice({
   );
 }
 
-/** A member's locations, changed on their own (decision 0097). */
+/** A member's locations, changed on their own (decision 0106). */
 function MemberLocations({
   member,
   locations,
@@ -133,7 +133,7 @@ export function TeamSection({
   onLoaded,
 }: {
   myRole: Role;
-  /** Whether the person looking has every location: only they change anyone's (decision 0097). */
+  /** Whether the person looking has every location: only they change anyone's (decision 0106). */
   allLocations?: boolean;
   /** The site's locations, from Setup → Locations: the choices offered. */
   siteLocations?: LocationInfo[];

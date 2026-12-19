@@ -375,7 +375,7 @@ export const staffRoutes =
       async (request) => {
         // The list is everyone on site at every location, whoever starts it
         // (decision 0018); a person with some of the locations then sees and
-        // marks the people at theirs (decision 0097).
+        // marks the people at theirs (decision 0106).
         const started = await siteWide(() =>
           asUser(request, (tx) => startRollCall(tx, actor(request), request.body ?? {})),
         );

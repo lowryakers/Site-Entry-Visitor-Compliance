@@ -1,4 +1,4 @@
-// INVARIANT: a person given some of a site's locations (decision 0097) sees
+// INVARIANT: a person given some of a site's locations (decision 0106) sees
 // and changes only those locations' records, and that holds for code added
 // later without anyone remembering it:
 //   1. every table with a location_id is filtered by a location_scope policy,
@@ -58,6 +58,10 @@ const SCOPED_CHANGES = [
   // A preview of one of their entry points; nothing is saved (decision 0057).
   'POST /api/staff/preview/:entryPointId/screening',
   'POST /api/staff/preview/:entryPointId/visits',
+  // A per-location setting (decision 0099): set for their own locations; another is 404.
+  'PUT /api/staff/contractor-emails',
+  // Request a feature (decision 0101): an email to Entrisa; changes nothing at the site.
+  'POST /api/staff/feature-requests',
 ];
 
 /** Kept at the site's first location: open to a scoped person who has it. */

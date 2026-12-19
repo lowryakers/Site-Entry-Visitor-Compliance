@@ -6,6 +6,7 @@ import { manageConfigurationResolver } from './portal-config.ts';
 import { chargeSentence } from './checkout-text.ts';
 import { priceResolver, type CurrentPrices, type PricesClient } from './prices.ts';
 import type { CouponFacts } from './retention.ts';
+import { discountWith, type DiscountFacts } from './discounts.ts';
 import {
   cancelNowWith,
   paidInvoicesFrom,
@@ -15,6 +16,14 @@ import {
   type PaidInvoice,
   type PaidPayment,
 } from './guarantee-stripe.ts';
+import {
+  cardFingerprintWith,
+  creditBalanceWith,
+  reverseCreditWith,
+  unusedCreditWith,
+  type BalanceTransaction,
+  type BalanceTransactionInput,
+} from './referral-stripe.ts';
 
 export interface SubscriptionSnapshot {
   orgId: string;
@@ -40,6 +49,8 @@ export interface SubscriptionSnapshot {
   cancelAtPeriodEnd: boolean;
   /** When Stripe will end the subscription, if a cancellation is scheduled. */
   cancelAt: Date | null;
+  /** Whether the event lists a discount: its facts are read from Stripe (decision 0104). */
+  hasDiscount: boolean;
 }
 
 export interface BillingEvent {
@@ -48,6 +59,18 @@ export interface BillingEvent {
   created: Date;
   /** Present for subscription events this product acts on. */
   subscription: SubscriptionSnapshot | null;
+  /** Present for invoice.paid on a site's subscription (referral credits, decision 0098). */
+  invoice?: PaidInvoiceEvent | null;
+}
+
+/** invoice.paid, as referral credits read it (decision 0098). */
+export interface PaidInvoiceEvent {
+  orgId: string;
+  invoiceId: string;
+  subscriptionId: string;
+  customerId: string;
+  /** Stripe's amount_paid: 0 for the trial's invoice and one paid wholly by credit. */
+  amountPaidCents: number;
 }
 
 export interface CheckoutInput {
@@ -71,6 +94,11 @@ export function checkoutSessionParams(
     mode: 'subscription',
     line_items: [{ price: options.prices[input.plan].id, quantity: input.quantity }],
     payment_method_collection: 'always',
+    // Stripe's "Add promotion code" field, on monthly Checkout only: pilot and
+    // deal codes Lowry makes in Stripe (decision 0104). A coupon cannot be
+    // limited to one of the two prices (they share a product), and a months-long
+    // code would take a whole yearly invoice, so yearly takes no code.
+    ...(input.plan === 'monthly' ? { allow_promotion_codes: true } : {}),
     customer_email: input.email,
     client_reference_id: input.orgId,
     metadata: { orgId: input.orgId },
@@ -360,6 +388,11 @@ export interface BillingProvider {
    */
   subscriptionHasDiscount(subscriptionId: string): Promise<boolean>;
   /**
+   * The subscription's promotion code or coupon, for Billing (decision 0104),
+   * or null when it has none. Read only; throws when Stripe cannot be read.
+   */
+  subscriptionDiscount(subscriptionId: string): Promise<DiscountFacts | null>;
+  /**
    * Takes a scheduled cancellation off the subscription. True when Stripe
    * changed something; false when nothing was scheduled. Throws PlanEndedError
    * when the subscription has already ended.
@@ -404,6 +437,19 @@ export interface BillingProvider {
    * something. Throws PlanEndedError when the subscription has ended.
    */
   setQuantity(input: QuantityInput): Promise<boolean>;
+  // ── Referral credits (decision 0098) ──────────────────────────────────────
+  /**
+   * Adds a free month to the customer's balance: a negative balance
+   * transaction under the given key. A retry, even days later, finds the
+   * earlier one by its metadata and makes no second.
+   */
+  creditCustomerBalance(input: BalanceTransactionInput): Promise<BalanceTransaction>;
+  /** Takes unused referral credit back: a positive balance transaction, under its own key. */
+  reverseCustomerCredit(input: BalanceTransactionInput): Promise<BalanceTransaction>;
+  /** Credit left on the customer's balance, in cents (read only). */
+  unusedCredit(customerId: string): Promise<number>;
+  /** The card fingerprint of the subscription's payment method, or null (read only). */
+  readCardFingerprint(subscriptionId: string): Promise<string | null>;
   /** Verifies the signature and reads the event. Throws when the signature does not match. */
   parseWebhook(rawBody: string, signature: string | undefined): BillingEvent;
 }
@@ -444,6 +490,31 @@ const SUBSCRIPTION_EVENTS = new Set([
   'customer.subscription.resumed',
 ]);
 
+/**
+ * The invoice event referral credits listen for (decision 0098). invoice.paid
+ * rather than invoice.payment_succeeded: it also fires for an invoice marked
+ * paid without a charge, which amount_paid then shows as 0. The webhook
+ * endpoint (test and live) must be subscribed to it.
+ */
+export const INVOICE_PAID = 'invoice.paid';
+
+/** A paid invoice of a site's subscription, read from the subscription's metadata snapshot. */
+export function paidInvoiceOf(
+  invoice: Pick<Stripe.Invoice, 'id' | 'amount_paid' | 'customer' | 'parent'>,
+): PaidInvoiceEvent | null {
+  const details = invoice.parent?.subscription_details;
+  const orgId = details?.metadata?.orgId;
+  if (!details || !orgId || !invoice.id || !invoice.customer) return null;
+  return {
+    orgId,
+    invoiceId: invoice.id,
+    subscriptionId:
+      typeof details.subscription === 'string' ? details.subscription : details.subscription.id,
+    customerId: typeof invoice.customer === 'string' ? invoice.customer : invoice.customer.id,
+    amountPaidCents: invoice.amount_paid,
+  };
+}
+
 export function stripeProvider(options: StripeOptions): BillingProvider {
   const stripe = new Stripe(options.secretKey);
   const prices = priceResolver(options.pricesClient ?? stripe.prices, {
@@ -478,6 +549,10 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
       } catch {
         return true;
       }
+    },
+
+    subscriptionDiscount(subscriptionId) {
+      return discountWith(stripe.subscriptions, subscriptionId);
     },
 
     resumeSubscription(subscriptionId) {
@@ -534,6 +609,22 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
       return setQuantityWith(stripe.subscriptions, input);
     },
 
+    creditCustomerBalance(input) {
+      return creditBalanceWith(stripe, input);
+    },
+
+    reverseCustomerCredit(input) {
+      return reverseCreditWith(stripe, input);
+    },
+
+    unusedCredit(customerId) {
+      return unusedCreditWith(stripe, customerId);
+    },
+
+    readCardFingerprint(subscriptionId) {
+      return cardFingerprintWith(stripe, subscriptionId);
+    },
+
     parseWebhook(rawBody, signature) {
       let event: Stripe.Event;
       try {
@@ -542,6 +633,8 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
         throw new WebhookSignatureError((err as Error).message);
       }
       const base = { id: event.id, type: event.type, created: new Date(event.created * 1000) };
+      if (event.type === INVOICE_PAID)
+        return { ...base, subscription: null, invoice: paidInvoiceOf(event.data.object) };
       if (!SUBSCRIPTION_EVENTS.has(event.type)) return { ...base, subscription: null };
       const sub = event.data.object as Stripe.Subscription;
       const orgId = sub.metadata.orgId;
@@ -561,6 +654,8 @@ export function stripeProvider(options: StripeOptions): BillingProvider {
           currentPeriodEnd: toDate(item?.current_period_end),
           cancelAtPeriodEnd: sub.cancel_at_period_end || sub.cancel_at !== null,
           cancelAt: toDate(sub.cancel_at),
+          // Ids only in an event; an event without the field has none.
+          hasDiscount: ((sub.discounts as unknown[] | undefined) ?? []).length > 0,
         },
       };
     },

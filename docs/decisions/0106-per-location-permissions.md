@@ -1,4 +1,4 @@
-# 0097 Per-location permissions
+# 0106 Per-location permissions
 
 **Status: Proposed (December 18, 2026).** Builds on decisions 0022 (roles) and
 0095 (adding a location). Amends 0022 in one way: an admin or staff member
@@ -14,7 +14,7 @@ their way.
 
 ## Decided
 
-- **Data.** `user_locations` (migration 0054): one row per person and location
+- **Data.** `user_locations` (migration 0060): one row per person and location
   they may see, with composite foreign keys to `users` and `locations`, unique
   per person and location, under the usual tenant policy. **No rows means every
   location**, which is how everyone starts.
@@ -47,7 +47,8 @@ from the browser is trusted.
    `app.location_ids` for each transaction it opens. A `RESTRICTIVE`
    `location_scope` policy on `visits`, `entry_points`, `roll_call_people`,
    `invites`, `bookings`, `paper_sheets`, `previous_records` and
-   `pending_uploads` hides rows at other locations. A restrictive policy is
+   `pending_uploads`, `certificate_links` and `certificate_email_opt_outs`
+   (decision 0099) hides rows at other locations. A restrictive policy is
    ANDed with `tenant_isolation`, so it can only narrow what an org sees: the
    tenancy invariant now allows exactly these and nothing permissive. With the
    setting unset (visitors, kiosks, jobs, auditor links, unscoped people) the
@@ -82,12 +83,16 @@ from the browser is trusted.
 | Entry points, QR page and poster, preview of an entry point                               | Their locations                                  |
 | Exports: visits CSV and PDF, roll calls CSV, history                                      | Their locations                                  |
 | Locations list                                                                            | Their locations                                  |
+| Contractor certificate emails (Setup → Emails; a per-location setting, decision 0099)     | Their locations; another location is 404         |
+| Request a feature (decision 0101): an email to Entrisa                                    | Allowed                                          |
+| "Tell another plant manager" prompt (decision 0100): site-wide                            | Not offered; answering it needs every location   |
+| Refer a plant (read, decision 0098)                                                       | Allowed                                          |
 | Adding a location                                                                         | Every location needed (403)                      |
 | Setup reads (content, branding, hosts, video, team list, …)                               | Allowed: they see Setup                          |
 | Setup changes (visitor types, agreements, questions, rules, hosts, branding, video, team, | Every location needed (403)                      |
 | emails, integrations, settings, auditor links, packs, paper-form drafts, setup help)      |                                                  |
 | Kiosk, invites, scheduling, booking files, paper sheets, previous records                 | First location needed (403 without it)           |
-| Billing                                                                                   | Owners only, as before (owners are never scoped) |
+| Billing, promotion codes, testimonial ask                                                 | Owners only, as before (owners are never scoped) |
 | Sign out, `/api/me`, blank paper sheet PDF, procedure document                            | Allowed                                          |
 | Visitor entry, kiosk entry, auditor links                                                 | Unchanged (not signed-in routes)                 |
 

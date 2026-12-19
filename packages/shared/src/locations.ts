@@ -2,7 +2,7 @@
 // charged per location, so adding one raises the subscription's quantity.
 import { z } from 'zod';
 
-import { Plan } from './billing.ts';
+import { Discount, Plan } from './billing.ts';
 
 const instant = z.iso.datetime({ offset: true });
 
@@ -41,6 +41,11 @@ export const LocationPreview = z.object({
   trialEnd: instant.nullable(),
   /** Set when the plan is set to end: the date it ends. Adding does not change that. */
   endsOn: instant.nullable(),
+  /**
+   * The plan's promotion code or coupon while it lasts (decision 0104), as
+   * Billing shows it. The new total above is before it; Stripe's proration is not.
+   */
+  discount: Discount.nullable(),
 });
 export type LocationPreview = z.infer<typeof LocationPreview>;
 

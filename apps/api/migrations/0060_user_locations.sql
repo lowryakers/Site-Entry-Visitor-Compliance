@@ -1,4 +1,4 @@
--- Per-location permissions (decision 0097). An admin or staff member can be
+-- Per-location permissions (decision 0106). An admin or staff member can be
 -- given some of a site's locations instead of all of them.
 --
 -- user_locations: one row per person and location they may see. No rows for
@@ -53,6 +53,12 @@ CREATE POLICY location_scope ON paper_sheets AS RESTRICTIVE
 CREATE POLICY location_scope ON previous_records AS RESTRICTIVE
   USING (app.in_location_scope(location_id));
 CREATE POLICY location_scope ON pending_uploads AS RESTRICTIVE
+  USING (app.in_location_scope(location_id));
+-- Contractor certificate emails (decision 0099): each link and opt-out is for
+-- one location. Read today by the visitor's link and the job alone (no scope).
+CREATE POLICY location_scope ON certificate_links AS RESTRICTIVE
+  USING (app.in_location_scope(location_id));
+CREATE POLICY location_scope ON certificate_email_opt_outs AS RESTRICTIVE
   USING (app.in_location_scope(location_id));
 -- A roll call is one list for the whole site (decision 0018); each person on
 -- it is at the location of their visit. The subquery reads visits under that

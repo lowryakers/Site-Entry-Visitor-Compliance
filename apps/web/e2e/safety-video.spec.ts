@@ -6,7 +6,7 @@
 // unwatched visitor is told to watch it on their phone first. An invited
 // visitor watches it on the invite page, and the gate does not ask again.
 import { mkdirSync } from 'node:fs';
-import type { Page, Route } from '@playwright/test';
+import type { Browser, Page, Route, TestInfo } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
@@ -18,7 +18,7 @@ import { driverDetails, phone } from './reuse.ts';
 import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
-import { STALL_MS } from '../src/entry/watch-tracker.ts';
+import { MAX_RESTARTS, STALL_MS } from '../src/entry/watch-tracker.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
 
@@ -446,6 +446,120 @@ test('a full watch counts when the browser never reports "ended"', async ({
     await player(page).evaluate((e: HTMLVideoElement) => [e.currentTime < e.duration, e.ended]),
   ).toEqual([true, false]);
   await expect(page.getByTestId('video-continue')).toBeEnabled();
+});
+
+// WebKit can start playing as it sends a skip back and then never move:
+// asked to play, the whole video downloaded, the position at 0 for good
+// (decision 0105; on the iPhone project about 1 run in 60 that tap play during
+// the skip back). Here the first `stuck` starts do that every time: the
+// player reports playing and nothing moves.
+async function stickPlays(page: Page, stuck: number) {
+  await page.context().addInitScript((count: number) => {
+    let left = count;
+    const held = new WeakSet<HTMLMediaElement>();
+    const proto = HTMLMediaElement.prototype;
+    const own = (name: 'play' | 'pause' | 'paused') => {
+      const d = Object.getOwnPropertyDescriptor(proto, name);
+      if (!d) throw new Error(`no ${name}`);
+      return d;
+    };
+    const ownPlay = own('play').value as (this: HTMLMediaElement) => Promise<void>;
+    const ownPause = own('pause').value as (this: HTMLMediaElement) => void;
+    const ownPaused = own('paused');
+    proto.play = function (this: HTMLMediaElement) {
+      if (left === 0) return ownPlay.call(this);
+      left -= 1;
+      held.add(this);
+      this.dispatchEvent(new Event('play'));
+      return Promise.resolve();
+    };
+    proto.pause = function (this: HTMLMediaElement) {
+      if (held.delete(this)) this.dispatchEvent(new Event('pause'));
+      ownPause.call(this);
+    };
+    Object.defineProperty(proto, 'paused', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        return held.has(this) ? false : (ownPaused.get?.call(this) as boolean);
+      },
+    });
+  }, stuck);
+}
+
+/** A site with the video, and a visitor's phone (not at the gate yet). */
+async function toVideoSite(owner: Page, browser: Browser, info: TestInfo, who: string) {
+  const device = info.project.name;
+  await useLanguage(owner, 'en');
+  const site = await signUpSiteByRequest(owner, `video-stuck-${who}-${device}`, 'starter');
+  await addVideoByRequest(owner);
+  const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
+  return { page, site };
+}
+
+/**
+ * At the video step: a skip ahead is sent back, and then the first second is
+ * downloaded (WebKit with preload="metadata" fetches the video only once it
+ * is sought or played).
+ */
+async function skipAheadRefused(page: Page) {
+  await expect(page.getByRole('heading', { name: VIDEO.en['video.title'] })).toBeVisible();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = 2.8;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(VIDEO.en['video.noSkip']);
+  await expect
+    .poll(() =>
+      player(page).evaluate((e: HTMLVideoElement) =>
+        e.buffered.length && e.buffered.start(0) <= e.currentTime ? e.buffered.end(0) : 0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(1);
+}
+
+test('a player stuck in place after a refused skip is started again, and a full watch counts', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'once');
+  await stickPlays(page, 1);
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Sol',
+    email: `video-stuck-once-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('video-retry-box')).toHaveCount(0);
+});
+
+test('a player that stays stuck offers Try again; only a full watch then counts', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'always');
+  // The first start and every start again (MAX_RESTARTS) stay stuck.
+  await stickPlays(page, 1 + MAX_RESTARTS);
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Ray',
+    email: `video-stuck-always-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  await play(page);
+  const box = page.getByTestId('video-retry-box');
+  await expect(box).toContainText(VIDEO.en['video.slow'], { timeout: 15_000 });
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+
+  await box.getByRole('button', { name: VIDEO.en['video.retry'] }).click();
+  await expect(box).toHaveCount(0);
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
 });
 
 // A load that hangs (decision 0092, December 15, 2026): no error, no data.

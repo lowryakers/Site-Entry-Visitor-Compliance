@@ -2,6 +2,13 @@
 // the pass's ending, and keeping the demo out of search results.
 import { useEffect } from 'react';
 import { useI18n } from '../i18n/i18n.tsx';
+import { onDemand } from '../ui/on-demand.tsx';
+import { retryableImport } from '../ui/retryable-import.ts';
+
+// The demo's tabs (decision 0102): around its check-in, on the demo only, so a
+// real site's first download never carries them.
+const importTabs = retryableImport(() => import('./DemoTabs.tsx'), '__chunk:DemoTabs__');
+export const DemoTabs = onDemand(() => importTabs().then((m) => m.DemoTabs)).Component;
 
 /** Shown once above the demo's screens; announced once, not on every step. */
 export function DemoBanner() {

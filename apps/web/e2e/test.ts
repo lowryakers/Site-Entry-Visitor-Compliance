@@ -14,6 +14,14 @@
 // behind when the page loaded another document, or still on their way when
 // the test ended) and the answers that took over two
 // seconds, so a timeout says whether the site was slow, silent or never asked.
+//
+// Every context a test opens (a visitor's own phone, a gate tablet, by
+// browser.newContext or browser.newPage) is closed when the test ends.
+// Playwright Test closes only the context it made itself; the others stayed
+// open for the rest of the job, so by the last specs each worker's browser
+// carried 24-40 live pages (passes, kiosks, visitor forms) still polling and
+// retrying. Twice, in the iPhone job's last minute, WebKit stopped answering
+// on a page of the WCAG scan (wcag22.spec.ts) with those pages open.
 import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
 
 let counter = 0;
@@ -110,7 +118,7 @@ function watchApi(context: BrowserContext) {
   });
 }
 
-export const test = base.extend<{ errorAnswers: undefined }>({
+export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefined }>({
   // Every context, however a test opens it, gets its own address and is watched.
   browser: [
     async ({ browser }, use, workerInfo) => {
@@ -129,6 +137,22 @@ export const test = base.extend<{ errorAnswers: undefined }>({
       await use(browser);
     },
     { scope: 'worker' },
+  ],
+  // Declared before errorAnswers, so set up before it and torn down after it:
+  // a failure's notes are written before closing cuts off what is still open.
+  closeContexts: [
+    async ({ browser }, use) => {
+      const before = new Set(browser.contexts());
+      await use(undefined);
+      // Closing one Playwright or the test already closed is harmless.
+      await Promise.all(
+        browser
+          .contexts()
+          .filter((context) => !before.has(context))
+          .map((context) => context.close()),
+      );
+    },
+    { auto: true },
   ],
   errorAnswers: [
     // Playwright reads a fixture's dependencies from this pattern; this one has none.

@@ -20,7 +20,7 @@ export function QrPage({
 }: {
   billing: BillingState | null;
   canEdit: boolean;
-  /** The tablet at the door is the first location's (decision 0097): shown to those who have it. */
+  /** The tablet at the door is the first location's (decision 0106): shown to those who have it. */
   kiosk?: boolean;
   /** Only an owner can start the trial (decision 0022); everyone else is told who can. */
   isOwner: boolean;

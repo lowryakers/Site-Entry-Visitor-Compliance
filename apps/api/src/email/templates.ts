@@ -2,6 +2,7 @@
 // every inbox, and a sign-in link needs nothing more.
 import type { Language } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
+import { ATTRIBUTION_MAX, FEEDBACK_MAX, QUOTE_MAX } from '@app/shared/testimonial';
 import { z } from 'zod';
 
 export interface RenderedEmail {
@@ -10,6 +11,11 @@ export interface RenderedEmail {
   /** For an email whose point is a sign-in link: the HTML part's button and
    * the line under it, in the email's language. The text part is unchanged. */
   cta?: Cta;
+  /**
+   * An email someone can stop (decision 0099): the address for the
+   * List-Unsubscribe and List-Unsubscribe-Post (one-click) headers.
+   */
+  listUnsubscribe?: string;
 }
 
 export interface Cta {
@@ -56,6 +62,28 @@ const ExpiringData = z.object({
   ),
 });
 
+// To the contractor (decision 0099): their first name, the site's name, the
+// certificate's last day, the upload link and the opt-out. Cleared once sent.
+const CertificateExpiringData = z.strictObject({
+  siteName: z.string(),
+  firstName: z.string(),
+  kind: z.literal('insurance'),
+  expiresOn: z.iso.date(),
+  link: z.url(),
+  stopLink: z.url(),
+});
+
+/**
+ * The postal footer for email someone can stop (decision 0099), in the style
+ * of the lead emails' (leads/copy.ts): the company and its mailing address.
+ */
+export const MAILING_ADDRESS = `${COMPANY.legalName}, ${COMPANY.mailingAddress}`;
+export const STOP_FOOTER: Record<Language, (url: string) => string> = {
+  en: (url) => `--\n${MAILING_ADDRESS}\nDon't want these emails? Unsubscribe: ${url}`,
+  // es: needs a native read
+  es: (url) => `--\n${MAILING_ADDRESS}\n¿No quiere recibir estos correos? Darse de baja: ${url}`,
+};
+
 const ArrivalData = z.object({
   organizationName: z.string(),
   locationName: z.string(),
@@ -87,6 +115,16 @@ const CancelFeedbackData = z.object({
   text: z.string().min(1).max(1000),
 });
 type CancelFeedbackData = z.infer<typeof CancelFeedbackData>;
+/** To the company's own inbox: what would make Entrisa easier (decision 0101). */
+const FeatureRequestData = z.strictObject({
+  organizationName: z.string(),
+  senderName: z.string(),
+  senderEmail: z.email(),
+  role: z.enum(['owner', 'admin', 'staff']),
+  page: z.string(),
+  text: z.string().min(1),
+});
+type FeatureRequestData = z.infer<typeof FeatureRequestData>;
 /** The owner's reason, in the words the cancel page showed them. */
 const CANCEL_REASON = {
   missing_feature: {
@@ -96,6 +134,38 @@ const CANCEL_REASON = {
   switching: { en: 'We’re switching to another tool', es: 'Estamos cambiando a otra herramienta' },
   other: { en: 'Something else', es: 'Otro motivo' },
 } as const;
+// The owner's testimonial prompt (decision 0103), to the company's inbox.
+const testimonialText = (max: number) => z.string().min(1).max(max).optional();
+const TestimonialData = z.discriminatedUnion('rating', [
+  z.object({
+    organizationName: z.string(),
+    ownerName: z.string(),
+    ownerEmail: z.email(),
+    action: z.literal('sent'),
+    rating: z.literal('good'),
+    quote: testimonialText(QUOTE_MAX),
+    name: testimonialText(ATTRIBUTION_MAX),
+    title: testimonialText(ATTRIBUTION_MAX),
+    company: testimonialText(ATTRIBUTION_MAX),
+    okToPublish: z.boolean(),
+  }),
+  z.object({
+    organizationName: z.string(),
+    ownerName: z.string(),
+    ownerEmail: z.email(),
+    action: z.literal('sent'),
+    rating: z.enum(['okay', 'poor']),
+    feedback: testimonialText(FEEDBACK_MAX),
+  }),
+]);
+type TestimonialData = z.infer<typeof TestimonialData>;
+/** The owner's choice, in the words the prompt showed them. */
+const TESTIMONIAL_RATING = {
+  good: { en: 'Working well', es: 'Funciona bien' },
+  okay: { en: 'It’s OK', es: 'Más o menos' },
+  poor: { en: 'Not well', es: 'No funciona bien' },
+} as const;
+
 const PLAN_NAME = {
   monthly: { en: 'monthly', es: 'mensual' },
   yearly: { en: 'yearly', es: 'anual' },
@@ -111,6 +181,23 @@ const GuaranteeData = z.object({
 });
 type GuaranteeData = z.infer<typeof GuaranteeData>;
 const GuaranteeNoticeData = GuaranteeData.extend({ ownerName: z.string(), ownerEmail: z.email() });
+/** A free month added as credit (decision 0098): to the owners of the site credited. */
+const ReferralCreditData = z.strictObject({
+  organizationName: z.string(),
+  /** The site that was referred: in the referrer's email alone. */
+  referredName: z.string().optional(),
+  amountCents: z.number().int().positive(),
+  link: z.url(),
+});
+type ReferralCreditData = z.infer<typeof ReferralCreditData>;
+
+/** The postal footer of the referral emails (decision 0098). */
+export const POSTAL_FOOTER: Record<Language, string> = {
+  en: `${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.`,
+  // es: needs a native read
+  es: `${COMPANY.product} es un producto de ${COMPANY.legalName}, ${COMPANY.mailingAddress}.`,
+};
+
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 /** A day in the site's time zone, in the email's language: "Feb 12, 2027", "12 feb 2027". */
 const day = (iso: string, timeZone: string, language: Language) =>
@@ -364,6 +451,26 @@ export const TEMPLATES = {
           };
     },
   },
+  certificate_expiring: {
+    data: CertificateExpiringData,
+    render: (d: z.infer<typeof CertificateExpiringData>, language: Language): RenderedEmail => {
+      // A name may hold line breaks; a subject is one line.
+      const site = d.siteName.replace(/[\r\n]+/g, ' ');
+      const on = day(`${d.expiresOn}T12:00:00Z`, 'UTC', language);
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: `${site}: su certificado de seguro vence el ${on}`,
+            text: `Hola ${d.firstName}:\n\n${site}: su certificado de seguro vence el ${on}. Puede subir el nuevo aquí:\n\n${d.link}\n\nEl enlace funciona hasta 30 días después de esa fecha. También puede traerlo en su próxima visita.\n\nEntrisa le envía este correo de parte de ${site}, donde usted se registró.\n\n${STOP_FOOTER.es(d.stopLink)}`,
+            listUnsubscribe: d.stopLink,
+          }
+        : {
+            subject: `${site}: your certificate of insurance expires on ${on}`,
+            text: `Hi ${d.firstName},\n\n${site}: your certificate of insurance expires on ${on}. You can upload the new one here:\n\n${d.link}\n\nThe link works until 30 days after that date. You can also bring it to your next visit.\n\nEntrisa sends this for ${site}, where you signed in.\n\n${STOP_FOOTER.en(d.stopLink)}`,
+            listUnsubscribe: d.stopLink,
+          };
+    },
+  },
   visitor_arrived: {
     data: ArrivalData,
     render: (d: ArrivalData, language: Language): RenderedEmail => {
@@ -549,6 +656,64 @@ export const TEMPLATES = {
           };
     },
   },
+  // To the company's own inbox: an owner's answer to the testimonial prompt
+  // (decision 0103). Publishing is by hand: the email says plainly whether the
+  // owner ticked "OK to publish", and a quote without it is marked not OK.
+  testimonial: {
+    data: TestimonialData,
+    render: (d: TestimonialData, language: Language): RenderedEmail => {
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      const rating = TESTIMONIAL_RATING[d.rating][language];
+      if (language === 'es') {
+        const who = `${d.ownerName} (${d.ownerEmail}), dueño de ${d.organizationName}, respondió «¿Cómo le funciona Entrisa en su planta?».`;
+        if (d.rating === 'good') {
+          const consent = d.okToPublish
+            ? 'Se puede publicar en entrisa.com: SÍ, el dueño marcó la casilla.'
+            : 'NO se puede publicar: el dueño no marcó la casilla. Manténgalo privado.';
+          return {
+            // es: needs a native read
+            subject: `${site}: testimonio, ${rating}${d.okToPublish ? ' (se puede publicar)' : ' (no publicar)'}`,
+            // es: needs a native read
+            text: `${who}\n\nRespuesta: ${rating}\nCita: ${d.quote ? `«${d.quote}»` : '(ninguna)'}\nNombre: ${d.name ?? '—'}\nCargo: ${d.title ?? '—'}\nEmpresa: ${d.company ?? '—'}\n\n${consent}\n\nNo se publicó nada. Publicar es a mano.\n\nResponda a ${d.ownerEmail}.`,
+          };
+        }
+        return {
+          // es: needs a native read
+          subject: `${site}: comentarios privados, ${rating}`,
+          // es: needs a native read
+          text: `${who}\n\nRespuesta: ${rating}\n¿Qué podríamos mejorar?\n${d.feedback ?? '(no escribió nada)'}\n\nComentarios privados: no se publican.\n\nResponda a ${d.ownerEmail}.`,
+        };
+      }
+      const who = `${d.ownerName} (${d.ownerEmail}), owner of ${d.organizationName}, answered "How’s Entrisa working for your plant?"`;
+      if (d.rating === 'good') {
+        const consent = d.okToPublish
+          ? 'OK to publish on entrisa.com: YES, the owner ticked the box.'
+          : 'NOT OK to publish: the owner did not tick the box. Keep it private.';
+        return {
+          subject: `${site}: testimonial, ${rating}${d.okToPublish ? ' (OK to publish)' : ' (not OK to publish)'}`,
+          text: `${who}\n\nAnswer: ${rating}\nQuote: ${d.quote ? `"${d.quote}"` : '(none)'}\nName: ${d.name ?? '—'}\nTitle: ${d.title ?? '—'}\nCompany: ${d.company ?? '—'}\n\n${consent}\n\nNothing was published. Publishing is by hand.\n\nReply to ${d.ownerEmail}.`,
+        };
+      }
+      return {
+        subject: `${site}: private feedback, ${rating}`,
+        text: `${who}\n\nAnswer: ${rating}\nWhat could we do better?\n${d.feedback ?? '(nothing written)'}\n\nPrivate feedback: not for publishing.\n\nReply to ${d.ownerEmail}.`,
+      };
+    },
+  },
+  // To the company's own inbox (decision 0101): read by Entrisa, so English
+  // whatever language the sender uses the app in.
+  feature_request: {
+    data: FeatureRequestData,
+    render: (d: FeatureRequestData): RenderedEmail => {
+      // A site's name may hold line breaks; a subject is one line.
+      const site = d.organizationName.replace(/[\r\n]+/g, ' ');
+      return {
+        subject: `Feature request from ${site}`,
+        text: `${d.senderName} (${d.senderEmail}), ${d.role} at ${d.organizationName}, asked:\n\n${d.text}\n\nSent from: ${d.page}\n\nReply to ${d.senderEmail}.`,
+      };
+    },
+  },
   // To the owner who asked for the 60-day refund (decision 0080), in their language.
   guarantee_refunded: {
     data: GuaranteeData,
@@ -565,6 +730,39 @@ export const TEMPLATES = {
         : {
             subject: `We refunded ${amount} and your Entrisa plan has ended`,
             text: `We refunded ${amount} on ${on}. It usually shows on your statement in 5 to 10 business days.\n\nThe plan for ${d.organizationName} has ended. You can sign in and download your records until ${until}.\n\nQuestions? Reply to this email or write to ${COMPANY.email}.`,
+          };
+    },
+  },
+  referral_credit_referrer: {
+    data: ReferralCreditData,
+    render: (d: ReferralCreditData, language: Language): RenderedEmail => {
+      const amount = dollars(d.amountCents);
+      const referred = (d.referredName ?? '').replace(/[\r\n]+/g, ' ');
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: 'Su mes gratis está en camino',
+            text: `${referred} acaba de convertirse en cliente de pago de Entrisa, así que agregamos un mes gratis (${amount}) como crédito. Stripe lo descuenta de su próxima factura.\n\nSu enlace para recomendar y cómo van sus recomendaciones, en Configuración, Recomendar una planta:\n\n${d.link}\n\n--\n${POSTAL_FOOTER.es}`,
+          }
+        : {
+            subject: 'Your free month is on its way',
+            text: `${referred} just became a paying Entrisa customer, so we added a free month (${amount}) as a credit. Stripe takes it off your next invoice.\n\nYour referral link and how your referrals are doing, in Setup, Refer a plant:\n\n${d.link}\n\n--\n${POSTAL_FOOTER.en}`,
+          };
+    },
+  },
+  referral_credit_referred: {
+    data: ReferralCreditData,
+    render: (d: ReferralCreditData, language: Language): RenderedEmail => {
+      const amount = dollars(d.amountCents);
+      return language === 'es'
+        ? {
+            // es: needs a native read
+            subject: 'Agregamos su mes gratis',
+            text: `${d.organizationName} se registró con el enlace de otro sitio de Entrisa, así que agregamos un mes gratis (${amount}) como crédito. Stripe lo descuenta de su próxima factura.\n\n--\n${POSTAL_FOOTER.es}`,
+          }
+        : {
+            subject: 'Your free month has been added',
+            text: `${d.organizationName} signed up through another Entrisa site's link, so we added a free month (${amount}) as a credit. Stripe takes it off your next invoice.\n\n--\n${POSTAL_FOOTER.en}`,
           };
     },
   },
@@ -621,8 +819,11 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
     TEMPLATES.setup_help_request.render(TEMPLATES.setup_help_request.data.parse(d), l),
   documents_expiring: (d, l) =>
     TEMPLATES.documents_expiring.render(TEMPLATES.documents_expiring.data.parse(d), l),
+  certificate_expiring: (d, l) =>
+    TEMPLATES.certificate_expiring.render(TEMPLATES.certificate_expiring.data.parse(d), l),
   cancel_feedback: (d, l) =>
     TEMPLATES.cancel_feedback.render(TEMPLATES.cancel_feedback.data.parse(d), l),
+  feature_request: (d) => TEMPLATES.feature_request.render(TEMPLATES.feature_request.data.parse(d)),
   booking_confirmed: (d, l) =>
     TEMPLATES.booking_confirmed.render(TEMPLATES.booking_confirmed.data.parse(d), l),
   booking_requested: (d, l) =>
@@ -636,12 +837,17 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
   weekly_summary: (d, l) =>
     TEMPLATES.weekly_summary.render(TEMPLATES.weekly_summary.data.parse(d), l),
   daily_log: (d, l) => TEMPLATES.daily_log.render(TEMPLATES.daily_log.data.parse(d), l),
+  testimonial: (d, l) => TEMPLATES.testimonial.render(TEMPLATES.testimonial.data.parse(d), l),
   guarantee_refunded: (d, l) =>
     TEMPLATES.guarantee_refunded.render(TEMPLATES.guarantee_refunded.data.parse(d), l),
   guarantee_refund_notice: (d, l) =>
     TEMPLATES.guarantee_refund_notice.render(TEMPLATES.guarantee_refund_notice.data.parse(d), l),
   location_added: (d, l) =>
     TEMPLATES.location_added.render(TEMPLATES.location_added.data.parse(d), l),
+  referral_credit_referrer: (d, l) =>
+    TEMPLATES.referral_credit_referrer.render(TEMPLATES.referral_credit_referrer.data.parse(d), l),
+  referral_credit_referred: (d, l) =>
+    TEMPLATES.referral_credit_referred.render(TEMPLATES.referral_credit_referred.data.parse(d), l),
 };
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {

@@ -129,11 +129,7 @@ export async function checkDocuments(
         });
       }
     } else if ('token' in d) {
-      const row = await tx
-        .selectFrom('documents')
-        .select(['id', 'kind', sql<string>`to_char(expires_on, 'YYYY-MM-DD')`.as('expires_on')])
-        .where('token_hash', '=', hashToken(d.token))
-        .executeTakeFirst();
+      const row = await currentDocumentByToken(tx, d.token);
       if (!row || row.kind !== d.kind) throw badRequest('That document is no longer on file');
       given.push({
         kind: d.kind,
@@ -263,13 +259,35 @@ export async function expiredDocumentsPolicy(tx: TenantTx): Promise<ExpiredDocum
 
 /** A document on file, as the phone that uploaded it is shown it before offering it again. */
 export async function documentOnFile(tx: TenantTx, token: string): Promise<EntryDocument> {
-  const row = await tx
-    .selectFrom('documents')
-    .select(['kind', sql<string>`to_char(expires_on, 'YYYY-MM-DD')`.as('expires_on')])
-    .where('token_hash', '=', hashToken(token))
-    .executeTakeFirst();
+  const row = await currentDocumentByToken(tx, token);
   if (!row) throw notFound('No such document on file');
   return { kind: row.kind as DocumentKind, expiresOn: row.expires_on };
+}
+
+/**
+ * The document a phone's token stands for: its own, or, where the person
+ * replaced it through a certificate link, the replacement (and its own
+ * replacement, and so on). So a certificate uploaded from the email is the
+ * one offered at the next sign-in.
+ */
+export async function currentDocumentByToken(
+  tx: TenantTx,
+  token: string,
+): Promise<{ id: string; kind: string; expires_on: string } | undefined> {
+  const { rows } = await sql<{ id: string; kind: string; expires_on: string }>`
+    WITH RECURSIVE chain AS (
+      SELECT d.id, d.kind, d.expires_on, 0 AS depth
+        FROM documents d WHERE d.token_hash = ${hashToken(token)}
+      UNION ALL
+      SELECT n.id, n.kind, n.expires_on, chain.depth + 1
+        FROM chain
+        JOIN certificate_links c ON c.document_id = chain.id AND c.new_document_id IS NOT NULL
+        JOIN documents n ON n.id = c.new_document_id
+       WHERE chain.depth < 20
+    )
+    SELECT id, kind, to_char(expires_on, 'YYYY-MM-DD') AS expires_on
+      FROM chain ORDER BY depth DESC LIMIT 1`.execute(tx);
+  return rows[0];
 }
 
 /**
@@ -499,7 +517,7 @@ export async function documentFile(tx: TenantTx, documentId: string) {
     .selectFrom('documents')
     .select(['content_type', 'data', 'kind', 'storage_key'])
     .where('id', '=', documentId)
-    // A person with some of the locations (decision 0097): a file on a visit
+    // A person with some of the locations (decision 0106): a file on a visit
     // they can see, at one of their locations. Otherwise it is not found.
     .where(
       sql<boolean>`(app.location_scope() IS NULL OR EXISTS (

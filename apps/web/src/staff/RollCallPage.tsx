@@ -63,7 +63,7 @@ export function RollCallPage({
   userName: string;
   /**
    * The names of this person's locations when they have some of them (decision
-   * 0097): the list shows the people there, and finishing is for someone with
+   * 0106): the list shows the people there, and finishing is for someone with
    * every location.
    */
   locations?: string[] | null;
@@ -291,7 +291,11 @@ export function RollCallPage({
 
   return (
     <>
-      <Link href="/" className="text-sm font-medium text-accent underline underline-offset-4">
+      {/* A full touch target (WCAG 2.5.8), the same look as before. */}
+      <Link
+        href="/"
+        className="inline-flex min-h-(--spacing-touch) items-center self-start text-sm font-medium text-accent underline underline-offset-4"
+      >
         ← {t('rollCall.back')}
       </Link>
       <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>

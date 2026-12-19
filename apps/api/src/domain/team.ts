@@ -10,7 +10,7 @@
 // - An owner can invite Entrisa as a helper (decision 0074): always the address
 //   in code (COMPANY.email), always an admin, for HELPER_DAYS. It ends by
 //   itself: the session lookup refuses it after that, and a job removes it.
-// - Admins and staff can be given some of a site's locations (decision 0097),
+// - Admins and staff can be given some of a site's locations (decision 0106),
 //   once it has two or more. Owners and the helper always have every one.
 //   Changing anyone's locations takes someone with every location: a person
 //   with some of them cannot widen anyone's, their own included.
@@ -71,7 +71,7 @@ export async function listTeam(tx: TenantTx, actor: Actor): Promise<TeamMember[]
       'u.role',
       'u.helper_until',
       sql<boolean>`NOT EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id)`.as('invited'),
-      // Their locations (decision 0097): none listed means every location, as
+      // Their locations (decision 0106): none listed means every location, as
       // it does for an owner, the helper, and everyone at a one-location site.
       sql<{ id: string; name: string }[] | null>`(
         SELECT json_agg(json_build_object('id', l.id, 'name', l.name) ORDER BY l.created_at, l.id)
@@ -96,7 +96,7 @@ export async function listTeam(tx: TenantTx, actor: Actor): Promise<TeamMember[]
 }
 
 /**
- * Sets someone's locations (decision 0097): null for every location, or some
+ * Sets someone's locations (decision 0106): null for every location, or some
  * of the site's. Refused for an owner (always every location), at a site with
  * one location, and to anyone who does not have every location themselves,
  * whatever the route allowed.

@@ -1,4 +1,4 @@
-// Per-location permissions (decision 0097), in English and Spanish:
+// Per-location permissions (decision 0106), in English and Spanish:
 // - Team at a site with one location looks as it always has: no location choice.
 // - At a site with two, inviting or editing an admin or staff member offers
 //   "All locations" (chosen) or specific locations, and the list shows a

@@ -72,6 +72,10 @@ export const es: Messages = {
   'document.insurance.title': 'Certificado de seguro',
   'document.insurance.intro': 'Tome una foto de su certificado de seguro o elija el PDF.',
   'document.file': 'Foto o PDF del certificado',
+  // es: needs a native read
+  'document.chooseFile': 'Elegir archivo',
+  // es: needs a native read
+  'document.noFile': 'Ningún archivo elegido',
   'document.fileRequired': 'Agregue una foto o un PDF del certificado.',
   'document.fileTooLarge':
     'Ese archivo es demasiado grande. Tome una foto o elija un PDF más pequeño.',
@@ -116,6 +120,10 @@ export const es: Messages = {
   'agreement.clear': 'Borrar',
   'agreement.typedOnly': 'No puedo dibujar una firma. Firmar solo con mi nombre escrito.',
   'agreement.drawingRequired': 'Dibuje su firma, o elija firmar solo con su nombre escrito.',
+  // es: needs a native read
+  'agreement.formOf': 'Formulario {n} de {total}',
+  // es: needs a native read
+  'agreement.previousSaved': 'Firmado: {title}. Su firma está guardada.',
   'agreement.sign': 'Acepto y firmo',
   'agreement.alreadySigned': 'Ya firmó {title} (el {date}).',
   'agreement.view': 'Ver',
