@@ -50,6 +50,19 @@ reading of a contractor's certificate) and 0102 (the demo tabs). **Amends
   scrolling, as `useNewScreen` does, so the tab bar stays in view under the
   demo banner.
 
+- **/contractor-coi-tracking says what /contractor-sign-in says about the
+  date** (decision 0109). Entrisa reads the certificate and fills in the
+  expiration date when it can read it clearly, the contractor checks it before
+  it is saved, and the contractor types it when it cannot be read clearly.
+  Staff can open the file and what was read from the visit. The FAQ asks "Does
+  it read the date off the certificate?" on both pages, with the same answer.
+  This **amends 0107's** "the COI page says the contractor types the
+  expiration date and never suggests Entrisa reads it (certificate reading is
+  not live)". That held only while reading was not live. Its test now holds
+  the page to 0109's wording instead: same question and answer as
+  /contractor-sign-in, the old claim gone, never "verified", nothing
+  "automatic". This item depends on reading being on in production.
+
 ## Tests
 
 `e2e/demo-tabs.spec.ts`: every tab whole on the screen at 320, 360, 375, 390

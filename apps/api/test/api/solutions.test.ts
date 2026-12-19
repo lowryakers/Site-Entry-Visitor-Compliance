@@ -378,14 +378,42 @@ describe('the buyer-question pages (decision 0107)', () => {
     },
   );
 
-  it('never says or hints that Entrisa reads a certificate’s date: the contractor types it', async () => {
+  it('say the same about reading a certificate’s date on both contractor pages, as decision 0109 approved (0111)', async () => {
+    // 0107 had the COI page say the contractor types the date, while reading
+    // was not live. With 0109 live, both pages ask and answer the same thing.
+    const question = {
+      en: 'Does it read the date off the certificate?',
+      es: '¿Lee la fecha del certificado?',
+    };
+    const answerOn = (path: string, lang: 'en' | 'es') =>
+      SOLUTIONS.find((x) => x.path === path)?.faq.find((f) => f.q[lang] === question[lang])?.a[
+        lang
+      ];
+    for (const lang of ['en', 'es'] as const) {
+      const signIn = answerOn('/contractor-sign-in', lang);
+      expect(signIn, lang).toBeTruthy();
+      expect(answerOn('/contractor-coi-tracking', lang), lang).toBe(signIn);
+    }
     const coi = SOLUTIONS.find((x) => x.path === '/contractor-coi-tracking');
     const words =
       decode(JSON.stringify(coi)) + main((await get(on, '/contractor-coi-tracking')).body);
+    // The old claim is gone, and nothing oversells the reading.
     expect(words).not.toMatch(
-      /\breads?\b|\breading\b|\bscanned\b|\bextract|\bautomatic|\bAI\b|not yet|todav[ií]a no|\blee\b/i,
+      /types its expiration date|date they type|escribe su fecha|que escribe\.|Who types|verifi|verificad|\bautomatic|\bAI\b|not yet|todav[ií]a no/i,
     );
-    expect(words).toContain('types its expiration date');
+    expect(words).toContain('when it can read it clearly');
+    expect(words).toContain('the contractor checks it before it is saved');
+    // The FAQ's structured data carries the same question and answer.
+    const ld = [
+      ...(await get(on, '/contractor-coi-tracking')).body.matchAll(
+        /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+      ),
+    ]
+      .map((m) => m[1] ?? '')
+      .join('');
+    expect(ld).toContain(question.en);
+    expect(ld).toContain('the contractor checks it before it is saved');
+    expect(ld).not.toContain('Who types');
   });
 
   it('promise no safety or compliance outcome', async () => {
