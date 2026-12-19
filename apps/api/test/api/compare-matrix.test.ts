@@ -338,7 +338,7 @@ describe('/compare and /es/compare', () => {
       const html = await get(path);
       expect(html).toContain(`<html lang="${lang}">`);
       const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '');
-      expect(title).toBe(MATRIX_TEXT.title[lang]);
+      expect(title).toBe(MATRIX_TEXT.title[lang].replace('{year}', MATRIX.checked_on.slice(0, 4)));
       expect(title.length).toBeLessThanOrEqual(60);
       expect(title.endsWith(' | Entrisa')).toBe(true);
       const description = decode(

@@ -1,0 +1,130 @@
+{
+  "/": {
+    "lastmod": "2026-12-19",
+    "sha256": "03b06b43c95173aedabc797f6803593799076306f20ca2c6667d92468c2d0600"
+  },
+  "/terms": {
+    "lastmod": "2026-12-18",
+    "sha256": "f363241fbf16ab0a641ae712770a7a0bdac1a84e6eab89a706b0ca578b250d55"
+  },
+  "/privacy": {
+    "lastmod": "2026-12-18",
+    "sha256": "d63ac1cb2fb8beacb798e75e2b95db0b527a816114132bd2513ec38827047e50"
+  },
+  "/dpa": {
+    "lastmod": "2026-12-18",
+    "sha256": "cfb7deeb14b2b12bb3759706e029fdd776d3f76488f726855e661809d22b7869"
+  },
+  "/support": {
+    "lastmod": "2026-12-18",
+    "sha256": "d53e66a95e12de1be9f0948b0345bdbf1ece2a866c8931584e09bd5212077790"
+  },
+  "/plain-terms": {
+    "lastmod": "2026-12-18",
+    "sha256": "fbc5c57be52cb7835c2cf4428b7d3a6785b05dc231f764deab97b9397dbbf876"
+  },
+  "/quickstart": {
+    "lastmod": "2026-12-15",
+    "sha256": "f3e78f5d4be1ac8a0eee5ffa7ba8c227eae395c75d3f296439fedc1b2c168e67"
+  },
+  "/security": {
+    "lastmod": "2026-12-15",
+    "sha256": "1c58caf24cb6cc7569631c392436be1c3c288974aee28b4d9fbdd5cf0748902e"
+  },
+  "/agents": {
+    "lastmod": "2026-12-17",
+    "sha256": "1f6b7d011cc0927826b3a49ae436deb37b1c5978a6bc2c31fa2674d355cd07fc"
+  },
+  "/record": {
+    "lastmod": "2026-12-14",
+    "sha256": "50b80e856eb2810ae0481b640d8f1e9cf1b57c54fe9555e4f28fc3d58e499619"
+  },
+  "/about": {
+    "lastmod": "2026-12-19",
+    "sha256": "3ace24230d613fa847a2199c5f3846fd6c816ee3b8cbb9511240c4b18087e9ce"
+  },
+  "/food-plant-visitor-sign-in": {
+    "lastmod": "2026-12-15",
+    "sha256": "6936d0e6d69dc87037ee561d2c44f9480ba3390135a10f0dfa11ca85760c62ee"
+  },
+  "/visitor-management-for-manufacturing": {
+    "lastmod": "2026-12-15",
+    "sha256": "ec02ef2cfd75343bb7d075e40e2207390d77f67c12b008ea1d296b1d1fae9148"
+  },
+  "/contractor-sign-in": {
+    "lastmod": "2026-12-15",
+    "sha256": "a03962c9832227bc89e946b3fb6fda80b6349453296e0910ebb8a9a54adda1bb"
+  },
+  "/warehouse-driver-check-in": {
+    "lastmod": "2026-12-15",
+    "sha256": "6345d4a360d94c3087cc7add5d15d8dc7854994dc3f7373535f68911477b025b"
+  },
+  "/digital-visitor-log": {
+    "lastmod": "2026-12-15",
+    "sha256": "77318954c9478be9503ff22c5918e982d1dc8e731a6b59748f50adfe53b03467"
+  },
+  "/contractor-coi-tracking": {
+    "lastmod": "2026-12-19",
+    "sha256": "206c50ef453501fa37e115bed0df20a391a3948db977c574a43a2465e1c77b10"
+  },
+  "/emergency-roll-call": {
+    "lastmod": "2026-12-19",
+    "sha256": "6900c4184796341bd40445c0dc69d052aa2bf709478f8f1ce197d396d5f22e18"
+  },
+  "/visitor-sign-in-sheet": {
+    "lastmod": "2026-12-13",
+    "sha256": "393ffb7d848ea3748e860f6ff9ac7853c0b44c2481d9abd6fefec0ec34f49aa7"
+  },
+  "/visitor-policy-template": {
+    "lastmod": "2026-12-13",
+    "sha256": "fb0b8719c7bff5e37c46752ff412acb5dabe6a55255cc510c1f93bd7b846fb0e"
+  },
+  "/visitor-health-questionnaire": {
+    "lastmod": "2026-12-15",
+    "sha256": "584148d6d19b4d3e5efa56fe6f38f640d1f203b82b77e186a65bfb0bef4c54b0"
+  },
+  "/qr-sign-in-poster": {
+    "lastmod": "2026-12-13",
+    "sha256": "357fb5fe37f09d8d87716ced19fdc3047fbcc74f3e525b54f8ea2860a9234593"
+  },
+  "/envoy-alternative": {
+    "lastmod": "2026-12-19",
+    "sha256": "2fe58494c66274cc3fdc49ca69131e2b0deed74563877e93eec4624113e7069b"
+  },
+  "/swipedon-alternative": {
+    "lastmod": "2026-12-19",
+    "sha256": "c9e16f16b1c5c3e1e2ac5858f1918cfe66fc3139ae9b4c0a112973dfc83bb03f"
+  },
+  "/greetly-alternative": {
+    "lastmod": "2026-12-19",
+    "sha256": "002c900ef02d1adde6faff19c45c3c3023a51df8d6a698bd255e55709aa46f7a"
+  },
+  "/ilobby-alternative": {
+    "lastmod": "2026-12-19",
+    "sha256": "34391014235d1e6a1c1d78bbbb03f34559f075a9ff72a23f334710016281e8bb"
+  },
+  "/visitor-management-software-cost": {
+    "lastmod": "2026-12-19",
+    "sha256": "6ca9c3f9c779de85bb2654fd98f7d82d2e247562d357f234c7572051efb5298e"
+  },
+  "/es/visitor-management-software-cost": {
+    "lastmod": "2026-12-19",
+    "sha256": "2f4f0ec760c161ded2099c94292fbf30695f1ada68128eff9b14c4a3d45b095d"
+  },
+  "/compare": {
+    "lastmod": "2026-12-19",
+    "sha256": "3a1659ca76301fd131165b220ee4e2d078185843ab1fba228bcf9664e78956ca"
+  },
+  "/es/compare": {
+    "lastmod": "2026-12-19",
+    "sha256": "0b9c11251c9e9bde39ae61e39d345e5ac05b5d4575342ba8d0a35f552b526f36"
+  },
+  "/dock-scheduling": {
+    "lastmod": "2026-12-15",
+    "sha256": "eacde48c428f291d8b8cd1ba006a02ea448627000f2d3f41ce7bf55060685d16"
+  },
+  "/for-your-site": {
+    "lastmod": "2026-12-18",
+    "sha256": "69df0a33631844d850b0144564bb1e3d24a297f847b9b9736df20d287d74211a"
+  }
+}

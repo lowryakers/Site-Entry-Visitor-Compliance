@@ -1,5 +1,6 @@
-// The solution pages (decision 0051): one template, six pages, one for each
-// problem a buyer searches for. Each says what happens at the gate, step by
+// The solution pages (decision 0051): one template, eight pages, one for each
+// problem a buyer searches for (two of them, decision 0107, a buyer's question
+// in their own words). Each says what happens at the gate, step by
 // step, naming the screens a site really sees; what the site gets; the price;
 // and a few questions, with the FAQ data built from the same words.
 //
@@ -663,6 +664,273 @@ export const SOLUTIONS: readonly Solution[] = [
         a: {
           en: 'Yes. The poster and every screen a visitor sees are in English and Spanish.',
           es: 'Sí. El cartel y todas las pantallas que ve un visitante están en inglés y en español.',
+        },
+      },
+    ],
+  },
+
+  // Buyer questions (decision 0107): the H1 is the question in the buyer's own
+  // words, and the lead answers it in two sentences, naming Entrisa and the
+  // price.
+  // es: needs a native read
+  {
+    path: '/contractor-coi-tracking',
+    name: {
+      en: 'Contractor COI tracking',
+      es: 'Control de certificados de seguro de contratistas',
+    },
+    title: {
+      en: `Contractor COI Tracking for Small Plants | ${P}`,
+      es: `Control de certificados de seguro de contratistas | ${P}`,
+    },
+    description: {
+      en: 'Keep track of contractor certificates of insurance at a small plant: uploaded on the contractor’s phone, flagged when expired, with reminder emails.',
+      es: 'Lleve el control de los certificados de seguro de los contratistas en una planta pequeña: subidos desde su teléfono, señalados al vencer, con correos de aviso.',
+    },
+    h1: {
+      en: 'How do I keep track of contractor certificates of insurance at a small plant?',
+      es: '¿Cómo llevo el control de los certificados de seguro de los contratistas en una planta pequeña?',
+    },
+    lead: {
+      en: `With ${P}, each contractor adds their certificate of insurance on their own phone when they sign in, and an expired or missing one is flagged for your staff, or stops sign-in if your site chooses. It is ${MONTHLY} a month per location, and owners and admins get an email ${REMIND} days before a certificate expires.`,
+      es: `Con ${P}, cada contratista agrega su certificado de seguro en su propio teléfono al registrarse, y uno vencido o faltante se señala a su personal, o detiene el registro si su sitio lo elige. Cuesta ${MONTHLY} USD al mes por ubicación, y los propietarios y administradores reciben un correo ${REMIND} días antes de que venza un certificado.`,
+    },
+    steps: [
+      {
+        en: '<strong>They add the certificate at sign-in.</strong> A contractor scans your poster, chooses Contractor, then adds a photo or a PDF of the certificate and types its expiration date, on their own phone. On their next visit from the same phone, it is offered again with one tap while it is current.',
+        es: '<strong>Agregan el certificado al registrarse.</strong> Un contratista escanea su cartel, elige Contratista y luego agrega una foto o un PDF del certificado y escribe su fecha de vencimiento, en su propio teléfono. En su siguiente visita desde el mismo teléfono, se le vuelve a ofrecer con un toque mientras esté vigente.',
+      },
+      {
+        en: '<strong>Expired or missing certificates are flagged.</strong> The contractor appears in <strong>On site now</strong> marked “Insurance expired” or “No insurance on file”. If your site chooses, an expired or missing certificate stops sign-in instead, and the refusal is recorded.',
+        es: '<strong>Los certificados vencidos o faltantes se señalan.</strong> El contratista aparece en <strong>En el sitio ahora</strong> marcado “Seguro vencido” o “Sin seguro en archivo”. Si su sitio lo elige, un certificado vencido o faltante detiene el registro, y el rechazo queda registrado.',
+      },
+      {
+        en: `<strong>Reminders go out before it expires.</strong> Owners and admins get an email ${REMIND} days before a certificate expires. A contractor who gave an email address gets their own reminder, with a link to upload the new certificate and a link to stop those reminders.`,
+        es: `<strong>Los avisos salen antes de que venza.</strong> Los propietarios y administradores reciben un correo ${REMIND} días antes de que venza un certificado. Un contratista que dio su correo recibe su propio aviso, con un enlace para subir el certificado nuevo y un enlace para dejar de recibir esos avisos.`,
+      },
+      {
+        en: '<strong>The record is ready for an audit.</strong> Open <strong>Visit log</strong> → <strong>Records for an auditor</strong> and download one PDF: each certificate is in it, with whether it was current on the day of the visit.',
+        es: '<strong>El registro está listo para una auditoría.</strong> Abra <strong>Registro de visitas</strong> → <strong>Registros para un auditor</strong> y descargue un PDF: cada certificado está en él, indicando si estaba vigente el día de la visita.',
+      },
+    ],
+    after: [
+      {
+        en: 'For the rest of contractor sign-in, with your questions and contractor rules, see <a href="/contractor-sign-in">contractor sign-in</a>.',
+        es: 'Para el resto del registro de contratistas, con sus preguntas y reglas para contratistas, vea <a href="/contractor-sign-in">registro de contratistas</a>.',
+      },
+    ],
+    figure: {
+      file: '/guides/quickstart-on-site.png',
+      width: 870,
+      height: 734,
+      alt: {
+        en: 'The On site now list with four people signed in, each with their visitor type, company, host and arrival time.',
+        es: 'La lista En el sitio ahora con cuatro personas registradas, cada una con su tipo de visitante, empresa, anfitrión y hora de llegada.',
+      },
+      caption: {
+        en: 'Sample data: On site now, everyone signed in right now.',
+        es: 'Datos de ejemplo: En el sitio ahora, todas las personas registradas en este momento.',
+      },
+    },
+    get: [
+      {
+        en: 'The certificate collected on the contractor’s phone, as a photo or a PDF, with the expiration date they type.',
+        es: 'El certificado recibido en el teléfono del contratista, como foto o PDF, con la fecha de vencimiento que escribe.',
+      },
+      {
+        en: 'One tap to reuse it on the next visit while it is current.',
+        es: 'Un toque para reutilizarlo en la siguiente visita mientras esté vigente.',
+      },
+      {
+        en: 'Expired or missing certificates flagged for staff, or sign-in stopped, as your site chooses.',
+        es: 'Certificados vencidos o faltantes señalados al personal, o el registro detenido, como su sitio elija.',
+      },
+      {
+        en: `An email to owners and admins ${REMIND} days before a certificate expires.`,
+        es: `Un correo a los propietarios y administradores ${REMIND} días antes de que venza un certificado.`,
+      },
+      {
+        en: 'A reminder to the contractor with an upload link, on unless you turn it off in <strong>Setup</strong> → <strong>Emails</strong>.',
+        es: 'Un aviso al contratista con un enlace para subirlo, activado a menos que lo apague en <strong>Configuración</strong> → <strong>Correos</strong>.',
+      },
+      {
+        en: 'A late certificate added by staff with <strong>Add file</strong>, with the visit still showing how it stood at sign-in.',
+        es: 'Un certificado tardío agregado por el personal con <strong>Agregar archivo</strong>, con la visita mostrando cómo estaba al registrarse.',
+      },
+      {
+        en: 'Each certificate in the audit PDF, with whether it was current on the day.',
+        es: 'Cada certificado en el PDF de auditoría, indicando si estaba vigente ese día.',
+      },
+    ],
+    faq: [
+      {
+        q: {
+          en: 'What if a certificate has expired?',
+          es: '¿Qué pasa si un certificado está vencido?',
+        },
+        a: {
+          en: 'By default the contractor is let in and your staff see “Insurance expired” on the visit. A site can choose to stop sign-in instead: the contractor is told to see staff, and the refusal is recorded.',
+          es: 'De forma predeterminada se deja pasar al contratista y su personal ve “Seguro vencido” en la visita. Un sitio puede elegir detener el registro: se le pide al contratista que vea al personal, y el rechazo queda registrado.',
+        },
+      },
+      {
+        q: {
+          en: 'Who gets the reminder emails?',
+          es: '¿Quién recibe los correos de aviso?',
+        },
+        a: {
+          en: `Owners and admins get one email listing the certificates that expire within ${REMIND} days. A contractor who gave an email address also gets their own, with a link to upload the new certificate, unless your site turns these off; each one has a link to stop them.`,
+          es: `Los propietarios y administradores reciben un correo con los certificados que vencen en ${REMIND} días o menos. Un contratista que dio su correo también recibe el suyo, con un enlace para subir el certificado nuevo, a menos que su sitio los apague; cada uno tiene un enlace para dejar de recibirlos.`,
+        },
+      },
+      {
+        q: {
+          en: 'Who types the expiration date?',
+          es: '¿Quién escribe la fecha de vencimiento?',
+        },
+        a: {
+          en: 'The contractor types it when they add the certificate. Your staff can open the file from the visit to check it.',
+          es: 'El contratista la escribe al agregar el certificado. Su personal puede abrir el archivo desde la visita para revisarla.',
+        },
+      },
+      {
+        q: {
+          en: 'What does an auditor see?',
+          es: '¿Qué ve un auditor?',
+        },
+        a: {
+          en: 'The audit PDF shows each visit’s certificate and whether it was current on the day. You download it from <strong>Visit log</strong> → <strong>Records for an auditor</strong> for any range up to a year.',
+          es: 'El PDF de auditoría muestra el certificado de cada visita y si estaba vigente ese día. Se descarga desde <strong>Registro de visitas</strong> → <strong>Registros para un auditor</strong> para cualquier periodo de hasta un año.',
+        },
+      },
+    ],
+  },
+
+  // es: needs a native read
+  {
+    path: '/emergency-roll-call',
+    name: {
+      en: 'Emergency roll call',
+      es: 'Pase de lista de emergencia',
+    },
+    title: {
+      en: `Emergency Roll Call for Visitors & Contractors | ${P}`,
+      es: `Pase de lista de emergencia para visitantes y contratistas | ${P}`,
+    },
+    description: {
+      en: 'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even with no signal.',
+      es: 'Sepa qué visitantes y contratistas están en el sitio en una evacuación: una lista en vivo que puede imprimir y un pase de lista desde cualquier teléfono del personal, aun sin señal.',
+    },
+    h1: {
+      en: 'How can I know which visitors and contractors are on site during an evacuation?',
+      es: '¿Cómo sé qué visitantes y contratistas están en el sitio durante una evacuación?',
+    },
+    lead: {
+      en: `With ${P}, everyone who signs in is on a live <strong>On site now</strong> list, and in an alarm anyone on your team can start a roll call on their phone and mark each person accounted for. It is ${MONTHLY} a month per location, and the roll call works even with no signal.`,
+      es: `Con ${P}, cada persona que se registra aparece en una lista en vivo, <strong>En el sitio ahora</strong>, y en una alarma cualquier persona de su equipo puede iniciar un pase de lista en su teléfono y marcar a cada persona como localizada. Cuesta ${MONTHLY} USD al mes por ubicación, y el pase de lista funciona aun sin señal.`,
+    },
+    steps: [
+      {
+        en: '<strong>Everyone signs in at the gate.</strong> Visitors, contractors and drivers scan your poster and sign in on their own phone, and appear in <strong>On site now</strong> while they are signed in.',
+        es: '<strong>Todos se registran en la entrada.</strong> Visitantes, contratistas y conductores escanean su cartel y se registran en su propio teléfono, y aparecen en <strong>En el sitio ahora</strong> mientras están registrados.',
+      },
+      {
+        en: '<strong>See who is on site, or print it.</strong> Open <strong>On site now</strong> from any staff phone, and tap <strong>Print list</strong> to have it on paper for an evacuation.',
+        es: '<strong>Vea quién está en el sitio, o imprímalo.</strong> Abra <strong>En el sitio ahora</strong> desde cualquier teléfono del personal, y toque <strong>Imprimir lista</strong> para tenerla en papel para una evacuación.',
+      },
+      {
+        en: '<strong>Start a roll call.</strong> In an alarm, anyone on your team taps <strong>Roll call</strong> and marks each person accounted for as they are found. The roll call is shared across staff phones, and the people not yet accounted for are listed first.',
+        es: '<strong>Inicie un pase de lista.</strong> En una alarma, cualquier persona de su equipo toca <strong>Pase de lista</strong> y marca a cada persona como localizada al encontrarla. El pase de lista se comparte entre los teléfonos del personal, y las personas aún no localizadas aparecen primero.',
+      },
+      {
+        en: '<strong>No signal? It still works.</strong> The phone keeps the last <strong>On site now</strong> list it loaded. A roll call started with no signal works from that list, and the phone sends it when the signal is back.',
+        es: '<strong>¿Sin señal? Sigue funcionando.</strong> El teléfono guarda la última lista de <strong>En el sitio ahora</strong> que cargó. Un pase de lista iniciado sin señal funciona con esa lista, y el teléfono lo envía cuando vuelve la señal.',
+      },
+    ],
+    after: [
+      {
+        en: `Each roll call is kept with your site’s records, as a drill record, and is in the audit PDF. ${P} shows who signed in and who has been marked accounted for; your emergency plan decides the rest.`,
+        es: `Cada pase de lista se guarda con los registros de su sitio, como registro del simulacro, y aparece en el PDF de auditoría. ${P} muestra quién se registró y a quién se marcó como localizado; su plan de emergencia decide el resto.`,
+      },
+      {
+        en: 'For sign-in at a manufacturing plant, with safety rules and contractors, see <a href="/visitor-management-for-manufacturing">visitor management for manufacturing</a>.',
+        es: 'Para el registro en una planta de manufactura, con reglas de seguridad y contratistas, vea <a href="/visitor-management-for-manufacturing">control de visitantes para manufactura</a>.',
+      },
+    ],
+    figure: {
+      file: '/guides/quickstart-roll-call.png',
+      width: 970,
+      height: 754,
+      alt: {
+        en: 'An evacuation roll call: 2 of 4 accounted for, with the two still missing listed first.',
+        es: 'Un pase de lista de evacuación: 2 de 4 localizados, con los dos que faltan primero.',
+      },
+      caption: {
+        en: 'Sample data: an evacuation roll call, tapping each person when found.',
+        es: 'Datos de ejemplo: un pase de lista de evacuación, tocando a cada persona al encontrarla.',
+      },
+    },
+    get: [
+      {
+        en: 'A live <strong>On site now</strong> list of visitors, contractors and drivers, from any staff phone.',
+        es: 'Una lista en vivo de <strong>En el sitio ahora</strong> con visitantes, contratistas y conductores, desde cualquier teléfono del personal.',
+      },
+      {
+        en: 'The same list on paper, with <strong>Print list</strong>.',
+        es: 'La misma lista en papel, con <strong>Imprimir lista</strong>.',
+      },
+      {
+        en: 'A roll call started from any staff phone and shared across them, one tap per person.',
+        es: 'Un pase de lista iniciado desde cualquier teléfono del personal y compartido entre ellos, un toque por persona.',
+      },
+      {
+        en: 'A roll call that starts and runs with no signal, from the list saved on the phone, and syncs when the signal is back.',
+        es: 'Un pase de lista que se inicia y funciona sin señal, con la lista guardada en el teléfono, y se sincroniza cuando vuelve la señal.',
+      },
+      {
+        en: 'Each roll call kept as a drill record, with your site’s records and in the audit PDF.',
+        es: 'Cada pase de lista guardado como registro del simulacro, con los registros de su sitio y en el PDF de auditoría.',
+      },
+    ],
+    faq: [
+      {
+        q: {
+          en: 'What if there is no signal outside?',
+          es: '¿Qué pasa si no hay señal afuera?',
+        },
+        a: {
+          en: 'The roll call still starts, from the <strong>On site now</strong> list saved on that phone, and the screen says when that list was saved. People who signed in on other phones since then may be missing from it. Taps are sent when the signal is back.',
+          es: 'El pase de lista se inicia de todos modos, con la lista de <strong>En el sitio ahora</strong> guardada en ese teléfono, y la pantalla dice cuándo se guardó. Puede que falten personas que se registraron en otros teléfonos desde entonces. Los toques se envían cuando vuelve la señal.',
+        },
+      },
+      {
+        q: {
+          en: 'Can more than one person take the roll call?',
+          es: '¿Puede tomar el pase de lista más de una persona?',
+        },
+        a: {
+          en: 'Yes. The roll call is shared across staff phones, so each person marked accounted for on one phone shows on the others.',
+          es: 'Sí. El pase de lista se comparte entre los teléfonos del personal, así que cada persona marcada como localizada en un teléfono aparece en los demás.',
+        },
+      },
+      {
+        q: {
+          en: 'Are roll calls kept?',
+          es: '¿Se guardan los pases de lista?',
+        },
+        a: {
+          en: 'Yes. Each roll call is kept with your site’s records as a drill record, and the audit PDF lists each one in its range.',
+          es: 'Sí. Cada pase de lista se guarda con los registros de su sitio como registro del simulacro, y el PDF de auditoría incluye cada uno de su periodo.',
+        },
+      },
+      {
+        q: {
+          en: 'Does this replace our emergency plan?',
+          es: '¿Esto reemplaza nuestro plan de emergencia?',
+        },
+        a: {
+          en: `No. ${P} shows who signed in and who has been marked accounted for. Your emergency plan, and the people who run it, decide the rest.`,
+          es: `No. ${P} muestra quién se registró y a quién se marcó como localizado. Su plan de emergencia, y las personas que lo llevan a cabo, deciden el resto.`,
         },
       },
     ],
