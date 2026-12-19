@@ -62,6 +62,14 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /warehouse-driver-check-in',
     'GET /digital-visitor-log',
     'GET /dock-scheduling',
+    // Buyer questions on the solution template (decision 0107).
+    'GET /contractor-coi-tracking',
+    'GET /emergency-roll-call',
+    // Company facts (decision 0107).
+    'GET /about',
+    // The front page's pricing section, as an address (decision 0107): a 301, no body.
+    'GET /pricing',
+    'GET /pricing/',
     // The free tools (decision 0053): three pages of files, and the QR poster
     // maker's form and its POST (rate-limited, nothing stored).
     'GET /visitor-sign-in-sheet',

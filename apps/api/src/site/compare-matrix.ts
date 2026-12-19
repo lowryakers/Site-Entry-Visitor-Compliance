@@ -82,6 +82,8 @@ export function matrixPage(lang: Lang, appUrl: string, demo = false): string {
     days: String(TRIAL_DAYS),
     date,
     count: String(MATRIX.features.length),
+    // The title's year (decision 0107): the year the data was checked.
+    year: MATRIX.checked_on.slice(0, 4),
   };
   const signup = `${escapeHtml(appUrl)}/signup?from=${MATRIX_FROM}`;
   const vendors: readonly MatrixCompetitor[] = MATRIX.competitors;
@@ -168,7 +170,7 @@ ${more.join('\n')}
 <p class="tm">${escapeHtml(MATRIX.vendor_trademark_note[lang])}</p>
 </main>`;
 
-  return layout(t('title'), t('description'), appUrl, body, STYLE, {
+  return layout(t('title', values), t('description'), appUrl, body, STYLE, {
     path: MATRIX_PATHS[lang],
     demo,
     signupFrom: MATRIX_FROM,

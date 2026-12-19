@@ -1,5 +1,6 @@
 // Privacy 2026-12-15 and DPA 2026-12-6 (decision 0108): AI reading as Lowry
-// approved it for the Anthropic batch (December 18, 2026), and nothing else.
+// approved it for the Anthropic batch (December 18, 2026), with his two wording
+// fixes of the same day, and nothing else.
 // Each new file is its predecessor with exactly the listed changes, so a stray
 // edit fails here. Terms stay 2026-12-8.
 import { LEGAL_VERSIONS } from '@app/shared/legal';
@@ -19,20 +20,24 @@ const versionLine = (doc: 'privacy' | 'dpa', v?: string) =>
 
 // ── The approved wording, word for word ────────────────────────────────────
 
-const PRIVACY_S3 =
+// As approved, then the Entrisa half taken out: the sentence it follows already
+// says Entrisa does not use visitor information to train AI models.
+const PRIVACY_S3_APPROVED =
   'Some features use an AI model from Anthropic to read or draft text for the site, as described in section 4. Entrisa does not use visitor information to train AI models, and Anthropic does not use it to train its models.';
+const PRIVACY_S3 =
+  'Some features use an AI model from Anthropic to read or draft text for the site, as described in section 4. Anthropic does not use visitor information to train its models.';
 const PRIVACY_S3_AFTER = 'not use visitor information for advertising or to train AI models.';
 
 const PRIVACY_COI =
   '- **Reading certificates of insurance:** when a certificate of insurance is uploaded, Entrisa sends the file to Anthropic to read the insurer, the insured, policy numbers, dates, coverage and limits. The result is shown to a person, who confirms or corrects it before it is saved. The confirmed details are kept with the document, on the same schedule as the document. Anthropic deletes the file within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires. Screening answers are never part of a certificate and are never sent.';
 
-// As approved, then "does not use it" becomes "does not use them" (the sheets).
+// As approved, then "does not use it" and "must keep it" become "them" (the sheets).
 const PRIVACY_SHEETS_APPROVED =
   "- **Scanning old paper sign-in sheets:** if an owner or admin uploads photos or PDFs of filled-out paper sign-in sheets, Entrisa sends them to Anthropic to read each row (date, visitor name, company, host, times in and out). The owner checks and confirms the rows beside the image. Confirmed rows are kept as scanned paper records, labeled as not signed in Entrisa, and kept apart from visits signed in Entrisa. They are deleted on the site's retention period, like the site's other records. The original scan is kept with its fingerprint. Entrisa does not read or keep answers to health or screening questions from a sheet, and tells Anthropic not to return them. Anthropic deletes the sheets it receives within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.";
 const PRIVACY_SHEETS = PRIVACY_SHEETS_APPROVED.replace(
   'within 30 days and does not use it to train',
   'within 30 days and does not use them to train',
-);
+).replace('unless it must keep it longer', 'unless it must keep them longer');
 
 /** The bullet the two new ones follow ("Drafts from a paper form"), by its last words. */
 const PAPER_FORM_BULLET_END =
@@ -77,16 +82,35 @@ afterAll(async () => {
 describe('Privacy 2026-12-15', () => {
   it('is in force; Terms stay 2026-12-8', () => {
     expect(LEGAL_VERSIONS).toEqual({ terms: '2026-12-8', privacy: '2026-12-15', dpa: '2026-12-6' });
-    expect(versionLine('privacy')).toMatch(
-      /^\*\*Version 2026-12-15\.\*\* Effective date: [A-Z][a-z]+ \d{1,2}, 2026\.$/,
+    // The day it merged, in Mountain Time (Lowry, December 18).
+    expect(versionLine('privacy')).toBe(
+      '**Version 2026-12-15.** Effective date: December 18, 2026.',
     );
   });
 
-  it('only fixes "it" to "them" in the sheets bullet, as approved', () => {
+  it('only fixes "it" to "them" twice in the sheets bullet, as approved', () => {
     expect(PRIVACY_SHEETS).not.toBe(PRIVACY_SHEETS_APPROVED);
-    expect(PRIVACY_SHEETS.replace('use them to train', 'use it to train')).toBe(
-      PRIVACY_SHEETS_APPROVED,
-    );
+    expect(
+      PRIVACY_SHEETS.replace('use them to train', 'use it to train').replace(
+        'must keep them longer',
+        'must keep it longer',
+      ),
+    ).toBe(PRIVACY_SHEETS_APPROVED);
+  });
+
+  it('says once, in section 3, that visitor information does not train AI models: Entrisa in the sentence before, Anthropic in the new one', () => {
+    expect(
+      PRIVACY_S3_APPROVED.replace(
+        'Entrisa does not use visitor information to train AI models, and Anthropic does not use it to train its models.',
+        'Anthropic does not use visitor information to train its models.',
+      ),
+    ).toBe(PRIVACY_S3);
+    const section3 = flat(/## 3\. [\s\S]*?(?=\n## 4\. )/.exec(legalSource('privacy'))?.[0] ?? '');
+    expect(section3.match(/Entrisa does not use visitor information to train/g)).toBeNull();
+    expect(section3.match(/to train AI models/g)).toHaveLength(1);
+    expect(
+      section3.match(/Anthropic does not use visitor information to train its models/g),
+    ).toHaveLength(1);
   });
 
   it('is 2026-12-14 with the section 3 sentences, the two section 4 bullets and the new Anthropic row, and nothing else', () => {
@@ -139,7 +163,10 @@ describe('Privacy 2026-12-15', () => {
     expect(text).toContain('<strong>Reading certificates of insurance:</strong>');
     expect(text).toContain('<strong>Scanning old paper sign-in sheets:</strong>');
     expect(text).toContain(
-      'Anthropic deletes the sheets it receives within 30 days and does not use them to train its models',
+      'Anthropic deletes the sheets it receives within 30 days and does not use them to train its models, unless it must keep them longer',
+    );
+    expect(text).toContain(
+      'as described in section 4. Anthropic does not use visitor information to train its models.',
     );
     expect(text).toContain(
       '<td>Reads and drafts text for a site&#39;s setup, reads certificates of insurance, translates a site&#39;s own questions, and reads rows from old paper sign-in sheets, for the features the site uses</td>',
@@ -149,9 +176,7 @@ describe('Privacy 2026-12-15', () => {
 
 describe('DPA 2026-12-6', () => {
   it('is in force', () => {
-    expect(versionLine('dpa')).toMatch(
-      /^\*\*Version 2026-12-6\.\*\* Effective date: [A-Z][a-z]+ \d{1,2}, 2026\.$/,
-    );
+    expect(versionLine('dpa')).toBe('**Version 2026-12-6.** Effective date: December 18, 2026.');
     // The same effective date as the Privacy Policy it refers to.
     expect(versionLine('dpa').split('Effective date:')[1]).toBe(
       versionLine('privacy').split('Effective date:')[1],

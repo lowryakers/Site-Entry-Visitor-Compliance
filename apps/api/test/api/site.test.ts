@@ -779,6 +779,7 @@ describe('for search engines', () => {
       'https://entrisa.com/security',
       'https://entrisa.com/agents',
       'https://entrisa.com/record',
+      'https://entrisa.com/about',
       ...SOLUTIONS.filter((s) => !s.flag).map((s) => `https://entrisa.com${s.path}`),
       ...Object.values(TOOL_PATHS).map((path) => `https://entrisa.com${path}`),
       ...COMPETITORS.map((c) => `https://entrisa.com/${c.slug}`),
@@ -1045,6 +1046,38 @@ describe('search results and share cards (decision 0043)', () => {
     const urls = [...body.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)];
     expect(urls.map((m) => m[1])).toEqual(PUBLIC_PAGES.map((p) => `https://entrisa.com${p}`));
     for (const m of urls) expect(m[2]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('sends /pricing and /pricing/ to the front page’s pricing, permanently, with no body and the query kept (decision 0107)', async () => {
+    for (const host of ['entrisa.com', 'app.entrisa.test']) {
+      for (const [url, location] of [
+        ['/pricing', '/#pricing'],
+        ['/pricing/', '/#pricing'],
+        ['/pricing?utm_source=g2', '/?utm_source=g2#pricing'],
+        ['/pricing/?a=1&b=2', '/?a=1&b=2#pricing'],
+      ] as const) {
+        const res = await get(url, host);
+        expect(res.statusCode, `${host}${url}`).toBe(301);
+        expect(res.headers.location, `${host}${url}`).toBe(location);
+        expect(res.body, `${host}${url}`).toBe('');
+      }
+    }
+    // Not a page: in no list.
+    expect(SITEMAP_PATHS).not.toContain('/pricing');
+    expect((await get('/sitemap.xml')).body).not.toContain('/pricing<');
+    expect((await get('/llms.txt')).body).not.toMatch(/entrisa\.com\/pricing\b/);
+    // The section it points at is there.
+    expect((await get('/')).body).toMatch(/id="pricing"/);
+  });
+
+  it('names SwipedOn in /llms.txt as part of Sign In App, and lists the About and buyer-question pages (decision 0107)', async () => {
+    const body = (await get('/llms.txt')).body;
+    expect(body).toContain(
+      '- [SwipedOn alternative](https://entrisa.com/swipedon-alternative): SwipedOn (now part of Sign In App): dated, sourced prices for one site\n',
+    );
+    expect(body).not.toContain('Entrisa beside Sign In App');
+    for (const path of ['/about', '/contractor-coi-tracking', '/emergency-roll-call'])
+      expect(body, path).toMatch(new RegExp(`\\(https://entrisa\\.com${path}\\): \\S`));
   });
 
   it('serves /llms.txt as plain text: what it is, the real prices, and the public pages', async () => {

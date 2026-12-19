@@ -87,7 +87,7 @@ default.
 - **Public FAQ.** `/contractor-sign-in` now answers "Does it read the date off
   the certificate?" with: yes, when it can read it clearly; the contractor
   checks it before it is saved, and types it when it cannot be read clearly.
-  Its sitemap `lastmod` is 2026-12-19.
+  Its sitemap `lastmod` is 2026-12-18 (the merge date, Mountain Time).
 
 ## Tests
 

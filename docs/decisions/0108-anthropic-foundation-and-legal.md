@@ -110,11 +110,16 @@ translations of a site's own wording only; and nudges by Entrisa's own rules
 with no AI.
 
 - **Privacy Policy 2026-12-15**: section 3 says some features use an AI model
-  from Anthropic and that neither Entrisa nor Anthropic trains on visitor
-  information; section 4 adds "Reading certificates of insurance" and
-  "Scanning old paper sign-in sheets" after "Drafts from a paper form"; the
-  Anthropic row in section 5 covers the new features. The words are Lowry's,
-  with one fix he asked for ("does not use them", the sheets).
+  from Anthropic and that Anthropic does not use visitor information to train
+  its models (the sentence before it already says Entrisa does not, so the
+  point is made once for each); section 4 adds "Reading certificates of
+  insurance" and "Scanning old paper sign-in sheets" after "Drafts from a
+  paper form"; the Anthropic row in section 5 covers the new features. The
+  words are Lowry's, with his fixes of December 18: the duplicate Entrisa
+  sentence in section 3 removed, and "them" for the sheets twice ("does not
+  use them", "must keep them longer").
+- **Effective December 18, 2026**, the day it merged in Mountain Time, for
+  both documents.
 - **DPA 2026-12-6**: Visitor Data includes records uploaded from paper sheets
   or a previous system; clause 4 adds notice before a subprocessor handles
   Visitor Data in a new way, and the AI subprocessor terms; clause 9 lists what

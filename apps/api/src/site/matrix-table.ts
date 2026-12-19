@@ -25,9 +25,9 @@ import { escapeHtml, type Lang } from './pages.ts';
  * filled per page; values are HTML already. A test keeps every pair whole. */
 export const MATRIX_TEXT = {
   title: {
-    en: 'Visitor Sign-In Software: Feature Comparison | Entrisa',
+    en: 'Visitor Sign-In Software Comparison ({year}) | Entrisa',
     // es: needs a native read
-    es: 'Comparación de software de registro de visitantes | Entrisa',
+    es: 'Comparativa de registro de visitantes ({year}) | Entrisa',
   },
   description: {
     en: 'Entrisa beside Envoy, Sign In App, Greetly, FacilityOS and Vizito: what one site costs a year and what each plan includes, every cell dated and linked.',
