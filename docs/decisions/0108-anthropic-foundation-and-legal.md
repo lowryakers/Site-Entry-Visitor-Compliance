@@ -2,7 +2,7 @@
 
 **Status: Proposed (December 19, 2026).** Builds on decision 0083 (drafts from
 a paper form, Entrisa's first use of Anthropic) and on decisions 0021
-(screening answers are never stored), 0049 (the demo site), 0060 and 0087
+(screening answers are kept only as "passed"), 0049 (the demo site), 0060 and 0087
 (records Entrisa did not capture stay apart), 0079 (copy rules) and 0106
 (per-location permissions). It lays the ground for two features built on it
 in separate changes: reading a certificate of insurance (COI reading) and
