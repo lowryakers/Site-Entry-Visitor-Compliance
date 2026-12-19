@@ -31,6 +31,8 @@ import { buildServer } from './server.ts';
 import { createStorage } from './storage/index.ts';
 import { systemResolver } from './webhooks/address.ts';
 import { parseWebhookKey } from './webhooks/signing.ts';
+import { parseChatKey, type ChatSettings } from './chat/settings.ts';
+import { slackExchange } from './chat/slack.ts';
 
 const config = parseConfig(ServerConfig);
 const db = createDatabase(config.DATABASE_URL);
@@ -70,6 +72,8 @@ const storage = createStorage(s3Settings(config), storageLog);
 // The server is built before the background jobs exist; email queued by a
 // request is handed to them through this, once they start.
 const sendQueuedEmail = { now: (): void => undefined };
+// Filled in once the jobs start (below): a chat test message goes at once.
+const sendChat = { now: (): void => undefined };
 const sendLeadTouch = { now: (): void => undefined };
 // Lead follow-up (decision 0023): off, and dry-run, unless switched on.
 const leads: LeadsSettings = {
@@ -96,6 +100,21 @@ const leadsSms =
 // The sign-in webhook (decision 0077): on only with its key.
 const webhooks = config.WEBHOOK_SECRET_KEY
   ? { key: parseWebhookKey(config.WEBHOOK_SECRET_KEY), resolve: systemResolver }
+  : null;
+// Chat host alerts (decision 0113): on only with their key; Slack's one-click
+// connect only with its app's id and secret as well. Never logged.
+const chatAlerts: ChatSettings | null = config.CHAT_ALERTS_KEY
+  ? {
+      key: parseChatKey(config.CHAT_ALERTS_KEY),
+      resolve: systemResolver,
+      slack:
+        config.SLACK_CLIENT_ID && config.SLACK_CLIENT_SECRET
+          ? {
+              clientId: config.SLACK_CLIENT_ID,
+              exchange: slackExchange(config.SLACK_CLIENT_ID, config.SLACK_CLIENT_SECRET),
+            }
+          : null,
+    }
   : null;
 // The retention coupons (decision 0038). The cancel route reads this object on
 // each request, so the start-up check below fills it in place.
@@ -137,6 +156,10 @@ const app = await buildServer({
   paperFormReader,
   ai: aiService,
   webhooks,
+  chatAlerts,
+  onChatQueued: () => {
+    sendChat.now();
+  },
   storage,
   billing,
   // Filled in once Stripe confirms each coupon (below); none offered until then.
@@ -233,6 +256,7 @@ const jobs: Jobs = startJobs(db, transport, app.log, {
   storage,
   sweepDryRun: config.STORAGE_SWEEP_DRY_RUN,
   webhooks,
+  chatAlerts,
   billing,
   leads: {
     settings: leads,
@@ -246,6 +270,7 @@ const jobs: Jobs = startJobs(db, transport, app.log, {
 });
 sendLeadTouch.now = jobs.kickLeads;
 sendQueuedEmail.now = jobs.kickEmail;
+sendChat.now = jobs.kickChat;
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');

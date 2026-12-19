@@ -1,5 +1,9 @@
-// Setup, Integrations (decision 0077): a webhook address that gets each
-// sign-in and sign-out, signed. The secret is shown once, right after saving;
+// Setup, Integrations: host alerts in chat (decision 0113), where the server
+// has CHAT_ALERTS_KEY and the person has every location, and the signed
+// webhook (decision 0077), where it has WEBHOOK_SECRET_KEY. Either alone is
+// enough to show the section.
+//
+// The webhook: an address that gets each sign-in and sign-out, signed. The secret is shown once, right after saving;
 // saving again makes a new one. The last 20 deliveries show how each went:
 // status and the receiver's answer code, never its reply.
 import type { WebhookDelivery, WebhookState } from '@app/shared';
@@ -10,11 +14,52 @@ import { trackSave } from '../pending-saves.ts';
 import { Button, Notice, TextField } from '../../ui/ui.tsx';
 import { formatDateTime } from '../format.ts';
 import { failureReason } from './SetupPage.tsx';
+import { ChatAlertsSection } from './ChatAlertsSection.tsx';
 
 const QUIET_BUTTON =
   'min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface active:bg-line';
 
-export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
+export function IntegrationsSection({
+  webhooks,
+  chatAlerts,
+  onLoaded,
+}: {
+  webhooks: boolean;
+  chatAlerts: boolean;
+  onLoaded?: () => void;
+}) {
+  const { t } = useStaffI18n();
+  // Loaded once every part shown has loaded.
+  const [chatIn, setChatIn] = useState(!chatAlerts);
+  const [webhookIn, setWebhookIn] = useState(!webhooks);
+  useEffect(() => {
+    if (chatIn && webhookIn) onLoaded?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatIn, webhookIn]);
+  return (
+    <section className="flex flex-col gap-6">
+      <h2 id="integrations-title" className="text-xl">
+        {t('integrations.title')}
+      </h2>
+      {chatAlerts && (
+        <ChatAlertsSection
+          onLoaded={() => {
+            setChatIn(true);
+          }}
+        />
+      )}
+      {webhooks && (
+        <WebhookSection
+          onLoaded={() => {
+            setWebhookIn(true);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function WebhookSection({ onLoaded }: { onLoaded?: () => void }) {
   const { t, language } = useStaffI18n();
   const [state, setState] = useState<WebhookState | null>(null);
   const [url, setUrl] = useState('');
@@ -106,10 +151,10 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
   const endpoint = state?.endpoint ?? null;
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 id="integrations-title" className="text-xl">
-        {t('integrations.title')}
-      </h2>
+    <section className="flex flex-col gap-3" aria-labelledby="webhook-title">
+      <h3 id="webhook-title" className="text-lg font-semibold">
+        {t('integrations.webhookTitle')}
+      </h3>
       <p className="text-ink-muted">{t('integrations.hint')}</p>
 
       {endpoint && (
@@ -141,7 +186,7 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
           role="status"
           className="flex flex-col gap-2 rounded-(--radius-control) border border-notice-line bg-notice p-4"
         >
-          <h3 className="font-semibold">{t('integrations.secretTitle')}</h3>
+          <h4 className="font-semibold">{t('integrations.secretTitle')}</h4>
           <p>{t('integrations.secretOnce')}</p>
           <code className="block rounded-(--radius-control) border border-line bg-paper p-3 font-mono text-sm break-all select-all">
             {secret}
@@ -195,9 +240,9 @@ export function IntegrationsSection({ onLoaded }: { onLoaded?: () => void }) {
       {state && (state.endpoint || state.deliveries.length > 0) && (
         <section className="flex flex-col gap-2" aria-labelledby="integrations-deliveries">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="integrations-deliveries" className="font-semibold">
+            <h4 id="integrations-deliveries" className="font-semibold">
               {t('integrations.deliveries')}
-            </h3>
+            </h4>
             <button type="button" onClick={() => void reload()} className={QUIET_BUTTON}>
               {t('integrations.refresh')}
             </button>

@@ -8,6 +8,7 @@ import type { TenantTx } from '../db/tenant.ts';
 import { siteTime } from '../exports/labels.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
 import { applyPeopleList } from './people-list.ts';
+import { queueChatAlerts } from '../chat/deliveries.ts';
 
 type Actor = { orgId: string; userId: string };
 
@@ -188,7 +189,7 @@ export async function queueHostAlert(
     .where('l.id', '=', ids.locationId)
     .executeTakeFirstOrThrow();
   const language = host.language;
-  await tx
+  const email = await tx
     .insertInto('outbound_emails')
     .values({
       org_id: ids.orgId,
@@ -208,5 +209,10 @@ export async function queueHostAlert(
         notes: arrival.outcome === 'arrived' ? arrival.notes.map((n) => localize(n, language)) : [],
       }),
     })
-    .execute();
+    .returning('id')
+    // No row back at the demo site: its emails are dropped before they are stored (decision 0049).
+    .executeTakeFirst();
+  // The same alert in each chat the site connected (decision 0113): built from
+  // this email's row when it is sent, so the chat queue holds nothing of its own.
+  if (email) await queueChatAlerts(tx, ids.orgId, email.id);
 }

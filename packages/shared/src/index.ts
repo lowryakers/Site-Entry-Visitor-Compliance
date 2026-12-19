@@ -15,6 +15,7 @@ export * from './uploads.ts';
 export * from './review-ask.ts';
 export * from './pack-updates.ts';
 export * from './webhooks.ts';
+export * from './chat-alerts.ts';
 export * from './setup-help.ts';
 export * from './staff-emails.ts';
 export * from './paper-forms.ts';

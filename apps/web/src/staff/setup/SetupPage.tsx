@@ -50,6 +50,7 @@ export function SetupPage({
   paperForms = false,
   aiReading = false,
   webhooks = false,
+  chatAlerts = false,
   uploads = 'inline',
   locations = null,
 }: {
@@ -66,6 +67,8 @@ export function SetupPage({
   aiReading?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
+  /** The server can post host alerts to Slack, Teams or Google Chat (decision 0113). */
+  chatAlerts?: boolean;
 }) {
   const { t, language } = useStaffI18n();
   const [, navigate] = useLocation();
@@ -106,6 +109,9 @@ export function SetupPage({
   const packLoaded = useCallback(() => {
     setPackIn(true);
   }, []);
+  // Integrations: the webhook, and chat alerts for those with every location (decisions 0077, 0113).
+  const showChat = chatAlerts && !locations;
+  const integrations = webhooks || showChat;
   const [webhooksIn, setWebhooksIn] = useState(false);
   const webhooksLoaded = useCallback(() => {
     setWebhooksIn(true);
@@ -139,7 +145,7 @@ export function SetupPage({
     previousIn &&
     referIn &&
     (!scheduling || schedulingIn) &&
-    (!webhooks || webhooksIn) &&
+    (!integrations || webhooksIn) &&
     (!isOwner || emailsIn) &&
     (!canEmailContractors || contractorIn);
   useScrollRestore(content !== null && allIn);
@@ -182,8 +188,8 @@ export function SetupPage({
     { id: 'records', label: t('setup.nav.records') },
     { id: 'paper', label: t('setup.nav.paper') },
     { id: 'previous', label: t('setup.nav.previous') },
-    // Only where the server has the webhook's key (decision 0077).
-    ...(webhooks ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
+    // Only where the server has the webhook's or chat alerts' key (decisions 0077, 0113).
+    ...(integrations ? [{ id: 'integrations', label: t('setup.nav.integrations') }] : []),
     { id: 'procedure', label: t('setup.nav.procedure') },
   ];
 
@@ -376,10 +382,15 @@ export function SetupPage({
             <PreviousRecordsSection onLoaded={previousLoaded} />
           </div>
 
-          {/* A signed webhook for sign-ins and sign-outs (decision 0077); optional. */}
-          {webhooks && (
+          {/* Host alerts in chat (decision 0113) and a signed webhook for sign-ins
+              and sign-outs (decision 0077); both optional. */}
+          {integrations && (
             <div id="integrations" className={CARD}>
-              <IntegrationsSection onLoaded={webhooksLoaded} />
+              <IntegrationsSection
+                webhooks={webhooks}
+                chatAlerts={showChat}
+                onLoaded={webhooksLoaded}
+              />
             </div>
           )}
           {/* Optional text for the plant's own SOPs (decision 0031); nothing depends on it. */}

@@ -154,7 +154,7 @@ describe('the front page', () => {
     expect(list('incl')).toContain('Pre-registration invites');
     expect(list('not-incl')).not.toMatch(/regist/i);
     expect(list('not-incl')).toContain(
-      '<li><span>Text-message alerts <span class="why">(email alerts to the host are included)</span></span></li>',
+      '<li><span>Text-message alerts <span class="why">(alerts to the host by email, Slack, Microsoft Teams and Google Chat are included)</span></span></li>',
     );
     expect(html).not.toContain('priced separately');
     expect(html).not.toContain('nothing else is');

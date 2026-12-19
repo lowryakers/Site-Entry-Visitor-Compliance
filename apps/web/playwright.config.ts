@@ -89,6 +89,13 @@ export default defineConfig({
         // The sign-in webhook (decision 0077) is off without its key; a made-up one here
         // (the text "e2e-webhook-key-not-real-32-byte", base64).
         WEBHOOK_SECRET_KEY: 'ZTJlLXdlYmhvb2sta2V5LW5vdC1yZWFsLTMyLWJ5dGU=',
+        // Chat host alerts (decision 0113): off without their key; a made-up one here
+        // (the text "e2e-chat-alerts-key-not-real-32b", base64), and a made-up Slack app,
+        // so "Connect Slack" shows. Its suite stops every request to slack.com in the
+        // browser and never finishes a round trip, so nothing reaches Slack.
+        CHAT_ALERTS_KEY: 'ZTJlLWNoYXQtYWxlcnRzLWtleS1ub3QtcmVhbC0zMmI=',
+        SLACK_CLIENT_ID: 'e2e-slack-client-not-real',
+        SLACK_CLIENT_SECRET: 'e2e-slack-secret-not-real',
         DATABASE_ADMIN_URL: admin,
         MIGRATION_DATABASE_URL: `postgres://se_e2e_owner:e2e_owner_password@${host}/site_entry_e2e`,
         DATABASE_URL: `postgres://se_e2e_api:e2e_api_password@${host}/site_entry_e2e`,

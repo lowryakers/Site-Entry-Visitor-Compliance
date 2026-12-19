@@ -141,6 +141,7 @@ export const authRoutes =
           paperFormDrafts: ctx.paperFormDrafts === true,
           aiReading: ctx.aiReading === true,
           webhooks: ctx.webhooks === true,
+          chatAlerts: ctx.chatAlerts === true,
         };
       },
     );
@@ -159,6 +160,7 @@ export const authRoutes =
           paperFormDrafts: ctx.paperFormDrafts === true,
           aiReading: ctx.aiReading === true,
           webhooks: ctx.webhooks === true,
+          chatAlerts: ctx.chatAlerts === true,
         };
       },
     );

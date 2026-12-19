@@ -794,6 +794,7 @@ export const staffEn = {
   // Setup, Integrations: the signed webhook for sign-ins (decision 0077).
   'setup.nav.integrations': 'Integrations',
   'integrations.title': 'Integrations',
+  'integrations.webhookTitle': 'Signed webhook',
   'integrations.hint':
     'Send each sign-in and sign-out to another system you use, as it happens, as a signed webhook.',
   'integrations.address': 'Webhook address',
@@ -842,6 +843,45 @@ export const staffEn = {
   'integrations.problem.connection': 'Could not connect',
   'integrations.problem.address_refused': 'Address refused',
   'integrations.tries': '{n} tries',
+  // Host alerts in chat (decision 0113).
+  'chat.title': 'Host alerts in chat',
+  'chat.hint':
+    'Each host alert email can also go to a Slack, Microsoft Teams or Google Chat channel your team watches. The email still goes out as always. Screening answers and why someone was stopped are never sent.',
+  'chat.service.slack': 'Slack',
+  'chat.service.teams': 'Microsoft Teams',
+  'chat.service.google_chat': 'Google Chat',
+  'chat.notConnected': 'Not connected.',
+  'chat.connectedSlack': 'Connected to {channel} in {workspace}',
+  'chat.connectedTo': 'Connected to {place}',
+  'chat.needsReconnect':
+    'This channel is gone or the link stopped working, so alerts are not being sent there. Connect it again.',
+  'chat.connectSlack': 'Connect Slack',
+  'chat.connect': 'Connect',
+  'chat.connected': 'Connected. Send a test message to check it.',
+  'chat.test': 'Send a test message',
+  'chat.testQueued': 'Test message sent. It shows in the list below in a few seconds.',
+  'chat.disconnect': 'Disconnect',
+  'chat.disconnected': 'Disconnected. Nothing more is sent there.',
+  'chat.address.teams': 'Address from Teams Workflows',
+  'chat.address.google_chat': 'Address from Google Chat',
+  'chat.addressHint.teams':
+    'In Teams, open the channel, choose Workflows, then "Post to a channel when a webhook request is received". Copy the address it gives you and paste it here.',
+  'chat.addressHint.google_chat':
+    'In Google Chat, open the space, then Apps and integrations, then Webhooks. Add one, copy its address and paste it here.',
+  'chat.refused.wrong_host.teams':
+    'That is not a Teams Workflows address. In Teams, use Workflows: "Post to a channel when a webhook request is received", and copy the address it gives you.',
+  'chat.refused.wrong_host.google_chat':
+    'That is not a Google Chat webhook address. In the space, open Apps and integrations, then Webhooks, and copy the address there.',
+  'chat.refused.retired_teams_connector':
+    'Microsoft retired that kind of Teams address. Make a new one in Teams with Workflows: "Post to a channel when a webhook request is received".',
+  'chat.return.slack_connected': 'Slack is connected. Send a test message to check it.',
+  'chat.return.slack_cancelled': 'Slack was not connected. Nothing changed.',
+  'chat.return.slack_failed': 'Slack could not be connected. Nothing changed. Try again.',
+  'chat.deliveries': 'Last 20 chat messages',
+  'chat.kind.arrived': 'Visitor arrived',
+  'chat.kind.stopped': 'Visitor stopped at sign-in',
+  'chat.kind.test': 'Test message',
+  'chat.problem.gone': 'The channel is gone',
   // Setup help (decision 0074).
   'list.open': 'Add a list',
   'list.hint':

@@ -963,6 +963,7 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'integrations.title': 'Integraciones',
   // es: needs a native read
+  'integrations.webhookTitle': 'Webhook firmado',
   'integrations.hint':
     'Envíe cada entrada y salida a otro sistema que use, en el momento, como un webhook firmado.',
   // es: needs a native read
@@ -1052,6 +1053,46 @@ export const staffEs: StaffMessages = {
   'integrations.problem.address_refused': 'Dirección rechazada',
   // es: needs a native read
   'integrations.tries': '{n} intentos',
+  // Host alerts in chat (decision 0113).
+  'chat.title': 'Avisos al anfitrión en el chat',
+  'chat.hint':
+    'Cada correo de aviso al anfitrión también puede ir a un canal de Slack, Microsoft Teams o Google Chat que su equipo revise. El correo se sigue enviando como siempre. Nunca se envían las respuestas de la evaluación ni por qué se detuvo a alguien.',
+  'chat.service.slack': 'Slack',
+  'chat.service.teams': 'Microsoft Teams',
+  'chat.service.google_chat': 'Google Chat',
+  'chat.notConnected': 'No conectado.',
+  'chat.connectedSlack': 'Conectado a {channel} en {workspace}',
+  'chat.connectedTo': 'Conectado a {place}',
+  'chat.needsReconnect':
+    'Este canal ya no existe o el enlace dejó de funcionar, así que no se están enviando avisos ahí. Vuelva a conectarlo.',
+  'chat.connectSlack': 'Conectar Slack',
+  'chat.connect': 'Conectar',
+  'chat.connected': 'Conectado. Envíe un mensaje de prueba para comprobarlo.',
+  'chat.test': 'Enviar un mensaje de prueba',
+  'chat.testQueued': 'Mensaje de prueba enviado. Aparece en la lista de abajo en unos segundos.',
+  'chat.disconnect': 'Desconectar',
+  'chat.disconnected': 'Desconectado. Ya no se envía nada ahí.',
+  'chat.address.teams': 'Dirección de Workflows de Teams',
+  'chat.address.google_chat': 'Dirección de Google Chat',
+  'chat.addressHint.teams':
+    'En Teams, abra el canal, elija Workflows y luego "Post to a channel when a webhook request is received". Copie la dirección que le da y péguela aquí.',
+  'chat.addressHint.google_chat':
+    'En Google Chat, abra el espacio, luego Apps e integraciones y luego Webhooks. Agregue uno, copie su dirección y péguela aquí.',
+  'chat.refused.wrong_host.teams':
+    'Esa no es una dirección de Workflows de Teams. En Teams, use Workflows: "Post to a channel when a webhook request is received", y copie la dirección que le da.',
+  'chat.refused.wrong_host.google_chat':
+    'Esa no es una dirección de webhook de Google Chat. En el espacio, abra Apps e integraciones, luego Webhooks, y copie la dirección ahí.',
+  'chat.refused.retired_teams_connector':
+    'Microsoft retiró ese tipo de dirección de Teams. Haga una nueva en Teams con Workflows: "Post to a channel when a webhook request is received".',
+  'chat.return.slack_connected':
+    'Slack está conectado. Envíe un mensaje de prueba para comprobarlo.',
+  'chat.return.slack_cancelled': 'Slack no se conectó. No cambió nada.',
+  'chat.return.slack_failed': 'No se pudo conectar Slack. No cambió nada. Inténtelo de nuevo.',
+  'chat.deliveries': 'Últimos 20 mensajes de chat',
+  'chat.kind.arrived': 'Llegó un visitante',
+  'chat.kind.stopped': 'Visitante detenido al registrarse',
+  'chat.kind.test': 'Mensaje de prueba',
+  'chat.problem.gone': 'El canal ya no existe',
   // Setup help (decision 0074).
   // es: needs a native read
   'list.open': 'Agregar una lista',

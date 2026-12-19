@@ -6,7 +6,7 @@
 apps/web  ──HTTP + @app/shared contracts──▶  apps/api  ──Kysely──▶  Postgres
 (React, phone first)                         (Fastify)               (RLS per customer)
                                                  │
-                                                 ├─ in-process jobs: email outbox, webhook outbox,
+                                                 ├─ in-process jobs: email outbox, webhook outbox, chat outbox,
                                                  │  auto sign-out, document reminders, file
                                                  │  verifier and deletions (src/jobs.ts,
                                                  │  src/storage/jobs.ts, src/webhooks/)
@@ -146,6 +146,24 @@ addresses it just checked; no redirects; 10 s; the reply's body is never
 read. The payload is built at send time from an allowlist and never holds
 screening answers. The signing secret is stored encrypted under
 `WEBHOOK_SECRET_KEY`; without that variable the feature is off.
+
+## Chat host alerts (decision 0113)
+
+Each host alert email can also go to a Slack channel (one-click OAuth,
+`incoming-webhook` scope), a Microsoft Teams channel (Workflows webhook) or a
+Google Chat space (webhook), one connection per service per site.
+`queueHostAlert` queues one `chat_deliveries` row per working connection in
+the same transaction as the email, pointing at that email's
+`outbound_emails` row; the message is built at send time from that row's
+data through an allowlist (never screening answers, the reason for a stop, a
+signature, a document, a phone or an email). A sent email keeps its data
+while a chat delivery waits for it; `app.claim_chat_deliveries` clears it
+once none does. A job sends through the webhook's sender (decision 0077:
+fresh DNS, public addresses only, pinned, no redirects, 10 s, body unread),
+with the same retries; 404 or 410 marks the connection to reconnect.
+Addresses are stored encrypted (AES-256-GCM, bound to site and connection)
+under `CHAT_ALERTS_KEY`; without it the feature is off. `SLACK_CLIENT_ID`
+and `SLACK_CLIENT_SECRET` turn on "Connect Slack". None is ever logged.
 
 ## Milestones
 

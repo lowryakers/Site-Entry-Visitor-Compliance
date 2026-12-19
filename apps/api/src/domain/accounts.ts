@@ -9,7 +9,7 @@ import { hasLeanSetup, type Language, type Pack, type SessionInfo, type Setup } 
 /** The session, before the route adds how files are sent (decision 0058). */
 export type StaffSession = Omit<
   SessionInfo,
-  'uploads' | 'paperFormDrafts' | 'aiReading' | 'webhooks'
+  'uploads' | 'paperFormDrafts' | 'aiReading' | 'webhooks' | 'chatAlerts'
 >;
 import { sql } from 'kysely';
 import type { Database } from '../db/database.ts';
@@ -42,6 +42,8 @@ export interface AccountsContext {
   aiReading?: boolean;
   /** A site's sign-ins can go to a webhook (decision 0077): the server has its key. */
   webhooks?: boolean;
+  /** Host alerts can go to Slack, Teams or Google Chat (decision 0113): the server has CHAT_ALERTS_KEY. */
+  chatAlerts?: boolean;
   /** Where a step after sign-up that must not fail it reports (decision 0098). */
   log?: {
     warn: (data: object, message: string) => void;

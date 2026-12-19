@@ -196,6 +196,26 @@ export const ServerConfig = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
       .optional(),
+    // ── Chat host alerts (decision 0113). Unset: off, nothing in Setup. ──
+    /**
+     * 32 random bytes, base64 (openssl rand -base64 32). Encrypts each site's
+     * Slack, Teams and Google Chat address at rest. Its own key, not
+     * WEBHOOK_SECRET_KEY. Changing it makes every saved address unreadable:
+     * sites then connect again.
+     */
+    CHAT_ALERTS_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
+      .optional(),
+    /** The Entrisa Slack app's id and secret: "Connect Slack" shows only with both (and CHAT_ALERTS_KEY). */
+    SLACK_CLIENT_ID: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().optional(),
+    ),
+    SLACK_CLIENT_SECRET: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().optional(),
+    ),
   })
   .superRefine((c, ctx) => {
     // All or none, and the message names what is missing, never a value.

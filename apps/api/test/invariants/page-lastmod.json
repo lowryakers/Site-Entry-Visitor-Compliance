@@ -1,7 +1,7 @@
 {
   "/": {
     "lastmod": "2026-12-19",
-    "sha256": "e412ba6e5e57ad8bf2ced750a1c9e8a83d706c5b79e7a2f08b9dbe98da012cda"
+    "sha256": "eaa751db9059bafc22db96ecebeb8d7ddee3d38fbf431722dd6fdd5191deb3bb"
   },
   "/terms": {
     "lastmod": "2026-12-18",
@@ -29,7 +29,7 @@
   },
   "/security": {
     "lastmod": "2026-12-19",
-    "sha256": "4b487dac8b3a7ceeefd9cb5a2667160da94dc21ac6916fac2e18019d7f3b1a53"
+    "sha256": "4762379f35022ef12cbefe7268d895fcd33affe9a4f4573ab8bdbcb6a6600cd6"
   },
   "/agents": {
     "lastmod": "2026-12-17",
@@ -89,19 +89,19 @@
   },
   "/envoy-alternative": {
     "lastmod": "2026-12-19",
-    "sha256": "2fe58494c66274cc3fdc49ca69131e2b0deed74563877e93eec4624113e7069b"
+    "sha256": "6550a0f49724683fb3dc11a7fe500a0aa9180804675642d7265e6aa908aa0e37"
   },
   "/swipedon-alternative": {
     "lastmod": "2026-12-19",
-    "sha256": "c9e16f16b1c5c3e1e2ac5858f1918cfe66fc3139ae9b4c0a112973dfc83bb03f"
+    "sha256": "4fce52a28549c2df3e1f61095314d3f23ce1b0e92108686779280f5b5b317345"
   },
   "/greetly-alternative": {
     "lastmod": "2026-12-19",
-    "sha256": "002c900ef02d1adde6faff19c45c3c3023a51df8d6a698bd255e55709aa46f7a"
+    "sha256": "ed2bfb2a4a8b537c4d2a3917f634a2c297399647c0972fc442457a1190a2432f"
   },
   "/ilobby-alternative": {
     "lastmod": "2026-12-19",
-    "sha256": "34391014235d1e6a1c1d78bbbb03f34559f075a9ff72a23f334710016281e8bb"
+    "sha256": "2f65f9ee6a8a352392068c1d155f2fee70689a281a236d826698e2a49b9ce402"
   },
   "/visitor-management-software-cost": {
     "lastmod": "2026-12-19",
@@ -113,11 +113,11 @@
   },
   "/compare": {
     "lastmod": "2026-12-19",
-    "sha256": "6c2203d42afe432640ef0eb43a8824a092fe6e93ddafee4bde61e2634079e44b"
+    "sha256": "8ab790635b9ba47de43a49d928423ed4d3d811e0fbd55eb788443d08e99acc68"
   },
   "/es/compare": {
     "lastmod": "2026-12-19",
-    "sha256": "d371fdebe4257096d9c6ed6fa58f3f4b35824798176a8f0dd9afb8d36acff62a"
+    "sha256": "74153e2a3801a733d2d0f4b0285a0c3feb698bbc49d047076b0bc816479f6713"
   },
   "/dock-scheduling": {
     "lastmod": "2026-12-15",

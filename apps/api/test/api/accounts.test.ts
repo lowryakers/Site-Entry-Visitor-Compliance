@@ -287,6 +287,7 @@ describe('sign-up', () => {
       aiReading: false,
       // No webhook key on this server: Setup shows no Integrations (decision 0077).
       webhooks: false,
+      chatAlerts: false,
     });
 
     const again = await post('/api/auth/consume', { token: await latestLinkToken(email) });

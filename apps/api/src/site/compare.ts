@@ -114,9 +114,9 @@ export const COMPARE_TEXT = {
     es: 'Quién está en el sitio ahora, para imprimir, y un pase de lista de evacuación que funciona sin señal.',
   },
   inc6: {
-    en: 'An email to the person a visitor came to see when they arrive.',
+    en: 'An alert to the person a visitor came to see when they arrive: by email, and in Slack, Microsoft Teams or Google Chat if you connect one.',
     // es: needs a native read
-    es: 'Un correo a la persona que el visitante viene a ver cuando llega.',
+    es: 'Un aviso a la persona que el visitante viene a ver cuando llega: por correo, y por Slack, Microsoft Teams o Google Chat si conecta uno.',
   },
   inc7: {
     en: 'An audit packet (PDF) and a spreadsheet (CSV) for any dates up to a year, in one tap each. It helps you keep the visitor records {sqf} ask for.',

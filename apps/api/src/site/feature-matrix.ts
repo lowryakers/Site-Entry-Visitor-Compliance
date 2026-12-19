@@ -1008,18 +1008,18 @@ export const MATRIX = {
       id: 'host_alert',
       group: 'records',
       label: {
-        en: 'The person a visitor came to see gets an email on arrival',
+        en: 'The person a visitor came to see gets an alert on arrival',
         // es: needs a native read
-        es: 'La persona a quien viene a ver el visitante recibe un correo cuando llega',
+        es: 'La persona a quien viene a ver el visitante recibe un aviso cuando llega',
       },
       entrisa: {
         status: 'included',
         note: {
-          en: 'Email. Text messages are not offered today.',
+          en: 'Email, and Slack, Microsoft Teams or Google Chat if the site connects one. Text messages are not offered today.',
           // es: needs a native read
-          es: 'Por correo. Los mensajes de texto no se ofrecen hoy.',
+          es: 'Por correo, y por Slack, Microsoft Teams o Google Chat si el sitio conecta uno. Los mensajes de texto no se ofrecen hoy.',
         },
-        source_ref: 'decision 0017',
+        source_ref: 'decisions 0017, 0113',
       },
       cells: {
         envoy: {
