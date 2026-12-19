@@ -82,6 +82,11 @@ async function addVideo(owner: Page, language: 'en' | 'es', device: string) {
   await section
     .getByTestId('captions-en')
     .setInputFiles({ name: 'en.vtt', mimeType: 'text/vtt', buffer: VTT('Wear your hard hat.') });
+  // As a person: the next file can be chosen once the first has saved. Until
+  // then every file field here is disabled, which setInputFiles does not wait
+  // for; two saves at once could answer out of order and show one caption.
+  await expect(section.getByText(l['video.setup.captionsAdded'], { exact: true })).toHaveCount(1);
+  await expect(section.getByTestId('captions-es')).toBeEnabled();
   await section
     .getByTestId('captions-es')
     .setInputFiles({ name: 'es.vtt', mimeType: 'text/vtt', buffer: VTT('Use su casco.') });

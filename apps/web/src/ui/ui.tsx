@@ -239,6 +239,7 @@ export function Button({
   type = 'button',
   variant = 'primary',
   disabled,
+  busy,
   form,
   testId,
 }: {
@@ -247,6 +248,11 @@ export function Button({
   type?: 'button' | 'submit';
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
+  /**
+   * Working on something first (a file still being made ready): the button
+   * says so in its words and stays tappable, and a tap acts once it is done.
+   */
+  busy?: boolean;
   form?: string;
   /** A hook for the browser tests. */
   testId?: string;
@@ -283,6 +289,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-busy={busy || undefined}
       form={form}
       data-testid={testId}
       style={brandStyle}

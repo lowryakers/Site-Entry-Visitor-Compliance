@@ -93,6 +93,8 @@ export const es: Messages = {
   'document.useOnFile': 'Continuar con el que está guardado',
   'document.replace': 'Agregar un certificado nuevo',
   'document.skip': 'No lo tengo conmigo',
+  // es: needs a native read
+  'document.preparingQueued': 'Preparando su archivo. Seguirá en cuanto esté listo.',
   'document.capReached':
     'Este sitio no puede recibir más archivos hoy. Continúe sin él: el personal verá que usted tiene uno y quizás le pida verlo.',
   'document.continueWithout': 'Continuar sin él',

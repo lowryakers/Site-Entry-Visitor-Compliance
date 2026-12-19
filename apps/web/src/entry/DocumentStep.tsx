@@ -170,7 +170,8 @@ export function DocumentStep({
     (data: string) => api.entryCertificateReading(entryToken, data),
     [entryToken],
   );
-  const certificate = useCertificateReading(aiReading && !files && !noUpload, postReading);
+  const reads = aiReading && !files && !noUpload;
+  const certificate = useCertificateReading(reads, postReading);
   // The date filled in from the reading, while the visitor has not changed it.
   const [prefilled, setPrefilled] = useState<string | null>(null);
   const typedDate = useRef(expiresOn);
@@ -211,11 +212,14 @@ export function DocumentStep({
   const upload = useUploadSlot(slot);
   const uploadState = useUploadState(direct ? upload : null);
   const [sendFailed, setSendFailed] = useState(false);
-  // A file just chosen whose upload is still being set up (the sending code may
-  // still be on its way): Continue waits for it, never drops the tap
+  // A file just chosen and still being made ready (a photo shrunk, or its
+  // upload set up while the sending code is on its way): Continue stays
+  // tappable and says so, and a tap waits for it, never dropped
   // (decision 0058, addendum).
   const pending = useRef<Promise<Chosen> | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // Continue was tapped while the file was being made ready: it goes on once it is.
+  const [queued, setQueued] = useState(false);
   useEffect(() => {
     // The sending code, fetched as the step opens rather than at the first file.
     if (direct) prefetchUploadEngine();
@@ -353,7 +357,6 @@ export function DocumentStep({
   const lastPicked = useRef<File | null>(null);
   /** The file read for sending inside the sign-in, or null with the reason shown. */
   const readInline = async (picked: File): Promise<string | null> => {
-    setReading(true);
     try {
       const prepared = await prepareDocument(picked);
       if ('error' in prepared) {
@@ -371,8 +374,20 @@ export function DocumentStep({
       setFile(null);
       setFileError(t('document.fileUnreadable'));
       return null;
+    }
+  };
+
+  /** Continue waits for the file being made ready from here (`started`), never drops a tap. */
+  const prepare = async (started: Promise<Chosen>): Promise<Chosen> => {
+    pending.current = started;
+    setPreparing(true);
+    try {
+      return await started;
     } finally {
-      setReading(false);
+      if (pending.current === started) {
+        pending.current = null;
+        setPreparing(false);
+      }
     }
   };
 
@@ -407,17 +422,7 @@ export function DocumentStep({
           return null;
         },
       );
-      pending.current = started;
-      setPreparing(true);
-      let next: Chosen;
-      try {
-        next = await started;
-      } finally {
-        if (pending.current === started) {
-          pending.current = null;
-          setPreparing(false);
-        }
-      }
+      const next = await prepare(started);
       if (!next || 'data' in next) return;
       const failed = await next.ready();
       if (failed.error === 'tooLarge' || failed.error === 'unreadable') {
@@ -428,7 +433,7 @@ export function DocumentStep({
       }
       return;
     }
-    await readInline(picked);
+    await prepare(readInline(picked).then((data) => (data ? { data } : null)));
   };
 
   /** The chosen file's upload: issued, then on to the next step. */
@@ -465,7 +470,9 @@ export function DocumentStep({
         // A kiosk with no signal: the tablet keeps the file and goes on (decision 0090).
         onNoConnection();
         setKeptHere(true);
+        setReading(true);
         const data = await readInline(lastPicked.current);
+        setReading(false);
         if (data) nextWithFile({ kind, expiresOn, data });
       } else if (chosen.state.error !== 'cap') setSendFailed(true);
     });
@@ -477,24 +484,31 @@ export function DocumentStep({
       onNext({ kind, token: onFile.token });
       return;
     }
+    // A file chosen a moment ago and still being made ready: go on once it is.
+    // Nothing is dropped: a file that could not be used says why under it.
+    const waiting = pending.current;
+    if (waiting) {
+      setQueued(true);
+      setReading(true);
+      void waiting.then((made) => {
+        setQueued(false);
+        if (made && !('data' in made)) {
+          send(made);
+          return;
+        }
+        setReading(false);
+        if (!made) {
+          setShowErrors(true);
+          return;
+        }
+        // Sent inside the sign-in: no file store, or a kiosk with no connection
+        // keeping it (decision 0090).
+        if (errors.expiresOn || blockedHere) setShowErrors(true);
+        else nextWithFile({ kind, expiresOn, data: made.data });
+      });
+      return;
+    }
     if (direct) {
-      // A file chosen a moment ago and still being set up: go on once it is.
-      const waiting = pending.current;
-      if (waiting) {
-        setReading(true);
-        void waiting.then((made) => {
-          if (made && !('data' in made)) {
-            send(made);
-            return;
-          }
-          setReading(false);
-          // No connection on a kiosk: kept on the tablet instead (decision 0090).
-          if (!made) return;
-          if (errors.expiresOn || blockedHere) setShowErrors(true);
-          else nextWithFile({ kind, expiresOn, data: made.data });
-        });
-        return;
-      }
       send(upload);
       return;
     }
@@ -600,7 +614,7 @@ export function DocumentStep({
       title={t(`document.${kind}.title`)}
       footer={
         <>
-          <Button type="submit" form="document" disabled={reading || preparing || blockedHere}>
+          <Button type="submit" form="document" disabled={reading || blockedHere} busy={preparing}>
             {t(
               preparing
                 ? 'upload.preparing'
@@ -609,6 +623,13 @@ export function DocumentStep({
                   : 'common.continue',
             )}
           </Button>
+          {/* Out of the layout: says, politely, that the tap was taken. In
+              place (empty) from the moment a file is chosen, so it is announced. */}
+          {pickedName !== null && (
+            <p role="status" className="sr-only">
+              {queued ? t('document.preparingQueued') : ''}
+            </p>
+          )}
           {offerOnFile && (
             <Button
               variant="secondary"
@@ -702,8 +723,14 @@ export function DocumentStep({
               {sendFailed && uploadState?.phase !== 'failed' && (
                 <Notice tone="warning">{t('upload.failedNetwork')}</Notice>
               )}
-              {certificate.state?.status === 'reading' && !fileError && (
-                <certificate.state.ui.ReadingStatus />
+              {/* Its line is kept while the file is read, shown or not, so nothing
+                  below it (Continue included) moves as "Reading…" comes and goes. */}
+              {reads && pickedName !== null && (
+                <div className="min-h-5">
+                  {certificate.state?.status === 'reading' && !fileError && (
+                    <certificate.state.ui.ReadingStatus />
+                  )}
+                </div>
               )}
             </div>
             <TextField

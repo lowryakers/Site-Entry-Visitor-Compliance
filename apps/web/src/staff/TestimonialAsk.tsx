@@ -14,6 +14,7 @@ import {
 } from '@app/shared/testimonial';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { staffApi } from '../staff-api.ts';
+import { usePromptSettled } from './prompt-settled.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
 type Step = 'rate' | 'good' | 'feedback' | 'thanks';
@@ -26,10 +27,12 @@ const INPUT =
   'w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
 const HEADING = 'text-base font-semibold text-ink outline-none';
 
-export function TestimonialAsk() {
+/** onSettled: told once it has its final size (On site's list waits for it). */
+export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
   const { t } = useStaffI18n();
   const id = useId();
   const [state, setState] = useState<TestimonialAskState>({ show: false });
+  const [answered, setAnswered] = useState(false);
   const [step, setStep] = useState<Step>('rate');
   const [rating, setRating] = useState<TestimonialRating>('good');
   // The live region goes in empty and is filled a moment later: content that
@@ -51,6 +54,7 @@ export function TestimonialAsk() {
     // A failure only means no prompt: nothing on the page depends on it.
     staffApi.testimonialAsk().then(
       (s) => {
+        setAnswered(true);
         if (!live) return;
         setState(s);
         if (s.show) {
@@ -58,7 +62,9 @@ export function TestimonialAsk() {
           setCompany(s.company);
         }
       },
-      () => undefined,
+      () => {
+        setAnswered(true);
+      },
     );
     return () => {
       live = false;
@@ -130,6 +136,7 @@ export function TestimonialAsk() {
     }
   };
 
+  usePromptSettled(onSettled, answered, state.show, filled);
   // Only for an owner the server says to ask: nobody else gets even an empty region.
   if (!state.show) return null;
 

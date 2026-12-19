@@ -1,8 +1,9 @@
 // The certificate step when the file's sending code is slow to arrive
 // (decision 0058, addendum): one tap on Continue, made while the chosen file is
 // still being set up, reaches the next step instead of being dropped. Until
-// then Continue says "Getting the file ready…" and waits. The QR first visit,
-// the kiosk and the invite page, in English and Spanish, on every device.
+// then Continue says "Getting the file ready…" (aria-busy, still tappable),
+// and a tap waits for it. The QR first visit, the kiosk and the invite page,
+// in English and Spanish, on every device.
 import { mkdirSync } from 'node:fs';
 import type { Browser, Page, TestInfo } from '@playwright/test';
 import type { Language } from '@app/shared/locale';
@@ -148,7 +149,9 @@ for (const language of ['en', 'es'] as const) {
     await page.getByLabel(l['document.file']).setInputFiles(certificatePhoto());
     await page.getByLabel(l['document.expiresOn']).fill(dayFromToday(365));
     const busy = page.getByRole('button', { name: l['upload.preparing'] });
-    await expect(busy).toBeDisabled();
+    // Tappable, and says it is busy: a tap now is taken, not dropped (no-dropped-taps.spec.ts).
+    await expect(busy).toBeEnabled();
+    await expect(busy).toHaveAttribute('aria-busy', 'true');
     await screenIsSound(page);
     await targetsFitTheDevice(page);
     await buttonsAreBigEnough(page);
