@@ -89,6 +89,21 @@ describe('the app', () => {
     expect(where(/\.send\(\s*\{\s*feature/)).toEqual(['ai/service.ts']);
   });
 
+  it('reads with AI only through features whose rules say the file is data and ask for no screening answer', () => {
+    // A feature names itself to the service (feature: 'coi_reading', ...). Each
+    // such file carries AI_FILE_IS_DATA in its system prompt and tells the model
+    // never to return a screening answer (decisions 0021, 0108). Covers a
+    // feature added later without anyone remembering this list.
+    const features = files.filter(
+      (f) => !f.path.startsWith('ai/') && /\bfeature:\s*'[a-z_]+_reading'/.test(f.text),
+    );
+    expect(features.map((f) => f.path)).toContain('domain/certificate-reading.ts');
+    for (const f of features) {
+      expect(f.text, f.path).toMatch(/\$\{AI_FILE_IS_DATA\}/);
+      expect(f.text, f.path).toMatch(/never return[^`]*screening/i);
+    }
+  });
+
   it('uses the inline Messages API only: never the Files API, the Batch API, or a file by reference', () => {
     // The SDK is imported by those two files alone (above), so they are the ones to check.
     const clients = files.filter((f) => SDK_IMPORT.test(f.text));

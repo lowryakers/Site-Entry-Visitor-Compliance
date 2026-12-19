@@ -1,8 +1,20 @@
 // One visit in full: who, when, what they were asked, and every agreement they
 // signed, in the language they signed it, with the fingerprint of the exact words.
-import type { UploadMode, VisitDetail, VisitDocument } from '@app/shared';
+import type {
+  CertificateReading,
+  CertificateReview,
+  UploadMode,
+  VisitDetail,
+  VisitDocument,
+} from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import {
+  useCertificateReading,
+  type CertificateReadingState,
+  type ReadingUi,
+} from '../ui/certificate-reading.ts';
+import type { ReadingValues } from '../ui/CertificateReading.tsx';
 import {
   startUpload,
   useUploadState,
@@ -22,11 +34,14 @@ export function VisitPage({
   visitId,
   canEdit = false,
   uploads = 'inline',
+  aiReading = false,
 }: {
   visitId: string;
   canEdit?: boolean;
   /** How a late file is sent: to the file store first, or with the request (decision 0058). */
   uploads?: UploadMode;
+  /** Certificates are read as they are added, and can be checked here (decision 0109). */
+  aiReading?: boolean;
 }) {
   const { t, language } = useStaffI18n();
   const [visit, setVisit] = useState<VisitDetail | null>(null);
@@ -110,6 +125,7 @@ export function VisitPage({
               document={d}
               canAdd={canEdit}
               uploads={uploads}
+              aiReading={aiReading}
               onAdded={setVisit}
             />
           ))}
@@ -258,16 +274,19 @@ function DocumentRow({
   document: d,
   canAdd,
   uploads,
+  aiReading,
   onAdded,
 }: {
   visitId: string;
   document: VisitDocument;
   canAdd: boolean;
   uploads: UploadMode;
+  aiReading: boolean;
   onAdded: (visit: VisitDetail) => void;
 }) {
   const { t, language } = useStaffI18n();
   const [adding, setAdding] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const late = d.source === 'staff_later' && d.addedAt && d.expiresOn;
   const statusLine = late
     ? t(d.status === 'current' ? 'documents.addedLater' : 'documents.addedLaterExpired', {
@@ -300,6 +319,19 @@ function DocumentRow({
             {statusLine}
           </p>
           {signInLine && <p className="text-sm text-ink-muted">{signInLine}</p>}
+          {d.reading && (
+            <p
+              data-testid="doc-reading"
+              data-reading={d.reading}
+              className="text-sm text-ink-muted"
+            >
+              {t(
+                d.reading === 'checked'
+                  ? 'documents.reading.checked'
+                  : 'documents.reading.unchecked',
+              )}
+            </p>
+          )}
           {d.upload && (
             <p
               data-testid="doc-upload-status"
@@ -331,7 +363,30 @@ function DocumentRow({
           </a>
         )}
       </div>
-      {canAdd && d.status !== 'current' && !adding && (
+      {canAdd && aiReading && d.reading && d.documentId && !reviewing && !adding && (
+        <div className="self-start">
+          <Button
+            variant="secondary"
+            testId="check-details"
+            onClick={() => {
+              setReviewing(true);
+            }}
+          >
+            {t('documents.reading.review')}
+          </Button>
+        </div>
+      )}
+      {reviewing && d.documentId && (
+        <ReviewPanel
+          visitId={visitId}
+          documentId={d.documentId}
+          onClose={() => {
+            setReviewing(false);
+          }}
+          onSaved={onAdded}
+        />
+      )}
+      {canAdd && d.status !== 'current' && !adding && !reviewing && (
         <div className="self-start">
           <Button
             variant="secondary"
@@ -348,6 +403,7 @@ function DocumentRow({
           visitId={visitId}
           kind={d.kind}
           uploads={uploads}
+          aiReading={aiReading}
           onCancel={() => {
             setAdding(false);
           }}
@@ -366,12 +422,14 @@ function AddDocumentPanel({
   visitId,
   kind,
   uploads,
+  aiReading,
   onCancel,
   onSaved,
 }: {
   visitId: string;
   kind: VisitDocument['kind'];
   uploads: UploadMode;
+  aiReading: boolean;
   onCancel: () => void;
   onSaved: (visit: VisitDetail) => void;
 }) {
@@ -388,16 +446,69 @@ function AddDocumentPanel({
   const [picked, setPicked] = useState<File | null>(null);
   const [upload, setUpload] = useState<DirectUpload | null>(null);
   const uploadState = useUploadState(upload);
+  // Direct: the chosen file's upload, made ready (not yet sent) as it is chosen,
+  // so it is read from the exact bytes that are sent (decision 0109).
+  const prepared = useRef<DirectUpload | null>(null);
+
+  // Reading the certificate (decision 0109): never waited for.
+  const readingId = useId();
+  const postReading = useCallback(
+    (data: string) => staffApi.lateCertificateReading(visitId, kind, data),
+    [visitId, kind],
+  );
+  const certificate = useCertificateReading(aiReading, postReading);
+  const [prefilled, setPrefilled] = useState<string | null>(null);
+  const typedDate = useRef(expiresOn);
+  useEffect(() => {
+    typedDate.current = expiresOn;
+  }, [expiresOn]);
+  const onRead = useCallback((r: CertificateReading) => {
+    if (r.expiresOn && typedDate.current === '') {
+      setExpiresOn(r.expiresOn);
+      setPrefilled(r.expiresOn);
+    }
+  }, []);
+  const readNote =
+    certificate.state?.status !== 'read'
+      ? null
+      : prefilled !== null && expiresOn === prefilled
+        ? ('filled' as const)
+        : certificate.state.reading.expiresOn === null && expiresOn === ''
+          ? ('unclear' as const)
+          : null;
+
+  /**
+   * Saved: what was read and checked here is saved against the new file, and
+   * the visit shown again with it. A file still on its way to the file store
+   * has no document yet; its reading is checked later from the visit.
+   */
+  const saved = async (visit: VisitDetail, checked: CertificateReadingState | null) => {
+    const documentId = visit.documents.find((x) => [x.kind].includes(kind))?.documentId;
+    if (checked?.status === 'read' && documentId) {
+      try {
+        await staffApi.confirmCertificate(documentId, checked.values);
+        onSaved(await staffApi.visit(visitId));
+        return;
+      } catch {
+        // The file is saved either way; its details can be checked from the visit.
+      }
+    }
+    onSaved(visit);
+  };
 
   /** Waits for the file to reach the file store, then attaches it to the visit. */
   const finish = async (sending: DirectUpload) => {
-    const saved = await sending.saved(5 * 60_000);
-    if (!saved || !sending.state.uploadId) {
+    const checked = certificate.state;
+    const sent = await sending.saved(5 * 60_000);
+    if (!sent || !sending.state.uploadId) {
       setSaving(false);
       return;
     }
     try {
-      onSaved(await staffApi.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId));
+      await saved(
+        await staffApi.attachLateDocument(visitId, kind, expiresOn, sending.state.uploadId),
+        checked,
+      );
     } catch {
       setFailed(true);
     } finally {
@@ -409,13 +520,28 @@ function AddDocumentPanel({
     setFileError(null);
     setFile(null);
     setPicked(picked ?? null);
+    certificate.reset();
+    if (prefilled !== null && typedDate.current === prefilled) setExpiresOn('');
+    setPrefilled(null);
+    prepared.current?.cancel();
+    prepared.current = null;
     if (!picked) return;
-    const prepared = await prepareDocument(picked);
-    if ('error' in prepared)
+    const ready = await prepareDocument(picked);
+    if ('error' in ready) {
       setFileError(
-        t(prepared.error === 'tooLarge' ? 'documents.addTooLarge' : 'documents.addUnreadable'),
+        t(ready.error === 'tooLarge' ? 'documents.addTooLarge' : 'documents.addUnreadable'),
       );
-    else setFile(prepared.blob);
+      return;
+    }
+    setFile(ready.blob);
+    if (uploads === 'direct') {
+      const made = await startUpload(picked);
+      prepared.current = made;
+      const sent = await made.sentFile();
+      if (sent && prepared.current === made) certificate.start(sent, onRead);
+      return;
+    }
+    certificate.start(ready.blob, onRead);
   };
 
   const save = async (e: SyntheticEvent) => {
@@ -426,7 +552,10 @@ function AddDocumentPanel({
     setSaving(true);
     if (uploads === 'direct' && picked) {
       upload?.cancel();
-      const sending = await startUpload(picked);
+      // The upload made ready as the file was chosen, the first time; a new one after that.
+      const ready = prepared.current;
+      prepared.current = null;
+      const sending = ready ?? (await startUpload(picked));
       const source: UploadSource = {
         issue: (f) => staffApi.lateUpload(visitId, kind, { expiresOn, ...f }),
         reissue: (uploadId) => staffApi.lateUploadRetry(visitId, kind, uploadId),
@@ -436,8 +565,9 @@ function AddDocumentPanel({
       await finish(sending);
       return;
     }
+    const checked = certificate.state;
     try {
-      onSaved(await staffApi.addLateDocument(visitId, kind, expiresOn, file));
+      await saved(await staffApi.addLateDocument(visitId, kind, expiresOn, file), checked);
     } catch {
       setFailed(true);
     } finally {
@@ -474,6 +604,9 @@ function AddDocumentPanel({
           className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
         />
         <FieldError id={`${fileId}-error`} message={fileMessage ?? undefined} />
+        {certificate.state?.status === 'reading' && !fileError && (
+          <certificate.state.ui.ReadingStatus />
+        )}
       </div>
       <TextField
         label={t('documents.addExpires')}
@@ -481,7 +614,20 @@ function AddDocumentPanel({
         value={expiresOn}
         onChange={setExpiresOn}
         error={showErrors && !expiresOn ? t('documents.addNoDate') : undefined}
+        describedBy={readNote ? readingId : undefined}
       />
+      {readNote && certificate.state?.status === 'read' && (
+        <certificate.state.ui.ExpiresReadNote id={readingId} filled={readNote === 'filled'} />
+      )}
+      {certificate.state?.status === 'read' && (
+        <certificate.state.ui.ReadingPanel
+          file={certificate.state.file}
+          read={certificate.state.reading.read}
+          values={certificate.state.values}
+          onChange={certificate.setValues}
+          headingLevel={3}
+        />
+      )}
       {uploadState && upload && (
         <UploadStatus
           state={uploadState}
@@ -508,6 +654,150 @@ function AddDocumentPanel({
         </Button>
         <Button variant="secondary" onClick={onCancel}>
           {t('documents.addCancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const loadReadingUi = () => import('../ui/CertificateReading.tsx');
+
+/** The values last confirmed, or as read when nobody has checked them yet. */
+function reviewValues(review: CertificateReview, ui: ReadingUi): ReadingValues {
+  const confirmed = review.confirmed?.details;
+  if (!confirmed || confirmed.coverages.length !== review.read.coverages.length)
+    return ui.valuesFrom(review.read);
+  return {
+    insured: confirmed.insured.value ?? '',
+    insurer: confirmed.insurer.value ?? '',
+    coverages: confirmed.coverages.map((c) => ({
+      type: c.type.value ?? '',
+      policyNumber: c.policyNumber.value ?? '',
+      effectiveOn: c.effectiveOn.value ?? '',
+      expiresOn: c.expiresOn.value ?? '',
+    })),
+  };
+}
+
+/**
+ * A certificate's reading, checked by an owner or admin from the visit
+ * (decision 0109): the file beside what was read, each field editable, Save.
+ * Optional: a reading nobody checked is labelled so. Saving never changes the
+ * document or its expiration date.
+ */
+function ReviewPanel({
+  visitId,
+  documentId,
+  onClose,
+  onSaved,
+}: {
+  visitId: string;
+  documentId: string;
+  onClose: () => void;
+  onSaved: (visit: VisitDetail) => void;
+}) {
+  const { t, language } = useStaffI18n();
+  const titleId = useId();
+  const [loaded, setLoaded] = useState<
+    { review: CertificateReview; ui: ReadingUi; values: ReadingValues } | 'failed' | null
+  >(null);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<'saved' | 'failed' | null>(null);
+  useEffect(() => {
+    let current = true;
+    Promise.all([staffApi.certificateReview(documentId), loadReadingUi()]).then(
+      ([review, ui]) => {
+        if (current) setLoaded({ review, ui, values: reviewValues(review, ui) });
+      },
+      () => {
+        if (current) setLoaded('failed');
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [documentId]);
+
+  const save = async (e: SyntheticEvent) => {
+    e.preventDefault();
+    if (!loaded || loaded === 'failed') return;
+    setSaving(true);
+    setResult(null);
+    try {
+      const review = await staffApi.confirmCertificate(documentId, loaded.values);
+      setLoaded({ ...loaded, review });
+      setResult('saved');
+      onSaved(await staffApi.visit(visitId));
+    } catch {
+      setResult('failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loaded === null) return <p>{t('common.loading')}</p>;
+  if (loaded === 'failed')
+    return (
+      <div className="flex flex-col gap-3 border-t border-line pt-3">
+        <Notice tone="warning">{t('documents.reading.loadFailed')}</Notice>
+        <div className="self-start">
+          <Button variant="secondary" onClick={onClose}>
+            {t('documents.reading.close')}
+          </Button>
+        </div>
+      </div>
+    );
+  const { review, ui } = loaded;
+  const ReadingPanel = ui.ReadingPanel;
+  const by = review.confirmed
+    ? review.confirmed.by === 'staff'
+      ? t('documents.reading.byStaff', {
+          name: review.confirmed.name ?? '',
+          date: formatDateTime(language, review.confirmed.at),
+        })
+      : t('documents.reading.byUploader', { date: formatDateTime(language, review.confirmed.at) })
+    : t('documents.reading.unchecked');
+  return (
+    <form
+      aria-labelledby={titleId}
+      onSubmit={(e) => {
+        void save(e);
+      }}
+      noValidate
+      className="flex flex-col gap-3 border-t border-line pt-3"
+    >
+      <h3 id={titleId} className="font-semibold">
+        {t('documents.reading.review')}
+      </h3>
+      <p className="text-sm text-ink-muted" data-testid="reading-checked-by">
+        {by}
+      </p>
+      <p className="text-sm text-ink-muted">
+        {t('documents.reading.expiresOnFile', { date: formatDay(language, review.expiresOn) })}
+      </p>
+      <ReadingPanel
+        file={{
+          url: `/api/staff/documents/${encodeURIComponent(documentId)}`,
+          type: review.contentType === 'application/pdf' ? 'pdf' : 'image',
+        }}
+        read={review.read}
+        values={loaded.values}
+        onChange={(values) => {
+          setResult(null);
+          setLoaded({ ...loaded, values });
+        }}
+        headingLevel={3}
+      />
+      <div role="status">
+        {result === 'saved' && <p className="font-medium">{t('documents.reading.saved')}</p>}
+      </div>
+      {result === 'failed' && <Notice tone="warning">{t('documents.reading.failed')}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={saving}>
+          {t('documents.reading.save')}
+        </Button>
+        <Button variant="secondary" onClick={onClose}>
+          {t('documents.reading.close')}
         </Button>
       </div>
     </form>

@@ -406,6 +406,8 @@ describe('the upload link', () => {
       kind: 'insurance',
       language: 'en',
       state: 'open',
+      // AI reading is off in this suite (decision 0109).
+      aiReading: false,
     });
     const res = await upload(token, { expiresOn: day(400), data: PDF });
     expect(res.statusCode).toBe(200);

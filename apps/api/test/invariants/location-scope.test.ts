@@ -52,6 +52,10 @@ const SCOPED_CHANGES = [
   'POST /api/staff/visits/:visitId/documents/:kind',
   'POST /api/staff/visits/:visitId/documents/:kind/uploads',
   'POST /api/staff/visits/:visitId/documents/:kind/uploads/retry',
+  // Reading a late certificate, and checking a certificate's reading (decision 0109):
+  // a visit or a document they can see, at one of their locations.
+  'POST /api/staff/visits/:visitId/documents/:kind/reading',
+  'POST /api/staff/documents/:documentId/reading',
   // Starting one lists everyone at every location (decision 0018); they see theirs.
   'POST /api/staff/roll-calls',
   'POST /api/staff/roll-calls/:rollCallId/marks',

@@ -153,6 +153,16 @@ export interface BookingSettings {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CertificateDetails {
+  confirmed_at: Generated<Timestamp>;
+  confirmed_by: string;
+  details: Json;
+  id: Generated<string>;
+  org_id: string;
+  reading_id: string;
+  user_id: string | null;
+}
+
 export interface CertificateEmailOptOuts {
   created_at: Generated<Timestamp>;
   location_id: string;
@@ -173,6 +183,15 @@ export interface CertificateLinks {
   stop_token_hash: string;
   token_hash: string;
   used_at: Timestamp | null;
+}
+
+export interface CertificateReadings {
+  document_id: string | null;
+  id: Generated<string>;
+  org_id: string;
+  read: Json;
+  read_at: Generated<Timestamp>;
+  sha256: string;
 }
 
 export interface CheckInCounts {
@@ -905,8 +924,10 @@ export interface DB {
   booking_files: BookingFiles;
   booking_settings: BookingSettings;
   bookings: Bookings;
+  certificate_details: CertificateDetails;
   certificate_email_opt_outs: CertificateEmailOptOuts;
   certificate_links: CertificateLinks;
+  certificate_readings: CertificateReadings;
   check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;

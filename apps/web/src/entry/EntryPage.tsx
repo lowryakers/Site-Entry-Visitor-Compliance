@@ -1463,6 +1463,8 @@ function SignInFlow({
         canContinue={capCanContinue}
         // With no signal a kiosk keeps the file itself, until it can send it (decision 0090).
         uploads={kiosk?.isOffline() ? 'inline' : config.site.uploads}
+        // A certificate is read as it is chosen (decision 0109); never in a staff preview.
+        aiReading={config.site.aiReading && !preview}
         notice={trouble ?? notice}
         onCapReached={onCapReached}
         onNoConnection={

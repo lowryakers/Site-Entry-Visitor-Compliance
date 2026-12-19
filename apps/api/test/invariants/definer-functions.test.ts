@@ -51,6 +51,8 @@ const REVIEWED = [
   'app.purge_expired_previous_records()',
   // Paper sheets past their site's period, with their bucket objects (decision 0087).
   'app.purge_expired_paper_sheets()',
+  // Certificate readings never tied to a document, a day old (decision 0109). A count.
+  'app.purge_unlinked_certificate_readings()',
   'app.queue_document_reminders(p_days integer)',
   // Give a month, get a month (decision 0098): sign-up's lookup of a code
   // (the referrer's organization id, nothing else), and the jobs loop's ids of

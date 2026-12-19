@@ -87,6 +87,8 @@ export const certificateLinkRoutes =
     publicUrl: string;
     billingEnabled: boolean;
     documentsMaxPerDay: number | null;
+    /** AI reading is on (decision 0108): the certificate is read as it is chosen (0109). */
+    aiReading?: boolean;
   }): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const { db } = o;
@@ -109,7 +111,10 @@ export const certificateLinkRoutes =
       },
       async (request) => {
         const found = await openUploadLink(db, request.params.token, o.billingEnabled);
-        return withTenant(db, found.orgId, (tx) => certificateLinkPage(tx, found.linkId));
+        const page = await withTenant(db, found.orgId, (tx) =>
+          certificateLinkPage(tx, found.linkId),
+        );
+        return { ...page, aiReading: o.aiReading === true };
       },
     );
 

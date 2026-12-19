@@ -182,7 +182,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/contractor-sign-in',
-    lastmod: '2026-12-15',
+    // Its answer on reading the certificate's date (decision 0109).
+    lastmod: '2026-12-18',
     title: 'Contractor sign-in',
     group: 'solutions',
     footer: true,
