@@ -752,6 +752,13 @@ export interface Subscriptions {
   updated_at: Generated<Timestamp>;
 }
 
+export interface UserLocations {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  org_id: string;
+  user_id: string;
+}
+
 export interface Users {
   created_at: Generated<Timestamp>;
   deactivated_at: Timestamp | null;
@@ -931,6 +938,7 @@ export interface DB {
   "storage.deletions": StorageDeletions;
   "storage.sweeps": StorageSweeps;
   subscriptions: Subscriptions;
+  user_locations: UserLocations;
   users: Users;
   video_watch_tickets: VideoWatchTickets;
   visit_documents: VisitDocuments;

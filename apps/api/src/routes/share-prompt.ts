@@ -23,7 +23,10 @@ export const sharePromptRoutes =
       '/api/staff/share-prompt',
       { config: editors, schema: { response: { 200: SharePromptState } } },
       async (request) => {
-        const { orgId, userId, role } = userOf(request);
+        const { orgId, userId, role, locations } = userOf(request);
+        // A site-wide ask, answered for the whole site: not offered to an admin
+        // with some of the locations, whose answer would be refused (decision 0106).
+        if (locations) return { show: false as const };
         return withTenant(deps.db, orgId, (tx) =>
           sharePromptState(tx, deps, { now: now(), orgId, userId, role }),
         );

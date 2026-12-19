@@ -21,7 +21,8 @@ import {
 import { badRequest } from '../http/http-error.ts';
 import { userOf } from '../http/user-auth.ts';
 
-const keepers = { access: 'user', roles: ['owner', 'admin'] } as const;
+// Previous records are filed under the first location (decision 0106: 'first').
+const keepers = { access: 'user', roles: ['owner', 'admin'], locations: 'first' } as const;
 const Params = z.object({ recordId: z.uuid() });
 
 /** RFC 6266: an ASCII fallback, and the real name in UTF-8. */

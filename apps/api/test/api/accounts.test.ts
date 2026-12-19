@@ -268,7 +268,14 @@ describe('sign-up', () => {
       (await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).json(),
     );
     expect(me).toEqual({
-      user: { id: expect.any(String) as string, name: 'Sam Lee', email, role: 'owner' },
+      // An owner always has every location (decision 0106).
+      user: {
+        id: expect.any(String) as string,
+        name: 'Sam Lee',
+        email,
+        role: 'owner',
+        locations: null,
+      },
       organization: { name: 'Acme Foods' },
       // Off by default (decision 0047): the server does not offer scheduling.
       scheduling: { available: false, enabled: false },

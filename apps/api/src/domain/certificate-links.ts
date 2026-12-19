@@ -371,6 +371,8 @@ export async function contractorEmailsSettings(tx: TenantTx): Promise<Contractor
   const rows = await tx
     .selectFrom('locations')
     .select(['id', 'name', 'contractor_certificate_emails'])
+    // A person with some of the locations sees and sets theirs (decision 0106).
+    .where(sql<boolean>`app.in_location_scope(id)`)
     .orderBy('created_at')
     .orderBy('id')
     .execute();
@@ -392,6 +394,8 @@ export async function saveContractorEmailsSetting(
     .selectFrom('locations')
     .select('contractor_certificate_emails')
     .where('id', '=', input.locationId)
+    // Another location is "not found" to a person without it (decision 0106).
+    .where(sql<boolean>`app.in_location_scope(id)`)
     .executeTakeFirst();
   if (!before) throw notFound('No such location');
   const on = input.contractorCertificateEmails;

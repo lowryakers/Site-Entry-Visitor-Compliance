@@ -1,5 +1,5 @@
 // Owners and admins: the site's visitor types and agreements at a glance.
-import type { Role, SiteContent, UploadMode } from '@app/shared';
+import type { LocationInfo, Role, SiteContent, UploadMode } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -50,9 +50,12 @@ export function SetupPage({
   paperForms = false,
   webhooks = false,
   uploads = 'inline',
+  locations = null,
 }: {
   organizationName: string;
   myRole: Role;
+  /** The names of this person's locations when they have some of them (decision 0106). */
+  locations?: string[] | null;
   /** How files are sent: straight to the bucket, or inside the request (decision 0058). */
   uploads?: UploadMode;
   scheduling?: boolean;
@@ -69,6 +72,8 @@ export function SetupPage({
   const [lookIn, setLookIn] = useState(false);
   const [teamIn, setTeamIn] = useState(false);
   const [locationsIn, setLocationsIn] = useState(false);
+  // The site's locations, as Locations loads them: Team's choices (decision 0106).
+  const [siteLocations, setSiteLocations] = useState<LocationInfo[]>([]);
   const locationsLoaded = useCallback(() => {
     setLocationsIn(true);
   }, []);
@@ -182,6 +187,9 @@ export function SetupPage({
   return (
     <>
       <PageTitle title={t('setup.title')} />
+      {/* Setup is the whole site's: someone with some of the locations sees it,
+          and the server refuses their changes (decision 0106). */}
+      {locations && <Notice>{t('setup.someLocations', { names: locations.join(', ') })}</Notice>}
       {error && <Notice tone="warning">{error}</Notice>}
       {/* A newer version of the site's pack (decision 0078): above the sections, while one waits. */}
       <PackUpdateCard onLoaded={packLoaded} />
@@ -312,12 +320,21 @@ export function SetupPage({
           </section>
 
           <div id="team" className={CARD}>
-            <TeamSection myRole={myRole} onLoaded={teamLoaded} />
+            <TeamSection
+              myRole={myRole}
+              allLocations={!locations}
+              siteLocations={siteLocations}
+              onLoaded={teamLoaded}
+            />
           </div>
 
           {/* Adding a location after sign-up (decision 0095). */}
           <div id="locations" className={CARD}>
-            <LocationsSection myRole={myRole} onLoaded={locationsLoaded} />
+            <LocationsSection
+              myRole={myRole}
+              onLoaded={locationsLoaded}
+              onList={setSiteLocations}
+            />
           </div>
 
           <div id="hosts" className={CARD}>

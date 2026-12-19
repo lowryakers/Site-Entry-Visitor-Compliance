@@ -78,6 +78,7 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   invite_video_watches: 'org_id',
   visit_video_watches: 'org_id',
   video_watch_tickets: 'org_id',
+  user_locations: 'org_id',
   certificate_links: 'org_id',
   certificate_email_opt_outs: 'org_id',
   referral_codes: 'org_id',
@@ -305,6 +306,16 @@ async function makeRollCall(tx: TenantTx, orgId: string): Promise<string> {
 const inAnHour = () => new Date(Date.now() + 3_600_000);
 
 export const FACTORIES: Record<TenantTable, Factory> = {
+  // A person given one location (decision 0106).
+  user_locations: async (tx, orgId) =>
+    tx
+      .insertInto('user_locations')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        location_id: await makeLocation(tx, orgId),
+      })
+      .execute(),
   // Give a month, get a month (decision 0098). The other customer in a
   // referral is a stranger's id here: its rows carry no key to it.
   referral_codes: (tx, orgId) =>

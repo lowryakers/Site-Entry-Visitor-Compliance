@@ -37,7 +37,8 @@ export const featureRequestRoutes =
     app.post(
       '/api/staff/feature-requests',
       {
-        config: { access: 'user', rateLimit: FEATURE_REQUEST_RATE },
+        // Changes nothing at the site: open to a person with some of the locations (decision 0106).
+        config: { access: 'user', locations: 'scoped', rateLimit: FEATURE_REQUEST_RATE },
         schema: { body: FeatureRequest, response: { 200: FeatureRequestSent } },
       },
       async (request) => {

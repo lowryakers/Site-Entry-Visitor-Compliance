@@ -186,7 +186,8 @@ export const certificateLinkRoutes =
     app.put(
       '/api/staff/contractor-emails',
       {
-        config: ownersAndAdmins,
+        // A per-location setting: a scoped admin sets it for their own locations (decision 0106).
+        config: { ...ownersAndAdmins, locations: 'scoped' },
         schema: { body: ContractorEmailUpdate, response: { 200: ContractorEmailSettings } },
       },
       async (request) => {

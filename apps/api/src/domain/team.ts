@@ -10,6 +10,10 @@
 // - An owner can invite Entrisa as a helper (decision 0074): always the address
 //   in code (COMPANY.email), always an admin, for HELPER_DAYS. It ends by
 //   itself: the session lookup refuses it after that, and a job removes it.
+// - Admins and staff can be given some of a site's locations (decision 0106),
+//   once it has two or more. Owners and the helper always have every one.
+//   Changing anyone's locations takes someone with every location: a person
+//   with some of them cannot widen anyone's, their own included.
 import {
   HELPER_DAYS,
   type Language,
@@ -19,7 +23,9 @@ import {
 } from '@app/shared';
 import { COMPANY } from '@app/shared/legal';
 import { sql } from 'kysely';
+import { currentLocationScope } from '../db/location-scope.ts';
 import type { TenantTx } from '../db/tenant.ts';
+import { EVERY_LOCATION_MESSAGE } from '../http/access.ts';
 import { badRequest, HttpError, notFound } from '../http/http-error.ts';
 import { INVITE_LINK_DAYS, queueLoginLink } from './accounts.ts';
 import { applyPeopleList } from './people-list.ts';
@@ -65,6 +71,13 @@ export async function listTeam(tx: TenantTx, actor: Actor): Promise<TeamMember[]
       'u.role',
       'u.helper_until',
       sql<boolean>`NOT EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = u.id)`.as('invited'),
+      // Their locations (decision 0106): none listed means every location, as
+      // it does for an owner, the helper, and everyone at a one-location site.
+      sql<{ id: string; name: string }[] | null>`(
+        SELECT json_agg(json_build_object('id', l.id, 'name', l.name) ORDER BY l.created_at, l.id)
+        FROM user_locations ul JOIN locations l ON l.id = ul.location_id
+        WHERE ul.user_id = u.id AND u.role <> 'owner' AND u.helper_until IS NULL
+          AND (SELECT count(*) FROM locations) > 1)`.as('locations'),
     ])
     .where('u.deactivated_at', 'is', null)
     .orderBy(sql`CASE u.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END`)
@@ -78,14 +91,67 @@ export async function listTeam(tx: TenantTx, actor: Actor): Promise<TeamMember[]
     invited: r.invited,
     you: r.id === actor.userId,
     helperUntil: r.helper_until ? new Date(r.helper_until).toISOString() : null,
+    locations: r.locations,
   }));
+}
+
+/**
+ * Sets someone's locations (decision 0106): null for every location, or some
+ * of the site's. Refused for an owner (always every location), at a site with
+ * one location, and to anyone who does not have every location themselves,
+ * whatever the route allowed.
+ */
+async function setLocations(
+  tx: TenantTx,
+  actor: Actor,
+  user: { id: string; role: Role },
+  locations: readonly string[] | null,
+): Promise<void> {
+  if (currentLocationScope()?.locations) throw forbidden(EVERY_LOCATION_MESSAGE);
+  const before = await tx
+    .selectFrom('user_locations')
+    .select('location_id')
+    .where('user_id', '=', user.id)
+    .orderBy('location_id')
+    .execute()
+    .then((rows) => rows.map((r) => r.location_id));
+  const wanted = user.role === 'owner' ? null : locations && [...new Set(locations)].sort();
+  if (locations && user.role === 'owner') throw badRequest('An owner always has every location');
+  if (wanted) {
+    const known = await tx
+      .selectFrom('locations')
+      .select(sql<number>`count(*)::int`.as('all'))
+      .select(sql<number>`count(*) FILTER (WHERE id = ANY (${wanted}::uuid[]))::int`.as('chosen'))
+      .executeTakeFirstOrThrow();
+    if (known.all < 2) throw badRequest('This site has one location, so everyone has it');
+    if (known.chosen !== wanted.length) throw badRequest('That location is not part of this site');
+  }
+  const same = JSON.stringify(before) === JSON.stringify(wanted ?? []);
+  if (same) return;
+  await tx.deleteFrom('user_locations').where('user_id', '=', user.id).execute();
+  if (wanted)
+    await tx
+      .insertInto('user_locations')
+      .values(wanted.map((location_id) => ({ org_id: actor.orgId, user_id: user.id, location_id })))
+      .execute();
+  // Ids, never names: no free text goes in the audit log.
+  await audit(tx, actor, 'user.locations_changed', user.id, {
+    from: before.length ? before : null,
+    to: wanted,
+  });
 }
 
 export async function invite(
   tx: TenantTx,
   ctx: { publicUrl: string },
   actor: Actor,
-  input: { name: string; email: string; role: Role; language: Language },
+  input: {
+    name: string;
+    email: string;
+    role: Role;
+    language: Language;
+    locations?: readonly string[] | null | undefined;
+  },
 ): Promise<void> {
   const inviter = await me(tx, actor);
   if (input.role === 'owner' && inviter.role !== 'owner')
@@ -134,6 +200,9 @@ export async function invite(
     { validMinutes: INVITE_LINK_DAYS * 24 * 60, invitedBy: inviter.name },
   );
   await audit(tx, actor, 'user.invited', userId, { email: input.email, role: input.role });
+  // Someone invited again starts from what this invitation says: every
+  // location unless it names some.
+  await setLocations(tx, actor, { id: userId, role: input.role }, input.locations ?? null);
 }
 
 async function target(tx: TenantTx, actor: Actor, id: string) {
@@ -153,13 +222,20 @@ export async function changeRole(
   actor: Actor,
   id: string,
   role: Role,
+  /** Left out: unchanged, except that a new owner has every location. */
+  locations?: readonly string[] | null,
 ): Promise<void> {
   const [mine, user] = [await me(tx, actor), await target(tx, actor, id)];
   if ((user.role === 'owner' || role === 'owner') && mine.role !== 'owner')
     throw forbidden('Only an owner can change an owner, or make someone one');
   if (user.helper_until) throw badRequest('The helper’s access cannot change. Remove it instead.');
-  await tx.updateTable('users').set({ role }).where('id', '=', id).execute();
-  await audit(tx, actor, 'user.role_changed', id, { from: user.role, to: role });
+  // A change of locations alone leaves the role, and its audit entry, alone.
+  if (role !== user.role || locations === undefined) {
+    await tx.updateTable('users').set({ role }).where('id', '=', id).execute();
+    await audit(tx, actor, 'user.role_changed', id, { from: user.role, to: role });
+  }
+  if (locations !== undefined || role === 'owner')
+    await setLocations(tx, actor, { id, role }, locations ?? null);
 }
 
 export async function removeMember(tx: TenantTx, actor: Actor, id: string): Promise<void> {

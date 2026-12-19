@@ -54,7 +54,20 @@ const movePending = (from: string, to: string) => {
 const noAnswer = (e: unknown) =>
   !(e instanceof ApiError) || e.code === 'network' || e.status >= 500;
 
-export function RollCallPage({ userId, userName }: { userId: string; userName: string }) {
+export function RollCallPage({
+  userId,
+  userName,
+  locations = null,
+}: {
+  userId: string;
+  userName: string;
+  /**
+   * The names of this person's locations when they have some of them (decision
+   * 0106): the list shows the people there, and finishing is for someone with
+   * every location.
+   */
+  locations?: string[] | null;
+}) {
   const { t, language } = useStaffI18n();
   // Started here with no signal: on screen at once, sent by the next sync.
   const [startedHere] = useState(() => localRollCall(userId));
@@ -400,7 +413,11 @@ export function RollCallPage({ userId, userName }: { userId: string; userName: s
                 </section>
               ),
           )}
-          {confirmFinish ? (
+          {locations ? (
+            <p className="text-ink-muted">
+              {t('rollCall.yourLocations', { names: locations.join(', ') })}
+            </p>
+          ) : confirmFinish ? (
             <div className="flex flex-col gap-2">
               <p className="font-semibold">
                 {t('rollCall.confirmFinish', { n: people.length - accounted })}

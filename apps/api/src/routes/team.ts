@@ -96,7 +96,13 @@ export const teamRoutes =
       },
       async (request) =>
         asManager(request, async (tx, actor) => {
-          await changeRole(tx, actor, request.params.userId, request.body.role);
+          await changeRole(
+            tx,
+            actor,
+            request.params.userId,
+            request.body.role,
+            request.body.locations,
+          );
           return listTeam(tx, actor);
         }),
     );

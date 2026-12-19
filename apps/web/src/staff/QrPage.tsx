@@ -15,10 +15,13 @@ const CARD =
 export function QrPage({
   billing,
   canEdit,
+  kiosk = true,
   isOwner,
 }: {
   billing: BillingState | null;
   canEdit: boolean;
+  /** The tablet at the door is the first location's (decision 0106): shown to those who have it. */
+  kiosk?: boolean;
   /** Only an owner can start the trial (decision 0022); everyone else is told who can. */
   isOwner: boolean;
 }) {
@@ -125,7 +128,7 @@ export function QrPage({
             )}
           </section>
         ))}
-      {points && (
+      {points && kiosk && (
         <TabletCard
           point={points.find((p) => p.kind === 'kiosk' && p.url) ?? null}
           canCreate={canEdit}
