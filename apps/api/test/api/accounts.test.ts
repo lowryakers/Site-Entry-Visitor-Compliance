@@ -283,6 +283,8 @@ describe('sign-up', () => {
       uploads: 'inline',
       // No model key on this server: no "Start from your current form" (decision 0083).
       paperFormDrafts: false,
+      // Nor AI reading of certificates and paper sheets (decision 0108).
+      aiReading: false,
       // No webhook key on this server: Setup shows no Integrations (decision 0077).
       webhooks: false,
     });
