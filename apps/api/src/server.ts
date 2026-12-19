@@ -72,6 +72,7 @@ import type { ReviewAskSettings } from './domain/review-ask.ts';
 import type { Storage } from './storage/index.ts';
 import type { PaperFormReader } from './paper-forms/reader.ts';
 import { paperFormRoutes } from './routes/paper-forms.ts';
+import { certificateReadingRoutes } from './routes/certificate-reading.ts';
 
 /** Every route the server answers, with its declared access. Read by the route invariants. */
 export interface RouteRecord {
@@ -247,6 +248,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       schedulingEnabled,
       trustProxy: deps.trustProxy === true,
       storage,
+      aiReading: Boolean(deps.ai),
     }),
   );
   await app.register(
@@ -391,6 +393,15 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       publicUrl,
       billingEnabled: Boolean(deps.billing),
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
+      aiReading: Boolean(deps.ai),
+    }),
+  );
+  // Reading a contractor's certificate of insurance (decision 0109).
+  await app.register(
+    certificateReadingRoutes({
+      db: deps.db,
+      ai: deps.ai ?? null,
+      billingEnabled: Boolean(deps.billing),
     }),
   );
   // The site's safety video (decision 0089).

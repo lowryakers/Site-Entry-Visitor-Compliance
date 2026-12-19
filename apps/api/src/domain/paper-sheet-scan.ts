@@ -34,6 +34,8 @@ import { ScannedRowsConfirm as Confirm } from '@app/shared';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { AI_FILE_IS_DATA } from '../ai/reader.ts';
+import type { AiResult, AiService } from '../ai/service.ts';
+import type { Database } from '../db/database.ts';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
 
@@ -42,17 +44,23 @@ type Actor = { orgId: string; userId: string };
 // ── The reading ─────────────────────────────────────────────────────────────
 
 /** The rules, fixed. The sheet's own text never reaches them. */
-export const SHEET_READING_SYSTEM = [
-  'You read photos and scans of paper visitor sign-in sheets so a site can keep a typed copy of them.',
-  AI_FILE_IS_DATA,
-  'For each person who signed in, read only these six fields: the date, the visitor’s name, their company, the host (the person they came to see), the time in and the time out.',
-  'Never read, return or describe any other column. In particular, never return any health, illness, symptom, temperature, screening or yes/no question, or any answer to one, even if the sheet has such a column: leave it out entirely.',
-  'Never guess handwriting. Give each field a legibility: "clear" when you can read all of it with confidence; "unclear" when something is written that you cannot read with confidence, and then the value is null (never complete, correct or guess it); "blank" when nothing is written, and then the value is null.',
-  'Copy what is written. Do not correct spelling, expand abbreviations or fill a field in from another row. The one exception: a date written once for the whole sheet applies to every row on it.',
-  'Dates: "YYYY-MM-DD" when the year is written, "MM-DD" when it is not. Times: exactly as written, such as "8:15" or "2:30 pm".',
-  'Leave out rows with nothing written in them. List rows top to bottom.',
-  'Reply with one JSON object and nothing else, in this shape: {"rows":[{"date":{"value":"12-03","legibility":"clear"},"visitor_name":{"value":"…","legibility":"clear"},"company":{"value":null,"legibility":"blank"},"host":{"value":null,"legibility":"unclear"},"time_in":{"value":"8:15","legibility":"clear"},"time_out":{"value":null,"legibility":"blank"}}]}',
-].join('\n\n');
+export const SHEET_READING_SYSTEM = `You read photos and scans of paper visitor sign-in sheets so a site can keep a typed copy of them.
+
+${AI_FILE_IS_DATA}
+
+For each person who signed in, read only these six fields: the date, the visitor’s name, their company, the host (the person they came to see), the time in and the time out.
+
+Never read, return or describe any other column. In particular, never return any health, illness, symptom, temperature, screening or yes/no question, or any answer to one, even if the sheet has such a column: leave it out entirely.
+
+Never guess handwriting. Give each field a legibility: "clear" when you can read all of it with confidence; "unclear" when something is written that you cannot read with confidence, and then the value is null (never complete, correct or guess it); "blank" when nothing is written, and then the value is null.
+
+Copy what is written. Do not correct spelling, expand abbreviations or fill a field in from another row. The one exception: a date written once for the whole sheet applies to every row on it.
+
+Dates: "YYYY-MM-DD" when the year is written, "MM-DD" when it is not. Times: exactly as written, such as "8:15" or "2:30 pm".
+
+Leave out rows with nothing written in them. List rows top to bottom.
+
+Reply with one JSON object and nothing else, in this shape: {"rows":[{"date":{"value":"12-03","legibility":"clear"},"visitor_name":{"value":"…","legibility":"clear"},"company":{"value":null,"legibility":"blank"},"host":{"value":null,"legibility":"unclear"},"time_in":{"value":"8:15","legibility":"clear"},"time_out":{"value":null,"legibility":"blank"}}]}`;
 
 export const SHEET_READING_INSTRUCTION =
   'Read the sign-in rows on this sheet by the rules. Reply with the JSON object only.';
@@ -141,6 +149,35 @@ export function parseSheetReply(
       timeOut: field(r.time_out, 20),
     }))
     .filter((r) => Object.values(r).some((f) => f.state !== 'blank'));
+}
+
+/**
+ * Reads a sheet's rows with AI, through the shared service (decision 0108):
+ * off at the demo site, metadata stripped, capped, logged to ai_usage. Run
+ * outside any transaction. "manual" when there is nothing to check.
+ */
+export function readSheetRows(
+  ai: AiService,
+  db: Database,
+  sheet: {
+    orgId: string;
+    locationId: string;
+    file: Buffer;
+    covered: { from: string; to: string };
+    signal?: AbortSignal;
+  },
+): Promise<AiResult<ReadRow[]>> {
+  return ai.read(db, {
+    orgId: sheet.orgId,
+    locationId: sheet.locationId,
+    feature: 'paper_sheet_reading',
+    file: sheet.file,
+    system: SHEET_READING_SYSTEM,
+    instruction: SHEET_READING_INSTRUCTION,
+    maxTokens: SHEET_READING_MAX_TOKENS,
+    parse: (text) => parseSheetReply(text, sheet.covered),
+    ...(sheet.signal ? { signal: sheet.signal } : {}),
+  });
 }
 
 // ── The sheet ───────────────────────────────────────────────────────────────

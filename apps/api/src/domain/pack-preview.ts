@@ -61,6 +61,7 @@ export function packPreviewConfig(source: Pack, setup: Setup): EntryConfig {
       fallback: { sentence: null, phone: null },
       // No site, so no site's zone; a preview keeps no files and offers none.
       timezone: 'UTC',
+      aiReading: false,
     },
     visitorTypes: pack.visitorTypes.map((t) => ({
       id: idFor(pack, `type:${t.key}`),

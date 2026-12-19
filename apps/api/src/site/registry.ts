@@ -48,12 +48,30 @@ export interface PublicPage {
   group: PageGroup;
   /** Linked from the footer of every page (under its group's heading). */
   footer: boolean;
-  /** YYYY-MM-DD, when the page last changed, for the sitemap. Without one the
-   * sitemap says the deploy's date. */
-  lastmod?: string;
+  /** YYYY-MM-DD: the day what the page says last changed, for the sitemap
+   * (decision 0107). Required, so the sitemap never falls back to the deploy's
+   * date. Change it with the page's words, never on a deploy alone; the shared
+   * header and footer do not count. Never later than today. */
+  lastmod: string;
   /** One line for /llms.txt: what the page covers. */
   summary?: string;
 }
+
+/** When each legal document's words last changed (decision 0107): the date
+ * its version file in legal/ was last edited. A new version changes it. */
+const LEGAL_LASTMOD: Record<LegalDocument, string> = {
+  terms: '2026-12-18',
+  privacy: '2026-12-18',
+  dpa: '2026-12-18',
+};
+
+/** When each comparison page's words last changed (decision 0107). */
+const COMPETITOR_LASTMOD: Record<(typeof COMPETITORS)[number]['slug'], string> = {
+  'envoy-alternative': '2026-12-19',
+  'swipedon-alternative': '2026-12-19',
+  'greetly-alternative': '2026-12-19',
+  'ilobby-alternative': '2026-12-19',
+};
 
 /** The legal documents' names, as links and in their pages' titles. */
 export const LEGAL_TITLES: Record<LegalDocument, string> = {
@@ -65,6 +83,7 @@ export const LEGAL_TITLES: Record<LegalDocument, string> = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/',
+    lastmod: '2026-12-19',
     title: 'Home',
     group: 'product',
     footer: false,
@@ -74,12 +93,14 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     path: `/${doc}`,
     title: LEGAL_TITLES[doc],
     group: 'legal',
+    lastmod: LEGAL_LASTMOD[doc],
     // The legal links are the footer's reviewed part (stripe-reviewed.html),
     // written out there, not built from here.
     footer: false,
   })),
   {
     path: '/support',
+    lastmod: '2026-12-18',
     title: 'Support',
     group: 'help',
     footer: true,
@@ -87,6 +108,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/plain-terms',
+    lastmod: '2026-12-18',
     title: 'Plain terms',
     group: 'help',
     footer: true,
@@ -94,6 +116,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/quickstart',
+    lastmod: '2026-12-15',
     title: 'Quickstart',
     group: 'product',
     footer: true,
@@ -101,6 +124,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/security',
+    lastmod: '2026-12-15',
     title: 'Security & privacy',
     group: 'product',
     footer: true,
@@ -110,6 +134,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Not in the footer.
   {
     path: '/agents',
+    lastmod: '2026-12-17',
     title: 'Setup guide for AI assistants',
     group: 'help',
     footer: false,
@@ -120,15 +145,28 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Not in the footer until it publishes numbers.
   {
     path: '/record',
+    lastmod: '2026-12-14',
     title: 'Check-in record',
     group: 'help',
     footer: false,
     summary:
       'check-ins started, finished and ended on a server error, across all sites, last 30 days',
   },
+  // Company facts in one place (decision 0107): what Entrisa is, what it
+  // costs, who makes it.
+  {
+    path: '/about',
+    lastmod: '2026-12-19',
+    title: 'About Entrisa',
+    group: 'product',
+    footer: true,
+    summary:
+      'what Entrisa is, what it includes, its price, and the company that makes it (Clinker Software LLC)',
+  },
   // The solution pages (decision 0051): one per problem a buyer searches for.
   {
     path: '/food-plant-visitor-sign-in',
+    lastmod: '2026-12-15',
     title: 'Food plant visitor sign-in',
     group: 'solutions',
     footer: true,
@@ -136,6 +174,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/visitor-management-for-manufacturing',
+    lastmod: '2026-12-15',
     title: 'Visitor management for manufacturing',
     group: 'solutions',
     footer: true,
@@ -143,6 +182,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/contractor-sign-in',
+    // Its answer on reading the certificate's date (decision 0109).
+    lastmod: '2026-12-18',
     title: 'Contractor sign-in',
     group: 'solutions',
     footer: true,
@@ -150,6 +191,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/warehouse-driver-check-in',
+    lastmod: '2026-12-15',
     title: 'Warehouse driver check-in',
     group: 'solutions',
     footer: true,
@@ -157,14 +199,35 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/digital-visitor-log',
+    lastmod: '2026-12-15',
     title: 'Digital visitor log',
     group: 'solutions',
     footer: true,
     summary: 'replacing the paper visitor book',
   },
+  // Buyer questions in the buyer's words (decision 0107), on the same template.
+  {
+    path: '/contractor-coi-tracking',
+    lastmod: '2026-12-19',
+    title: 'Contractor COI tracking',
+    group: 'solutions',
+    footer: true,
+    summary:
+      'how a small plant keeps track of contractor certificates of insurance: uploaded on the phone, flagged when expired, emailed before they expire',
+  },
+  {
+    path: '/emergency-roll-call',
+    lastmod: '2026-12-19',
+    title: 'Emergency roll call',
+    group: 'solutions',
+    footer: true,
+    summary:
+      'who is on site during an evacuation: the live On site now list and a roll call from any staff phone, with or without signal',
+  },
   // The free tools (decision 0053): no account, nothing stored.
   {
     path: '/visitor-sign-in-sheet',
+    lastmod: '2026-12-13',
     title: 'Visitor sign-in sheets',
     group: 'tools',
     footer: true,
@@ -172,6 +235,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/visitor-policy-template',
+    lastmod: '2026-12-13',
     title: 'Entry procedure template',
     group: 'tools',
     footer: true,
@@ -179,6 +243,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/visitor-health-questionnaire',
+    lastmod: '2026-12-15',
     title: 'Visitor health questionnaire',
     group: 'tools',
     footer: true,
@@ -186,6 +251,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/qr-sign-in-poster',
+    lastmod: '2026-12-13',
     title: 'QR sign-in poster maker',
     group: 'tools',
     footer: true,
@@ -197,12 +263,15 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     title: `${c.name} alternative`,
     group: 'compare',
     footer: true,
-    summary: `Entrisa beside ${c.product}: dated, sourced prices for one site`,
+    // The day its words last changed (decision 0107): the "(2026)" titles.
+    lastmod: COMPETITOR_LASTMOD[c.slug],
+    summary: c.llmsSummary ?? `Entrisa beside ${c.product}: dated, sourced prices for one site`,
   })),
   // The cost guide (decision 0063), in English and Spanish. The footer links
   // the English one; the two link each other.
   {
     path: COST_GUIDE_PATHS.en,
+    lastmod: '2026-12-19',
     title: 'Visitor management software cost',
     group: 'compare',
     footer: true,
@@ -210,6 +279,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: COST_GUIDE_PATHS.es,
+    lastmod: '2026-12-19',
     title: 'Costo del software de gestión de visitantes',
     group: 'compare',
     footer: false,
@@ -219,6 +289,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // links the English one; the two link each other.
   {
     path: MATRIX_PATHS.en,
+    lastmod: '2026-12-19',
     title: 'Feature comparison',
     group: 'compare',
     footer: true,
@@ -227,6 +298,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: MATRIX_PATHS.es,
+    lastmod: '2026-12-19',
     title: 'Comparación de funciones',
     group: 'compare',
     footer: false,
@@ -246,6 +318,7 @@ export const NOINDEX_PAGES: readonly PublicPage[] = [
   // place. Here, a visitor who followed "Visitor sign-in by Entrisa".
   {
     path: FOR_YOUR_SITE_PATH,
+    lastmod: '2026-12-18',
     title: 'Visitor sign-in for your site',
     group: 'product',
     footer: false,
@@ -257,6 +330,7 @@ export const NOINDEX_PAGES: readonly PublicPage[] = [
 export const SCHEDULING_PAGES: readonly PublicPage[] = [
   {
     path: '/dock-scheduling',
+    lastmod: '2026-12-15',
     title: 'Dock appointment booking',
     group: 'solutions',
     footer: true,

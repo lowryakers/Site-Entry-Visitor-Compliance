@@ -62,6 +62,14 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /warehouse-driver-check-in',
     'GET /digital-visitor-log',
     'GET /dock-scheduling',
+    // Buyer questions on the solution template (decision 0107).
+    'GET /contractor-coi-tracking',
+    'GET /emergency-roll-call',
+    // Company facts (decision 0107).
+    'GET /about',
+    // The front page's pricing section, as an address (decision 0107): a 301, no body.
+    'GET /pricing',
+    'GET /pricing/',
     // The free tools (decision 0053): three pages of files, and the QR poster
     // maker's form and its POST (rate-limited, nothing stored).
     'GET /visitor-sign-in-sheet',
@@ -150,6 +158,9 @@ const UNAUTHENTICATED_ROUTES = {
     // after the old certificate's last day. Never signs anyone in.
     'GET /api/certificate-links/:token',
     'POST /api/certificate-links/:token',
+    // Reading the certificate chosen there, and the person's check of it (decision 0109).
+    'POST /api/certificate-links/:token/readings',
+    'POST /api/certificate-links/:token/readings/:readingId',
     // The same email's opt-out: a page with one button, and its post.
     'GET /certificates/stop/:token',
     'POST /certificates/stop/:token',
@@ -180,6 +191,9 @@ const UNAUTHENTICATED_ROUTES = {
     'POST /api/entry/:entryToken/uploads',
     'POST /api/entry/:entryToken/uploads/retry',
     // A phone holding an invite asking whether it is for this site (decision 0088).
+    // Reading a certificate as it is chosen, and the visitor's check of it (decision 0109).
+    'POST /api/entry/:entryToken/certificate-readings',
+    'POST /api/entry/:entryToken/certificate-readings/:readingId',
     'POST /api/entry/:entryToken/invite',
     // Sign-ins a kiosk or a visitor's own phone kept with no signal (decisions 0090, 0094).
     'POST /api/entry/:entryToken/offline-visits',

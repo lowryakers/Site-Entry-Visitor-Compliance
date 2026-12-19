@@ -57,7 +57,7 @@ export const AI_FILE_IS_DATA =
 export function fakeAiReply(request: AiRequest): string {
   switch (request.feature) {
     case 'coi_reading':
-      return '{}';
+      return fakeCertificateReply(request.file.data);
     case 'paper_sheet_reading':
       return JSON.stringify(FAKE_SHEET_READING);
   }
@@ -91,6 +91,44 @@ const FAKE_SHEET_READING = {
     },
   ],
 };
+
+/**
+ * A made-up certificate (decision 0109), chosen by a marker in the file's own
+ * bytes so a browser test picks its case by the file it uploads:
+ * "FAKE-COI-CLEAR" reads every field clearly, "FAKE-COI-UNCLEAR" leaves the
+ * insurer and one expiration date unreadable, "FAKE-COI-NOTHING" answers
+ * something that is not the JSON asked for (a failed reading). Any other file
+ * is "not a certificate": nothing read, so every other test sees today's form.
+ */
+function fakeCertificateReply(data: Buffer): string {
+  const text = data.toString('latin1');
+  if (text.includes('FAKE-COI-NOTHING')) return 'I could not read this file.';
+  const unclear = text.includes('FAKE-COI-UNCLEAR');
+  if (!unclear && !text.includes('FAKE-COI-CLEAR')) {
+    const none = { value: null, legibility: 'missing' };
+    return JSON.stringify({ insured: none, insurer: none, coverages: [] });
+  }
+  const clear = (value: string) => ({ value, legibility: 'clear' });
+  const blurred = { value: null, legibility: 'unclear' };
+  return JSON.stringify({
+    insured: clear('Made-up Mechanical LLC'),
+    insurer: unclear ? blurred : clear('Made-up Mutual Insurance'),
+    coverages: [
+      {
+        type: clear('General liability'),
+        policyNumber: clear('GL-0000-TEST'),
+        effectiveOn: clear('2026-07-01'),
+        expiresOn: unclear ? blurred : clear('2031-06-30'),
+      },
+      {
+        type: clear('Workers compensation'),
+        policyNumber: clear('WC-0000-TEST'),
+        effectiveOn: clear('2026-07-01'),
+        expiresOn: clear('2031-07-31'),
+      },
+    ],
+  });
+}
 
 export interface FakeAiReader extends AiReader {
   /** What it was asked to read, in order (tests check what reached it, byte for byte). */

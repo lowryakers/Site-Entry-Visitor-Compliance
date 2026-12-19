@@ -152,6 +152,8 @@ export async function loadEntryConfig(
   logoBase: string,
   schedulingEnabled = false,
   uploads: 'inline' | 'direct' = 'inline',
+  /** A certificate is read as it is chosen (decision 0109): AI reading is on. */
+  aiReading = false,
 ): Promise<EntryConfig> {
   const site = await tx
     .selectFrom('locations as l')
@@ -208,6 +210,8 @@ export async function loadEntryConfig(
       // The demo never has one: the API refuses a video there (decision 0089).
       safetyVideo: entry.demo ? null : await siteSafetyVideo(tx, entry.locationId),
       timezone: site.timezone,
+      // Never at the demo site: it takes no files (decision 0049).
+      aiReading: aiReading && !entry.demo,
     },
     visitorTypes,
   };

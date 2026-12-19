@@ -120,6 +120,21 @@ export const staffEn = {
   'documents.addExpires': 'Expiration date',
   'documents.addSave': 'Save file',
   'documents.addCancel': 'Cancel',
+  // A certificate read as it was uploaded (decision 0109). Never "verified".
+  'documents.reading.unchecked': 'Read by AI, not checked yet',
+  'documents.reading.checked': 'Details read from the certificate and checked',
+  'documents.reading.byUploader': 'Checked by the contractor on {date}',
+  'documents.reading.byStaff': 'Checked by {name} on {date}',
+  'documents.reading.review': 'Check details',
+  'documents.reading.expiresOnFile':
+    'The visit goes by the expiration date on file, {date}. Saving these details does not change it.',
+  'documents.reading.save': 'Save details',
+  'documents.reading.saved': 'Details saved.',
+  'documents.reading.failed':
+    'The details were not saved. Check your connection, then press Save details again.',
+  'documents.reading.loadFailed':
+    'The details could not be loaded. Check your connection, then try again.',
+  'documents.reading.close': 'Close',
   'documents.addedLater': 'Added later by {name}, {date}. Good until {expires}.',
   'documents.addedLaterExpired': 'Added later by {name}, {date}. Expired {expires}.',
   'documents.notGivenAtSignIn': 'Not given at sign-in.',

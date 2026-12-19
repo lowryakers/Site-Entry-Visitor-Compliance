@@ -18,6 +18,7 @@ import { SOLUTIONS, solutionPage, solutionsFor } from '../site/solutions.ts';
 import { llmsTxt } from '../site/llms.ts';
 import { AGENTS_PATHS, agentsMarkdown, agentsPage } from '../site/agents.ts';
 import { supportPage } from '../site/support.ts';
+import { ABOUT_PATH, aboutPage } from '../site/about.ts';
 import { plainTermsPage } from '../site/plain-terms.ts';
 import { DEMO_ENTRY_TOKEN } from '../domain/demo.ts';
 
@@ -54,6 +55,17 @@ export const siteRoutes =
           .redirect(`${appUrl}/e/${DEMO_ENTRY_TOKEN}`, 302);
       },
     );
+    // /pricing is the front page's pricing section (decision 0107): a
+    // permanent redirect with no body, the query kept. Not a page of its own,
+    // so in no list.
+    for (const path of ['/pricing', '/pricing/']) {
+      app.get(path, { config: { access: 'public', file: true } }, async (request, reply) => {
+        const query = request.url.indexOf('?');
+        return reply
+          .header('cache-control', 'public, max-age=3600')
+          .redirect(`/${query < 0 ? '' : request.url.slice(query)}#pricing`, 301);
+      });
+    }
     const legal = Object.fromEntries(
       LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo))]),
     );
@@ -83,6 +95,7 @@ export const siteRoutes =
       ['/security', securityPage(appUrl, demo)],
       ['/plain-terms', plainTermsPage(appUrl, demo)],
       [AGENTS_PATHS.page, agentsPage(appUrl, demo)],
+      [ABOUT_PATH, aboutPage(appUrl, demo)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -206,10 +219,9 @@ export const siteRoutes =
     );
     // Every registry page that answers (decision 0054): a row whose page is not
     // served, or not served here, is left out rather than listed as a dead link.
-    // The pages change only with a deploy, so the deploy's date is when each
-    // one last changed, unless its row says otherwise. Worked out once, on the
-    // first request, when every route is registered.
-    const deployed = new Date().toISOString().slice(0, 10);
+    // Each row's lastmod is the day its words last changed (decision 0107),
+    // never the deploy's date. Worked out once, on the first request, when
+    // every route is registered.
     let sitemap: Promise<string> | undefined;
     const buildSitemap = async () => {
       const urls: string[] = [];
@@ -218,7 +230,7 @@ export const siteRoutes =
         const res = await app.inject({ method: 'GET', url: page.path });
         if (res.statusCode !== 200) continue;
         urls.push(
-          `  <url><loc>${escapeHtml(`${website}${page.path}`)}</loc><lastmod>${page.lastmod ?? deployed}</lastmod></url>`,
+          `  <url><loc>${escapeHtml(`${website}${page.path}`)}</loc><lastmod>${page.lastmod}</lastmod></url>`,
         );
       }
       return `<?xml version="1.0" encoding="UTF-8"?>

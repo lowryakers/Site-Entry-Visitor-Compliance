@@ -137,6 +137,31 @@ export const staffEs: StaffMessages = {
   'documents.addExpires': 'Fecha de vencimiento',
   'documents.addSave': 'Guardar archivo',
   'documents.addCancel': 'Cancelar',
+  // es: needs a native read (decision 0109)
+  'documents.reading.unchecked': 'Leído por IA, aún sin revisar',
+  // es: needs a native read
+  'documents.reading.checked': 'Datos leídos del certificado y revisados',
+  // es: needs a native read
+  'documents.reading.byUploader': 'Revisado por el contratista el {date}',
+  // es: needs a native read
+  'documents.reading.byStaff': 'Revisado por {name} el {date}',
+  // es: needs a native read
+  'documents.reading.review': 'Revisar datos',
+  // es: needs a native read
+  'documents.reading.expiresOnFile':
+    'La visita se rige por la fecha de vencimiento registrada, el {date}. Guardar estos datos no la cambia.',
+  // es: needs a native read
+  'documents.reading.save': 'Guardar datos',
+  // es: needs a native read
+  'documents.reading.saved': 'Datos guardados.',
+  // es: needs a native read
+  'documents.reading.failed':
+    'Los datos no se guardaron. Revise su conexión y vuelva a pulsar Guardar datos.',
+  // es: needs a native read
+  'documents.reading.loadFailed':
+    'No se pudieron cargar los datos. Revise su conexión e inténtelo de nuevo.',
+  // es: needs a native read
+  'documents.reading.close': 'Cerrar',
   'documents.addedLater': 'Agregado después por {name}, {date}. Vigente hasta {expires}.',
   'documents.addedLaterExpired': 'Agregado después por {name}, {date}. Vencido el {expires}.',
   'documents.notGivenAtSignIn': 'No se indicó al registrarse.',

@@ -58,12 +58,9 @@ const REVIEWED: Record<string, { tables?: true; imports?: string[]; why: string 
   'routes/paper-sheet-scan.ts': {
     imports: [
       'confirmRows',
-      'parseSheetReply',
+      'readSheetRows',
       'saveReading',
       'searchScannedRows',
-      'SHEET_READING_INSTRUCTION',
-      'SHEET_READING_MAX_TOKENS',
-      'SHEET_READING_SYSTEM',
       'sheetFile',
       'sheetScan',
     ],

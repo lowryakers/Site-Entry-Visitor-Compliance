@@ -370,7 +370,14 @@ function StaffShell() {
             <InvitesPage />
           </Route>
           <Route path="/visits/:visitId">
-            {(p) => <VisitPage visitId={p.visitId} canEdit={canEdit} uploads={session.uploads} />}
+            {(p) => (
+              <VisitPage
+                visitId={p.visitId}
+                canEdit={canEdit}
+                uploads={session.uploads}
+                aiReading={session.aiReading}
+              />
+            )}
           </Route>
           <Route path="/qr">
             <QrPage billing={billing} canEdit={canEdit} isOwner={isOwner} kiosk={firstLocation} />

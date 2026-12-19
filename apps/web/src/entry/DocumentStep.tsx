@@ -2,8 +2,11 @@
 // PDF and its expiration date, on one screen. A certificate this phone uploaded
 // before is offered again instead, while it is current (decision 0016). At
 // another site, a certificate kept on this phone is offered while current by
-// that site's date, and sent as that site's own copy (decision 0096).
+// that site's date, and sent as that site's own copy (decision 0096). Where
+// AI reading is on, a new certificate is read as it is chosen, and what was
+// read is shown beside it for the visitor to check (decision 0109).
 import type {
+  CertificateReading,
   DocumentKind,
   EntryDocument,
   EntryUploadRequest,
@@ -39,6 +42,7 @@ import { UploadStatus } from '../ui/UploadStatus.tsx';
 import type { KeptFile } from './kept-files.ts';
 import type * as KeptUi from './KeptFile.tsx';
 import { entrySlot } from './upload-notes.ts';
+import { useCertificateReading } from '../ui/certificate-reading.ts';
 
 type KeptModule = typeof KeptUi;
 import { FALLBACK_MS } from './fallback.tsx';
@@ -83,6 +87,7 @@ export function DocumentStep({
   capReached = false,
   canContinue = true,
   uploads = 'inline',
+  aiReading = false,
   notice,
   onCapReached,
   onNoConnection,
@@ -111,6 +116,11 @@ export function DocumentStep({
   canContinue?: boolean;
   /** How the file is sent: to the file store as soon as it is chosen, or with the sign-in. */
   uploads?: UploadMode;
+  /**
+   * A new certificate is read as it is chosen (decision 0109). Never waited
+   * for: until it is back, or when nothing was read, the form is today's.
+   */
+  aiReading?: boolean;
   /** A sign-in problem to show here (it may be sent from this step). */
   notice?: ReactNode;
   /** direct only: the site would not take the file today (decision 0048). */
@@ -153,6 +163,45 @@ export function DocumentStep({
   const [pickedName, setPickedName] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  // Reading the certificate (decision 0109): never with an invite's own files
+  // (decision 0088) or where no file is taken.
+  const readingId = useId();
+  const postReading = useCallback(
+    (data: string) => api.entryCertificateReading(entryToken, data),
+    [entryToken],
+  );
+  const certificate = useCertificateReading(aiReading && !files && !noUpload, postReading);
+  // The date filled in from the reading, while the visitor has not changed it.
+  const [prefilled, setPrefilled] = useState<string | null>(null);
+  const typedDate = useRef(expiresOn);
+  useEffect(() => {
+    typedDate.current = expiresOn;
+  }, [expiresOn]);
+  /** A reading is back: the date is filled in only when it was read clearly and none was typed. */
+  const onRead = useCallback((r: CertificateReading) => {
+    if (r.expiresOn && typedDate.current === '') {
+      setExpiresOn(r.expiresOn);
+      setPrefilled(r.expiresOn);
+    }
+  }, []);
+  /** A new file: any earlier reading, and a date filled in from it, are forgotten. */
+  const forgetReading = () => {
+    certificate.reset();
+    if (prefilled !== null && typedDate.current === prefilled) setExpiresOn('');
+    setPrefilled(null);
+  };
+  /** Going on with a new file: what the visitor checked is sent with it, never waited for. */
+  const nextWithFile = (given: Exclude<GivenDocument, null | { token: string }>) => {
+    const s = certificate.state;
+    if (s?.status === 'read')
+      void api
+        .entryCertificateConfirm(entryToken, s.reading.id, {
+          ...s.values,
+          expiresOn: given.expiresOn,
+        })
+        .catch(() => undefined);
+    onNext(given);
+  };
   // Direct uploads (decision 0058): the file is on its way the moment it is chosen.
   // A kiosk that found it has no connection keeps the file itself from then
   // on, whatever the site's mode (decision 0090).
@@ -289,6 +338,16 @@ export function DocumentStep({
     expiresOn: expiresOn ? undefined : t('document.expiresOnRequired'),
   };
   const blockedHere = expired && policy === 'block';
+  // Under the date once the file was read: filled in from it (until changed),
+  // or a coverage's date could not be read, so the visitor types it.
+  const readNote =
+    certificate.state?.status !== 'read'
+      ? null
+      : prefilled !== null && expiresOn === prefilled
+        ? ('filled' as const)
+        : certificate.state.reading.expiresOn === null && expiresOn === ''
+          ? ('unclear' as const)
+          : null;
 
   // The file last chosen: a kiosk that loses its signal keeps it itself (decision 0090).
   const lastPicked = useRef<File | null>(null);
@@ -306,6 +365,7 @@ export function DocumentStep({
       }
       const data = await toBase64(prepared.blob);
       setFile({ name: picked.name, data });
+      certificate.start(prepared.blob, onRead);
       return data;
     } catch {
       setFile(null);
@@ -320,6 +380,7 @@ export function DocumentStep({
     touched.current = true;
     setFileError(null);
     setSendFailed(false);
+    forgetReading();
     if (!picked) return;
     setPickedName(picked.name);
     lastPicked.current = picked;
@@ -328,6 +389,10 @@ export function DocumentStep({
         (made) => {
           uploadSlots.set(slot, made);
           if (isDay(expiresOn)) made.ensure(expiresOn, source);
+          // Read from the exact bytes that are uploaded, so the two are tied together.
+          void made.sentFile().then((sent) => {
+            if (sent) certificate.start(sent, onRead);
+          });
           return made;
         },
         async () => {
@@ -391,7 +456,7 @@ export function DocumentStep({
       : chosen.ticketed();
     void ticket.then(async (uploadId) => {
       setReading(false);
-      if (uploadId && uploadId !== 'slow') onNext({ kind, expiresOn, uploadId });
+      if (uploadId && uploadId !== 'slow') nextWithFile({ kind, expiresOn, uploadId });
       else if (
         (uploadId === 'slow' || chosen.state.error === 'network') &&
         onNoConnection &&
@@ -401,7 +466,7 @@ export function DocumentStep({
         onNoConnection();
         setKeptHere(true);
         const data = await readInline(lastPicked.current);
-        if (data) onNext({ kind, expiresOn, data });
+        if (data) nextWithFile({ kind, expiresOn, data });
       } else if (chosen.state.error !== 'cap') setSendFailed(true);
     });
   };
@@ -426,7 +491,7 @@ export function DocumentStep({
           // No connection on a kiosk: kept on the tablet instead (decision 0090).
           if (!made) return;
           if (errors.expiresOn || blockedHere) setShowErrors(true);
-          else onNext({ kind, expiresOn, data: made.data });
+          else nextWithFile({ kind, expiresOn, data: made.data });
         });
         return;
       }
@@ -437,7 +502,7 @@ export function DocumentStep({
       setShowErrors(true);
       return;
     }
-    onNext({ kind, expiresOn, data: file.data });
+    nextWithFile({ kind, expiresOn, data: file.data });
   };
 
   if (noUpload)
@@ -637,6 +702,9 @@ export function DocumentStep({
               {sendFailed && uploadState?.phase !== 'failed' && (
                 <Notice tone="warning">{t('upload.failedNetwork')}</Notice>
               )}
+              {certificate.state?.status === 'reading' && !fileError && (
+                <certificate.state.ui.ReadingStatus />
+              )}
             </div>
             <TextField
               type="date"
@@ -648,11 +716,23 @@ export function DocumentStep({
                 setExpiresOn(v);
               }}
               error={showErrors ? errors.expiresOn : undefined}
+              describedBy={readNote ? readingId : undefined}
             />
+            {readNote && certificate.state?.status === 'read' && (
+              <certificate.state.ui.ExpiresReadNote id={readingId} filled={readNote === 'filled'} />
+            )}
             {expired && (
               <Notice tone="warning">
                 {t(policy === 'block' ? 'document.expiredBlock' : 'document.expiredWarn')}
               </Notice>
+            )}
+            {certificate.state?.status === 'read' && (
+              <certificate.state.ui.ReadingPanel
+                file={certificate.state.file}
+                read={certificate.state.reading.read}
+                values={certificate.state.values}
+                onChange={certificate.setValues}
+              />
             )}
           </>
         )}

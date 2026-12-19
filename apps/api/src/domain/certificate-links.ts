@@ -240,6 +240,8 @@ export async function certificateLinkPage(
     kind: row.kind as DocumentKind,
     language: row.language as Language,
     state: stateOf(row),
+    // The route says whether AI reading is on (decision 0109).
+    aiReading: false,
   };
 }
 

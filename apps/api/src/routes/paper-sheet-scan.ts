@@ -22,12 +22,9 @@ import type { Database } from '../db/database.ts';
 import { withTenant } from '../db/tenant.ts';
 import {
   confirmRows,
-  parseSheetReply,
+  readSheetRows,
   saveReading,
   searchScannedRows,
-  SHEET_READING_INSTRUCTION,
-  SHEET_READING_MAX_TOKENS,
-  SHEET_READING_SYSTEM,
   sheetFile,
   sheetScan,
 } from '../domain/paper-sheet-scan.ts';
@@ -76,16 +73,11 @@ export const paperSheetScanRoutes =
         request.raw.once('close', () => {
           if (!request.raw.complete) closed.abort();
         });
-        const covered = { from: sheet.covered_from, to: sheet.covered_to };
-        const result = await ai.read(db, {
+        const result = await readSheetRows(ai, db, {
           orgId: who.orgId,
           locationId: sheet.location_id,
-          feature: 'paper_sheet_reading',
           file,
-          system: SHEET_READING_SYSTEM,
-          instruction: SHEET_READING_INSTRUCTION,
-          maxTokens: SHEET_READING_MAX_TOKENS,
-          parse: (text) => parseSheetReply(text, covered),
+          covered: { from: sheet.covered_from, to: sheet.covered_to },
           signal: closed.signal,
         });
         if (result.status !== 'read') return MANUAL;

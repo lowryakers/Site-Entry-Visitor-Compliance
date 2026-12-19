@@ -55,10 +55,25 @@ export interface PageMeta {
   /** The same page in each language, by path: reciprocal hreflang links, with
    * x-default the English one. */
   alternates?: Readonly<Record<Lang, string>>;
+  /** An About page (decision 0107): its WebPage is typed AboutPage, with the
+   * Organization as its mainEntity. */
+  about?: boolean;
 }
 
 /** The languages a public page can be served in. */
 export type Lang = 'en' | 'es';
+
+/** Entrisa's own listings elsewhere, as the Organization's sameAs (decision
+ * 0107). Only profiles confirmed to be Entrisa's (the OpenAEO audit, December
+ * 18, 2026), each https. Adding one is one line here. */
+export const SAME_AS: readonly string[] = [
+  'https://www.g2.com/products/entrisa/reviews',
+  'https://www.capterra.com/p/10315570/Entrisa/',
+  'https://www.softwareadvice.com/product/823107-Entrisa/',
+  // GetApp: add it once its getapp.com address is confirmed. Only getapp.ca and
+  // getapp.co.uk were confirmed, and those redirect or vary by country.
+  // No LinkedIn, Crunchbase, Product Hunt, X or GitHub: none is verified yet.
+];
 
 /** The company, as every page's structured data names it (decision 0054). */
 export const ORGANIZATION_ID = `${WEBSITE}/#organization`;
@@ -70,6 +85,7 @@ export const organization = (): JsonLdNode => ({
   url: WEBSITE,
   logo: `${WEBSITE}/brand/entrisa-logo-horizontal-light.png`,
   email: COMPANY.email,
+  sameAs: [...SAME_AS],
 });
 
 const OFFER_TERMS: Record<PlanName, { unitCode: string; name: string }> = {
@@ -129,6 +145,7 @@ function structuredData(
   title: string,
   own: readonly JsonLdNode[],
   lang: Lang = 'en',
+  about = false,
 ) {
   const url = `${WEBSITE}${path}`;
   const inner: JsonLdNode[] =
@@ -136,13 +153,14 @@ function structuredData(
       ? []
       : [
           {
-            '@type': 'WebPage',
+            '@type': about ? 'AboutPage' : 'WebPage',
             '@id': `${url}#webpage`,
             url,
             name: title,
             inLanguage: lang,
             isPartOf: { '@type': 'WebSite', url: `${WEBSITE}/`, name: COMPANY.product },
             publisher: { '@id': ORGANIZATION_ID },
+            ...(about ? { mainEntity: { '@id': ORGANIZATION_ID } } : {}),
             breadcrumb: { '@id': `${url}#breadcrumb` },
           },
           {
@@ -437,6 +455,7 @@ export function layout(
     lang = 'en',
     alternates,
     noindex = false,
+    about = false,
   }: {
     menuScript?: boolean;
     /** Kept out of search results: <meta name="robots" content="noindex">. */
@@ -505,7 +524,7 @@ export function layout(
 <meta name="description" content="${escapeHtml(description)}">
 ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
-${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang))}
+${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang, about))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
 </head>

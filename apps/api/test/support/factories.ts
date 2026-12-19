@@ -89,6 +89,8 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   referred_sites: 'org_id',
   referral_credits: 'org_id',
   ai_usage: 'org_id',
+  certificate_readings: 'org_id',
+  certificate_details: 'org_id',
 };
 
 /** A referral code: 8 characters from the alphabet without look-alikes (decision 0098). */
@@ -259,6 +261,34 @@ async function makeBooking(tx: TenantTx, orgId: string): Promise<string> {
       confirmation_code: 'K7M2QX',
       manage_token_hash: hex64(),
       details_token_hash: hex64(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+const MADE_UP_READ = {
+  insured: { value: 'Made-up Mechanical LLC', legibility: 'clear' },
+  insurer: { value: 'Made-up Mutual', legibility: 'clear' },
+  coverages: [
+    {
+      type: { value: 'General liability', legibility: 'clear' },
+      policyNumber: { value: 'GL-000-TEST', legibility: 'clear' },
+      effectiveOn: { value: '2026-01-01', legibility: 'clear' },
+      expiresOn: { value: '2027-01-01', legibility: 'unclear' },
+    },
+  ],
+};
+
+/** A certificate reading tied to a made-up document (decision 0109). */
+async function makeCertificateReading(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('certificate_readings')
+    .values({
+      org_id: orgId,
+      document_id: await makeDocument(tx, orgId),
+      sha256: hex64(),
+      read: JSON.stringify(MADE_UP_READ),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -838,6 +868,19 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       .insertInto('guarantee_refund_events')
       // 'failed' may repeat; 'requested' and 'completed' are once per organization.
       .values({ org_id: orgId, kind: 'failed', error_code: 'refund:api_error' })
+      .execute(),
+  // A certificate's reading and a person's confirmation of it (decision 0109).
+  certificate_readings: makeCertificateReading,
+  certificate_details: async (tx, orgId) =>
+    tx
+      .insertInto('certificate_details')
+      .values({
+        org_id: orgId,
+        reading_id: await makeCertificateReading(tx, orgId),
+        details: JSON.stringify({ insured: { value: 'Made-up Mechanical LLC', as: 'read' } }),
+        confirmed_by: 'staff',
+        user_id: await makeUser(tx, orgId),
+      })
       .execute(),
   // Counts only (decision 0108): no file, reply, name or value read.
   ai_usage: async (tx, orgId) =>

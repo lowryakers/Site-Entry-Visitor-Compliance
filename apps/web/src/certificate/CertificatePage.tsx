@@ -1,12 +1,22 @@
 // A contractor's new certificate of insurance, from the link in the expiry
 // email (decision 0099). One screen: the file and its expiration date. It
 // shows the person's first name and the site's name and nothing else, never
-// signs anyone in and asks no screening questions.
+// signs anyone in and asks no screening questions. Where AI reading is on, the
+// certificate is read as it is chosen and shown beside its file for the
+// contractor to check before it is saved (decision 0109).
 //
 // Its own download, like the invite page: the visitor check-in's first
 // download does not carry it.
-import type { CertificateLinkPage, CertificateLinkUploaded } from '@app/shared';
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import type {
+  CertificateDetailsInput,
+  CertificateDetailsSaved,
+  CertificateLinkPage,
+  CertificateLinkUploaded,
+  CertificateReading,
+  CertificateReadingResponse,
+} from '@app/shared';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useCertificateReading } from '../ui/certificate-reading.ts';
 import { ApiError, call } from '../api.ts';
 import { useCertificateI18n } from '../i18n/certificate.tsx';
 import { prepareDocument, toBase64 } from '../ui/document-file.ts';
@@ -83,6 +93,24 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<CertificateLinkUploaded | null>(null);
+  // Reading the certificate (decision 0109): never waited for.
+  const readingId = useId();
+  const postReading = useCallback(
+    (data: string) => call<CertificateReadingResponse>('POST', `${link(token)}/readings`, { data }),
+    [token],
+  );
+  const certificate = useCertificateReading(page.aiReading, postReading);
+  const [prefilled, setPrefilled] = useState<string | null>(null);
+  const typedDate = useRef(expiresOn);
+  useEffect(() => {
+    typedDate.current = expiresOn;
+  }, [expiresOn]);
+  const onRead = useCallback((r: CertificateReading) => {
+    if (r.expiresOn && typedDate.current === '') {
+      setExpiresOn(r.expiresOn);
+      setPrefilled(r.expiresOn);
+    }
+  }, []);
   useEffect(() => {
     if (!done) return;
     const h = document.querySelector<HTMLElement>('main h1');
@@ -104,6 +132,15 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
       </Screen>
     );
 
+  // Under the date once the file was read: filled in from it, or not readable.
+  const readNote =
+    certificate.state?.status !== 'read'
+      ? null
+      : prefilled !== null && expiresOn === prefilled
+        ? ('filled' as const)
+        : certificate.state.reading.expiresOn === null && expiresOn === ''
+          ? ('unclear' as const)
+          : null;
   const errors = {
     file: file ? undefined : t('document.fileRequired'),
     expiresOn: !expiresOn
@@ -116,6 +153,9 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
   const choose = async (picked: File | undefined) => {
     setFile(null);
     setFileError(null);
+    certificate.reset();
+    if (prefilled !== null && typedDate.current === prefilled) setExpiresOn('');
+    setPrefilled(null);
     if (!picked) return;
     setReading(true);
     try {
@@ -127,6 +167,7 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
         return;
       }
       setFile(await toBase64(prepared.blob));
+      certificate.start(prepared.blob, onRead);
     } catch {
       setFileError(t('document.fileUnreadable'));
     } finally {
@@ -140,8 +181,22 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
     setError(null);
     if (!file || errors.file || errors.expiresOn || reading) return;
     setSaving(true);
+    const checked = certificate.state?.status === 'read' ? certificate.state : null;
     try {
-      setDone(await call<CertificateLinkUploaded>('POST', link(token), { expiresOn, data: file }));
+      const uploaded = await call<CertificateLinkUploaded>('POST', link(token), {
+        expiresOn,
+        data: file,
+      });
+      // What the contractor checked, once the certificate is saved; never waited for.
+      if (checked) {
+        const details: CertificateDetailsInput = { ...checked.values, expiresOn };
+        void call<CertificateDetailsSaved>(
+          'POST',
+          `${link(token)}/readings/${encodeURIComponent(checked.reading.id)}`,
+          details,
+        ).catch(() => undefined);
+      }
+      setDone(uploaded);
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 400
@@ -193,6 +248,9 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
             id={`${fileId}-error`}
             message={fileError ?? (showErrors ? errors.file : undefined)}
           />
+          {certificate.state?.status === 'reading' && !fileError && (
+            <certificate.state.ui.ReadingStatus />
+          )}
         </div>
         <TextField
           type="date"
@@ -201,7 +259,19 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
           value={expiresOn}
           onChange={setExpiresOn}
           error={showErrors ? errors.expiresOn : undefined}
+          describedBy={readNote ? readingId : undefined}
         />
+        {readNote && certificate.state?.status === 'read' && (
+          <certificate.state.ui.ExpiresReadNote id={readingId} filled={readNote === 'filled'} />
+        )}
+        {certificate.state?.status === 'read' && (
+          <certificate.state.ui.ReadingPanel
+            file={certificate.state.file}
+            read={certificate.state.reading.read}
+            values={certificate.state.values}
+            onChange={certificate.setValues}
+          />
+        )}
       </form>
     </Screen>
   );

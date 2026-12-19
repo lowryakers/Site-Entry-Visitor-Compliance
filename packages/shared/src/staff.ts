@@ -41,6 +41,11 @@ export const VisitDocument = z.object({
    * be confirmed, or not received in time. Null when no file was sent.
    */
   upload: UploadStatus.nullable(),
+  /**
+   * The file was read (decision 0109): 'unchecked' until a person confirms
+   * what was read, 'checked' after. Null when it was not read.
+   */
+  reading: z.enum(['unchecked', 'checked']).nullable().default(null),
 });
 export type VisitDocument = z.infer<typeof VisitDocument>;
 
