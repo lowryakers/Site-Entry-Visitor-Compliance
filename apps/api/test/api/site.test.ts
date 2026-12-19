@@ -526,6 +526,7 @@ describe('the legal documents', () => {
       '2026-12-12.md',
       '2026-12-13.md',
       '2026-12-14.md',
+      '2026-12-15.md',
       '2026-12-2.md',
       '2026-12-3.md',
       '2026-12-4.md',
@@ -535,7 +536,13 @@ describe('the legal documents', () => {
       '2026-12-9.md',
       '2026-12.md',
     ]);
-    expect(files('dpa')).toEqual(['2026-12-2.md', '2026-12-4.md', '2026-12-5.md', '2026-12.md']);
+    expect(files('dpa')).toEqual([
+      '2026-12-2.md',
+      '2026-12-4.md',
+      '2026-12-5.md',
+      '2026-12-6.md',
+      '2026-12.md',
+    ]);
     for (const doc of LEGAL_DOCUMENTS)
       for (const file of files(doc))
         expect(legalSource(doc, file.replace('.md', '')), file).not.toContain('when published');
@@ -543,8 +550,10 @@ describe('the legal documents', () => {
 
   it('lists Anthropic for drafts from a paper form: a photo, PDF or text of a blank form (Privacy 2026-12-9)', async () => {
     const html = (await get('/privacy')).body;
-    expect(html).toContain(
-      '<tr>\n<td>Anthropic</td>\n<td>Drafts a site&#39;s questions from a copy of the site&#39;s blank form, when the owner asks</td>\n<td>A photo, PDF or text of the customer&#39;s blank form</td>\n</tr>',
+    // /privacy serves a later version since 2026-12-15 (decision 0108), whose Anthropic
+    // row covers more features; 2026-12-14 itself still has this row.
+    expect(legalSource('privacy', '2026-12-14').replace(/ {2,}/g, ' ')).toContain(
+      "| Anthropic | Drafts a site's questions from a copy of the site's blank form, when the owner asks | A photo, PDF or text of the customer's blank form |",
     );
     const text = html.replace(/\s+/g, ' ');
     expect(text).toContain(
@@ -557,7 +566,14 @@ describe('the legal documents', () => {
     expect(text).toContain(
       'and Entrisa does not keep the copy after the draft is made. Anthropic deletes it within 30 days and does not use it to train its models, unless it must keep it longer to enforce its usage policy or as the law requires.',
     );
-    expect(legalSource('privacy')).not.toMatch(/\bimage\b/);
+    expect(legalSource('privacy', '2026-12-14')).not.toMatch(/\bimage\b/);
+    // In force now: the paper-form bullet still says "copy", never "image" (the
+    // scanned-sheet bullet after it compares rows with the image, on purpose).
+    const bullet = /- \*\*Drafts from a paper form:\*\*(?:(?!\n- )[\s\S])*/.exec(
+      legalSource('privacy'),
+    )?.[0];
+    expect(bullet).toContain('copy (photo, PDF or text)');
+    expect(bullet).not.toMatch(/\bimage\b/);
     // Nothing else changed from 2026-12-8: put the old words back and the two read the same.
     // The changes are the version line, the paper-form bullet and the Anthropic row (Lowry, Dec 14).
     // A table's dash row is only its column widths, which follow the longest cell.

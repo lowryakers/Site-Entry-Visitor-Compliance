@@ -1,10 +1,11 @@
-// AI reading's shared service (decision 0108), with the fake reader: off at the
-// demo site; the silent caps per location, per feature, per day and per
-// calendar month in the site's time zone, recorded as "capped" and never sent;
+// AI reading's shared service (decision 0108), with the fake reader: the
+// silent caps per location, per feature, per day and per calendar month in
+// the site's time zone, recorded as "capped" and never sent;
 // a failed, slow, refused or unparseable reading is "manual"; photo metadata
 // is gone from the bytes the reader receives; and ai_usage holds counts only.
 // Tenancy on ai_usage is proved for every table by the tenancy suite
-// (its factory), location scope by the location-scope invariant.
+// (its factory), location scope by the location-scope invariant, the demo
+// site in ai-reading-demo.test.ts.
 import { readFileSync } from 'node:fs';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,8 +19,6 @@ import {
 import { createAiService, type AiLog, type AiReading } from '../../src/ai/service.ts';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
-import { ensureDemoSite } from '../../src/domain/demo.ts';
-import { loadPacks } from '../../src/packs/catalog.ts';
 import { buildServer } from '../../src/server.ts';
 import { signUpAndSignIn } from '../support/accounts.ts';
 import { createOrg, runtimeDatabase } from '../support/db.ts';
@@ -174,19 +173,6 @@ describe('a reading', () => {
     const rows = await usage(s.orgId);
     expect(rows.map((r) => r.outcome)).toEqual(Array(6).fill('failed'));
     expect(rows.at(-1)).toMatchObject({ input_tokens: 900, output_tokens: 3 });
-  });
-
-  it('never sends anything at the demo site', async () => {
-    const { orgId } = await ensureDemoSite(db, loadPacks());
-    const locationId = await withTenant(db, orgId, async (tx) => {
-      const row = await tx.selectFrom('locations').select('id').executeTakeFirstOrThrow();
-      return row.id;
-    });
-    const s = { orgId, locationId };
-    const { reader, ai } = service();
-    expect(await ai.read(db, reading(s))).toEqual({ status: 'manual' });
-    expect(reader.calls).toEqual([]);
-    expect(await usage(s.orgId)).toEqual([]);
   });
 
   it('never sends for a location the organization does not have', async () => {

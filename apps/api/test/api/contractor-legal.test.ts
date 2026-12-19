@@ -30,12 +30,14 @@ afterAll(async () => {
   await db.destroy();
 });
 
+// Privacy 2026-12-15 (decision 0108) is in force now, built on this one; 2026-12-14
+// stays on file as published, and /privacy still serves the line.
+const privacy14 = () => legalSource('privacy', '2026-12-14');
+
 describe('Privacy 2026-12-14', () => {
-  it('is in force, effective December 18, 2026', () => {
-    expect(LEGAL_VERSIONS.privacy).toBe('2026-12-14');
-    expect(legalSource('privacy')).toContain(
-      '**Version 2026-12-14.** Effective date: December 18, 2026.',
-    );
+  it('is on file as published, effective December 18, 2026, and a later version is in force', () => {
+    expect(LEGAL_VERSIONS.privacy).not.toBe('2026-12-14');
+    expect(privacy14()).toContain('**Version 2026-12-14.** Effective date: December 18, 2026.');
   });
 
   it('is 2026-12-13 with the one line in section 3, and nothing else', () => {
@@ -44,12 +46,10 @@ describe('Privacy 2026-12-14', () => {
       '**Version 2026-12-14.** Effective date: December 18, 2026.',
     );
     expect(from.split(AFTER)).toHaveLength(2);
-    expect(legalSource('privacy')).toBe(from.replace(AFTER, `${AFTER}${LINE}`));
+    expect(privacy14()).toBe(from.replace(AFTER, `${AFTER}${LINE}`));
     // Section 3 is "How information is used".
-    const at = legalSource('privacy').indexOf(LINE);
-    expect(legalSource('privacy').slice(0, at)).toMatch(
-      /## 3\. How information is used(?:(?!\n## )[\s\S])*$/,
-    );
+    const at = privacy14().indexOf(LINE);
+    expect(privacy14().slice(0, at)).toMatch(/## 3\. How information is used(?:(?!\n## )[\s\S])*$/);
   });
 
   it('is served at /privacy with the line', async () => {
