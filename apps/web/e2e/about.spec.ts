@@ -9,9 +9,6 @@ test('/about passes WCAG 2.2 AA, fits a 320px phone and keeps its links big enou
   page,
 }) => {
   await page.goto('/about');
-  // THROWAWAY (PR #182 proof, reverted next commit): fail on the iPhone only.
-  if (test.info().project.name === 'phone-iphone')
-    await expect(page.getByRole('button', { name: 'Forced failure: never there' })).toBeVisible();
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('About Entrisa');
   await expectAccessible(page);
