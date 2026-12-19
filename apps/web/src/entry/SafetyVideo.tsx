@@ -17,7 +17,7 @@ import { call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
-import { STALL_MS, WatchTracker } from './watch-tracker.ts';
+import { MAX_RESTARTS, STALL_MS, STUCK_MS, WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
   | { kind: 'entry'; token: string }
@@ -121,6 +121,11 @@ export function SafetyVideoStep({
   /** Waited STALL_MS with no progress: Try again is offered; the player keeps loading. */
   const [slow, setSlow] = useState(false);
   const stall = useRef<number | undefined>(undefined);
+  /** While playing: checks for a player stuck in place (WatchTracker.stuck). */
+  const stuck = useRef<number | undefined>(undefined);
+  const restarts = useRef(0);
+  /** Still stuck after MAX_RESTARTS: Try again stays offered until it moves. */
+  const stuckForGood = useRef(false);
   const lastTime = useRef(0);
   const [done, setDone] = useState(false);
   const [note, setNote] = useState<'noSkip' | 'saveFailed' | null>(null);
@@ -139,6 +144,41 @@ export function SafetyVideoStep({
     stall.current = undefined;
   };
   useEffect(() => stopStallTimer, []);
+  const stopStuckTimer = () => {
+    window.clearTimeout(stuck.current);
+    stuck.current = undefined;
+  };
+  useEffect(() => stopStuckTimer, []);
+  /**
+   * While the visitor has it playing: every STUCK_MS, whether it moved. Stuck
+   * in place with the next second already downloaded (decision 0105), it is
+   * paused and played again from where it is, MAX_RESTARTS times in a row at
+   * most, then Try again is offered. Never a step forward, so it changes
+   * nothing about what counts; a phone that refuses the new start shows its
+   * play button, as when paused.
+   */
+  const watchStuck = (v: HTMLVideoElement) => {
+    if (v.paused || v.ended) {
+      stopStuckTimer();
+      return;
+    }
+    if (stuck.current !== undefined) return;
+    const at = v.currentTime;
+    stuck.current = window.setTimeout(() => {
+      stuck.current = undefined;
+      if (WatchTracker.stuck(v, at)) {
+        if (restarts.current >= MAX_RESTARTS) {
+          stuckForGood.current = true;
+          setSlow(true);
+          return;
+        }
+        restarts.current += 1;
+        v.pause();
+        v.play().catch(() => undefined);
+      } else if (v.currentTime !== at) restarts.current = 0;
+      watchStuck(v);
+    }, STUCK_MS);
+  };
   /**
    * After each media event: one timer, started when the visitor begins waiting
    * on the load and restarted by progress (the position moved, or the state
@@ -146,10 +186,14 @@ export function SafetyVideoStep({
    * never fails the load or counts anything.
    */
   const watchLoad = (v: HTMLVideoElement, progressed: boolean) => {
-    if (progressed) setSlow(false);
+    watchStuck(v);
+    if (progressed) {
+      stuckForGood.current = false;
+      setSlow(false);
+    }
     if (!waitingOnLoad(v)) {
       stopStallTimer();
-      setSlow(false);
+      if (!stuckForGood.current) setSlow(false);
       return;
     }
     if (stall.current !== undefined && !progressed) return;
@@ -162,6 +206,9 @@ export function SafetyVideoStep({
 
   const load = () => {
     stopStallTimer();
+    stopStuckTimer();
+    restarts.current = 0;
+    stuckForGood.current = false;
     setSlow(false);
     setFailed(false);
     setAttempt((n) => n + 1);
