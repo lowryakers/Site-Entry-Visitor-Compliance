@@ -24,6 +24,7 @@ import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
 import { AgreementEditor } from './setup/AgreementEditor.tsx';
 import { PaperFormReview, PaperFormStart } from './setup/PaperFormPages.tsx';
+import { PaperSheetScanPage } from './setup/PaperSheetScanPage.tsx';
 import { ProcedurePage } from './setup/ProcedurePage.tsx';
 import { PackUpdatePage } from './setup/PackUpdatePage.tsx';
 import { SetupPage } from './setup/SetupPage.tsx';
@@ -438,6 +439,7 @@ function StaffShell() {
                   myRole={session.user.role}
                   scheduling={session.scheduling.available}
                   paperForms={session.paperFormDrafts}
+                  aiReading={session.aiReading}
                   webhooks={session.webhooks}
                   uploads={session.uploads}
                   locations={myLocations}
@@ -454,6 +456,16 @@ function StaffShell() {
                   </Route>
                 </>
               )}
+              {/* A paper sheet's names, beside the sheet (decision 0110). */}
+              <Route path="/setup/paper-sheets/:sheetId">
+                {(p) => (
+                  <PaperSheetScanPage
+                    key={p.sheetId}
+                    sheetId={p.sheetId}
+                    aiReading={session.aiReading}
+                  />
+                )}
+              </Route>
               <Route path="/setup/procedure">
                 <ProcedurePage />
               </Route>

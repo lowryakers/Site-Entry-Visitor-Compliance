@@ -48,6 +48,7 @@ export function SetupPage({
   myRole,
   scheduling = false,
   paperForms = false,
+  aiReading = false,
   webhooks = false,
   uploads = 'inline',
   locations = null,
@@ -61,6 +62,8 @@ export function SetupPage({
   scheduling?: boolean;
   /** "Start from your current form" is offered (on with ANTHROPIC_API_KEY, decision 0083). */
   paperForms?: boolean;
+  /** Reading paper sheets' names with AI is on (decisions 0108, 0110). */
+  aiReading?: boolean;
   /** The server can send sign-ins to a webhook (decision 0077). */
   webhooks?: boolean;
 }) {
@@ -365,7 +368,7 @@ export function SetupPage({
 
           {/* Paper sheets added after a paper day (decision 0087); optional. */}
           <div id="paper" className={CARD}>
-            <PaperSheetsSection uploads={uploads} onLoaded={paperLoaded} />
+            <PaperSheetsSection uploads={uploads} aiReading={aiReading} onLoaded={paperLoaded} />
           </div>
 
           {/* Records from the site's previous system (decision 0060); optional. */}

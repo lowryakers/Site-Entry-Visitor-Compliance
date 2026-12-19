@@ -13,9 +13,20 @@ import { describe, expect, it } from 'vitest';
 const src = fileURLToPath(new URL('../../src', import.meta.url));
 
 /** The tables kept apart. */
-const TABLES = ['previous_records', 'paper_sheets'];
+const TABLES = [
+  'previous_records',
+  'paper_sheets',
+  // What was read from a sheet and the rows the site confirmed (decision 0110).
+  'paper_sheet_readings',
+  'paper_sheet_confirmations',
+  'paper_sheet_rows',
+];
 /** The code that owns them: what it exports lists or serves their rows. */
-const MODULES = ['domain/previous-records.ts', 'domain/paper-sheets.ts'];
+const MODULES = [
+  'domain/previous-records.ts',
+  'domain/paper-sheets.ts',
+  'domain/paper-sheet-scan.ts',
+];
 
 /** Each file outside those modules that may touch them, and why. */
 const REVIEWED: Record<string, { tables?: true; imports?: string[]; why: string }> = {
@@ -43,6 +54,17 @@ const REVIEWED: Record<string, { tables?: true; imports?: string[]; why: string 
       'recordPaperSheet',
     ],
     why: 'its own routes',
+  },
+  'routes/paper-sheet-scan.ts': {
+    imports: [
+      'confirmRows',
+      'readSheetRows',
+      'saveReading',
+      'searchScannedRows',
+      'sheetFile',
+      'sheetScan',
+    ],
+    why: 'its own routes: reading a sheet, confirming its rows, and the search inside Paper sheets alone (decision 0110)',
   },
   'routes/exports.ts': { imports: ['apartForPacket'], why: 'the packet’s own sections' },
   'routes/auditor.ts': { imports: ['apartForPacket'], why: 'the auditor’s packet, the same' },

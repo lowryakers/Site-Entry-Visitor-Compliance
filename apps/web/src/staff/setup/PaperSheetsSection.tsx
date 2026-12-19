@@ -3,13 +3,19 @@
 // of it, the days it covers (today unless changed) and, if they like, the
 // names on it. It is kept as a paper backup with a fingerprint, listed in the
 // audit packet apart from signed visits, and never counted as a visit.
-import type { PaperSheet, UploadMode } from '@app/shared';
+//
+// With AI reading on (decision 0110), each sheet offers "Read the names on
+// this sheet": the rows read open beside the sheet for the owner to check and
+// confirm (PaperSheetScanPage). Confirmed rows are found by the search here,
+// and nowhere else.
+import type { PaperSheet, ScannedRowMatch, UploadMode } from '@app/shared';
 import {
   PAPER_SHEET_MAX_DAYS,
   PAPER_SHEET_MAX_NAMES,
   paperSheetNames,
 } from '@app/shared/paper-sheet-rules';
 import { useEffect, useId, useState } from 'react';
+import { Link, useLocation } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import type { UploadSource } from '../../ui/direct-upload.ts';
 import { Notice } from '../../ui/ui.tsx';
@@ -46,13 +52,18 @@ const base64Of = (blob: Blob) =>
 /** onLoaded: called once the list has arrived (or failed), so the page knows its height. */
 export function PaperSheetsSection({
   uploads,
+  aiReading = false,
   onLoaded,
 }: {
   uploads: UploadMode;
+  /** Reading the names with AI is on (decision 0110); off, nothing of it shows. */
+  aiReading?: boolean;
   onLoaded?: () => void;
 }) {
   const { t, language } = useStaffI18n();
   const id = useId();
+  const [, navigate] = useLocation();
+  const [reading, setReading] = useState<string | null>(null);
   const [sheets, setSheets] = useState<PaperSheet[] | null>(null);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -146,6 +157,26 @@ export function PaperSheetsSection({
     }
   };
 
+  const scanPath = (sheetId: string) => `/setup/paper-sheets/${encodeURIComponent(sheetId)}`;
+  const read = async (sheetId: string) => {
+    setReading(sheetId);
+    setStatus(null);
+    try {
+      const result = await paperSheetsApi.read(sheetId);
+      if (result.status === 'read') {
+        navigate(scanPath(sheetId));
+        return;
+      }
+      // Failed, slow, or not read for any reason: the sheet stays as it is.
+      setStatus({ tone: 'info', text: t('paper.readManual') });
+    } catch (err) {
+      setStatus({ tone: 'warning', text: t('setup.saveFailed', { reason: failureReason(err) }) });
+    } finally {
+      setReading(null);
+    }
+  };
+  const anyScanned = sheets?.some((s) => s.scannedRows !== null && s.scannedRows > 0) ?? false;
+
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-xl">
@@ -197,10 +228,20 @@ export function PaperSheetsSection({
               >
                 {s.filename}
               </a>
+              <SheetScanActions
+                sheet={s}
+                aiReading={aiReading}
+                reading={reading === s.id}
+                anyReading={reading !== null}
+                href={scanPath(s.id)}
+                onRead={() => void read(s.id)}
+              />
             </li>
           ))}
         </ul>
       )}
+
+      {anyScanned && <ScannedSearch scanPath={scanPath} />}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('paper.dates')}</legend>
@@ -290,5 +331,150 @@ export function PaperSheetsSection({
       </label>
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
     </section>
+  );
+}
+
+const ACTION_LINK =
+  'inline-flex min-h-(--spacing-touch) items-center self-start text-sm font-semibold text-accent underline underline-offset-4';
+
+/** A sheet's rows: confirmed, waiting to be checked, or offered to be read. */
+function SheetScanActions({
+  sheet,
+  aiReading,
+  reading,
+  anyReading,
+  href,
+  onRead,
+}: {
+  sheet: PaperSheet;
+  aiReading: boolean;
+  reading: boolean;
+  anyReading: boolean;
+  href: string;
+  onRead: () => void;
+}) {
+  const { t } = useStaffI18n();
+  if (sheet.scannedRows !== null)
+    return (
+      <span className="flex flex-wrap items-center gap-x-3">
+        <span className="text-sm">
+          {sheet.scannedRows === 1
+            ? t('paper.scannedOne')
+            : t('paper.scannedMany', { n: sheet.scannedRows })}
+        </span>
+        <Link href={href} className={ACTION_LINK}>
+          {sheet.readingWaiting ? t('paper.readWaiting') : t('paper.seeRows')}
+        </Link>
+      </span>
+    );
+  if (sheet.readingWaiting)
+    return (
+      <Link href={href} className={ACTION_LINK}>
+        {t('paper.readWaiting')}
+      </Link>
+    );
+  if (!aiReading) return null;
+  return (
+    <button
+      type="button"
+      disabled={anyReading}
+      onClick={onRead}
+      className="mt-1 min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-field bg-paper px-4 text-sm font-semibold text-ink enabled:hover:bg-surface disabled:cursor-not-allowed disabled:text-ink-muted"
+    >
+      {reading ? t('paper.reading') : t('paper.read')}
+    </button>
+  );
+}
+
+/** The search inside Paper sheets: confirmed rows only, never visits (decision 0110). */
+function ScannedSearch({ scanPath }: { scanPath: (sheetId: string) => string }) {
+  const { t, language } = useStaffI18n();
+  const id = useId();
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<ScannedRowMatch[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const search = async () => {
+    const text = q.trim();
+    if (text.length < 2) {
+      setProblem(t('paper.searchShort'));
+      setFound(null);
+      return;
+    }
+    setProblem(null);
+    try {
+      setFound(await paperSheetsApi.search(text));
+    } catch (err) {
+      setProblem(t('setup.saveFailed', { reason: failureReason(err) }));
+    }
+  };
+
+  return (
+    <form
+      role="search"
+      aria-labelledby={`${id}-label`}
+      className="flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void search();
+      }}
+    >
+      <label id={`${id}-label`} htmlFor={`${id}-q`} className="text-sm font-medium">
+        {t('paper.searchLabel')}
+      </label>
+      <p id={`${id}-hint`} className="text-sm text-ink-muted">
+        {t('paper.searchHint')}
+      </p>
+      <div className="flex min-w-0 gap-2">
+        <input
+          id={`${id}-q`}
+          type="search"
+          value={q}
+          aria-describedby={`${id}-hint`}
+          autoComplete="off"
+          onChange={(e) => {
+            setQ(e.target.value);
+          }}
+          className={FIELD}
+        />
+        <button
+          type="submit"
+          className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) bg-accent px-4 font-semibold text-accent-ink hover:bg-accent-strong"
+        >
+          {t('paper.searchButton')}
+        </button>
+      </div>
+      {problem && (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {problem}
+        </p>
+      )}
+      <div aria-live="polite">
+        {found !== null &&
+          (found.length === 0 ? (
+            <p className="text-ink-muted">{t('paper.searchNone')}</p>
+          ) : (
+            <ul
+              aria-label={t('paper.searchResults')}
+              className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line"
+            >
+              {found.map((m) => (
+                <li key={m.row.id} className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
+                  <span className="font-semibold break-words">{m.row.visitorName}</span>
+                  <span className="text-sm break-words text-ink-muted">
+                    {[day(language, m.row.date), m.row.company, m.row.host]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="text-sm text-ink-muted">{t('scan.label')}</span>
+                  <Link href={scanPath(m.sheetId)} className={ACTION_LINK}>
+                    {t('paper.seeRows')}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </div>
+    </form>
   );
 }

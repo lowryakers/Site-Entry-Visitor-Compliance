@@ -5,7 +5,13 @@
 //
 // Each visit is laid out as blocks that are measured before they are drawn, so
 // a visit that fits on a page is never split across two.
-import { SignatureDrawing, type Language, type PaperSheet, type PreviousRecord } from '@app/shared';
+import {
+  SignatureDrawing,
+  type Language,
+  type PaperSheet,
+  type PreviousRecord,
+  type ScannedSheetForPacket,
+} from '@app/shared';
 import { localize, SIGNATURE_VIEWBOX } from '@app/shared/locale';
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
@@ -154,8 +160,13 @@ export async function visitsPdf(
   language: Language,
   /** Kept apart from what Entrisa captured, each in its own section, never as
    * visits and never in the counts: files from the site's previous system
-   * (decision 0060) and paper sheets added after a paper day (decision 0087). */
-  apart: { previous?: readonly PreviousRecord[]; paper?: readonly PaperSheet[] } = {},
+   * (decision 0060), paper sheets added after a paper day (decision 0087), and
+   * the rows the site confirmed from them (decision 0110), in an appendix. */
+  apart: {
+    previous?: readonly PreviousRecord[];
+    paper?: readonly PaperSheet[];
+    scanned?: readonly ScannedSheetForPacket[];
+  } = {},
   /** The public sample (decision 0070): says so on its cover. */
   options: { sample?: boolean; createdAt?: Date } = {},
 ): Promise<Buffer> {
@@ -322,6 +333,53 @@ export async function visitsPdf(
       ]);
       // The wording itself may run for pages; it flows on.
       p.text(w.body);
+    }
+  }
+
+  // ── Scanned paper records, not digitally signed (decision 0110) ──────────
+  // Rows the site read from its paper sheets and confirmed, grouped by sheet.
+  // Last, as an appendix: never among the visits, and never counted.
+  const scanned = (apart.scanned ?? []).filter((s) => s.rows.length > 0);
+  if (scanned.length) {
+    doc.addPage();
+    p.text(t('scanned.title'), { font: 'bold', size: 16 });
+    p.text(t('scanned.note'));
+    doc.moveDown(0.5);
+    const or = (v: string | null) => v ?? '—';
+    for (const sheet of scanned) {
+      p.keepTogether([
+        p.rule(),
+        p.textBlock(
+          sheet.coveredFrom === sheet.coveredTo
+            ? t('scanned.sheetDay', { from: sheet.coveredFrom })
+            : t('scanned.sheet', { from: sheet.coveredFrom, to: sheet.coveredTo }),
+          { font: 'bold', size: 12 },
+        ),
+        p.textBlock(t('scanned.label'), { size: 9 }),
+        p.textBlock(
+          t('scanned.confirmed', {
+            date: siteTime(language, records.timezone, new Date(sheet.confirmedAt)),
+            name: sheet.confirmedBy,
+          }),
+          { size: 9, color: MUTED },
+        ),
+        p.textBlock(`${t('scanned.fingerprint')}: ${sheet.sha256}`, { size: 7, color: MUTED }, 6),
+      ]);
+      for (const row of sheet.rows) {
+        p.keepTogether([
+          p.textBlock(`${row.date} · ${row.visitorName}`, { font: 'bold', size: 10 }),
+          p.textBlock(
+            [
+              `${t('scanned.company')}: ${or(row.company)}`,
+              `${t('scanned.host')}: ${or(row.host)}`,
+              `${t('scanned.in')}: ${or(row.timeIn)}`,
+              `${t('scanned.out')}: ${or(row.timeOut)}`,
+            ].join(' · '),
+            { size: 9, color: MUTED },
+            4,
+          ),
+        ]);
+      }
     }
   }
 

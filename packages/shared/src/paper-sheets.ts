@@ -82,6 +82,10 @@ export const PaperSheet = z.object({
   names: z.array(z.string()),
   uploadedBy: z.string(),
   uploadedAt: instant,
+  /** Rows the site confirmed from it (decision 0110), or null when none were. */
+  scannedRows: z.int().nullable(),
+  /** A reading is waiting for the site to check it (decision 0110). */
+  readingWaiting: z.boolean(),
 });
 export type PaperSheet = z.infer<typeof PaperSheet>;
 export const PaperSheets = z.array(PaperSheet);

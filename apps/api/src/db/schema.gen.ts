@@ -466,6 +466,42 @@ export interface PaperFormDrafts {
   storage_key: string | null;
 }
 
+export interface PaperSheetConfirmations {
+  confirmed_at: Generated<Timestamp>;
+  confirmed_by: string;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  paper_sheet_id: string;
+  reading_id: string | null;
+  row_count: number;
+}
+
+export interface PaperSheetReadings {
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  paper_sheet_id: string;
+  read_at: Generated<Timestamp>;
+  read_by: string;
+  rows: Json;
+}
+
+export interface PaperSheetRows {
+  company: string | null;
+  confirmation_id: string;
+  host: string | null;
+  id: Generated<string>;
+  location_id: string;
+  org_id: string;
+  paper_sheet_id: string;
+  position: number;
+  time_in: string | null;
+  time_out: string | null;
+  visit_date: Timestamp;
+  visitor_name: string;
+}
+
 export interface PaperSheets {
   content_type: string;
   covered_from: Timestamp;
@@ -951,6 +987,9 @@ export interface DB {
   outbound_emails: OutboundEmails;
   pack_baselines: PackBaselines;
   paper_form_drafts: PaperFormDrafts;
+  paper_sheet_confirmations: PaperSheetConfirmations;
+  paper_sheet_readings: PaperSheetReadings;
+  paper_sheet_rows: PaperSheetRows;
   paper_sheets: PaperSheets;
   pending_uploads: PendingUploads;
   people: People;

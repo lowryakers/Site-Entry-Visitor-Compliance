@@ -9,10 +9,16 @@
 // Rows are added, never changed (CLAUDE.md rule 2): each sheet is sealed the
 // night it is added (decision 0082) and stays until its site's period has
 // passed (app.purge_expired_paper_sheets).
-import type { PaperSheet, PreviousRecord, UploadContentType } from '@app/shared';
+import type {
+  PaperSheet,
+  PreviousRecord,
+  ScannedSheetForPacket,
+  UploadContentType,
+} from '@app/shared';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import { badRequest, notFound } from '../http/http-error.ts';
+import { scanSummaries, scannedForPacket } from './paper-sheet-scan.ts';
 import { previousRecordsForPacket } from './previous-records.ts';
 
 type Actor = { orgId: string; userId: string };
@@ -52,11 +58,16 @@ const listed = (tx: TenantTx) =>
     ]);
 
 type Row = Awaited<ReturnType<ReturnType<typeof listed>['execute']>>[number];
-const toSheet = (r: Row): PaperSheet => ({
-  ...r,
-  contentType: r.contentType as UploadContentType,
-  uploadedAt: new Date(r.uploadedAt).toISOString(),
-});
+type Scans = Awaited<ReturnType<typeof scanSummaries>>;
+const toSheet =
+  (scans: Scans) =>
+  (r: Row): PaperSheet => ({
+    ...r,
+    contentType: r.contentType as UploadContentType,
+    uploadedAt: new Date(r.uploadedAt).toISOString(),
+    scannedRows: scans.get(r.id)?.scannedRows ?? null,
+    readingWaiting: scans.get(r.id)?.readingWaiting ?? false,
+  });
 
 /** The site's paper sheets, the latest days first. */
 export async function listPaperSheets(tx: TenantTx): Promise<PaperSheet[]> {
@@ -65,7 +76,7 @@ export async function listPaperSheets(tx: TenantTx): Promise<PaperSheet[]> {
     .orderBy('s.uploaded_at', 'desc')
     .orderBy('s.id')
     .execute();
-  return rows.map(toSheet);
+  return rows.map(toSheet(await scanSummaries(tx)));
 }
 
 /** The site a sheet is from: the organization's first location, as the packet's zone is. */
@@ -181,21 +192,26 @@ export async function paperSheetsForPacket(
     .orderBy('s.uploaded_at', 'asc')
     .orderBy('s.id')
     .execute();
-  return rows.map(toSheet);
+  return rows.map(toSheet(await scanSummaries(tx)));
 }
 
 /**
  * What an audit packet lists apart from Entrisa's own records, each in its own
- * section: files from a previous system (decision 0060) and paper sheets. The
- * site's packet and an auditor's are made from this one place, so neither can
- * leave a section out.
+ * section: files from a previous system (decision 0060), paper sheets, and the
+ * rows the site confirmed from them (decision 0110). The site's packet and an
+ * auditor's are made from this one place, so neither can leave a section out.
  */
 export async function apartForPacket(
   tx: TenantTx,
   range: { from: string; to: string },
-): Promise<{ previous: PreviousRecord[]; paper: PaperSheet[] }> {
+): Promise<{
+  previous: PreviousRecord[];
+  paper: PaperSheet[];
+  scanned: ScannedSheetForPacket[];
+}> {
   return {
     previous: await previousRecordsForPacket(tx, range),
     paper: await paperSheetsForPacket(tx, range),
+    scanned: await scannedForPacket(tx, range),
   };
 }
