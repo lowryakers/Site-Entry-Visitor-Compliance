@@ -32,7 +32,6 @@ import {
   sheetScan,
 } from '../domain/paper-sheet-scan.ts';
 import { HttpError, notFound } from '../http/http-error.ts';
-import { redirectToStoredFile } from '../http/stored-file.ts';
 import { userOf } from '../http/user-auth.ts';
 import type { Storage } from '../storage/index.ts';
 
@@ -118,8 +117,10 @@ export const paperSheetScanRoutes =
       },
     );
 
-    // The sheet shown beside its rows: inline, never run as a page. With the
-    // bucket on, a signed GET (decision 0058), which is inline already.
+    // The sheet shown beside its rows: inline, never run as a page. From this
+    // origin even with the bucket on, so the page's own image policy (img-src
+    // 'self') holds: the bytes are read outside any transaction, as for a
+    // reading. The download stays a signed GET (decision 0058).
     app.get(
       '/api/staff/paper-sheets/:sheetId/view',
       { config: { ...keepers, file: true }, schema: { params: Params } },
@@ -127,28 +128,39 @@ export const paperSheetScanRoutes =
         const file = await withTenant(db, actor(request).orgId, (tx) =>
           sheetFile(tx, request.params.sheetId),
         );
-        if (file.storage_key)
-          return redirectToStoredFile(reply, storage, {
-            storageKey: file.storage_key,
-            contentType: file.content_type,
-            filename: `paper-sheet-${file.covered_from}${file.content_type === 'application/pdf' ? '.pdf' : ''}`,
-          });
-        if (!file.data) throw new HttpError(404, 'not_found', 'No such file');
+        let data = file.data;
+        if (!data && file.storage_key) {
+          try {
+            data = await storage.readRange(file.storage_key, 0, file.size_bytes - 1);
+          } catch {
+            throw new HttpError(
+              503,
+              'storage_unavailable',
+              'This file is unavailable right now. Try again in a minute.',
+            );
+          }
+        }
+        if (!data) throw new HttpError(404, 'not_found', 'No such file');
         return (
           reply
             .type(file.content_type)
             .header('content-disposition', 'inline')
-            // An image is shown in an <img>, which no policy here affects; a PDF
-            // opens in the browser's own viewer, which a sandbox would block.
+            // An image is shown in an <img>, which no policy here affects. A PDF
+            // opens in the browser's own viewer, in a frame of this site's own
+            // page alone (a sandbox would stop the viewer).
             .header(
               'content-security-policy',
               file.content_type === 'application/pdf'
                 ? "default-src 'none'; frame-ancestors 'self'"
                 : "sandbox; default-src 'none'",
             )
+            .header(
+              'x-frame-options',
+              file.content_type === 'application/pdf' ? 'SAMEORIGIN' : 'DENY',
+            )
             .header('x-content-type-options', 'nosniff')
             .header('cache-control', 'private, no-store')
-            .send(file.data)
+            .send(data)
         );
       },
     );

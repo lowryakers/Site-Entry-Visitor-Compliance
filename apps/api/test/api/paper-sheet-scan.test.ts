@@ -475,10 +475,15 @@ describe('reading a sheet', () => {
     const sent = reader.calls[0]?.file.data.toString('latin1') ?? '';
     expect(sent.length).toBeGreaterThan(100);
     for (const marker of METADATA_MARKERS) expect(sent).not.toContain(marker);
-    // Shown beside the rows through a signed, inline GET.
+    // Shown beside the rows from this origin (the page allows images from itself alone).
     const shown = await view(site.cookie, sheet.id, bucketApp);
-    expect(shown.statusCode).toBe(302);
-    expect(shown.headers.location).toContain(encodeURIComponent('inline'));
+    expect(shown.statusCode).toBe(200);
+    expect(shown.rawPayload.equals(JPEG)).toBe(true);
+    expect(shown.headers['content-disposition']).toBe('inline');
+    // The bucket down: a plain 503, never the bytes of anything else.
+    await mock.setFault('error500');
+    expect((await view(site.cookie, sheet.id, bucketApp)).statusCode).toBe(503);
+    await mock.setFault('none');
   });
 
   it('is off without the key: no reading, and the session says so', async () => {
@@ -650,6 +655,8 @@ describe('who can reach it', () => {
     const scan = await addSheet(site, PDF, { filename: 'scan.pdf' });
     const pdf = await view(site.cookie, scan.id);
     expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['x-frame-options']).toBe('DENY');
     expect(pdf.headers['content-security-policy']).toBe(
       "default-src 'none'; frame-ancestors 'self'",
     );

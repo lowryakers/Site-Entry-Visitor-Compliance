@@ -229,14 +229,14 @@ function Sheet({ scan }: { scan: SheetScan }) {
         {t('scan.sheet')}
       </h2>
       {scan.contentType === 'application/pdf' ? (
-        <object
-          data={url}
-          type="application/pdf"
-          aria-label={t('scan.sheet')}
-          className="h-[70vh] w-full rounded-(--radius-control) border border-line"
-        >
-          <p className="p-3 text-ink-muted">{t('scan.pdfNote')}</p>
-        </object>
+        <>
+          <iframe
+            src={url}
+            title={t('scan.sheet')}
+            className="h-[70vh] w-full rounded-(--radius-control) border border-line"
+          />
+          <p className="text-sm text-ink-muted">{t('scan.pdfNote')}</p>
+        </>
       ) : (
         <div className="max-h-[75vh] overflow-auto rounded-(--radius-control) border border-line">
           <img src={url} alt={t('scan.sheetAlt')} className="block h-auto w-full" />
@@ -316,7 +316,7 @@ function RowsEditor({
                   onChange={(e) => {
                     change(row.key, f, e.target.value);
                   }}
-                  className={`${FIELD} ${unclear ? 'border-2 border-notice-line bg-notice' : 'border-field'}`}
+                  className={`${FIELD} ${unclear ? 'border-2 border-ink' : 'border-field'}`}
                 />
                 {unclear && (
                   <p id={`${fieldId(f)}-unclear`} className="text-sm font-semibold text-ink">
