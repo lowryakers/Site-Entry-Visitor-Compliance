@@ -24,9 +24,9 @@ export const COST_GUIDE_FROM = 'cost-guide';
  * values are HTML already. A test keeps every pair whole. */
 export const COST_TEXT = {
   title: {
-    en: 'How Much Does Visitor Management Software Cost? | Entrisa',
+    en: 'Visitor Management Software Cost ({year}) | Entrisa',
     // es: needs a native read
-    es: 'Costo del software de gestión de visitantes | Entrisa',
+    es: 'Costo del software de gestión de visitantes ({year}) | Entrisa',
   },
   description: {
     en: 'What visitor management software costs for one site for a year: published prices from the main vendors, each dated and linked, and what drives the cost.',
@@ -269,6 +269,14 @@ export const cheapestPaid = (c: Competitor): CompetitorPlan | undefined =>
     .filter((p) => p.perYearForOneSite !== null && p.perYearForOneSite > 0)
     .sort((a, b) => (a.perYearForOneSite ?? 0) - (b.perYearForOneSite ?? 0))[0];
 
+/** The title's year (decision 0107): the year of the newest price on the
+ * page, so the title says how current the prices are, not today's year. */
+export const costGuideYear = () =>
+  [...COMPETITORS.map((c) => c.checkedOn), ...quoteVendors().map((v) => v.checkedOn)]
+    .sort()
+    .at(-1)
+    ?.slice(0, 4) ?? '';
+
 /** Vendors priced by quote, each once, from every competitor's byQuote. */
 export const quoteVendors = () => {
   const seen = new Map<string, { name: string; sourceUrl: string; checkedOn: string }>();
@@ -460,7 +468,7 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
       .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
       .replace(/&amp;/g, '&');
-  return layout(t('title'), t('description'), appUrl, body, STYLE, {
+  return layout(t('title', { year: costGuideYear() }), t('description'), appUrl, body, STYLE, {
     path,
     demo,
     signupFrom: COST_GUIDE_FROM,

@@ -1,4 +1,4 @@
-// The solution pages (decision 0051): six pages from one template. Every check
+// The solution pages (decision 0051): eight pages from one template (two, decision 0107). Every check
 // runs over SOLUTIONS, so a seventh page is held to the same rules without
 // anyone extending this file.
 import { existsSync, readFileSync } from 'node:fs';
@@ -54,6 +54,18 @@ const REVIEWED = {
       "Replace the paper visitor book with a QR sign-in on visitors' phones. Readable, searchable records, signed rules and a one-tap audit PDF.",
     h1: 'Replace the paper visitor log with a sign-in on their phone',
   },
+  '/contractor-coi-tracking': {
+    title: 'Contractor COI Tracking for Small Plants | Entrisa',
+    description:
+      'Keep track of contractor certificates of insurance at a small plant: uploaded on the contractor’s phone, flagged when expired, with reminder emails.',
+    h1: 'How do I keep track of contractor certificates of insurance at a small plant?',
+  },
+  '/emergency-roll-call': {
+    title: 'Emergency Roll Call for Visitors & Contractors | Entrisa',
+    description:
+      'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even with no signal.',
+    h1: 'How can I know which visitors and contractors are on site during an evacuation?',
+  },
   '/dock-scheduling': {
     title: 'Simple Dock Appointment Scheduling for Warehouses | Entrisa',
     description:
@@ -101,7 +113,7 @@ const get = (server: FastifyInstance, url: string) =>
   server.inject({ method: 'GET', url, headers: { host: 'entrisa.test' } });
 
 describe('the solution pages (decision 0051)', () => {
-  it('are the six reviewed pages, in order', () => {
+  it('are the eight reviewed pages, in order', () => {
     expect(SOLUTIONS.map((s) => s.path)).toEqual(Object.keys(REVIEWED));
   });
 
@@ -335,6 +347,54 @@ describe('the dock page and the scheduling switch', () => {
     expect(html).toContain(
       'there is no carrier portal network, no yard management and no integrations',
     );
+  });
+});
+
+describe('the buyer-question pages (decision 0107)', () => {
+  const QUESTIONS = {
+    '/contractor-coi-tracking': '/contractor-sign-in',
+    '/emergency-roll-call': '/visitor-management-for-manufacturing',
+  } as const;
+
+  it.each(Object.entries(QUESTIONS))(
+    '%s asks the buyer’s question, answers it first naming Entrisa and the price, and links %s',
+    async (path, related) => {
+      const s = SOLUTIONS.find((x) => x.path === path);
+      expect(s, path).toBeDefined();
+      if (!s) return;
+      expect(s.h1.en, path).toMatch(/^How .+\?$/);
+      const html = main((await get(on, path)).body);
+      // The answer comes right after the question, in the HTML itself.
+      const lead = /<h1>[^<]*<\/h1>\n<p class="lead">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+      expect(lead, path).toMatch(/^With Entrisa, /);
+      expect(lead, path).toContain(`$${String(PRICES.monthly)} a month per location`);
+      expect(html, path).toContain(`<a href="${related}">`);
+      expect(html, path).toContain(
+        '<h2 id="questions">Questions</h2>\n<div>\n<details class="faq">',
+      );
+      expect(html, path).toMatch(
+        /<div class="actions"><a class="cta" href="[^"]+">Start free trial<\/a>/,
+      );
+    },
+  );
+
+  it('never says or hints that Entrisa reads a certificate’s date: the contractor types it', async () => {
+    const coi = SOLUTIONS.find((x) => x.path === '/contractor-coi-tracking');
+    const words =
+      decode(JSON.stringify(coi)) + main((await get(on, '/contractor-coi-tracking')).body);
+    expect(words).not.toMatch(
+      /\breads?\b|\breading\b|\bscanned\b|\bextract|\bautomatic|\bAI\b|not yet|todav[ií]a no|\blee\b/i,
+    );
+    expect(words).toContain('types its expiration date');
+  });
+
+  it('promise no safety or compliance outcome', async () => {
+    for (const path of Object.keys(QUESTIONS)) {
+      const html = decode(main((await get(on, path)).body));
+      expect(html, path).not.toMatch(
+        /guarantee|ensures?\b|make sure|compliant|compliance|OSHA|always know|never miss|100 ?%/i,
+      );
+    }
   });
 });
 

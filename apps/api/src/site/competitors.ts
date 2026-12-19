@@ -49,6 +49,9 @@ export interface Competitor {
   trademarkNote: Pair;
   /** The page's <title>: 60 characters or fewer, ending " | Entrisa". */
   title: string;
+  /** Its line in /llms.txt, when "Entrisa beside {product}: …" would not say
+   * which product the page is about (decision 0107). Shown on no page. */
+  llmsSummary?: string;
   /** The page's meta description: 70 to 160 characters. */
   description: Pair;
   /** Where the competitor may suit a site better: 2 to 4 honest lines. */
@@ -60,6 +63,8 @@ export interface Competitor {
 const CHECKED_ON = '2026-12-12';
 /** Sign In App's US-dollar prices, verified by Lowry (decision 0066). */
 const SIGN_IN_APP_CHECKED_ON = '2026-12-13';
+/** A title's year (decision 0107): the year its prices were checked. */
+const yearOf = (checkedOn: string) => checkedOn.slice(0, 4);
 
 const trademark = (names: string[]): Pair => {
   const and = (list: string[], word: string) =>
@@ -126,7 +131,7 @@ export const COMPETITORS: readonly Competitor[] = [
     sourceUrl: 'https://envoy.com/pricing',
     checkedOn: CHECKED_ON,
     trademarkNote: trademark(['Envoy Visitors']),
-    title: 'Envoy Visitors Alternative: Pricing Compared | Entrisa',
+    title: `Envoy Alternative (${yearOf(CHECKED_ON)}): Pricing Compared | Entrisa`,
     description: {
       en: 'Envoy Visitors and Entrisa compared for one plant or warehouse: published prices for a year, what each price includes, and when Envoy may fit better.',
       // es: needs a native read
@@ -230,7 +235,8 @@ export const COMPETITORS: readonly Competitor[] = [
     sourceUrl: 'https://signinapp.com/pricing',
     checkedOn: SIGN_IN_APP_CHECKED_ON,
     trademarkNote: trademark(['SwipedOn', 'Sign In App']),
-    title: 'SwipedOn Alternative After the Sign In App Merger | Entrisa',
+    title: `SwipedOn Alternative (${yearOf(SIGN_IN_APP_CHECKED_ON)}), Sign In App Merger | Entrisa`,
+    llmsSummary: 'SwipedOn (now part of Sign In App): dated, sourced prices for one site',
     description: {
       en: 'SwipedOn is now part of Sign In App. See how Entrisa’s one price per location compares for a plant or warehouse, and when Sign In App may fit better.',
       // es: needs a native read
@@ -287,7 +293,7 @@ export const COMPETITORS: readonly Competitor[] = [
     sourceUrl: 'https://www.greetly.com/pricing',
     checkedOn: CHECKED_ON,
     trademarkNote: trademark(['Greetly']),
-    title: 'Greetly Alternative: Visitor Sign-In Pricing | Entrisa',
+    title: `Greetly Alternative (${yearOf(CHECKED_ON)}): Sign-In Pricing | Entrisa`,
     description: {
       en: 'Greetly and Entrisa compared for one plant or warehouse: published visitor sign-in prices for a year, what each includes, and when Greetly may fit better.',
       // es: needs a native read
@@ -347,7 +353,7 @@ export const COMPETITORS: readonly Competitor[] = [
     sourceUrl: 'https://www.facilityos.com/pricing',
     checkedOn: CHECKED_ON,
     trademarkNote: trademark(['iLobby', 'FacilityOS']),
-    title: 'iLobby Alternative: Phone QR Sign-In, No iPad | Entrisa',
+    title: `iLobby Alternative (${yearOf(CHECKED_ON)}): QR Sign-In, No iPad | Entrisa`,
     description: {
       en: 'iLobby is now FacilityOS VisitorOS. Compare its published price with Entrisa’s QR sign-in on visitors’ own phones, for one plant or warehouse.',
       // es: needs a native read

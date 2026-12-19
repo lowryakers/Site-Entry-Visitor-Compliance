@@ -19,17 +19,20 @@
 - [Security & privacy](https://entrisa.com/security): what is kept, who can see it, how it is protected
 - [Setup guide for AI assistants](https://entrisa.com/agents): how an AI assistant can help an owner set up, step by step, and what it must never do
 - [Check-in record](https://entrisa.com/record): check-ins started, finished and ended on a server error, across all sites, last 30 days
+- [About Entrisa](https://entrisa.com/about): what Entrisa is, what it includes, its price, and the company that makes it (Clinker Software LLC)
 - [Food plant visitor sign-in](https://entrisa.com/food-plant-visitor-sign-in): illness screening that stops entry, signed food safety rules, audit records
 - [Visitor management for manufacturing](https://entrisa.com/visitor-management-for-manufacturing): safety rules signed on the phone, who is on site, roll call
 - [Contractor sign-in](https://entrisa.com/contractor-sign-in): contractor rules and certificates of insurance before work starts
 - [Warehouse driver check-in](https://entrisa.com/warehouse-driver-check-in): truck drivers and visitors checked in at the dock on their own phone
 - [Digital visitor log](https://entrisa.com/digital-visitor-log): replacing the paper visitor book
+- [Contractor COI tracking](https://entrisa.com/contractor-coi-tracking): how a small plant keeps track of contractor certificates of insurance: uploaded on the phone, flagged when expired, emailed before they expire
+- [Emergency roll call](https://entrisa.com/emergency-roll-call): who is on site during an evacuation: the live On site now list and a roll call from any staff phone, with or without signal
 - [Visitor sign-in sheets](https://entrisa.com/visitor-sign-in-sheet): free printable visitor, food plant and contractor sign-in sheets (PDF)
 - [Entry procedure template](https://entrisa.com/visitor-policy-template): a free visitor and contractor entry procedure template (Word and PDF)
 - [Visitor health questionnaire](https://entrisa.com/visitor-health-questionnaire): a free printable health questionnaire for food plant visitors (PDF)
 - [QR sign-in poster maker](https://entrisa.com/qr-sign-in-poster): make a printable "Sign in here" QR poster for any https link
 - [Envoy Visitors alternative](https://entrisa.com/envoy-alternative): Entrisa beside Envoy Visitors: dated, sourced prices for one site
-- [SwipedOn alternative](https://entrisa.com/swipedon-alternative): Entrisa beside Sign In App: dated, sourced prices for one site
+- [SwipedOn alternative](https://entrisa.com/swipedon-alternative): SwipedOn (now part of Sign In App): dated, sourced prices for one site
 - [Greetly alternative](https://entrisa.com/greetly-alternative): Entrisa beside Greetly: dated, sourced prices for one site
 - [iLobby alternative](https://entrisa.com/ilobby-alternative): Entrisa beside FacilityOS VisitorOS: dated, sourced prices for one site
 - [Visitor management software cost](https://entrisa.com/visitor-management-software-cost): what visitor sign-in software costs for one site for a year: dated, sourced prices

@@ -11,7 +11,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
-import { footerNav, guidesRow, SITE_TEXT } from '../../src/site/pages.ts';
+import { footerNav, guidesRow, SAME_AS, SITE_TEXT } from '../../src/site/pages.ts';
 import { PUBLIC_PAGES, type PublicPage, SITEMAP_PATHS } from '../../src/site/registry.ts';
 import { BANNED } from '../support/banned-phrases.ts';
 import { runtimeDatabase } from '../support/db.ts';
@@ -111,10 +111,11 @@ describe('the page registry', () => {
     for (const row of PUBLIC_PAGES) {
       expect(row.path, row.path).toMatch(/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/);
       expect(row.title.trim(), row.path).not.toBe('');
-      if (row.lastmod !== undefined)
-        expect(new Date(`${row.lastmod}T00:00:00Z`).toISOString().slice(0, 10), row.path).toBe(
-          row.lastmod,
-        );
+      // Required (decision 0107): the sitemap never falls back to the deploy's date.
+      expect(row.lastmod, row.path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(`${row.lastmod}T00:00:00Z`).toISOString().slice(0, 10), row.path).toBe(
+        row.lastmod,
+      );
     }
   });
 });
@@ -238,7 +239,14 @@ describe('structured data (JSON-LD)', () => {
         ]);
         continue;
       }
-      const webPage = graph.find((n) => n['@type'] === 'WebPage');
+      // An About page's WebPage is an AboutPage about the Organization (decision 0107).
+      const webPage = graph.find((n) => n['@type'] === 'WebPage' || n['@type'] === 'AboutPage');
+      if (path === '/about')
+        expect(webPage, path).toMatchObject({
+          '@type': 'AboutPage',
+          mainEntity: { '@id': `${SITE}/#organization` },
+        });
+      else expect(webPage?.['@type'], path).toBe('WebPage');
       expect(webPage, path).toMatchObject({
         url: `${SITE}${path}`,
         publisher: { '@id': `${SITE}/#organization` },
@@ -266,6 +274,28 @@ describe('structured data (JSON-LD)', () => {
     // Each page's @type list, for a reviewer: PRINT_JSONLD_TYPES=1 pnpm vitest run seo
     if (process.env.PRINT_JSONLD_TYPES)
       process.stdout.write(`JSON-LD @types per page:\n${types.join('\n')}\n`);
+  });
+
+  it('gives the Organization its verified listings as sameAs: the reviewed list, each https (decision 0107)', () => {
+    // Typed out, so a listing added or removed is a change to this test too.
+    const REVIEWED_SAME_AS = [
+      'https://www.g2.com/products/entrisa/reviews',
+      'https://www.capterra.com/p/10315570/Entrisa/',
+      'https://www.softwareadvice.com/product/823107-Entrisa/',
+    ];
+    expect([...SAME_AS]).toEqual(REVIEWED_SAME_AS);
+    for (const { path, graph } of graphs()) {
+      const org = graph.find((n) => n['@type'] === 'Organization');
+      expect(org?.sameAs, path).toEqual(REVIEWED_SAME_AS);
+    }
+    for (const url of SAME_AS) {
+      expect(new URL(url).protocol, url).toBe('https:');
+      expect(new URL(url).href, url).toBe(url);
+    }
+    // No profile that is not confirmed as Entrisa's.
+    expect(SAME_AS.join(' ')).not.toMatch(
+      /getapp|linkedin|crunchbase|producthunt|twitter\.com|\bx\.com|github|entrisa\.app/i,
+    );
   });
 
   it('has no ratings or reviews anywhere, and nothing it cannot back up', () => {
@@ -343,13 +373,20 @@ describe('/sitemap.xml', () => {
     for (const path of SITEMAP_PATHS)
       if ((await get(path)).statusCode === 200) answering.push(path);
     expect(locs).toEqual(answering.map((path) => `${SITE}${path}`));
-    // A row's own lastmod wins; otherwise the deploy's date.
+    // Each URL carries its row's lastmod, the day its words last changed
+    // (decision 0107), never the deploy's date; so they are not all one date.
+    const listed = new Set(locs);
+    const dates: string[] = [];
     for (const row of PUBLIC_PAGES) {
+      if (!listed.has(`${SITE}${row.path}`)) continue;
       const lastmod = new RegExp(`<loc>${SITE}${row.path}</loc><lastmod>([^<]+)</lastmod>`).exec(
         res.body,
       )?.[1];
-      if (row.lastmod) expect(lastmod, row.path).toBe(row.lastmod);
+      expect(lastmod, row.path).toBe(row.lastmod);
+      dates.push(lastmod ?? '');
     }
+    expect(dates.length).toBe(locs.length);
+    expect(new Set(dates).size, 'every URL has the same lastmod').toBeGreaterThan(1);
   });
 });
 
@@ -431,6 +468,7 @@ describe('the footer', () => {
     expect([...footnav(page('/')).matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/quickstart',
       '/security',
+      '/about',
       '/support',
       '/plain-terms',
       '/food-plant-visitor-sign-in',
@@ -438,6 +476,8 @@ describe('the footer', () => {
       '/contractor-sign-in',
       '/warehouse-driver-check-in',
       '/digital-visitor-log',
+      '/contractor-coi-tracking',
+      '/emergency-roll-call',
       '/envoy-alternative',
       '/swipedon-alternative',
       '/greetly-alternative',
@@ -482,9 +522,27 @@ describe('the footer', () => {
   it('grows with the registry: a group shows once it has a footer row, and the guides row lists tools and solutions', () => {
     const rows: PublicPage[] = [
       ...PUBLIC_PAGES,
-      { path: '/tools/badge-maker', title: 'Badge maker', group: 'tools', footer: true },
-      { path: '/food-plants', title: 'Food plants', group: 'solutions', footer: true },
-      { path: '/vs-paper', title: 'Entrisa vs paper', group: 'compare', footer: false },
+      {
+        path: '/tools/badge-maker',
+        title: 'Badge maker',
+        group: 'tools',
+        footer: true,
+        lastmod: '2026-12-19',
+      },
+      {
+        path: '/food-plants',
+        title: 'Food plants',
+        group: 'solutions',
+        footer: true,
+        lastmod: '2026-12-19',
+      },
+      {
+        path: '/vs-paper',
+        title: 'Entrisa vs paper',
+        group: 'compare',
+        footer: false,
+        lastmod: '2026-12-19',
+      },
     ];
     const nav = footerNav(false, rows);
     expect([...nav.matchAll(/<nav aria-label="([^"]+)">/g)].map((m) => m[1])).toEqual([

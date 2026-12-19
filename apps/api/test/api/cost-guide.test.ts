@@ -15,6 +15,7 @@ import {
   COST_GUIDE_PATHS,
   COST_TEXT,
   costGuidePage,
+  costGuideYear,
   quoteVendors,
 } from '../../src/site/cost-guide.ts';
 import { PUBLIC_PAGES } from '../../src/site/registry.ts';
@@ -153,7 +154,7 @@ describe('the cost guide, in both languages', () => {
       const html = await get(path);
       expect(html).toContain(`<html lang="${lang}">`);
       const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '');
-      expect(title).toBe(t('title', lang));
+      expect(title).toBe(t('title', lang).replace('{year}', costGuideYear()));
       expect(title.length).toBeLessThanOrEqual(60);
       expect(title.endsWith(' | Entrisa')).toBe(true);
       const description = decode(
