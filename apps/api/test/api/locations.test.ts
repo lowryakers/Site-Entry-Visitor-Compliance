@@ -15,12 +15,14 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
+import { ensureDemoSite } from '../../src/domain/demo.ts';
 import { addLocation } from '../../src/domain/locations.ts';
+import { loadPacks } from '../../src/packs/catalog.ts';
 import { hashToken } from '../../src/domain/tokens.ts';
 import { buildServer } from '../../src/server.ts';
 import { nextIp, signUpAndSignIn, staffMemberOf, type SignedUp } from '../support/accounts.ts';
 import { FakeBilling, type FakeSubscription } from '../support/billing.ts';
-import { createOrg, runtimeDatabase } from '../support/db.ts';
+import { runtimeDatabase } from '../support/db.ts';
 import { fromOurSite } from '../support/http.ts';
 import { closeOutbox, emailsTo } from '../support/outbox.ts';
 
@@ -226,9 +228,14 @@ describe('who can add a location', () => {
 
   it('refuses the demo site', async () => {
     // The demo has no users (decision 0049), so no request can reach this as
-    // it; the refusal is checked where the work is done.
-    const orgId = await createOrg(db, 'Demo');
-    await sql`SELECT app.mark_demo_organization(${orgId})`.execute(db);
+    // it; the refusal is checked where the work is done. The database holds one
+    // demo, and other files' servers make it at start-up (demoEnabled), so this
+    // takes the same ensure step rather than marking a second one, which failed
+    // whenever a server had made it first.
+    const { orgId } = await ensureDemoSite(db, loadPacks());
+    const before = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('locations').select('id').execute(),
+    );
     await expect(
       addLocation(
         db,
@@ -238,10 +245,10 @@ describe('who can add a location', () => {
         'https://entrisa.example',
       ),
     ).rejects.toMatchObject({ statusCode: 403, code: 'forbidden' });
-    const count = await withTenant(db, orgId, (tx) =>
+    const after = await withTenant(db, orgId, (tx) =>
       tx.selectFrom('locations').select('id').execute(),
     );
-    expect(count).toEqual([]);
+    expect(after).toEqual(before);
   });
 
   it('refuses a time zone that is not one, and an empty name', async () => {
