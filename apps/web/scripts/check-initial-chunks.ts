@@ -17,6 +17,7 @@ import { kioskEn } from '../src/i18n/kiosk-en.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { en } from '../src/i18n/en.ts';
 import { filesEn } from '../src/i18n/files-en.ts';
+import { readingEn } from '../src/i18n/reading-en.ts';
 import { staffEn } from '../src/i18n/staff-en.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 
@@ -49,6 +50,8 @@ const parts = {
   video: Object.keys(videoEn),
   // The contractor's certificate upload page (decision 0099).
   certificate: Object.keys(certificateEn),
+  // A certificate's reading beside its file (decision 0109).
+  reading: Object.keys(readingEn),
 };
 let failed = false;
 for (const [part, keys] of Object.entries(parts)) {
@@ -101,6 +104,8 @@ const ON_DEMAND = [
   // A certificate kept on the phone for another site (decision 0096): its screens and its store.
   'KeptFile',
   'kept-files',
+  // A certificate's reading beside its file (decision 0109): its screen and its words.
+  'CertificateReading',
   // The demo's tabs, and their sample data (decision 0102).
   'DemoTabs',
   'DemoSamples',

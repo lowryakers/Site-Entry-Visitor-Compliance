@@ -449,8 +449,9 @@ export const SOLUTIONS: readonly Solution[] = [
           es: '¿Lee la fecha del certificado?',
         },
         a: {
-          en: 'Not yet. The contractor types the expiration date, and your staff can open the file from the visit to check it.',
-          es: 'Todavía no. El contratista escribe la fecha de vencimiento, y su personal puede abrir el archivo desde la visita para revisarla.',
+          en: 'Yes, when it can read it clearly. Entrisa reads the certificate and fills in the expiration date, and the contractor checks it before it is saved. When it cannot read the date clearly, the contractor types it. Your staff can open the file and what was read from the visit.',
+          // es: needs a native read
+          es: 'Sí, cuando puede leerla con claridad. Entrisa lee el certificado y completa la fecha de vencimiento, y el contratista la revisa antes de guardarla. Cuando no puede leer la fecha con claridad, el contratista la escribe. Su personal puede abrir el archivo y lo leído desde la visita.',
         },
       },
     ],

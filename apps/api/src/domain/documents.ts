@@ -334,6 +334,11 @@ export async function visitDocuments(
         .orderBy('created_at', 'desc')
         .execute()
     : [];
+  // Certificates read (decision 0109): whether a person checked what was read.
+  const readings = await readingStates(
+    tx,
+    rows.map((r) => r.id),
+  );
   const result = new Map<string, VisitDocument[]>();
   for (const v of visits) {
     result.set(
@@ -372,6 +377,7 @@ export async function visitDocuments(
           atSignInExpiresOn: atSignIn?.expires_on ?? null,
           notStored: (v.uploadsRefused ?? []).includes(kind),
           upload,
+          reading: shown ? (readings.get(shown.id) ?? null) : null,
         };
       }),
     );
@@ -574,4 +580,29 @@ export async function enforceUploadCap(
       'This site has taken all the documents it can today. Sign in without it, or come back tomorrow.',
       canContinue === undefined ? {} : { canContinue },
     );
+}
+
+/** For the visit page: which of these documents were read, and whether a person checked it. */
+async function readingStates(
+  tx: TenantTx,
+  documentIds: readonly string[],
+): Promise<Map<string, 'unchecked' | 'checked'>> {
+  if (documentIds.length === 0) return new Map();
+  const rows = await tx
+    .selectFrom('certificate_readings as r')
+    .select([
+      'r.document_id',
+      sql<boolean>`EXISTS (SELECT 1 FROM certificate_details c WHERE c.reading_id = r.id)`.as(
+        'checked',
+      ),
+    ])
+    .where('r.document_id', 'in', [...documentIds])
+    .execute();
+  const states = new Map<string, 'unchecked' | 'checked'>();
+  for (const r of rows) {
+    if (!r.document_id) continue;
+    if (r.checked || !states.has(r.document_id))
+      states.set(r.document_id, r.checked ? 'checked' : 'unchecked');
+  }
+  return states;
 }

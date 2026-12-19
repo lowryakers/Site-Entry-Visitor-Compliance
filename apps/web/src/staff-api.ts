@@ -3,6 +3,9 @@
 import type { ProcedureData } from '@app/shared/procedure';
 import type {
   CancelRequest,
+  CertificateDetailsInput,
+  CertificateReadingResponse,
+  CertificateReview,
   LeadsConfig,
   BrandingUpdate,
   AgreementCreate,
@@ -111,6 +114,25 @@ export const staffApi = {
       'POST',
       `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}?expiresOn=${encodeURIComponent(expiresOn)}`,
       { uploadId },
+    ),
+  /** A late certificate, read while its date is filled in (decision 0109). */
+  lateCertificateReading: (visitId: string, kind: string, data: string) =>
+    call<CertificateReadingResponse>(
+      'POST',
+      `/api/staff/visits/${encodeURIComponent(visitId)}/documents/${encodeURIComponent(kind)}/reading`,
+      { data },
+    ),
+  /** A certificate's reading and its latest check (decision 0109). */
+  certificateReview: (documentId: string) =>
+    call<CertificateReview>(
+      'GET',
+      `/api/staff/documents/${encodeURIComponent(documentId)}/reading`,
+    ),
+  confirmCertificate: (documentId: string, details: CertificateDetailsInput) =>
+    call<CertificateReview>(
+      'POST',
+      `/api/staff/documents/${encodeURIComponent(documentId)}/reading`,
+      details,
     ),
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),

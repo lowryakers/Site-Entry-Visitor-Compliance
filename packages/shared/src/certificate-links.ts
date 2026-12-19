@@ -13,6 +13,8 @@ export const CertificateLinkPage = z.object({
   language: Language,
   /** 'used' once a certificate is uploaded through it; 'expired' after its date. */
   state: z.enum(['open', 'used', 'expired']),
+  /** The certificate is read as it is chosen, for the person to check (decision 0109). */
+  aiReading: z.boolean().default(false),
 });
 export type CertificateLinkPage = z.infer<typeof CertificateLinkPage>;
 

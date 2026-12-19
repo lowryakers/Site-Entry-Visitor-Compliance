@@ -101,11 +101,17 @@ test('a photo is shrunk in the phone and sent straight to the bucket; staff open
   expect(sent).toBeGreaterThan(0);
   expect(sent).toBeLessThan(photo.buffer.length);
 
-  // The file went to the bucket's origin; nothing the API was sent carried it.
+  // The file went to the bucket's origin; nothing the API was sent carried it,
+  // but for the one exception decision 0109 makes: a copy sent to be read
+  // (AI reading of a certificate), read in memory and never stored.
   const puts = requests.filter((r) => r.method() === 'PUT');
   expect(puts.length).toBeGreaterThan(0);
   expect(puts.every((r) => r.url().startsWith(`${BUCKET_ORIGIN}/`))).toBe(true);
-  for (const r of requests.filter((x) => new URL(x.url()).pathname.startsWith('/api/')))
+  const toApi = (x: (typeof requests)[number]) => {
+    const path = new URL(x.url()).pathname;
+    return path.startsWith('/api/') && !/\/certificate-readings$/.test(path);
+  };
+  for (const r of requests.filter(toApi))
     expect(r.postDataBuffer()?.length ?? 0, r.url()).toBeLessThan(64 * 1024);
 
   await page.getByRole('button', { name: m['common.continue'] }).click();

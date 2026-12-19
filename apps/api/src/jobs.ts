@@ -223,6 +223,22 @@ export function startJobs(
   // deleted the moment its draft is made or fails; this clears one a restart
   // left held (15 minutes after sending), uploads never named, and every draft
   // 23 hours after sending. Runs whether or not the feature is on.
+  // Certificate readings never tied to a document (decision 0109): the person
+  // chose another file, or never finished. Gone after a day; hourly.
+  const purgeUnlinkedReadings = async () => {
+    try {
+      const r = await sql<{
+        n: number;
+      }>`SELECT app.purge_unlinked_certificate_readings() AS n`.execute(db);
+      const n = r.rows[0]?.n ?? 0;
+      if (n) log.info({ certificateReadingsDeleted: n }, 'certificate readings deleted');
+    } catch (err) {
+      log.error(
+        { err, fn: 'app.purge_unlinked_certificate_readings' },
+        'certificate readings: app.purge_unlinked_certificate_readings() failed',
+      );
+    }
+  };
   const deletePaperForms = async () => {
     try {
       const r = await sql<{
@@ -334,6 +350,7 @@ export function startJobs(
     setInterval(() => void endSetupHelp(), 60 * 60_000),
     setInterval(() => void staffEmails(), 60 * 60_000),
     setInterval(() => void deletePaperForms(), 10 * 60_000),
+    setInterval(() => void purgeUnlinkedReadings(), 60 * 60_000),
     setInterval(() => void sealRecords(), 60 * 60_000),
   ];
   void closeStale();
@@ -343,6 +360,7 @@ export function startJobs(
   void endSetupHelp();
   void staffEmails();
   void deletePaperForms();
+  void purgeUnlinkedReadings();
   void sealRecords();
   // Lead follow-up (decision 0023): its own timers, off unless LEADS_ENABLED.
   const leads = options.leads

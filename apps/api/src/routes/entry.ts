@@ -104,6 +104,8 @@ export const entryRoutes =
       trustProxy?: boolean;
       /** The file bucket (decision 0058). Absent: none, files inline. */
       storage?: Storage;
+      /** AI reading is on (decision 0108): certificates are read as they are chosen (0109). */
+      aiReading?: boolean;
     } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
@@ -125,6 +127,7 @@ export const entryRoutes =
             `/api/entry/${request.params.entryToken}/logo`,
             options.schedulingEnabled === true,
             storage.mode,
+            options.aiReading === true,
           ),
         );
       },

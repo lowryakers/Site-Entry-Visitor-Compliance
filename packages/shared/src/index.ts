@@ -28,3 +28,4 @@ export * from './locations.ts';
 export * from './referral-contracts.ts';
 export * from './share-prompt.ts';
 export * from './feature-request.ts';
+export * from './certificate-reading.ts';

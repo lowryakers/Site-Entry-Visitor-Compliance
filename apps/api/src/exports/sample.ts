@@ -276,6 +276,7 @@ export function sampleRecords(pack: Pack): ExportRecords {
             atSignInExpiresOn: v.insurance.expiresOn,
             notStored: false,
             upload: null,
+            reading: null,
           },
         ]
       : [];

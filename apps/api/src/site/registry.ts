@@ -146,6 +146,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     title: 'Contractor sign-in',
     group: 'solutions',
     footer: true,
+    // Its answer on reading the certificate's date (decision 0109).
+    lastmod: '2026-12-19',
     summary: 'contractor rules and certificates of insurance before work starts',
   },
   {

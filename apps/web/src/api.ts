@@ -2,6 +2,9 @@
 // the API validates everything it receives. The staff, account and billing
 // calls are in staff-api.ts, so a visitor's first download does not carry them.
 import type {
+  CertificateDetailsInput,
+  CertificateDetailsSaved,
+  CertificateReadingResponse,
   EntryDocument,
   EntryConfig,
   ErrorCode,
@@ -132,6 +135,16 @@ export const api = {
     call<UploadTicket>('POST', `${entry(token)}/uploads/retry`, { uploadId }),
   returning: (token: string, request: ReturningRequest) =>
     call<ReturningResponse>('POST', `${entry(token)}/returning`, request),
+  /** The certificate chosen, read while the date is filled in (decision 0109). */
+  entryCertificateReading: (token: string, data: string) =>
+    call<CertificateReadingResponse>('POST', `${entry(token)}/certificate-readings`, { data }),
+  /** What the visitor checked, sent as they go on. */
+  entryCertificateConfirm: (token: string, readingId: string, details: CertificateDetailsInput) =>
+    call<CertificateDetailsSaved>(
+      'POST',
+      `${entry(token)}/certificate-readings/${encodeURIComponent(readingId)}`,
+      details,
+    ),
   documentOnFile: (token: string, documentToken: string) =>
     call<EntryDocument>('GET', `${entry(token)}/documents/${encodeURIComponent(documentToken)}`),
   pass: (token: string, passToken: string) =>

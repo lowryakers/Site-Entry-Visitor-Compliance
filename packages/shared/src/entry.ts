@@ -122,6 +122,11 @@ export const EntryConfig = z.object({
      * the site's own date, as the server does (decision 0096).
      */
     timezone: z.string().min(1),
+    /**
+     * A certificate of insurance is read as it is chosen, for the visitor to
+     * check (decision 0109). False: today's form, the date typed.
+     */
+    aiReading: z.boolean().default(false),
   }),
   visitorTypes: z.array(EntryVisitorType),
 });
