@@ -153,7 +153,10 @@ export function SafetyVideoStep({
    * While the visitor has it playing: every STUCK_MS, whether it moved. Stuck
    * in place with the next second already downloaded (decision 0105), it is
    * paused and played again from where it is, MAX_RESTARTS times in a row at
-   * most, then Try again is offered. Never a step forward, so it changes
+   * most, then Try again is offered. A seek that never finished while it is
+   * asked to play (decision 0112) is sent again to the same place instead,
+   * counted the same; a paused player is never touched, so nothing starts that
+   * the visitor did not start. Never a step forward, so it changes
    * nothing about what counts; a phone that refuses the new start shows its
    * play button, as when paused.
    */
@@ -166,15 +169,22 @@ export function SafetyVideoStep({
     const at = v.currentTime;
     stuck.current = window.setTimeout(() => {
       stuck.current = undefined;
-      if (WatchTracker.stuck(v, at)) {
+      const seek = WatchTracker.stuckSeeking(v, at);
+      if (seek || WatchTracker.stuck(v, at)) {
         if (restarts.current >= MAX_RESTARTS) {
           stuckForGood.current = true;
           setSlow(true);
           return;
         }
         restarts.current += 1;
-        v.pause();
-        v.play().catch(() => undefined);
+        if (seek) {
+          // A seek that never finished (decision 0112): the same seek again.
+          // No pause, so the visitor's own start stands; never forward.
+          v.currentTime = at;
+        } else {
+          v.pause();
+          v.play().catch(() => undefined);
+        }
       } else if (v.currentTime !== at) restarts.current = 0;
       watchStuck(v);
     }, STUCK_MS);

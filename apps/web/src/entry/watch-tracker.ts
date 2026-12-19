@@ -22,7 +22,10 @@ export const END_SLACK_S = 1;
  * same place after this long: the player is stuck, not loading (decision 0105).
  */
 export const STUCK_MS = 1_000;
-/** Started again this many times in a row at most; then Try again (STALL_MS) is what is left. */
+/**
+ * Started again (or a stuck seek sent again, decision 0112) this many times in
+ * a row at most; then Try again (STALL_MS) is what is left.
+ */
 export const MAX_RESTARTS = 3;
 
 interface Ranges {
@@ -77,7 +80,24 @@ export class WatchTracker {
     },
     at: number,
   ): boolean {
-    if (video.paused || video.seeking || video.ended || video.currentTime !== at) return false;
+    if (video.seeking) return false;
+    return WatchTracker.heldInPlace(video, at);
+  }
+
+  /**
+   * Whether a seek never finished while the visitor has it playing: asked to
+   * play, still seeking to `at`, where it was STUCK_MS ago, although the next
+   * second there (or everything to the end) is already downloaded. Seen on
+   * the Android project (Chromium) after a refused skip (decision 0112): the
+   * seek back never completed, so nothing played and `stuck` (which leaves a
+   * seek alone) never fired. Paused, a seek is the visitor's business: never this.
+   */
+  static stuckSeeking(video: Parameters<typeof WatchTracker.stuck>[0], at: number): boolean {
+    return video.seeking && WatchTracker.heldInPlace(video, at);
+  }
+
+  private static heldInPlace(video: Parameters<typeof WatchTracker.stuck>[0], at: number): boolean {
+    if (video.paused || video.ended || video.currentTime !== at) return false;
     if (!Number.isFinite(video.duration)) return false;
     const want = Math.min(video.duration, at + 1) - END_EPSILON_S;
     for (let i = 0; i < video.buffered.length; i++)
