@@ -58,7 +58,7 @@ for (const language of ['en', 'es'] as const) {
       page.getByRole('button', { name: localize(visitor.name, language) }),
     ).toBeVisible();
     for (const box of await tabs.all())
-      expect((await box.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((await box.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
     await expectAccessible(page);
     await expectNoHorizontalScroll(page);
 
@@ -85,13 +85,168 @@ for (const language of ['en', 'es'] as const) {
       await expect(page.getByRole('status').filter({ hasText: m['demo.banner'] })).toHaveCount(1);
       await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
-      // The current tab is in view inside the bar.
+      // The current tab is whole on the screen.
       await expect(tab).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
       await expectNoHorizontalScroll(page);
     }
   });
 }
+
+/**
+ * Every tab whole on the screen, nothing scrolling sideways in the bar or the
+ * page, each tab at least 48 px each way (decision 0111, amending 0102).
+ */
+async function expectTabsFit(page: Page, where: string) {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const tabs = await page.getByRole('tab').all();
+  expect(tabs.length, where).toBe(4);
+  for (const tab of tabs) {
+    const box = await tab.boundingBox();
+    const name = `${where} ${await tab.innerText()}`;
+    if (!box) throw new Error(`${name}: no box`);
+    expect(box.x, name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+    expect(box.y, name).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+    expect(box.height, name).toBeGreaterThanOrEqual(48);
+    expect(box.width, name).toBeGreaterThanOrEqual(48);
+    // The label is whole inside its tab, not cut off.
+    expect(
+      await tab.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      `${name}: label cut off`,
+    ).toBe(true);
+  }
+  // The bar and everything around it: no sideways scrolling anywhere.
+  const bars = await page.evaluate(() => {
+    const list = document.querySelector('[role="tablist"]');
+    const out: [number, number][] = [];
+    for (let el = list; el && el !== document.body; el = el.parentElement)
+      out.push([el.scrollWidth, el.clientWidth]);
+    return out;
+  });
+  for (const [scroll, client] of bars) expect(scroll, where).toBe(client);
+  await expectNoHorizontalScroll(page);
+}
+
+for (const language of ['en', 'es'] as const) {
+  test(`${language}: all four tabs fit whole at 320, 360, 375, 390 and 430 px`, async ({
+    page,
+  }) => {
+    await useLanguage(page, language);
+    for (const width of [320, 360, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 740 });
+      await openDemo(page);
+      await expectTabsFit(page, `${language} ${String(width)}px`);
+      await expectAccessible(page);
+    }
+  });
+}
+
+test('on a tablet the tabs stay one centered row', async ({ page }) => {
+  await useLanguage(page, 'es');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openDemo(page);
+  await expectTabsFit(page, 'es 1024px');
+  const boxes = await Promise.all((await page.getByRole('tab').all()).map((t) => t.boundingBox()));
+  const ys = new Set(boxes.map((b) => Math.round(b?.y ?? -1)));
+  expect(ys.size).toBe(1);
+  const left = Math.min(...boxes.map((b) => b?.x ?? 0));
+  const right = 1024 - Math.max(...boxes.map((b) => (b?.x ?? 0) + (b?.width ?? 0)));
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
+});
+
+test('"Book another" opens the form again, by tap, click, Enter and Space, with the tab bar in view', async ({
+  page,
+}, info) => {
+  const d = DEMO.en;
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  // The phone the bug was seen on: the Book button is below the fold.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openDemo(page);
+  await page.getByRole('tab', { name: d['demoTab.tab.delivery'] }).click();
+  const form = page.getByRole('heading', { level: 1, name: d['demoTab.delivery.title'] });
+  const booked = page.getByRole('heading', { level: 1, name: d['demoTab.delivery.booked'] });
+  const book = page.getByRole('button', { name: d['demoTab.delivery.book'], exact: true });
+  const again = page.getByRole('button', { name: d['demoTab.delivery.again'] });
+  const touch = info.project.use.hasTouch === true;
+
+  /** At the top of the page, with the whole tab bar below the demo banner. */
+  const expectBarInView = async (when: string) => {
+    await expect.poll(() => page.evaluate(() => window.scrollY), when).toBe(0);
+    const bar = await page.getByRole('tablist').boundingBox();
+    const banner = await page
+      .getByRole('status')
+      .filter({ hasText: m['demo.banner'] })
+      .boundingBox();
+    if (!bar || !banner) throw new Error(`${when}: no tab bar or banner`);
+    expect(bar.y, when).toBeGreaterThanOrEqual(banner.y + banner.height - 1);
+    expect(bar.y + bar.height, when).toBeLessThanOrEqual(664);
+  };
+  const bookIt = async (how: string) => {
+    await expect(form).toBeVisible();
+    if (touch) await book.tap();
+    else await book.click();
+    await expect(booked).toBeVisible();
+    await expect(booked).toBeFocused();
+    await expectBarInView(`after booking, before ${how}`);
+  };
+  /** The form, and still the form a second later: the tap did not book again. */
+  const expectFormStays = async (how: string) => {
+    await expect(form, how).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(form, how).toBeVisible();
+    await expect(booked, how).toHaveCount(0);
+    await expect(form, how).toBeFocused();
+    await expectBarInView(`after ${how}`);
+  };
+
+  // A real tap (or a real mouse click where the device has no touch).
+  await bookIt('a tap');
+  if (touch) await again.tap();
+  else await again.click();
+  await expectFormStays(touch ? 'a tap' : 'a click');
+
+  // A real mouse click, wherever the tap ran.
+  await bookIt('a click');
+  await again.click();
+  await expectFormStays('a click');
+
+  for (const key of ['Enter', 'Space']) {
+    await bookIt(key);
+    await again.focus();
+    await page.keyboard.press(key);
+    await expectFormStays(key);
+  }
+});
+
+test('opening and closing roll call goes back to the top, with the tab bar in view', async ({
+  page,
+}) => {
+  const d = DEMO.en;
+  await useLanguage(page, 'en');
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openDemo(page);
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
+  const top = async (when: string) => {
+    await expect.poll(() => page.evaluate(() => window.scrollY), when).toBe(0);
+    await expect(page.getByRole('tablist'), when).toBeInViewport({ ratio: 1 });
+  };
+  await page.evaluate(() => {
+    window.scrollTo(0, 200);
+  });
+  await page.getByRole('button', { name: d['demoTab.desk.rollCall'], exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: d['demoTab.desk.rollCallTitle'] }),
+  ).toBeFocused();
+  await top('roll call opened');
+  await page.getByRole('button', { name: d['demoTab.desk.back'] }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: d['demoTab.desk.title'] }),
+  ).toBeFocused();
+  await top('roll call closed');
+});
 
 test('the keyboard moves between tabs: arrows, Home and End', async ({ page }) => {
   const d = DEMO.en;

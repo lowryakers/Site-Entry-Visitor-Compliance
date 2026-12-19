@@ -5,9 +5,9 @@ export const demoEs: Record<DemoMessageKey, string> = {
   // es: needs a native read
   'demoTab.tabs': 'Partes de la demostración',
   // es: needs a native read
-  'demoTab.tab.visitor': 'Registro de visitantes',
+  'demoTab.tab.visitor': 'Registro',
   // es: needs a native read
-  'demoTab.tab.delivery': 'Entrega / cita',
+  'demoTab.tab.delivery': 'Entrega',
   // es: needs a native read
   'demoTab.tab.front-desk': 'Recepción',
   // es: needs a native read

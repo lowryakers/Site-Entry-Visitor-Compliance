@@ -14,7 +14,11 @@ import { siteLabel } from './site-label.ts';
 
 type T = ReturnType<typeof useDemoI18n>['t'];
 
-/** After a screen changes, its title is where reading starts again. */
+/**
+ * After a screen changes, the page goes back to the top, so the tab bar stays
+ * in view, and its title is where reading starts again: focused without
+ * scrolling, as useNewScreen does (decision 0111).
+ */
 function useFocusTitle(tab: DemoTab, key: unknown) {
   const first = useRef(true);
   useEffect(() => {
@@ -22,10 +26,11 @@ function useFocusTitle(tab: DemoTab, key: unknown) {
       first.current = false;
       return;
     }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const title = document.querySelector<HTMLElement>(`#demo-panel-${tab} h1`);
     if (!title) return;
     title.tabIndex = -1;
-    title.focus();
+    title.focus({ preventScroll: true });
   }, [tab, key]);
 }
 
@@ -78,7 +83,11 @@ function Delivery({ config }: { config: EntryConfig }) {
           eyebrow={eyebrow}
           title={t('demoTab.delivery.booked')}
           footer={
+            // Its own key: without one React turns this node into the form's
+            // submit button below, and the tap's default action then books
+            // again, so "Book another" seemed to do nothing (decision 0111).
             <Button
+              key="book-another"
               variant="secondary"
               onClick={() => {
                 setBooked(false);
@@ -116,7 +125,7 @@ function Delivery({ config }: { config: EntryConfig }) {
         eyebrow={eyebrow}
         title={t('demoTab.delivery.title')}
         footer={
-          <Button type="submit" form="demo-booking">
+          <Button key="book" type="submit" form="demo-booking">
             {t('demoTab.delivery.book')}
           </Button>
         }
