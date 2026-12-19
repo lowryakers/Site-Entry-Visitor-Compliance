@@ -6,6 +6,7 @@
 import type { ShareChannel, SharePromptState } from '@app/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { staffApi } from '../staff-api.ts';
+import { usePromptSettled } from './prompt-settled.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
 const ACTION =
@@ -20,9 +21,11 @@ export const shareMailto = (subject: string, body: string) =>
 export const shareLinkedIn = (link: string) =>
   `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
 
-export function ShareAsk() {
+/** onSettled: told once it has its final size (On site's list waits for it). */
+export function ShareAsk({ onSettled }: { onSettled?: () => void } = {}) {
   const { t } = useStaffI18n();
   const [state, setState] = useState<SharePromptState>({ show: false });
+  const [answered, setAnswered] = useState(false);
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   // The live region goes in empty and is filled a moment later, so it is announced once.
   const [filled, setFilled] = useState(false);
@@ -33,9 +36,12 @@ export function ShareAsk() {
     // A failure only means no card: nothing on the page depends on it.
     staffApi.sharePrompt().then(
       (s) => {
+        setAnswered(true);
         if (live) setState(s);
       },
-      () => undefined,
+      () => {
+        setAnswered(true);
+      },
     );
     return () => {
       live = false;
@@ -52,6 +58,7 @@ export function ShareAsk() {
     };
   }, [state.show]);
 
+  usePromptSettled(onSettled, answered, state.show, filled);
   if (!state.show) return null;
   const { link } = state;
 

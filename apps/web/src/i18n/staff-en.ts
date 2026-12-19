@@ -148,6 +148,7 @@ export const staffEn = {
     'That file is too large (8 MB at most). Take a photo instead, or choose a smaller PDF.',
   'documents.addUnreadable': 'That file could not be read. Try a photo or a PDF.',
   'documents.addNoDate': 'Enter the expiration date.',
+  'documents.addPreparingQueued': 'Getting the file ready. It saves as soon as it is.',
   'documents.flag.expired': 'Insurance expired',
   'documents.flag.missing': 'No insurance on file',
   'documents.flag.notStored': 'Insurance not stored: check it',

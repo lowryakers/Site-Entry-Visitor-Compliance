@@ -417,6 +417,14 @@ function DocumentRow({
   );
 }
 
+/** A chosen file made ready to save: as it is sent, and the file itself. */
+interface Ready {
+  blob: Blob;
+  picked: File;
+  /** Direct: its upload, set up as it was chosen. */
+  made: DirectUpload | null;
+}
+
 /** Inline, not a modal: the file (camera or files on a phone), its expiry, Save. */
 function AddDocumentPanel({
   visitId,
@@ -449,6 +457,16 @@ function AddDocumentPanel({
   // Direct: the chosen file's upload, made ready (not yet sent) as it is chosen,
   // so it is read from the exact bytes that are sent (decision 0109).
   const prepared = useRef<DirectUpload | null>(null);
+  // The file just chosen, while it is made ready (a photo shrunk, its upload
+  // set up). Save stays tappable and says so; a tap waits for it, never dropped.
+  const pending = useRef<Promise<Ready | null> | null>(null);
+  const choice = useRef(0);
+  // Read fresh after a wait (each may have changed meanwhile).
+  const pendingNow = () => pending.current;
+  const preparedNow = () => prepared.current;
+  const [preparing, setPreparing] = useState(false);
+  // Save was tapped while the file was being made ready: it saves once it is.
+  const [queued, setQueued] = useState(false);
 
   // Reading the certificate (decision 0109): never waited for.
   const readingId = useId();
@@ -525,20 +543,49 @@ function AddDocumentPanel({
     setPrefilled(null);
     prepared.current?.cancel();
     prepared.current = null;
-    if (!picked) return;
-    const ready = await prepareDocument(picked);
-    if ('error' in ready) {
-      setFileError(
-        t(ready.error === 'tooLarge' ? 'documents.addTooLarge' : 'documents.addUnreadable'),
-      );
+    if (!picked) {
+      choice.current += 1;
+      pending.current = null;
+      setPreparing(false);
       return;
     }
-    setFile(ready.blob);
-    if (uploads === 'direct') {
+    // Made ready: the file as sent and, direct, its upload set up (not yet sent).
+    const mine = ++choice.current;
+    const started = (async (): Promise<Ready | null> => {
+      const ready = await prepareDocument(picked);
+      if (mine !== choice.current) return null;
+      if ('error' in ready) {
+        setFileError(
+          t(ready.error === 'tooLarge' ? 'documents.addTooLarge' : 'documents.addUnreadable'),
+        );
+        return null;
+      }
+      setFile(ready.blob);
+      if (uploads !== 'direct') return { blob: ready.blob, picked, made: null };
       const made = await startUpload(picked);
+      if (mine !== choice.current) {
+        made.cancel();
+        return null;
+      }
       prepared.current = made;
+      return { blob: ready.blob, picked, made };
+    })();
+    pending.current = started;
+    setPreparing(true);
+    let ready: Ready | null;
+    try {
+      ready = await started;
+    } finally {
+      if (pending.current === started) {
+        pending.current = null;
+        setPreparing(false);
+      }
+    }
+    if (!ready) return;
+    const { made } = ready;
+    if (made) {
       const sent = await made.sentFile();
-      if (sent && prepared.current === made) certificate.start(sent, onRead);
+      if (sent && preparedNow() === made) certificate.start(sent, onRead);
       return;
     }
     certificate.start(ready.blob, onRead);
@@ -546,16 +593,30 @@ function AddDocumentPanel({
 
   const save = async (e: SyntheticEvent) => {
     e.preventDefault();
-    setShowErrors(true);
     setFailed(false);
-    if (!file || !expiresOn) return;
+    let chosen: Ready | null = file && picked ? { blob: file, picked, made: null } : null;
+    // A file chosen a moment ago and still being made ready: saved once it is.
+    // One that cannot be used says why under the file field.
+    let waiting = pending.current;
+    if (waiting) {
+      setQueued(true);
+      // A newer file chosen meanwhile: that one is the one saved.
+      while (waiting) {
+        chosen = await waiting;
+        const latest = pendingNow();
+        waiting = latest === waiting ? null : latest;
+      }
+      setQueued(false);
+    }
+    setShowErrors(true);
+    if (!chosen || !expiresOn) return;
     setSaving(true);
-    if (uploads === 'direct' && picked) {
+    if (uploads === 'direct') {
       upload?.cancel();
       // The upload made ready as the file was chosen, the first time; a new one after that.
       const ready = prepared.current;
       prepared.current = null;
-      const sending = ready ?? (await startUpload(picked));
+      const sending = ready ?? (await startUpload(chosen.picked));
       const source: UploadSource = {
         issue: (f) => staffApi.lateUpload(visitId, kind, { expiresOn, ...f }),
         reissue: (uploadId) => staffApi.lateUploadRetry(visitId, kind, uploadId),
@@ -567,7 +628,7 @@ function AddDocumentPanel({
     }
     const checked = certificate.state;
     try {
-      await saved(await staffApi.addLateDocument(visitId, kind, expiresOn, file), checked);
+      await saved(await staffApi.addLateDocument(visitId, kind, expiresOn, chosen.blob), checked);
     } catch {
       setFailed(true);
     } finally {
@@ -604,8 +665,14 @@ function AddDocumentPanel({
           className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
         />
         <FieldError id={`${fileId}-error`} message={fileMessage ?? undefined} />
-        {certificate.state?.status === 'reading' && !fileError && (
-          <certificate.state.ui.ReadingStatus />
+        {/* Its line is kept while the file is read, shown or not, so nothing
+            below it (Save included) moves as "Reading…" comes and goes. */}
+        {aiReading && picked && (
+          <div className="min-h-5">
+            {certificate.state?.status === 'reading' && !fileError && (
+              <certificate.state.ui.ReadingStatus />
+            )}
+          </div>
         )}
       </div>
       <TextField
@@ -649,9 +716,16 @@ function AddDocumentPanel({
       )}
       {failed && <Notice tone="warning">{t('documents.addFailed')}</Notice>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>
-          {t('documents.addSave')}
+        <Button type="submit" disabled={saving || queued} busy={preparing}>
+          {t(preparing ? 'documents.upload.preparing' : 'documents.addSave')}
         </Button>
+        {/* Out of the layout: says, politely, that the tap was taken. In place
+            (empty) from the moment a file is chosen, so it is announced. */}
+        {picked && (
+          <p role="status" className="sr-only">
+            {queued ? t('documents.addPreparingQueued') : ''}
+          </p>
+        )}
         <Button variant="secondary" onClick={onCancel}>
           {t('documents.addCancel')}
         </Button>

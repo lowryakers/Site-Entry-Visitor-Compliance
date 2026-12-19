@@ -5,14 +5,17 @@
 import type { ReviewAskAnswer, ReviewAskState } from '@app/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { staffApi } from '../staff-api.ts';
+import { usePromptSettled } from './prompt-settled.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
 const ACTION =
   'inline-flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-5 text-base font-semibold';
 
-export function ReviewAsk() {
+/** onSettled: told once it has its final size (On site's list waits for it). */
+export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
   const { t } = useStaffI18n();
   const [state, setState] = useState<ReviewAskState>({ show: false });
+  const [answered, setAnswered] = useState(false);
   // The live region goes in empty and is filled a moment later: content that
   // arrives with its region is not reliably announced.
   const [filled, setFilled] = useState(false);
@@ -33,9 +36,12 @@ export function ReviewAsk() {
     // A failure only means no banner: nothing on the page depends on it.
     staffApi.reviewAsk().then(
       (s) => {
+        setAnswered(true);
         if (live) setState(s);
       },
-      () => undefined,
+      () => {
+        setAnswered(true);
+      },
     );
     return () => {
       live = false;
@@ -64,6 +70,7 @@ export function ReviewAsk() {
     }
   };
 
+  usePromptSettled(onSettled, answered, state.show, filled);
   // Only for an owner the server says to ask: nobody else gets even an empty
   // region. Announced politely, once, when it is filled.
   if (!state.show) return null;

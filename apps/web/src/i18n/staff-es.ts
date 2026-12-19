@@ -175,6 +175,8 @@ export const staffEs: StaffMessages = {
     'El archivo es demasiado grande (8 MB como máximo). Tome una foto o elija un PDF más pequeño.',
   'documents.addUnreadable': 'No se pudo leer el archivo. Pruebe con una foto o un PDF.',
   'documents.addNoDate': 'Escriba la fecha de vencimiento.',
+  // es: needs a native read
+  'documents.addPreparingQueued': 'Preparando el archivo. Se guarda en cuanto esté listo.',
   'documents.flag.expired': 'Seguro vencido',
   'documents.flag.missing': 'Sin seguro registrado',
   'documents.flag.notStored': 'Seguro no guardado: revíselo',

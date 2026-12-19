@@ -24,6 +24,11 @@ import { TestimonialAsk } from './TestimonialAsk.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 
 const REFRESH_MS = 30_000;
+/**
+ * The longest the list waits for the prompts above it to take their size: a
+ * prompt that hangs never keeps the people on site from showing.
+ */
+const PROMPTS_WAIT_MS = 3000;
 
 export function OnSitePage({
   canEdit,
@@ -64,8 +69,38 @@ export function OnSitePage({
     setStartIn(true);
   }, []);
   const showsStart = canEdit && hadVisitors === false && (visits?.length ?? 0) === 0;
+  // The prompts above the list (each its own load): the list shows once each
+  // has its final size, so its Sign out buttons never move under a finger.
+  const [reviewSettled, setReviewSettled] = useState(false);
+  const [testimonialSettled, setTestimonialSettled] = useState(false);
+  const [shareSettled, setShareSettled] = useState(false);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  const reviewIn = useCallback(() => {
+    setReviewSettled(true);
+  }, []);
+  const testimonialIn = useCallback(() => {
+    setTestimonialSettled(true);
+  }, []);
+  const shareIn = useCallback(() => {
+    setShareSettled(true);
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setWaitedEnough(true);
+    }, PROMPTS_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  const promptsSettled =
+    waitedEnough ||
+    ((!isOwner || (reviewSettled && testimonialSettled)) &&
+      (!canEdit || hadVisitors === false || (hadVisitors === true && shareSettled)));
   useScrollRestore(
-    visits !== null && (!canEdit || hadVisitors !== null) && (!showsStart || startIn),
+    visits !== null &&
+      promptsSettled &&
+      (!canEdit || hadVisitors !== null) &&
+      (!showsStart || startIn),
   );
 
   useEffect(() => {
@@ -143,9 +178,9 @@ export function OnSitePage({
           0064), then the testimonial prompt (0103), both the owner's only, then
           "Tell another plant manager" (0100) for owners and admins once set up,
           never beside Getting Started. */}
-      {isOwner && <ReviewAsk />}
-      {isOwner && <TestimonialAsk />}
-      {canEdit && hadVisitors === true && <ShareAsk />}
+      {isOwner && <ReviewAsk onSettled={reviewIn} />}
+      {isOwner && <TestimonialAsk onSettled={testimonialIn} />}
+      {canEdit && hadVisitors === true && <ShareAsk onSettled={shareIn} />}
       {canEdit && hadVisitors === false && (visits?.length ?? 0) === 0 && (
         <GettingStarted
           billing={billing}
@@ -218,7 +253,7 @@ export function OnSitePage({
           </Link>
         </div>
       )}
-      {visits !== null && visits.length > 0 && (
+      {visits !== null && visits.length > 0 && promptsSettled && (
         <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs print:rounded-none print:shadow-none">
           {visits.map((v) => (
             <li
