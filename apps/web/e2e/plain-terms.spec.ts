@@ -5,6 +5,7 @@
 // terms page links each line to a Terms section that exists, and WCAG 2.2 AA
 // holds on each. Screenshots go to the test's output (CI artifacts).
 import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { PRICING_TEXT } from '../../api/src/site/pricing.ts';
 import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -13,8 +14,14 @@ test('pricing: yearly first, the clock, what is and is not included', async ({ p
   const plans = page.locator('.price-grid .plan .tier');
   await expect(plans).toHaveText(['Yearly', 'Monthly']);
   await expect(page.locator('.price-facts .clock')).toContainText('14-day free trial');
-  await expect(page.locator('.price-facts .incl li')).toHaveCount(5);
-  await expect(page.locator('.price-facts .not-incl li')).toHaveCount(6);
+  // As many as the pricing lists have (decision 0111 moved pre-registration
+  // invites to Included), each one shown whole.
+  const included = page.locator('.price-facts .incl li');
+  await expect(included).toHaveText([...PRICING_TEXT.included.en]);
+  const notIncluded = page.locator('.price-facts .not-incl li');
+  await expect(notIncluded).toHaveText(
+    PRICING_TEXT.notIncluded.en.map(([item, why]) => (why ? `${item} (${why})` : item)),
+  );
   await expect(page.getByRole('link', { name: 'Plain terms' }).first()).toBeVisible();
   await expectNoHorizontalScroll(page);
   await expectAccessible(page);

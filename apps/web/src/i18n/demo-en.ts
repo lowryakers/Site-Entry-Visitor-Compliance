@@ -3,8 +3,8 @@
 // demo, so a real site's check-in never downloads it. Use {name} for values.
 export const demoEn = {
   'demoTab.tabs': 'Parts of the demo',
-  'demoTab.tab.visitor': 'Visitor sign-in',
-  'demoTab.tab.delivery': 'Delivery / appointment',
+  'demoTab.tab.visitor': 'Sign-in',
+  'demoTab.tab.delivery': 'Delivery',
   'demoTab.tab.front-desk': 'Front desk',
   'demoTab.tab.setup': 'Setup',
   'demoTab.visitor.sample': 'Sample: a real check-in at a made-up site.',

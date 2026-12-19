@@ -124,7 +124,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/security',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-19',
     title: 'Security & privacy',
     group: 'product',
     footer: true,

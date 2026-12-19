@@ -21,6 +21,10 @@ export const REFUND_DAYS_AFTER_FIRST_CHARGE = REFUND_DAYS;
 /** The sample audit packet the pricing links to (decision 0070), English. */
 export const SAMPLE_PACKET_PATH: string = SAMPLE_PACKET_PATHS.en;
 
+/** A "Not included" item and, when it has one, why it is left out (decision
+ * 0111): the reason makes it read as a choice, not a gap. */
+export type NotIncluded = readonly [item: string, why: string | null];
+
 export const PRICING_TEXT = {
   yearlyBadge: {
     en: `Save $${n(YEARLY_SAVING)}, two months free`,
@@ -50,6 +54,7 @@ export const PRICING_TEXT = {
       'Packs in English and Spanish',
       'Your written entry procedure',
       'The audit packet',
+      'Pre-registration invites',
       '30 days of access to your records after you cancel',
     ],
     es: [
@@ -57,31 +62,42 @@ export const PRICING_TEXT = {
       'Paquetes en inglés y español',
       'Su procedimiento de entrada por escrito',
       'El paquete de auditoría',
+      'Invitaciones de registro previo',
       '30 días de acceso a sus registros después de cancelar',
     ],
   },
   notIncludedHeading: { en: 'Not included', es: 'No incluido' },
   notIncluded: {
     en: [
-      'Printed badges',
-      'Visitor photos',
-      'ID scans',
-      'Text-message alerts',
-      'Single sign-on (SSO)',
-      'Pre-registration',
+      [
+        'Printed badges',
+        "visitors get a pass on their phone instead, so there's no badge printer to buy or unjam",
+      ],
+      ['Visitor photos', 'keeps sign-in fast, with less personal data stored'],
+      ['ID scans', 'less sensitive personal data for your site to store or protect'],
+      ['Text-message alerts', 'email alerts to the host are included'],
+      ['Single sign-on (SSO)', null],
     ],
     es: [
-      'Gafetes impresos',
-      'Fotos de visitantes',
-      'Escaneo de identificaciones',
-      'Alertas por mensaje de texto',
-      'Inicio de sesión único (SSO)',
-      'Registro previo',
+      [
+        'Gafetes impresos',
+        'los visitantes reciben un pase en su teléfono, así que no hay impresora de gafetes que comprar ni desatascar',
+      ],
+      ['Fotos de visitantes', 'mantiene el registro rápido y guarda menos datos personales'],
+      [
+        'Escaneo de identificaciones',
+        'menos datos personales sensibles que su sitio tenga que guardar o proteger',
+      ],
+      ['Alertas por mensaje de texto', 'las alertas por correo al anfitrión están incluidas'],
+      ['Inicio de sesión único (SSO)', null],
     ],
   },
   samplePacket: { en: 'See a sample audit packet', es: 'Ver un paquete de auditoría de ejemplo' },
   plainTerms: { en: 'Plain terms', es: 'Términos en palabras sencillas' },
 } as const satisfies Record<
   string,
-  { en: string | readonly string[]; es: string | readonly string[] }
+  {
+    en: string | readonly string[] | readonly NotIncluded[];
+    es: string | readonly string[] | readonly NotIncluded[];
+  }
 >;

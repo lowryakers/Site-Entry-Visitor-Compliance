@@ -14,6 +14,7 @@ import {
   SITEMAP_PATHS,
 } from '../../src/site/registry.ts';
 import { MATRIX_FEATURES, MATRIX_VENDORS } from '../../src/site/feature-matrix.ts';
+import { PRICING_TEXT } from '../../src/site/pricing.ts';
 import { SOLUTIONS } from '../../src/site/solutions.ts';
 import { STATUS_URL, supportPage } from '../../src/site/support.ts';
 import { CFR_117_10, SQFI, TOOL_PATHS } from '../../src/site/tools/pages.ts';
@@ -133,6 +134,30 @@ describe('the front page', () => {
       'utf8',
     );
     expect(reviewedParts((await get('/')).body) + '\n').toBe(reviewed);
+  });
+
+  it('lists pre-registration invites as included, says why the rest are left out, and drops the separate-price line (decision 0111)', async () => {
+    const included = { en: 'Pre-registration invites', es: 'Invitaciones de registro previo' };
+    for (const lang of ['en', 'es'] as const) {
+      expect(PRICING_TEXT.included[lang], lang).toContain(included[lang]);
+      const left = PRICING_TEXT.notIncluded[lang];
+      for (const [item] of left) expect(item, lang).not.toMatch(/regist/i);
+      // Every left-out item but single sign-on says why, in a parenthetical.
+      expect(
+        left.filter(([, why]) => why === null).map(([item]) => item),
+        lang,
+      ).toEqual([lang === 'en' ? 'Single sign-on (SSO)' : 'Inicio de sesión único (SSO)']);
+    }
+    const html = (await get('/')).body;
+    const list = (cls: string) =>
+      new RegExp(`<ul class="${cls}">([\\s\\S]*?)</ul>`).exec(html)?.[1] ?? '';
+    expect(list('incl')).toContain('Pre-registration invites');
+    expect(list('not-incl')).not.toMatch(/regist/i);
+    expect(list('not-incl')).toContain(
+      '<li><span>Text-message alerts <span class="why">(email alerts to the host are included)</span></span></li>',
+    );
+    expect(html).not.toContain('priced separately');
+    expect(html).not.toContain('nothing else is');
   });
 
   it('works out the yearly saving and monthly equivalent from the prices', async () => {
@@ -869,6 +894,25 @@ describe('help and the guides (decision 0039)', () => {
   it('names the email sub-processor that sends Entrisa’s email on the security page', async () => {
     const html = (await get('/security')).body;
     for (const name of ['Railway', 'Resend', 'Stripe', 'Cloudflare']) expect(html).toContain(name);
+  });
+
+  it('lists on /security exactly the sub-processors the current Privacy Policy lists, in a scrolling region (decision 0111)', async () => {
+    const section = (html: string, id: string) =>
+      new RegExp(`<h2 id="${id}">[\\s\\S]*?<\\/table>\\s*<\\/div>`).exec(html)?.[0] ?? '';
+    const names = (table: string) =>
+      [...table.matchAll(/<tr>\s*<t[hd][^>]*>([^<]+)<\/t[hd]>/g)]
+        .map((m) => (m[1] ?? '').trim())
+        .filter((name) => !['Service', 'Sub-processor'].includes(name));
+    const policy = names(
+      section((await get('/privacy')).body, '5-who-else-handles-information-subprocessors'),
+    );
+    const security = section((await get('/security')).body, 'subprocessors');
+    expect(policy.length).toBeGreaterThanOrEqual(5);
+    expect(names(security)).toEqual(policy);
+    // It scrolls inside itself on a phone, as the legal tables do.
+    expect(security).toContain(
+      '<div class="table-scroll" role="region" aria-labelledby="subprocessors" tabindex="0">',
+    );
   });
 
   it('puts Support and the guides in the footer band of every public page, outside the reviewed footer', async () => {

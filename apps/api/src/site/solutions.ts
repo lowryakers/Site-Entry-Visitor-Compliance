@@ -698,8 +698,9 @@ export const SOLUTIONS: readonly Solution[] = [
     },
     steps: [
       {
-        en: '<strong>They add the certificate at sign-in.</strong> A contractor scans your poster, chooses Contractor, then adds a photo or a PDF of the certificate and types its expiration date, on their own phone. On their next visit from the same phone, it is offered again with one tap while it is current.',
-        es: '<strong>Agregan el certificado al registrarse.</strong> Un contratista escanea su cartel, elige Contratista y luego agrega una foto o un PDF del certificado y escribe su fecha de vencimiento, en su propio teléfono. En su siguiente visita desde el mismo teléfono, se le vuelve a ofrecer con un toque mientras esté vigente.',
+        en: '<strong>They add the certificate at sign-in.</strong> A contractor scans your poster, chooses Contractor, then adds a photo or a PDF of the certificate on their own phone. Entrisa reads the certificate and fills in the expiration date when it can read it clearly, and the contractor checks it before it is saved; when it cannot, the contractor types it. On their next visit from the same phone, it is offered again with one tap while it is current.',
+        // es: needs a native read
+        es: '<strong>Agregan el certificado al registrarse.</strong> Un contratista escanea su cartel, elige Contratista y luego agrega una foto o un PDF del certificado en su propio teléfono. Entrisa lee el certificado y completa la fecha de vencimiento cuando puede leerla con claridad, y el contratista la revisa antes de guardarla; cuando no puede, el contratista la escribe. En su siguiente visita desde el mismo teléfono, se le vuelve a ofrecer con un toque mientras esté vigente.',
       },
       {
         en: '<strong>Expired or missing certificates are flagged.</strong> The contractor appears in <strong>On site now</strong> marked “Insurance expired” or “No insurance on file”. If your site chooses, an expired or missing certificate stops sign-in instead, and the refusal is recorded.',
@@ -735,8 +736,9 @@ export const SOLUTIONS: readonly Solution[] = [
     },
     get: [
       {
-        en: 'The certificate collected on the contractor’s phone, as a photo or a PDF, with the expiration date they type.',
-        es: 'El certificado recibido en el teléfono del contratista, como foto o PDF, con la fecha de vencimiento que escribe.',
+        en: 'The certificate collected on the contractor’s phone, as a photo or a PDF, with its expiration date: filled in by Entrisa when it can read it clearly and checked by the contractor, or typed by the contractor when it cannot.',
+        // es: needs a native read
+        es: 'El certificado recibido en el teléfono del contratista, como foto o PDF, con su fecha de vencimiento: completada por Entrisa cuando puede leerla con claridad y revisada por el contratista, o escrita por el contratista cuando no puede.',
       },
       {
         en: 'One tap to reuse it on the next visit while it is current.',
@@ -786,12 +788,13 @@ export const SOLUTIONS: readonly Solution[] = [
       },
       {
         q: {
-          en: 'Who types the expiration date?',
-          es: '¿Quién escribe la fecha de vencimiento?',
+          en: 'Does it read the date off the certificate?',
+          es: '¿Lee la fecha del certificado?',
         },
         a: {
-          en: 'The contractor types it when they add the certificate. Your staff can open the file from the visit to check it.',
-          es: 'El contratista la escribe al agregar el certificado. Su personal puede abrir el archivo desde la visita para revisarla.',
+          en: 'Yes, when it can read it clearly. Entrisa reads the certificate and fills in the expiration date, and the contractor checks it before it is saved. When it cannot read the date clearly, the contractor types it. Your staff can open the file and what was read from the visit.',
+          // es: needs a native read
+          es: 'Sí, cuando puede leerla con claridad. Entrisa lee el certificado y completa la fecha de vencimiento, y el contratista la revisa antes de guardarla. Cuando no puede leer la fecha con claridad, el contratista la escribe. Su personal puede abrir el archivo y lo leído desde la visita.',
         },
       },
       {

@@ -307,6 +307,8 @@ const CSS_PRICING = `
 .price-facts .sample-packet{margin:4px 0 0}
 .price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
+.price-facts .not-incl .why{color:var(--muted)}
+.price-facts li>span{min-width:0;overflow-wrap:anywhere}
 @media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 `;
@@ -599,11 +601,16 @@ const pricing = (
       </div>
       <div>
         <h3>${P.notIncludedHeading.en}</h3>
-        <ul class="not-incl">${P.notIncluded.en.map((item) => `<li>${item}</li>`).join('')}</ul>
+        <ul class="not-incl">${P.notIncluded.en
+          .map(
+            ([item, why]) =>
+              `<li><span>${item}${why ? ` <span class="why">(${why})</span>` : ''}</span></li>`,
+          )
+          .join('')}</ul>
       </div>
     </div>
 ${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
-<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies. Text-message alerts and printed badges, if offered, are priced separately; nothing else is.</p>
+<p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.</p>
 <p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a> · <a href="/plain-terms">${P.plainTerms.en}</a></p>
     </div>
     <div class="actions">${trialButton(signup)}</div>

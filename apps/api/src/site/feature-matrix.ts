@@ -523,6 +523,66 @@ export const MATRIX = {
       },
     },
     {
+      id: 'prereg',
+      group: 'signin',
+      label: {
+        en: 'Invite or pre-register visitors before they arrive',
+        // es: needs a native read
+        es: 'Invitar o preregistrar a los visitantes antes de que lleguen',
+      },
+      entrisa: {
+        status: 'included',
+        note: {
+          en: 'Staff email an invite, and the visitor or contractor fills in their details, documents and signatures before they arrive.',
+          // es: needs a native read
+          es: 'El personal envía una invitación por correo, y el visitante o contratista completa sus datos, documentos y firmas antes de llegar.',
+        },
+        source_ref: 'decision 0088 (pre-registration invites)',
+      },
+      cells: {
+        envoy: {
+          status: 'included',
+          plan: 'Basic (free)',
+          source_url: 'https://envoy.com/pricing',
+          checked_on: '2026-12-13',
+          note: "'Guests can provide details before they arrive'; 'Send invite emails.'",
+          match_status: 'included',
+        },
+        sign_in_app: {
+          status: 'included',
+          plan: 'Core',
+          source_url: 'https://signinapp.com/pricing',
+          checked_on: '2026-12-13',
+          note: "'Visitor Pre-Registration.'",
+          match_status: 'included',
+        },
+        greetly: {
+          status: 'included',
+          plan: 'Essential',
+          source_url: 'https://www.greetly.com/pricing',
+          checked_on: '2026-12-13',
+          note: "'Preregister visitors from admin.'",
+          match_status: 'included',
+        },
+        facilityos: {
+          status: 'addon',
+          plan: 'Corporate (optional add-on)',
+          source_url: 'https://www.facilityos.com/pricing',
+          checked_on: '2026-12-13',
+          note: "'Pre-registration' under Optional Add-ons.",
+          match_status: 'extra',
+        },
+        vizito: {
+          status: 'included',
+          plan: 'Standard',
+          source_url: 'https://vizito.eu/pricing/',
+          checked_on: '2026-12-13',
+          note: "'Pre-registration of visitors.'",
+          match_status: 'included',
+        },
+      },
+    },
+    {
       id: 'questions',
       group: 'agreements',
       label: {
@@ -1481,66 +1541,6 @@ export const MATRIX = {
           checked_on: '2026-12-13',
           note: "Not listed on the vendor's public pricing or feature pages we checked.",
           match_status: 'not_listed',
-        },
-      },
-    },
-    {
-      id: 'prereg',
-      group: 'gaps',
-      label: {
-        en: 'Invite or pre-register visitors before they arrive',
-        // es: needs a native read
-        es: 'Invitar o preregistrar a los visitantes antes de que lleguen',
-      },
-      entrisa: {
-        status: 'not_offered',
-        note: {
-          en: 'Not offered today. A booking link for deliveries and visits is built but switched off.',
-          // es: needs a native read
-          es: 'No se ofrece hoy. Hay un enlace de reservas para entregas y visitas, ya construido pero desactivado.',
-        },
-        source_ref: 'decision 0047 (scheduling ships off)',
-      },
-      cells: {
-        envoy: {
-          status: 'included',
-          plan: 'Basic (free)',
-          source_url: 'https://envoy.com/pricing',
-          checked_on: '2026-12-13',
-          note: "'Guests can provide details before they arrive'; 'Send invite emails.'",
-          match_status: 'included',
-        },
-        sign_in_app: {
-          status: 'included',
-          plan: 'Core',
-          source_url: 'https://signinapp.com/pricing',
-          checked_on: '2026-12-13',
-          note: "'Visitor Pre-Registration.'",
-          match_status: 'included',
-        },
-        greetly: {
-          status: 'included',
-          plan: 'Essential',
-          source_url: 'https://www.greetly.com/pricing',
-          checked_on: '2026-12-13',
-          note: "'Preregister visitors from admin.'",
-          match_status: 'included',
-        },
-        facilityos: {
-          status: 'addon',
-          plan: 'Corporate (optional add-on)',
-          source_url: 'https://www.facilityos.com/pricing',
-          checked_on: '2026-12-13',
-          note: "'Pre-registration' under Optional Add-ons.",
-          match_status: 'extra',
-        },
-        vizito: {
-          status: 'included',
-          plan: 'Standard',
-          source_url: 'https://vizito.eu/pricing/',
-          checked_on: '2026-12-13',
-          note: "'Pre-registration of visitors.'",
-          match_status: 'included',
         },
       },
     },

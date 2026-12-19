@@ -3,7 +3,7 @@
 // always was; the others are samples kept in this browser (DemoSamples.tsx).
 // Fetched on the demo only, so a real site's first download never carries it.
 import type { EntryConfig } from '@app/shared';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useDemoI18n } from '../i18n/demo.tsx';
 import { onDemand } from '../ui/on-demand.tsx';
 import { retryableImport } from '../ui/retryable-import.ts';
@@ -21,7 +21,8 @@ const tabFromLink = (): DemoTab =>
   DEMO_TABS.find((tab) => tab !== 'visitor' && `#${tab}` === window.location.hash) ?? 'visitor';
 
 /**
- * The tabs pattern (tablist, tab, tabpanel; arrow keys, Home and End). A tab
+ * The tabs pattern (tablist, tab, tabpanel; arrow keys, Home and End, in
+ * reading order on the phone's two rows too). A tab
  * once opened stays mounted, hidden, so going back finds it as it was left;
  * a reload starts every sample afresh.
  */
@@ -29,7 +30,6 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
   const { t } = useDemoI18n();
   const [tab, setTab] = useState(tabFromLink);
   const [opened, setOpened] = useState<ReadonlySet<DemoTab>>(() => new Set([tab]));
-  const bar = useRef<HTMLDivElement>(null);
   const select = (next: DemoTab, focus = false) => {
     setTab(next);
     setOpened((was) => new Set(was).add(next));
@@ -42,17 +42,6 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
     );
     if (focus) document.getElementById(`demo-tab-${next}`)?.focus();
   };
-  // On a phone the bar scrolls inside itself: the current tab is kept in view.
-  useEffect(() => {
-    const box = bar.current;
-    const el = document.getElementById(`demo-tab-${tab}`);
-    if (!box || !el) return;
-    // Whole pixels past the edge, rounded up: a fraction would leave it clipped.
-    const outer = box.getBoundingClientRect();
-    const inner = el.getBoundingClientRect();
-    if (inner.left < outer.left) box.scrollLeft -= Math.ceil(outer.left - inner.left);
-    else if (inner.right > outer.right) box.scrollLeft += Math.ceil(inner.right - outer.right);
-  }, [tab]);
   const onKey = (e: KeyboardEvent) => {
     const at = DEMO_TABS.indexOf(tab);
     const to = {
@@ -67,12 +56,15 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
   };
   return (
     <>
-      <div ref={bar} className="relative overflow-x-auto border-b border-line bg-paper">
+      {/* On a phone, two rows of two, in reading order, so every tab shows
+          whole in either language and nothing scrolls sideways; from a
+          tablet up, one centered row (decision 0111, amending 0102). */}
+      <div className="border-b border-line bg-paper">
         <div
           role="tablist"
           aria-label={t('demoTab.tabs')}
           onKeyDown={onKey}
-          className="mx-auto flex w-max min-w-full gap-1 px-3 md:justify-center"
+          className="mx-auto grid grid-cols-2 gap-x-1 px-3 sm:flex sm:w-max sm:max-w-full sm:justify-center"
         >
           {DEMO_TABS.map((id) => (
             <button
@@ -86,7 +78,7 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
               onClick={() => {
                 select(id);
               }}
-              className="min-h-(--spacing-touch) shrink-0 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-muted outline-ink hover:text-ink focus-visible:outline-3 focus-visible:-outline-offset-4 aria-selected:border-accent aria-selected:text-ink"
+              className="min-h-(--spacing-touch) min-w-(--spacing-touch) shrink-0 border-b-[3px] border-transparent px-3 text-sm font-semibold [overflow-wrap:anywhere] text-ink-muted outline-ink hover:text-ink focus-visible:outline-3 focus-visible:-outline-offset-4 aria-selected:border-accent aria-selected:text-ink"
             >
               {t(`demoTab.tab.${id}`)}
             </button>
