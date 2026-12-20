@@ -6,7 +6,8 @@
 // and prints a short summary into the job log, readable without downloading
 // anything: the page's path, its visible headings, its visible buttons with
 // their state (disabled, outside the viewport, covered by another element),
-// what had focus, and the start of its accessibility snapshot. Playwright
+// what had focus, the state of each video or audio player (decision 0112: a
+// player that never moved says why), and the start of its accessibility snapshot. Playwright
 // itself writes the first page's full snapshot to error-context.md beside it.
 //
 // Built-in `screenshot: 'only-on-failure'` is not used: it screenshots every
@@ -73,6 +74,7 @@ interface Screen {
   headings: string[];
   buttons: string[];
   focused: string;
+  media: string[];
 }
 
 /** Runs in the page. */
@@ -120,6 +122,14 @@ function readScreen(max: number): Screen {
       }
       return `"${name(el)}"${notes.length ? ` [${notes.join(', ')}]` : ''}`;
     });
+  const seconds = (n: number) => (Number.isFinite(n) ? n.toFixed(3) : String(n));
+  const media = [...document.querySelectorAll('video, audio')].map((el) => {
+    const m = el as HTMLMediaElement;
+    const spans: string[] = [];
+    for (let i = 0; i < m.buffered.length; i++)
+      spans.push(`${seconds(m.buffered.start(i))}-${seconds(m.buffered.end(i))}`);
+    return `${el.tagName.toLowerCase()} at ${seconds(m.currentTime)} of ${seconds(m.duration)}: paused=${String(m.paused)} seeking=${String(m.seeking)} ended=${String(m.ended)} readyState=${String(m.readyState)} networkState=${String(m.networkState)} buffered=[${spans.join(', ')}] error=${m.error ? String(m.error.code) : 'none'}`;
+  });
   const active = document.activeElement;
   return {
     title: document.title,
@@ -127,6 +137,7 @@ function readScreen(max: number): Screen {
     headings: list(headings),
     buttons: list(buttons),
     focused: active && active !== document.body ? `${tag(active)} "${name(active)}"` : 'nothing',
+    media: list(media),
   };
 }
 
@@ -146,6 +157,8 @@ async function describePage(page: Page, index: number, count: number, info: Test
       ...screen.buttons.map((b) => `  ${b}`),
     );
     lines.push(`Focused: ${screen.focused}`);
+    if (screen.media.length)
+      lines.push(`Media (${String(screen.media.length)}):`, ...screen.media.map((m) => `  ${m}`));
   }
   const snapshot = await within(page.locator('body').ariaSnapshot({ timeout: STEP_MS }));
   if (snapshot.startsWith('(')) {
