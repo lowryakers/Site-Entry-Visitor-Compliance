@@ -77,3 +77,31 @@ describe('a stuck player (decision 0105)', () => {
     expect(WatchTracker.stuck(playing({ duration: Number.NaN }), 0)).toBe(false);
   });
 });
+
+describe('a seek that never finishes while playing (decision 0112)', () => {
+  it('is stuck: asked to play, still seeking in the same place, the next second downloaded', () => {
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true }), 0)).toBe(true);
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true, currentTime: 2.5 }), 2.5)).toBe(true);
+  });
+
+  it('is never stuck while paused: the visitor did not ask it to play', () => {
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true, paused: true }), 0)).toBe(false);
+  });
+
+  it('is loading, not stuck, when the place it seeks to is not downloaded yet', () => {
+    expect(
+      WatchTracker.stuckSeeking(playing({ seeking: true, buffered: ranges([0, 0.4]) }), 0),
+    ).toBe(false);
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true, buffered: ranges() }), 0)).toBe(
+      false,
+    );
+  });
+
+  it('is not stuck once the seek finished, when it moved, or with no duration', () => {
+    expect(WatchTracker.stuckSeeking(playing(), 0)).toBe(false);
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true, currentTime: 0.25 }), 0)).toBe(false);
+    expect(WatchTracker.stuckSeeking(playing({ seeking: true, duration: Number.NaN }), 0)).toBe(
+      false,
+    );
+  });
+});

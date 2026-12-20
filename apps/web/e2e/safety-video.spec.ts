@@ -18,7 +18,7 @@ import { driverDetails, phone } from './reuse.ts';
 import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
-import { MAX_RESTARTS, STALL_MS } from '../src/entry/watch-tracker.ts';
+import { MAX_RESTARTS, STALL_MS, STUCK_MS } from '../src/entry/watch-tracker.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
 
@@ -565,6 +565,192 @@ test('a player that stays stuck offers Try again; only a full watch then counts'
     .toBeGreaterThan(0);
   await play(page);
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
+// Chromium can leave the seek back after a refused skip unfinished (decision
+// 0112; the Android project, "a full watch counts when the browser never
+// reports "ended"", 1 failure on main f19c099): asked to play, the whole video
+// downloaded, `seeking` for good, `play()` never answered, and after 20 seconds
+// "The video is taking a while to load". Here a seek sent while another is
+// under way (the player's own send-back) and the next `held - 1` seeks are held
+// that way: the element says it is seeking with only its metadata, plays
+// nothing, and passes on none of its events, until the next seek after them.
+// `window.videoPlayCalls` counts every play() the page makes.
+async function holdSeeks(page: Page, held: number) {
+  await page.context().addInitScript((count: number) => {
+    let left = count;
+    const proto = HTMLMediaElement.prototype;
+    const own = (name: 'currentTime' | 'seeking' | 'readyState' | 'paused' | 'play' | 'pause') => {
+      const d = Object.getOwnPropertyDescriptor(proto, name);
+      if (!d) throw new Error(`no ${name}`);
+      return d;
+    };
+    const time = own('currentTime');
+    const seeking = own('seeking');
+    const ready = own('readyState');
+    const paused = own('paused');
+    const ownPlay = own('play').value as (this: HTMLMediaElement) => Promise<void>;
+    const ownPause = own('pause').value as (this: HTMLMediaElement) => void;
+    interface Hold {
+      play: boolean;
+      waiting: { resolve: () => void; reject: (e: unknown) => void }[];
+    }
+    const holds = new Map<HTMLMediaElement, Hold>();
+    const w = window as { videoPlayCalls?: number };
+    w.videoPlayCalls = 0;
+    const release = (v: HTMLMediaElement) => {
+      const h = holds.get(v);
+      if (!h) return;
+      holds.delete(v);
+      if (!h.play) return;
+      ownPlay.call(v).then(
+        () => {
+          for (const p of h.waiting) p.resolve();
+        },
+        (e: unknown) => {
+          for (const p of h.waiting) p.reject(e);
+        },
+      );
+    };
+    Object.defineProperty(proto, 'currentTime', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        return time.get?.call(this) as number;
+      },
+      set(this: HTMLMediaElement, value: number) {
+        const busy = holds.has(this) || (seeking.get?.call(this) as boolean);
+        if (busy && left > 0) {
+          left -= 1;
+          if (!holds.has(this)) holds.set(this, { play: false, waiting: [] });
+          time.set?.call(this, value);
+          return;
+        }
+        time.set?.call(this, value);
+        release(this);
+      },
+    });
+    for (const [name, d, value] of [
+      ['seeking', seeking, () => true],
+      ['readyState', ready, () => HTMLMediaElement.HAVE_METADATA],
+      ['paused', paused, (h: Hold) => !h.play],
+    ] as const)
+      Object.defineProperty(proto, name, {
+        configurable: true,
+        get(this: HTMLMediaElement) {
+          const h = holds.get(this);
+          return h ? value(h) : (d.get?.call(this) as unknown);
+        },
+      });
+    proto.play = function (this: HTMLMediaElement) {
+      w.videoPlayCalls = (w.videoPlayCalls ?? 0) + 1;
+      const h = holds.get(this);
+      if (!h) return ownPlay.call(this);
+      const first = !h.play;
+      h.play = true;
+      const answer = new Promise<void>((resolve, reject) => {
+        h.waiting.push({ resolve, reject });
+      });
+      if (first) this.dispatchEvent(new Event('play'));
+      return answer;
+    };
+    proto.pause = function (this: HTMLMediaElement) {
+      const h = holds.get(this);
+      if (h?.play) {
+        h.play = false;
+        for (const p of h.waiting.splice(0))
+          p.reject(new DOMException('The play() request was interrupted by pause()', 'AbortError'));
+        this.dispatchEvent(new Event('pause'));
+      }
+      ownPause.call(this);
+    };
+    for (const name of ['seeked', 'timeupdate', 'canplay', 'canplaythrough', 'playing', 'waiting'])
+      window.addEventListener(
+        name,
+        (e) => {
+          if (e.target instanceof HTMLMediaElement && holds.has(e.target))
+            e.stopImmediatePropagation();
+        },
+        true,
+      );
+  }, held);
+}
+
+test('a seek back that never finishes after a refused skip is sent again, and a full watch counts', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'seek-once');
+  await holdSeeks(page, 1);
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Lu',
+    email: `video-seek-once-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  await expect(player(page)).toHaveJSProperty('seeking', true);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('video-retry-box')).toHaveCount(0);
+  await expect(page.getByTestId('video-continue')).toBeEnabled();
+});
+
+test('a seek back that stays unfinished offers Try again; only a full watch then counts', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'seek-always');
+  // The send-back and every seek sent again (MAX_RESTARTS) stay unfinished.
+  await holdSeeks(page, 1 + MAX_RESTARTS);
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Max',
+    email: `video-seek-always-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  // The visitor taps play; the browser never answers while the seek hangs.
+  await player(page).evaluate((v: HTMLVideoElement) => {
+    v.muted = true;
+    void v.play().catch(() => undefined);
+  });
+  const box = page.getByTestId('video-retry-box');
+  await expect(box).toContainText(VIDEO.en['video.slow'], { timeout: 15_000 });
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+
+  await box.getByRole('button', { name: VIDEO.en['video.retry'] }).click();
+  await expect(box).toHaveCount(0);
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
+test('paused at a refused skip, a seek back that never finishes stays paused until the visitor plays', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'seek-paused');
+  await holdSeeks(page, 1);
+  await page.clock.install();
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Pia',
+    email: `video-seek-paused-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  await expect(player(page)).toHaveJSProperty('seeking', true);
+  // Longer than every check and restart there is (STUCK_MS each, then Try
+  // again's STALL_MS), on the page's own clock: nothing starts, nothing is offered.
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await page.clock.runFor(STUCK_MS * (MAX_RESTARTS + 2) + STALL_MS);
+  expect(await page.evaluate(() => (window as { videoPlayCalls?: number }).videoPlayCalls)).toBe(0);
+  await expect(player(page)).toHaveJSProperty('paused', true);
+  await expect(page.getByTestId('video-retry-box')).toHaveCount(0);
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+  await page.clock.resume();
+
+  // The visitor taps play: now it is theirs to have playing, and it plays to the end.
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('video-retry-box')).toHaveCount(0);
 });
 
 // A load that hangs (decision 0092, December 15, 2026): no error, no data.
