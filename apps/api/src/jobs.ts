@@ -13,6 +13,8 @@ import { startLeadJobs, type LeadJobDeps } from './leads/scheduler.ts';
 import { nightlySweep, processDeletions, verifyPendingUploads } from './storage/jobs.ts';
 import type { Storage } from './storage/index.ts';
 import { dispatchDueWebhooks } from './webhooks/deliveries.ts';
+import { dispatchDueChat } from './chat/deliveries.ts';
+import type { ChatSettings } from './chat/settings.ts';
 import type { BillingProvider } from './billing/provider.ts';
 import { retryReferrals } from './billing/referrals.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
@@ -25,6 +27,8 @@ export interface Jobs {
   kickEmail: () => void;
   /** Send a lead's due follow-up now (after a sign-up), rather than at the next tick. */
   kickLeads: () => void;
+  /** Send a chat test message now (after Setup asked for one), rather than at the next tick. */
+  kickChat: () => void;
   stop: () => void;
 }
 
@@ -43,6 +47,8 @@ export function startJobs(
     sweepDryRun?: boolean;
     /** The sign-in webhook (decision 0077); its job does nothing without it. */
     webhooks?: WebhookSettings | null;
+    /** Chat host alerts (decision 0113); its job does nothing without them. */
+    chatAlerts?: ChatSettings | null;
     /** Stripe, for referral credits it refused once (decision 0098); none without billing. */
     billing?: BillingProvider | null;
   },
@@ -315,6 +321,28 @@ export function startJobs(
       sendingWebhooks = false;
     }
   };
+  // Chat host alerts (decision 0113): the same pace as the webhook, one run
+  // at a time per instance. A kick that arrives mid-run is remembered.
+  const chat = { sending: false, again: false };
+  const chatSettings = options.chatAlerts;
+  const sendChat = async () => {
+    if (!chatSettings) return;
+    if (chat.sending) {
+      chat.again = true;
+      return;
+    }
+    chat.sending = true;
+    try {
+      do {
+        chat.again = false;
+        await dispatchDueChat(db, chatSettings, log);
+      } while (chat.again as boolean);
+    } catch (err) {
+      log.error({ err }, 'chat dispatch failed');
+    } finally {
+      chat.sending = false;
+    }
+  };
   // Referral credits (decision 0098): a paid invoice whose handling did not
   // finish, and a credit or reversal Stripe refused, tried again with backoff
   // (5 minutes, doubling, at most a day apart; 12 tries). One run at a time.
@@ -339,6 +367,7 @@ export function startJobs(
   const timers = [
     setInterval(() => void referralRetries(), 5 * 60_000),
     setInterval(() => void sendWebhooks(), 10_000),
+    setInterval(() => void sendChat(), 10_000),
     setInterval(() => void verifyUploads(), 60_000),
     setInterval(() => void deleteObjects(), 5 * 60_000),
     setInterval(() => void sweep(), 10 * 60_000),
@@ -369,6 +398,7 @@ export function startJobs(
   return {
     kickEmail: () => void sendEmail(),
     kickLeads: leads.kick,
+    kickChat: () => void sendChat(),
     stop: () => {
       timers.forEach(clearInterval);
       leads.stop();

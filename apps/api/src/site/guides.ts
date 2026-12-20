@@ -108,6 +108,7 @@ ${pdf('entrisa-security.pdf')}
 <li><strong>Admin:</strong> all of that, plus Setup and exports.</li>
 <li><strong>Owner:</strong> all of that, plus billing and managing owners.</li>
 <li>Hosts get an arrival email but do not sign in.</li>
+<li>A site can also send host alerts to a Slack, Microsoft Teams or Google Chat channel it connects, and screening answers are never sent there.</li>
 <li>Invitations, role changes and exports go in the activity log. Removing someone ends their sessions at once.</li>
 </ul>
 <h2 id="sign-in">Sign-in: emailed links, no passwords</h2>

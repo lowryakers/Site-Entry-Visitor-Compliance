@@ -25,6 +25,13 @@ export interface WebhookSettings {
   unsafeForTests?: { allowAddress: (address: string) => boolean; ca: string };
 }
 
+/** What sending needs: DNS, and the tests' door. Chat alerts (decision 0113) send through here too. */
+export type EgressSettings = Pick<WebhookSettings, 'resolve' | 'unsafeForTests'>;
+
+/** Which addresses a check allows: public ones, except through the tests' door. */
+export const allowedAddress = (settings: EgressSettings): ((address: string) => boolean) =>
+  settings.unsafeForTests?.allowAddress ?? isPublicAddress;
+
 export type SendResult =
   | { ok: true; status: number }
   | {
@@ -34,12 +41,12 @@ export type SendResult =
     };
 
 export async function sendWebhook(
-  settings: WebhookSettings,
+  settings: EgressSettings,
   target: string,
   body: string,
   headers: Record<string, string>,
 ): Promise<SendResult> {
-  const allowed = settings.unsafeForTests?.allowAddress ?? isPublicAddress;
+  const allowed = allowedAddress(settings);
   let url: URL;
   try {
     url = new URL(target);

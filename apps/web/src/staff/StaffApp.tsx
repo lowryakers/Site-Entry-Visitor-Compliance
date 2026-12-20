@@ -441,6 +441,7 @@ function StaffShell() {
                   paperForms={session.paperFormDrafts}
                   aiReading={session.aiReading}
                   webhooks={session.webhooks}
+                  chatAlerts={session.chatAlerts}
                   uploads={session.uploads}
                   locations={myLocations}
                 />

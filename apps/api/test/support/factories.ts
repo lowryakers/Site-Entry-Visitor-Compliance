@@ -74,6 +74,9 @@ export const TENANT_KEY: Record<TenantTable, string> = {
   pack_baselines: 'org_id',
   webhook_endpoints: 'org_id',
   webhook_deliveries: 'org_id',
+  chat_connections: 'org_id',
+  chat_oauth_states: 'org_id',
+  chat_deliveries: 'org_id',
   check_in_counts: 'org_id',
   invites: 'org_id',
   invite_signatures: 'org_id',
@@ -366,6 +369,23 @@ async function makeSafetyVideo(tx: TenantTx, orgId: string): Promise<string> {
   return row.id;
 }
 
+async function makeChatConnection(tx: TenantTx, orgId: string): Promise<string> {
+  const row = await tx
+    .insertInto('chat_connections')
+    .values({
+      id: randomUUID(),
+      org_id: orgId,
+      service: 'google_chat',
+      url_ciphertext: 'v1.aXY.dGFn.c2VhbGVk',
+      url_host: 'chat.googleapis.com',
+      created_by: await makeUser(tx, orgId),
+      disabled_at: new Date(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 async function makeWebhookEndpoint(tx: TenantTx, orgId: string): Promise<string> {
   const row = await tx
     .insertInto('webhook_endpoints')
@@ -464,6 +484,38 @@ export const FACTORIES: Record<TenantTable, Factory> = {
       })
       .execute(),
   webhook_endpoints: makeWebhookEndpoint,
+  chat_connections: makeChatConnection,
+  chat_oauth_states: async (tx, orgId) =>
+    tx
+      .insertInto('chat_oauth_states')
+      .values({
+        org_id: orgId,
+        user_id: await makeUser(tx, orgId),
+        state_hash: hex64(),
+        expires_at: inAnHour(),
+      })
+      .execute(),
+  chat_deliveries: async (tx, orgId) => {
+    const email = await tx
+      .insertInto('outbound_emails')
+      .values({
+        org_id: orgId,
+        to_address: 'host@example.com',
+        template: 'visitor_arrived',
+        language: 'en',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return tx
+      .insertInto('chat_deliveries')
+      .values({
+        org_id: orgId,
+        connection_id: await makeChatConnection(tx, orgId),
+        kind: 'alert',
+        email_id: email.id,
+      })
+      .execute();
+  },
   webhook_deliveries: async (tx, orgId) =>
     tx
       .insertInto('webhook_deliveries')

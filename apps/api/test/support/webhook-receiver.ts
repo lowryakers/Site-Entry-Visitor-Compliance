@@ -21,6 +21,7 @@ export interface Received {
 
 export interface Receiver {
   url: (path?: string) => string;
+  port: number;
   received: Received[];
   /** What the next requests are answered with: status and, for a redirect, where to. */
   answer: (status: number, location?: string) => void;
@@ -30,7 +31,7 @@ export interface Receiver {
   close: () => Promise<void>;
 }
 
-function testCertificate(): { key: string; cert: string } {
+function testCertificate(names: readonly string[]): { key: string; cert: string } {
   const dir = mkdtempSync(join(tmpdir(), 'entrisa-webhook-'));
   try {
     execFileSync(
@@ -48,7 +49,7 @@ function testCertificate(): { key: string; cert: string } {
         '-subj',
         `/CN=${RECEIVER_HOST}`,
         '-addext',
-        `subjectAltName=DNS:${RECEIVER_HOST}`,
+        `subjectAltName=${[RECEIVER_HOST, ...names].map((n) => `DNS:${n}`).join(',')}`,
         '-keyout',
         join(dir, 'key.pem'),
         '-out',
@@ -65,8 +66,13 @@ function testCertificate(): { key: string; cert: string } {
   }
 }
 
-export async function startReceiver(): Promise<Receiver> {
-  const { key, cert } = testCertificate();
+/**
+ * `names`: more host names the certificate is good for, so a test can point a
+ * service's own name (hooks.slack.com, say) at this receiver through its
+ * stubbed resolver. Nothing reaches the real service.
+ */
+export async function startReceiver(names: readonly string[] = []): Promise<Receiver> {
+  const { key, cert } = testCertificate(names);
   const received: Received[] = [];
   let status = 200;
   let location: string | undefined;
@@ -95,6 +101,7 @@ export async function startReceiver(): Promise<Receiver> {
   const port = (server.address() as AddressInfo).port;
   return {
     url: (path = '/hooks/entrisa') => `https://${RECEIVER_HOST}:${port}${path}`,
+    port,
     received,
     answer: (s, l) => {
       status = s;

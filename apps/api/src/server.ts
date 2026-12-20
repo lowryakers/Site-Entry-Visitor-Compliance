@@ -55,6 +55,8 @@ import { sharePromptRoutes } from './routes/share-prompt.ts';
 import { testimonialAskRoutes } from './routes/testimonial-ask.ts';
 import { webhookRoutes } from './routes/webhooks.ts';
 import type { WebhookSettings } from './webhooks/sender.ts';
+import type { ChatSettings } from './chat/settings.ts';
+import { chatAlertRoutes } from './routes/chat-alerts.ts';
 import { schedulingRoutes } from './routes/scheduling.ts';
 import { certificateLinkRoutes } from './routes/certificate-links.ts';
 import { inviteRoutes } from './routes/invites.ts';
@@ -153,6 +155,10 @@ export interface ServerDeps {
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
+  /** Chat host alerts (decision 0113). Absent or null: off, nothing in Setup, its routes a 404. */
+  chatAlerts?: ChatSettings | null;
+  /** Called after a request has queued a chat test message, so it is sent straight away. */
+  onChatQueued?: () => void;
   /** How often the check-in counts are written (decision 0075). Absent: once a minute. */
   checkInFlushEveryMs?: number;
 }
@@ -262,6 +268,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         paperFormDrafts: Boolean(deps.paperFormReader),
         aiReading: Boolean(deps.ai),
         webhooks: Boolean(deps.webhooks),
+        chatAlerts: Boolean(deps.chatAlerts),
       },
       offeredPacks,
       { settings: deps.leads ?? LEADS_OFF, onQueued: deps.onLeadQueued ?? (() => undefined) },
@@ -285,6 +292,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(exportRoutes(deps.db));
   await app.register(auditorRoutes(deps.db, publicUrl));
   await app.register(webhookRoutes(deps.db, deps.webhooks ?? null));
+  await app.register(
+    chatAlertRoutes(
+      deps.db,
+      deps.chatAlerts ?? null,
+      publicUrl,
+      deps.onChatQueued ?? (() => undefined),
+    ),
+  );
   await app.register(previousRecordRoutes(deps.db));
   await app.register(paperSheetRoutes({ db: deps.db, storage }));
   await app.register(paperSheetScanRoutes({ db: deps.db, storage, ai: deps.ai ?? null }));

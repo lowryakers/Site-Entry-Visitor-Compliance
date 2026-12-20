@@ -194,6 +194,47 @@ export interface CertificateReadings {
   sha256: string;
 }
 
+export interface ChatConnections {
+  channel: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  disabled_at: Timestamp | null;
+  id: string;
+  needs_reconnect_at: Timestamp | null;
+  org_id: string;
+  service: string;
+  url_ciphertext: string;
+  url_host: string;
+  workspace: string | null;
+}
+
+export interface ChatDeliveries {
+  attempts: Generated<number>;
+  connection_id: string;
+  created_at: Generated<Timestamp>;
+  delivered_at: Timestamp | null;
+  email_id: string | null;
+  failed_at: Timestamp | null;
+  id: Generated<string>;
+  kind: string;
+  language: string | null;
+  last_attempt_at: Timestamp | null;
+  last_error: string | null;
+  next_attempt_at: Generated<Timestamp>;
+  org_id: string;
+  response_code: number | null;
+}
+
+export interface ChatOauthStates {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  org_id: string;
+  state_hash: string;
+  used_at: Timestamp | null;
+  user_id: string;
+}
+
 export interface CheckInCounts {
   day: Timestamp;
   errors: Generated<number>;
@@ -964,6 +1005,9 @@ export interface DB {
   certificate_email_opt_outs: CertificateEmailOptOuts;
   certificate_links: CertificateLinks;
   certificate_readings: CertificateReadings;
+  chat_connections: ChatConnections;
+  chat_deliveries: ChatDeliveries;
+  chat_oauth_states: ChatOauthStates;
   check_in_counts: CheckInCounts;
   document_notices: DocumentNotices;
   documents: Documents;

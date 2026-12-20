@@ -2,6 +2,12 @@
 // visitor check-in's first download does not carry them (as scheduling-api.ts).
 import type { ProcedureData } from '@app/shared/procedure';
 import type {
+  ChatAlertsState,
+  ChatConnectPasted,
+  ChatConnectResult,
+  ChatService,
+  ChatTestRequest,
+  SlackStart,
   CancelRequest,
   CertificateDetailsInput,
   CertificateReadingResponse,
@@ -213,6 +219,15 @@ export const staffApi = {
   webhook: () => call<WebhookState>('GET', '/api/staff/webhook'),
   saveWebhook: (input: WebhookSave) => call<WebhookSaved>('POST', '/api/staff/webhook', input),
   removeWebhook: () => call<WebhookState>('DELETE', '/api/staff/webhook'),
+  // Chat host alerts (decision 0113).
+  chatAlerts: () => call<ChatAlertsState>('GET', '/api/staff/chat-alerts'),
+  connectChat: (input: ChatConnectPasted) =>
+    call<ChatConnectResult>('POST', '/api/staff/chat-alerts', input),
+  disconnectChat: (service: ChatService) =>
+    call<ChatAlertsState>('DELETE', `/api/staff/chat-alerts/${service}`),
+  testChat: (service: ChatService, input: ChatTestRequest) =>
+    call<ChatAlertsState>('POST', `/api/staff/chat-alerts/${service}/test`, input),
+  startSlack: () => call<SlackStart>('POST', '/api/staff/chat-alerts/slack/start'),
   deletePreviousRecord: (id: string) =>
     call<PreviousRecord[]>('DELETE', `/api/staff/previous-records/${encodeURIComponent(id)}`),
   previousRecordUrl: (id: string) => `/api/staff/previous-records/${encodeURIComponent(id)}`,

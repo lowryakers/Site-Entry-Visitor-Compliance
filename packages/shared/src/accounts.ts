@@ -98,6 +98,8 @@ export const SessionInfo = z.object({
   aiReading: z.boolean(),
   /** Whether this server can send a site's sign-ins to a webhook (decision 0077). */
   webhooks: z.boolean(),
+  /** Whether this server can repeat host alerts in Slack, Teams or Google Chat (decision 0113). */
+  chatAlerts: z.boolean(),
 });
 export type SessionInfo = z.infer<typeof SessionInfo>;
 

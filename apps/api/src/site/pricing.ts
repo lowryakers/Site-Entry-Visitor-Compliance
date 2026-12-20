@@ -75,7 +75,10 @@ export const PRICING_TEXT = {
       ],
       ['Visitor photos', 'keeps sign-in fast, with less personal data stored'],
       ['ID scans', 'less sensitive personal data for your site to store or protect'],
-      ['Text-message alerts', 'email alerts to the host are included'],
+      [
+        'Text-message alerts',
+        'alerts to the host by email, Slack, Microsoft Teams and Google Chat are included',
+      ],
       ['Single sign-on (SSO)', null],
     ],
     es: [
@@ -88,7 +91,10 @@ export const PRICING_TEXT = {
         'Escaneo de identificaciones',
         'menos datos personales sensibles que su sitio tenga que guardar o proteger',
       ],
-      ['Alertas por mensaje de texto', 'las alertas por correo al anfitrión están incluidas'],
+      [
+        'Alertas por mensaje de texto',
+        'las alertas al anfitrión por correo, Slack, Microsoft Teams y Google Chat están incluidas',
+      ],
       ['Inicio de sesión único (SSO)', null],
     ],
   },
