@@ -294,6 +294,11 @@ test('On site: Sign out never moves while the prompts above the list load', asyn
   await expect(
     page.getByRole('link', { name: new RegExp(m['tellAPlant.linkedin']) }),
   ).toBeVisible();
+  // The button appears only once the prompts above the list have settled, so
+  // it can become visible before the next animation frame records where it
+  // is (WebKit draws later than Chromium). Wait for that first frame, then
+  // require that it was only ever in one place.
+  await expect.poll(places).not.toHaveLength(0);
   expect(await places()).toHaveLength(1);
   await signOut.click();
   await page
