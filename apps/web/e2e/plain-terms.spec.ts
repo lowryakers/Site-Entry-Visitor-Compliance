@@ -5,6 +5,7 @@
 // terms page links each line to a Terms section that exists, and WCAG 2.2 AA
 // holds on each. Screenshots go to the test's output (CI artifacts).
 import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { DELIVERY_TEXT } from '../../api/src/site/delivery.ts';
 import { PRICING_TEXT } from '../../api/src/site/pricing.ts';
 import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
@@ -15,9 +16,10 @@ test('pricing: yearly first, the clock, what is and is not included', async ({ p
   await expect(plans).toHaveText(['Yearly', 'Monthly']);
   await expect(page.locator('.price-facts .clock')).toContainText('14-day free trial');
   // As many as the pricing lists have (decision 0111 moved pre-registration
-  // invites to Included), each one shown whole.
+  // invites to Included), each one shown whole. The suite runs with scheduling
+  // on, so delivery scheduling is the last Included item.
   const included = page.locator('.price-facts .incl li');
-  await expect(included).toHaveText([...PRICING_TEXT.included.en]);
+  await expect(included).toHaveText([...PRICING_TEXT.included.en, DELIVERY_TEXT.included.en]);
   const notIncluded = page.locator('.price-facts .not-incl li');
   await expect(notIncluded).toHaveText(
     PRICING_TEXT.notIncluded.en.map(([item, why]) => (why ? `${item} (${why})` : item)),
