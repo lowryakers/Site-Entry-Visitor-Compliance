@@ -83,7 +83,7 @@ export const LEGAL_TITLES: Record<LegalDocument, string> = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/',
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-21',
     title: 'Home',
     group: 'product',
     footer: false,
@@ -334,7 +334,7 @@ export const SCHEDULING_PAGES: readonly PublicPage[] = [
     title: 'Dock appointment booking',
     group: 'solutions',
     footer: true,
-    summary: 'one booking link for carriers, with a check-in code (decision 0047)',
+    summary: 'one booking link for carriers, with a check-in code',
   },
 ];
 

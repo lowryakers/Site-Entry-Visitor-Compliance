@@ -1,6 +1,6 @@
 // Delivery scheduling on the front page (decision 0047), in a real browser. The
-// suite runs with SCHEDULING_ENABLED, so the hero line, the section, the line
-// under the prices and the question are all there: WCAG 2.2 AA (axe), no
+// suite runs with SCHEDULING_ENABLED, so the hero line, the section, the last
+// Included item and the question are all there: WCAG 2.2 AA (axe), no
 // sideways scroll at 320px, the section's link at least 44×44 with a visible
 // focus ring, and the link reaches the dock page. Runs under the CSP fixture
 // (e2e/test.ts): any violation fails. The flag-off page is checked byte for
@@ -22,7 +22,7 @@ test('the front page shows delivery scheduling, accessibly, and links to the doc
   await expect(
     section.getByRole('list', { name: T('listLabel') }).getByRole('listitem'),
   ).toHaveText([T('capacity'), T('window'), T('code')]);
-  await expect(page.getByText(T('included'))).toBeVisible();
+  await expect(page.locator('ul.incl').getByText(T('included'), { exact: true })).toBeVisible();
   await expectAccessible(page);
 
   // The question opens without script, and the page stays accessible open.
