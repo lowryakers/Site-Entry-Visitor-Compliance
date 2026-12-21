@@ -91,10 +91,11 @@ describe('delivery scheduling, switched on', () => {
     // Visible once; the FAQ data repeats the question, checked below.
     const visible = home.replace(/<script\b[\s\S]*?<\/script>/g, '');
     // The Included item has the section heading's words, so it is counted
-    // inside the Included list; every other line, on the whole page.
-    const incl = /<ul class="incl">([\s\S]*?)<\/ul>/.exec(visible)?.[1] ?? '';
+    // inside the Included list, and every other line on the page without it.
+    const list = /<ul class="incl">[\s\S]*?<\/ul>/.exec(visible)?.[0] ?? '';
+    const rest = visible.replace(list, '');
     for (const key of PAGE_KEYS) {
-      const scope = key === 'included' ? incl : visible;
+      const scope = key === 'included' ? list : rest;
       expect(scope.split(DELIVERY_TEXT[key].en).length - 1, key).toBe(1);
     }
     const main = visible.slice(visible.indexOf('<main>'));
@@ -118,7 +119,7 @@ describe('delivery scheduling, switched on', () => {
     ].map((marker) => main.indexOf(marker));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const items = [...incl.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '');
+    const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '');
     expect(items.at(-1)).toMatch(new RegExp(`^<svg[\\s\\S]*</svg>${DELIVERY_TEXT.included.en}$`));
     expect(items.at(-1)?.replace(/<\/svg>.*$/, '')).toBe(items[0]?.replace(/<\/svg>.*$/, ''));
     // The old line under the prices is gone, in either language.
