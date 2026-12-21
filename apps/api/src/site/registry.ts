@@ -61,7 +61,7 @@ export interface PublicPage {
  * its version file in legal/ was last edited. A new version changes it. */
 const LEGAL_LASTMOD: Record<LegalDocument, string> = {
   terms: '2026-12-18',
-  privacy: '2026-12-18',
+  privacy: '2026-12-20',
   dpa: '2026-12-18',
 };
 

@@ -80,10 +80,12 @@ afterAll(async () => {
 });
 
 describe('Privacy 2026-12-15', () => {
-  it('is in force; Terms stay 2026-12-8', () => {
-    expect(LEGAL_VERSIONS).toEqual({ terms: '2026-12-8', privacy: '2026-12-15', dpa: '2026-12-6' });
+  it('is on file as published; Terms stay 2026-12-8', () => {
+    // Privacy 2026-12-20 (decision 0113, chat alerts) is in force now, built on this one.
+    expect(LEGAL_VERSIONS.terms).toBe('2026-12-8');
+    expect(LEGAL_VERSIONS.dpa).toBe('2026-12-6');
     // The day it merged, in Mountain Time (Lowry, December 18).
-    expect(versionLine('privacy')).toBe(
+    expect(versionLine('privacy', '2026-12-15')).toBe(
       '**Version 2026-12-15.** Effective date: December 18, 2026.',
     );
   });
@@ -105,7 +107,9 @@ describe('Privacy 2026-12-15', () => {
         'Anthropic does not use visitor information to train its models.',
       ),
     ).toBe(PRIVACY_S3);
-    const section3 = flat(/## 3\. [\s\S]*?(?=\n## 4\. )/.exec(legalSource('privacy'))?.[0] ?? '');
+    const section3 = flat(
+      /## 3\. [\s\S]*?(?=\n## 4\. )/.exec(legalSource('privacy', '2026-12-15'))?.[0] ?? '',
+    );
     expect(section3.match(/Entrisa does not use visitor information to train/g)).toBeNull();
     expect(section3.match(/to train AI models/g)).toHaveLength(1);
     expect(
@@ -115,7 +119,11 @@ describe('Privacy 2026-12-15', () => {
 
   it('is 2026-12-14 with the section 3 sentences, the two section 4 bullets and the new Anthropic row, and nothing else', () => {
     let expected = flat(legalSource('privacy', '2026-12-14'));
-    expected = once(expected, flat(versionLine('privacy', '2026-12-14')), versionLine('privacy'));
+    expected = once(
+      expected,
+      flat(versionLine('privacy', '2026-12-14')),
+      versionLine('privacy', '2026-12-15'),
+    );
     expected = once(expected, PRIVACY_S3_AFTER, `${PRIVACY_S3_AFTER} ${PRIVACY_S3}`);
     expected = once(
       expected,
@@ -123,11 +131,11 @@ describe('Privacy 2026-12-15', () => {
       `${PAPER_FORM_BULLET_END} ${PRIVACY_COI} ${PRIVACY_SHEETS}`,
     );
     expected = once(expected, OLD_ANTHROPIC_ROW, NEW_ANTHROPIC_ROW);
-    expect(flat(legalSource('privacy'))).toBe(expected);
+    expect(flat(legalSource('privacy', '2026-12-15'))).toBe(expected);
   });
 
   it('puts each change in its section, keeps the table aligned, and adds no data-location, translation or nudges bullet', () => {
-    const source = legalSource('privacy');
+    const source = legalSource('privacy', '2026-12-15');
     const section = (n: number) =>
       new RegExp(`\\n## ${String(n)}\\. [^\\n]+\\n((?:(?!\\n## )[\\s\\S])*)`).exec(source)?.[1] ??
       '';
@@ -147,7 +155,7 @@ describe('Privacy 2026-12-15', () => {
       [...legalSource('privacy', v).matchAll(/^- \*\*([^*]+)\*\*/gm)].map((m) => m[1]);
     const before = bullets('2026-12-14');
     const at = before.indexOf('Drafts from a paper form:') + 1;
-    expect(bullets()).toEqual([
+    expect(bullets('2026-12-15')).toEqual([
       ...before.slice(0, at),
       'Reading certificates of insurance:',
       'Scanning old paper sign-in sheets:',
@@ -155,11 +163,10 @@ describe('Privacy 2026-12-15', () => {
     ]);
   });
 
-  it('is served at /privacy', async () => {
+  it('is still served at /privacy: 2026-12-20 keeps all of it', async () => {
     const res = await app.inject({ method: 'GET', url: '/privacy' });
     expect(res.statusCode).toBe(200);
     const text = res.body.replace(/\s+/g, ' ');
-    expect(text).toContain('Version 2026-12-15.');
     expect(text).toContain('<strong>Reading certificates of insurance:</strong>');
     expect(text).toContain('<strong>Scanning old paper sign-in sheets:</strong>');
     expect(text).toContain(
@@ -179,7 +186,7 @@ describe('DPA 2026-12-6', () => {
     expect(versionLine('dpa')).toBe('**Version 2026-12-6.** Effective date: December 18, 2026.');
     // The same effective date as the Privacy Policy it refers to.
     expect(versionLine('dpa').split('Effective date:')[1]).toBe(
-      versionLine('privacy').split('Effective date:')[1],
+      versionLine('privacy', '2026-12-15').split('Effective date:')[1],
     );
   });
 

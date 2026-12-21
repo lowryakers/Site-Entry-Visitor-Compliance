@@ -301,8 +301,8 @@ describe('the weekly line and the daily log', () => {
       language: 'es',
     });
 
-    // Not before Monday 07:00, nor the log before 06:00.
-    await queueStaffEmails(db, PUBLIC_URL, await nextMonday('6 hours 59 minutes'), quiet);
+    // Not the log before 06:00. (The weekly line's 07:00 is checked after the
+    // log: on a Sunday, next Monday 06:59 is tomorrow, when the log is due.)
     await queueStaffEmails(db, PUBLIC_URL, await denver(1, '5 hours 59 minutes'), quiet);
     expect(await queued(site.email, 'weekly_summary')).toEqual([]);
     expect(await queued(outside, 'daily_log')).toEqual([]);
@@ -327,6 +327,11 @@ describe('the weekly line and the daily log', () => {
     expect(log.text).toContain('Rosa Diaz (Diaz Electric)');
     expect(log.text).toContain('anfitrión: Gone Host');
     expect(log.text).toContain('Configuración, Correos');
+
+    // Not before Monday 07:00, and the log still went once.
+    await queueStaffEmails(db, PUBLIC_URL, await nextMonday('6 hours 59 minutes'), quiet);
+    expect(await queued(site.email, 'weekly_summary')).toEqual([]);
+    expect(await queued(outside, 'daily_log')).toHaveLength(1);
 
     // Monday after this one: last week's line to the owner, once.
     const monday = await nextMonday('7 hours 30 minutes');

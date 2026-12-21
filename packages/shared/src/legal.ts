@@ -6,7 +6,7 @@ export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
 
 export const LEGAL_VERSIONS: Record<LegalDocument, string> = {
   terms: '2026-12-8',
-  privacy: '2026-12-15',
+  privacy: '2026-12-20',
   dpa: '2026-12-6',
 };
 
