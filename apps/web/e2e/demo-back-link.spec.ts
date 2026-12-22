@@ -69,6 +69,11 @@ async function linkIsRight(page: Page, language: Language, width: number, where:
     expect(Math.abs(box.y + box.height / 2 - (line.y + line.height / 2)), where).toBeLessThan(4);
     expect(box.x + box.width, where).toBeLessThanOrEqual(line.x + 0.5);
   }
+  // On a phone the taller banner scrolls away with the page; from sm up it stays put.
+  expect(
+    await link.evaluate((el) => getComputedStyle(el.parentElement ?? el).position),
+    where,
+  ).toBe(width < SM ? 'static' : 'sticky');
   // Nothing clipped: neither the link's words nor the line's spill out of their boxes.
   for (const el of [link, status])
     expect(

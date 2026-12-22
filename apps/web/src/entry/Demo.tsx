@@ -30,7 +30,7 @@ export function DemoBanner() {
   const box =
     'min-h-(--spacing-touch) items-center gap-1.5 px-3 text-sm font-semibold whitespace-nowrap';
   return (
-    <div className="sticky top-0 z-20 grid grid-cols-1 items-center bg-ink pt-[max(0.375rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-0 pl-[max(0.5rem,env(safe-area-inset-left))] text-paper sm:grid-cols-[1fr_auto_1fr] sm:pb-1.5">
+    <div className="top-0 z-20 grid sm:sticky grid-cols-1 items-center bg-ink pt-[max(0.375rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-0 pl-[max(0.5rem,env(safe-area-inset-left))] text-paper sm:grid-cols-[1fr_auto_1fr] sm:pb-1.5">
       <a
         href={COMPANY.website}
         className={`${box} inline-flex justify-self-start rounded-(--radius-control) text-paper underline underline-offset-4 outline-paper focus-visible:outline-3 focus-visible:outline-offset-2`}
