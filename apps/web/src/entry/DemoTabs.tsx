@@ -3,13 +3,16 @@
 // always was; the others are samples kept in this browser (DemoSamples.tsx).
 // Fetched on the demo only, so a real site's first download never carries it.
 import type { EntryConfig } from '@app/shared';
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useDemoI18n } from '../i18n/demo.tsx';
 import { onDemand } from '../ui/on-demand.tsx';
 import { retryableImport } from '../ui/retryable-import.ts';
 
 export const DEMO_TABS = ['visitor', 'delivery', 'front-desk', 'setup'] as const;
 export type DemoTab = (typeof DEMO_TABS)[number];
+/** The staff-side sample's views: four at the front desk, then Setup (its own tab). */
+export type DeskView = 'on-site' | 'visit-log' | 'invites' | 'qr';
+export type StaffView = DeskView | 'setup';
 
 // The other tabs and their sample data: their own file, fetched when one is
 // opened. Nothing in it calls the server (e2e/demo-tabs.spec.ts).
@@ -30,6 +33,12 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
   const { t } = useDemoI18n();
   const [tab, setTab] = useState(tabFromLink);
   const [opened, setOpened] = useState<ReadonlySet<DemoTab>>(() => new Set([tab]));
+  // Front desk and Setup share the staff-side sample's nav: its Setup pill is
+  // the Setup tab, its other pills the Front desk tab's views (decision 0102,
+  // addendum). The desk's view is kept here so its pills can be used from Setup.
+  const [deskView, setDeskView] = useState<DeskView>('on-site');
+  // Moved by a pill or a button in the sample: the new view's heading is focused.
+  const [moved, setMoved] = useState(0);
   const select = (next: DemoTab, focus = false) => {
     setTab(next);
     setOpened((was) => new Set(was).add(next));
@@ -42,6 +51,35 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
     );
     if (focus) document.getElementById(`demo-tab-${next}`)?.focus();
   };
+  const go = (to: StaffView | 'visitor') => {
+    if (to === 'visitor' || to === 'setup') select(to);
+    else {
+      setDeskView(to);
+      select('front-desk');
+    }
+    setMoved((n) => n + 1);
+  };
+  useEffect(() => {
+    if (moved === 0) return;
+    // Back to the top, so the tab bar is in view, and the new view's title
+    // focused without scrolling (useNewScreen). A tab opened for the first time
+    // may still be loading: look again for a few frames.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    let tries = 60;
+    let frame = 0;
+    const look = () => {
+      const title = document.querySelector<HTMLElement>(`#demo-panel-${tab}:not([hidden]) h1`);
+      if (title) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      } else if (--tries > 0) frame = requestAnimationFrame(look);
+    };
+    look();
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on a move only, to the tab it moved to
+  }, [moved]);
   const onKey = (e: KeyboardEvent) => {
     const at = DEMO_TABS.indexOf(tab);
     const to = {
@@ -101,7 +139,7 @@ export function DemoTabs({ config, children }: { config: EntryConfig; children: 
                   {children}
                 </>
               ) : (
-                <Sample tab={id} config={config} />
+                <Sample tab={id} config={config} deskView={deskView} go={go} />
               )}
             </div>
           ),
