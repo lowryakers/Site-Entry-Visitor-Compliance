@@ -53,3 +53,46 @@ download is unchanged; `check-initial-chunks.ts` fails if either is pulled in.
   the staff catalog (900+ strings); a stub is one missed call from a real write.
 - **Edits to the sample saved in the browser.** A reload resetting the sample is
   the plainer promise.
+
+## Addendum (December 22, 2026): the staff-side tabs in the staff app's look
+
+Front desk and Setup no longer draw their samples inside the visitor check-in's
+narrow column on a white page. They render one staff-side sample view in the
+signed-in staff app's look: the `.staff-shell` warm page and its ~1040 px
+column, the staff header (Entrisa's logo, a divider, "Sample Foods Plant"), and
+the staff nav pills On site, Visit log, Invites, QR code and Setup (no
+Billing). In place of Help and Sign out the header shows a "Sample staff view"
+label that is not a control, so nobody thinks they are signed in.
+
+The inner nav is a `nav` of buttons marked with `aria-current="page"`, never a
+second set of tabs: the outer bar stays the only `tablist`. Its Setup pill is
+the outer Setup tab; its other pills are views of the outer Front desk tab. The
+address names only the outer tab (`#front-desk`, `#setup`), as before. The
+views follow the real pages' layout and labels: On site (sign out with its
+confirm step, roll call, Print list), Visit log (the auditor's downloads and
+link, search, From date and the five views over made-up rows), Invites (the
+real form's checks, the invited list), QR code (a QR code for a made-up link,
+a poster preview, the tablet card) and Setup (all fifteen cards, with the
+section menu on large screens). The section menu here never reads or writes
+the address, unlike the real one, because the outer tab lives there.
+
+This changes the look only. Every rejection above still holds: no staff screen
+is mounted, no staff API or staff catalog is loaded (the views are rebuilt in
+`entry/demo-staff/` with demo-only copy in `i18n/demo-*.ts`), there is no demo
+user, nothing is written to the server or kept in the browser, and a reload
+puts every sample back. Controls that would save, upload, invite or send say
+they are a sample. Like the real log (0021), the Visit log and its packet
+preview never show screening answers; a refused sign-in is "Not let in", never
+why. All of it is fetched on the demo only; the initial JavaScript is
+unchanged.
+
+Tests: `e2e/demo-tabs.spec.ts` checks the inner nav and the outer tabs in step
+in English and Spanish at 320, 390 and 1280 px (axe, no sideways scroll, no
+cut-off text, 48 px targets, focus on the new heading, the fragment after a
+reload), every view's local controls and that a reload resets them, that no
+request but the app's own files is made (GET `/brand/` added for the logo and
+heading font), and that no question's wording reaches the log or the packet
+preview. `api/test/invariants/demo-kept-local.test.ts` walks every file the
+demo's tabs import and fails on any staff screen, the staff catalog or an API
+module, and on any fetch, browser storage, printing or address change in the
+demo's own files.
