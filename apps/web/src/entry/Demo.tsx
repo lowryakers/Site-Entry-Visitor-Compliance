@@ -1,5 +1,6 @@
 // The live demo's own pieces (decision 0049): the banner on every demo screen,
 // the pass's ending, and keeping the demo out of search results.
+import { COMPANY } from '@app/shared/legal';
 import { useEffect } from 'react';
 import { useI18n } from '../i18n/i18n.tsx';
 import { onDemand } from '../ui/on-demand.tsx';
@@ -10,16 +11,39 @@ import { retryableImport } from '../ui/retryable-import.ts';
 const importTabs = retryableImport(() => import('./DemoTabs.tsx'), '__chunk:DemoTabs__');
 export const DemoTabs = onDemand(() => importTabs().then((m) => m.DemoTabs)).Component;
 
-/** Shown once above the demo's screens; announced once, not on every step. */
+/**
+ * Above every demo screen: the way back to Entrisa's site, then the line saying
+ * this is the demo (announced once, not on every step). The link sits outside
+ * the status so the status says only that. On a phone the link has its own row,
+ * as the Spanish line already takes two; from a tablet up, one row, the line
+ * centered between the link and an invisible copy of it.
+ */
 export function DemoBanner() {
   const { t } = useI18n();
+  const back = (
+    <>
+      <span aria-hidden="true">←</span>
+      {t('demo.backHome')}
+    </>
+  );
+  // The box the link and its stand-in share, so the line stays centered.
+  const box =
+    'min-h-(--spacing-touch) items-center gap-1.5 px-3 text-sm font-semibold whitespace-nowrap';
   return (
-    <p
-      role="status"
-      className="sticky top-0 z-20 bg-ink px-4 py-2 text-center text-sm font-medium text-paper"
-    >
-      {t('demo.banner')}
-    </p>
+    <div className="top-0 z-20 grid sm:sticky grid-cols-1 items-center bg-ink pt-[max(0.375rem,env(safe-area-inset-top))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-0 pl-[max(0.5rem,env(safe-area-inset-left))] text-paper sm:grid-cols-[1fr_auto_1fr] sm:pb-1.5">
+      <a
+        href={COMPANY.website}
+        className={`${box} inline-flex justify-self-start rounded-(--radius-control) text-paper underline underline-offset-4 outline-paper focus-visible:outline-3 focus-visible:outline-offset-2`}
+      >
+        {back}
+      </a>
+      <p role="status" className="px-2 py-1.5 text-center text-sm font-medium">
+        {t('demo.banner')}
+      </p>
+      <span aria-hidden="true" className={`${box} invisible hidden sm:inline-flex`}>
+        {back}
+      </span>
+    </div>
   );
 }
 

@@ -122,10 +122,12 @@ for (const language of ['en', 'es'] as const) {
       'href',
       '/signup',
     );
-    await expect(page.getByRole('link', { name: m['demo.backHome'] })).toHaveAttribute(
-      'href',
-      'https://entrisa.com',
-    );
+    // The pass's own way back (the banner has one too: demo-back-link.spec.ts).
+    await expect(
+      page
+        .getByRole('region', { name: m['demo.passTitle'] })
+        .getByRole('link', { name: m['demo.backHome'] }),
+    ).toHaveAttribute('href', 'https://entrisa.com');
     await expectAccessible(page);
     await expectNoHorizontalScroll(page);
   });
