@@ -90,13 +90,19 @@ describe('delivery scheduling, switched on', () => {
     const home = (await get(on, '/')).body;
     // Visible once; the FAQ data repeats the question, checked below.
     const visible = home.replace(/<script\b[\s\S]*?<\/script>/g, '');
+    // The Included item has the section heading's words, so it is counted
+    // inside the Included list, and every other line on the page without it.
+    const list = /<ul class="incl">[\s\S]*?<\/ul>/.exec(visible)?.[0] ?? '';
+    const rest = visible.replace(list, '');
     for (const key of PAGE_KEYS) {
-      expect(visible.split(DELIVERY_TEXT[key].en).length - 1, key).toBe(1);
+      const scope = key === 'included' ? list : rest;
+      expect(scope.split(DELIVERY_TEXT[key].en).length - 1, key).toBe(1);
     }
     const main = visible.slice(visible.indexOf('<main>'));
     // In their places: the hero line under the lead, the section after the
-    // video and before "Built for plants", the line between the plans and the
-    // reviewed paragraph, the question last in the FAQ.
+    // video and before "Built for plants", the last item of the Included list
+    // (after "Pre-registration invites" and the rest, with their tick), the
+    // question last in the FAQ.
     const order = [
       'id="hero-h"',
       DELIVERY_TEXT.heroLine.en,
@@ -104,13 +110,22 @@ describe('delivery scheduling, switched on', () => {
       'aria-labelledby="sched-h"',
       'aria-labelledby="who"',
       'class="price-grid"',
-      DELIVERY_TEXT.included.en,
+      '<ul class="incl">',
+      'Pre-registration invites',
+      `${DELIVERY_TEXT.included.en}</li></ul>`,
       'class="price-note"',
       DELIVERY_TEXT.faqQuestion.en,
       'aria-labelledby="refunds"',
     ].map((marker) => main.indexOf(marker));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '');
+    expect(items.at(-1)).toMatch(new RegExp(`^<svg[\\s\\S]*</svg>${DELIVERY_TEXT.included.en}$`));
+    expect(items.at(-1)?.replace(/<\/svg>.*$/, '')).toBe(items[0]?.replace(/<\/svg>.*$/, ''));
+    // The old line under the prices is gone, in either language.
+    expect(home).not.toContain('price-incl');
+    expect(home).not.toContain('Every plan includes');
+    expect(home).not.toContain('Todos los planes');
   });
 
   it('keeps every line whole in Spanish, waiting for a Spanish front page', () => {

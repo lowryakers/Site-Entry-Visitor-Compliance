@@ -16,8 +16,8 @@ import {
 import {
   CSS_DELIVERY,
   DELIVERY_FAQ,
+  DELIVERY_TEXT,
   deliveryHeroLine,
-  deliveryIncluded,
   deliverySection,
 } from './delivery.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
@@ -447,7 +447,7 @@ const problem = `<section class="sec problem" aria-labelledby="problem-h">
     </div>
     <div class="levels">
       <article class="lvl">
-        <h3>Neither screens visitors nor keeps records</h3>
+        <h3>Doesn't screen visitors or keep the records</h3>
         <svg class="clip" viewBox="0 0 120 150" aria-hidden="true"><rect x="14" y="14" width="92" height="124" rx="10" fill="#E9E3D4" stroke="#CFC7B3" stroke-width="2"/><rect x="40" y="6" width="40" height="20" rx="6" fill="#B9B09A"/><path d="M30 48h60M30 66h60M30 84h46M30 102h58M30 120h34" stroke="#B9B09A" stroke-width="3" stroke-linecap="round"/></svg>
       </article>
       <article class="lvl">
@@ -566,6 +566,10 @@ const success = `<section class="sec counts" aria-labelledby="counts-h">
   </div>
 </section>`;
 
+/** The Included list: delivery scheduling last, only while it is on. */
+const includedItems = (scheduling: boolean): readonly string[] =>
+  scheduling ? [...P.included.en, DELIVERY_TEXT.included.en] : P.included.en;
+
 // The paragraph under the plans is one of the parts a payment processor
 // reviewed (test/api/fixtures/stripe-reviewed.html): keep it word for word.
 // The comparison link (decision 0066) is its own paragraph, outside it.
@@ -596,7 +600,9 @@ const pricing = (
       </div>
       <div>
         <h3>${P.includedHeading.en}</h3>
-        <ul class="incl">${P.included.en.map((item) => `<li>${tick}${item}</li>`).join('')}</ul>
+        <ul class="incl">${includedItems(scheduling)
+          .map((item) => `<li>${tick}${item}</li>`)
+          .join('')}</ul>
         <p class="sample-packet"><a href="${SAMPLE_PACKET_PATH}">${P.samplePacket.en}</a></p>
       </div>
       <div>
@@ -609,7 +615,7 @@ const pricing = (
           .join('')}</ul>
       </div>
     </div>
-${scheduling ? `    ${deliveryIncluded(tick)}\n` : ''}    <div class="price-note">
+    <div class="price-note">
 <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.</p>
 <p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a> · <a href="/plain-terms">${P.plainTerms.en}</a></p>
     </div>

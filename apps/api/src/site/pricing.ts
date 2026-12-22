@@ -38,7 +38,7 @@ export const PRICING_TEXT = {
   },
   monthlyTier: { en: 'Monthly', es: 'Mensual' },
   monthlyUnit: { en: 'per location per month', es: 'por ubicación al mes' },
-  clockHeading: { en: 'The clock', es: 'Los plazos' },
+  clockHeading: { en: 'Trial and refund', es: 'Prueba y reembolso' },
   clockTrial: {
     en: `${n(TRIAL_DAYS)}-day free trial`,
     es: `${n(TRIAL_DAYS)} días de prueba gratis`,

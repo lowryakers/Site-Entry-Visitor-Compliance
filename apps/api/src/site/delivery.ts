@@ -1,6 +1,6 @@
 // Delivery scheduling on the front page (decision 0047): a line under the
-// hero, a section after "Three steps. No binder.", a line under the prices, a
-// question and a line in /llms.txt. All of it only while SCHEDULING_ENABLED is
+// hero, a section after "Three steps. No binder.", the last item of the
+// pricing's Included list, a question and a line in /llms.txt. All of it only while SCHEDULING_ENABLED is
 // on; with it off the front page is byte for byte what it was before
 // (site.test.ts compares it with a saved copy).
 //
@@ -41,11 +41,9 @@ export const DELIVERY_TEXT = {
     en: 'How dock booking works',
     es: 'Cómo funcionan las citas para el andén',
   },
-  // Pricing: every plan includes everything (decision 0010), so it is said once.
-  included: {
-    en: 'Every plan includes delivery scheduling.',
-    es: 'Todos los planes incluyen las citas de entrega.',
-  },
+  // Pricing: the last item of the Included list, with the same tick as the
+  // others (one price, everything included: decision 0010).
+  included: { en: 'Delivery scheduling', es: 'Citas de entrega' },
   faqQuestion: {
     en: 'Can carriers book a delivery time?',
     es: '¿Los transportistas pueden reservar una hora de entrega?',
@@ -87,10 +85,6 @@ export const deliverySection = (
   </div>
 </section>`;
 
-/** The line under the two plans. */
-export const deliveryIncluded = (tick: string) =>
-  `<p class="price-incl">${tick}${en('included')}</p>`;
-
 /** The question, in the shape of the front page's FAQ items. */
 export const DELIVERY_FAQ = { question: en('faqQuestion'), answer: en('faqAnswer') } as const;
 
@@ -105,8 +99,6 @@ export const CSS_DELIVERY = `
 .sched-list{list-style:none;margin:0;padding:0;display:grid;gap:16px}
 .sched-list li{display:flex;gap:16px;align-items:flex-start;background:#fff;border-radius:var(--r-lg);padding:22px 24px;box-shadow:0 0 0 1px var(--line);font-size:17px;line-height:1.45}
 .sched-list svg{width:24px;height:24px;flex:none;color:var(--teal);margin-top:1px}
-.price-incl{display:flex;align-items:center;gap:10px;margin:24px 0 0;font-weight:700;font-size:17px}
-.price-incl svg{width:22px;height:22px;flex:none;color:#fff;background:#1BB37B;border-radius:50%;padding:4px}
 @media (max-width:1100px){.sched-grid{grid-template-columns:1fr;gap:36px}}
 @media (max-width:720px){.sched-list li{padding:18px;font-size:16px}}
 `;
