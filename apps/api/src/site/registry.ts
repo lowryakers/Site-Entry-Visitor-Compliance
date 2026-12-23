@@ -100,7 +100,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   })),
   {
     path: '/support',
-    lastmod: '2026-12-18',
+    lastmod: '2026-12-23',
     title: 'Support',
     group: 'help',
     footer: true,
@@ -116,7 +116,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/quickstart',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-23',
     title: 'Quickstart',
     group: 'product',
     footer: true,
@@ -145,7 +145,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Not in the footer until it publishes numbers.
   {
     path: '/record',
-    lastmod: '2026-12-14',
+    lastmod: '2026-12-23',
     title: 'Check-in record',
     group: 'help',
     footer: false,
@@ -174,7 +174,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/visitor-management-for-manufacturing',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-23',
     title: 'Visitor management for manufacturing',
     group: 'solutions',
     footer: true,
@@ -330,7 +330,7 @@ export const NOINDEX_PAGES: readonly PublicPage[] = [
 export const SCHEDULING_PAGES: readonly PublicPage[] = [
   {
     path: '/dock-scheduling',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-23',
     title: 'Dock appointment booking',
     group: 'solutions',
     footer: true,

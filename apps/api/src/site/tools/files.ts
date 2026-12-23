@@ -451,11 +451,11 @@ export const TOOL_FILES: readonly ToolFile[] = [
     preview: 'entrisa-visitor-entry-procedure-template-v1.png',
   },
   {
-    name: 'entrisa-visitor-health-questionnaire-v1.pdf',
+    name: 'entrisa-visitor-health-questionnaire-v2.pdf',
     type: 'pdf',
     pages: 1,
     build: () => questionnairePdf(foodScreeningQuestions()),
-    preview: 'entrisa-visitor-health-questionnaire-v1.png',
+    preview: 'entrisa-visitor-health-questionnaire-v2.png',
   },
 ];
 

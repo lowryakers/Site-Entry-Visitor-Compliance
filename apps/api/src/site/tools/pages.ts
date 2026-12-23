@@ -171,7 +171,7 @@ ${phoneSection(appUrl, path, t('policyInApp'))}
 export function healthPage(appUrl: string, demo = false, scheduling = false): string {
   const path = TOOL_PATHS.health;
   const questions = foodScreeningQuestions();
-  const pdf = toolFile('entrisa-visitor-health-questionnaire-v1.pdf');
+  const pdf = toolFile('entrisa-visitor-health-questionnaire-v2.pdf');
   const [w, h] = PREVIEW_SIZE.portrait;
   const body = `<main class="doc tool">
 <h1>${t('healthH1')}</h1>

@@ -864,7 +864,7 @@ describe('help and the guides (decision 0039)', () => {
     expect(res.body).not.toMatch(/business day|día hábil|we reply|respondemos/i);
   });
 
-  it('gives the mailing address on /support in English and Spanish, and under the front page Questions?', async () => {
+  it('gives the mailing address on /support in English and Spanish, and in the front page footer, not under Questions?', async () => {
     const support = (await get('/support')).body;
     const section = (lang: 'en' | 'es') =>
       new RegExp(
@@ -872,18 +872,23 @@ describe('help and the guides (decision 0039)', () => {
       ).exec(support)?.[0] ?? '';
     expect(section('en')).toContain(
       '<p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
-        `<p>Mail by post: ${POSTAL}.</p>`,
+        `<p>Mailing address: ${POSTAL}.</p>`,
     );
     expect(section('es')).toContain(
       '<p>Escríbanos a <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
-        `<p>Por correo postal: ${POSTAL}.</p>`,
+        `<p>Dirección postal: ${POSTAL}.</p>`,
     );
     const home = (await get('/')).body;
     const contact = /<section aria-labelledby="contact">[\s\S]*?<\/section>/.exec(home)?.[0] ?? '';
     expect(contact).toContain(
-      '<p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>\n' +
-        `  <p>Mail by post: ${POSTAL}.</p>`,
+      '<p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>, or visit <a href="/support">Support</a>.</p>',
     );
+    // The address is said once on the front page, in the reviewed footer.
+    expect(contact).not.toContain(ADDRESS);
+    const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(home)?.[0] ?? '';
+    expect(footer).toContain('Clinker Software LLC');
+    expect(footer).toContain(ADDRESS);
+    for (const page of [support, home]) expect(page).not.toMatch(/Mail by post|Por correo postal/);
   });
 
   it('links the two guides from /support, and serves each as a page with its PDF', async () => {

@@ -322,7 +322,7 @@ export const SOLUTIONS: readonly Solution[] = [
       {
         q: { en: 'What happens in an evacuation?', es: '¿Qué pasa en una evacuación?' },
         a: {
-          en: 'Anyone on your team taps <strong>Roll call</strong> on their phone and ticks each person off as they are found. It works without signal, and each roll call is kept as a drill record.',
+          en: 'Anyone on your team taps <strong>Roll call</strong> on their phone and checks each person off as they are found. It works without signal, and each roll call is kept as a drill record.',
           es: 'Cualquier persona de su equipo toca <strong>Pase de lista</strong> en su teléfono y marca a cada persona al encontrarla. Funciona sin señal, y cada pase de lista se guarda como registro del simulacro.',
         },
       },
@@ -981,8 +981,9 @@ export const SOLUTIONS: readonly Solution[] = [
     ],
     after: [
       {
-        en: '<strong>What it is not:</strong> there is no carrier portal network, no yard management and no integrations. It is one booking link for a site that does not need a scheduling platform. A driver without a booking can still check in; your staff decide at the gate.',
-        es: '<strong>Lo que no es:</strong> no hay red de portales para transportistas, ni control de patio, ni integraciones. Es un enlace de citas para un sitio que no necesita una plataforma de citas. Un conductor sin cita puede registrarse igual; su personal decide en la entrada.',
+        en: '<strong>What it doesn’t do:</strong> there is no carrier portal network, no yard management and no integrations. It is one booking link for a site that does not need a scheduling platform. A driver without a booking can still check in; your staff decide at the gate.',
+        // es: needs a native read ("Lo que no hace")
+        es: '<strong>Lo que no hace:</strong> no hay red de portales para transportistas, ni control de patio, ni integraciones. Es un enlace de citas para un sitio que no necesita una plataforma de citas. Un conductor sin cita puede registrarse igual; su personal decide en la entrada.',
       },
     ],
     figure: {

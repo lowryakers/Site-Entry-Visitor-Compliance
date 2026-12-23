@@ -98,9 +98,9 @@ export const RECORD_TEXT = {
     es: 'No se cuentan: la demostración en vivo, y cualquier error ocurrido antes de saber para qué sitio era el teléfono.',
   },
   notHeading: {
-    en: 'What this is not',
+    en: 'What these numbers aren’t',
     // es: needs a native read
-    es: 'Lo que esto no es',
+    es: 'Lo que estas cifras no son',
   },
   notPromise: {
     en: 'This is a count of what happened. It is not an uptime figure, and it is not a promise about any day to come.',

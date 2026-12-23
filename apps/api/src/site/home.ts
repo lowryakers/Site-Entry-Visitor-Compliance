@@ -408,7 +408,7 @@ details.fine-row p{color:var(--muted);margin:14px 0 0;font-size:16px}
 const CSS_FINE = `
 /* One contact card under the questions: in a row on a wide screen, stacked on a phone. */
 .fine-print{padding:0 0 128px}
-section[aria-labelledby="contact"]{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:12px 40px;background:#fff;border-radius:var(--r-lg);padding:30px 36px;box-shadow:0 0 0 1px var(--line)}
+section[aria-labelledby="contact"]{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:12px 40px;background:#fff;border-radius:var(--r-lg);padding:30px 36px;box-shadow:0 0 0 1px var(--line)}
 section[aria-labelledby="contact"] h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0}
 section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
 @media (max-width:1100px){section[aria-labelledby="contact"]{grid-template-columns:1fr;gap:10px}}
@@ -532,7 +532,7 @@ const problem = `<section class="sec problem" aria-labelledby="problem-h">
     </div>
     <ul class="stakes" aria-label="What a clipboard or a Google Form leaves to chance">
       <li>${icon('doc')}<b>A finding at audit</b></li>
-      <li>${icon('stop')}<b>A sick visitor on the floor</b></li>
+      <li>${icon('stop')}<b>A sick visitor on site</b></li>
       <li>${icon('gear')}<b>A contractor without insurance</b></li>
       <li>${icon('users')}<b>A gap at roll call</b></li>
     </ul>
@@ -541,7 +541,7 @@ const problem = `<section class="sec problem" aria-labelledby="problem-h">
 
 const facts = `<section class="facts" aria-labelledby="guide-h">
   <div class="wrap">
-    <h2 id="guide-h" class="display">Built for <em>the front door.</em></h2>
+    <h2 id="guide-h" class="display">No kiosk. <em>No clipboard.</em></h2>
     <ul>
       <li><b><em>English</em> and Spanish</b></li>
       <li><b>No app to <em>install</em></b></li>
@@ -561,11 +561,11 @@ const plan = (
     </div>
     <div class="how-grid">
       <article class="step step-1">
-        <div class="viz"><div class="qr-sign" aria-hidden="true"><svg viewBox="0 0 25 25" shape-rendering="crispEdges"><path fill="#0B1F2A" d="${QR_PATH}"/></svg><b>Scan to sign in</b><small>Gate · Dock · Front desk</small></div></div>
+        <div class="viz"><div class="qr-sign" aria-hidden="true"><svg viewBox="0 0 25 25" shape-rendering="crispEdges"><path fill="#0B1F2A" d="${QR_PATH}"/></svg><b>Scan to sign in</b><small>Entrance · Dock · Front desk</small></div></div>
         <div class="step-copy">
           <div class="num" aria-hidden="true">01</div>
           <h3>Scan</h3>
-          <p>QR code at your gate or dock.</p>
+          <p>QR code at your entrance or dock.</p>
         </div>
       </article>
       <article class="step step-2">
@@ -798,9 +798,7 @@ const contact = `<div class="fine-print">
   <div class="wrap">
 <section aria-labelledby="contact">
   <h2 id="contact">Questions?</h2>
-  <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>.</p>
-  <p>Mail by post: ${COMPANY.legalName}, ${COMPANY.mailingAddress}.</p>
-  <p>More help: <a href="/support">Support</a>.</p>
+  <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>, or visit <a href="/support">Support</a>.</p>
 </section>
   </div>
 </div>`;
