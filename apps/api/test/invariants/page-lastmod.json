@@ -1,7 +1,7 @@
 {
   "/": {
     "lastmod": "2026-12-23",
-    "sha256": "fe7af43745b9f2e0129cf15c977f912d1536354404ac20f09bd731dcce399b19"
+    "sha256": "5d13c43d143f35ad02921d2fb5c04d8f7b73f9fe9cb96722e0bfa1bf61915063"
   },
   "/terms": {
     "lastmod": "2026-12-18",
@@ -16,16 +16,16 @@
     "sha256": "1206ef225c1d2e5a3986d963061cd3b0b1bb3737360deabc19eda21f94ee0708"
   },
   "/support": {
-    "lastmod": "2026-12-18",
-    "sha256": "d53e66a95e12de1be9f0948b0345bdbf1ece2a866c8931584e09bd5212077790"
+    "lastmod": "2026-12-23",
+    "sha256": "4c4427fb7b410587b54f4cb7dbe8c21dd4a73218f2f0219f67ca3c7645369f2d"
   },
   "/plain-terms": {
     "lastmod": "2026-12-18",
     "sha256": "fbc5c57be52cb7835c2cf4428b7d3a6785b05dc231f764deab97b9397dbbf876"
   },
   "/quickstart": {
-    "lastmod": "2026-12-15",
-    "sha256": "f3e78f5d4be1ac8a0eee5ffa7ba8c227eae395c75d3f296439fedc1b2c168e67"
+    "lastmod": "2026-12-23",
+    "sha256": "d49fdd7b08c62d9aab712fc0b03bd20e1694a610205d1e2f03bab7db57f19e73"
   },
   "/security": {
     "lastmod": "2026-12-19",
@@ -36,8 +36,8 @@
     "sha256": "1f6b7d011cc0927826b3a49ae436deb37b1c5978a6bc2c31fa2674d355cd07fc"
   },
   "/record": {
-    "lastmod": "2026-12-14",
-    "sha256": "50b80e856eb2810ae0481b640d8f1e9cf1b57c54fe9555e4f28fc3d58e499619"
+    "lastmod": "2026-12-23",
+    "sha256": "5c45c354f0e08f93d208f9e094b70d82635e391518b4b130a473fbf989de98b9"
   },
   "/about": {
     "lastmod": "2026-12-19",
@@ -48,8 +48,8 @@
     "sha256": "6936d0e6d69dc87037ee561d2c44f9480ba3390135a10f0dfa11ca85760c62ee"
   },
   "/visitor-management-for-manufacturing": {
-    "lastmod": "2026-12-15",
-    "sha256": "ec02ef2cfd75343bb7d075e40e2207390d77f67c12b008ea1d296b1d1fae9148"
+    "lastmod": "2026-12-23",
+    "sha256": "5d9bd33cea817897f14ae37b1142c1ae662a73f13befe2b8fe93e2e8d0be4f06"
   },
   "/contractor-sign-in": {
     "lastmod": "2026-12-18",
@@ -120,8 +120,8 @@
     "sha256": "74153e2a3801a733d2d0f4b0285a0c3feb698bbc49d047076b0bc816479f6713"
   },
   "/dock-scheduling": {
-    "lastmod": "2026-12-15",
-    "sha256": "eacde48c428f291d8b8cd1ba006a02ea448627000f2d3f41ce7bf55060685d16"
+    "lastmod": "2026-12-23",
+    "sha256": "6e35ab51c05004b2c14d3e29ccc98ef5564a3951217bdfe852c8fc955ce761ce"
   },
   "/for-your-site": {
     "lastmod": "2026-12-18",

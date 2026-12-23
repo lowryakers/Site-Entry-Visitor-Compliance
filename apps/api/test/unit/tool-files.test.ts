@@ -149,7 +149,7 @@ describe('the sign-in sheets', () => {
 });
 
 describe('the health questionnaire', () => {
-  const NAME = 'entrisa-visitor-health-questionnaire-v1.pdf';
+  const NAME = 'entrisa-visitor-health-questionnaire-v2.pdf';
 
   it('asks the food pack’s screening questions, word for word, and nothing else', async () => {
     // Read straight from the JSON: every yes/no question with an answer that

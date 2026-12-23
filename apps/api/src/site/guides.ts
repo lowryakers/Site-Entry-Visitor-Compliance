@@ -44,7 +44,7 @@ ${pdf('entrisa-quickstart.pdf')}
 <li><h3>Sign up and create your location</h3>
 <p>At entrisa.com, choose <strong>Start free trial</strong>. Enter your <strong>Company name</strong>, <strong>Site name</strong> and <strong>Time zone</strong>, pick your kind of site and how much to set up, then <strong>Create my site</strong>. Open the link we email you to sign in (it works once, for 15 minutes).</p></li>
 <li><h3>Set visitor types and screening questions</h3>
-<p>Go to <strong>Setup → Visitor types</strong> and open a type with <strong>Edit</strong>. Use <strong>Add a question</strong>; for a screening question, tick <strong>Stop sign-in for one answer (screening)</strong> and set the <strong>Answer that lets them in</strong>. Then <strong>Save changes</strong>.</p></li>
+<p>Go to <strong>Setup → Visitor types</strong> and open a type with <strong>Edit</strong>. Use <strong>Add a question</strong>; for a screening question, check <strong>Stop sign-in for one answer (screening)</strong> and set the <strong>Answer that lets them in</strong>. Then <strong>Save changes</strong>.</p></li>
 <li><h3>Review your agreements (English and Spanish)</h3>
 <p>In <strong>Setup → Agreements</strong>, open each one with <strong>Edit</strong> and read the <strong>English</strong> and <strong>Spanish (optional)</strong> wording. The ready-made text is a starting point: change it to fit your site and publish it as a new revision. Past signatures keep the words that were signed.</p></li>
 <li><h3>Invite your team</h3>
@@ -74,7 +74,7 @@ ${figure('quickstart-poster.png', 840, 935, 'The entrance poster: “Sign in her
 ${figure('quickstart-visitor-first-screen.png', 780, 900, 'A phone showing the first step of the visitor sign-in: “What brings you here?” with the choices Visitor, Contractor and Driver.', 'The visitor’s first screen after scanning.')}
 ${figure('quickstart-on-site.png', 870, 734, 'The On site now list with four people signed in, each with their visitor type, company, host and arrival time.', '<strong>On site now</strong>: everyone signed in right now.')}
 ${figure('quickstart-roll-call.png', 970, 754, 'An evacuation roll call: 2 of 4 accounted for, with the two still missing listed first.', '<strong>Evacuation roll call</strong>: tap each person when found.')}
-<p class="note"><strong>You’re live.</strong> Visitors sign in from the poster from now on. Questions or stuck? Email <a href="mailto:${email}">${email}</a>, or see <a href="/support">Support</a>.</p>
+<p class="note"><strong>You’re live.</strong> Visitors sign in from the poster from now on. Need a hand? Email <a href="mailto:${email}">${email}</a>, or visit <a href="/support">Support</a>.</p>
 <p class="sample">Screens show sample data for a fictional plant.</p>
 </main>`;
   return layout(

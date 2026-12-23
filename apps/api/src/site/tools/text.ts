@@ -58,7 +58,7 @@ export const FILE_TEXT = {
     es: 'Cuestionario de salud para visitantes',
   },
   questionnaireIntro: {
-    en: 'Answer each question before you enter. Tick one box for each.',
+    en: 'Answer each question before you enter. Check one box for each.',
     es: 'Conteste cada pregunta antes de entrar. Marque una casilla en cada una.',
   },
   yes: { en: 'Yes', es: 'Sí' },

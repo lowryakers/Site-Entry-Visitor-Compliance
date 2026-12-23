@@ -714,7 +714,7 @@ export const staffEn = {
   'testimonial.notNow': 'Not now',
   'testimonial.goodTitle': 'Glad to hear it. Would you share a sentence we could quote?',
   'testimonial.goodHint':
-    'Every field is optional. Nothing is published unless you tick the box, and then we post it by hand.',
+    'Every field is optional. Nothing is published unless you check the box, and then we post it by hand.',
   'testimonial.quote': 'In one sentence, what has Entrisa changed for you?',
   'testimonial.name': 'Your name',
   'testimonial.title': 'Your job title',
@@ -784,7 +784,7 @@ export const staffEn = {
   'type.duplicate': 'Make a copy',
   'type.duplicateUnsaved': 'Save your changes first, then make a copy.',
   'type.copyNotice':
-    'This is a copy. Visitors do not see it until you tick "Show this visitor type on the sign-in screen" and save.',
+    'This is a copy. Visitors do not see it until you check "Show this visitor type on the sign-in screen" and save.',
   'fieldLabels.title': 'Field names on the visitor details screen',
   'fieldLabels.hint':
     'Rename a field to fit your site, such as "Carrier" for drivers. Leave a field empty to keep its usual name.',
@@ -1233,7 +1233,7 @@ export const staffEn = {
   'team.locationsOf': 'Locations for {name}',
   'team.allLocations': 'All locations',
   'team.someLocations': 'Specific locations',
-  'team.pickLocation': 'Tick at least one location.',
+  'team.pickLocation': 'Check at least one location.',
   'team.changeLocations': 'Change locations for {name}',
   'team.saveLocations': 'Save locations',
   'team.atLocations': 'Locations: {names}',
