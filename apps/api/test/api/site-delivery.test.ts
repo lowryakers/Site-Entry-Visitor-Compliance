@@ -40,6 +40,13 @@ const get = async (app: FastifyInstance, url: string) => {
   const res = await app.inject({ method: 'GET', url, headers: { host: 'entrisa.test' } });
   return { status: res.statusCode, body: res.body };
 };
+/** The links of a page's footer Solutions group, in order. */
+const solutionsLinks = (html: string) =>
+  [
+    ...(/<nav aria-label="Solutions">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '').matchAll(
+      /href="([^"]+)"/g,
+    ),
+  ].map((m) => m[1]);
 const faqData = (html: string) => {
   const graph = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map((m) => JSON.parse(m[1] ?? '{}') as { '@graph'?: { '@type': string }[] })
@@ -74,6 +81,16 @@ describe('delivery scheduling, switched off', () => {
       }
     }
     expect((await get(off, '/')).body).not.toContain(`href="${DOCK_PAGE}"`);
+  });
+
+  it('keeps the dock page out of every public page’s footer', async () => {
+    for (const p of PUBLIC_PAGES) {
+      const solutions = solutionsLinks((await get(off, p.path)).body);
+      expect(solutions, p.path).toEqual(
+        PUBLIC_PAGES.filter((r) => r.footer && r.group === 'solutions').map((r) => r.path),
+      );
+      expect(solutions, p.path).not.toContain(DOCK_PAGE);
+    }
   });
 
   it('keeps the dock page out of the sitemap and serves it as not found', async () => {
@@ -167,12 +184,23 @@ describe('delivery scheduling, switched on', () => {
     for (const page of SCHEDULING_PAGES) {
       expect(sitemap).toContain(`<loc>https://entrisa.com${page.path}</loc>`);
       expect(llms).toContain(`(https://entrisa.com${page.path})`);
-      // The front page's guides row lists it, as the registry's other solutions.
-      expect(home).toMatch(
-        new RegExp(`<section class="guides-row"[\\s\\S]*href="${page.path}"[\\s\\S]*</section>`),
-      );
     }
+    // The front page's guides row is gone (its pages are all in the footer).
+    expect(home).not.toContain('guides-row');
     expect(llms.split(DELIVERY_TEXT.llms.en).length - 1).toBe(1);
+  });
+
+  it('ends every public page’s Solutions footer group with the dock page, after the others in their order', async () => {
+    for (const p of [...PUBLIC_PAGES, ...SCHEDULING_PAGES]) {
+      const solutions = solutionsLinks((await get(on, p.path)).body);
+      expect(solutions, p.path).toEqual([
+        ...PUBLIC_PAGES.filter((r) => r.footer && r.group === 'solutions').map((r) => r.path),
+        ...SCHEDULING_PAGES.map((r) => r.path),
+      ]);
+    }
+    // The site's own 404 page too.
+    expect(solutionsLinks((await get(on, '/no-such-page')).body).at(-1)).toBe(DOCK_PAGE);
+    expect(SCHEDULING_PAGES.map((r) => r.title)).toEqual(['Dock appointment booking']);
   });
 
   it('adds no script and claims nothing the product does not do', async () => {

@@ -1257,6 +1257,7 @@ ${s.faq.map(({ q, a }) => `<details class="faq"><summary>${q.en}</summary><p>${a
     path: s.path,
     jsonLd: solutionStructuredData(s),
     demo,
+    scheduling: options.scheduling === true,
     signupFrom: slugOf(s),
   });
 }

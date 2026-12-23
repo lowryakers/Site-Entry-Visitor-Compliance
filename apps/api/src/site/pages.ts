@@ -12,6 +12,7 @@ import {
   PUBLIC_PAGES,
   type PublicPage,
   publicPage,
+  publicPagesFor,
 } from './registry.ts';
 import { tryEn } from './try.ts';
 
@@ -195,6 +196,14 @@ const FOOTER_GROUPS: readonly { label: keyof typeof SITE_TEXT; groups: readonly 
   { label: 'tools', groups: ['tools'] },
 ];
 
+/** The public site's logo and mark, in the palette's Deep Teal (the app keeps
+ * its own, entrisa-logo-horizontal-light.svg). The dark footer's is unchanged. */
+export const SITE_LOGO = '/brand/entrisa-logo-horizontal-deep-teal.svg';
+export const SITE_MARK = '/brand/entrisa-mark-deep-teal.svg';
+
+/** The footer's links: the registry's footer rows under their groups. Give it
+ * publicPagesFor(flags), so a switched page (the dock page) is listed exactly
+ * while it is served. */
 export function footerNav(demo: boolean, pages: readonly PublicPage[] = PUBLIC_PAGES): string {
   const navs = FOOTER_GROUPS.map(({ label, groups }) => {
     const links = groups.flatMap((group) =>
@@ -296,7 +305,25 @@ const DESCRIPTIONS: Record<LegalDocument, string> = {
 // rules (home.ts), so nothing here is written for one section of it.
 const BASE_STYLE = `
 @font-face{font-family:'Bricolage Grotesque';src:url('/brand/fonts/bricolage-grotesque-display-v1.woff2') format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
-:root{--teal:#036E7E;--teal-700:#02586A;--teal-900:#06323C;--ink:#0B1F2A;--ink-2:#13303D;--mint:#5FCFBC;--mint-100:#DDF5F0;--paper:#F4F1EA;--paper-2:#ECE7DC;--text:#0B1F2A;--muted:#44565F;--line:#DAD5C8;--amber:#F3B63F;--display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;--shadow:0 1px 2px rgba(11,31,42,.06),0 12px 32px -8px rgba(11,31,42,.22)}
+:root{
+  /* The palette (Deep Teal, Soft Warm White, Sunset Orange): every colour of
+     the public site reads from this block, so it can be swapped in one place.
+     Contrast: decision 0114 and test/unit/site-contrast.test.ts. */
+  --teal:#0B3B3C;--teal-700:#082D2E;--teal-900:#062122;--stage-light:#135557;
+  --paper:#F6F4EF;--paper-2:#ECE9E0;--line:#DAD5C9;--glass:rgba(246,244,239,.94);
+  --ink:#0B3B3C;--text:#0B3B3C;--ink-2:#134A4C;--muted:#3D5758;
+  /* --accent: white text on it, and display text on paper. --accent-on-dark:
+     display text and marks on the dark teal only, never normal-size text. */
+  --accent:#C84314;--accent-700:#A8370F;--accent-on-dark:#FF6B35;--accent-tint:#F9ECE4;--accent-border:#EED5C7;
+  --mint-100:#DDF5F0;--amber:#F3B63F;
+  --display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;
+  --shadow:0 1px 2px rgba(11,59,60,.06),0 12px 32px -8px rgba(11,59,60,.22);
+  /* The hero's backdrop, and the lift of its phone (product previews). */
+  --glow:radial-gradient(120% 80% at 80% 0%,rgba(255,107,53,.18),transparent 55%);
+  --stage:linear-gradient(160deg,var(--stage-light) 0%,var(--teal) 48%,var(--teal-900) 120%);
+  --dots:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);
+  --lift:0 2px 4px rgba(0,0,0,.18),0 40px 80px -24px rgba(0,0,0,.55);
+}
 *{box-sizing:border-box}
 html{scroll-padding-top:84px}
 body{margin:0;font-family:var(--sans);color:var(--text);background:var(--paper);line-height:1.55;font-size:17px;-webkit-font-smoothing:antialiased}
@@ -306,7 +333,7 @@ img,svg{max-width:100%}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .foot :focus-visible{outline-color:var(--amber)}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
-header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
+header.top{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 /* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
 .brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
@@ -315,12 +342,12 @@ nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 nav.top a:hover{background:rgba(11,31,42,.06)}
 nav.top a:active{background:rgba(11,31,42,.12)}
-.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
-.cta:hover{background:var(--teal-700)}
-.cta:active{background:var(--teal-900)}
-nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
-nav.top a.cta:hover{background:var(--teal-700)}
-nav.top a.cta:active{background:var(--teal-900)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
+.cta:hover{background:var(--accent-700)}
+.cta:active{background:var(--accent-700)}
+nav.top a.cta{background:var(--accent);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
+nav.top a.cta:hover{background:var(--accent-700)}
+nav.top a.cta:active{background:var(--accent-700)}
 main.doc{max-width:calc(36rem + 64px);margin:0 auto;padding:48px 32px 96px}
 main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
@@ -329,14 +356,15 @@ main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
 .table-scroll{overflow-x:auto;margin:1rem 0}
-.foot{background:var(--ink)}
+.foot{background:var(--ink);border-top:1px solid rgba(255,255,255,.1)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
-.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:flex;flex-wrap:wrap;gap:20px 72px}
-.footnav nav{min-width:10rem}
+/* Four even columns across the content width; two by two on a tablet; one on a phone. */
+.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px}
+.footnav nav{min-width:0}
 .foot-h{margin:0 0 4px;color:#B7C7CE;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .footnav ul{list-style:none;margin:0;padding:0}
-.footnav a{display:inline-flex;align-items:center;min-height:36px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
+.footnav a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
 .footnav a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
@@ -344,6 +372,8 @@ footer.bottom a{color:#fff;text-underline-offset:3px}
 footer.bottom nav{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:flex-end}
 footer.bottom nav a{text-decoration:none;font-weight:600;color:#E6EEF1;min-height:24px}
 footer.bottom nav a:hover{text-decoration:underline}
+@media (max-width:1100px){.footnav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.footnav{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   body{font-size:16.5px}
   .wrap{padding:0 20px}
@@ -354,7 +384,7 @@ footer.bottom nav a:hover{text-decoration:underline}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0}
-  .footnav{padding:24px 20px 0;column-gap:48px}
+  .footnav{padding:24px 20px 0;column-gap:24px}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
@@ -456,8 +486,12 @@ export function layout(
     alternates,
     noindex = false,
     about = false,
+    scheduling = false,
   }: {
     menuScript?: boolean;
+    /** Delivery scheduling is on (SCHEDULING_ENABLED, decision 0047): the
+     * footer lists the dock page under Solutions. Off, the footer is as before. */
+    scheduling?: boolean;
     /** Kept out of search results: <meta name="robots" content="noindex">. */
     noindex?: boolean;
     /** The page's slug, so the header's Start free trial says where it came
@@ -531,7 +565,7 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="/brand/entrisa-mark-light.svg" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
+    <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="${SITE_MARK}" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
     <nav class="top" aria-label="${w('main')}">
       <a class="pricing" href="/#pricing">${w('pricing')}</a>
       ${
@@ -561,7 +595,7 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
 </header>
 ${body}
 <div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
-${footerNav(demo)}
+${footerNav(demo, publicPagesFor({ scheduling }))}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.
   Support: <a href="mailto:${COMPANY.email}">${COMPANY.email}</a></p>
@@ -576,19 +610,25 @@ ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts
 </html>`;
 }
 
-export function legalPage(doc: LegalDocument, appUrl: string, demo = false): string {
+export function legalPage(
+  doc: LegalDocument,
+  appUrl: string,
+  demo = false,
+  scheduling = false,
+): string {
   lastHeadingId = '';
   const html = markdown.parse(legalSource(doc), { async: false });
   const body = `<main class="doc">${html}</main>`;
   return layout(`${LEGAL_TITLES[doc]} | ${COMPANY.product}`, DESCRIPTIONS[doc], appUrl, body, '', {
     path: `/${doc}`,
     demo,
+    scheduling,
   });
 }
 
 /** An address the public site does not have: a real 404, in the site's own
  * layout, with the way home. English first, then Spanish. */
-export function notFoundPage(appUrl: string, demo = false): string {
+export function notFoundPage(appUrl: string, demo = false, scheduling = false): string {
   return layout(
     `Page not found | ${COMPANY.product}`,
     'There is no page at this address.',
@@ -600,6 +640,6 @@ export function notFoundPage(appUrl: string, demo = false): string {
 <p lang="es">No hay ninguna página en esta dirección. <a href="/">Ir a la página principal de ${COMPANY.product}</a></p>
 </main>`,
     '',
-    { demo },
+    { demo, scheduling },
   );
 }

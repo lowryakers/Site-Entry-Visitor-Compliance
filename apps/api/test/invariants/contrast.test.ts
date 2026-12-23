@@ -132,11 +132,59 @@ const PAIRS: Pair[] = [
     bg: s('ink'),
   },
   { kind: 'text', what: 'public: footer white on ink', fg: WHITE, bg: s('ink') },
+  // The Sunset Orange accents (decision 0114). Text on them is white; as text
+  // themselves they are display sizes only (e2e/home-contrast.spec.ts measures
+  // every use against the pixels behind it).
+  { kind: 'text', what: 'public: white on accent button', fg: WHITE, bg: s('accent') },
+  { kind: 'text', what: 'public: white on accent-700 (hover)', fg: WHITE, bg: s('accent-700') },
+  {
+    kind: 'text',
+    what: 'public: teal-900 on the white button (dark areas)',
+    fg: s('teal-900'),
+    bg: WHITE,
+  },
+  {
+    kind: 'text',
+    what: 'public: white on the gradient’s light end',
+    fg: WHITE,
+    bg: s('stage-light'),
+  },
+  {
+    kind: 'text',
+    what: 'public: accent-700 icons on accent-tint',
+    fg: s('accent-700'),
+    bg: s('accent-tint'),
+  },
   {
     kind: 'large text',
-    what: 'public: mint display heading on teal (closing band)',
-    fg: s('mint'),
+    what: 'public: accent display text on paper',
+    fg: s('accent'),
+    bg: s('paper'),
+  },
+  { kind: 'large text', what: 'public: accent display text on white', fg: s('accent'), bg: WHITE },
+  {
+    kind: 'large text',
+    what: 'public: accent-on-dark display text on teal (dark chapters)',
+    fg: s('accent-on-dark'),
     bg: s('teal'),
+  },
+  {
+    kind: 'text',
+    what: 'public: accent-on-dark on teal-900 (gradient’s dark end)',
+    fg: s('accent-on-dark'),
+    bg: s('teal-900'),
+  },
+  {
+    kind: 'large text',
+    what: 'public: accent-on-dark display text on the gradient’s light end',
+    fg: s('accent-on-dark'),
+    bg: s('stage-light'),
+  },
+  {
+    kind: 'border',
+    what: 'public: the story’s orange bar on the gradient’s light end',
+    fg: s('accent-on-dark'),
+    bg: s('stage-light'),
   },
   // ── Public site: focus rings (wherever each is drawn) ──
   { kind: 'focus ring', what: 'public: ring on cream paper', fg: PUBLIC_RING, bg: s('paper') },
@@ -159,6 +207,18 @@ const PAIRS: Pair[] = [
     what: 'public: white ring inside teal areas',
     fg: TEAL_AREA_RING,
     bg: s('teal'),
+  },
+  {
+    kind: 'focus ring',
+    what: 'public: white ring on the gradient’s light end',
+    fg: TEAL_AREA_RING,
+    bg: s('stage-light'),
+  },
+  {
+    kind: 'focus ring',
+    what: 'public: accent button, white gap against the button',
+    fg: WHITE,
+    bg: s('accent'),
   },
   {
     kind: 'focus ring',

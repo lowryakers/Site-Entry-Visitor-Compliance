@@ -328,6 +328,7 @@ export function costGuidePage(
   appUrl: string,
   demo = false,
   competitors: readonly Competitor[] = COMPETITORS,
+  scheduling = false,
 ): string {
   const t = (key: Key, values: Record<string, string> = {}) => fill(COST_TEXT[key][lang], values);
   const pair = (p: Pair, values: Record<string, string> = {}) => fill(p[lang], values);
@@ -471,6 +472,7 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
   return layout(t('title', { year: costGuideYear() }), t('description'), appUrl, body, STYLE, {
     path,
     demo,
+    scheduling,
     signupFrom: COST_GUIDE_FROM,
     lang,
     alternates: COST_GUIDE_PATHS,
@@ -490,7 +492,8 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
 }
 
 /** Both languages, by path. */
-export const costGuidePages = (appUrl: string, demo = false) =>
+export const costGuidePages = (appUrl: string, demo = false, scheduling = false) =>
   (['en', 'es'] as const).map(
-    (lang) => [COST_GUIDE_PATHS[lang], costGuidePage(lang, appUrl, demo)] as const,
+    (lang) =>
+      [COST_GUIDE_PATHS[lang], costGuidePage(lang, appUrl, demo, COMPETITORS, scheduling)] as const,
   );

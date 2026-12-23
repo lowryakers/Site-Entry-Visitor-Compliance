@@ -36,7 +36,7 @@ export const recordRoutes =
   (
     db: Database,
     publicUrl: string,
-    options: { demoEnabled?: boolean; now?: () => Date } = {},
+    options: { demoEnabled?: boolean; schedulingEnabled?: boolean; now?: () => Date } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
@@ -46,7 +46,12 @@ export const recordRoutes =
     const pageFor = (through: string) => {
       if (cached?.through !== through) {
         const page = readRecord(db, through).then((view) =>
-          recordPage(view, appUrl, options.demoEnabled === true),
+          recordPage(
+            view,
+            appUrl,
+            options.demoEnabled === true,
+            options.schedulingEnabled === true,
+          ),
         );
         cached = { through, page };
         // A failed read is not kept: the next request tries again.
@@ -75,7 +80,14 @@ export const recordRoutes =
             .code(503)
             .header('cache-control', 'no-store')
             .type('text/html; charset=utf-8')
-            .send(recordPage({ state: 'unavailable' }, appUrl, options.demoEnabled === true));
+            .send(
+              recordPage(
+                { state: 'unavailable' },
+                appUrl,
+                options.demoEnabled === true,
+                options.schedulingEnabled === true,
+              ),
+            );
         }
       },
     );

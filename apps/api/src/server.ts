@@ -428,10 +428,13 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   );
   // "Visitor sign-in by Entrisa": a count per place and day, then /for-your-site (decision 0097).
   await app.register(siteLinkRoutes(deps.db, deps.now));
-  await app.register(toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true }));
+  await app.register(
+    toolsRoutes(publicUrl, { demoEnabled: deps.demoEnabled === true, schedulingEnabled }),
+  );
   await app.register(
     recordRoutes(deps.db, publicUrl, {
       demoEnabled: deps.demoEnabled === true,
+      schedulingEnabled,
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );

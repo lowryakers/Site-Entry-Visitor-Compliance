@@ -19,7 +19,7 @@ const STYLE = `
 .fys .cta.ghost:hover{background:var(--mint-100)}
 `;
 
-export function forYourSitePage(appUrl: string, demo = false): string {
+export function forYourSitePage(appUrl: string, demo = false, scheduling = false): string {
   const app = appUrl.replace(/\/+$/, '');
   const signup = `${app}/signup?from=${encodeURIComponent(FOR_YOUR_SITE_PATH.slice(1))}`;
   const body = `<main class="doc fys">
@@ -35,6 +35,6 @@ export function forYourSitePage(appUrl: string, demo = false): string {
     appUrl,
     body,
     STYLE,
-    { path: FOR_YOUR_SITE_PATH, demo, signupFrom: 'for-your-site', noindex: true },
+    { path: FOR_YOUR_SITE_PATH, demo, scheduling, signupFrom: 'for-your-site', noindex: true },
   );
 }

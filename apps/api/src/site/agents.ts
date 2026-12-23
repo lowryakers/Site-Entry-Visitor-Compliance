@@ -108,7 +108,7 @@ const STYLE = `
 .agents .md{display:inline-flex;align-items:center;min-height:44px}
 `;
 
-export function agentsPage(appUrl: string, demo = false): string {
+export function agentsPage(appUrl: string, demo = false, scheduling = false): string {
   const g = guide(demo);
   const app = appUrl.replace(/\/+$/, '');
   const body = `<main class="doc agents">
@@ -130,7 +130,7 @@ ${g.rules.map((r) => `<li>${toHtml(r, app)}</li>`).join('\n')}
     appUrl,
     body,
     STYLE,
-    { path: AGENTS_PATHS.page, demo },
+    { path: AGENTS_PATHS.page, demo, scheduling },
   );
 }
 

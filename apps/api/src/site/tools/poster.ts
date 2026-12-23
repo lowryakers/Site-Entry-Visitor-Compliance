@@ -104,6 +104,7 @@ export function posterFormPage(
   appUrl: string,
   demo = false,
   refused?: { values: PosterInput; errors: Partial<Record<FieldError, string>> },
+  scheduling = false,
 ): string {
   const v = refused?.values ?? { siteName: '', link: '', languages: 'en' as const };
   const e = refused?.errors ?? {};
@@ -146,11 +147,17 @@ ${phoneSection(appUrl, TOOL_PATHS.poster)}
   return layout(TITLE, DESCRIPTION, appUrl, body, POSTER_STYLE, {
     path: TOOL_PATHS.poster,
     demo,
+    scheduling,
   });
 }
 
 /** The printable poster: the code, the words, the link in full. */
-export function posterResultPage(appUrl: string, poster: PosterInput, demo = false): string {
+export function posterResultPage(
+  appUrl: string,
+  poster: PosterInput,
+  demo = false,
+  scheduling = false,
+): string {
   const es = poster.languages === 'en-es';
   const both = (key: keyof typeof TOOLS_TEXT, cls: string) =>
     `<p class="${cls}">${TOOLS_TEXT[key].en}</p>${es ? `\n<p class="${cls}" lang="es">${TOOLS_TEXT[key].es}</p>` : ''}`;
@@ -176,6 +183,7 @@ ${phoneSection(appUrl, TOOL_PATHS.poster, t('posterUpsell'))}
   // Not the form's canonical page: no path, so no canonical link; noindex in the header.
   return layout(TITLE, DESCRIPTION, appUrl, body, POSTER_STYLE, {
     demo,
+    scheduling,
     scripts: ['/site/print-v1.js'],
   });
 }

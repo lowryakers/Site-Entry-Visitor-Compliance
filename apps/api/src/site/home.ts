@@ -5,14 +5,7 @@
 // rules in layout(), so the legal pages never load it.
 import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
-import {
-  escapeHtml,
-  guidesRow,
-  GUIDES_ROW_STYLE,
-  type JsonLdNode,
-  layout,
-  softwareApplication,
-} from './pages.ts';
+import { escapeHtml, type JsonLdNode, layout, SITE_MARK, softwareApplication } from './pages.ts';
 import {
   CSS_DELIVERY,
   DELIVERY_FAQ,
@@ -22,7 +15,6 @@ import {
 } from './delivery.ts';
 import { CSS_WHO, industriesSection } from './industries.ts';
 import { PRICING_TEXT as P, SAMPLE_PACKET_PATH } from './pricing.ts';
-import { publicPagesFor } from './registry.ts';
 import { CSS_TRY, tryBand, tryEn } from './try.ts';
 import { CSS_VIDEO, videoSection } from './video.ts';
 
@@ -34,11 +26,12 @@ img,svg{display:block}
 section{scroll-margin-top:84px}
 .display,h2{text-wrap:balance}
 .display{font-family:var(--display);font-weight:500;letter-spacing:-.02em;line-height:1.04;margin:0}
-.display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--teal)}
+/* The accent as text only at display sizes (24px and up): 4.48:1 on paper. */
+.display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--accent)}
 h2.display{font-size:clamp(38px,4.6vw,64px)}
 .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);line-height:1.55;max-width:34rem;margin:0}
 main p,main li,.lead{text-wrap:pretty}
-.sec{padding:112px 0}
+.sec{padding:128px 0}
 .sec.tight{padding-top:0}
 .sec-head{max-width:46rem;margin-bottom:56px}
 .sec-head h2{margin:14px 0 18px}
@@ -46,30 +39,47 @@ main p,main li,.lead{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 17px/1 var(--sans);text-decoration:none;border:2px solid transparent;transition:transform .15s,background .15s}
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:none}
-.btn.primary{background:var(--teal);color:#fff;box-shadow:0 10px 24px -10px rgba(3,110,126,.7)}
-.btn.primary:hover{background:var(--teal-700)}
-.btn.primary:active{background:var(--teal-900)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 10px 24px -10px rgba(200,67,20,.6)}
+.btn.primary:hover,.btn.primary:active{background:var(--accent-700)}
 .btn.primary:focus-visible{box-shadow:0 0 0 3px #fff}
-.btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,31,42,.25)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,59,60,.3)}
 .btn.ghost:hover{border-color:var(--ink)}
-.btn.ghost:active{background:rgba(11,31,42,.08)}
+.btn.ghost:active{background:rgba(11,59,60,.08)}
 .btn.light{background:#fff;color:var(--teal-900)}
-.btn.light:active{background:var(--mint-100)}
-.closer :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
+.btn.light:active{background:var(--paper-2)}
+/* On the dark teal chapters: a white button with teal text, a white outline, white rings. */
+.on-dark .btn.primary{background:#fff;color:var(--teal-900);box-shadow:none}
+.on-dark .btn.primary:hover,.on-dark .btn.primary:active{background:var(--paper-2)}
+.on-dark .btn.ghost{color:#fff;border-color:rgba(255,255,255,.85)}
+.on-dark .btn.ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+.closer :focus-visible,.on-dark :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
 .btn svg{width:18px;height:18px}
-.dot{width:9px;height:9px;border-radius:50%;background:#1BB37B;box-shadow:0 0 0 4px rgba(27,179,123,.2)}
+.dot{width:9px;height:9px;border-radius:50%;background:#12805C;box-shadow:0 0 0 4px rgba(18,128,92,.2)}
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .yn span{display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:11px;border:1.5px solid #CBD5D9;font-weight:700;font-size:14px;color:#33464f}
 .yn span.on{background:var(--teal);border-color:var(--teal);color:#fff}
 .yn svg{width:14px;height:14px}
 @media (max-width:720px){
-  .sec{padding:72px 0}
+  .sec{padding:84px 0}
   .sec.tight{padding-top:0}
   .sec-head{margin-bottom:36px}
   .btn{width:100%}
   .actions{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
+/* Headings and product previews rise 18px into place as they come into view,
+   only where scroll-driven animation is supported and motion is welcome; with
+   no support, reduced motion or in print they are simply there. They move but
+   never fade: text at part opacity is below AA for that moment, so nothing on
+   the page is ever drawn that way. Fill forwards, not both: until it starts to
+   enter (off screen) it sits where it belongs, so a link to it (#pricing,
+   #audit) lands where it should. A non-zero duration, which Firefox needs. */
+@keyframes rise{from{translate:0 18px}to{translate:none}}
+@supports (animation-timeline:view()){
+  @media screen and (prefers-reduced-motion:no-preference){
+    main h2.display,.panel,.how-player,.stop-ui,.plan.rec{animation:rise 1ms ease-out forwards;animation-timeline:view();animation-range:entry 0% entry 100%}
+  }
+}
 `;
 
 const CSS_HERO = `
@@ -81,12 +91,12 @@ const CSS_HERO = `
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
 .fine strong{color:var(--ink)}
-.fine a.fine-price{color:#036E7E;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.fine a.fine-price{color:var(--teal);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 .stage{position:relative;height:700px}
-.block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:radial-gradient(120% 80% at 80% 0%,rgba(95,207,188,.38),transparent 55%),linear-gradient(160deg,#0A8396 0%,var(--teal) 45%,var(--teal-900) 120%)}
-.block::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
+.block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:var(--glow),var(--stage)}
+.block::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
 .sample{position:absolute;left:28px;bottom:12px;font-size:13px;color:rgba(255,255,255,.85);z-index:1}
-.phone{position:absolute;left:58px;top:40px;width:304px;height:620px;border-radius:50px;background:var(--ink);padding:11px;box-shadow:0 40px 80px -20px rgba(0,0,0,.55),0 0 0 2px #26414f inset;z-index:2}
+.phone{position:absolute;left:58px;top:40px;width:304px;height:620px;border-radius:50px;background:var(--ink);padding:11px;box-shadow:var(--lift),0 0 0 2px #26414f inset;z-index:2}
 .screen{position:relative;height:100%;border-radius:40px;background:#F7F8F8;overflow:hidden;color:var(--ink)}
 .island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:99px;background:var(--ink);z-index:3}
 .status{display:flex;justify-content:space-between;padding:14px 26px 0;font:700 13px var(--sans);height:46px}
@@ -127,7 +137,7 @@ const CSS_HERO = `
 .person span{font-size:12.5px;color:#586a73}
 .person time{font:600 12.5px var(--sans);color:#33464f}
 .chip{position:absolute;display:inline-flex;align-items:center;gap:10px;background:#fff;border-radius:999px;padding:11px 18px 11px 12px;font-weight:700;font-size:15px;color:var(--ink);box-shadow:var(--shadow);z-index:5;white-space:nowrap}
-.chip i{width:26px;height:26px;border-radius:50%;background:#1BB37B;display:grid;place-items:center;flex:none;color:#fff}
+.chip i{width:26px;height:26px;border-radius:50%;background:#12805C;display:grid;place-items:center;flex:none;color:#fff}
 .chip i svg{width:14px;height:14px}
 .chip.c1{right:34px;top:150px}
 .chip.c2{right:-14px;top:52px}
@@ -152,6 +162,10 @@ const CSS_HERO = `
   .chip.c1{left:14px;top:20px;right:auto}
   .chip.c2{right:14px;top:62px}
   .chip.c3{display:none}
+  /* "See the audit packet" is a plain link on a phone (still a 44px target),
+     so the product picture starts higher. */
+  .hero .actions a.btn.ghost[href="#audit"]{width:auto;min-height:44px;margin:0 auto;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+  .hero .actions a.btn.ghost[href="#audit"]:hover{transform:none;text-decoration-thickness:3px}
 }
 `;
 
@@ -165,11 +179,11 @@ const CSS_PROBLEM = `
 .lvl .clip{position:absolute;right:26px;bottom:-18px;width:96px;transform:rotate(8deg);opacity:.9}
 .lvl:first-child{padding-right:130px}
 .quote{grid-column:1/-1;background:var(--ink);color:#fff;box-shadow:none;padding:56px clamp(28px,6vw,88px);display:flex;align-items:center}
-.quote::before{content:'\\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--display);color:var(--teal)}
+.quote::before{content:'\\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--display);color:var(--accent-on-dark)}
 .quote p{font:500 clamp(28px,3.7vw,52px)/1.12 var(--display);letter-spacing:-.015em;color:#fff;max-width:none;position:relative}
 .stakes{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
-.stakes li{background:#FBF3E4;border:1px solid #EBD9B3;border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
-.stakes svg{width:26px;height:26px;color:#A5640A;flex:none}
+.stakes li{background:var(--accent-tint);border:1px solid var(--accent-border);border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
+.stakes svg{width:26px;height:26px;color:var(--accent-700);flex:none}
 .stakes b{font:600 19px/1.25 var(--sans)}
 @media (max-width:1100px){
   .levels{grid-template-columns:1fr}
@@ -189,7 +203,7 @@ const CSS_PROBLEM = `
 const CSS_FACTS = `
 .facts{background:var(--ink);color:#fff;padding:72px 0}
 .facts h2{font-size:clamp(30px,3.2vw,46px);color:#fff;margin:0 0 40px}
-.facts h2 em,.facts b em{color:var(--mint)}
+.facts h2 em,.facts b em{color:var(--accent-on-dark)}
 .facts ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
 .facts li{display:flex;align-items:center;padding:6px 32px;border-left:1px solid rgba(255,255,255,.16)}
 .facts li:first-child{border-left:0;padding-left:0}
@@ -209,9 +223,20 @@ const CSS_FACTS = `
 `;
 
 const CSS_PLAN = `
+/* "Three steps": the hero's backdrop (gradient, glow, dots), so the page reads
+   in chapters. The glow and the dots start below the heading, fading in, and
+   the dots stay out of the text column, so the accent and the dimmed steps
+   keep their contrast over what is really behind them (e2e/home-contrast.spec.ts). */
+.story{position:relative;color:#fff;background:var(--stage)}
+.story::before,.story::after{content:'';position:absolute;pointer-events:none}
+.story::before{inset:260px 0 0 50%;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,transparent,#000 220px,transparent 92%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 220px,transparent 92%)}
+.story::after{inset:240px 0 0;background:var(--glow) 0 0/100% min(100%,1100px) no-repeat;mask-image:linear-gradient(180deg,transparent,#000 260px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 260px)}
+.story>.wrap{position:relative;z-index:1}
+.story .sec-head h2{color:#fff}
+.story .sec-head h2 em{color:var(--accent-on-dark)}
 .how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.how-grid article{background:#fff;border-radius:var(--r-lg);padding:28px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column}
-.viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--mint-100),#EEF7F4);display:grid;place-items:center;position:relative;overflow:hidden}
+.how-grid article{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:28px;box-shadow:var(--lift);display:flex;flex-direction:column}
+.viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--paper),var(--paper-2));display:grid;place-items:center;position:relative;overflow:hidden}
 .num{font:500 56px/1 var(--display);font-synthesis:none;color:var(--teal);margin:26px 0 6px;letter-spacing:-.01em}
 .how-grid h3{font:500 29px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 10px}
 .how-grid p{margin:0;color:var(--muted)}
@@ -221,8 +246,8 @@ const CSS_PLAN = `
 .qr-sign b{display:block;font-size:13.5px;margin-top:9px}
 .qr-sign small{color:#586a73;font-size:12px}
 .checklist{width:78%;display:grid;gap:10px}
-.checklist div{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;box-shadow:0 6px 16px -8px rgba(11,31,42,.3)}
-.checklist i{width:24px;height:24px;border-radius:50%;background:#1BB37B;display:grid;place-items:center;flex:none;color:#fff}
+.checklist div{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;box-shadow:0 6px 16px -8px rgba(11,59,60,.3)}
+.checklist i{width:24px;height:24px;border-radius:50%;background:#12805C;display:grid;place-items:center;flex:none;color:#fff}
 .checklist i svg{width:13px;height:13px}
 .checklist span{margin-left:auto;font:700 12px var(--sans);color:var(--teal-700);background:var(--mint-100);padding:3px 9px;border-radius:99px}
 .mini-live{width:78%;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}
@@ -235,21 +260,63 @@ const CSS_PLAN = `
 @media (max-width:1100px){
   .how-grid{grid-template-columns:1fr}
   .how-grid article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center}
-  .how-grid .viz{grid-row:span 3;height:260px}
+  .how-grid .viz{height:260px}
 }
 @media (max-width:720px){
   .how-grid article{display:flex;flex-direction:column;align-items:stretch;padding:22px}
   .how-grid .viz{height:auto;min-height:220px;padding:24px 0}
   .mini-live{width:88%}
 }
+/* The scroll story (wide screens, scroll-driven animation, motion welcome):
+   the product picture stays pinned below the header while the three steps
+   scroll past, and shows the step at the middle of the screen. Each step's
+   words are their own view timeline; the pictures (in the second column,
+   overlapping, sticky) and the orange bar follow them. Otherwise, and before
+   any of this applies, the three cards above. Nothing traps focus or scroll:
+   the steps are plain text in a taller column. */
+/* A picture swaps whole (step timing, never part opacity: its words would be
+   below AA for that moment), as its step's top reaches the middle (30% of the
+   step's cover range); the next one rises 16px into place, on top. */
+@keyframes viz-first{0%,70%{opacity:1;animation-timing-function:step-end}70.1%,100%{opacity:0}}
+@keyframes viz-mid{0%{opacity:0;translate:0 16px;animation-timing-function:step-end}30%{opacity:1;translate:0 16px;animation-timing-function:ease-out}38%,70%{opacity:1;translate:none;animation-timing-function:step-end}70.1%,100%{opacity:0;translate:none}}
+@keyframes viz-last{0%{opacity:0;translate:0 16px;animation-timing-function:step-end}30%{opacity:1;translate:0 16px;animation-timing-function:ease-out}38%,100%{opacity:1;translate:none}}
+@keyframes step-on{0%,25%{opacity:.72}37%,62%{opacity:1}74%,100%{opacity:.72}}
+@keyframes bar-on{0%,25%{transform:scaleY(0)}37%,62%{transform:scaleY(1)}74%,100%{transform:scaleY(0)}}
+@supports (animation-timeline:view()) and (timeline-scope:none){
+  @media screen and (min-width:1101px) and (prefers-reduced-motion:no-preference){
+    /* The picture is taller than a step, so the first step starts and the last
+       ends half the difference further out: it is pinned for all three. */
+    .how-grid{--viz-h:min(500px,calc(100vh - 140px));--step-h:max(44vh,300px);--pin-gap:max(0px,calc((var(--viz-h) - var(--step-h)) / 2));grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 72px;timeline-scope:--step-1,--step-2,--step-3}
+    .how-grid article{display:contents}
+    .step-copy{grid-column:1;min-height:var(--step-h);display:flex;flex-direction:column;justify-content:center;position:relative;padding-left:36px;animation:step-on 1ms linear both;animation-range:cover 0% cover 100%}
+    .step-copy::before{content:'';position:absolute;left:0;top:calc(50% - 64px);width:6px;height:128px;border-radius:9px;background:var(--accent-on-dark);animation:bar-on 1ms linear both;animation-range:cover 0% cover 100%}
+    .step-copy .num,.step-copy h3,.step-copy p{color:#fff}
+    .step-copy .num{margin-top:0}
+    .how-grid h3{font-size:clamp(36px,3vw,44px)}
+    .how-grid p{font-size:20px}
+    .how-grid .viz{grid-column:2;grid-row:1/4;align-self:start;position:sticky;top:calc(50vh - var(--viz-h) / 2);height:var(--viz-h);border-radius:var(--r-lg);box-shadow:var(--lift);animation:1ms linear both;animation-range:cover 0% cover 100%}
+    .how-grid .viz>*{scale:1.25}
+    .how-grid .checklist,.how-grid .mini-live{width:68%}
+    .step-1 .step-copy{grid-row:1;view-timeline-name:--step-1;margin-top:var(--pin-gap)}
+    .step-2 .step-copy{grid-row:2;view-timeline-name:--step-2}
+    .step-3 .step-copy{grid-row:3;view-timeline-name:--step-3;margin-bottom:var(--pin-gap)}
+    .step-1 .step-copy,.step-1 .step-copy::before{animation-timeline:--step-1}
+    .step-2 .step-copy,.step-2 .step-copy::before{animation-timeline:--step-2}
+    .step-3 .step-copy,.step-3 .step-copy::before{animation-timeline:--step-3}
+    .step-1 .viz{animation-name:viz-first;animation-timeline:--step-1}
+    .step-2 .viz{animation-name:viz-mid;animation-timeline:--step-2}
+    .step-3 .viz{animation-name:viz-last;animation-timeline:--step-3}
+  }
+}
 `;
-
 const CSS_SUCCESS = `
-.counts{background:var(--ink);color:#fff}
+.counts{position:relative;background:radial-gradient(70% 60% at 85% 100%,rgba(19,85,87,.95),transparent 70%),var(--ink);color:#fff}
+.counts::before{content:'';position:absolute;inset:0;pointer-events:none;background-image:var(--dots);background-size:26px 26px;mask-image:radial-gradient(55% 55% at 85% 100%,#000,transparent);-webkit-mask-image:radial-gradient(55% 55% at 85% 100%,#000,transparent)}
+.counts>.wrap{position:relative}
 .counts .sec-head h2{color:#fff}
-.counts .sec-head h2 em{color:var(--mint)}
+.counts .sec-head h2 em{color:var(--accent-on-dark)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
-.panel{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column}
+.panel{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column;box-shadow:var(--lift)}
 .panel .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .panel .title{font:700 19px var(--sans);margin:0}
 .badge-offline{display:inline-flex;align-items:center;gap:8px;background:var(--mint-100);color:var(--teal-900);font:700 12.5px var(--sans);padding:6px 12px;border-radius:99px}
@@ -258,12 +325,12 @@ const CSS_SUCCESS = `
 .meter{margin:14px 0 8px;font-weight:700;font-size:15px;display:flex;justify-content:space-between}
 .meter span+span{color:#586a73;font-weight:600}
 .bar{height:10px;border-radius:99px;background:#E4EAEC;overflow:hidden}
-.bar i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--teal),#1BB37B);border-radius:99px}
+.bar i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--teal),#12805C);border-radius:99px}
 .roll{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
 .roll li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:#F4F7F7;font-weight:700;font-size:15.5px}
 .roll li span.m{margin-left:auto;font-weight:600;font-size:13px;color:#586a73}
 .roll .cb{width:26px;height:26px;border-radius:8px;border:2px solid #AAB9BF;display:grid;place-items:center;flex:none;background:#fff;color:#fff}
-.roll li.ok .cb{background:#1BB37B;border-color:#1BB37B}
+.roll li.ok .cb{background:#12805C;border-color:#12805C}
 .roll li.ok .cb svg{width:14px;height:14px}
 .roll li.open{background:#FFF5DD}
 .roll li.open .cb{border-color:var(--amber)}
@@ -286,7 +353,7 @@ const CSS_PRICING = `
 .price-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
 .plan{display:flex;flex-direction:column;justify-content:center;background:#fff;border-radius:var(--r-lg);padding:38px;box-shadow:0 0 0 1px var(--line);position:relative}
 .plan p{margin:0}
-.plan.rec{background:var(--teal);color:#fff;box-shadow:0 30px 60px -28px rgba(3,110,126,.8)}
+.plan.rec{background:var(--teal);color:#fff;box-shadow:var(--lift)}
 .plan .badge{display:inline-block;align-self:flex-start;background:var(--amber);color:#2b1d00;font:700 13.5px var(--sans);padding:6px 13px;border-radius:99px;margin:0 0 16px}
 .plan .tier{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--muted)}
 .plan.rec .tier{color:#fff}
@@ -303,7 +370,7 @@ const CSS_PRICING = `
 .price-facts .clock{font-weight:700;font-size:18px}
 .price-facts ul{list-style:none;padding:0}
 .price-facts li{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
-.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#1BB37B;border-radius:50%;padding:3px}
+.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#12805C;border-radius:50%;padding:3px}
 .price-facts .sample-packet{margin:4px 0 0}
 .price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
@@ -314,43 +381,48 @@ const CSS_PRICING = `
 `;
 
 const CSS_FAQ = `
+.faq-sec{padding-bottom:56px}
 section[aria-labelledby="faq"]{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:64px;align-items:start}
 section[aria-labelledby="faq"] .sec-head{margin:0}
-details.faq{border-top:1px solid var(--line)}
-details.faq:last-of-type{border-bottom:1px solid var(--line)}
-details.faq summary{cursor:pointer;font:600 19px/1.3 var(--sans);min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;padding:14px 0}
-details.faq summary::-webkit-details-marker{display:none}
-details.faq summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
-details.faq[open] summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
+/* The questions, then Refund & Cancellation and Your data as two more rows
+   (their own class, so the FAQ data never counts them), all closed. */
+.faq-list>details{border-top:1px solid var(--line)}
+.faq-list>details:last-child{border-bottom:1px solid var(--line)}
+.faq-list summary{cursor:pointer;font:600 19px/1.3 var(--sans);min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;padding:14px 0}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
+.faq-list details[open]>summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
 details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
+/* Opening /#refunds or /#data opens the row (the browser opens a <details>
+   around a link's target) and lands it whole below the sticky header: the
+   heading sits just under the summary, so it keeps the summary's height above it. */
+details.fine-row section{position:relative;padding:0 0 26px;max-width:40rem}
+details.fine-row section>h2{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;scroll-margin-top:104px}
+details.fine-row ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
+details.fine-row li::marker{color:var(--teal)}
+details.fine-row li strong{color:var(--ink)}
+details.fine-row p{color:var(--muted);margin:14px 0 0;font-size:16px}
 @media (max-width:1100px){section[aria-labelledby="faq"]{grid-template-columns:1fr;gap:32px}}
-@media (max-width:720px){details.faq summary{font-size:17px}}
+@media (max-width:720px){.faq-list summary{font-size:17px}}
 `;
-
 const CSS_FINE = `
-.fine-print{padding:0 0 112px}
-.fine-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
-.fine-grid section{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line)}
-.fine-grid h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 14px}
-.fine-grid ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
-.fine-grid li::marker{color:var(--teal)}
-.fine-grid li strong{color:var(--ink)}
-.fine-grid p{color:var(--muted);margin:14px 0 0;font-size:16px}
-.fine-grid .stack{display:grid;gap:24px}
-@media (max-width:1100px){.fine-grid{grid-template-columns:1fr}}
-@media (max-width:720px){.fine-print{padding-bottom:72px}.fine-grid section{padding:26px}}
+/* One contact card under the questions: in a row on a wide screen, stacked on a phone. */
+.fine-print{padding:0 0 128px}
+section[aria-labelledby="contact"]{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:12px 40px;background:#fff;border-radius:var(--r-lg);padding:30px 36px;box-shadow:0 0 0 1px var(--line)}
+section[aria-labelledby="contact"] h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0}
+section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
+@media (max-width:1100px){section[aria-labelledby="contact"]{grid-template-columns:1fr;gap:10px}}
+@media (max-width:720px){.fine-print{padding-bottom:84px}section[aria-labelledby="contact"]{padding:26px}}
 `;
-
 const CSS_CLOSER = `
-.closer{background:var(--teal);color:#fff;position:relative;overflow:hidden;text-align:center;padding:120px 0}
-.closer::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.16) 1.4px,transparent 1.6px);background-size:28px 28px;mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent);-webkit-mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent)}
+.closer{background:var(--glow),var(--stage);color:#fff;position:relative;overflow:hidden;text-align:center;padding:136px 0}
+.closer::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:28px 28px;mask-image:linear-gradient(0deg,#000,transparent 45%);-webkit-mask-image:linear-gradient(0deg,#000,transparent 45%)}
 .closer .wrap{position:relative}
 .closer h2{font-size:clamp(40px,5.4vw,76px);margin:0 auto 38px;max-width:18ch;color:#fff}
-.closer h2 em{color:var(--mint)}
+.closer h2 em{color:var(--accent-on-dark)}
 .closer .actions{justify-content:center}
-@media (max-width:720px){.closer{padding:84px 0}}
+@media (max-width:720px){.closer{padding:88px 0}}
 `;
-
 /* ---------------------------------------------------------------- markup */
 
 // Icons, drawn once and reused with <use>. Decorative everywhere.
@@ -404,7 +476,7 @@ ${scheduling ? `      ${deliveryHeroLine()}\n` : ''}      <div class="actions">
           <div class="island"></div>
           <div class="status"><span>9:41</span><i><svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v3H1zM5 6h2v5H5zM9 3.5h2V11H9zM13 1h2v10h-2z" fill="#0B1F2A"/></svg><b></b></i></div>
           <div class="app-head">
-            <div class="site"><img src="/brand/entrisa-mark-light.svg" alt="" width="22" height="22">Riverside Plant</div>
+            <div class="site"><img src="${SITE_MARK}" alt="" width="22" height="22">Riverside Plant</div>
             <div class="lang"><span class="on">EN</span><span>ES</span></div>
           </div>
           <div class="steps-bar"><i class="done"></i><i class="done"></i><i class="done"></i><i></i></div>
@@ -428,7 +500,7 @@ ${scheduling ? `      ${deliveryHeroLine()}\n` : ''}      <div class="actions">
       </div>
       <div class="onsite" aria-hidden="true">
         <div class="head"><p class="title"><span class="dot"></span>On site now</p><span class="pill">4 people</span></div>
-        <div class="person"><div class="av" style="background:#036E7E">DW</div><div><strong>Dana Whitfield</strong><span>Visitor</span></div><time>8:42 AM</time></div>
+        <div class="person"><div class="av" style="background:var(--teal)">DW</div><div><strong>Dana Whitfield</strong><span>Visitor</span></div><time>8:42 AM</time></div>
         <div class="person"><div class="av" style="background:#B7571F">MR</div><div><strong>Marcos Reyes</strong><span>HVAC contractor</span></div><time>8:15 AM</time></div>
         <div class="person"><div class="av" style="background:#5B4BB0">PN</div><div><strong>Priya Nair</strong><span>Auditor</span></div><time>9:05 AM</time></div>
         <div class="person"><div class="av" style="background:#2F6B3F">TB</div><div><strong>Tom Becker</strong><span>Driver</span></div><time>9:20 AM</time></div>
@@ -479,37 +551,46 @@ const facts = `<section class="facts" aria-labelledby="guide-h">
   </div>
 </section>`;
 
-const plan = (signup: string, demo: boolean) => `<section class="sec" aria-labelledby="what">
+const plan = (
+  signup: string,
+  demo: boolean,
+) => `<section class="sec story on-dark" aria-labelledby="what">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="what" class="display">Three steps. <em>No binder.</em></h2>
     </div>
     <div class="how-grid">
-      <article>
+      <article class="step step-1">
         <div class="viz"><div class="qr-sign" aria-hidden="true"><svg viewBox="0 0 25 25" shape-rendering="crispEdges"><path fill="#0B1F2A" d="${QR_PATH}"/></svg><b>Scan to sign in</b><small>Gate · Dock · Front desk</small></div></div>
-        <div class="num" aria-hidden="true">01</div>
-        <h3>Scan</h3>
-        <p>QR code at your gate or dock.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">01</div>
+          <h3>Scan</h3>
+          <p>QR code at your gate or dock.</p>
+        </div>
       </article>
-      <article>
+      <article class="step step-2">
         <div class="viz"><div class="checklist" aria-hidden="true">
           <div><i>${tick}</i>Screening questions</div>
           <div><i>${tick}</i>Rules signed<span>EN / ES</span></div>
           <div><i>${tick}</i>Certificate of insurance</div>
         </div></div>
-        <div class="num" aria-hidden="true">02</div>
-        <h3>Sign</h3>
-        <p>Screening, signed rules, insurance.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">02</div>
+          <h3>Sign</h3>
+          <p>Screening, signed rules, insurance.</p>
+        </div>
       </article>
-      <article>
+      <article class="step step-3">
         <div class="viz"><div class="mini-live" aria-hidden="true">
           <div class="row"><span class="dot"></span>On site now<small>4 people</small></div>
           <div class="row plain">Roll call, no signal needed</div>
           <div class="btns"><span>Roll call</span><span>Audit packet</span></div>
         </div></div>
-        <div class="num" aria-hidden="true">03</div>
-        <h3>Know who's on site</h3>
-        <p>Live list, roll call, audit packet.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">03</div>
+          <h3>Know who's on site</h3>
+          <p>Live list, roll call, audit packet.</p>
+        </div>
       </article>
     </div>
     <div class="actions how-cta">${trialButton(signup)}${demoButton(demo)}</div>
@@ -533,7 +614,7 @@ const packetLine = (what: string, note: string) =>
 const success = `<section class="sec counts" aria-labelledby="counts-h">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="counts-h" class="display">Walk into any audit <em>calm.</em></h2>
+      <h2 id="counts-h" class="display">Roll call and the audit packet, <em>ready when asked.</em></h2>
     </div>
     <div class="pair">
       <div class="panel" role="img" aria-label="Illustration, with sample data: an evacuation roll call showing three of five people accounted for, marked as working without signal.">
@@ -665,28 +746,34 @@ export const homeStructuredData = (scheduling: boolean): readonly JsonLdNode[] =
   },
 ];
 
-// The FAQ and data <section> tags stay bare: tests find them by their exact tag.
-const faq = (scheduling: boolean) => `<div class="sec tight">
+// The FAQ, data and contact <section> tags stay bare: tests find them by their
+// exact tag. Refund & Cancellation and Your data are the list's last two rows,
+// each its reviewed <section> inside a closed <details> of its own class.
+const faq = (scheduling: boolean) => `<div class="sec tight faq-sec">
   <div class="wrap">
 <section aria-labelledby="faq">
     <div class="sec-head">
       <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
     </div>
-    <div>
+    <div class="faq-list">
 ${faqItems(scheduling)
   .map(
     (item) =>
       `  <details class="faq"><summary>${item.question}</summary><p>${item.answer}</p></details>\n`,
   )
-  .join('')}    </div>
+  .join('')}  <details class="fine-row"><summary>Refund &amp; Cancellation</summary>
+${refunds}
+  </details>
+  <details class="fine-row"><summary>Your data</summary>
+${yourData}
+  </details>
+    </div>
 </section>
   </div>
 </div>`;
 
 // The Refund & Cancellation section is reviewed too: word for word.
-const finePrint = `<div class="fine-print">
-  <div class="wrap fine-grid">
-<section aria-labelledby="refunds">
+const refunds = `<section aria-labelledby="refunds">
   <h2 id="refunds">Refund &amp; Cancellation</h2>
   <ul>
     <li><strong>Cancel any time</strong> from the Billing page in ${COMPANY.product}, or by emailing <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>. Cancel during the free trial and you are never charged.</li>
@@ -695,9 +782,9 @@ const finePrint = `<div class="fine-print">
     <li><strong>Your records:</strong> you can sign in and download them for 30 days after your subscription ends; then they are deleted.</li>
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
-</section>
-    <div class="stack">
-<section aria-labelledby="data">
+</section>`;
+
+const yourData = `<section aria-labelledby="data">
   <h2 id="data">Your data</h2>
   <ul>
     <li><strong>Visit records and signed agreements</strong> are kept for the period each site chooses, from 1 to 7 years (2 years unless the site changes it). Every night, records older than that are deleted.</li>
@@ -705,18 +792,20 @@ const finePrint = `<div class="fine-print">
     <li><strong>ID photos:</strong> ${COMPANY.product} does not collect them.</li>
     <li>The details are in the <a href="/privacy">Privacy Policy</a> and the <a href="/dpa">Data Processing Addendum</a>.</li>
   </ul>
-</section>
+</section>`;
+
+const contact = `<div class="fine-print">
+  <div class="wrap">
 <section aria-labelledby="contact">
   <h2 id="contact">Questions?</h2>
   <p>Email <a href="mailto:${COMPANY.email}">${COMPANY.email}</a>.</p>
   <p>Mail by post: ${COMPANY.legalName}, ${COMPANY.mailingAddress}.</p>
   <p>More help: <a href="/support">Support</a>.</p>
 </section>
-    </div>
   </div>
 </div>`;
 
-const closer = (signup: string) => `<section class="closer" aria-labelledby="closer-h">
+const closer = (signup: string) => `<section class="closer on-dark" aria-labelledby="closer-h">
   <div class="wrap">
     <h2 id="closer-h" class="display">Walk into your next audit <em>calm.</em></h2>
     <div class="actions">${trialButton(signup, 'light')}</div>
@@ -731,7 +820,6 @@ export function homePage(
   // Delivery scheduling (decision 0047): its lines and section only while the
   // server switch is on; off, the page is exactly as before.
   const scheduling = options.scheduling === true;
-  const guides = guidesRow(publicPagesFor({ scheduling }));
   // The demo band, under the hero (decision 0049), only while the demo is on.
   const body = `${ICONS}
 <main>
@@ -745,9 +833,8 @@ ${scheduling ? `${deliverySection(icon)}\n` : ''}${who}
 ${success}
 ${pricing(signup, scheduling)}
 ${faq(scheduling)}
-${finePrint}
+${contact}
 ${closer(signup)}
-${guides}
 </main>`;
   return layout(
     `Visitor Sign-In App for Plants & Warehouses | ${COMPANY.product}`,
@@ -767,14 +854,14 @@ ${guides}
       CSS_CLOSER +
       (options.demo ? CSS_TRY : '') +
       CSS_VIDEO +
-      (scheduling ? CSS_DELIVERY : '') +
-      (guides ? GUIDES_ROW_STYLE : ''),
+      (scheduling ? CSS_DELIVERY : ''),
     // The industry cards' script (decision 0046): the front page only.
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
       scripts: ['/site/industries-v1.js', '/site/video-v9.js'],
       demo: options.demo === true,
+      scheduling,
     },
   );
 }

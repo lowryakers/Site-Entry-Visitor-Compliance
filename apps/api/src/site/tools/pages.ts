@@ -88,7 +88,7 @@ export const SHEET_FAQ: readonly (readonly [ToolsKey, ToolsKey])[] = [
   ['sheetQ3', 'sheetA3'],
 ];
 
-export function sheetsPage(appUrl: string, demo = false): string {
+export function sheetsPage(appUrl: string, demo = false, scheduling = false): string {
   const path = TOOL_PATHS.sheets;
   const faq = SHEET_FAQ.map(([q, a]) => [t(q), t(a)] as const);
   const body = `<main class="doc tool">
@@ -115,6 +115,7 @@ ${phoneSection(appUrl, path)}
     {
       path,
       demo,
+      scheduling,
       jsonLd: [
         {
           '@type': 'FAQPage',
@@ -129,7 +130,7 @@ ${phoneSection(appUrl, path)}
   );
 }
 
-export function policyPage(appUrl: string, demo = false): string {
+export function policyPage(appUrl: string, demo = false, scheduling = false): string {
   const path = TOOL_PATHS.policy;
   // The sections, from the template itself: the page can never list one it lacks.
   const sections = procedureBlocks(procedureText())
@@ -163,11 +164,11 @@ ${phoneSection(appUrl, path, t('policyInApp'))}
     appUrl,
     body,
     TOOL_STYLE,
-    { path, demo },
+    { path, demo, scheduling },
   );
 }
 
-export function healthPage(appUrl: string, demo = false): string {
+export function healthPage(appUrl: string, demo = false, scheduling = false): string {
   const path = TOOL_PATHS.health;
   const questions = foodScreeningQuestions();
   const pdf = toolFile('entrisa-visitor-health-questionnaire-v1.pdf');
@@ -195,6 +196,6 @@ ${phoneSection(appUrl, path, t('healthPhone'))}
     appUrl,
     body,
     TOOL_STYLE,
-    { path, demo },
+    { path, demo, scheduling },
   );
 }

@@ -245,7 +245,12 @@ const COMPARE_STYLE = `
 `;
 
 /** One comparison page. */
-export function comparePage(c: Competitor, appUrl: string, demo = false): string {
+export function comparePage(
+  c: Competitor,
+  appUrl: string,
+  demo = false,
+  scheduling = false,
+): string {
   const name = escapeHtml(c.name);
   const product = escapeHtml(c.product);
   const entrisa = escapeHtml(COMPANY.product);
@@ -341,6 +346,7 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
   return layout(c.title, c.description.en, appUrl, body, COMPARE_STYLE + MATRIX_TABLE_STYLE, {
     path,
     demo,
+    scheduling,
     signupFrom: c.slug,
     // The page's own node; layout() adds the Organization, the WebPage and
     // the breadcrumb around it (decision 0054).
@@ -359,5 +365,5 @@ ${questions.map((x) => `<details class="faq"><summary>${x.q}</summary><p>${x.a}<
 }
 
 /** Every comparison page, by path. */
-export const comparePages = (appUrl: string, demo = false) =>
-  COMPETITORS.map((c) => [`/${c.slug}`, comparePage(c, appUrl, demo)] as const);
+export const comparePages = (appUrl: string, demo = false, scheduling = false) =>
+  COMPETITORS.map((c) => [`/${c.slug}`, comparePage(c, appUrl, demo, scheduling)] as const);
