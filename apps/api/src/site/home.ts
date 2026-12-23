@@ -541,7 +541,7 @@ const problem = `<section class="sec problem" aria-labelledby="problem-h">
 
 const facts = `<section class="facts" aria-labelledby="guide-h">
   <div class="wrap">
-    <h2 id="guide-h" class="display">No kiosk. <em>No clipboard.</em></h2>
+    <h2 id="guide-h" class="display">Their phone. <em>No clipboard.</em></h2>
     <ul>
       <li><b><em>English</em> and Spanish</b></li>
       <li><b>No app to <em>install</em></b></li>
