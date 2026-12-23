@@ -16,7 +16,12 @@ import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const shot = async (page: Page, name: string, fullPage = false) => {
   mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: new URL(`home-${name}.png`, SHOTS).pathname, fullPage });
+  // A whole page at CSS pixels: at an iPhone's 3x it would pass WebKit's 32767px limit.
+  await page.screenshot({
+    path: new URL(`home-${name}.png`, SHOTS).pathname,
+    fullPage,
+    ...(fullPage ? { scale: 'css' as const } : {}),
+  });
 };
 const DESKTOP = { width: 1280, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
