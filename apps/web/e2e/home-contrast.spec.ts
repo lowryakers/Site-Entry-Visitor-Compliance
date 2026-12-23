@@ -2,10 +2,14 @@
 // really behind them: every element on the front page whose own text is drawn
 // in --accent or --accent-on-dark, found by its computed colour (so a use
 // added later is checked without anyone listing it), and on a wide screen the
-// scroll story's dimmed steps. For each, the text is made transparent and the
-// element's box is photographed: every pixel left is background (the hero
-// gradient, its glow and its dots included), and the lowest contrast against
-// any of them is the one that counts. Display text (24px and up, or 18.66px
+// scroll story's dimmed steps. The text is made transparent and each
+// element's box is cut from a photograph of the screen: every pixel left is
+// background (the hero gradient, its glow and its dots included), and the
+// lowest contrast against any of them is the one that counts. One photograph
+// covers every target wholly on screen at once, so the page is photographed
+// a screenful at a time rather than once per target (in WebKit each
+// photograph costs a second or more, and one per target ran past the test's
+// time limit). Display text (24px and up, or 18.66px
 // bold) needs 3:1, any other text 4.5:1 (WCAG 2.2 AA, 1.4.3).
 // The ratios are written to .e2e/screenshots/contrast.json for review.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -100,45 +104,144 @@ async function findTargets(page: Page, story: boolean): Promise<Target[]> {
   }, story);
 }
 
-/** The element's effective opacity: its own and every ancestor's. */
-const opacityOf = (page: Page, id: number) =>
-  page.evaluate((id) => {
-    let el: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
-    let o = 1;
-    while (el) {
-      o *= Number(getComputedStyle(el).opacity);
-      el = el.parentElement;
-    }
-    return o;
-  }, id);
+interface Seen {
+  id: number;
+  alpha: number;
+  box: { x: number; y: number; width: number; height: number };
+}
 
-/** Photographs the element's box with its text made transparent and returns
- * the lowest contrast of the text against any pixel behind it. `settled`: wait
- * for this opacity first (an entrance animation finishing); without it the
- * element is measured as it is, where it is. */
-async function measure(page: Page, target: Target, settled?: number) {
-  const el = page.locator(`[data-contrast="${String(target.id)}"]`);
-  if (settled !== undefined) {
-    await el.scrollIntoViewIfNeeded();
-    await expect.poll(() => opacityOf(page, target.id)).toBeCloseTo(settled, 2);
-  }
-  const alpha = await opacityOf(page, target.id);
-  // Every word in the element's block goes transparent, so its box holds only background.
-  await el.evaluate((node) => {
-    (node.closest('h1,h2,h3,p,li,b,div') ?? node).setAttribute('data-contrast-hide', '');
+/** Waits, in the page, until every element stops moving (a rise animation
+ * finishing) and returns the marked ones that are wholly in view, below the
+ * sticky header, with their effective opacity (their own and every
+ * ancestor's) and their box. `ids`: the targets to look for. */
+const inView = (page: Page, ids: number[]) =>
+  page.evaluate(async (ids) => {
+    const els = ids.map(
+      (id) => document.querySelector(`[data-contrast="${String(id)}"]`) as HTMLElement,
+    );
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const snap = () => els.map((el) => JSON.stringify(el.getBoundingClientRect()));
+    let last = snap();
+    // Still for three frames in a row, or two seconds at most.
+    for (let still = 0, n = 0; still < 3 && n < 120; n += 1) {
+      await frame();
+      const now = snap();
+      still = now.every((r, i) => r === last[i]) ? still + 1 : 0;
+      last = now;
+    }
+    const header = document.querySelector('header.top');
+    const below = header ? header.getBoundingClientRect().bottom : 0;
+    const seen: {
+      id: number;
+      alpha: number;
+      box: { x: number; y: number; width: number; height: number };
+    }[] = [];
+    els.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const top = header?.contains(el) ? 0 : below;
+      if (r.top < top || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return;
+      let o = 1;
+      for (let a: Element | null = el; a; a = a.parentElement)
+        o *= Number(getComputedStyle(a).opacity);
+      seen.push({
+        id: ids[i] as number,
+        alpha: o,
+        box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      });
+    });
+    return seen;
+  }, ids);
+
+/** One photograph of the screen with the text of every one of `seen` made
+ * transparent (every word in each one's block, so each box holds only
+ * background), and for each the lowest contrast of its text against any pixel
+ * behind it, cropped from that photograph. */
+async function measureAll(page: Page, seen: Seen[], targets: Target[]) {
+  await page.evaluate(
+    (ids) => {
+      for (const id of ids) {
+        const node = document.querySelector(`[data-contrast="${String(id)}"]`) as Element;
+        (node.closest('h1,h2,h3,p,li,b,div') ?? node).setAttribute('data-contrast-hide', '');
+      }
+    },
+    seen.map((s) => s.id),
+  );
+  const png = PNG.sync.read(await page.screenshot({ scale: 'css' }));
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-contrast-hide]'))
+      el.removeAttribute('data-contrast-hide');
   });
-  const png = PNG.sync.read(await el.screenshot({ scale: 'css' }));
-  await el.evaluate((node) => {
-    node.closest('[data-contrast-hide]')?.removeAttribute('data-contrast-hide');
+  return seen.map(({ id, alpha, box }) => {
+    const target = targets[id] as Target;
+    const x0 = Math.max(0, Math.floor(box.x));
+    const y0 = Math.max(0, Math.floor(box.y));
+    const x1 = Math.min(png.width, Math.ceil(box.x + box.width));
+    const y1 = Math.min(png.height, Math.ceil(box.y + box.height));
+    let worst = Infinity;
+    for (let y = y0; y < y1; y += 1)
+      for (let x = x0; x < x1; x += 1) {
+        const i = (y * png.width + x) * 4;
+        const bg: Rgb = [png.data[i] ?? 0, png.data[i + 1] ?? 0, png.data[i + 2] ?? 0];
+        worst = Math.min(worst, ratio(over(target.fg, alpha, bg), bg));
+      }
+    const large = target.size >= 24 || (target.size >= 18.66 && target.weight >= 700);
+    const needed = target.token === 'dimmed step' ? 4.5 : large ? 3 : 4.5;
+    return { ...target, alpha: Number(alpha.toFixed(2)), ratio: Number(worst.toFixed(2)), needed };
   });
-  let worst = Infinity;
-  for (let i = 0; i < png.data.length; i += 4) {
-    const bg: Rgb = [png.data[i] ?? 0, png.data[i + 1] ?? 0, png.data[i + 2] ?? 0];
-    worst = Math.min(worst, ratio(over(target.fg, alpha, bg), bg));
+}
+
+type Result = Awaited<ReturnType<typeof measureAll>>[number];
+
+/** Every target whole (opacity 1, its entrance finished), a screenful at a
+ * time: scrolled so the first one not yet measured sits just below the header,
+ * then all that are wholly in view and whole are photographed together. One
+ * that is not whole there (a story step not current) is put in the middle of
+ * the screen, as scrollIntoViewIfNeeded does, and must be whole then. */
+async function measureWhole(page: Page, targets: Target[]) {
+  const tops = await page.evaluate(
+    (ids) =>
+      ids.map(
+        (id) =>
+          (
+            document.querySelector(`[data-contrast="${String(id)}"]`) as Element
+          ).getBoundingClientRect().top + scrollY,
+      ),
+    targets.map((t) => t.id),
+  );
+  const left = targets
+    .map((t, i) => ({ t, top: tops[i] as number }))
+    .sort((a, b) => a.top - b.top)
+    .map(({ t }) => t.id);
+  const results: Result[] = [];
+  while (left.length > 0) {
+    const first = left[0] as number;
+    await page.evaluate((id) => {
+      const el = document.querySelector(`[data-contrast="${String(id)}"]`) as Element;
+      const header = document.querySelector('header.top');
+      const room = header && !header.contains(el) ? header.getBoundingClientRect().height + 24 : 0;
+      scrollTo({
+        top: Math.max(0, el.getBoundingClientRect().top + scrollY - room),
+        behavior: 'instant',
+      });
+    }, first);
+    let seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
+    if (!seen.some((s) => s.id === first)) {
+      await page.evaluate((id) => {
+        (document.querySelector(`[data-contrast="${String(id)}"]`) as Element).scrollIntoView({
+          block: 'center',
+          behavior: 'instant',
+        });
+      }, first);
+      seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
+      expect(
+        seen.some((s) => s.id === first),
+        `${(targets.find((t) => t.id === first) as Target).what}: in view and at opacity 1`,
+      ).toBe(true);
+    }
+    results.push(...(await measureAll(page, seen, targets)));
+    for (const s of seen) left.splice(left.indexOf(s.id), 1);
   }
-  const large = target.size >= 24 || (target.size >= 18.66 && target.weight >= 700);
-  const needed = target.token === 'dimmed step' ? 4.5 : large ? 3 : 4.5;
-  return { ...target, alpha: Number(alpha.toFixed(2)), ratio: Number(worst.toFixed(2)), needed };
+  return results;
 }
 
 const VIEWS = [
@@ -165,22 +268,36 @@ for (const [name, width, height] of VIEWS)
     // The accents are on the page: the hero's, the dark chapters' and the closer's.
     expect(targets.filter((t) => t.token === '--accent').length).toBeGreaterThanOrEqual(3);
     expect(targets.filter((t) => t.token === '--accent-on-dark').length).toBeGreaterThanOrEqual(4);
-    const results = [];
-    for (const target of targets.filter((t) => t.token !== 'dimmed step'))
-      results.push(await measure(page, target, 1));
+    const byId = (t: Target) => t.id;
+    const results = await measureWhole(
+      page,
+      targets.filter((t) => t.token !== 'dimmed step'),
+    );
     if (story) {
       // The second step current: the first and the third are dimmed.
       await page.evaluate(() => {
         const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
         scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
       });
-      for (const target of targets.filter((t) => t.token === 'dimmed step')) {
-        // Measured where it is: scrolling it to the middle would make it current.
-        await expect.poll(() => opacityOf(page, target.id)).toBeLessThan(0.9);
-        const box = await page.locator(`[data-contrast="${String(target.id)}"]`).boundingBox();
-        if (!box || box.y < 80 || box.y + box.height > height) continue;
-        results.push(await measure(page, target));
-      }
+      const dimmed = targets.filter((t) => t.token === 'dimmed step').map(byId);
+      // Measured where they are: scrolling one to the middle would make it current.
+      await page.waitForFunction(
+        (ids) =>
+          ids.every((id) => {
+            let o = 1;
+            for (
+              let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
+              a;
+              a = a.parentElement
+            )
+              o *= Number(getComputedStyle(a).opacity);
+            return o < 0.9;
+          }),
+        dimmed,
+        { polling: 'raf' },
+      );
+      // Those wholly on screen, below the header, are photographed together.
+      results.push(...(await measureAll(page, await inView(page, dimmed), targets)));
       expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
     }
     mkdirSync(SHOTS, { recursive: true });
