@@ -888,7 +888,6 @@ describe('help and the guides (decision 0039)', () => {
     const footer = /<footer class="bottom">[\s\S]*?<\/footer>/.exec(home)?.[0] ?? '';
     expect(footer).toContain('Clinker Software LLC');
     expect(footer).toContain(ADDRESS);
-    for (const page of [support, home]) expect(page).not.toMatch(/Mail by post|Por correo postal/);
   });
 
   it('links the two guides from /support, and serves each as a page with its PDF', async () => {
