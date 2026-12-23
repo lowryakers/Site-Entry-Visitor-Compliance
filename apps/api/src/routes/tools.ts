@@ -12,15 +12,20 @@ export const POSTER_BODY_LIMIT = 2048;
 export const POSTER_RATE_LIMIT = 20;
 
 export const toolsRoutes =
-  (publicUrl: string, options: { demoEnabled?: boolean } = {}): FastifyPluginCallbackZod =>
+  (
+    publicUrl: string,
+    options: { demoEnabled?: boolean; schedulingEnabled?: boolean } = {},
+  ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
     const appUrl = publicUrl.replace(/\/+$/, '');
     const demo = options.demoEnabled === true;
+    // The footer lists the dock page while scheduling is on (decision 0047).
+    const scheduling = options.schedulingEnabled === true;
 
     for (const [path, body] of [
-      [TOOL_PATHS.sheets, sheetsPage(appUrl, demo)],
-      [TOOL_PATHS.policy, policyPage(appUrl, demo)],
-      [TOOL_PATHS.health, healthPage(appUrl, demo)],
+      [TOOL_PATHS.sheets, sheetsPage(appUrl, demo, scheduling)],
+      [TOOL_PATHS.policy, policyPage(appUrl, demo, scheduling)],
+      [TOOL_PATHS.health, healthPage(appUrl, demo, scheduling)],
     ] as const) {
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
         reply
@@ -31,7 +36,7 @@ export const toolsRoutes =
     }
 
     // The poster maker's empty form. Its result is never at an address of its own.
-    const form = posterFormPage(appUrl, demo);
+    const form = posterFormPage(appUrl, demo, undefined, scheduling);
     app.get(
       TOOL_PATHS.poster,
       { config: { access: 'public', file: true } },
@@ -70,8 +75,9 @@ export const toolsRoutes =
           .header('cache-control', 'no-store')
           .header('x-robots-tag', 'noindex')
           .type('text/html; charset=utf-8');
-        if (!result.ok) return reply.code(400).send(posterFormPage(appUrl, demo, result));
-        return reply.send(posterResultPage(appUrl, result.poster, demo));
+        if (!result.ok)
+          return reply.code(400).send(posterFormPage(appUrl, demo, result, scheduling));
+        return reply.send(posterResultPage(appUrl, result.poster, demo, scheduling));
       },
     );
 

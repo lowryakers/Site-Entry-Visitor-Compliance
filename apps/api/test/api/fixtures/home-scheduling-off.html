@@ -28,7 +28,25 @@
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:'Bricolage Grotesque';src:url('/brand/fonts/bricolage-grotesque-display-v1.woff2') format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
-:root{--teal:#036E7E;--teal-700:#02586A;--teal-900:#06323C;--ink:#0B1F2A;--ink-2:#13303D;--mint:#5FCFBC;--mint-100:#DDF5F0;--paper:#F4F1EA;--paper-2:#ECE7DC;--text:#0B1F2A;--muted:#44565F;--line:#DAD5C8;--amber:#F3B63F;--display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;--shadow:0 1px 2px rgba(11,31,42,.06),0 12px 32px -8px rgba(11,31,42,.22)}
+:root{
+  /* The palette (Deep Teal, Soft Warm White, Sunset Orange): every colour of
+     the public site reads from this block, so it can be swapped in one place.
+     Contrast: decision 0114 and test/unit/site-contrast.test.ts. */
+  --teal:#0B3B3C;--teal-700:#082D2E;--teal-900:#062122;--stage-light:#135557;
+  --paper:#F6F4EF;--paper-2:#ECE9E0;--line:#DAD5C9;--glass:rgba(246,244,239,.94);
+  --ink:#0B3B3C;--text:#0B3B3C;--ink-2:#134A4C;--muted:#3D5758;
+  /* --accent: white text on it, and display text on paper. --accent-on-dark:
+     display text and marks on the dark teal only, never normal-size text. */
+  --accent:#C84314;--accent-700:#A8370F;--accent-on-dark:#FF6B35;--accent-tint:#F9ECE4;--accent-border:#EED5C7;
+  --mint-100:#DDF5F0;--amber:#F3B63F;
+  --display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r-lg:36px;
+  --shadow:0 1px 2px rgba(11,59,60,.06),0 12px 32px -8px rgba(11,59,60,.22);
+  /* The hero's backdrop, and the lift of its phone (product previews). */
+  --glow:radial-gradient(120% 80% at 80% 0%,rgba(255,107,53,.18),transparent 55%);
+  --stage:linear-gradient(160deg,var(--stage-light) 0%,var(--teal) 48%,var(--teal-900) 120%);
+  --dots:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);
+  --lift:0 2px 4px rgba(0,0,0,.18),0 40px 80px -24px rgba(0,0,0,.55);
+}
 *{box-sizing:border-box}
 html{scroll-padding-top:84px}
 body{margin:0;font-family:var(--sans);color:var(--text);background:var(--paper);line-height:1.55;font-size:17px;-webkit-font-smoothing:antialiased}
@@ -38,7 +56,7 @@ img,svg{max-width:100%}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .foot :focus-visible{outline-color:var(--amber)}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
-header.top{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.92);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
+header.top{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 /* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
 .brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
@@ -47,12 +65,12 @@ nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 nav.top a:hover{background:rgba(11,31,42,.06)}
 nav.top a:active{background:rgba(11,31,42,.12)}
-.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--teal);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
-.cta:hover{background:var(--teal-700)}
-.cta:active{background:var(--teal-900)}
-nav.top a.cta{background:var(--teal);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
-nav.top a.cta:hover{background:var(--teal-700)}
-nav.top a.cta:active{background:var(--teal-900)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
+.cta:hover{background:var(--accent-700)}
+.cta:active{background:var(--accent-700)}
+nav.top a.cta{background:var(--accent);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
+nav.top a.cta:hover{background:var(--accent-700)}
+nav.top a.cta:active{background:var(--accent-700)}
 main.doc{max-width:calc(36rem + 64px);margin:0 auto;padding:48px 32px 96px}
 main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
@@ -61,14 +79,15 @@ main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
 .table-scroll{overflow-x:auto;margin:1rem 0}
-.foot{background:var(--ink)}
+.foot{background:var(--ink);border-top:1px solid rgba(255,255,255,.1)}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
-.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:flex;flex-wrap:wrap;gap:20px 72px}
-.footnav nav{min-width:10rem}
+/* Four even columns across the content width; two by two on a tablet; one on a phone. */
+.footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px}
+.footnav nav{min-width:0}
 .foot-h{margin:0 0 4px;color:#B7C7CE;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .footnav ul{list-style:none;margin:0;padding:0}
-.footnav a{display:inline-flex;align-items:center;min-height:36px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
+.footnav a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
 .footnav a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
@@ -76,6 +95,8 @@ footer.bottom a{color:#fff;text-underline-offset:3px}
 footer.bottom nav{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:flex-end}
 footer.bottom nav a{text-decoration:none;font-weight:600;color:#E6EEF1;min-height:24px}
 footer.bottom nav a:hover{text-decoration:underline}
+@media (max-width:1100px){.footnav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.footnav{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   body{font-size:16.5px}
   .wrap{padding:0 20px}
@@ -86,7 +107,7 @@ footer.bottom nav a:hover{text-decoration:underline}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0}
-  .footnav{padding:24px 20px 0;column-gap:48px}
+  .footnav{padding:24px 20px 0;column-gap:24px}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
   footer.bottom nav{justify-content:flex-start}
 }
@@ -123,11 +144,12 @@ img,svg{display:block}
 section{scroll-margin-top:84px}
 .display,h2{text-wrap:balance}
 .display{font-family:var(--display);font-weight:500;letter-spacing:-.02em;line-height:1.04;margin:0}
-.display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--teal)}
+/* The accent as text only at display sizes (24px and up): 4.48:1 on paper. */
+.display em{font-style:normal;font-weight:500;font-synthesis:none;color:var(--accent)}
 h2.display{font-size:clamp(38px,4.6vw,64px)}
 .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);line-height:1.55;max-width:34rem;margin:0}
 main p,main li,.lead{text-wrap:pretty}
-.sec{padding:112px 0}
+.sec{padding:128px 0}
 .sec.tight{padding-top:0}
 .sec-head{max-width:46rem;margin-bottom:56px}
 .sec-head h2{margin:14px 0 18px}
@@ -135,30 +157,47 @@ main p,main li,.lead{text-wrap:pretty}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 17px/1 var(--sans);text-decoration:none;border:2px solid transparent;transition:transform .15s,background .15s}
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:none}
-.btn.primary{background:var(--teal);color:#fff;box-shadow:0 10px 24px -10px rgba(3,110,126,.7)}
-.btn.primary:hover{background:var(--teal-700)}
-.btn.primary:active{background:var(--teal-900)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 10px 24px -10px rgba(200,67,20,.6)}
+.btn.primary:hover,.btn.primary:active{background:var(--accent-700)}
 .btn.primary:focus-visible{box-shadow:0 0 0 3px #fff}
-.btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,31,42,.25)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,59,60,.3)}
 .btn.ghost:hover{border-color:var(--ink)}
-.btn.ghost:active{background:rgba(11,31,42,.08)}
+.btn.ghost:active{background:rgba(11,59,60,.08)}
 .btn.light{background:#fff;color:var(--teal-900)}
-.btn.light:active{background:var(--mint-100)}
-.closer :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
+.btn.light:active{background:var(--paper-2)}
+/* On the dark teal chapters: a white button with teal text, a white outline, white rings. */
+.on-dark .btn.primary{background:#fff;color:var(--teal-900);box-shadow:none}
+.on-dark .btn.primary:hover,.on-dark .btn.primary:active{background:var(--paper-2)}
+.on-dark .btn.ghost{color:#fff;border-color:rgba(255,255,255,.85)}
+.on-dark .btn.ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+.closer :focus-visible,.on-dark :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
 .btn svg{width:18px;height:18px}
-.dot{width:9px;height:9px;border-radius:50%;background:#1BB37B;box-shadow:0 0 0 4px rgba(27,179,123,.2)}
+.dot{width:9px;height:9px;border-radius:50%;background:#12805C;box-shadow:0 0 0 4px rgba(18,128,92,.2)}
 .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .yn span{display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:11px;border:1.5px solid #CBD5D9;font-weight:700;font-size:14px;color:#33464f}
 .yn span.on{background:var(--teal);border-color:var(--teal);color:#fff}
 .yn svg{width:14px;height:14px}
 @media (max-width:720px){
-  .sec{padding:72px 0}
+  .sec{padding:84px 0}
   .sec.tight{padding-top:0}
   .sec-head{margin-bottom:36px}
   .btn{width:100%}
   .actions{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
+/* Headings and product previews rise 18px into place as they come into view,
+   only where scroll-driven animation is supported and motion is welcome; with
+   no support, reduced motion or in print they are simply there. They move but
+   never fade: text at part opacity is below AA for that moment, so nothing on
+   the page is ever drawn that way. Fill forwards, not both: until it starts to
+   enter (off screen) it sits where it belongs, so a link to it (#pricing,
+   #audit) lands where it should. A non-zero duration, which Firefox needs. */
+@keyframes rise{from{translate:0 18px}to{translate:none}}
+@supports (animation-timeline:view()){
+  @media screen and (prefers-reduced-motion:no-preference){
+    main h2.display,.panel,.how-player,.stop-ui,.plan.rec{animation:rise 1ms ease-out forwards;animation-timeline:view();animation-range:entry 0% entry 100%}
+  }
+}
 
 .hero{padding:40px 0 96px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center}
@@ -168,12 +207,12 @@ main p,main li,.lead{text-wrap:pretty}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
 .fine strong{color:var(--ink)}
-.fine a.fine-price{color:#036E7E;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.fine a.fine-price{color:var(--teal);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 .stage{position:relative;height:700px}
-.block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:radial-gradient(120% 80% at 80% 0%,rgba(95,207,188,.38),transparent 55%),linear-gradient(160deg,#0A8396 0%,var(--teal) 45%,var(--teal-900) 120%)}
-.block::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
+.block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:var(--glow),var(--stage)}
+.block::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
 .sample{position:absolute;left:28px;bottom:12px;font-size:13px;color:rgba(255,255,255,.85);z-index:1}
-.phone{position:absolute;left:58px;top:40px;width:304px;height:620px;border-radius:50px;background:var(--ink);padding:11px;box-shadow:0 40px 80px -20px rgba(0,0,0,.55),0 0 0 2px #26414f inset;z-index:2}
+.phone{position:absolute;left:58px;top:40px;width:304px;height:620px;border-radius:50px;background:var(--ink);padding:11px;box-shadow:var(--lift),0 0 0 2px #26414f inset;z-index:2}
 .screen{position:relative;height:100%;border-radius:40px;background:#F7F8F8;overflow:hidden;color:var(--ink)}
 .island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:99px;background:var(--ink);z-index:3}
 .status{display:flex;justify-content:space-between;padding:14px 26px 0;font:700 13px var(--sans);height:46px}
@@ -214,7 +253,7 @@ main p,main li,.lead{text-wrap:pretty}
 .person span{font-size:12.5px;color:#586a73}
 .person time{font:600 12.5px var(--sans);color:#33464f}
 .chip{position:absolute;display:inline-flex;align-items:center;gap:10px;background:#fff;border-radius:999px;padding:11px 18px 11px 12px;font-weight:700;font-size:15px;color:var(--ink);box-shadow:var(--shadow);z-index:5;white-space:nowrap}
-.chip i{width:26px;height:26px;border-radius:50%;background:#1BB37B;display:grid;place-items:center;flex:none;color:#fff}
+.chip i{width:26px;height:26px;border-radius:50%;background:#12805C;display:grid;place-items:center;flex:none;color:#fff}
 .chip i svg{width:14px;height:14px}
 .chip.c1{right:34px;top:150px}
 .chip.c2{right:-14px;top:52px}
@@ -239,6 +278,10 @@ main p,main li,.lead{text-wrap:pretty}
   .chip.c1{left:14px;top:20px;right:auto}
   .chip.c2{right:14px;top:62px}
   .chip.c3{display:none}
+  /* "See the audit packet" is a plain link on a phone (still a 44px target),
+     so the product picture starts higher. */
+  .hero .actions a.btn.ghost[href="#audit"]{width:auto;min-height:44px;margin:0 auto;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+  .hero .actions a.btn.ghost[href="#audit"]:hover{transform:none;text-decoration-thickness:3px}
 }
 
 .problem{padding-bottom:96px}
@@ -250,11 +293,11 @@ main p,main li,.lead{text-wrap:pretty}
 .lvl .clip{position:absolute;right:26px;bottom:-18px;width:96px;transform:rotate(8deg);opacity:.9}
 .lvl:first-child{padding-right:130px}
 .quote{grid-column:1/-1;background:var(--ink);color:#fff;box-shadow:none;padding:56px clamp(28px,6vw,88px);display:flex;align-items:center}
-.quote::before{content:'\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--display);color:var(--teal)}
+.quote::before{content:'\201C';position:absolute;left:clamp(14px,3vw,40px);top:-18px;font:400 160px/1 var(--display);color:var(--accent-on-dark)}
 .quote p{font:500 clamp(28px,3.7vw,52px)/1.12 var(--display);letter-spacing:-.015em;color:#fff;max-width:none;position:relative}
 .stakes{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
-.stakes li{background:#FBF3E4;border:1px solid #EBD9B3;border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
-.stakes svg{width:26px;height:26px;color:#A5640A;flex:none}
+.stakes li{background:var(--accent-tint);border:1px solid var(--accent-border);border-radius:24px;padding:20px 22px;display:flex;align-items:center;gap:14px}
+.stakes svg{width:26px;height:26px;color:var(--accent-700);flex:none}
 .stakes b{font:600 19px/1.25 var(--sans)}
 @media (max-width:1100px){
   .levels{grid-template-columns:1fr}
@@ -272,7 +315,7 @@ main p,main li,.lead{text-wrap:pretty}
 
 .facts{background:var(--ink);color:#fff;padding:72px 0}
 .facts h2{font-size:clamp(30px,3.2vw,46px);color:#fff;margin:0 0 40px}
-.facts h2 em,.facts b em{color:var(--mint)}
+.facts h2 em,.facts b em{color:var(--accent-on-dark)}
 .facts ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
 .facts li{display:flex;align-items:center;padding:6px 32px;border-left:1px solid rgba(255,255,255,.16)}
 .facts li:first-child{border-left:0;padding-left:0}
@@ -290,9 +333,20 @@ main p,main li,.lead{text-wrap:pretty}
   .facts li:first-child{border-top:0;padding-top:0}
 }
 
+/* "Three steps": the hero's backdrop (gradient, glow, dots), so the page reads
+   in chapters. The glow and the dots start below the heading, fading in, and
+   the dots stay out of the text column, so the accent and the dimmed steps
+   keep their contrast over what is really behind them (e2e/home-contrast.spec.ts). */
+.story{position:relative;color:#fff;background:var(--stage)}
+.story::before,.story::after{content:'';position:absolute;pointer-events:none}
+.story::before{inset:260px 0 0 50%;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,transparent,#000 220px,transparent 92%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 220px,transparent 92%)}
+.story::after{inset:240px 0 0;background:var(--glow) 0 0/100% min(100%,1100px) no-repeat;mask-image:linear-gradient(180deg,transparent,#000 260px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 260px)}
+.story>.wrap{position:relative;z-index:1}
+.story .sec-head h2{color:#fff}
+.story .sec-head h2 em{color:var(--accent-on-dark)}
 .how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.how-grid article{background:#fff;border-radius:var(--r-lg);padding:28px;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column}
-.viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--mint-100),#EEF7F4);display:grid;place-items:center;position:relative;overflow:hidden}
+.how-grid article{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:28px;box-shadow:var(--lift);display:flex;flex-direction:column}
+.viz{height:230px;border-radius:24px;background:linear-gradient(160deg,var(--paper),var(--paper-2));display:grid;place-items:center;position:relative;overflow:hidden}
 .num{font:500 56px/1 var(--display);font-synthesis:none;color:var(--teal);margin:26px 0 6px;letter-spacing:-.01em}
 .how-grid h3{font:500 29px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 10px}
 .how-grid p{margin:0;color:var(--muted)}
@@ -302,8 +356,8 @@ main p,main li,.lead{text-wrap:pretty}
 .qr-sign b{display:block;font-size:13.5px;margin-top:9px}
 .qr-sign small{color:#586a73;font-size:12px}
 .checklist{width:78%;display:grid;gap:10px}
-.checklist div{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;box-shadow:0 6px 16px -8px rgba(11,31,42,.3)}
-.checklist i{width:24px;height:24px;border-radius:50%;background:#1BB37B;display:grid;place-items:center;flex:none;color:#fff}
+.checklist div{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;box-shadow:0 6px 16px -8px rgba(11,59,60,.3)}
+.checklist i{width:24px;height:24px;border-radius:50%;background:#12805C;display:grid;place-items:center;flex:none;color:#fff}
 .checklist i svg{width:13px;height:13px}
 .checklist span{margin-left:auto;font:700 12px var(--sans);color:var(--teal-700);background:var(--mint-100);padding:3px 9px;border-radius:99px}
 .mini-live{width:78%;background:#fff;border-radius:18px;padding:14px;box-shadow:var(--shadow)}
@@ -316,12 +370,53 @@ main p,main li,.lead{text-wrap:pretty}
 @media (max-width:1100px){
   .how-grid{grid-template-columns:1fr}
   .how-grid article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center}
-  .how-grid .viz{grid-row:span 3;height:260px}
+  .how-grid .viz{height:260px}
 }
 @media (max-width:720px){
   .how-grid article{display:flex;flex-direction:column;align-items:stretch;padding:22px}
   .how-grid .viz{height:auto;min-height:220px;padding:24px 0}
   .mini-live{width:88%}
+}
+/* The scroll story (wide screens, scroll-driven animation, motion welcome):
+   the product picture stays pinned below the header while the three steps
+   scroll past, and shows the step at the middle of the screen. Each step's
+   words are their own view timeline; the pictures (in the second column,
+   overlapping, sticky) and the orange bar follow them. Otherwise, and before
+   any of this applies, the three cards above. Nothing traps focus or scroll:
+   the steps are plain text in a taller column. */
+/* A picture swaps whole (step timing, never part opacity: its words would be
+   below AA for that moment), as its step's top reaches the middle (30% of the
+   step's cover range); the next one rises 16px into place, on top. */
+@keyframes viz-first{0%,70%{opacity:1;animation-timing-function:step-end}70.1%,100%{opacity:0}}
+@keyframes viz-mid{0%{opacity:0;translate:0 16px;animation-timing-function:step-end}30%{opacity:1;translate:0 16px;animation-timing-function:ease-out}38%,70%{opacity:1;translate:none;animation-timing-function:step-end}70.1%,100%{opacity:0;translate:none}}
+@keyframes viz-last{0%{opacity:0;translate:0 16px;animation-timing-function:step-end}30%{opacity:1;translate:0 16px;animation-timing-function:ease-out}38%,100%{opacity:1;translate:none}}
+@keyframes step-on{0%,25%{opacity:.72}37%,62%{opacity:1}74%,100%{opacity:.72}}
+@keyframes bar-on{0%,25%{transform:scaleY(0)}37%,62%{transform:scaleY(1)}74%,100%{transform:scaleY(0)}}
+@supports (animation-timeline:view()) and (timeline-scope:none){
+  @media screen and (min-width:1101px) and (prefers-reduced-motion:no-preference){
+    /* The picture is taller than a step, so the first step starts and the last
+       ends half the difference further out: it is pinned for all three. */
+    .how-grid{--viz-h:min(500px,calc(100vh - 140px));--step-h:max(44vh,300px);--pin-gap:max(0px,calc((var(--viz-h) - var(--step-h)) / 2));grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 72px;timeline-scope:--step-1,--step-2,--step-3}
+    .how-grid article{display:contents}
+    .step-copy{grid-column:1;min-height:var(--step-h);display:flex;flex-direction:column;justify-content:center;position:relative;padding-left:36px;animation:step-on 1ms linear both;animation-range:cover 0% cover 100%}
+    .step-copy::before{content:'';position:absolute;left:0;top:calc(50% - 64px);width:6px;height:128px;border-radius:9px;background:var(--accent-on-dark);animation:bar-on 1ms linear both;animation-range:cover 0% cover 100%}
+    .step-copy .num,.step-copy h3,.step-copy p{color:#fff}
+    .step-copy .num{margin-top:0}
+    .how-grid h3{font-size:clamp(36px,3vw,44px)}
+    .how-grid p{font-size:20px}
+    .how-grid .viz{grid-column:2;grid-row:1/4;align-self:start;position:sticky;top:calc(50vh - var(--viz-h) / 2);height:var(--viz-h);border-radius:var(--r-lg);box-shadow:var(--lift);animation:1ms linear both;animation-range:cover 0% cover 100%}
+    .how-grid .viz>*{scale:1.25}
+    .how-grid .checklist,.how-grid .mini-live{width:68%}
+    .step-1 .step-copy{grid-row:1;view-timeline-name:--step-1;margin-top:var(--pin-gap)}
+    .step-2 .step-copy{grid-row:2;view-timeline-name:--step-2}
+    .step-3 .step-copy{grid-row:3;view-timeline-name:--step-3;margin-bottom:var(--pin-gap)}
+    .step-1 .step-copy,.step-1 .step-copy::before{animation-timeline:--step-1}
+    .step-2 .step-copy,.step-2 .step-copy::before{animation-timeline:--step-2}
+    .step-3 .step-copy,.step-3 .step-copy::before{animation-timeline:--step-3}
+    .step-1 .viz{animation-name:viz-first;animation-timeline:--step-1}
+    .step-2 .viz{animation-name:viz-mid;animation-timeline:--step-2}
+    .step-3 .viz{animation-name:viz-last;animation-timeline:--step-3}
+  }
 }
 
 .bento{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
@@ -333,7 +428,13 @@ main p,main li,.lead{text-wrap:pretty}
 .ind{grid-column:span 12;display:flex;flex-direction:column;background:#E9EDEF;color:var(--ink);box-shadow:0 0 0 1px #76878F}
 .ind .ico{background:#fff;color:var(--teal-700)}
 .ind .ind-desc{color:var(--muted)}
-.ind.is-active{background:var(--teal);color:#fff;box-shadow:none}
+.ind.is-active{background:var(--teal);color:#fff;box-shadow:inset 0 0 0 3px #fff,0 0 0 1px var(--teal)}
+/* The open card says so without colour too: a white ring and a check badge
+   (decorative; aria-expanded on its button says it). Only on .is-active, which
+   /site/industries-v1.js moves; without the script the food card has it. */
+.ind-check{display:none}
+.ind.is-active .ind-check{display:grid;place-items:center;position:absolute;top:24px;right:24px;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--teal);pointer-events:none}
+.ind-check svg{width:24px;height:24px}
 .ind.is-active .ico{background:rgba(255,255,255,.16);color:#fff}
 .ind.is-active .ind-desc{color:#fff;font-size:18px;max-width:30rem}
 .ind-panel[hidden]{display:none}
@@ -353,7 +454,7 @@ main p,main li,.lead{text-wrap:pretty}
   .ind.is-active{grid-column:span 7;grid-row:span 2;order:-1}
 }
 .stop{margin-top:auto;padding-top:34px}
-.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
+.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:var(--lift);transform:rotate(-1.5deg)}
 .stop-ui .q{font-weight:700;margin:4px 0 12px;font-size:16px}
 .stop-ui .yn{max-width:230px}
 .stop-ui .yn3{grid-template-columns:repeat(3,1fr);max-width:none}
@@ -375,11 +476,13 @@ main p,main li,.lead{text-wrap:pretty}
 .ind-sample{margin-top:6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#44565F}
 @media (max-width:720px){.tile{padding:26px}}
 
-.counts{background:var(--ink);color:#fff}
+.counts{position:relative;background:radial-gradient(70% 60% at 85% 100%,rgba(19,85,87,.95),transparent 70%),var(--ink);color:#fff}
+.counts::before{content:'';position:absolute;inset:0;pointer-events:none;background-image:var(--dots);background-size:26px 26px;mask-image:radial-gradient(55% 55% at 85% 100%,#000,transparent);-webkit-mask-image:radial-gradient(55% 55% at 85% 100%,#000,transparent)}
+.counts>.wrap{position:relative}
 .counts .sec-head h2{color:#fff}
-.counts .sec-head h2 em{color:var(--mint)}
+.counts .sec-head h2 em{color:var(--accent-on-dark)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
-.panel{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column}
+.panel{background:#fff;color:var(--ink);border-radius:var(--r-lg);padding:30px;display:flex;flex-direction:column;box-shadow:var(--lift)}
 .panel .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .panel .title{font:700 19px var(--sans);margin:0}
 .badge-offline{display:inline-flex;align-items:center;gap:8px;background:var(--mint-100);color:var(--teal-900);font:700 12.5px var(--sans);padding:6px 12px;border-radius:99px}
@@ -388,12 +491,12 @@ main p,main li,.lead{text-wrap:pretty}
 .meter{margin:14px 0 8px;font-weight:700;font-size:15px;display:flex;justify-content:space-between}
 .meter span+span{color:#586a73;font-weight:600}
 .bar{height:10px;border-radius:99px;background:#E4EAEC;overflow:hidden}
-.bar i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--teal),#1BB37B);border-radius:99px}
+.bar i{display:block;height:100%;width:60%;background:linear-gradient(90deg,var(--teal),#12805C);border-radius:99px}
 .roll{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
 .roll li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:#F4F7F7;font-weight:700;font-size:15.5px}
 .roll li span.m{margin-left:auto;font-weight:600;font-size:13px;color:#586a73}
 .roll .cb{width:26px;height:26px;border-radius:8px;border:2px solid #AAB9BF;display:grid;place-items:center;flex:none;background:#fff;color:#fff}
-.roll li.ok .cb{background:#1BB37B;border-color:#1BB37B}
+.roll li.ok .cb{background:#12805C;border-color:#12805C}
 .roll li.ok .cb svg{width:14px;height:14px}
 .roll li.open{background:#FFF5DD}
 .roll li.open .cb{border-color:var(--amber)}
@@ -414,7 +517,7 @@ main p,main li,.lead{text-wrap:pretty}
 .price-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
 .plan{display:flex;flex-direction:column;justify-content:center;background:#fff;border-radius:var(--r-lg);padding:38px;box-shadow:0 0 0 1px var(--line);position:relative}
 .plan p{margin:0}
-.plan.rec{background:var(--teal);color:#fff;box-shadow:0 30px 60px -28px rgba(3,110,126,.8)}
+.plan.rec{background:var(--teal);color:#fff;box-shadow:var(--lift)}
 .plan .badge{display:inline-block;align-self:flex-start;background:var(--amber);color:#2b1d00;font:700 13.5px var(--sans);padding:6px 13px;border-radius:99px;margin:0 0 16px}
 .plan .tier{font:700 15px var(--sans);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--muted)}
 .plan.rec .tier{color:#fff}
@@ -431,7 +534,7 @@ main p,main li,.lead{text-wrap:pretty}
 .price-facts .clock{font-weight:700;font-size:18px}
 .price-facts ul{list-style:none;padding:0}
 .price-facts li{display:flex;align-items:flex-start;gap:10px;margin:0 0 8px}
-.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#1BB37B;border-radius:50%;padding:3px}
+.price-facts .incl svg{width:20px;height:20px;flex:none;margin-top:3px;color:#fff;background:#12805C;border-radius:50%;padding:3px}
 .price-facts .sample-packet{margin:4px 0 0}
 .price-facts .sample-packet a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .price-facts .not-incl li::before{content:"–";color:var(--muted);width:20px;flex:none;text-align:center}
@@ -440,39 +543,47 @@ main p,main li,.lead{text-wrap:pretty}
 @media (max-width:1100px){.price-grid{grid-template-columns:1fr}.price-facts{grid-template-columns:1fr}}
 @media (max-width:720px){.plan{padding:28px}.price small{display:block;margin:8px 0 0}}
 
+.faq-sec{padding-bottom:56px}
 section[aria-labelledby="faq"]{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:64px;align-items:start}
 section[aria-labelledby="faq"] .sec-head{margin:0}
-details.faq{border-top:1px solid var(--line)}
-details.faq:last-of-type{border-bottom:1px solid var(--line)}
-details.faq summary{cursor:pointer;font:600 19px/1.3 var(--sans);min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;padding:14px 0}
-details.faq summary::-webkit-details-marker{display:none}
-details.faq summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
-details.faq[open] summary::after{content:'\2212';background:var(--teal);color:#fff;box-shadow:none}
+/* The questions, then Refund & Cancellation and Your data as two more rows
+   (their own class, so the FAQ data never counts them), all closed. */
+.faq-list>details{border-top:1px solid var(--line)}
+.faq-list>details:last-child{border-bottom:1px solid var(--line)}
+.faq-list summary{cursor:pointer;font:600 19px/1.3 var(--sans);min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:20px;list-style:none;padding:14px 0}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
+.faq-list details[open]>summary::after{content:'\2212';background:var(--teal);color:#fff;box-shadow:none}
 details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
+/* Opening /#refunds or /#data opens the row (the browser opens a <details>
+   around a link's target) and lands it whole below the sticky header: the
+   heading sits just under the summary, so it keeps the summary's height above it. */
+details.fine-row section{position:relative;padding:0 0 26px;max-width:40rem}
+details.fine-row section>h2{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;scroll-margin-top:104px}
+details.fine-row ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
+details.fine-row li::marker{color:var(--teal)}
+details.fine-row li strong{color:var(--ink)}
+details.fine-row p{color:var(--muted);margin:14px 0 0;font-size:16px}
 @media (max-width:1100px){section[aria-labelledby="faq"]{grid-template-columns:1fr;gap:32px}}
-@media (max-width:720px){details.faq summary{font-size:17px}}
+@media (max-width:720px){.faq-list summary{font-size:17px}}
 
-.fine-print{padding:0 0 112px}
-.fine-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
-.fine-grid section{background:#fff;border-radius:var(--r-lg);padding:34px;box-shadow:0 0 0 1px var(--line)}
-.fine-grid h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 14px}
-.fine-grid ul{margin:0;padding-left:1.15rem;display:grid;gap:10px;color:var(--muted);font-size:16px}
-.fine-grid li::marker{color:var(--teal)}
-.fine-grid li strong{color:var(--ink)}
-.fine-grid p{color:var(--muted);margin:14px 0 0;font-size:16px}
-.fine-grid .stack{display:grid;gap:24px}
-@media (max-width:1100px){.fine-grid{grid-template-columns:1fr}}
-@media (max-width:720px){.fine-print{padding-bottom:72px}.fine-grid section{padding:26px}}
+/* One contact card under the questions: in a row on a wide screen, stacked on a phone. */
+.fine-print{padding:0 0 128px}
+section[aria-labelledby="contact"]{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:12px 40px;background:#fff;border-radius:var(--r-lg);padding:30px 36px;box-shadow:0 0 0 1px var(--line)}
+section[aria-labelledby="contact"] h2{font:500 30px/1.1 var(--display);letter-spacing:-.015em;margin:0}
+section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
+@media (max-width:1100px){section[aria-labelledby="contact"]{grid-template-columns:1fr;gap:10px}}
+@media (max-width:720px){.fine-print{padding-bottom:84px}section[aria-labelledby="contact"]{padding:26px}}
 
-.closer{background:var(--teal);color:#fff;position:relative;overflow:hidden;text-align:center;padding:120px 0}
-.closer::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.16) 1.4px,transparent 1.6px);background-size:28px 28px;mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent);-webkit-mask-image:radial-gradient(60% 80% at 50% 50%,#000,transparent)}
+.closer{background:var(--glow),var(--stage);color:#fff;position:relative;overflow:hidden;text-align:center;padding:136px 0}
+.closer::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:28px 28px;mask-image:linear-gradient(0deg,#000,transparent 45%);-webkit-mask-image:linear-gradient(0deg,#000,transparent 45%)}
 .closer .wrap{position:relative}
 .closer h2{font-size:clamp(40px,5.4vw,76px);margin:0 auto 38px;max-width:18ch;color:#fff}
-.closer h2 em{color:var(--mint)}
+.closer h2 em{color:var(--accent-on-dark)}
 .closer .actions{justify-content:center}
-@media (max-width:720px){.closer{padding:84px 0}}
+@media (max-width:720px){.closer{padding:88px 0}}
 
-.how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3}
+.how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3;box-shadow:var(--lift)}
 /* Never taller than the screen below the site's header (72px), so a phone held
    sideways shows it whole, controls included. */
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
@@ -491,17 +602,12 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
 .how-transcript{margin-top:16px}
 .how-transcript summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px}
 .how-transcript ol{margin:8px 0 0;padding-left:1.4em;color:var(--ink)}
-
-.guides-row{background:var(--paper-2);border-top:1px solid var(--line);padding:28px 0}
-.guides-row h2{font:600 15px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-.guides-row ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 28px}
-.guides-row a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-underline-offset:3px}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-light.svg" alt="Entrisa" width="146" height="34"></a>
+    <a class="brand" href="/"><img src="/brand/entrisa-logo-horizontal-deep-teal.svg" alt="Entrisa" width="146" height="34"></a>
     <nav class="top" aria-label="Main">
       <a class="pricing" href="/#pricing">Pricing</a>
       <a href="https://app.entrisa.test/login">Sign in</a>
@@ -552,7 +658,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
           <div class="island"></div>
           <div class="status"><span>9:41</span><i><svg width="17" height="11" viewBox="0 0 17 11"><path d="M1 8h2v3H1zM5 6h2v5H5zM9 3.5h2V11H9zM13 1h2v10h-2z" fill="#0B1F2A"/></svg><b></b></i></div>
           <div class="app-head">
-            <div class="site"><img src="/brand/entrisa-mark-light.svg" alt="" width="22" height="22">Riverside Plant</div>
+            <div class="site"><img src="/brand/entrisa-mark-deep-teal.svg" alt="" width="22" height="22">Riverside Plant</div>
             <div class="lang"><span class="on">EN</span><span>ES</span></div>
           </div>
           <div class="steps-bar"><i class="done"></i><i class="done"></i><i class="done"></i><i></i></div>
@@ -576,7 +682,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
       </div>
       <div class="onsite" aria-hidden="true">
         <div class="head"><p class="title"><span class="dot"></span>On site now</p><span class="pill">4 people</span></div>
-        <div class="person"><div class="av" style="background:#036E7E">DW</div><div><strong>Dana Whitfield</strong><span>Visitor</span></div><time>8:42 AM</time></div>
+        <div class="person"><div class="av" style="background:var(--teal)">DW</div><div><strong>Dana Whitfield</strong><span>Visitor</span></div><time>8:42 AM</time></div>
         <div class="person"><div class="av" style="background:#B7571F">MR</div><div><strong>Marcos Reyes</strong><span>HVAC contractor</span></div><time>8:15 AM</time></div>
         <div class="person"><div class="av" style="background:#5B4BB0">PN</div><div><strong>Priya Nair</strong><span>Auditor</span></div><time>9:05 AM</time></div>
         <div class="person"><div class="av" style="background:#2F6B3F">TB</div><div><strong>Tom Becker</strong><span>Driver</span></div><time>9:20 AM</time></div>
@@ -625,37 +731,43 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
     </ul>
   </div>
 </section>
-<section class="sec" aria-labelledby="what">
+<section class="sec story on-dark" aria-labelledby="what">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="what" class="display">Three steps. <em>No binder.</em></h2>
     </div>
     <div class="how-grid">
-      <article>
+      <article class="step step-1">
         <div class="viz"><div class="qr-sign" aria-hidden="true"><svg viewBox="0 0 25 25" shape-rendering="crispEdges"><path fill="#0B1F2A" d="M0 0h7v1h-7zM8 0h2v1h-2zM11 0h2v1h-2zM14 0h1v1h-1zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM11 1h1v1h-1zM13 1h2v1h-2zM16 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h6v1h-6zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h5v1h-5zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM9 4h2v1h-2zM14 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM14 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM12 7h1v1h-1zM14 7h3v1h-3zM0 8h1v1h-1zM2 8h1v1h-1zM6 8h2v1h-2zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM2 9h4v1h-4zM9 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM18 9h2v1h-2zM21 9h1v1h-1zM23 9h2v1h-2zM0 10h3v1h-3zM6 10h1v1h-1zM9 10h3v1h-3zM15 10h1v1h-1zM20 10h3v1h-3zM24 10h1v1h-1zM1 11h5v1h-5zM7 11h2v1h-2zM10 11h2v1h-2zM13 11h1v1h-1zM18 11h2v1h-2zM21 11h1v1h-1zM0 12h3v1h-3zM4 12h6v1h-6zM12 12h2v1h-2zM15 12h2v1h-2zM18 12h2v1h-2zM24 12h1v1h-1zM1 13h1v1h-1zM4 13h1v1h-1zM7 13h3v1h-3zM12 13h1v1h-1zM15 13h5v1h-5zM23 13h2v1h-2zM0 14h3v1h-3zM5 14h2v1h-2zM9 14h2v1h-2zM12 14h4v1h-4zM18 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h2v1h-2zM8 15h5v1h-5zM14 15h2v1h-2zM19 15h3v1h-3zM0 16h4v1h-4zM6 16h1v1h-1zM13 16h8v1h-8zM23 16h1v1h-1zM8 17h1v1h-1zM13 17h4v1h-4zM20 17h1v1h-1zM24 17h1v1h-1zM0 18h7v1h-7zM8 18h2v1h-2zM11 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM9 19h1v1h-1zM13 19h1v1h-1zM15 19h2v1h-2zM20 19h1v1h-1zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h3v1h-3zM15 20h6v1h-6zM23 20h2v1h-2zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM9 21h2v1h-2zM12 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM22 21h2v1h-2zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h4v1h-4zM19 22h3v1h-3zM23 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM11 23h2v1h-2zM14 23h1v1h-1zM16 23h1v1h-1zM19 23h2v1h-2zM0 24h7v1h-7zM8 24h1v1h-1zM13 24h2v1h-2zM16 24h2v1h-2zM21 24h1v1h-1zM24 24h1v1h-1z"/></svg><b>Scan to sign in</b><small>Gate · Dock · Front desk</small></div></div>
-        <div class="num" aria-hidden="true">01</div>
-        <h3>Scan</h3>
-        <p>QR code at your gate or dock.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">01</div>
+          <h3>Scan</h3>
+          <p>QR code at your gate or dock.</p>
+        </div>
       </article>
-      <article>
+      <article class="step step-2">
         <div class="viz"><div class="checklist" aria-hidden="true">
           <div><i><svg aria-hidden="true"><use href="#i-check"/></svg></i>Screening questions</div>
           <div><i><svg aria-hidden="true"><use href="#i-check"/></svg></i>Rules signed<span>EN / ES</span></div>
           <div><i><svg aria-hidden="true"><use href="#i-check"/></svg></i>Certificate of insurance</div>
         </div></div>
-        <div class="num" aria-hidden="true">02</div>
-        <h3>Sign</h3>
-        <p>Screening, signed rules, insurance.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">02</div>
+          <h3>Sign</h3>
+          <p>Screening, signed rules, insurance.</p>
+        </div>
       </article>
-      <article>
+      <article class="step step-3">
         <div class="viz"><div class="mini-live" aria-hidden="true">
           <div class="row"><span class="dot"></span>On site now<small>4 people</small></div>
           <div class="row plain">Roll call, no signal needed</div>
           <div class="btns"><span>Roll call</span><span>Audit packet</span></div>
         </div></div>
-        <div class="num" aria-hidden="true">03</div>
-        <h3>Know who's on site</h3>
-        <p>Live list, roll call, audit packet.</p>
+        <div class="step-copy">
+          <div class="num" aria-hidden="true">03</div>
+          <h3>Know who's on site</h3>
+          <p>Live list, roll call, audit packet.</p>
+        </div>
       </article>
     </div>
     <div class="actions how-cta"><a class="btn primary" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
@@ -709,6 +821,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
     </div>
     <div class="bento inds" data-industries>
       <article class="tile ind is-active" data-ind="food">
+        <span class="ind-check" aria-hidden="true"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
         <div class="ico"><svg aria-hidden="true"><use href="#i-factory"/></svg></div>
         <h3 class="ind-h" id="ind-food-h">Food, beverage and supplement plants</h3>
         <p class="ind-desc">Illness screening that stops entry, and the records SQF and FDA auditors ask for.</p>
@@ -724,6 +837,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
         </div>
       </article>
       <article class="tile ind" data-ind="logistics">
+        <span class="ind-check" aria-hidden="true"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
         <div class="ico"><svg aria-hidden="true"><use href="#i-truck"/></svg></div>
         <h3 class="ind-h" id="ind-logistics-h">Warehouses and 3PL</h3>
         <p class="ind-desc">Drivers and contractors signed in at the dock, and a live list of who's on site.</p>
@@ -748,6 +862,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
         </div>
       </article>
       <article class="tile ind" data-ind="manufacturing">
+        <span class="ind-check" aria-hidden="true"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
         <div class="ico"><svg aria-hidden="true"><use href="#i-gear"/></svg></div>
         <h3 class="ind-h" id="ind-manufacturing-h">Manufacturing</h3>
         <p class="ind-desc">Contractor rules and current insurance on file before work starts.</p>
@@ -767,7 +882,7 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
 <section class="sec counts" aria-labelledby="counts-h">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="counts-h" class="display">Walk into any audit <em>calm.</em></h2>
+      <h2 id="counts-h" class="display">Roll call and the audit packet, <em>ready when asked.</em></h2>
     </div>
     <div class="pair">
       <div class="panel" role="img" aria-label="Illustration, with sample data: an evacuation roll call showing three of five people accounted for, marked as working without signal.">
@@ -838,23 +953,18 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
     <div class="actions"><a class="btn primary" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
   </div>
 </section>
-<div class="sec tight">
+<div class="sec tight faq-sec">
   <div class="wrap">
 <section aria-labelledby="faq">
     <div class="sec-head">
       <h2 id="faq" class="display">Questions, <em>answered.</em></h2>
     </div>
-    <div>
+    <div class="faq-list">
   <details class="faq"><summary>Do I need a payment method for the trial?</summary><p>Yes. A payment method is required to start the 14-day free trial.</p></details>
   <details class="faq"><summary>When am I charged?</summary><p>Not until the trial ends, and not at all if you cancel before then. After that, each month or year until you cancel.</p></details>
   <details class="faq"><summary>How do I cancel?</summary><p>From the Billing page in Entrisa, or by emailing <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>. Cancel during the free trial and you are never charged.</p></details>
   <details class="faq"><summary>Does it work in Spanish?</summary><p>Yes. Entrisa works in English and Spanish, and your rules can be signed in either.</p></details>
-    </div>
-</section>
-  </div>
-</div>
-<div class="fine-print">
-  <div class="wrap fine-grid">
+  <details class="fine-row"><summary>Refund &amp; Cancellation</summary>
 <section aria-labelledby="refunds">
   <h2 id="refunds">Refund &amp; Cancellation</h2>
   <ul>
@@ -865,7 +975,8 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
   </ul>
   <p>Full terms: <a href="/terms#refunds">Terms of Service, section 4</a>.</p>
 </section>
-    <div class="stack">
+  </details>
+  <details class="fine-row"><summary>Your data</summary>
 <section aria-labelledby="data">
   <h2 id="data">Your data</h2>
   <ul>
@@ -875,25 +986,25 @@ details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
     <li>The details are in the <a href="/privacy">Privacy Policy</a> and the <a href="/dpa">Data Processing Addendum</a>.</li>
   </ul>
 </section>
+  </details>
+    </div>
+</section>
+  </div>
+</div>
+<div class="fine-print">
+  <div class="wrap">
 <section aria-labelledby="contact">
   <h2 id="contact">Questions?</h2>
   <p>Email <a href="mailto:hello@entrisa.com">hello@entrisa.com</a>.</p>
   <p>Mail by post: Clinker Software LLC, 30 E Broadway, Suite 203, Salt Lake City, UT 84111.</p>
   <p>More help: <a href="/support">Support</a>.</p>
 </section>
-    </div>
   </div>
 </div>
-<section class="closer" aria-labelledby="closer-h">
+<section class="closer on-dark" aria-labelledby="closer-h">
   <div class="wrap">
     <h2 id="closer-h" class="display">Walk into your next audit <em>calm.</em></h2>
     <div class="actions"><a class="btn light" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-  </div>
-</section>
-<section class="guides-row" aria-labelledby="guides-row-h">
-  <div class="wrap">
-    <h2 id="guides-row-h">Guides and free tools</h2>
-    <ul><li><a href="/food-plant-visitor-sign-in">Food plant visitor sign-in</a></li><li><a href="/visitor-management-for-manufacturing">Visitor management for manufacturing</a></li><li><a href="/contractor-sign-in">Contractor sign-in</a></li><li><a href="/warehouse-driver-check-in">Warehouse driver check-in</a></li><li><a href="/digital-visitor-log">Digital visitor log</a></li><li><a href="/contractor-coi-tracking">Contractor COI tracking</a></li><li><a href="/emergency-roll-call">Emergency roll call</a></li><li><a href="/visitor-sign-in-sheet">Visitor sign-in sheets</a></li><li><a href="/visitor-policy-template">Entry procedure template</a></li><li><a href="/visitor-health-questionnaire">Visitor health questionnaire</a></li><li><a href="/qr-sign-in-poster">QR sign-in poster maker</a></li></ul>
   </div>
 </section>
 </main>

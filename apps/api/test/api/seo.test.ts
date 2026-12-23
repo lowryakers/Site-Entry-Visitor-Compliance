@@ -498,17 +498,15 @@ describe('the footer', () => {
     expect(Number(/min-height:(\d+)px/.exec(rule)?.[1])).toBeGreaterThanOrEqual(24);
   });
 
-  it('shows no guides row on the front page while the registry has no tools or solutions pages, and lists them once it has', () => {
-    const rows = PUBLIC_PAGES.filter((p) => p.group === 'tools' || p.group === 'solutions');
-    const section = /<section class="guides-row"[\s\S]*?<\/section>/.exec(page('/'))?.[0];
-    if (rows.length === 0) {
-      expect(section).toBeUndefined();
-      expect(page('/')).not.toContain('.guides-row{');
-    } else {
-      expect([...(section ?? '').matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(
-        rows.map((r) => r.path),
-      );
-    }
+  it('shows no guides row on the front page, nor its rules: the dark footer lists those pages', () => {
+    const home = page('/');
+    expect(home).not.toContain('class="guides-row"');
+    expect(home).not.toContain('.guides-row');
+    expect(home).not.toContain(SITE_TEXT.guidesRow.en);
+    // Every page the row listed is in the footer instead.
+    const links = [...footnav(home).matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    for (const row of PUBLIC_PAGES.filter((p) => p.group === 'tools' || p.group === 'solutions'))
+      expect(links, row.path).toContain(row.path);
   });
 
   it('keeps every new footer and guides-row line in English and Spanish', () => {

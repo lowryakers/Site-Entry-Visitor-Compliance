@@ -1,0 +1,415 @@
+// The front page's redesign (decision 0114), in Chromium and WebKit: the
+// "Three steps" scroll story on a wide screen (pinned picture, swapped step by
+// step, CSS only) and the stacked cards everywhere else; the Refund and Your
+// data rows opened by their links; the four-column dark footer with the dock
+// page under Solutions while scheduling is on (as here); the phone hero's
+// plain audit-packet link; the open industry card's badge. Runs under the CSP
+// fixture (e2e/test.ts): any violation fails. Screenshots for review go to
+// .e2e/screenshots (kept by CI as an artifact), with scheduling on (this
+// server) and, for the front page, off (main's saved copy of it, served in
+// place of the page).
+import { mkdirSync, readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test.ts';
+import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+
+const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
+const shot = async (page: Page, name: string, fullPage = false) => {
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: new URL(`home-${name}.png`, SHOTS).pathname, fullPage });
+};
+const DESKTOP = { width: 1280, height: 900 } as const;
+const PHONE = { width: 390, height: 844 } as const;
+
+/** The front page as it is with scheduling off: the API suite's saved copy,
+ * which it checks byte for byte against the server with scheduling off. */
+const HOME_OFF = readFileSync(
+  new URL('../../api/test/api/fixtures/home-scheduling-off.html', import.meta.url),
+  'utf8',
+);
+async function schedulingOff(page: Page) {
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: HOME_OFF });
+    },
+  );
+}
+
+/** Waits until the page has stopped scrolling (an anchor jump scrolls smoothly). */
+async function settledScroll(page: Page) {
+  let last = Number.NaN;
+  let still = 0;
+  for (let i = 0; i < 60 && still < 4; i += 1) {
+    await page.waitForTimeout(100);
+    const y = await page.evaluate(() => scrollY);
+    still = y === last ? still + 1 : 0;
+    last = y;
+  }
+  expect(still, 'the page stopped scrolling').toBe(4);
+}
+
+const storyRuns = (page: Page) =>
+  page.evaluate(
+    () =>
+      getComputedStyle(document.querySelector('.how-grid article') as Element).display ===
+      'contents',
+  );
+/** Puts step `n`'s words in the middle of the screen. */
+const centreStep = (page: Page, n: number) =>
+  page.evaluate((n) => {
+    const r = (
+      document.querySelector(`.step-${String(n)} .step-copy`) as Element
+    ).getBoundingClientRect();
+    scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+  }, n);
+const opacities = (page: Page, selector: string) =>
+  page.evaluate(
+    (s) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el).opacity).join(' '),
+    selector,
+  );
+
+test.describe('the "Three steps" story', () => {
+  test('on a wide screen the picture stays pinned below the header and swaps Scan, Sign, Who’s on site', async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/');
+    const supported = await page.evaluate(
+      () => CSS.supports('animation-timeline: view()') && CSS.supports('timeline-scope: none'),
+    );
+    expect(await storyRuns(page)).toBe(supported);
+    if (!supported) {
+      // A browser without scroll-driven animation keeps the stacked cards, all shown.
+      test.info().annotations.push({ type: 'story', description: 'not supported: stacked cards' });
+      for (const viz of await page.locator('.how-grid .viz').all()) await expect(viz).toBeVisible();
+      return;
+    }
+    const tops: number[] = [];
+    for (const n of [1, 2, 3]) {
+      await centreStep(page, n);
+      const shown = [1, 2, 3].map((i) => (i === n ? '1' : '0')).join(' ');
+      await expect.poll(() => opacities(page, '.how-grid .viz')).toBe(shown);
+      // The current step is whole, the others dimmed (contrast: home-contrast.spec.ts).
+      await expect
+        .poll(() => opacities(page, '.step-copy'))
+        .toBe([1, 2, 3].map((i) => (i === n ? '1' : '0.72')).join(' '));
+      const viz = await page.locator(`.step-${String(n)} .viz`).boundingBox();
+      tops.push(Math.round(viz?.y ?? -1));
+      expect(viz?.y ?? 0).toBeGreaterThanOrEqual(72);
+      await shot(page, `desktop-story-step-${String(n)}`);
+    }
+    // Pinned: from the first step to the last it does not move.
+    expect(new Set(tops).size, tops.join(' ')).toBe(1);
+    // A keyboard scrolls through it like any page: nothing holds the scroll.
+    await page.evaluate(() => {
+      const r = (document.querySelector('.story') as Element).getBoundingClientRect();
+      scrollTo({ top: scrollY + r.top - 72, behavior: 'instant' });
+    });
+    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    const before = await page.evaluate(() => scrollY);
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press('PageDown');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 1000);
+    await expectAccessible(page);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test('on a phone it is three stacked cards, nothing pinned, every picture shown', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/');
+    expect(await storyRuns(page)).toBe(false);
+    for (const viz of await page.locator('.how-grid .viz').all()) {
+      await expect(viz).toBeVisible();
+      expect(await viz.evaluate((el) => getComputedStyle(el).position)).not.toBe('sticky');
+      expect(await viz.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    }
+    await page.locator('.story').scrollIntoViewIfNeeded();
+    await shot(page, 'phone-steps');
+  });
+
+  test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+    test('nothing moves and nothing is pinned: the stacked cards, every heading and picture shown', async ({
+      page,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto('/');
+      expect(await storyRuns(page)).toBe(false);
+      // No entrance or story animation is set up at all.
+      expect(
+        await page.evaluate(() => document.getAnimations().map((a) => a.constructor.name)),
+      ).toEqual([]);
+      for (const el of await page.locator('main h2.display, .how-grid .viz, .panel').all())
+        expect(await el.evaluate((e) => getComputedStyle(e).opacity), await el.innerText()).toBe(
+          '1',
+        );
+      await page.locator('.story').scrollIntoViewIfNeeded();
+      await shot(page, 'reduced-motion-desktop-steps');
+      await page.locator('#counts-h').scrollIntoViewIfNeeded();
+      await shot(page, 'reduced-motion-desktop-heading');
+    });
+  });
+});
+
+test('without scroll-driven animation (a browser that lacks it) the page is the stacked cards, everything shown', async ({
+  page,
+}) => {
+  // What such a browser sees: every @supports (animation-timeline…) block left out.
+  let blocks = 0;
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /@supports \(animation-timeline:view\(\)\)/g,
+        () => {
+          blocks += 1;
+          return '@supports (animation-timeline:no-such-timeline())';
+        },
+      );
+      await route.fulfill({ response, body });
+    },
+  );
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  // The entrance animations and the story: both switched off this way.
+  expect(blocks).toBe(2);
+  expect(await storyRuns(page)).toBe(false);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  for (const el of await page.locator('main h2.display, .how-grid .viz, .panel, .stop-ui').all()) {
+    if (!(await el.isVisible())) continue;
+    expect(await el.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+  }
+  for (const viz of await page.locator('.how-grid .viz').all()) await expect(viz).toBeVisible();
+  await page.locator('.story').scrollIntoViewIfNeeded();
+  await shot(page, 'no-support-desktop-steps');
+});
+
+test.describe('Refund & Cancellation and Your data', () => {
+  for (const id of ['refunds', 'data'] as const)
+    for (const [name, size] of [
+      ['desktop', DESKTOP],
+      ['phone', PHONE],
+    ] as const)
+      test(`/#${id} on a ${name} opens its row and lands it below the sticky header`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.goto(`/#${id}`);
+        const row = page.locator('details.fine-row', { has: page.locator(`#${id}`) });
+        await expect(row).toHaveAttribute('open', '');
+        // The jump is a smooth scroll: wait for it to end, then look where it landed.
+        await settledScroll(page);
+        const header = await page.locator('header.top').boundingBox();
+        const box = await row.locator('summary').boundingBox();
+        if (!header || !box) throw new Error('no header or summary');
+        expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+        await expect(row.locator('section ul')).toBeVisible();
+        await shot(page, `anchor-${id}-${name}`);
+      });
+
+  test('the footer’s Refund & Cancellation link opens the row from anywhere on the page', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.locator('footer.bottom a[href="/#refunds"]').click();
+    const row = page.locator('details.fine-row', { has: page.locator('#refunds') });
+    await expect(row).toHaveAttribute('open', '');
+    await settledScroll(page);
+    const header = await page.locator('header.top').boundingBox();
+    const box = await row.locator('summary').boundingBox();
+    expect(box?.y ?? 0).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    await expect(row.locator('summary')).toBeInViewport();
+  });
+
+  test('both are closed rows after the questions, 44px or taller, with a visible focus ring', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const rows = page.locator('.faq-list > details');
+    const names = await rows.locator('summary').allInnerTexts();
+    expect(names.slice(-2)).toEqual(['Refund & Cancellation', 'Your data']);
+    for (const row of await page.locator('details.fine-row').all()) {
+      await expect(row).not.toHaveAttribute('open', '');
+      const summary = row.locator('summary');
+      expect((await summary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await summary.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(summary).toBeFocused();
+      const ring = await summary.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+      });
+      expect(ring.style).toBe('solid');
+      expect(ring.width).toBeGreaterThanOrEqual(2);
+      await page.keyboard.press('Enter');
+      await expect(row).toHaveAttribute('open', '');
+    }
+    await expectAccessible(page);
+  });
+});
+
+test.describe('the dark footer', () => {
+  for (const path of ['/', '/support'])
+    test(`${path}: four even columns on a desktop, one on a phone, and the dock page last under Solutions`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(path);
+      const navs = page.locator('.footnav > nav');
+      await expect(navs).toHaveCount(4);
+      const boxes = await Promise.all((await navs.all()).map((n) => n.boundingBox()));
+      const [first] = boxes;
+      for (const box of boxes) {
+        expect(Math.abs((box?.y ?? 0) - (first?.y ?? 0))).toBeLessThanOrEqual(1);
+        expect(Math.abs((box?.width ?? 0) - (first?.width ?? 0))).toBeLessThanOrEqual(1);
+      }
+      const xs = boxes.map((b) => b?.x ?? 0);
+      expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+      expect(new Set(xs).size).toBe(4);
+      // Scheduling is on in this server (playwright.config.ts): the dock page ends Solutions.
+      const solutions = page.locator('.footnav nav[aria-label="Solutions"] a');
+      await expect(solutions.last()).toHaveText('Dock appointment booking');
+      await expect(solutions.last()).toHaveAttribute('href', '/dock-scheduling');
+      for (const link of await page.locator('.footnav a').all())
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await page.locator('.foot').scrollIntoViewIfNeeded();
+      const slug = path === '/' ? 'home' : path.slice(1);
+      await shot(page, `footer-${slug}-desktop-scheduling-on`);
+      await expectNoHorizontalScroll(page);
+
+      await page.setViewportSize(PHONE);
+      await page.locator('.foot').scrollIntoViewIfNeeded();
+      const phone = await Promise.all((await navs.all()).map((n) => n.boundingBox()));
+      expect(new Set(phone.map((b) => Math.round(b?.x ?? 0))).size).toBe(1);
+      await shot(page, `footer-${slug}-phone-scheduling-on`);
+      await expectNoHorizontalScroll(page);
+    });
+
+  test('with scheduling off the front page’s footer has no dock page', async ({ page }) => {
+    await schedulingOff(page);
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/');
+    await expect(page.locator('.footnav a[href="/dock-scheduling"]')).toHaveCount(0);
+    await expect(page.locator('.footnav > nav')).toHaveCount(4);
+    await page.locator('.foot').scrollIntoViewIfNeeded();
+    await shot(page, 'footer-home-desktop-scheduling-off');
+  });
+});
+
+test('on a phone “See the audit packet” is a plain underlined link, still a 44px target; wider, a button', async ({
+  page,
+}) => {
+  const link = page.locator('.hero a[href="#audit"]');
+  await page.setViewportSize(PHONE);
+  await page.goto('/');
+  await expect(link).toHaveText('See the audit packet');
+  const phone = await link.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return {
+      border: parseFloat(s.borderTopWidth),
+      background: s.backgroundColor,
+      line: s.textDecorationLine,
+    };
+  });
+  expect(phone).toEqual({ border: 0, background: 'rgba(0, 0, 0, 0)', line: 'underline' });
+  expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await shot(page, 'phone-hero');
+  await page.setViewportSize(DESKTOP);
+  expect(await link.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBe(2);
+  await shot(page, 'desktop-hero');
+});
+
+test('the open industry card shows a check badge and a white ring, clear of its words', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  for (const key of ['food', 'logistics', 'manufacturing'] as const) {
+    const card = page.locator(`.ind[data-ind="${key}"]`);
+    await card.locator('.ind-btn').click();
+    await expect(card).toHaveClass(/is-active/);
+    for (const other of await page.locator('.ind:not(.is-active) .ind-check').all())
+      await expect(other).toBeHidden();
+    const badge = card.locator('.ind-check');
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveAttribute('aria-hidden', 'true');
+    const b = await badge.boundingBox();
+    for (const words of ['.ind-h', '.ind-desc']) {
+      const w = await card.locator(words).boundingBox();
+      const apart =
+        !b ||
+        !w ||
+        b.x >= w.x + w.width ||
+        b.x + b.width <= w.x ||
+        b.y >= w.y + w.height ||
+        b.y + b.height <= w.y;
+      expect(apart, `${key} badge over ${words}`).toBe(true);
+    }
+    expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(
+      'rgb(255, 255, 255) 0px 0px 0px 3px inset',
+    );
+    await page.locator('[aria-labelledby="who"]').scrollIntoViewIfNeeded();
+    await shot(page, `desktop-industry-${key}`);
+  }
+  await page.setViewportSize(PHONE);
+  await page.locator('.ind.is-active').scrollIntoViewIfNeeded();
+  await shot(page, 'phone-industry');
+});
+
+test('never scrolls sideways at 320, 390 or 1280px, and the headings say “walk into … calm” once', async ({
+  page,
+}) => {
+  await page.goto('/');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoHorizontalScroll(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  const calm = await page
+    .locator('h1, h2, h3')
+    .evaluateAll((els) => els.filter((h) => /walk into.*calm/i.test(h.textContent)).length);
+  expect(calm).toBe(1);
+  await expect(page.locator('#closer-h')).toHaveText('Walk into your next audit calm.');
+});
+
+// The screenshots the redesign is reviewed from, with scheduling off and on.
+for (const scheduling of ['off', 'on'] as const)
+  test(`screenshots for review, scheduling ${scheduling}`, async ({ page }) => {
+    if (scheduling === 'off') await schedulingOff(page);
+    for (const [name, size] of [
+      ['desktop', DESKTOP],
+      ['phone', PHONE],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto('/');
+      const at = async (selector: string, file: string) => {
+        await page.evaluate((s) => {
+          const el = document.querySelector(s) as Element;
+          scrollTo({ top: scrollY + el.getBoundingClientRect().top - 80, behavior: 'instant' });
+        }, selector);
+        await page.waitForTimeout(250);
+        await shot(page, `${name}-${file}-scheduling-${scheduling}`);
+      };
+      await page.evaluate(() => {
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await shot(page, `${name}-hero-scheduling-${scheduling}`);
+      await at('[aria-labelledby="who"]', 'industries');
+      await at('section[aria-labelledby="faq"]', 'faq-closed');
+      await page.locator('.faq-list summary').first().click();
+      await at('section[aria-labelledby="faq"]', 'faq-one-open');
+      await page.locator('details.fine-row summary').first().click();
+      await at('details.fine-row', 'faq-refunds-open');
+      await at('section[aria-labelledby="contact"]', 'contact');
+      await at('.foot', 'footer');
+      await shot(page, `${name}-full-scheduling-${scheduling}`, true);
+    }
+  });

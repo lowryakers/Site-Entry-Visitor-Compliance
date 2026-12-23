@@ -103,7 +103,7 @@ function sectionId(ids: Map<number, string>, section: number): string {
   return id;
 }
 
-export function plainTermsPage(appUrl: string, demo = false): string {
+export function plainTermsPage(appUrl: string, demo = false, scheduling = false): string {
   const t = PLAIN_TERMS_TEXT;
   const ids = legalSectionIds('terms');
   const items = PLAIN_TERMS_LINES.map(
@@ -124,6 +124,6 @@ ${items}
     appUrl,
     body,
     '.plain-terms li{margin:0 0 .75rem}.plain-terms a{white-space:nowrap}',
-    { path: '/plain-terms', demo },
+    { path: '/plain-terms', demo, scheduling },
   );
 }

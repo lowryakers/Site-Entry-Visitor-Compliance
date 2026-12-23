@@ -86,6 +86,7 @@ export function industriesSection(icon: (name: string) => string): string {
     sample: string,
     open: boolean,
   ) => `<article class="tile ind${open ? ' is-active' : ''}" data-ind="${key}">
+        <span class="ind-check" aria-hidden="true">${icon('check')}</span>
         <div class="ico">${icon(iconName)}</div>
         <h3 class="ind-h" id="ind-${key}-h">${en(title)}</h3>
         <p class="ind-desc">${en(desc)}</p>
@@ -156,7 +157,13 @@ export const CSS_WHO = `
 .ind{grid-column:span 12;display:flex;flex-direction:column;background:#E9EDEF;color:var(--ink);box-shadow:0 0 0 1px #76878F}
 .ind .ico{background:#fff;color:var(--teal-700)}
 .ind .ind-desc{color:var(--muted)}
-.ind.is-active{background:var(--teal);color:#fff;box-shadow:none}
+.ind.is-active{background:var(--teal);color:#fff;box-shadow:inset 0 0 0 3px #fff,0 0 0 1px var(--teal)}
+/* The open card says so without colour too: a white ring and a check badge
+   (decorative; aria-expanded on its button says it). Only on .is-active, which
+   /site/industries-v1.js moves; without the script the food card has it. */
+.ind-check{display:none}
+.ind.is-active .ind-check{display:grid;place-items:center;position:absolute;top:24px;right:24px;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--teal);pointer-events:none}
+.ind-check svg{width:24px;height:24px}
 .ind.is-active .ico{background:rgba(255,255,255,.16);color:#fff}
 .ind.is-active .ind-desc{color:#fff;font-size:18px;max-width:30rem}
 .ind-panel[hidden]{display:none}
@@ -176,7 +183,7 @@ export const CSS_WHO = `
   .ind.is-active{grid-column:span 7;grid-row:span 2;order:-1}
 }
 .stop{margin-top:auto;padding-top:34px}
-.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
+.stop-ui{background:#fff;color:var(--ink);border-radius:22px;padding:20px;max-width:430px;box-shadow:var(--lift);transform:rotate(-1.5deg)}
 .stop-ui .q{font-weight:700;margin:4px 0 12px;font-size:16px}
 .stop-ui .yn{max-width:230px}
 .stop-ui .yn3{grid-template-columns:repeat(3,1fr);max-width:none}

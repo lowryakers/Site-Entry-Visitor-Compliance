@@ -39,7 +39,7 @@ export async function webRoutes(
   const appPath = (path: string) =>
     APP_PATHS.test(path) || (schedulingEnabled && BOOKING_PATHS.test(path));
   const appOrigin = new URL(publicUrl);
-  const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''), demoEnabled);
+  const notFoundHtml = notFoundPage(publicUrl.replace(/\/+$/, ''), demoEnabled, schedulingEnabled);
   await app.register(fastifyStatic, { root, serve: false });
 
   const isFile = (relative: string) => {

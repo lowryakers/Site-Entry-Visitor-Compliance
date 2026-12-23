@@ -121,7 +121,7 @@ describe('the front page', () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       expect(html).toMatch(
-        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-light\.svg" alt="Entrisa"[^>]*><\/a>/,
+        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-deep-teal\.svg" alt="Entrisa"[^>]*><\/a>/,
       );
       expect(html).toContain('<link rel="icon" href="/favicon.ico"');
       expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
@@ -226,6 +226,31 @@ describe('the front page story', () => {
         ),
       );
     }
+  });
+
+  it('says "walk into … calm" once, in the closing heading, and the roll-call heading says what it shows', async () => {
+    const html = (await get('/')).body;
+    const text = (s: string) =>
+      s
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const headings = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) =>
+      text(m[2] ?? ''),
+    );
+    expect(headings.filter((h) => /walk into.*calm/i.test(h))).toEqual([
+      'Walk into your next audit calm.',
+    ]);
+    // Anywhere on the page, not only in headings.
+    expect(
+      text(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).match(/walk into[^.]*calm/gi),
+    ).toHaveLength(1);
+    expect(/<h2 id="closer-h"[^>]*>([\s\S]*?)<\/h2>/.exec(html)?.[1]).toBe(
+      'Walk into your next audit <em>calm.</em>',
+    );
+    expect(/<h2 id="counts-h"[^>]*>([\s\S]*?)<\/h2>/.exec(html)?.[1]).toBe(
+      'Roll call and the audit packet, <em>ready when asked.</em>',
+    );
   });
 
   it('labels every illustration as sample data', async () => {

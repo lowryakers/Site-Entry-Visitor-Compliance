@@ -28,6 +28,7 @@ export function supportPage(
   appUrl: string,
   statusUrl: string | null = STATUS_URL,
   demo = false,
+  scheduling = false,
 ): string {
   const body = `<main class="doc">
 <h1>Support · Soporte</h1>
@@ -80,6 +81,6 @@ ${status(statusUrl, 'es')}
     appUrl,
     body,
     '',
-    { path: '/support', demo },
+    { path: '/support', demo, scheduling },
   );
 }

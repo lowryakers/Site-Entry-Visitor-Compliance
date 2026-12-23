@@ -90,7 +90,11 @@ test('the front page leads a site owner to a free trial, and shows the price and
     page.getByText(`$${String(PRICES.monthly)}`, { exact: false }).first(),
   ).toBeVisible();
   await expect(page.getByText(`$${String(PRICES.yearly)}`, { exact: false }).first()).toBeVisible();
+  // The refund terms are on the page, in the Questions list's Refund & Cancellation row.
+  const refunds = page.locator('details.fine-row', { has: page.locator('#refunds') });
+  await refunds.locator('summary').click();
   await expect(page.getByRole('heading', { name: 'Refund & Cancellation' })).toBeVisible();
+  await expect(refunds.getByText(/ask within 60 days after your first paid charge/)).toBeVisible();
   await page.getByRole('link', { name: 'Start free trial' }).first().click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole('heading', { name: staffEn['signup.title'] })).toBeVisible();

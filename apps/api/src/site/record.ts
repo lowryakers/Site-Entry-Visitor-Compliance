@@ -164,7 +164,12 @@ const RECORD_STYLE = `
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-export function recordPage(view: RecordView, appUrl: string, demo = false): string {
+export function recordPage(
+  view: RecordView,
+  appUrl: string,
+  demo = false,
+  scheduling = false,
+): string {
   const values = { product: escapeHtml(COMPANY.product), sites: String(MIN_SITES) };
   let numbers: string;
   if (view.state === 'unavailable') {
@@ -208,6 +213,6 @@ ${numbers}
     appUrl,
     body,
     RECORD_STYLE,
-    { path: RECORD_PATH, demo },
+    { path: RECORD_PATH, demo, scheduling },
   );
 }

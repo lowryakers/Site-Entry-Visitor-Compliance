@@ -71,7 +71,7 @@ main.doc.mx{max-width:calc(68rem + 64px)}
 ${MATRIX_TABLE_STYLE}`;
 
 /** The page in one language. */
-export function matrixPage(lang: Lang, appUrl: string, demo = false): string {
+export function matrixPage(lang: Lang, appUrl: string, demo = false, scheduling = false): string {
   const t = (key: keyof typeof MATRIX_TEXT, values: Record<string, string> = {}) =>
     mt(key, lang, values);
   const vendorLang = lang === 'en' ? '' : ' lang="en"';
@@ -173,6 +173,7 @@ ${more.join('\n')}
   return layout(t('title', values), t('description'), appUrl, body, STYLE, {
     path: MATRIX_PATHS[lang],
     demo,
+    scheduling,
     signupFrom: MATRIX_FROM,
     lang,
     alternates: MATRIX_PATHS,
@@ -180,9 +181,9 @@ ${more.join('\n')}
 }
 
 /** Both languages, by path. */
-export const matrixPages = (appUrl: string, demo = false) =>
+export const matrixPages = (appUrl: string, demo = false, scheduling = false) =>
   (['en', 'es'] as const).map(
-    (lang) => [MATRIX_PATHS[lang], matrixPage(lang, appUrl, demo)] as const,
+    (lang) => [MATRIX_PATHS[lang], matrixPage(lang, appUrl, demo, scheduling)] as const,
   );
 
 // ---------------------------------------------------------------------------

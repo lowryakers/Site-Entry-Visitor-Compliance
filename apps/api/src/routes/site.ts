@@ -37,8 +37,10 @@ export const siteRoutes =
       body,
     });
     const demo = options.demoEnabled === true;
-    // The video's cut follows the scheduling switch (decision 0050).
-    const home = html(homePage(appUrl, { demo, scheduling: options.schedulingEnabled === true }));
+    // The video's cut, and every page's footer, follow the scheduling switch
+    // (decisions 0050, 0047): the footer lists the dock page while it is on.
+    const scheduling = options.schedulingEnabled === true;
+    const home = html(homePage(appUrl, { demo, scheduling }));
 
     // The live demo (decision 0049): /try sends to the demo site's check-in on
     // the app's address. While the demo is off it is the ordinary 404 page.
@@ -67,7 +69,7 @@ export const siteRoutes =
       });
     }
     const legal = Object.fromEntries(
-      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo))]),
+      LEGAL_DOCUMENTS.map((doc) => [doc, html(legalPage(doc, appUrl, demo, scheduling))]),
     );
 
     app.get('/', { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -90,12 +92,12 @@ export const siteRoutes =
 
     // Help and the guides (decision 0039), on every address, like the legal pages.
     for (const [path, body] of [
-      ['/support', supportPage(appUrl, undefined, demo)],
-      ['/quickstart', quickstartPage(appUrl, demo)],
-      ['/security', securityPage(appUrl, demo)],
-      ['/plain-terms', plainTermsPage(appUrl, demo)],
-      [AGENTS_PATHS.page, agentsPage(appUrl, demo)],
-      [ABOUT_PATH, aboutPage(appUrl, demo)],
+      ['/support', supportPage(appUrl, undefined, demo, scheduling)],
+      ['/quickstart', quickstartPage(appUrl, demo, scheduling)],
+      ['/security', securityPage(appUrl, demo, scheduling)],
+      ['/plain-terms', plainTermsPage(appUrl, demo, scheduling)],
+      [AGENTS_PATHS.page, agentsPage(appUrl, demo, scheduling)],
+      [ABOUT_PATH, aboutPage(appUrl, demo, scheduling)],
     ] as const) {
       const page = html(body);
       app.get(path, { config: { access: 'public', file: true } }, async (_request, reply) =>
@@ -110,9 +112,9 @@ export const siteRoutes =
     // feature comparison (0066), limited like /try: they are read by crawlers
     // more than by people.
     for (const [path, body] of [
-      ...comparePages(appUrl, demo),
-      ...costGuidePages(appUrl, demo),
-      ...matrixPages(appUrl, demo),
+      ...comparePages(appUrl, demo, scheduling),
+      ...costGuidePages(appUrl, demo, scheduling),
+      ...matrixPages(appUrl, demo, scheduling),
     ]) {
       const page = html(body);
       app.get(
@@ -130,7 +132,7 @@ export const siteRoutes =
 
     // Where "Visitor sign-in by Entrisa" leads (decision 0097): a page like the
     // others, kept out of search, rate-limited like the pages above.
-    const forYourSite = html(forYourSitePage(appUrl, demo));
+    const forYourSite = html(forYourSitePage(appUrl, demo, scheduling));
     app.get(
       FOR_YOUR_SITE_PATH,
       { config: { access: 'public', file: true, rateLimit: { max: 60, timeWindow: '1 minute' } } },
@@ -171,8 +173,7 @@ export const siteRoutes =
 
     // The solution pages (decision 0051), rate-limited like /try. The dock page
     // is the ordinary 404 unless scheduling is on, as /try is for the demo.
-    const scheduling = options.schedulingEnabled === true;
-    const notFound = notFoundPage(appUrl, demo);
+    const notFound = notFoundPage(appUrl, demo, scheduling);
     const served = new Set(solutionsFor({ scheduling }).map((s) => s.path));
     for (const solution of SOLUTIONS) {
       const page = served.has(solution.path)

@@ -106,7 +106,7 @@ ${cut.transcript.map((line) => `        <li>${escapeHtml(line)}</li>`).join('\n'
 }
 
 export const CSS_VIDEO = `
-.how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3}
+.how-player{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#cdeae3;box-shadow:var(--lift)}
 /* Never taller than the screen below the site's header (72px), so a phone held
    sideways shows it whole, controls included. */
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}

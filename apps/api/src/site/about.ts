@@ -90,7 +90,7 @@ export const ABOUT_TEXT = {
   { en: string; es: string } | readonly { en: string; es: string }[]
 >;
 
-export function aboutPage(appUrl: string, demo = false): string {
+export function aboutPage(appUrl: string, demo = false, scheduling = false): string {
   const t = ABOUT_TEXT;
   // The solution pages, from the registry, so a new one is linked here too.
   const solutions = PUBLIC_PAGES.filter((p) => p.group === 'solutions')
@@ -122,6 +122,7 @@ ${solutions}
     path: ABOUT_PATH,
     about: true,
     demo,
+    scheduling,
   });
 }
 
