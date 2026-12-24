@@ -49,21 +49,26 @@ export const PRICING_TEXT = {
   },
   includedHeading: { en: 'Included', es: 'Incluido' },
   included: {
+    // The records line stays last: with scheduling on, its item goes just
+    // before it (home.ts). "After your plan ends", as the Terms say (section 4):
+    // a subscription ends at the close of the period already paid for.
     en: [
-      'Setup by us for your first location',
-      'Packs in English and Spanish',
-      'Your written entry procedure',
-      'The audit packet',
+      'Hands-on setup help for your first location',
+      'Industry templates in English and Spanish',
+      'Your written visitor entry procedure',
+      'One-click audit packet (PDF & spreadsheet)',
+      'Host alerts by email, Slack, Microsoft Teams, and Google Chat',
       'Pre-registration invites',
-      '30 days of access to your records after you cancel',
+      '30 days to download your records after your plan ends',
     ],
     es: [
-      'Configuración de su primera ubicación, hecha por nosotros',
-      'Paquetes en inglés y español',
-      'Su procedimiento de entrada por escrito',
-      'El paquete de auditoría',
+      'Ayuda práctica para configurar su primera ubicación',
+      'Plantillas por industria en inglés y español',
+      'Su procedimiento de entrada de visitantes por escrito',
+      'Paquete de auditoría en un clic (PDF y hoja de cálculo)',
+      'Alertas al anfitrión por correo, Slack, Microsoft Teams y Google Chat',
       'Invitaciones de registro previo',
-      '30 días de acceso a sus registros después de cancelar',
+      '30 días para descargar sus registros después de que termine su plan',
     ],
   },
   notIncludedHeading: { en: 'Not included', es: 'No incluido' },
@@ -75,10 +80,8 @@ export const PRICING_TEXT = {
       ],
       ['Visitor photos', 'keeps sign-in fast, with less personal data stored'],
       ['ID scans', 'less sensitive personal data for your site to store or protect'],
-      [
-        'Text-message alerts',
-        'alerts to the host by email, Slack, Microsoft Teams and Google Chat are included',
-      ],
+      // Host alerts by email and chat are in the Included list.
+      ['Text-message alerts', null],
       ['Single sign-on (SSO)', null],
     ],
     es: [
@@ -91,10 +94,7 @@ export const PRICING_TEXT = {
         'Escaneo de identificaciones',
         'menos datos personales sensibles que su sitio tenga que guardar o proteger',
       ],
-      [
-        'Alertas por mensaje de texto',
-        'las alertas al anfitrión por correo, Slack, Microsoft Teams y Google Chat están incluidas',
-      ],
+      ['Alertas por mensaje de texto', null],
       ['Inicio de sesión único (SSO)', null],
     ],
   },

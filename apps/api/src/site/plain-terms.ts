@@ -82,8 +82,8 @@ export const PLAIN_TERMS_LINES: readonly Line[] = [
   },
   {
     section: 1,
-    en: 'You decide what your sign-in asks and what your agreements say. The packs are a starting point, not legal advice.',
-    es: 'Usted decide qué pregunta su registro y qué dicen sus acuerdos. Los paquetes son un punto de partida, no asesoría legal.',
+    en: 'You decide what your sign-in asks and what your agreements say. The industry templates are a starting point, not legal advice.',
+    es: 'Usted decide qué pregunta su registro y qué dicen sus acuerdos. Las plantillas por industria son un punto de partida, no asesoría legal.',
   },
   {
     section: 9,

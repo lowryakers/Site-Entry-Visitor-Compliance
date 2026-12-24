@@ -8,8 +8,9 @@
 // .e2e/screenshots (kept by CI as an artifact), with scheduling on (this
 // server) and, for the front page, off (main's saved copy of it, served in
 // place of the page).
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -279,7 +280,7 @@ test.describe('the dark footer', () => {
       expect(new Set(xs).size).toBe(4);
       // Scheduling is on in this server (playwright.config.ts): the dock page ends Solutions.
       const solutions = page.locator('.footnav nav[aria-label="Solutions"] a');
-      await expect(solutions.last()).toHaveText('Dock appointment booking');
+      await expect(solutions.last()).toHaveText('Appointment & delivery scheduling');
       await expect(solutions.last()).toHaveAttribute('href', '/dock-scheduling');
       for (const link of await page.locator('.footnav a').all())
         expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -367,7 +368,63 @@ test('the open industry card shows a check badge and a white ring, clear of its 
   await shot(page, 'phone-industry');
 });
 
-test('never scrolls sideways at 320, 390 or 1280px, and the headings say “walk into … calm” once', async ({
+/** sRGB relative luminance and the WCAG ratio of two pixels. */
+type Rgb = readonly [number, number, number];
+const luminance = ([r, g, b]: Rgb) => {
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+};
+const ratio = (a: Rgb, b: Rgb) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+test('the dark footer’s logo mark is Sunset Orange, at least 3:1 against the footer as drawn (decision 0115)', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  const logo = page.locator('.footlogo img');
+  await logo.scrollIntoViewIfNeeded();
+  await expect(logo).toBeVisible();
+  const box = await logo.boundingBox();
+  if (!box) throw new Error('no footer logo');
+  // The mark's tile fills the logo's height and its first fifth; its glyph
+  // starts a quarter of the way into the tile. Sample the tile left of the
+  // glyph, and the footer just left of the logo, from a photograph.
+  const png = PNG.sync.read(await page.screenshot({ scale: 'css' }));
+  const at = (x: number, y: number): Rgb => {
+    const i = (Math.round(y) * png.width + Math.round(x)) * 4;
+    return [png.data[i] ?? 0, png.data[i + 1] ?? 0, png.data[i + 2] ?? 0];
+  };
+  const mid = box.y + box.height / 2;
+  const tile = at(box.x + box.width * 0.025, mid);
+  const footer = at(box.x - 8, mid);
+  const hex = (c: Rgb) =>
+    `#${c
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()}`;
+  const measured = {
+    tile: hex(tile),
+    footer: hex(footer),
+    ratio: Number(ratio(tile, footer).toFixed(2)),
+  };
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(
+    new URL('footer-logo-contrast.json', SHOTS),
+    `${JSON.stringify(measured, null, 2)}\n`,
+  );
+  // Sunset Orange, #FF6B35, give or take the browser's colour handling.
+  for (const [got, want] of tile.map((v, i) => [v, [0xff, 0x6b, 0x35][i] ?? 0] as const))
+    expect(Math.abs(got - want), `${measured.tile} is Sunset Orange`).toBeLessThanOrEqual(4);
+  expect(measured.ratio, JSON.stringify(measured)).toBeGreaterThanOrEqual(3);
+});
+
+test('never scrolls sideways at 320, 390 or 1280px, and the headings say “Ditch the clipboard” once', async ({
   page,
 }) => {
   await page.goto('/');
@@ -378,11 +435,11 @@ test('never scrolls sideways at 320, 390 or 1280px, and the headings say “walk
       width,
     );
   }
-  const calm = await page
+  const ditch = await page
     .locator('h1, h2, h3')
-    .evaluateAll((els) => els.filter((h) => /walk into.*calm/i.test(h.textContent)).length);
-  expect(calm).toBe(1);
-  await expect(page.locator('#closer-h')).toHaveText('Walk into your next audit calm.');
+    .evaluateAll((els) => els.filter((h) => /ditch the clipboard/i.test(h.textContent)).length);
+  expect(ditch).toBe(1);
+  await expect(page.locator('#closer-h')).toHaveText('Ditch the clipboard.');
 });
 
 // The screenshots the redesign is reviewed from, with scheduling off and on.
@@ -396,6 +453,8 @@ for (const scheduling of ['off', 'on'] as const)
       await page.setViewportSize(size);
       await page.goto('/');
       const at = async (selector: string, file: string) => {
+        // Sections that only show with a switch on (the demo band, scheduling).
+        if ((await page.locator(selector).count()) === 0) return;
         await page.evaluate((s) => {
           const el = document.querySelector(s) as Element;
           scrollTo({ top: scrollY + el.getBoundingClientRect().top - 80, behavior: 'instant' });
@@ -407,13 +466,17 @@ for (const scheduling of ['off', 'on'] as const)
         scrollTo({ top: 0, behavior: 'instant' });
       });
       await shot(page, `${name}-hero-scheduling-${scheduling}`);
+      await at('section.try', 'try');
+      await at('section[aria-labelledby="sched-h"]', 'scheduling');
       await at('[aria-labelledby="who"]', 'industries');
+      await at('.price-facts', 'pricing-details');
       await at('section[aria-labelledby="faq"]', 'faq-closed');
       await page.locator('.faq-list summary').first().click();
       await at('section[aria-labelledby="faq"]', 'faq-one-open');
       await page.locator('details.fine-row summary').first().click();
       await at('details.fine-row', 'faq-refunds-open');
       await at('section[aria-labelledby="contact"]', 'contact');
+      await at('#closer-h', 'closer');
       await at('.foot', 'footer');
       await shot(page, `${name}-full-scheduling-${scheduling}`, true);
     }

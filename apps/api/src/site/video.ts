@@ -36,9 +36,15 @@ import { escapeHtml } from './pages.ts';
 
 export const VIDEO_TEXT = {
   heading: { en: 'See how it works', es: 'Vea cómo funciona' },
+  // What the cut shows: with SCHEDULING_ENABLED off it is the core cut, with
+  // no booking scenes, so the line does not name booking.
   line: {
-    en: 'About a minute, start to finish. With sound, and captions in English and Spanish.',
-    es: 'Alrededor de un minuto, de principio a fin. Con sonido y subtítulos en inglés y español.',
+    en: 'Setup and visitor check-in, start to finish.',
+    es: 'Configuración y registro de visitantes, de principio a fin.',
+  },
+  lineScheduling: {
+    en: 'Setup, visitor check-in, appointment booking, start to finish.',
+    es: 'Configuración, registro de visitantes y reserva de citas, de principio a fin.',
   },
   transcript: { en: 'Transcript', es: 'Transcripción' },
   fallback: {
@@ -75,7 +81,7 @@ export function videoSection(scheduling: boolean): string {
   <div class="wrap">
     <div class="sec-head">
       <h2 id="how-h" class="display">${en('heading')}</h2>
-      <p>${en('line')}</p>
+      <p>${en(scheduling ? 'lineScheduling' : 'line')}</p>
     </div>
     <div class="how-player">
       <picture class="how-poster" aria-hidden="true">

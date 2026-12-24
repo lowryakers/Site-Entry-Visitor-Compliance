@@ -1,19 +1,25 @@
 // "Try a check-in yourself" (decision 0049): a band under the hero, shown only
 // while the demo is on. One link, no script: phones get a full-width button;
 // a desktop with a mouse also gets a QR code to scan, and the same link reads
-// "or try it on this screen". The front page is English (decision 0046); the
+// "or try it right here". The line above it has two versions by the same rule:
+// the desktop one says to use your phone (for the QR code), the phone one does
+// not, since the reader is already on it. The front page is English (decision 0046); the
 // Spanish of each line is kept here, guarded by the site tests.
 import { COMPANY } from '@app/shared/legal';
 import { encode } from 'uqr';
 
 export const TRY_TEXT = {
   heading: { en: 'Try a check-in yourself', es: 'Pruebe un registro usted mismo' },
-  line: {
-    en: 'It’s the real thing, at a sample food plant. Takes about 30 seconds.',
-    es: 'Es el sistema real, en una planta de alimentos de ejemplo. Toma unos 30 segundos.',
+  lineDesk: {
+    en: 'Try the visitor side on your phone at a sample plant. No account needed — takes about 30 seconds.',
+    es: 'Pruebe el lado del visitante en su teléfono, en una planta de ejemplo. No necesita una cuenta: toma unos 30 segundos.',
+  },
+  linePhone: {
+    en: 'Try the visitor side at a sample plant. No account needed — takes about 30 seconds.',
+    es: 'Pruebe el lado del visitante en una planta de ejemplo. No necesita una cuenta: toma unos 30 segundos.',
   },
   button: { en: 'Try a check-in now', es: 'Probar un registro ahora' },
-  onThisScreen: { en: 'or try it on this screen', es: 'o pruébelo en esta pantalla' },
+  onThisScreen: { en: 'or try it right here', es: 'o pruébelo aquí mismo' },
   caption: { en: 'Scan with your phone’s camera', es: 'Escanee con la cámara de su teléfono' },
   qrLabel: {
     en: 'QR code that opens the sample check-in',
@@ -50,7 +56,7 @@ export const tryBand = () => `<section class="try" aria-labelledby="try-h">
   <div class="wrap try-in">
     <div class="try-copy">
       <h2 id="try-h">${en('heading')}</h2>
-      <p>${en('line')}</p>
+      <p><span class="try-line-phone">${en('linePhone')}</span><span class="try-line-desk">${en('lineDesk')}</span></p>
       <a class="btn primary try-now" href="/try"><span class="try-btn">${en('button')}</span><span class="try-alt">${en('onThisScreen')}</span></a>
     </div>
     <figure class="try-qr">
@@ -67,7 +73,7 @@ export const CSS_TRY = `
 .try h2{margin:0 0 6px;font:600 24px/1.2 var(--sans);color:var(--ink)}
 .try p{margin:0 0 16px;color:var(--ink)}
 .try-now{width:100%}
-.try-alt{display:none}
+.try-alt,.try-line-desk{display:none}
 .try-qr{display:none;margin:0;text-align:center}
 .try-qr svg{display:block;background:#fff;padding:8px;border-radius:12px}
 .try-qr figcaption{margin-top:8px;font-size:14px;color:var(--ink)}
@@ -76,7 +82,7 @@ export const CSS_TRY = `
   .try .btn.try-now{width:auto;min-height:auto;padding:0;background:none;box-shadow:none;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px;font-weight:600}
   .try .btn.try-now:hover{transform:none;background:none}
   .try .btn.try-now:active{background:none}
-  .try-btn{display:none}
-  .try-alt{display:inline}
+  .try-btn,.try-line-phone{display:none}
+  .try-alt,.try-line-desk{display:inline}
 }
 `;

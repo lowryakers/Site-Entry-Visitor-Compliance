@@ -136,26 +136,40 @@ describe('the front page', () => {
     expect(reviewedParts((await get('/')).body) + '\n').toBe(reviewed);
   });
 
-  it('lists pre-registration invites as included, says why the rest are left out, and drops the separate-price line (decision 0111)', async () => {
+  it('lists pre-registration invites as included, says why the rest are left out, and drops the separate-price line (decisions 0111, 0115)', async () => {
     const included = { en: 'Pre-registration invites', es: 'Invitaciones de registro previo' };
     for (const lang of ['en', 'es'] as const) {
       expect(PRICING_TEXT.included[lang], lang).toContain(included[lang]);
       const left = PRICING_TEXT.notIncluded[lang];
       for (const [item] of left) expect(item, lang).not.toMatch(/regist/i);
-      // Every left-out item but single sign-on says why, in a parenthetical.
+      // Every left-out item says why, in a parenthetical, but single sign-on
+      // and text-message alerts (decision 0115): the host alerts that are
+      // included are named in the Included list instead, by email and by chat.
       expect(
         left.filter(([, why]) => why === null).map(([item]) => item),
         lang,
-      ).toEqual([lang === 'en' ? 'Single sign-on (SSO)' : 'Inicio de sesión único (SSO)']);
+      ).toEqual(
+        lang === 'en'
+          ? ['Text-message alerts', 'Single sign-on (SSO)']
+          : ['Alertas por mensaje de texto', 'Inicio de sesión único (SSO)'],
+      );
+      const alerts = PRICING_TEXT.included[lang].filter((item) => /\bSlack\b/.test(item));
+      expect(alerts, lang).toHaveLength(1);
+      for (const channel of [
+        lang === 'en' ? 'email' : 'correo',
+        'Slack',
+        'Microsoft Teams',
+        'Google Chat',
+      ])
+        expect(alerts[0], lang).toContain(channel);
     }
     const html = (await get('/')).body;
     const list = (cls: string) =>
       new RegExp(`<ul class="${cls}">([\\s\\S]*?)</ul>`).exec(html)?.[1] ?? '';
     expect(list('incl')).toContain('Pre-registration invites');
     expect(list('not-incl')).not.toMatch(/regist/i);
-    expect(list('not-incl')).toContain(
-      '<li><span>Text-message alerts <span class="why">(alerts to the host by email, Slack, Microsoft Teams and Google Chat are included)</span></span></li>',
-    );
+    expect(list('not-incl')).toContain('<li><span>Text-message alerts</span></li>');
+    expect(list('incl')).toContain('Host alerts by email, Slack, Microsoft Teams, and Google Chat');
     expect(html).not.toContain('priced separately');
     expect(html).not.toContain('nothing else is');
   });
@@ -228,7 +242,7 @@ describe('the front page story', () => {
     }
   });
 
-  it('says "walk into … calm" once, in the closing heading, and the roll-call heading says what it shows', async () => {
+  it('says "Ditch the clipboard" once, in the closing heading, and the roll-call heading says what it shows', async () => {
     const html = (await get('/')).body;
     const text = (s: string) =>
       s
@@ -238,18 +252,18 @@ describe('the front page story', () => {
     const headings = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) =>
       text(m[2] ?? ''),
     );
-    expect(headings.filter((h) => /walk into.*calm/i.test(h))).toEqual([
-      'Walk into your next audit calm.',
+    expect(headings.filter((h) => /ditch the clipboard/i.test(h))).toEqual([
+      'Ditch the clipboard.',
     ]);
     // Anywhere on the page, not only in headings.
     expect(
-      text(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).match(/walk into[^.]*calm/gi),
+      text(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).match(/ditch the clipboard/gi),
     ).toHaveLength(1);
     expect(/<h2 id="closer-h"[^>]*>([\s\S]*?)<\/h2>/.exec(html)?.[1]).toBe(
-      'Walk into your next audit <em>calm.</em>',
+      'Ditch the <em>clipboard.</em>',
     );
     expect(/<h2 id="counts-h"[^>]*>([\s\S]*?)<\/h2>/.exec(html)?.[1]).toBe(
-      'Roll call and the audit packet, <em>ready when asked.</em>',
+      'Ready for an evacuation. <em>Ready for an audit.</em>',
     );
   });
 

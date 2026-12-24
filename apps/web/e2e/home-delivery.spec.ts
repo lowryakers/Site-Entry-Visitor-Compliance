@@ -1,11 +1,13 @@
 // Delivery scheduling on the front page (decision 0047), in a real browser. The
-// suite runs with SCHEDULING_ENABLED, so the hero line, the section, the last
-// Included item and the question are all there: WCAG 2.2 AA (axe), no
+// suite runs with SCHEDULING_ENABLED, so the section, the Included item, the
+// video's line naming booking and the question are all there (the hero has no
+// line of its own since decision 0115): WCAG 2.2 AA (axe), no
 // sideways scroll at 320px, the section's link at least 44×44 with a visible
 // focus ring, and the link reaches the dock page. Runs under the CSP fixture
 // (e2e/test.ts): any violation fails. The flag-off page is checked byte for
 // byte in the API suite (site-delivery.test.ts).
 import { DELIVERY_TEXT, DOCK_PAGE } from '../../api/src/site/delivery.ts';
+import { VIDEO_TEXT } from '../../api/src/site/video.ts';
 import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -15,7 +17,8 @@ test('the front page shows delivery scheduling, accessibly, and links to the doc
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('.hero').getByText(T('heroLine'))).toBeVisible();
+  await expect(page.locator('.hero-copy p')).toHaveCount(2); // the lead and the fine print
+  await expect(page.locator('section.how .sec-head p')).toHaveText(VIDEO_TEXT.lineScheduling.en);
   const section = page.locator('section[aria-labelledby="sched-h"]');
   await expect(section.getByRole('heading', { level: 2, name: T('heading') })).toBeVisible();
   await expect(section.getByText(T('body'))).toBeVisible();

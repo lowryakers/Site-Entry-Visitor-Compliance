@@ -109,8 +109,8 @@ export const TOOLS_TEXT = {
   // /visitor-sign-in-sheet
   sheetH1: { en: 'Free visitor sign-in sheet', es: 'Hoja de registro de visitantes gratis' },
   sheetLead: {
-    en: 'Three printable sign-in sheets for your front desk or gate: one for visitors, one for food plant visitors and one for contractors. Each is one page, US Letter, landscape, with 12 rows.',
-    es: 'Tres hojas de registro para imprimir en su recepción o caseta: una para visitantes, una para visitantes de plantas de alimentos y una para contratistas. Cada una es de una página, tamaño carta, horizontal, con 12 renglones.',
+    en: 'Three printable sign-in sheets for your front desk or dock: one for visitors, one for food plant visitors and one for contractors. Each is one page, US Letter, landscape, with 12 rows.',
+    es: 'Tres hojas de registro para imprimir en su recepción o andén: una para visitantes, una para visitantes de plantas de alimentos y una para contratistas. Cada una es de una página, tamaño carta, horizontal, con 12 renglones.',
   },
   sheetVisitorH2: { en: 'Visitor sign-in sheet', es: 'Hoja de registro de visitantes' },
   sheetVisitorBody: {

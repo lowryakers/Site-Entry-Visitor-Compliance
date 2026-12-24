@@ -109,9 +109,9 @@ export const COMPARE_TEXT = {
     es: 'Certificados de seguro de los contratistas: se suben al registrarse, se marcan cuando están vencidos y usted recibe un correo antes de que uno venza.',
   },
   inc5: {
-    en: 'Who’s on site now, printable, and an evacuation roll call that works without signal.',
+    en: 'Who’s on site now, printable, and an evacuation roll call that works offline.',
     // es: needs a native read
-    es: 'Quién está en el sitio ahora, para imprimir, y un pase de lista de evacuación que funciona sin señal.',
+    es: 'Quién está en el sitio ahora, para imprimir, y un pase de lista de evacuación que funciona sin conexión.',
   },
   inc6: {
     en: 'An alert to the person a visitor came to see when they arrive: by email, and in Slack, Microsoft Teams or Google Chat if you connect one.',
@@ -119,9 +119,9 @@ export const COMPARE_TEXT = {
     es: 'Un aviso a la persona que el visitante viene a ver cuando llega: por correo, y por Slack, Microsoft Teams o Google Chat si conecta uno.',
   },
   inc7: {
-    en: 'An audit packet (PDF) and a spreadsheet (CSV) for any dates up to a year, in one tap each. It helps you keep the visitor records {sqf} ask for.',
+    en: 'An audit packet (PDF) and a spreadsheet (CSV) for any dates up to a year, in one click each. It helps you keep the visitor records {sqf} ask for.',
     // es: needs a native read
-    es: 'Un paquete para auditoría (PDF) y una hoja de cálculo (CSV) para cualquier rango de fechas de hasta un año, con un toque cada uno. Le ayuda a llevar los registros de visitantes que piden {sqf}.',
+    es: 'Un paquete para auditoría (PDF) y una hoja de cálculo (CSV) para cualquier rango de fechas de hasta un año, con un clic cada uno. Le ayuda a llevar los registros de visitantes que piden {sqf}.',
   },
   sqfLink: { en: 'SQF auditors', es: 'los auditores de SQF' }, // es: needs a native read
   inc8: {
