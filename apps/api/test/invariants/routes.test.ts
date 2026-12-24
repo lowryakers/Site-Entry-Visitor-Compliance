@@ -77,6 +77,9 @@ const UNAUTHENTICATED_ROUTES = {
     'GET /visitor-health-questionnaire',
     'GET /qr-sign-in-poster',
     'POST /qr-sign-in-poster',
+    // Renamed tool files: a 301 from the old name to the new one, no body.
+    'GET /tools/entrisa-visitor-health-questionnaire-v1.pdf',
+    'GET /tools/entrisa-visitor-health-questionnaire-v1.png',
     // For search engines: what may be read, and the list of public pages.
     'GET /robots.txt',
     'GET /sitemap.xml',

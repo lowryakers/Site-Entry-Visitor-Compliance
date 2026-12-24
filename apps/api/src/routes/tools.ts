@@ -6,6 +6,16 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { healthPage, policyPage, sheetsPage, TOOL_PATHS } from '../site/tools/pages.ts';
 import { posterFormPage, posterResultPage, readPosterForm } from '../site/tools/poster.ts';
 
+/**
+ * Tool files whose name changed when their words did (they are cached for a
+ * year under one name): the old address moves to the new one for good, so a
+ * link already shared, printed or indexed keeps working.
+ */
+export const RENAMED_TOOL_FILES: Readonly<Record<string, string>> = {
+  'entrisa-visitor-health-questionnaire-v1.pdf': 'entrisa-visitor-health-questionnaire-v2.pdf',
+  'entrisa-visitor-health-questionnaire-v1.png': 'entrisa-visitor-health-questionnaire-v2.png',
+};
+
 /** The poster form's body: two short fields and a choice. Anything bigger is refused. */
 export const POSTER_BODY_LIMIT = 2048;
 /** Posters a minute from one address. */
@@ -32,6 +42,15 @@ export const toolsRoutes =
           .header('cache-control', 'public, max-age=300')
           .type('text/html; charset=utf-8')
           .send(body),
+      );
+    }
+
+    for (const [from, to] of Object.entries(RENAMED_TOOL_FILES)) {
+      app.get(
+        `/tools/${from}`,
+        { config: { access: 'public', file: true } },
+        async (_request, reply) =>
+          reply.header('cache-control', 'public, max-age=86400').redirect(`/tools/${to}`, 301),
       );
     }
 
