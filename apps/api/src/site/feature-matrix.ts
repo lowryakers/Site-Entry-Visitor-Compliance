@@ -593,9 +593,9 @@ export const MATRIX = {
       entrisa: {
         status: 'included',
         note: {
-          en: 'Per visitor type; industry packs come ready-made.',
+          en: 'Per visitor type; industry templates come ready-made.',
           // es: needs a native read
-          es: 'Por tipo de visitante; los paquetes por industria vienen listos.',
+          es: 'Por tipo de visitante; las plantillas por industria vienen listas.',
         },
         source_ref: 'docs/brief.md',
       },
@@ -893,9 +893,9 @@ export const MATRIX = {
       entrisa: {
         status: 'included',
         note: {
-          en: 'Every visitor and staff screen, agreement and industry pack, in English and Spanish.',
+          en: 'Every visitor and staff screen, agreement and industry template, in English and Spanish.',
           // es: needs a native read
-          es: 'Todas las pantallas de visitantes y personal, los acuerdos y los paquetes por industria, en inglés y español.',
+          es: 'Todas las pantallas de visitantes y personal, los acuerdos y las plantillas por industria, en inglés y español.',
         },
         source_ref: 'docs/brief.md (bilingual from day one); apps/web/src/i18n',
       },
@@ -1075,9 +1075,9 @@ export const MATRIX = {
       entrisa: {
         status: 'included',
         note: {
-          en: 'Works without signal. Any staff member can run it.',
+          en: 'Works offline. Any staff member can run it.',
           // es: needs a native read
-          es: 'Funciona sin señal. Cualquier miembro del personal puede hacerlo.',
+          es: 'Funciona sin conexión. Cualquier miembro del personal puede hacerlo.',
         },
         source_ref: 'decision 0018',
       },
@@ -1188,9 +1188,9 @@ export const MATRIX = {
       id: 'pdf_packet',
       group: 'records',
       label: {
-        en: 'One-tap PDF audit packet with each signature and the wording signed',
+        en: 'One-click PDF audit packet with each signature and the wording signed',
         // es: needs a native read
-        es: 'Paquete de auditoría en PDF con un toque, con cada firma y el texto firmado',
+        es: 'Paquete de auditoría en PDF con un clic, con cada firma y el texto firmado',
       },
       entrisa: {
         status: 'included',

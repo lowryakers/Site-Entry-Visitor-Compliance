@@ -67,10 +67,10 @@ const LEGAL_LASTMOD: Record<LegalDocument, string> = {
 
 /** When each comparison page's words last changed (decision 0107). */
 const COMPETITOR_LASTMOD: Record<(typeof COMPETITORS)[number]['slug'], string> = {
-  'envoy-alternative': '2026-12-19',
-  'swipedon-alternative': '2026-12-19',
-  'greetly-alternative': '2026-12-19',
-  'ilobby-alternative': '2026-12-19',
+  'envoy-alternative': '2026-12-24',
+  'swipedon-alternative': '2026-12-24',
+  'greetly-alternative': '2026-12-24',
+  'ilobby-alternative': '2026-12-24',
 };
 
 /** The legal documents' names, as links and in their pages' titles. */
@@ -83,7 +83,7 @@ export const LEGAL_TITLES: Record<LegalDocument, string> = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/',
-    lastmod: '2026-12-23',
+    lastmod: '2026-12-24',
     title: 'Home',
     group: 'product',
     footer: false,
@@ -108,7 +108,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/plain-terms',
-    lastmod: '2026-12-18',
+    lastmod: '2026-12-24',
     title: 'Plain terms',
     group: 'help',
     footer: true,
@@ -156,7 +156,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // costs, who makes it.
   {
     path: '/about',
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'About Entrisa',
     group: 'product',
     footer: true,
@@ -166,7 +166,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // The solution pages (decision 0051): one per problem a buyer searches for.
   {
     path: '/food-plant-visitor-sign-in',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-24',
     title: 'Food plant visitor sign-in',
     group: 'solutions',
     footer: true,
@@ -174,8 +174,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/visitor-management-for-manufacturing',
-    lastmod: '2026-12-23',
-    title: 'Visitor management for manufacturing',
+    lastmod: '2026-12-24',
+    title: 'Manufacturing visitor sign-in',
     group: 'solutions',
     footer: true,
     summary: 'safety rules signed on the phone, who is on site, roll call',
@@ -183,7 +183,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/contractor-sign-in',
     // Its answer on reading the certificate's date (decision 0109).
-    lastmod: '2026-12-18',
+    lastmod: '2026-12-24',
     title: 'Contractor sign-in',
     group: 'solutions',
     footer: true,
@@ -191,7 +191,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/warehouse-driver-check-in',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-24',
     title: 'Warehouse driver check-in',
     group: 'solutions',
     footer: true,
@@ -199,7 +199,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/digital-visitor-log',
-    lastmod: '2026-12-15',
+    lastmod: '2026-12-24',
     title: 'Digital visitor log',
     group: 'solutions',
     footer: true,
@@ -208,7 +208,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Buyer questions in the buyer's words (decision 0107), on the same template.
   {
     path: '/contractor-coi-tracking',
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Contractor COI tracking',
     group: 'solutions',
     footer: true,
@@ -217,17 +217,17 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/emergency-roll-call',
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Emergency roll call',
     group: 'solutions',
     footer: true,
     summary:
-      'who is on site during an evacuation: the live On site now list and a roll call from any staff phone, with or without signal',
+      'who is on site during an evacuation: the live On site now list and a roll call from any staff phone, online or offline',
   },
   // The free tools (decision 0053): no account, nothing stored.
   {
     path: '/visitor-sign-in-sheet',
-    lastmod: '2026-12-13',
+    lastmod: '2026-12-24',
     title: 'Visitor sign-in sheets',
     group: 'tools',
     footer: true,
@@ -271,7 +271,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // the English one; the two link each other.
   {
     path: COST_GUIDE_PATHS.en,
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Visitor management software cost',
     group: 'compare',
     footer: true,
@@ -279,7 +279,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: COST_GUIDE_PATHS.es,
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Costo del software de gestión de visitantes',
     group: 'compare',
     footer: false,
@@ -289,7 +289,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // links the English one; the two link each other.
   {
     path: MATRIX_PATHS.en,
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Feature comparison',
     group: 'compare',
     footer: true,
@@ -298,7 +298,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: MATRIX_PATHS.es,
-    lastmod: '2026-12-19',
+    lastmod: '2026-12-24',
     title: 'Comparación de funciones',
     group: 'compare',
     footer: false,
@@ -330,11 +330,12 @@ export const NOINDEX_PAGES: readonly PublicPage[] = [
 export const SCHEDULING_PAGES: readonly PublicPage[] = [
   {
     path: '/dock-scheduling',
-    lastmod: '2026-12-23',
-    title: 'Dock appointment booking',
+    lastmod: '2026-12-24',
+    title: 'Appointment & delivery scheduling',
     group: 'solutions',
     footer: true,
-    summary: 'one booking link for carriers, with a check-in code',
+    summary:
+      'one booking link for clients and carriers to book a delivery, pickup or visit, with a check-in code',
   },
 ];
 

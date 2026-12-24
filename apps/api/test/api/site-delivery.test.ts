@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
 import { DELIVERY_TEXT, DOCK_PAGE } from '../../src/site/delivery.ts';
+import { PRICING_TEXT } from '../../src/site/pricing.ts';
 import { PUBLIC_PAGES, SCHEDULING_PAGES } from '../../src/site/registry.ts';
 import { BANNED } from '../support/banned-phrases.ts';
 import { runtimeDatabase } from '../support/db.ts';
@@ -17,6 +18,8 @@ import { reviewedParts } from './fixtures/extract-reviewed.ts';
 const APP = 'https://app.entrisa.test';
 const fixture = (name: string) =>
   readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
+/** A line as the page's HTML has it: "&" as "&amp;". */
+const asHtml = (text: string) => text.replace(/&/g, '&amp;');
 /** Lines that go on the front page; the /llms.txt line goes there instead. */
 const PAGE_KEYS = (Object.keys(DELIVERY_TEXT) as (keyof typeof DELIVERY_TEXT)[]).filter(
   (key) => key !== 'llms',
@@ -105,31 +108,34 @@ describe('delivery scheduling, switched off', () => {
 describe('delivery scheduling, switched on', () => {
   it('shows every new front-page line in English, each once', async () => {
     const home = (await get(on, '/')).body;
-    // Visible once; the FAQ data repeats the question, checked below.
+    // Visible once in <main>; the FAQ data repeats the question, checked
+    // below, and the footer's link to the page has the heading's words.
     const visible = home.replace(/<script\b[\s\S]*?<\/script>/g, '');
+    const inMain = /<main>[\s\S]*<\/main>/.exec(visible)?.[0] ?? '';
     // The Included item has the section heading's words, so it is counted
     // inside the Included list, and every other line on the page without it.
-    const list = /<ul class="incl">[\s\S]*?<\/ul>/.exec(visible)?.[0] ?? '';
-    const rest = visible.replace(list, '');
+    const list = /<ul class="incl">[\s\S]*?<\/ul>/.exec(inMain)?.[0] ?? '';
+    const rest = inMain.replace(list, '');
     for (const key of PAGE_KEYS) {
       const scope = key === 'included' ? list : rest;
-      expect(scope.split(DELIVERY_TEXT[key].en).length - 1, key).toBe(1);
+      expect(scope.split(asHtml(DELIVERY_TEXT[key].en)).length - 1, key).toBe(1);
     }
     const main = visible.slice(visible.indexOf('<main>'));
-    // In their places: the hero line under the lead, the section after the
-    // video and before "Built for plants", the last item of the Included list
-    // (after "Pre-registration invites" and the rest, with their tick), the
+    // In their places: nothing under the hero's lead (its line went with
+    // decision 0115), the section after the video and before the industries,
+    // in the Included list after "Pre-registration invites" and just before the
+    // records line, which stays last, with the same tick as the rest, and the
     // question last in the FAQ.
     const order = [
       'id="hero-h"',
-      DELIVERY_TEXT.heroLine.en,
       'aria-labelledby="how-h"',
       'aria-labelledby="sched-h"',
       'aria-labelledby="who"',
       'class="price-grid"',
       '<ul class="incl">',
       'Pre-registration invites',
-      `${DELIVERY_TEXT.included.en}</li></ul>`,
+      `${asHtml(DELIVERY_TEXT.included.en)}</li>`,
+      `${asHtml(PRICING_TEXT.included.en.at(-1) ?? '')}</li></ul>`,
       'class="price-note"',
       DELIVERY_TEXT.faqQuestion.en,
       'aria-labelledby="refunds"',
@@ -137,8 +143,13 @@ describe('delivery scheduling, switched on', () => {
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '');
-    expect(items.at(-1)).toMatch(new RegExp(`^<svg[\\s\\S]*</svg>${DELIVERY_TEXT.included.en}$`));
-    expect(items.at(-1)?.replace(/<\/svg>.*$/, '')).toBe(items[0]?.replace(/<\/svg>.*$/, ''));
+    expect(items.at(-2)).toMatch(
+      new RegExp(`^<svg[\\s\\S]*</svg>${asHtml(DELIVERY_TEXT.included.en)}$`),
+    );
+    expect(items.at(-2)?.replace(/<\/svg>.*$/, '')).toBe(items[0]?.replace(/<\/svg>.*$/, ''));
+    expect(items.at(-1)).toMatch(/download your records after your plan ends$/);
+    // No line under the hero's lead.
+    expect(home).not.toContain('hero-sched');
     // The old line under the prices is gone, in either language.
     expect(home).not.toContain('price-incl');
     expect(home).not.toContain('Every plan includes');
@@ -200,7 +211,7 @@ describe('delivery scheduling, switched on', () => {
     }
     // The site's own 404 page too.
     expect(solutionsLinks((await get(on, '/no-such-page')).body).at(-1)).toBe(DOCK_PAGE);
-    expect(SCHEDULING_PAGES.map((r) => r.title)).toEqual(['Dock appointment booking']);
+    expect(SCHEDULING_PAGES.map((r) => r.title)).toEqual(['Appointment & delivery scheduling']);
   });
 
   it('adds no script and claims nothing the product does not do', async () => {

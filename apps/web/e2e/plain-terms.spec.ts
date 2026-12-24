@@ -17,9 +17,14 @@ test('pricing: yearly first, the clock, what is and is not included', async ({ p
   await expect(page.locator('.price-facts .clock')).toContainText('14-day free trial');
   // As many as the pricing lists have (decision 0111 moved pre-registration
   // invites to Included), each one shown whole. The suite runs with scheduling
-  // on, so delivery scheduling is the last Included item.
+  // on, so scheduling goes just before the records line, which stays last
+  // (decision 0115).
   const included = page.locator('.price-facts .incl li');
-  await expect(included).toHaveText([...PRICING_TEXT.included.en, DELIVERY_TEXT.included.en]);
+  await expect(included).toHaveText([
+    ...PRICING_TEXT.included.en.slice(0, -1),
+    DELIVERY_TEXT.included.en,
+    ...PRICING_TEXT.included.en.slice(-1),
+  ]);
   const notIncluded = page.locator('.price-facts .not-incl li');
   await expect(notIncluded).toHaveText(
     PRICING_TEXT.notIncluded.en.map(([item, why]) => (why ? `${item} (${why})` : item)),

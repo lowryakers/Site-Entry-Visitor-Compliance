@@ -1,6 +1,6 @@
 // The solution pages (decision 0051): one template, eight pages, one for each
 // problem a buyer searches for (two of them, decision 0107, a buyer's question
-// in their own words). Each says what happens at the gate, step by
+// in their own words). Each says what happens at the entrance, step by
 // step, naming the screens a site really sees; what the site gets; the price;
 // and a few questions, with the FAQ data built from the same words.
 //
@@ -36,7 +36,7 @@ export interface Solution {
   h1: Text;
   /** Two sentences under the H1. */
   lead: Text;
-  /** "What happens at your gate": four steps, each naming real screens. HTML. */
+  /** "What happens at your entrance": four steps, each naming real screens. HTML. */
   steps: readonly Text[];
   /** HTML after the steps: a source, a table, what it is not. */
   after?: readonly Text[];
@@ -62,7 +62,7 @@ export const FDA_PERSONNEL_RULE =
 export const SOLUTION_TEXT = {
   home: { en: 'Home', es: 'Inicio' },
   breadcrumb: { en: 'Breadcrumb', es: 'Ruta de navegación' },
-  gate: { en: 'What happens at your gate', es: 'Qué pasa en su entrada' },
+  gate: { en: 'What happens at your entrance', es: 'Qué pasa en su entrada' },
   watch: { en: 'Watch the 1-minute video', es: 'Vea el video de 1 minuto' },
   get: { en: 'What you get', es: 'Lo que recibe' },
   price: { en: 'Price', es: 'Precio' },
@@ -79,8 +79,8 @@ export const SOLUTION_TEXT = {
   demo: { en: 'Try the live demo', es: 'Pruebe la demostración en vivo' },
   pricing: { en: 'See pricing details', es: 'Ver los detalles del precio' },
   dockLink: {
-    en: 'Carriers can also book a time from your booking link and get a check-in code to type at the gate: see <a href="/dock-scheduling">dock appointment booking</a>.',
-    es: 'Los transportistas también pueden reservar una hora desde su enlace de citas y recibir un código para escribir en la entrada: vea <a href="/dock-scheduling">citas para el andén</a>.',
+    en: 'Carriers can also book a time from your booking link and get a check-in code to type at the dock: see <a href="/dock-scheduling">appointment &amp; delivery scheduling</a>.',
+    es: 'Los transportistas también pueden reservar una hora desde su enlace de citas y recibir un código para escribir en el andén: vea <a href="/dock-scheduling">citas y entregas programadas</a>.',
   },
   sheetLine: {
     en: 'Still on paper for now? Use the free <a href="{path}">{name}</a>.',
@@ -164,12 +164,12 @@ export const SOLUTIONS: readonly Solution[] = [
         es: 'Certificados de seguro de los contratistas, reutilizados mientras estén vigentes y señalados cuando estén vencidos o falten.',
       },
       {
-        en: 'A live <strong>On site now</strong> list, printable for an evacuation, and a roll call that works without signal.',
-        es: 'Una lista en vivo de <strong>En el sitio ahora</strong>, que se puede imprimir para una evacuación, y un pase de lista que funciona sin señal.',
+        en: 'A live <strong>On site now</strong> list, printable for an evacuation, and a roll call that works offline.',
+        es: 'Una lista en vivo de <strong>En el sitio ahora</strong>, que se puede imprimir para una evacuación, y un pase de lista que funciona sin conexión.',
       },
       {
-        en: 'An audit PDF and a spreadsheet for any range up to a year, one tap each.',
-        es: 'Un PDF de auditoría y una hoja de cálculo para cualquier periodo de hasta un año, con un toque cada uno.',
+        en: 'An audit PDF and a spreadsheet for any range up to a year, one click each.',
+        es: 'Un PDF de auditoría y una hoja de cálculo para cualquier periodo de hasta un año, con un clic cada uno.',
       },
       {
         en: 'Records kept for 1 to 7 years, as you choose (2 unless you change it).',
@@ -218,8 +218,8 @@ export const SOLUTIONS: readonly Solution[] = [
   {
     path: '/visitor-management-for-manufacturing',
     name: {
-      en: 'Visitor management for manufacturing',
-      es: 'Control de visitantes para manufactura',
+      en: 'Manufacturing visitor sign-in',
+      es: 'Registro de visitantes para manufactura',
     },
     title: {
       en: `Visitor Management for Manufacturing Plants | ${P}`,
@@ -286,8 +286,8 @@ export const SOLUTIONS: readonly Solution[] = [
         es: 'Una lista en vivo de <strong>En el sitio ahora</strong> desde cualquier teléfono del personal, que se puede imprimir.',
       },
       {
-        en: 'An evacuation roll call shared across staff phones, that works without signal and is kept as a drill record.',
-        es: 'Un pase de lista de evacuación compartido entre los teléfonos del personal, que funciona sin señal y se guarda como registro del simulacro.',
+        en: 'An evacuation roll call shared across staff phones, that works offline and is kept as a drill record.',
+        es: 'Un pase de lista de evacuación compartido entre los teléfonos del personal, que funciona sin conexión y se guarda como registro del simulacro.',
       },
       {
         en: 'An email to the host when their visitor arrives.',
@@ -322,8 +322,8 @@ export const SOLUTIONS: readonly Solution[] = [
       {
         q: { en: 'What happens in an evacuation?', es: '¿Qué pasa en una evacuación?' },
         a: {
-          en: 'Anyone on your team taps <strong>Roll call</strong> on their phone and checks each person off as they are found. It works without signal, and each roll call is kept as a drill record.',
-          es: 'Cualquier persona de su equipo toca <strong>Pase de lista</strong> en su teléfono y marca a cada persona al encontrarla. Funciona sin señal, y cada pase de lista se guarda como registro del simulacro.',
+          en: 'Anyone on your team taps <strong>Roll call</strong> on their phone and checks each person off as they are found. It works offline, and each roll call is kept as a drill record.',
+          es: 'Cualquier persona de su equipo toca <strong>Pase de lista</strong> en su teléfono y marca a cada persona al encontrarla. Funciona sin conexión, y cada pase de lista se guarda como registro del simulacro.',
         },
       },
       {
@@ -353,7 +353,7 @@ export const SOLUTIONS: readonly Solution[] = [
       es: 'Registro de contratistas que revisa el seguro antes de empezar a trabajar',
     },
     lead: {
-      en: 'Contractors scan a QR code at your gate, sign your safety rules and add a current certificate of insurance on their own phone before work starts. Expired or missing certificates are flagged for your staff, or stop sign-in if your site chooses.',
+      en: 'Contractors scan a QR code at your entrance, sign your safety rules and add a current certificate of insurance on their own phone before work starts. Expired or missing certificates are flagged for your staff, or stop sign-in if your site chooses.',
       es: 'Los contratistas escanean un código QR en su entrada, firman sus reglas de seguridad y agregan un certificado de seguro vigente en su propio teléfono antes de empezar a trabajar. Los certificados vencidos o faltantes se señalan a su personal, o detienen el registro si su sitio lo elige.',
     },
     steps: [
@@ -575,7 +575,7 @@ export const SOLUTIONS: readonly Solution[] = [
       es: `Registro digital de visitantes en lugar del libro | ${P}`,
     },
     description: {
-      en: "Replace the paper visitor book with a QR sign-in on visitors' phones. Readable, searchable records, signed rules and a one-tap audit PDF.",
+      en: "Replace the paper visitor book with a QR sign-in on visitors' phones. Readable, searchable records, signed rules and a one-click audit PDF.",
       es: 'Cambie el libro de visitantes de papel por un registro con código QR en el teléfono del visitante. Registros legibles y con búsqueda, reglas firmadas y un PDF de auditoría.',
     },
     h1: {
@@ -583,8 +583,8 @@ export const SOLUTIONS: readonly Solution[] = [
       es: 'Cambie el libro de visitantes de papel por un registro en su teléfono',
     },
     lead: {
-      en: 'Visitors scan a QR poster and sign in on their own phone instead of writing in a book at the door. You get readable, searchable records, your rules signed with the exact words kept, and an audit PDF in one tap.',
-      es: 'Los visitantes escanean un cartel con código QR y se registran en su propio teléfono en vez de escribir en un libro en la puerta. Usted obtiene registros legibles y con búsqueda, sus reglas firmadas con las palabras exactas guardadas, y un PDF de auditoría con un toque.',
+      en: 'Visitors scan a QR poster and sign in on their own phone instead of writing in a book at the door. You get readable, searchable records, your rules signed with the exact words kept, and an audit PDF in one click.',
+      es: 'Los visitantes escanean un cartel con código QR y se registran en su propio teléfono en vez de escribir en un libro en la puerta. Usted obtiene registros legibles y con búsqueda, sus reglas firmadas con las palabras exactas guardadas, y un PDF de auditoría con un clic.',
     },
     steps: [
       {
@@ -635,8 +635,8 @@ export const SOLUTIONS: readonly Solution[] = [
         es: 'Sus reglas firmadas dibujando o escribiendo un nombre, con las palabras exactas y el idioma guardados.',
       },
       {
-        en: 'An audit PDF and a spreadsheet for any range up to a year, one tap each.',
-        es: 'Un PDF de auditoría y una hoja de cálculo para cualquier periodo de hasta un año, con un toque cada uno.',
+        en: 'An audit PDF and a spreadsheet for any range up to a year, one click each.',
+        es: 'Un PDF de auditoría y una hoja de cálculo para cualquier periodo de hasta un año, con un clic cada uno.',
       },
     ],
     faq: [
@@ -822,20 +822,20 @@ export const SOLUTIONS: readonly Solution[] = [
       es: `Pase de lista de emergencia para visitantes y contratistas | ${P}`,
     },
     description: {
-      en: 'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even with no signal.',
-      es: 'Sepa qué visitantes y contratistas están en el sitio en una evacuación: una lista en vivo que puede imprimir y un pase de lista desde cualquier teléfono del personal, aun sin señal.',
+      en: 'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even offline.',
+      es: 'Sepa qué visitantes y contratistas están en el sitio en una evacuación: una lista en vivo que puede imprimir y un pase de lista desde cualquier teléfono del personal, aun sin conexión.',
     },
     h1: {
       en: 'How can I know which visitors and contractors are on site during an evacuation?',
       es: '¿Cómo sé qué visitantes y contratistas están en el sitio durante una evacuación?',
     },
     lead: {
-      en: `With ${P}, everyone who signs in is on a live <strong>On site now</strong> list, and in an alarm anyone on your team can start a roll call on their phone and mark each person accounted for. It is ${MONTHLY} a month per location, and the roll call works even with no signal.`,
-      es: `Con ${P}, cada persona que se registra aparece en una lista en vivo, <strong>En el sitio ahora</strong>, y en una alarma cualquier persona de su equipo puede iniciar un pase de lista en su teléfono y marcar a cada persona como localizada. Cuesta ${MONTHLY} USD al mes por ubicación, y el pase de lista funciona aun sin señal.`,
+      en: `With ${P}, everyone who signs in is on a live <strong>On site now</strong> list, and in an alarm anyone on your team can start a roll call on their phone and mark each person accounted for. It is ${MONTHLY} a month per location, and the roll call works even offline.`,
+      es: `Con ${P}, cada persona que se registra aparece en una lista en vivo, <strong>En el sitio ahora</strong>, y en una alarma cualquier persona de su equipo puede iniciar un pase de lista en su teléfono y marcar a cada persona como localizada. Cuesta ${MONTHLY} USD al mes por ubicación, y el pase de lista funciona aun sin conexión.`,
     },
     steps: [
       {
-        en: '<strong>Everyone signs in at the gate.</strong> Visitors, contractors and drivers scan your poster and sign in on their own phone, and appear in <strong>On site now</strong> while they are signed in.',
+        en: '<strong>Everyone signs in at the entrance.</strong> Visitors, contractors and drivers scan your poster and sign in on their own phone, and appear in <strong>On site now</strong> while they are signed in.',
         es: '<strong>Todos se registran en la entrada.</strong> Visitantes, contratistas y conductores escanean su cartel y se registran en su propio teléfono, y aparecen en <strong>En el sitio ahora</strong> mientras están registrados.',
       },
       {
@@ -847,8 +847,8 @@ export const SOLUTIONS: readonly Solution[] = [
         es: '<strong>Inicie un pase de lista.</strong> En una alarma, cualquier persona de su equipo toca <strong>Pase de lista</strong> y marca a cada persona como localizada al encontrarla. El pase de lista se comparte entre los teléfonos del personal, y las personas aún no localizadas aparecen primero.',
       },
       {
-        en: '<strong>No signal? It still works.</strong> The phone keeps the last <strong>On site now</strong> list it loaded. A roll call started with no signal works from that list, and the phone sends it when the signal is back.',
-        es: '<strong>¿Sin señal? Sigue funcionando.</strong> El teléfono guarda la última lista de <strong>En el sitio ahora</strong> que cargó. Un pase de lista iniciado sin señal funciona con esa lista, y el teléfono lo envía cuando vuelve la señal.',
+        en: '<strong>Offline? It still works.</strong> The phone keeps the last <strong>On site now</strong> list it loaded. A roll call started offline works from that list, and the phone sends it when it is back online.',
+        es: '<strong>¿Sin conexión? Sigue funcionando.</strong> El teléfono guarda la última lista de <strong>En el sitio ahora</strong> que cargó. Un pase de lista iniciado sin conexión funciona con esa lista, y el teléfono lo envía cuando vuelve a tener conexión.',
       },
     ],
     after: [
@@ -857,8 +857,8 @@ export const SOLUTIONS: readonly Solution[] = [
         es: `Cada pase de lista se guarda con los registros de su sitio, como registro del simulacro, y aparece en el PDF de auditoría. ${P} muestra quién se registró y a quién se marcó como localizado; su plan de emergencia decide el resto.`,
       },
       {
-        en: 'For sign-in at a manufacturing plant, with safety rules and contractors, see <a href="/visitor-management-for-manufacturing">visitor management for manufacturing</a>.',
-        es: 'Para el registro en una planta de manufactura, con reglas de seguridad y contratistas, vea <a href="/visitor-management-for-manufacturing">control de visitantes para manufactura</a>.',
+        en: 'For sign-in at a manufacturing plant, with safety rules and contractors, see <a href="/visitor-management-for-manufacturing">manufacturing visitor sign-in</a>.',
+        es: 'Para el registro en una planta de manufactura, con reglas de seguridad y contratistas, vea <a href="/visitor-management-for-manufacturing">registro de visitantes para manufactura</a>.',
       },
     ],
     figure: {
@@ -888,8 +888,8 @@ export const SOLUTIONS: readonly Solution[] = [
         es: 'Un pase de lista iniciado desde cualquier teléfono del personal y compartido entre ellos, un toque por persona.',
       },
       {
-        en: 'A roll call that starts and runs with no signal, from the list saved on the phone, and syncs when the signal is back.',
-        es: 'Un pase de lista que se inicia y funciona sin señal, con la lista guardada en el teléfono, y se sincroniza cuando vuelve la señal.',
+        en: 'A roll call that starts and runs offline, from the list saved on the phone, and syncs when the phone is back online.',
+        es: 'Un pase de lista que se inicia y funciona sin conexión, con la lista guardada en el teléfono, y se sincroniza cuando el teléfono vuelve a tener conexión.',
       },
       {
         en: 'Each roll call kept as a drill record, with your site’s records and in the audit PDF.',
@@ -899,12 +899,12 @@ export const SOLUTIONS: readonly Solution[] = [
     faq: [
       {
         q: {
-          en: 'What if there is no signal outside?',
-          es: '¿Qué pasa si no hay señal afuera?',
+          en: 'What if the phone is offline outside?',
+          es: '¿Qué pasa si el teléfono no tiene conexión afuera?',
         },
         a: {
-          en: 'The roll call still starts, from the <strong>On site now</strong> list saved on that phone, and the screen says when that list was saved. People who signed in on other phones since then may be missing from it. Taps are sent when the signal is back.',
-          es: 'El pase de lista se inicia de todos modos, con la lista de <strong>En el sitio ahora</strong> guardada en ese teléfono, y la pantalla dice cuándo se guardó. Puede que falten personas que se registraron en otros teléfonos desde entonces. Los toques se envían cuando vuelve la señal.',
+          en: 'The roll call still starts, from the <strong>On site now</strong> list saved on that phone, and the screen says when that list was saved. People who signed in on other phones since then may be missing from it. Taps are sent when the phone is back online.',
+          es: 'El pase de lista se inicia de todos modos, con la lista de <strong>En el sitio ahora</strong> guardada en ese teléfono, y la pantalla dice cuándo se guardó. Puede que falten personas que se registraron en otros teléfonos desde entonces. Los toques se envían cuando el teléfono vuelve a tener conexión.',
         },
       },
       {
@@ -944,22 +944,23 @@ export const SOLUTIONS: readonly Solution[] = [
   {
     path: '/dock-scheduling',
     flag: 'scheduling',
-    name: { en: 'Dock appointment booking', es: 'Citas para el andén' },
+    // name and the title are text, escaped where they are drawn; the h1 is HTML.
+    name: { en: 'Appointment & delivery scheduling', es: 'Citas y entregas programadas' },
     title: {
-      en: `Simple Dock Appointment Scheduling for Warehouses | ${P}`,
-      es: `Citas sencillas para el andén de su almacén | ${P}`,
+      en: `Appointment & Delivery Scheduling for Warehouses | ${P}`,
+      es: `Citas y entregas programadas para almacenes | ${P}`,
     },
     description: {
-      en: `One booking link for carriers: pick delivery or pickup and a time, get a check-in code. Included in ${P}'s flat price per location.`,
-      es: `Un enlace de citas para transportistas: eligen entrega o recolección y una hora, y reciben un código. Incluido en el precio fijo de ${P} por ubicación.`,
+      en: `One booking link for clients and carriers: pick a delivery, pickup or visit and a time, get a check-in code. Included in ${P}'s flat price per location.`,
+      es: `Un enlace de citas para clientes y transportistas: eligen una entrega, una recolección o una visita y una hora, y reciben un código. Incluido en el precio fijo de ${P} por ubicación.`,
     },
     h1: {
-      en: 'Dock appointment booking for small warehouses',
-      es: 'Citas para el andén de almacenes pequeños',
+      en: 'Appointment &amp; delivery scheduling for small warehouses',
+      es: 'Citas y entregas programadas para almacenes pequeños',
     },
     lead: {
-      en: `Send carriers one booking link: they pick a delivery or pickup and a time, and get a check-in code for the gate. It is included in ${P}’s price per location, for sites that don’t need a scheduling platform.`,
-      es: `Envíe a los transportistas un solo enlace: eligen entrega o recolección y una hora, y reciben un código para la entrada. Está incluido en el precio de ${P} por ubicación, para sitios que no necesitan una plataforma de citas.`,
+      en: `Send clients and carriers one booking link: they pick a delivery, pickup or visit and a time, and get a check-in code for the dock or entrance. It is included in ${P}’s price per location, for sites that don’t need a scheduling platform.`,
+      es: `Envíe a clientes y transportistas un solo enlace: eligen una entrega, una recolección o una visita y una hora, y reciben un código para el andén o la entrada. Está incluido en el precio de ${P} por ubicación, para sitios que no necesitan una plataforma de citas.`,
     },
     steps: [
       {
@@ -975,15 +976,15 @@ export const SOLUTIONS: readonly Solution[] = [
         es: '<strong>Dan un nombre, empresa y correo</strong>, y una orden de compra o referencia si la tienen. La confirmación muestra un código de seis caracteres y el código QR de registro, y lo mismo se envía por correo.',
       },
       {
-        en: '<strong>At the gate, the driver checks in as usual</strong> and types the code, and the visit is linked to the booking. Staff see the day in <strong>Schedule</strong>.',
-        es: '<strong>En la entrada, el conductor se registra como siempre</strong> y escribe el código, y la visita queda vinculada a la cita. El personal ve el día en <strong>Agenda</strong>.',
+        en: '<strong>At the dock or entrance, they check in as usual</strong> and type the code, and the visit is linked to the booking. Staff see the day in <strong>Schedule</strong>.',
+        es: '<strong>En el andén o en la entrada, se registran como siempre</strong> y escriben el código, y la visita queda vinculada a la cita. El personal ve el día en <strong>Agenda</strong>.',
       },
     ],
     after: [
       {
-        en: '<strong>What it doesn’t do:</strong> there is no carrier portal network, no yard management and no integrations. It is one booking link for a site that does not need a scheduling platform. A driver without a booking can still check in; your staff decide at the gate.',
+        en: '<strong>What it doesn’t do:</strong> there is no carrier portal network, no yard management and no integrations. It is one booking link for a site that does not need a scheduling platform. A driver without a booking can still check in; your staff decide at the dock or entrance.',
         // es: needs a native read ("Lo que no hace")
-        es: '<strong>Lo que no hace:</strong> no hay red de portales para transportistas, ni control de patio, ni integraciones. Es un enlace de citas para un sitio que no necesita una plataforma de citas. Un conductor sin cita puede registrarse igual; su personal decide en la entrada.',
+        es: '<strong>Lo que no hace:</strong> no hay red de portales para transportistas, ni control de patio, ni integraciones. Es un enlace de citas para un sitio que no necesita una plataforma de citas. Un conductor sin cita puede registrarse igual; su personal decide en el andén o en la entrada.',
       },
     ],
     figure: {
@@ -1222,7 +1223,7 @@ export function solutionPage(
       : '';
   const after = (s.after ?? []).map((p) => `<p>${p.en}</p>`).join('\n');
   const body = `<main class="doc sol">
-<nav class="crumbs" aria-label="${t.breadcrumb.en}"><ol><li><a href="/">${t.home.en}</a></li><li aria-current="page">${s.name.en}</li></ol></nav>
+<nav class="crumbs" aria-label="${t.breadcrumb.en}"><ol><li><a href="/">${t.home.en}</a></li><li aria-current="page">${escapeHtml(s.name.en)}</li></ol></nav>
 <h1>${s.h1.en}</h1>
 <p class="lead">${s.lead.en}</p>
 <h2 id="gate">${t.gate.en}</h2>

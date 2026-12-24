@@ -197,9 +197,13 @@ const FOOTER_GROUPS: readonly { label: keyof typeof SITE_TEXT; groups: readonly 
 ];
 
 /** The public site's logo and mark, in the palette's Deep Teal (the app keeps
- * its own, entrisa-logo-horizontal-light.svg). The dark footer's is unchanged. */
+ * its own, entrisa-logo-horizontal-light.svg). */
 export const SITE_LOGO = '/brand/entrisa-logo-horizontal-deep-teal.svg';
 export const SITE_MARK = '/brand/entrisa-mark-deep-teal.svg';
+/** The dark footer's logo: its mark in Sunset Orange (--accent-on-dark), the
+ * wordmark white (decision 0115). The app keeps entrisa-logo-horizontal-dark.svg.
+ * test/invariants/contrast.test.ts reads its colours from the file. */
+export const FOOTER_LOGO = '/brand/entrisa-logo-horizontal-dark-sunset.svg';
 
 /** The footer's links: the registry's footer rows under their groups. Give it
  * publicPagesFor(flags), so a switched page (the dock page) is listed exactly
@@ -594,7 +598,7 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
   </div>
 </header>
 ${body}
-<div class="foot"${footLang}><div class="footlogo"><img src="/brand/entrisa-logo-horizontal-dark.svg" alt="" width="146" height="34"></div>
+<div class="foot"${footLang}><div class="footlogo"><img src="${FOOTER_LOGO}" alt="" width="146" height="34"></div>
 ${footerNav(demo, publicPagesFor({ scheduling }))}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.

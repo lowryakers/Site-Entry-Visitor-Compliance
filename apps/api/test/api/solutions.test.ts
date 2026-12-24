@@ -51,7 +51,7 @@ const REVIEWED = {
   '/digital-visitor-log': {
     title: 'Digital Visitor Log to Replace the Paper Book | Entrisa',
     description:
-      "Replace the paper visitor book with a QR sign-in on visitors' phones. Readable, searchable records, signed rules and a one-tap audit PDF.",
+      "Replace the paper visitor book with a QR sign-in on visitors' phones. Readable, searchable records, signed rules and a one-click audit PDF.",
     h1: 'Replace the paper visitor log with a sign-in on their phone',
   },
   '/contractor-coi-tracking': {
@@ -63,14 +63,14 @@ const REVIEWED = {
   '/emergency-roll-call': {
     title: 'Emergency Roll Call for Visitors & Contractors | Entrisa',
     description:
-      'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even with no signal.',
+      'Know which visitors and contractors are on site in an evacuation: a live list you can print, and a roll call from any staff phone, even offline.',
     h1: 'How can I know which visitors and contractors are on site during an evacuation?',
   },
   '/dock-scheduling': {
-    title: 'Simple Dock Appointment Scheduling for Warehouses | Entrisa',
+    title: 'Appointment & Delivery Scheduling for Warehouses | Entrisa',
     description:
-      "One booking link for carriers: pick delivery or pickup and a time, get a check-in code. Included in Entrisa's flat price per location.",
-    h1: 'Dock appointment booking for small warehouses',
+      "One booking link for clients and carriers: pick a delivery, pickup or visit and a time, get a check-in code. Included in Entrisa's flat price per location.",
+    h1: 'Appointment & delivery scheduling for small warehouses',
   },
 } as const;
 
@@ -210,7 +210,7 @@ describe('the solution pages (decision 0051)', () => {
       expect(crumbs.itemListElement[1]?.name).toBe(s.name.en);
       // The visible breadcrumb says the same.
       expect(main(html)).toContain(
-        `<li><a href="/">Home</a></li><li aria-current="page">${crumbs.itemListElement[1]?.name ?? ''}</li>`,
+        `<li><a href="/">Home</a></li><li aria-current="page">${(crumbs.itemListElement[1]?.name ?? '').replace(/&/g, '&amp;')}</li>`,
       );
       // Nothing the site cannot back up.
       expect(JSON.stringify(blocks), s.path).not.toMatch(/aggregateRating|"review/i);

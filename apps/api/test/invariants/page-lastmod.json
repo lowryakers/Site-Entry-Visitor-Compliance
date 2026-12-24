@@ -1,7 +1,7 @@
 {
   "/": {
-    "lastmod": "2026-12-23",
-    "sha256": "5d13c43d143f35ad02921d2fb5c04d8f7b73f9fe9cb96722e0bfa1bf61915063"
+    "lastmod": "2026-12-24",
+    "sha256": "c4efbbab44cc3b5a821be5999a61c7c852955b08313b58e2b708de12846943e7"
   },
   "/terms": {
     "lastmod": "2026-12-18",
@@ -20,8 +20,8 @@
     "sha256": "4c4427fb7b410587b54f4cb7dbe8c21dd4a73218f2f0219f67ca3c7645369f2d"
   },
   "/plain-terms": {
-    "lastmod": "2026-12-18",
-    "sha256": "fbc5c57be52cb7835c2cf4428b7d3a6785b05dc231f764deab97b9397dbbf876"
+    "lastmod": "2026-12-24",
+    "sha256": "b662e1389ca9d7c479e8cdb591d34d455d9df5abdd0edf63916fdf1a2a3dfabc"
   },
   "/quickstart": {
     "lastmod": "2026-12-23",
@@ -40,40 +40,40 @@
     "sha256": "5c45c354f0e08f93d208f9e094b70d82635e391518b4b130a473fbf989de98b9"
   },
   "/about": {
-    "lastmod": "2026-12-19",
-    "sha256": "3ace24230d613fa847a2199c5f3846fd6c816ee3b8cbb9511240c4b18087e9ce"
+    "lastmod": "2026-12-24",
+    "sha256": "1ca33de2a21192c4a012d1e4f31ec41ccae61bc724e0f050929c8b5cec3c46da"
   },
   "/food-plant-visitor-sign-in": {
-    "lastmod": "2026-12-15",
-    "sha256": "6936d0e6d69dc87037ee561d2c44f9480ba3390135a10f0dfa11ca85760c62ee"
+    "lastmod": "2026-12-24",
+    "sha256": "75eddb18733fc40bc7362a095886cafdb60e5dbaf1558b1074a2b33940bd7a80"
   },
   "/visitor-management-for-manufacturing": {
-    "lastmod": "2026-12-23",
-    "sha256": "5d9bd33cea817897f14ae37b1142c1ae662a73f13befe2b8fe93e2e8d0be4f06"
+    "lastmod": "2026-12-24",
+    "sha256": "8d806d5fe6304c3578e08df7722c30f0c18ca54e0a884d11b644c89637c756e1"
   },
   "/contractor-sign-in": {
-    "lastmod": "2026-12-18",
-    "sha256": "6519e3ee4f484cb2142c7bd0b9ebbdcf8faf487b7dde44c06ee7b0110554cf5e"
+    "lastmod": "2026-12-24",
+    "sha256": "f721965eb0987d09b7bfc970df09b31f6c2d56d1d34b67cc107cba52ac8c9035"
   },
   "/warehouse-driver-check-in": {
-    "lastmod": "2026-12-15",
-    "sha256": "6345d4a360d94c3087cc7add5d15d8dc7854994dc3f7373535f68911477b025b"
+    "lastmod": "2026-12-24",
+    "sha256": "1e0c2898236cceaff00378d8dc71fa29cb3cb0c5ed2e9e1e01d042d6b2f55e09"
   },
   "/digital-visitor-log": {
-    "lastmod": "2026-12-15",
-    "sha256": "77318954c9478be9503ff22c5918e982d1dc8e731a6b59748f50adfe53b03467"
+    "lastmod": "2026-12-24",
+    "sha256": "36c53ce888cdea81cc36234307ea7aa2b6d565ccb557d17b141c44ac12d66ae6"
   },
   "/contractor-coi-tracking": {
-    "lastmod": "2026-12-19",
-    "sha256": "d00f8917805610de30d172c3d965a72c57d9f54e098eacc080df7a78e6563328"
+    "lastmod": "2026-12-24",
+    "sha256": "812b114e1f5877c0081fb1a4e711c5b13d440977289e63f495c6868949602694"
   },
   "/emergency-roll-call": {
-    "lastmod": "2026-12-19",
-    "sha256": "6900c4184796341bd40445c0dc69d052aa2bf709478f8f1ce197d396d5f22e18"
+    "lastmod": "2026-12-24",
+    "sha256": "38bd515ee5b2d1c02cc66a47ec332540afb7e4706e1fb99f9a17caa094f05678"
   },
   "/visitor-sign-in-sheet": {
-    "lastmod": "2026-12-13",
-    "sha256": "393ffb7d848ea3748e860f6ff9ac7853c0b44c2481d9abd6fefec0ec34f49aa7"
+    "lastmod": "2026-12-24",
+    "sha256": "1aa74264b1d6d43c3523da73124efeddd68385f6b670f2e187878365cad5c5a8"
   },
   "/visitor-policy-template": {
     "lastmod": "2026-12-13",
@@ -88,40 +88,40 @@
     "sha256": "357fb5fe37f09d8d87716ced19fdc3047fbcc74f3e525b54f8ea2860a9234593"
   },
   "/envoy-alternative": {
-    "lastmod": "2026-12-19",
-    "sha256": "6550a0f49724683fb3dc11a7fe500a0aa9180804675642d7265e6aa908aa0e37"
+    "lastmod": "2026-12-24",
+    "sha256": "bf684add3337b6adac7de146283eec3d753095f13f589159883b2cfd4e4ba8a0"
   },
   "/swipedon-alternative": {
-    "lastmod": "2026-12-19",
-    "sha256": "4fce52a28549c2df3e1f61095314d3f23ce1b0e92108686779280f5b5b317345"
+    "lastmod": "2026-12-24",
+    "sha256": "9d480462010050fd9a1b6619933a2bb3380750b79f8943beda10021bee78ffb8"
   },
   "/greetly-alternative": {
-    "lastmod": "2026-12-19",
-    "sha256": "ed2bfb2a4a8b537c4d2a3917f634a2c297399647c0972fc442457a1190a2432f"
+    "lastmod": "2026-12-24",
+    "sha256": "135c60b88d622d75e33bb67dcd98971af371813bd2c8629652a579a27c5bd578"
   },
   "/ilobby-alternative": {
-    "lastmod": "2026-12-19",
-    "sha256": "2f65f9ee6a8a352392068c1d155f2fee70689a281a236d826698e2a49b9ce402"
+    "lastmod": "2026-12-24",
+    "sha256": "3add36a2b8c242b84b5b93d5219441bfdcffc8258e559c0d282028587393efd5"
   },
   "/visitor-management-software-cost": {
-    "lastmod": "2026-12-19",
-    "sha256": "6ca9c3f9c779de85bb2654fd98f7d82d2e247562d357f234c7572051efb5298e"
+    "lastmod": "2026-12-24",
+    "sha256": "965fec8f51dface6abf57a09615a1679e085744d8ac1554b02a5f786301e581d"
   },
   "/es/visitor-management-software-cost": {
-    "lastmod": "2026-12-19",
-    "sha256": "2f4f0ec760c161ded2099c94292fbf30695f1ada68128eff9b14c4a3d45b095d"
+    "lastmod": "2026-12-24",
+    "sha256": "dad96c98813c313e51a84eb7a8356f195d6510cc8f75cd76906366beea1ea211"
   },
   "/compare": {
-    "lastmod": "2026-12-19",
-    "sha256": "8ab790635b9ba47de43a49d928423ed4d3d811e0fbd55eb788443d08e99acc68"
+    "lastmod": "2026-12-24",
+    "sha256": "f8d38e75d21b46b86798f4e952259e40f61962c7392bcfdd144af9bd9262b6f0"
   },
   "/es/compare": {
-    "lastmod": "2026-12-19",
-    "sha256": "74153e2a3801a733d2d0f4b0285a0c3feb698bbc49d047076b0bc816479f6713"
+    "lastmod": "2026-12-24",
+    "sha256": "906548f5268c43d7acb3edce57c7cc2de93249bfd551898ce2f54c3ec31cc688"
   },
   "/dock-scheduling": {
-    "lastmod": "2026-12-23",
-    "sha256": "6e35ab51c05004b2c14d3e29ccc98ef5564a3951217bdfe852c8fc955ce761ce"
+    "lastmod": "2026-12-24",
+    "sha256": "f8e3113645e80ef5ab7c1e898d153c1a4cd2bb18c8947300817eed2a747e62ea"
   },
   "/for-your-site": {
     "lastmod": "2026-12-18",

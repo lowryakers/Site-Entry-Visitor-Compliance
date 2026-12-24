@@ -3,6 +3,7 @@
 // runs under the production Content Security Policy (the test fixture).
 import type { Page } from '@playwright/test';
 import { localize } from '@app/shared/locale';
+import { TRY_TEXT } from '../../api/src/site/try.ts';
 import { expect, test } from './test.ts';
 import { answerAll, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
@@ -28,6 +29,10 @@ test('phone shows the button, desktop shows the QR', async ({ page, browser }, i
   await expect(band).toBeVisible();
   await expect(band.getByRole('link', { name: 'Try a check-in now' })).toBeVisible();
   await expect(band.locator('.try-qr')).toBeHidden();
+  // On a phone the line neither says "on your phone" nor asks for a scan.
+  await expect(band.getByText(TRY_TEXT.linePhone.en)).toBeVisible();
+  await expect(band.getByText(TRY_TEXT.lineDesk.en)).toBeHidden();
+  expect(await band.locator('.try-copy p').innerText()).not.toMatch(/phone|scan|QR/i);
   await expectAccessible(page);
 
   // A desktop with a mouse: the QR, and the same link as a text link.
@@ -47,7 +52,14 @@ test('phone shows the button, desktop shows the QR', async ({ page, browser }, i
   const deskBand = d.getByRole('region', { name: 'Try a check-in yourself' });
   await expect(deskBand.locator('.try-qr svg')).toBeVisible();
   await expect(deskBand.getByText('Scan with your phone’s camera')).toBeVisible();
-  const link = deskBand.getByRole('link', { name: 'or try it on this screen' });
+  await expect(deskBand.getByText(TRY_TEXT.lineDesk.en)).toBeVisible();
+  await expect(deskBand.getByText(TRY_TEXT.linePhone.en)).toBeHidden();
+  const link = deskBand.getByRole('link', { name: 'or try it right here' });
+  // For review (decision 0115): the band as a desktop with a mouse sees it.
+  await deskBand.scrollIntoViewIfNeeded();
+  await d.screenshot({
+    path: new URL('../.e2e/screenshots/home-desktop-try-mouse.png', import.meta.url).pathname,
+  });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', '/try');
   await expectAccessible(d);

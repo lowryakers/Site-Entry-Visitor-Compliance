@@ -16,8 +16,8 @@ export const INDUSTRY_TEXT = {
     es: 'Plantas de alimentos, bebidas y suplementos',
   },
   foodDesc: {
-    en: 'Illness screening that stops entry, and the records SQF and FDA auditors ask for.',
-    es: 'Preguntas de salud que detienen la entrada y los registros que piden los auditores de SQF y la FDA.',
+    en: 'Screen out illness at the entrance and keep the visitor logs SQF and FDA auditors ask for.',
+    es: 'Detenga las enfermedades en la entrada y guarde los registros de visitantes que piden los auditores de SQF y la FDA.',
   },
   foodCaption: {
     en: 'Illustration, with sample data: a health check answered yes, and entry stopped.',
@@ -25,8 +25,8 @@ export const INDUSTRY_TEXT = {
   },
   logisticsTitle: { en: 'Warehouses and 3PL', es: 'Almacenes y operadores logísticos (3PL)' },
   logisticsDesc: {
-    en: "Drivers and contractors signed in at the dock, and a live list of who's on site.",
-    es: 'Conductores y contratistas registrados en el andén, y una lista en vivo de quién está en el sitio.',
+    en: 'Drivers and contractors checked in at the dock or front desk, with PO/BOL numbers and a live on-site list.',
+    es: 'Conductores y contratistas registrados en el andén o en la recepción, con números de orden de compra o conocimiento de embarque y una lista en vivo de quién está en el sitio.',
   },
   logisticsCaption: {
     en: 'Illustration, with sample data: a driver signing in at the dock, and the list of who is on site now.',
@@ -55,8 +55,8 @@ export const INDUSTRY_TEXT = {
   since730: { en: 'Since 7:30 AM', es: 'Desde las 7:30' },
   manufacturingTitle: { en: 'Manufacturing', es: 'Manufactura' },
   manufacturingDesc: {
-    en: 'Contractor rules and current insurance on file before work starts.',
-    es: 'Reglas para contratistas y seguro vigente en archivo antes de empezar a trabajar.',
+    en: 'Make sure contractors sign your safety rules and have current insurance on file before work starts.',
+    es: 'Asegúrese de que los contratistas firmen sus reglas de seguridad y tengan un seguro vigente en archivo antes de empezar a trabajar.',
   },
   manufacturingCaption: {
     en: 'Illustration, with sample data: a contractor’s certificate of insurance with a date that has passed, and the message the contractor sees.',

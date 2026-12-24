@@ -170,9 +170,9 @@ export const MATRIX_TEXT = {
     es: '<strong>Un precio, nada que desbloquear.</strong> {monthly} al mes por ubicación ({yearly} facturados al año) cubre cada fila marcada como Incluido, sin niveles, sin complementos hoy y sin límite de registros.',
   },
   why2: {
-    en: '<strong>Built for the audit.</strong> Signed wording kept by revision, a one-tap PDF audit packet, certificate-of-insurance tracking and an evacuation roll call, with ready-made packs for food plants and warehouses.',
+    en: '<strong>Built for the audit.</strong> Signed wording kept by revision, a one-click PDF audit packet, certificate-of-insurance tracking and an evacuation roll call, with ready-made industry templates for food plants and warehouses.',
     // es: needs a native read
-    es: '<strong>Hecha para la auditoría.</strong> El texto firmado se guarda por revisión, un paquete de auditoría en PDF con un toque, seguimiento de certificados de seguro y un pase de lista de evacuación, con paquetes listos para plantas de alimentos y almacenes.',
+    es: '<strong>Hecha para la auditoría.</strong> El texto firmado se guarda por revisión, un paquete de auditoría en PDF con un clic, seguimiento de certificados de seguro y un pase de lista de evacuación, con plantillas por industria listas para plantas de alimentos y almacenes.',
   },
   why3: {
     en: '<strong>Nothing to install.</strong> Visitors scan a QR code on their own phone, in English or Spanish. No app, no tablet, no per-visitor limit.',
