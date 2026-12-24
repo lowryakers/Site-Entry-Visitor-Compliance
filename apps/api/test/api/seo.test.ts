@@ -171,7 +171,16 @@ describe('every public page, for search results', () => {
     const bytes = new Map<string, Buffer>(
       pdfs.map((file) => [file, readFileSync(join(WEB_PUBLIC, file))]),
     );
-    for (const url of made) bytes.set(url, (await get(url)).rawPayload);
+    for (const url of made) {
+      const res = await get(url);
+      // A renamed file's old address makes no PDF: it moves for good to one
+      // the site still serves, which is read below.
+      if (res.statusCode === 301) {
+        expect(bytes.has(String(res.headers.location).replace(/^\//, '')), url).toBe(true);
+        continue;
+      }
+      bytes.set(url, res.rawPayload);
+    }
     for (const [file, data] of bytes) {
       const pdf = await getDocument({
         data: new Uint8Array(data),

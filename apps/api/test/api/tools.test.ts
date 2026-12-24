@@ -8,7 +8,7 @@ import { LEGACY_PRICES, PRICES } from '@app/shared/plans';
 import { encode } from 'uqr';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
-import { POSTER_RATE_LIMIT } from '../../src/routes/tools.ts';
+import { POSTER_RATE_LIMIT, RENAMED_TOOL_FILES } from '../../src/routes/tools.ts';
 import { buildServer } from '../../src/server.ts';
 import { PUBLIC_PAGES } from '../../src/site/registry.ts';
 import { PREVIEW_SIZE, SHEET_FAQ, TOOL_PATHS } from '../../src/site/tools/pages.ts';
@@ -58,6 +58,26 @@ const textOf = (html: string) =>
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#39;|&rsquo;/g, '’');
+
+describe('a renamed tool file', () => {
+  it('has at least one old name, each moving to a file that is still served', () => {
+    expect(Object.keys(RENAMED_TOOL_FILES).length).toBeGreaterThan(0);
+    const current = new Set(TOOL_FILES.flatMap((f) => [f.name, f.preview]));
+    for (const [from, to] of Object.entries(RENAMED_TOOL_FILES)) {
+      expect(current.has(from), from).toBe(false);
+      expect(current.has(to), `${from} -> ${to}`).toBe(true);
+    }
+  });
+
+  it('answers its old address with a permanent redirect to the new one, and no body', async () => {
+    for (const [from, to] of Object.entries(RENAMED_TOOL_FILES)) {
+      const res = await get(`/tools/${from}`);
+      expect(res.statusCode, from).toBe(301);
+      expect(res.headers.location, from).toBe(`/tools/${to}`);
+      expect(res.body, from).toBe('');
+    }
+  });
+});
 
 describe('every free tool page', () => {
   it('is in the registry: group tools, in the footer', () => {
