@@ -55,6 +55,11 @@ test('phone shows the button, desktop shows the QR', async ({ page, browser }, i
   await expect(deskBand.getByText(TRY_TEXT.lineDesk.en)).toBeVisible();
   await expect(deskBand.getByText(TRY_TEXT.linePhone.en)).toBeHidden();
   const link = deskBand.getByRole('link', { name: 'or try it right here' });
+  // For review (decision 0115): the band as a desktop with a mouse sees it.
+  await deskBand.scrollIntoViewIfNeeded();
+  await d.screenshot({
+    path: new URL('../.e2e/screenshots/home-desktop-try-mouse.png', import.meta.url).pathname,
+  });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', '/try');
   await expectAccessible(d);
