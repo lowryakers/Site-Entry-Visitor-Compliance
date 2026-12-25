@@ -156,10 +156,11 @@ const CSS_HERO = `
   .chip.c1{left:14px;top:20px;right:auto}
   .chip.c2{right:14px;top:62px}
   .chip.c3{display:none}
-  /* "See the audit packet" is a plain link on a phone (still a 44px target),
-     so the product picture starts higher. */
-  .hero .actions a.btn.ghost[href="#audit"]{width:auto;min-height:44px;margin:0 auto;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-  .hero .actions a.btn.ghost[href="#audit"]:hover{transform:none;text-decoration-thickness:3px}
+  /* The trial line centres under the full-width buttons in two lines, with no
+     dot left at the start of the second: "Cancel anytime" takes its own line. */
+  .fine{text-align:center;margin:16px auto 0;text-wrap:balance}
+  .fine-sep{display:none}
+  .fine-tail{display:block;margin-top:4px}
 }
 `;
 
@@ -455,9 +456,8 @@ const hero = (signup: string, demo: boolean) => `<section class="hero" aria-labe
       <div class="actions">
         ${trialButton(signup)}
         ${demoButton(demo)}
-        <a class="btn ghost" href="#audit">See the audit packet</a>
       </div>
-      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a> · Cancel anytime</p>
+      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a><span class="fine-sep"> · </span><span class="fine-tail">Cancel anytime</span></p>
     </div>
 
     <div class="stage" role="img" aria-label="Illustration, with sample data: a visitor's phone showing a health question and a signed set of site rules, next to a staff list titled On site now with four names and arrival times.">

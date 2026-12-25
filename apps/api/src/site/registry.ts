@@ -83,7 +83,7 @@ export const LEGAL_TITLES: Record<LegalDocument, string> = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/',
-    lastmod: '2026-12-24',
+    lastmod: '2026-12-25',
     title: 'Home',
     group: 'product',
     footer: false,
