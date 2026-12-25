@@ -387,7 +387,7 @@ test('the dark footer’s logo mark is Sunset Orange, at least 3:1 against the f
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('/');
-  const logo = page.locator('.footlogo img');
+  const logo = page.locator('.footlogo > img');
   await logo.scrollIntoViewIfNeeded();
   await expect(logo).toBeVisible();
   const box = await logo.boundingBox();

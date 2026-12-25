@@ -272,7 +272,8 @@ describe('the demo site', () => {
     const HEADER = /<header class="top[^"]*">[\s\S]*?<\/header>/;
     const HERO = /<section class="hero"[\s\S]*?<\/section>/;
     const HOW_CTA = /<div class="actions how-cta">[\s\S]*?<\/div>/;
-    const FOOTER = /<div class="foot"[^>]*>[\s\S]*?<\/footer><\/div>/;
+    const FOOTER =
+      /<div class="foot"[^>]*>[\s\S]*?<\/footer>\n<div class="foot-art"[\s\S]*?<\/div><\/div>/;
     const pages = [...SITEMAP_PATHS, '/no-such-page'];
 
     const off = await buildServer({ db, logLevel: 'silent' });
@@ -288,9 +289,10 @@ describe('the demo site', () => {
 
     for (const path of pages) {
       const page = await demo.inject({ method: 'GET', url: path });
-      // The header (the wide nav's link and the phone's) and the footer, on every page.
+      // The header (the wide nav's link and the phone's) and the footer (its
+      // Product link, the QR badge and the phone's pill), on every page.
       expect(linksIn(page.body, HEADER), `${path} header`).toBe(2);
-      expect(linksIn(page.body, FOOTER), `${path} footer`).toBe(1);
+      expect(linksIn(page.body, FOOTER), `${path} footer`).toBe(3);
     }
     const home = (await demo.inject({ method: 'GET', url: '/' })).body;
     expect(linksIn(home, HERO), 'hero').toBe(1);
@@ -300,6 +302,12 @@ describe('the demo site', () => {
       '<a class="demo" href="/try"><span class="demo-long">Try the demo</span><span class="demo-short">Demo</span></a>',
     );
     expect(home).toContain('<a href="/try">Live demo</a>');
+    expect(home).toContain(
+      '<span class="foot-qr-t"><span class="foot-qr-k">Live demo</span> <span class="foot-qr-h">Try a check-in <br>on your phone</span></span></a>',
+    );
+    expect(home).toContain(
+      '<a class="foot-try-m" href="/try">Try a check-in <svg aria-hidden="true"',
+    );
     // The primary button is still the trial, first in the hero.
     const hero = home.match(HERO)?.[0] ?? '';
     expect(hero.indexOf('class="btn primary"')).toBeLessThan(hero.indexOf('href="/try"'));

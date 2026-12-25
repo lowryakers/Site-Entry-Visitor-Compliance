@@ -383,9 +383,10 @@ describe('every public page', () => {
   });
 
   it('shares the header, the font and the footer: every other page looks like the front page', async () => {
-    // A Spanish page's footer is the same English footer, marked lang="en" (decision 0063).
+    // A Spanish page's footer is the same English footer, marked lang="en" (decision 0063),
+    // down to the panorama under it.
     const footer = (html: string) =>
-      /<div class="foot"(?: lang="en")?>[\s\S]*?<\/footer><\/div>/
+      /<div class="foot"(?: lang="en")?>[\s\S]*?<\/footer>\n<div class="foot-art"[^>]*><img [^>]*><\/div><\/div>/
         .exec(html)?.[0]
         .replace(
           langOf(html) === 'es' ? '<div class="foot" lang="en">' : /^$/,
