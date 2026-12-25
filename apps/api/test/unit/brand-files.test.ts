@@ -137,6 +137,33 @@ describe('brand files', () => {
     }
   });
 
+  it('keeps brand artwork with a version in its name a year, served as its type', async () => {
+    // Artwork named -vN is never changed in place: a new picture gets a new
+    // name, so browsers may keep it. Unversioned logos keep a short cache.
+    const TYPES: Record<string, string> = { webp: 'image/webp', svg: 'image/svg+xml' };
+    const versioned = readdirSync(join(PUBLIC, 'brand')).filter((n) =>
+      /-v\d+\.(webp|svg)$/.test(n),
+    );
+    expect(versioned).toEqual(
+      expect.arrayContaining(['footer-plant-panorama-v1.webp', 'footer-qr-try-v1.svg']),
+    );
+    for (const name of versioned) {
+      for (const host of ['app.entrisa.test', 'entrisa.test']) {
+        const res = await app.inject({ method: 'GET', url: `/brand/${name}`, headers: { host } });
+        expect(res.statusCode, name).toBe(200);
+        expect(res.headers['content-type'], name).toContain(TYPES[name.split('.').pop() ?? '']);
+        expect(res.headers['cache-control'], name).toBe('public, max-age=31536000, immutable');
+      }
+    }
+    for (const name of readdirSync(join(PUBLIC, 'brand')).filter((n) =>
+      /^entrisa-.*\.(svg|png)$/.test(n),
+    )) {
+      const res = await app.inject({ method: 'GET', url: `/brand/${name}` });
+      expect(res.statusCode, name).toBe(200);
+      expect(res.headers['cache-control'] ?? '', name).not.toContain('immutable');
+    }
+  });
+
   it('has a manifest listing the four app icons, each the size it says', () => {
     expect(manifest.icons.map((i) => `${i.src} ${i.purpose}`).sort()).toEqual([
       '/icon-192.png any',

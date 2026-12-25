@@ -32,6 +32,8 @@ export const TRY_TEXT = {
   headerLinkShort: { en: 'Demo', es: 'Demostración' },
   button2: { en: 'Try a check-in', es: 'Probar un registro' },
   footerLink: { en: 'Live demo', es: 'Demostración en vivo' },
+  // The footer's QR badge (desktop): "Live demo", then button2 and this line.
+  footerQrLine2: { en: 'on your phone', es: 'en su teléfono' },
 } as const;
 
 export const tryEn = (key: keyof typeof TRY_TEXT) => TRY_TEXT[key].en;

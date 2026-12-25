@@ -204,6 +204,19 @@ export const SITE_MARK = '/brand/entrisa-mark-deep-teal.svg';
  * wordmark white (decision 0115). The app keeps entrisa-logo-horizontal-dark.svg.
  * test/invariants/contrast.test.ts reads its colours from the file. */
 export const FOOTER_LOGO = '/brand/entrisa-logo-horizontal-dark-sunset.svg';
+/** The plant and loading dock panorama under every public page's footer, and
+ * the QR to /try beside the footer logo. Versioned by name: cached a year. */
+export const FOOTER_ART = '/brand/footer-plant-panorama-v1.webp';
+export const FOOTER_QR = '/brand/footer-qr-try-v1.svg';
+/** The live demo's way in beside the footer logo, while the demo is on: the QR
+ * badge on a desktop, a pill on a phone. Each is named by its own words; the
+ * QR's image is decoration (alt=""), its link says where it goes. The pill's
+ * Sunset Orange arrow is a drawing, not text: --accent-on-dark is never
+ * normal-size text (decision 0114). */
+const FOOTER_DEMO =
+  `<a class="foot-qr" href="/try"><img class="foot-qr-img" src="${FOOTER_QR}" alt="" width="78" height="78" loading="lazy" decoding="async">` +
+  `<span class="foot-qr-t"><span class="foot-qr-k">${tryEn('footerLink')}</span> <span class="foot-qr-h">${tryEn('button2')} <br>${tryEn('footerQrLine2')}</span></span></a>` +
+  `<a class="foot-try-m" href="/try">${tryEn('button2')} <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>`;
 
 /** The footer's links: the registry's footer rows under their groups. Give it
  * publicPagesFor(flags), so a switched page (the dock page) is listed exactly
@@ -360,9 +373,20 @@ main.doc p,main.doc li{text-wrap:pretty}
 table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
 th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;hyphens:manual}
 .table-scroll{overflow-x:auto;margin:1rem 0}
-.foot{background:var(--ink);border-top:1px solid rgba(255,255,255,.1)}
+.foot{background:var(--ink);border-top:1px solid rgba(255,255,255,.1);overflow:hidden}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
 .footlogo img{display:block;height:34px;width:auto}
+/* The live demo's way in beside the footer logo: a QR badge on a desktop, a
+   pill on a phone (720px and under), both to /try, both while the demo is on. */
+.foot-qr{display:inline-flex;align-items:center;gap:14px;padding:10px 16px 10px 10px;border:1px solid rgba(246,244,239,.16);border-radius:16px;background:rgba(6,33,34,.28);text-decoration:none;color:#F6F4EF}
+.foot-qr:hover{border-color:rgba(246,244,239,.42)}
+.footlogo .foot-qr-img{width:78px;height:78px;border-radius:8px}
+.foot-qr-t{display:flex;flex-direction:column;gap:4px}
+.foot-qr-k{color:#F6F4EF;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.foot-qr-h{color:#F6F4EF;font-size:16px;font-weight:600;line-height:1.25}
+.foot-try-m{display:none;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(246,244,239,.38);color:#F6F4EF;font-weight:650;font-size:15.5px;text-decoration:none}
+.foot-try-m:hover{border-color:rgba(246,244,239,.7)}
+.foot-try-m svg{flex:none;color:#FF6B35}
 /* Four even columns across the content width; two by two on a tablet; one on a phone. */
 .footnav{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px}
 .footnav nav{min-width:0}
@@ -370,14 +394,18 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .footnav ul{list-style:none;margin:0;padding:0}
 .footnav a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
 .footnav a:hover{text-decoration:underline}
-footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 56px}
+footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 8px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
 footer.bottom a{color:#fff;text-underline-offset:3px}
 footer.bottom nav{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:flex-end}
 footer.bottom nav a{text-decoration:none;font-weight:600;color:#E6EEF1;min-height:24px}
 footer.bottom nav a:hover{text-decoration:underline}
+/* The plant and loading dock panorama under the footer: decoration, its top
+   faded into the band's Deep Teal so no edge shows. */
+.foot-art{position:relative;margin-top:0;background:var(--ink);line-height:0;height:clamp(260px,36vw,520px);overflow:hidden}
+.foot-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:center bottom;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 35%);mask-image:linear-gradient(to bottom,transparent 0%,black 35%)}
 @media (max-width:1100px){.footnav{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.footnav{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.footnav{grid-template-columns:minmax(0,1fr)}.foot-art{margin-top:8px;height:168px}}
 @media (max-width:720px){
   body{font-size:16.5px}
   .wrap{padding:0 20px}
@@ -387,9 +415,11 @@ footer.bottom nav a:hover{text-decoration:underline}
   nav.top a{padding:10px 8px;font-size:14.5px}
   nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
-  .footlogo{padding:48px 20px 0}
+  .footlogo{padding:48px 20px 0;flex-direction:column;align-items:flex-start;gap:18px}
+  .foot-qr{display:none}
+  .foot-try-m{display:inline-flex}
   .footnav{padding:24px 20px 0;column-gap:24px}
-  footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px}
+  footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px;padding-bottom:4px}
   footer.bottom nav{justify-content:flex-start}
 }
 details.menu,header.top a.cta-m{display:none}
@@ -418,7 +448,7 @@ details.menu,header.top a.cta-m{display:none}
   html:has(details.menu[open]){scroll-padding-top:244px}
 }
 @media (max-width:360px){header.top a.cta-m{display:none}}
-@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav{display:none}.foot{background:none}footer.bottom{color:inherit}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 
 /** The Spanish header's rules, sent only on Spanish pages, so English pages are
@@ -598,7 +628,7 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
   </div>
 </header>
 ${body}
-<div class="foot"${footLang}><div class="footlogo"><img src="${FOOTER_LOGO}" alt="" width="146" height="34"></div>
+<div class="foot"${footLang}><div class="footlogo"><img src="${FOOTER_LOGO}" alt="" width="146" height="34">${demo ? FOOTER_DEMO : ''}</div>
 ${footerNav(demo, publicPagesFor({ scheduling }))}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.
@@ -609,7 +639,8 @@ ${footerNav(demo, publicPagesFor({ scheduling }))}
     <a href="/#refunds">Refund &amp; Cancellation</a>
     <a href="/dpa">Data Processing Addendum</a>
   </nav>
-</footer></div>
+</footer>
+<div class="foot-art" aria-hidden="true"><img src="${FOOTER_ART}" alt="" width="1280" height="696" loading="lazy" decoding="async"></div></div>
 ${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
 </html>`;
 }
