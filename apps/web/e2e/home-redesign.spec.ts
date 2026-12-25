@@ -2,8 +2,8 @@
 // "Three steps" scroll story on a wide screen (pinned picture, swapped step by
 // step, CSS only) and the stacked cards everywhere else; the Refund and Your
 // data rows opened by their links; the four-column dark footer with the dock
-// page under Solutions while scheduling is on (as here); the phone hero's
-// plain audit-packet link; the open industry card's badge. Runs under the CSP
+// page under Solutions while scheduling is on (as here); the hero's calls to
+// action and its trial line on a phone; the open industry card's badge. Runs under the CSP
 // fixture (e2e/test.ts): any violation fails. Screenshots for review go to
 // .e2e/screenshots (kept by CI as an artifact), with scheduling on (this
 // server) and, for the front page, off (main's saved copy of it, served in
@@ -308,27 +308,99 @@ test.describe('the dark footer', () => {
   });
 });
 
-test('on a phone “See the audit packet” is a plain underlined link, still a 44px target; wider, a button', async ({
+/** The words of `.fine` grouped into the lines they are drawn on, each with its
+ * centre, so the test sees the wrap a visitor sees. */
+const fineLines = (page: Page) =>
+  page.locator('.hero .fine').evaluate((fine) => {
+    const words: { text: string; top: number; left: number; right: number }[] = [];
+    const walker = document.createTreeWalker(fine, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      for (const m of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        const box = range.getBoundingClientRect();
+        if (box.width > 0)
+          words.push({ text: m[0], top: box.top, left: box.left, right: box.right });
+      }
+    }
+    const lines: { text: string; centre: number }[] = [];
+    let current: (typeof words)[number][] = [];
+    const flush = () => {
+      if (current.length === 0) return;
+      const left = Math.min(...current.map((w) => w.left));
+      const right = Math.max(...current.map((w) => w.right));
+      lines.push({ text: current.map((w) => w.text).join(' '), centre: (left + right) / 2 });
+      current = [];
+    };
+    for (const w of words) {
+      if (current.length > 0 && Math.abs(w.top - (current[0]?.top ?? 0)) > 4) flush();
+      current.push(w);
+    }
+    flush();
+    const box = fine.getBoundingClientRect();
+    return { lines, centre: (box.left + box.right) / 2 };
+  });
+
+test('the hero offers the trial (and the demo, while it is on), and its trial line wraps cleanly on a phone', async ({
   page,
 }) => {
-  const link = page.locator('.hero a[href="#audit"]');
-  await page.setViewportSize(PHONE);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(link).toHaveText('See the audit packet');
-  const phone = await link.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return {
-      border: parseFloat(s.borderTopWidth),
-      background: s.backgroundColor,
-      line: s.textDecorationLine,
-    };
-  });
-  expect(phone).toEqual({ border: 0, background: 'rgba(0, 0, 0, 0)', line: 'underline' });
-  expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await shot(page, 'phone-hero');
-  await page.setViewportSize(DESKTOP);
-  expect(await link.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBe(2);
-  await shot(page, 'desktop-hero');
+  // Two calls to action: the trial, and the live demo (on in this server, decision 0049).
+  const actions = page.locator('.hero .actions a');
+  await expect(actions).toHaveCount(2);
+  await expect(actions.nth(0)).toHaveText(/^Start free trial/);
+  await expect(actions.nth(1)).toHaveAttribute('href', '/try');
+  await expect(page.locator('.hero a[href="#audit"]')).toHaveCount(0);
+  await expect(page.locator('section#audit, #audit')).toHaveCount(1);
+  const fine = page.locator('.hero .fine');
+  await expect(fine.locator('a[href="#pricing"]')).toHaveText(/^\$\d+\/month per location$/);
+  // Wide: one line, both dots showing.
+  expect((await fineLines(page)).lines.map((l) => l.text)).toEqual([
+    '14-day free trial · $49/month per location · Cancel anytime',
+  ]);
+  await expect(fine.locator('.fine-sep')).toBeVisible();
+  await shot(page, 'hero-desktop-1440');
+  await expectNoHorizontalScroll(page);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expectNoHorizontalScroll(page);
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    const { lines, centre } = await fineLines(page);
+    const at = `at ${String(size.width)}px`;
+    expect(
+      lines.map((l) => l.text),
+      at,
+    ).toEqual(['14-day free trial · $49/month per location', 'Cancel anytime']);
+    for (const line of lines) {
+      expect(line.text.startsWith('·'), `${at}: "${line.text}" starts with a dot`).toBe(false);
+      expect(Math.abs(line.centre - centre), `${at}: "${line.text}" is centred`).toBeLessThan(2);
+    }
+    // The line itself sits centred under the full-width buttons.
+    const fineBox = await fine.boundingBox();
+    const buttons = await page.locator('.hero .actions').boundingBox();
+    expect(
+      Math.abs(
+        (fineBox?.x ?? 0) +
+          (fineBox?.width ?? 0) / 2 -
+          ((buttons?.x ?? 0) + (buttons?.width ?? 0) / 2),
+      ),
+      at,
+    ).toBeLessThan(2);
+    await expect(fine.locator('.fine-sep')).toBeHidden();
+    await expect(fine.locator('a[href="#pricing"]')).toBeVisible();
+    await shot(page, `hero-phone-${String(size.width)}`);
+    await expectNoHorizontalScroll(page);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectAccessible(page);
 });
 
 test('the open industry card shows a check badge and a white ring, clear of its words', async ({
