@@ -1,25 +1,27 @@
-# "See how it works" (decisions 0050, 0116, 0118)
+# "See how it works" (decisions 0050, 0116, 0118, 0119)
 
 A walk-through on the front page, recorded from the real app with sample
-data, in one style from start to finish (version 5 of the look): the
-kinetic-type opener's first beat, then one shot per spoken line, each a short
-headline in big Bricolage Grotesque beside (wide) or over (tall) the screen,
-cropped tight in a floating card with a Sunset Orange ring on what the
-headline's orange phrase names, two type-only beats, and the end card. No
+data, in one style from start to finish (version 6 of the look): a hook
+("Still signing visitors in on a clipboard?"), the kinetic-type opener's first
+beat, then one shot per spoken line, each a short headline in big Bricolage
+Grotesque beside (wide) or over (tall) the screen, cropped tight in a floating
+card with a Sunset Orange ring on what the headline's orange phrase names, two
+type-only beats, the wrap ("Every visit, signed and in one place."), and the
+end card. Every headline but the opener's starts at one anchor. No
 spoken words are drawn: they are in the caption tracks. Two cuts, both
 recorded from the same `scenes.ts`, each in two shapes, wide 1920×1080 for
 desktops and tall 1080×1350 for phones:
 
-- `how-it-works-v8.mp4`, `how-it-works-tall-v8.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
+- `how-it-works-v9.mp4`, `how-it-works-tall-v9.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
   health stop, On site, the auditor export, and booking a delivery, recorded
   as two clips: the phone booking, then the staff Schedule).
-- `how-it-works-core-v8.mp4`, `how-it-works-core-tall-v8.mp4`: the first four, recorded separately with
+- `how-it-works-core-v9.mp4`, `how-it-works-core-tall-v9.mp4`: the first four, recorded separately with
   scheduling off, so the staff screens show no Schedule tab and Setup no
   Scheduling section. The front page shows this one while scheduling is off
   for customers (`SCHEDULING_ENABLED`), so it never advertises booking.
-- `how-it-works-poster-v5.jpg`, `how-it-works-poster-tall-v5.jpg`: the pass,
+- `how-it-works-poster-v6.jpg`, `how-it-works-poster-tall-v6.jpg`: the pass,
   from the full cut's check-in scene. The caption tracks are
-  `how-it-works(-core)-captions-(en|es)-v8.vtt`.
+  `how-it-works(-core)-captions-(en|es)-v9.vtt`.
 
 Both run at a fixed, made-up moment, Friday, December 11, 2026, 10:00 AM in
 Denver, for the database, the API and the browser alike.
@@ -33,9 +35,13 @@ Files land in `apps/web/public/media/` and are served from our own origin.
   (`opener`, `screen` with a headline and a mark, or a type-only `type` beat),
   and which cuts it is in. `timeline(cut)` times every cut from the voice:
   each line lasts as long as its measured clip, lines in a scene are at most
-  0.25 s apart, a scene ends 0.3 s after its last line, and the end card
-  starts 0.5 s after the last line (`TIMING`). Every shot starts on its line's
-  first word. The API's video test fails if a pause goes past those limits.
+  0.3 s apart, a scene's last headline holds 0.85 s past its last line, and
+  the end card starts 1.0 s after the wrap's line (`TIMING`). Every shot
+  starts on its line's first word. The API's video test fails if a gap inside
+  a scene passes 0.4 s or a hold is outside 0.8 to 1.0 s.
+- `frame.ts`: where the headlines sit (`ANCHOR`, one top-left for every
+  headline but the opener's) and the push-in (`zoomAt`, `zoomCorners`), as
+  pure functions the API's video test checks.
 - `spoken.gen.ts`: each spoken line's measured length, written by
   `measure.ts` (Kokoro). Run `node video/measure.ts` whenever a spoken line,
   the voice or its speed changes; a line it has not measured stops
@@ -54,9 +60,10 @@ Files land in `apps/web/public/media/` and are served from our own origin.
   transcript (`apps/api/src/site/how-it-works.gen.ts`) from `scenes.ts`.
   `record.ts` runs it; run it alone when only a caption changed.
 - `assemble.sh` → `assemble.ts`: draws the canvas (warm white, the grid, the
-  corner dots, the header bar), the opener, each shot (its headline rising in
-  word by word, 60 ms apart; its screen from the mark, cropped, in the
-  floating card or a plain phone frame, pushed in from 1.00 to 1.04; the ring),
+  corner dots, the header bar), the opener, each shot (its headline at the
+  anchor, rising in word by word, 60 ms apart; its screen from the mark,
+  cropped, in the floating card or a plain phone frame, pushed in from 1.00 to
+  1.04 with sub-pixel motion; the ring),
   the type-only beats and the end card in Chromium (the site's own font and
   logo), then builds both cuts in both shapes with the system's ffmpeg
   (silent, kept in `.out/<cut>/<shape>/video.mp4`), a poster per shape, and a
@@ -128,7 +135,7 @@ level 4.1), adds the new soundtrack with `-movflags +faststart`, and writes the
 new files. Only if the timing is unchanged: a new length of any line means
 new pictures. Then delete the previous version's mp4s and caption tracks.
 
-## The look (version 5 of the pictures, decision 0118)
+## The look (version 6 of the pictures, decisions 0118 and 0119)
 
 - **Canvas:** `#F6F4EF` with a 40 px grid in `rgba(11,59,60,0.05)`, three
   dots (`#0B3B3C`, `#135557`, `#FF6B35`) in two corners, and a header bar:
@@ -137,16 +144,25 @@ new pictures. Then delete the previous version's mp4s and caption tracks.
   second spoken line's first word: its first beat, "Getting set up / takes a
   few minutes.", key phrase in `#C84314` at display size only (4.48:1 on the
   canvas). If the first line's words or timing change, retime `opener()`.
+- **Hook:** the first beat, before the opener: "Still signing visitors in on
+  a **clipboard**?", a type-only beat (below).
 - **Shots:** one per spoken line, cut on its first word, with no fades. The
-  headline (scenes.ts, `**…**` marks the key phrase) sits left in the wide
-  shape (up to 104 px) and on top in the tall one (up to 96 px; about 23 to
-  25 px of cap height on a phone 390 px wide), sized down only to fit, Deep
-  Teal with the key phrase in `#C84314` (display size only). Its words rise
+  headline (scenes.ts, `**…**` marks the key phrase) starts at one anchor
+  (`frame.ts`, `ANCHOR`): the same left edge and top line in every shot, left
+  in the wide shape (104 px) and on top in the tall one (96 px; about 23 px
+  of cap height on a phone 390 px wide), left-aligned, growing down, never
+  centred. Every headline of a shape is set at one size, the largest at which
+  all of them fit, Deep Teal with the key phrase in `#C84314` (display size
+  only). Its words rise
   in 60 ms apart, like the site's hero. The screen is the recording from its
   mark, cropped to the mark's frame box with a margin, in a card of 24 px
   corners and a soft shadow, at the same place in every shot (right, or
   under the headline); phone screens in a plain phone frame. Every screen is
-  pushed in from 1.00 to 1.04 over its shot. A shot can name a `wideMark`
+  pushed in from 1.00 to 1.04 over its shot, eased in and out, with sub-pixel
+  motion: the crop scaled to twice the card, a window of it taken by ffmpeg's
+  `perspective` (cubic, every frame, corners from `zoomCorners`, never
+  rounded), then halved. Never `scale` to a rounded size or `zoompan` at the
+  card's size: both step by whole pixels. A shot can name a `wideMark`
   for the wide shape only: the same ring on the same element, cropped closer,
   from the scene's own short recording in a 600 px window (`wide` in
   `scenes.ts`, `<id>-wide.webm`), where the part is narrow enough to show
@@ -154,12 +170,16 @@ new pictures. Then delete the previous version's mp4s and caption tracks.
   recorded, so these are clips of their own. The ring (`#C84314`, 5.0:1 on
   the app's white; a softer `#FF6B35` halo pulses out once, as decoration)
   pops in with the headline round the mark's focus box.
-- **Type-only beats:** a few lines are big words on the canvas instead, like
-  the opener ("No clipboard.", "Download. Hand it over.").
+- **Type-only beats:** the hook, "No clipboard.", "Download. Hand it over."
+  and the wrap are words on the canvas instead, in the opener's look (its
+  three lead dots, its lines sliding up one after another) but at the
+  headline anchor and size, so they sit where every headline does.
+- **Wrap:** "Every visit, **signed** and in one place.", the last line,
+  held 1.0 s, then the end card.
 - **End card** (last 3.5 s, `TIMING.endCard`, `endCard()`, unchanged): a
   right-to-left wipe led by a Sunset Orange band, the Entrisa mark, the
   headline with "accounted for." in `#C84314`, and an `entrisa.com` pill
-  (white on `#C84314`, 4.92:1). It starts 0.5 s after the last spoken line.
+  (white on `#C84314`, 4.92:1). It starts 1.0 s after the wrap's line.
 
 ## A clip in the floating card (a customer testimonial)
 

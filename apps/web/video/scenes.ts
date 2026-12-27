@@ -104,26 +104,39 @@ export interface ClipScene extends SceneBase {
   steps?: never;
 }
 
-export type Scene = RecordedScene | ClipScene;
+/** A scene of type-only beats on the canvas (the hook, the wrap): nothing recorded. */
+export interface TypeScene extends SceneBase {
+  shots: readonly Extract<Shot, { kind: 'type' }>[];
+  clip?: never;
+  viewport?: never;
+  steps?: never;
+}
 
-export const isRecorded = (scene: Scene): scene is RecordedScene => !scene.clip;
+export type Scene = RecordedScene | ClipScene | TypeScene;
+
+export const isRecorded = (scene: Scene): scene is RecordedScene =>
+  typeof scene.steps === 'function';
 
 /** The current recording; bump it on every re-record (file names carry -vN).
  * The posters carry it. 4 was the Deep Teal and warm white look (the floating
  * card, the opener and the end card); 5 is one style throughout (decision
- * 0118): a headline per shot instead of the caption pills, tight crops, rings. */
-export const VERSION = 5;
+ * 0118): a headline per shot instead of the caption pills, tight crops, rings;
+ * 6 pins every headline to one anchor (decision 0119), so the pass poster moves. */
+export const VERSION = 6;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
  * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
  * version 6's sound, unchanged; 8 is VERSION 5, timed to the voice, with the
- * sound made again. Posters keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 8;
+ * sound made again; 9 adds the hook and the wrap, holds each scene's last
+ * headline, pins the headlines and smooths the push-in (decision 0119). Posters
+ * keep VERSION; each name changes only with its file. */
+export const MP4_VERSION = 9;
 /** The caption tracks' own version. 7 was the same text as 6 under new names,
  * served like the videos (strong ETag, ranges) and attached by script after the
  * video's metadata loads, because a <track> in the HTML breaks playback on
- * iOS 18.7 (decision 0062). 8 is the same words at the new timing. */
-export const CAPTIONS_VERSION = 8;
+ * iOS 18.7 (decision 0062). 8 is the same words at the new timing; 9 adds the
+ * hook and the wrap, at the v9 timing. */
+export const CAPTIONS_VERSION = 9;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -151,6 +164,16 @@ async function signAll(page: Page) {
 }
 
 export const SCENES: readonly Scene[] = [
+  {
+    // The hook (decision 0119): one type-only beat before the opener.
+    id: 'hook',
+    cuts: ['full', 'core'],
+    voice: {
+      en: ['Still signing visitors in on a clipboard?'],
+      es: ['¿Todavía registra a sus visitantes en una tabla sujetapapeles?'],
+    },
+    shots: [{ kind: 'type', headline: 'Still signing visitors in on a **clipboard**?' }],
+  },
   {
     id: 'setup',
     viewport: 'staff',
@@ -425,6 +448,16 @@ export const SCENES: readonly Scene[] = [
       await pause(page, HOLD);
     },
   },
+  {
+    // The wrap (decision 0119): one type-only beat, then the end card.
+    id: 'wrap',
+    cuts: ['full', 'core'],
+    voice: {
+      en: ['Every visit, signed and in one place.'],
+      es: ['Cada visita, firmada y en un solo lugar.'],
+    },
+    shots: [{ kind: 'type', headline: 'Every visit, **signed** and in one place.' }],
+  },
 ];
 
 export const scenesOf = (cut: Cut) => SCENES.filter((s) => s.cuts.includes(cut));
@@ -449,18 +482,18 @@ const stamp = (seconds: number) => {
 };
 
 /**
- * The pacing, in seconds (decision 0118): the first line starts `first` in, as
- * the opener's first beat is timed to it; lines in a scene are at most
- * `between` apart, a scene ends `after` its last line, and the end card starts
- * `beforeEnd` after the last line and lasts `endCard`. Every cut falls on a
- * frame (FPS), never later than these.
+ * The pacing, in seconds (decisions 0118, 0119): the first line starts `first`
+ * in; lines in a scene are at most `between` apart; a scene's last headline
+ * holds `after` past its last line before the cut, so it is read, and the wrap
+ * holds `beforeEnd` before the end card, which lasts `endCard`. Every cut
+ * falls on a frame (FPS), never later than these.
  */
 export const TIMING = {
   fps: 30,
-  first: 0.15,
-  between: 0.25,
-  after: 0.3,
-  beforeEnd: 0.5,
+  first: 0.1,
+  between: 0.3,
+  after: 0.85,
+  beforeEnd: 1.0,
   endCard: 3.5,
 } as const;
 

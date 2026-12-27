@@ -31,6 +31,8 @@ import { chromium, type Page } from '@playwright/test';
 import {
   fileOf,
   HOLD,
+  isRecorded,
+  SCENES,
   MP4_VERSION,
   scenesOf,
   timeline,
@@ -41,6 +43,7 @@ import {
   type Shape,
 } from './scenes.ts';
 import { durationOf, loudnessOf, mux, soundtrack } from './audio.ts';
+import { ANCHOR, headlineAnchor, shotSeconds, zoomCorners, type Box } from './frame.ts';
 import type { Mark } from './record.ts';
 
 const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
@@ -71,8 +74,6 @@ const CUT_FADE = 0.18;
 /** The end card: the last seconds of every cut, after the last spoken line. */
 const END_CARD = TIMING.endCard;
 const WIPE = 0.4;
-/** The slow push-in on every screen: this much larger by the end of its shot. */
-const PUSH = 0.04;
 /** The headline's words rise this far apart (the site's hero, decision 0114). */
 const STAGGER = 0.06;
 /** Seconds of a headline's own motion, drawn frame by frame, then held. */
@@ -80,21 +81,17 @@ const HEADLINE_MOTION = 0.9;
 /** When the ring appears in its shot: with the headline's first words. */
 const RING_AT = 0.12;
 const RING_MOTION = 0.8;
+/** The push-in is drawn at this many times the card's size, then scaled down. */
+const SUPERSAMPLE = 2;
 /** Seconds after a mark before its shot's first frame: the screen is painted. */
 const SETTLE = 0.3;
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 interface Layout {
   width: number;
   height: number;
   /** The header bar's height, and its logo and label sizes. */
   header: { h: number; logo: number; label: number };
-  /** Where a shot's headline sits, and its largest size. */
+  /** Where every headline but the opener's sits (frame.ts, ANCHOR), and its largest size. */
   title: Box & { font: number };
   /** The area the card is fitted into, centred, and the shapes it may take. */
   card: Box & { minAspect: number; maxAspect: number };
@@ -113,7 +110,7 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1920,
     height: 1080,
     header: { h: 80, logo: 34, label: 18 },
-    title: { x: 112, y: 80, w: 740, h: 1000, font: 104 },
+    title: ANCHOR.wide,
     card: { x: 916, y: 146, w: 900, h: 868, minAspect: 0.78, maxAspect: 2 },
     opener: 116,
     headline: 92,
@@ -123,7 +120,7 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1080,
     height: 1350,
     header: { h: 76, logo: 32, label: 18 },
-    title: { x: 64, y: 112, w: 952, h: 312, font: 96 },
+    title: ANCHOR.tall,
     card: { x: 56, y: 452, w: 968, h: 818, minAspect: 0.9, maxAspect: 2 },
     opener: 104,
     headline: 84,
@@ -520,93 +517,143 @@ const RISE = `@keyframes word{from{transform:translateY(.32em);opacity:0;filter:
   .w{display:inline-block;animation:word .35s cubic-bezier(.22,1,.36,1) both}
   em{font-style:normal;color:${SUNSET}}`;
 
-/** The largest size, up to `font`, at which the text fits the box. */
-async function fitText(page: Page, selector: string, box: Box, font: number): Promise<number> {
-  return page.evaluate(
-    ({ selector, box, font }) => {
-      const el = document.querySelector<HTMLElement>(selector);
-      if (!el) return font;
-      let size = font;
-      for (; size > 40; size -= 2) {
-        el.style.fontSize = `${String(size)}px`;
-        if (el.scrollHeight <= box.h && el.scrollWidth <= box.w) break;
-      }
-      return size;
-    },
-    { selector, box, font },
-  );
-}
+/** Every headline's text but the opener's: screen shots, type-only beats, clips. */
+const HEADLINES = [
+  ...new Set(
+    SCENES.flatMap((scene) => scene.shots).flatMap((shot) =>
+      shot.kind === 'opener' ? [] : [shot.headline],
+    ),
+  ),
+];
 
-/** A shot's headline, rising in word by word: transparent but for the words.
- * Returns the size it was set at. */
-async function headline(page: Page, shape: Shape, text: string, dir: string): Promise<number> {
+/** A headline at the anchor (frame.ts), left-aligned, growing down. */
+const titleCss = (l: Layout, font: number) =>
+  `.title{position:absolute;left:${px(l.title.x)};top:${px(l.title.y)};width:${px(l.title.w)};margin:0;
+     color:${TEAL};font-weight:700;font-size:${px(font)};line-height:1.02;letter-spacing:-.028em;
+     text-align:left;text-wrap:balance}`;
+
+/**
+ * The one size every headline of a shape is set at (decision 0119): the
+ * largest, up to the anchor's, at which each of them fits the anchor's box. One
+ * size, so the first line's height, and with it where the words start, is the
+ * same in every shot.
+ */
+async function headlineSize(page: Page, shape: Shape): Promise<number> {
   const l = LAYOUT[shape];
-  const t = l.title;
-  const wide = shape === 'wide';
-  const html = doc(
-    l,
-    `<div class="title"><h1 class="display">${words(text)}</h1></div>`,
-    `${RISE}
-     .title{position:absolute;left:${px(t.x)};top:${px(t.y)};width:${px(t.w)};height:${px(t.h)};
-       display:flex;align-items:center;justify-content:${wide ? 'flex-start' : 'center'}}
-     h1{margin:0;color:${TEAL};font-weight:700;font-size:${px(t.font)};line-height:1.02;letter-spacing:-.028em;
-       text-align:${wide ? 'left' : 'center'};text-wrap:balance;max-width:100%}`,
-  );
-  return renderFitted(page, l, html, '.title h1', t, t.font, HEADLINE_MOTION, dir);
-}
-
-/** Renders text animated in its box, at the largest size that fits. */
-async function renderFitted(
-  page: Page,
-  l: Layout,
-  html: string,
-  selector: string,
-  box: Box,
-  font: number,
-  seconds: number,
-  dir: string,
-): Promise<number> {
   await page.setViewportSize({ width: l.width, height: l.height });
-  await page.setContent(html);
-  await page.evaluate(() => document.fonts.ready);
-  const size = await fitText(page, selector, box, font);
-  await animate(
-    page,
-    l,
-    html.replace(`font-size:${px(font)}`, `font-size:${px(size)}`),
-    seconds,
-    dir,
-  );
+  let size = l.title.font;
+  for (const text of HEADLINES) {
+    await page.setContent(
+      doc(
+        l,
+        `<h1 class="title display">${words(text)}</h1>`,
+        `${titleCss(l, size)}.w{display:inline-block}em{font-style:normal}`,
+      ),
+    );
+    await page.evaluate(() => document.fonts.ready);
+    size = await page.evaluate(
+      ({ size, box }) => {
+        const el = document.querySelector<HTMLElement>('.title');
+        if (!el) return size;
+        for (; size > 40; size -= 2) {
+          el.style.fontSize = `${String(size)}px`;
+          if (el.scrollHeight <= box.h && el.scrollWidth <= box.w) break;
+        }
+        return size;
+      },
+      { size, box: l.title },
+    );
+  }
   return size;
 }
 
-/** A type-only beat on the canvas, like the opener: big words, centred, rising in. */
-async function typeBeat(page: Page, shape: Shape, text: string, dir: string): Promise<number> {
+/** Where a drawn headline's first line starts (its box, untransformed), and
+ * its words: for the anchor check (README, "Checks"). */
+interface Anchored {
+  font: number;
+  x: number;
+  y: number;
+  first: string;
+}
+async function firstLine(page: Page, font: number): Promise<Anchored> {
+  const at = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.title');
+    if (!el) return { x: -1, y: -1, first: '' };
+    const box = el.getBoundingClientRect();
+    const words = [...el.querySelectorAll<HTMLElement>('.w')];
+    const tops = words.map((w) => Math.round(w.getBoundingClientRect().top));
+    const top = Math.min(...tops);
+    const first = words
+      .filter((_, i) => tops[i] === top)
+      .map((w) => w.textContent)
+      .join(' ');
+    return { x: box.left, y: box.top, first };
+  });
+  return { font, ...at };
+}
+
+/** A shot's headline at the anchor, rising in word by word: transparent but
+ * for the words. */
+async function headline(
+  page: Page,
+  shape: Shape,
+  text: string,
+  font: number,
+  dir: string,
+): Promise<Anchored> {
   const l = LAYOUT[shape];
-  const bg = canvas(l);
-  const dot = Math.round(l.opener * 0.16);
-  const box = { x: l.width * 0.06, y: l.header.h, w: l.width * 0.88, h: l.height - l.header.h };
   const html = doc(
     l,
-    `${bg.html}<div class="stage"><div class="lead"><i></i><i></i><i></i></div><h1 class="beat display">${words(text)}</h1></div>`,
-    `${bg.css}${RISE}
-     @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-     .stage{position:absolute;left:${px(box.x)};width:${px(box.w)};top:${px(box.y)};bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${px(l.opener * 0.5)}}
-     .beat{margin:0;text-align:center;color:${TEAL};font-weight:700;font-size:${px(l.opener)};line-height:1.04;letter-spacing:-.028em;text-wrap:balance}
-     .lead{display:flex;gap:${px(dot * 0.7)}}
+    `<h1 class="title display">${words(text)}</h1>`,
+    `${RISE}${titleCss(l, font)}`,
+  );
+  await animate(page, l, html, HEADLINE_MOTION, dir);
+  return firstLine(page, font);
+}
+
+/**
+ * A type-only beat (the hook, the wrap and the punchlines), in the opener's
+ * look and motion: the canvas, its three lead dots popping in, and the words in
+ * lines that slide up one after another, but at the headline anchor and size,
+ * so it sits exactly where the shots' headlines do (decision 0119).
+ */
+async function typeBeat(
+  page: Page,
+  shape: Shape,
+  text: string,
+  font: number,
+  dir: string,
+): Promise<Anchored> {
+  const l = LAYOUT[shape];
+  const bg = canvas(l);
+  const plain = `${titleCss(l, font)}.w{display:inline-block}em{font-style:normal;color:${SUNSET}}`;
+  // The lines a headline of these words breaks into at the anchor.
+  await page.setViewportSize({ width: l.width, height: l.height });
+  await page.setContent(doc(l, `<h1 class="title display">${words(text)}</h1>`, plain));
+  await page.evaluate(() => document.fonts.ready);
+  const lines = await page.evaluate(() => {
+    const rows = new Map<number, string[]>();
+    for (const w of document.querySelectorAll<HTMLElement>('.title .w')) {
+      w.removeAttribute('style');
+      rows.set(w.offsetTop, [...(rows.get(w.offsetTop) ?? []), w.outerHTML]);
+    }
+    return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row.join(' '));
+  });
+  const dot = Math.round(l.opener * 0.16);
+  const html = doc(
+    l,
+    `${bg.html}<div class="lead" style="left:${px(l.title.x)};top:${px(l.title.y - dot - Math.round(dot * 1.2))}"><i></i><i></i><i></i></div>
+     <h1 class="title display">${slide(lines.map((html, i) => ({ html, at: 0.1 + 0.3 * i })))}</h1>`,
+    `${bg.css}${KEYFRAMES}${plain}
+     .mask{display:block;overflow:hidden;padding:.04em .06em .12em;margin:-.04em -.06em -.12em}
+     .line{display:block;white-space:nowrap}
+     .lead{position:absolute;display:flex;gap:${px(dot * 0.7)}}
      .lead i{display:block;width:${px(dot)};height:${px(dot)};border-radius:50%;animation:pop .3s cubic-bezier(.2,.8,.2,1) both}
      .lead i:nth-child(1){background:${TEAL}}.lead i:nth-child(2){background:${TEAL_LIGHT};animation-delay:.06s}.lead i:nth-child(3){background:${SUNSET_ON_DARK};animation-delay:.12s}`,
   );
-  return renderFitted(
-    page,
-    l,
-    html,
-    '.beat',
-    { ...box, h: box.h * 0.7 },
-    l.opener,
-    HEADLINE_MOTION,
-    dir,
-  );
+  // Held once its last line has slid up.
+  await animate(page, l, html, Math.max(HEADLINE_MOTION, 0.6 + 0.3 * lines.length), dir);
+  return firstLine(page, font);
 }
 
 /** A shot's picture source: a recording (with its mark) or a ready-made clip. */
@@ -633,9 +680,10 @@ async function screenShot(
   shape: Shape,
   source: Source,
   title: string,
+  font: number,
   seconds: number,
   out: string,
-): Promise<{ framing: Framing; font: number }> {
+): Promise<{ framing: Framing; anchored: Anchored }> {
   const l = LAYOUT[shape];
   const { device } = source;
   const framing = framingOf(shape, device, source.mark);
@@ -646,7 +694,7 @@ async function screenShot(
   const phone = `${OUT}phone.png`;
   if (device.phone && !existsSync(phone)) await phoneFrame(page, phone);
   const name = out.replace(/\.mp4$/, '');
-  const font = await headline(page, shape, title, `${name}-title/`);
+  const anchored = await headline(page, shape, title, font, `${name}-title/`);
   const inputs = [
     ...[
       '-f',
@@ -682,13 +730,20 @@ async function screenShot(
     );
     screen = '[ringed]';
   }
-  // The push-in: from the crop's own size to the card's, 1.00 to 1.04 over
-  // the shot, one resampling a frame, centred.
-  const grow = `(1+${String(PUSH)}*min(t/${seconds.toFixed(3)},1))`;
+  // The push-in (frame.ts, zoomCorners): the crop scaled once to twice the
+  // card's size, then a window of it, 1/scale wide and centred, with sub-pixel
+  // corners that `perspective` interpolates (cubic), eased from 1.00 to 1.04
+  // over the shot, then halved to the card. Nothing in it is rounded to a whole
+  // pixel, so the screen and its ring glide instead of stepping (decision 0119).
+  const big = { w: card.w * SUPERSAMPLE, h: card.h * SUPERSAMPLE };
+  const corners = Object.entries(zoomCorners(seconds, FPS, big.w, big.h))
+    .map(([k, v]) => `${k}='${v}'`)
+    .join(':');
   graph.push(
     `${screen}crop=${String(crop.w)}:${String(crop.h)}:${String(crop.x)}:${String(crop.y)},` +
-      `scale=w='trunc(${String(card.w)}*${grow})':h='trunc(${String(card.h)}*${grow})':eval=frame:flags=lanczos,` +
-      `crop=${String(card.w)}:${String(card.h)},setsar=1[card]`,
+      `scale=${String(big.w)}:${String(big.h)}:flags=lanczos,` +
+      `perspective=${corners}:interpolation=cubic:sense=source:eval=frame,` +
+      `scale=${String(card.w)}:${String(card.h)}:flags=lanczos,setsar=1[card]`,
     `[0:v][card]overlay=${String(card.x)}:${String(card.y)}:shortest=0[a]`,
     `[a][2:v]overlay=0:0[b]`,
     `[3:v]format=rgba[title]`,
@@ -701,7 +756,7 @@ async function screenShot(
     ...['-map', '[v]', '-t', seconds.toFixed(3), '-an', '-r', String(FPS)],
     ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', out],
   ]);
-  return { framing, font };
+  return { framing, anchored };
 }
 
 /** A sequence of frames held on its last one, as a video `seconds` long. */
@@ -736,7 +791,8 @@ function sourceOf(cut: Cut, shape: Shape, scene: Scene, line: Line, lines: Line[
     };
   }
   const shot = line.shot;
-  if (shot.kind !== 'screen') throw new Error(`${scene.id}: not a screen shot`);
+  if (shot.kind !== 'screen' || !isRecorded(scene))
+    throw new Error(`${scene.id}: not a screen shot`);
   // The wide shape's close-up comes from the scene's own narrow recording.
   const close = shape === 'wide' && shot.wideMark && scene.wide;
   const clip = close ? `${scene.id}-wide` : scene.id;
@@ -758,10 +814,22 @@ function sourceOf(cut: Cut, shape: Shape, scene: Scene, line: Line, lines: Line[
 interface Drawn {
   cut: Cut;
   shape: Shape;
-  shots: { label: string; at: number; font?: number; crop?: Box; card?: Box }[];
+  shots: {
+    label: string;
+    at: number;
+    /** When the shot starts and how long it is. */
+    start?: number;
+    seconds?: number;
+    kind?: string;
+    font?: number;
+    crop?: Box;
+    card?: Box;
+    /** Its headline's first line: where its box starts, and its words. */
+    anchor?: { x: number; y: number; first: string };
+  }[];
 }
 
-async function build(page: Page, cut: Cut, shape: Shape): Promise<Drawn> {
+async function build(page: Page, cut: Cut, shape: Shape, font: number): Promise<Drawn> {
   const dir = `${OUT}${cut}/${shape}/`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -774,31 +842,50 @@ async function build(page: Page, cut: Cut, shape: Shape): Promise<Drawn> {
     if (!scene) continue;
     // Every shot runs to the next line's first word; the last one on under the
     // end card's wipe.
-    const seconds = line.until - line.start + (i === lines.length - 1 ? END_CARD : 0);
+    const seconds = shotSeconds(lines, i, END_CARD);
     const part = `${dir}${String(i).padStart(2, '0')}-${line.scene}.mp4`;
     const shot = line.shot;
+    const timing = { start: i === 0 ? 0 : line.start, seconds, kind: shot.kind };
+    if (headlineAnchor(shape, shot) === null && line.scene !== 'setup')
+      throw new Error('the opener opens the setup scene');
     if (shot.kind === 'opener') {
-      if (i !== 0) throw new Error('the opener is the first shot');
       still(`${OUT}opener-${shape}/`, seconds, part);
-      drawn.shots.push({ label: 'Opener', at: 1.3 });
+      drawn.shots.push({ label: 'Opener', at: line.start + 1.2, ...timing });
     } else if (shot.kind === 'type') {
       const beat = `${dir}${String(i).padStart(2, '0')}-beat/`;
-      const font = await typeBeat(page, shape, shot.headline, beat);
+      const { font: size, ...anchor } = await typeBeat(page, shape, shot.headline, font, beat);
       still(beat, seconds, part);
-      drawn.shots.push({ label: shot.headline, at: line.start + 0.8, font });
+      drawn.shots.push({
+        label: shot.headline,
+        at: line.start + Math.min(1.4, seconds - 0.2),
+        font: size,
+        anchor,
+        ...timing,
+      });
     } else {
       const source = sourceOf(cut, shape, scene, line, lines);
       if (source.still !== undefined && i < lines.length - 1 && seconds > source.still)
         throw new Error(
           `${cut}/${scene.id}: the shot is ${seconds.toFixed(2)} s, its screen holds still ${source.still.toFixed(2)} s: lengthen HOLD`,
         );
-      const { framing, font } = await screenShot(page, shape, source, shot.headline, seconds, part);
+      const { framing, anchored } = await screenShot(
+        page,
+        shape,
+        source,
+        shot.headline,
+        font,
+        seconds,
+        part,
+      );
+      const { font: size, ...anchor } = anchored;
       drawn.shots.push({
         label: shot.headline,
         at: line.start + Math.min(1.0, seconds - 0.2),
-        font,
+        font: size,
         crop: framing.crop,
         card: framing.card,
+        anchor,
+        ...timing,
       });
     }
     parts.push(part);
@@ -919,9 +1006,14 @@ async function main() {
       await endCard(page, shape, `${OUT}end-${shape}/`);
     }
     const fonts: Record<string, unknown> = {};
+    const sizes = {
+      wide: await headlineSize(page, 'wide'),
+      tall: await headlineSize(page, 'tall'),
+    };
+    built.headlineSize = sizes;
     for (const cut of ['full', 'core'] as const)
       for (const shape of shapes) {
-        const drawn = await build(page, cut, shape);
+        const drawn = await build(page, cut, shape, sizes[shape]);
         await contactSheet(page, drawn);
         fonts[`${cut}-${shape}`] = drawn.shots;
       }

@@ -4,6 +4,7 @@ export const SPOKEN = {
   voice: 'af_heart',
   speed: 1,
   seconds: {
+    'Still signing visitors in on a clipboard?': 2.043,
     'Getting set up takes a few minutes.': 1.654,
     'Add your logo and pick your brand color.': 2.069,
     'Your visitor types are already there, ready to go for your industry.': 3.56,
@@ -16,5 +17,6 @@ export const SPOKEN = {
     'Just download it and hand it over.': 1.732,
     'Carriers can book a delivery from their phone in a few taps.': 3.014,
     'And your dock sees the whole day’s schedule.': 1.934,
+    'Every visit, signed and in one place.': 2.16,
   },
 };
