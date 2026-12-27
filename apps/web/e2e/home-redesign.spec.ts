@@ -224,10 +224,16 @@ test('without scroll-driven animation (a browser that lacks it) the page is the 
   );
   await page.setViewportSize(DESKTOP);
   await page.goto('/');
-  // The entrance animations and the story: both switched off this way.
-  expect(blocks).toBe(2);
+  // The story, switched off this way. (The headings' entrance is the motion
+  // script's since the 0114 addendum, with no scroll timeline: home-motion.spec.ts.)
+  expect(blocks).toBe(1);
   expect(await storyRuns(page)).toBe(false);
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  // No animation runs on a scroll timeline.
+  expect(
+    await page.evaluate(
+      () => document.getAnimations().filter((a) => a.timeline !== document.timeline).length,
+    ),
+  ).toBe(0);
   for (const el of await page.locator('main h2.display, .how-grid .viz, .panel, .stop-ui').all()) {
     if (!(await el.isVisible())) continue;
     expect(await el.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');

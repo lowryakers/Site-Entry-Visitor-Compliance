@@ -61,19 +61,27 @@ main p,main li,.lead{text-wrap:pretty}
   .actions{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
-/* Headings and product previews rise 18px into place as they come into view,
-   only where scroll-driven animation is supported and motion is welcome; with
-   no support, reduced motion or in print they are simply there. They move but
-   never fade: text at part opacity is below AA for that moment, so nothing on
-   the page is ever drawn that way. Fill forwards, not both: until it starts to
-   enter (off screen) it sits where it belongs, so a link to it (#pricing,
-   #audit) lands where it should. A non-zero duration, which Firefox needs. */
-@keyframes rise{from{translate:0 18px}to{translate:none}}
-@supports (animation-timeline:view()){
-  @media screen and (prefers-reduced-motion:no-preference){
-    main h2.display,.panel,.how-player,.stop-ui,.plan.rec{animation:rise 1ms ease-out forwards;animation-timeline:view();animation-range:entry 0% entry 100%}
-  }
+/* Motion (decision 0114 and its addendum): /site/motion-v1.js adds motion-on
+   to <html> where motion is welcome. Headings and product pictures then start
+   12px low and rise into place over 0.35s as they come into view
+   (is-visible); the hero's headline rises 10px once, line by line, 60ms apart
+   (hero-in). No blur anywhere: WebKit (an iPhone's engine) draws a blurred
+   element slowly, and the browser suite's time on WebKit doubled. The header
+   lifts off the page once scrolled (nav-scrolled: paint only, so
+   nothing below it moves). Nothing fades: text at part opacity is below AA for
+   that moment, so no rule here sets opacity. With no script, reduced motion or
+   in print none of this applies and everything is simply there. translate,
+   not transform, so a picture keeps its own tilt. */
+@keyframes rise-in{from{translate:0 10px}to{translate:none}}
+@media screen and (prefers-reduced-motion:no-preference){
+  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec){transition:translate .35s cubic-bezier(.22,1,.36,1)}
+  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec):not(.is-visible){translate:0 12px}
+  html.motion-on.hero-in .hero h1 .beat{animation:rise-in .35s cubic-bezier(.22,1,.36,1) backwards}
+  html.motion-on.hero-in .hero h1 .beat+.beat{animation-delay:60ms}
+  html.motion-on header.top{transition:box-shadow .25s ease,background-color .25s ease,border-color .25s ease}
 }
+html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
+@media print{html.motion-on header.top.nav-scrolled{box-shadow:none}}
 `;
 
 const CSS_HERO = `
@@ -848,11 +856,12 @@ ${closer(signup)}
       (options.demo ? CSS_TRY : '') +
       CSS_VIDEO +
       (scheduling ? CSS_DELIVERY : ''),
-    // The industry cards' script (decision 0046): the front page only.
+    // The industry cards', the video's and the motion's scripts (decisions
+    // 0046, 0050, 0114): the front page only.
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v9.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v9.js', '/site/motion-v1.js'],
       demo: options.demo === true,
       scheduling,
     },
