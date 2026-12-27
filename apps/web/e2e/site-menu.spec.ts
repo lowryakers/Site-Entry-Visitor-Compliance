@@ -145,10 +145,20 @@ test('at 390px: the open menu leads with Start free trial as the primary button,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await openMenu(page);
+  // Opened from the keyboard, the first Tab lands on the trial button, with its ring.
+  // (Opened by a tap first, WebKit does not move focus on into the menu.)
+  await menuButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Tab');
   const links = menuLinks(page);
-  await expect(links).toHaveText(MENU_ORDER);
   const trial = links.first();
+  await expect(trial).toBeFocused();
+  expect(await ring(page)).toEqual({
+    outline: 'solid 3px',
+    shadow: 'rgb(255, 255, 255) 0px 0px 0px 3px',
+  });
+  await expect(links).toHaveText(MENU_ORDER);
   // The same sign-up address as the wide header's button, in the same accent fill.
   const wide = page.locator('header.top nav.top a.cta');
   await expect(trial).toHaveAttribute('href', (await wide.getAttribute('href')) ?? 'none');
@@ -163,14 +173,6 @@ test('at 390px: the open menu leads with Start free trial as the primary button,
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
-  // Reached from the keyboard, the trial button shows its ring.
-  await menuButton(page).focus();
-  await page.keyboard.press('Tab');
-  await expect(trial).toBeFocused();
-  expect(await ring(page)).toEqual({
-    outline: 'solid 3px',
-    shadow: 'rgb(255, 255, 255) 0px 0px 0px 3px',
-  });
   // Open: accessible, nothing sideways.
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
