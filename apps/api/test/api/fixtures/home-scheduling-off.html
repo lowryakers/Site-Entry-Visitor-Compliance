@@ -609,7 +609,7 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v9.js fills if the video does not
+/* Under the player, a live region /site/video-v10.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}
@@ -619,6 +619,15 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
 @media (max-width:640px){
   .how-player{aspect-ratio:4/5;max-width:min(540px, calc((100svh - 96px) * 4 / 5));margin:0 auto}
 }
+/* The Captions button: under the player, right-aligned, so it never covers the
+   picture (the headline is top or left in every shot) or the native controls.
+   44px tall at every width; pressed, it fills Deep Teal. */
+.how-tools{display:flex;justify-content:flex-end;margin-top:12px}
+.how-cc{display:inline-flex;align-items:center;gap:10px;min-height:44px;min-width:44px;padding:0 18px 0 12px;border:2px solid var(--teal);border-radius:999px;background:#fff;color:var(--teal);font:inherit;font-weight:600;cursor:pointer}
+.how-cc[hidden]{display:none}
+.how-cc-badge{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 4px;border:2px solid currentColor;border-radius:5px;font-size:.75rem;font-weight:800;letter-spacing:.04em;line-height:1}
+.how-cc[aria-pressed="true"]{background:var(--teal);color:#fff}
+.how-cc:focus-visible{outline:3px solid #C84314;outline-offset:3px}
 .how-transcript{margin-top:16px}
 .how-transcript summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px}
 .how-transcript ol{margin:8px 0 0;padding-left:1.4em;color:var(--ink)}
@@ -800,26 +809,30 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
     </div>
     <div class="how-player">
       <picture class="how-poster" aria-hidden="true">
-        <source media="(max-width:640px)" srcset="/media/how-it-works-poster-tall-v4.jpg" width="1080" height="1350">
-        <img src="/media/how-it-works-poster-v4.jpg" alt="" width="1920" height="1080">
+        <source media="(max-width:640px)" srcset="/media/how-it-works-poster-tall-v5.jpg" width="1080" height="1350">
+        <img src="/media/how-it-works-poster-v5.jpg" alt="" width="1920" height="1080">
       </picture>
-      <video class="how-video" controls playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" aria-labelledby="how-h" data-src-wide="/media/how-it-works-core-v7.mp4" data-src-tall="/media/how-it-works-core-tall-v7.mp4" data-track-en="/media/how-it-works-core-captions-en-v7.vtt" data-track-es="/media/how-it-works-core-captions-es-v7.vtt">
-        <p>This browser does not play the video here. <a href="/media/how-it-works-core-v7.mp4">Download it (MP4)</a></p>
+      <video class="how-video" controls playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" aria-labelledby="how-h" data-src-wide="/media/how-it-works-core-v8.mp4" data-src-tall="/media/how-it-works-core-tall-v8.mp4" data-track-en="/media/how-it-works-core-captions-en-v8.vtt" data-track-es="/media/how-it-works-core-captions-es-v8.vtt">
+        <p>This browser does not play the video here. <a href="/media/how-it-works-core-v8.mp4">Download it (MP4)</a></p>
       </video>
       <noscript>
         <style>.how-player video.how-video:not(.how-nojs){display:none}</style>
-        <video class="how-video how-nojs" controls playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" aria-labelledby="how-h" src="/media/how-it-works-core-v7.mp4">
-        <track kind="captions" srclang="en" label="English" src="/media/how-it-works-core-captions-en-v7.vtt">
-        <track kind="captions" srclang="es" label="Español" src="/media/how-it-works-core-captions-es-v7.vtt">
-          <p>This browser does not play the video here. <a href="/media/how-it-works-core-v7.mp4">Download it (MP4)</a></p>
+        <video class="how-video how-nojs" controls playsinline preload="metadata" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" aria-labelledby="how-h" src="/media/how-it-works-core-v8.mp4">
+        <track kind="captions" srclang="en" label="English" src="/media/how-it-works-core-captions-en-v8.vtt">
+        <track kind="captions" srclang="es" label="Español" src="/media/how-it-works-core-captions-es-v8.vtt">
+          <p>This browser does not play the video here. <a href="/media/how-it-works-core-v8.mp4">Download it (MP4)</a></p>
         </video>
       </noscript>
+    </div>
+    <div class="how-tools">
+      <button type="button" class="how-cc" aria-pressed="false" hidden data-captions-en="Captions" data-captions-es="Subtítulos"><span class="how-cc-badge" aria-hidden="true">CC</span><span class="how-cc-label">Captions</span></button>
     </div>
     <div class="how-status" role="status" data-failed-en="The video did not start here." data-failed-es="El video no se inició aquí." data-open-en="Open the video (MP4)" data-open-es="Abrir el video (MP4)" data-code-en="Code:" data-code-es="Código:"></div>
     <details class="how-transcript">
       <summary>Transcript</summary>
       <ol>
-        <li>Getting set up takes a few minutes. Add your logo and pick your brand color.</li>
+        <li>Getting set up takes a few minutes.</li>
+        <li>Add your logo and pick your brand color.</li>
         <li>Your visitor types are already there, ready to go for your industry.</li>
         <li>Visitors just scan a QR code with their own phone.</li>
         <li>A health question can tell them not to come in yet.</li>
@@ -829,7 +842,7 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
         <li>When an auditor asks, every visit and signature is in one PDF.</li>
         <li>Just download it and hand it over.</li>
       </ol>
-      <p><a href="/media/how-it-works-core-v7.mp4">Download it (MP4)</a></p>
+      <p><a href="/media/how-it-works-core-v8.mp4">Download it (MP4)</a></p>
     </details>
   </div>
 </section>
@@ -1041,7 +1054,7 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
 <div class="foot-art" aria-hidden="true"><img src="/brand/footer-plant-panorama-v1.webp" alt="" width="1280" height="696" loading="lazy" decoding="async"></div></div>
 <script src="/site/menu-v2.js" defer></script>
 <script src="/site/industries-v1.js" defer></script>
-<script src="/site/video-v9.js" defer></script>
+<script src="/site/video-v10.js" defer></script>
 <script src="/site/motion-v1.js" defer></script>
 </body>
 </html>

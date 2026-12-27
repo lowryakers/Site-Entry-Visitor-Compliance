@@ -1,6 +1,6 @@
 // The front page's "See how it works" video (decision 0050), in Chromium and
 // in the iPhone's WebKit. The player is plain HTML with native controls and no
-// <source> children: /site/video-v9.js picks one file before anything loads
+// <source> children: /site/video-v10.js picks one file before anything loads
 // (tall up to 640px wide, wide otherwise) and sets video.src. No script starts
 // it. The same script fills the live region under the player with a link to
 // that file if the video fails or does not start after a press of play.
@@ -109,9 +109,9 @@ test('the file is chosen once, by the script: no video is asked for before it ar
     if (path.endsWith('.mp4')) order.push(path);
   });
   page.on('requestfinished', (r) => {
-    if (new URL(r.url()).pathname === '/site/video-v9.js') order.push('script');
+    if (new URL(r.url()).pathname === '/site/video-v10.js') order.push('script');
   });
-  await page.route('**/site/video-v9.js', async (route) => {
+  await page.route('**/site/video-v10.js', async (route) => {
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
@@ -310,9 +310,9 @@ test('an abort (load() again while loading) never shows the link', async ({ page
 });
 
 // Decision 0062: no <track> in the player's HTML (it breaks playback on iOS
-// 18.7); video-v9.js adds both once the metadata has loaded. English page:
-// none showing (the English is drawn into the picture). Spanish page: Spanish
-// showing.
+// 18.7); video-v10.js adds both once the metadata has loaded. English page:
+// none showing (each shot's headline carries the gist, decision 0118).
+// Spanish page: Spanish showing.
 for (const language of ['en', 'es'] as const) {
   test(`captions are added after the metadata loads; ${language === 'en' ? 'none' : 'Spanish'} on by default (${language} page)`, async ({
     page,
@@ -364,6 +364,53 @@ for (const language of ['en', 'es'] as const) {
     await expect(status(page)).toBeEmpty();
   });
 }
+
+// Decision 0118: English captions stay off by default, and a Captions button
+// under the player (the native CC control varies, and iPhone Safari's inline
+// player has none) turns them on and off, with aria-pressed following.
+test('the Captions button: 44×44 at 390px, under the player, turns English captions on and off', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const cc = page.getByRole('button', { name: 'Captions', exact: true });
+  await expect(cc).toBeVisible();
+  await expect(cc).toHaveAttribute('aria-pressed', 'false');
+  const box = await cc.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // Under the player, never over the picture or its controls.
+  const frame = await player(page).boundingBox();
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual((frame?.y ?? 0) + (frame?.height ?? 0));
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  const showing = () =>
+    video(page).evaluate((v: HTMLVideoElement) =>
+      [...v.textTracks].filter((t) => t.mode === 'showing').map((t) => t.language),
+    );
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length), {
+      timeout: 10_000,
+    })
+    .toBe(2);
+  await expect.poll(showing).toEqual([]);
+  // Enter turns English on, Space turns it off: a real <button>.
+  await cc.focus();
+  await page.keyboard.press('Enter');
+  await expect(cc).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(showing).toEqual(['en']);
+  expect(await cc.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  await page.keyboard.press('Space');
+  await expect(cc).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(showing).toEqual([]);
+  await cc.click();
+  await expect(cc).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(showing).toEqual(['en']);
+  // Turned off another way (the native control), the button follows.
+  await video(page).evaluate((v: HTMLVideoElement) => {
+    for (const t of v.textTracks) t.mode = 'disabled';
+  });
+  await expect(cc).toHaveAttribute('aria-pressed', 'false');
+});
 
 test('the HTML player has no <track> before the script adds them', async ({ request }) => {
   const html = await (await request.get('/')).text();

@@ -1,30 +1,47 @@
 // Builds "See how it works" (decision 0050) from the clips record.ts made, in
 // two shapes for each cut: wide 1920x1080 for desktops, tall 1080x1350 (4:5)
-// for phones. Version 4 of the look (decision 0116), in Entrisa's palette:
+// for phones. Version 5 of the look (decision 0118): the opener's style from
+// start to finish, in Entrisa's palette:
 //
 // - A warm white canvas (#F6F4EF) with a faint blueprint grid, three-dot corner
 //   accents, and a header bar: the Entrisa logo left, HOW IT WORKS right.
-// - A kinetic-type opener over the first seconds, the opening voiceover line
-//   word for word, timed to it, so there is no dead air before the first clip.
-// - Every recording in one floating card (24px corners, a soft shadow), cut
-//   with quick 0.18 s fades, and each English line from scenes.ts as a Deep
-//   Teal caption pill at its caption time, so the video reads with the sound
-//   off on any screen. `floatingCard` draws one clip in the card from a clip and
-//   its timing, so a ready-made clip (a customer testimonial) is one entry in
-//   scenes.ts (README, "A clip in the floating card").
-// - An end card: a right-to-left warm wipe into the Entrisa mark, a Deep Teal
-//   headline with one Sunset Orange phrase, and an entrisa.com pill.
+// - The kinetic-type opener's first beat, as it was (decision 0116), timed to
+//   the first spoken line.
+// - Then one shot per spoken line, cut on its first word (scenes.ts,
+//   `timeline`): a short headline in Bricolage Grotesque, Deep Teal with its key
+//   phrase in Sunset Orange, its words rising 60 ms apart; beside it (wide) or
+//   under it (tall) the screen, cropped tight to the part that matters in a
+//   floating card (24px corners, a soft shadow), phone screens in a plain phone
+//   frame, pushed in slowly (1.00 to 1.04 over the shot), with a Sunset Orange
+//   ring on the thing the key phrase names. Headline, card and ring change on
+//   the same cut. A few lines are type-only beats on the canvas instead.
+// - No words of the voiceover are drawn: they are in the caption tracks.
+// - The end card, as it was: a right-to-left warm wipe into the Entrisa mark, a
+//   Deep Teal headline with one Sunset Orange phrase, and an entrisa.com pill.
 //
-// Blank and "Loading..." frames are left out of the recordings (CLEAN), so every
-// clip opens on its screen. Everything drawn is drawn here in Chromium with the
-// site's own font, logo and colors; ffmpeg stacks it. H.264 High, yuv420p, CRF
-// 28, +faststart. Then the sound (audio.ts), added without re-encoding.
+// Each shot opens on its recording's mark (record.ts: when the screen is ready
+// and where the ring and the crop are), so no blank or loading frame is shown.
+// Everything drawn is drawn here in Chromium with the site's own font, logo and
+// colors; ffmpeg stacks it. H.264 High, yuv420p, CRF 28, +faststart. Then the
+// sound (audio.ts), added without re-encoding.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { cues, fileOf, MP4_VERSION, scenesOf, type Cut, type Scene, type Shape } from './scenes.ts';
+import {
+  fileOf,
+  HOLD,
+  MP4_VERSION,
+  scenesOf,
+  timeline,
+  TIMING,
+  type Cut,
+  type Line,
+  type Scene,
+  type Shape,
+} from './scenes.ts';
 import { durationOf, loudnessOf, mux, soundtrack } from './audio.ts';
+import type { Mark } from './record.ts';
 
 const OUT = fileURLToPath(new URL('./.out/', import.meta.url));
 const MEDIA = fileURLToPath(new URL('../public/media/', import.meta.url));
@@ -34,25 +51,37 @@ const FONT = brand('fonts/bricolage-grotesque-display-v1.woff2');
 
 // The brand (apps/api/src/site/pages.ts): Deep Teal ink, Soft Warm White canvas,
 // Sunset Orange accents: #C84314 on light (large display text only: 4.48:1 on
-// the canvas), #FF6B35 on dark and as decoration.
+// the canvas; the rings, 5.0:1 on the app's white), #FF6B35 on dark and as
+// decoration.
 const TEAL = '#0B3B3C';
 const TEAL_LIGHT = '#135557';
 const CANVAS = '#F6F4EF';
 const GRID = 'rgba(11,59,60,0.05)';
 const SUNSET = '#C84314';
 const SUNSET_ON_DARK = '#FF6B35';
+/** Around a phone in its card, and the phone's own frame. */
+const PHONE_TINT = '#E6EEEC';
+const PHONE_BODY = '#13292A';
 
-const FPS = 30;
-/** Seconds of the kinetic opener, over the first scene's first seconds. */
+const FPS = TIMING.fps;
+/** The opener as drawn in version 4 (decision 0116): rendered whole, unchanged;
+ * its first beat is shown, up to the second line's first word. */
 const OPENER = 4.5;
-/** Seconds of each cut between clips: quick, not a slow crossfade. */
 const CUT_FADE = 0.18;
-/** Seconds for a caption pill to fade in or out. */
-const PILL_FADE = 0.15;
-/** The end card: the last seconds of every cut, after the last spoken line
- * (it ends by 54.3 s of the 60 s core cut and by 71.0 s of the 75 s full one). */
-const END_CARD = 3.5;
+/** The end card: the last seconds of every cut, after the last spoken line. */
+const END_CARD = TIMING.endCard;
 const WIPE = 0.4;
+/** The slow push-in on every screen: this much larger by the end of its shot. */
+const PUSH = 0.04;
+/** The headline's words rise this far apart (the site's hero, decision 0114). */
+const STAGGER = 0.06;
+/** Seconds of a headline's own motion, drawn frame by frame, then held. */
+const HEADLINE_MOTION = 0.9;
+/** When the ring appears in its shot: with the headline's first words. */
+const RING_AT = 0.12;
+const RING_MOTION = 0.8;
+/** Seconds after a mark before its shot's first frame: the screen is painted. */
+const SETTLE = 0.3;
 
 interface Box {
   x: number;
@@ -60,50 +89,32 @@ interface Box {
   w: number;
   h: number;
 }
-/** Where a caption pill sits: beside the card (`left`, centred top to bottom
- * between it and the right margin), under it (`bottom`) or over it (`top`). */
-interface Pill {
-  font: number;
-  maxWidth: number;
-  at: { top: number } | { bottom: number } | { left: number };
-}
-/** The two families of card: portrait (a phone) and landscape (a desk). */
-type Family = 'portrait' | 'landscape';
 interface Layout {
   width: number;
   height: number;
   /** The header bar's height, and its logo and label sizes. */
   header: { h: number; logo: number; label: number };
-  /** The largest card area for each family (landscape: under the browser bar). */
-  area: Record<Family, Box>;
-  /** The browser bar over a staff recording. */
-  chrome: number;
-  pill: Record<Family, Pill>;
-  /** Font sizes of the opener and the end card's headline. */
+  /** Where a shot's headline sits, and its largest size. */
+  title: Box & { font: number };
+  /** The area the card is fitted into, centred, and the shapes it may take. */
+  card: Box & { minAspect: number; maxAspect: number };
+  /** Font sizes of the opener (and the type-only beats) and the end card's headline. */
   opener: number;
   headline: number;
   /** Which corners carry the three dots. */
   dots: ('tl' | 'tr' | 'bl' | 'br')[];
 }
 
-// Phone recordings are 390x844, staff 1280x800. Safe margins of at least 5%.
+// Safe margins of at least 5%. The header, opener, end card and dots are as in
+// version 4. Wide: headline left, card right. Tall: headline on top, card under
+// it, clear of a phone player's controls at the bottom.
 const LAYOUT: Record<Shape, Layout> = {
   wide: {
     width: 1920,
     height: 1080,
     header: { h: 80, logo: 34, label: 18 },
-    area: {
-      // The card fills the height, so a phone's screen reads on a phone held
-      // sideways (844px wide): the pill goes beside it, clear of the controls.
-      portrait: { x: 292, y: 120, w: 425, h: 920 },
-      // Above where a desktop player's own controls appear: the pill under it.
-      landscape: { x: 416, y: 160, w: 1088, h: 680 },
-    },
-    chrome: 44,
-    pill: {
-      portrait: { font: 66, maxWidth: 820, at: { left: 807 } },
-      landscape: { font: 54, maxWidth: 1600, at: { bottom: 100 } },
-    },
+    title: { x: 112, y: 80, w: 740, h: 1000, font: 104 },
+    card: { x: 916, y: 146, w: 900, h: 868, minAspect: 0.78, maxAspect: 2 },
     opener: 116,
     headline: 92,
     dots: ['tr', 'bl'],
@@ -112,19 +123,8 @@ const LAYOUT: Record<Shape, Layout> = {
     width: 1080,
     height: 1350,
     header: { h: 76, logo: 32, label: 18 },
-    area: {
-      portrait: { x: 332, y: 304, w: 416, h: 900 },
-      // As wide as the frame allows, centred in the space under the pill.
-      landscape: { x: 32, y: 504, w: 1016, h: 635 },
-    },
-    chrome: 40,
-    // At the top: on a phone the player's own controls cover the bottom
-    // quarter whenever it is paused or tapped. Every pill at the same place,
-    // so the words never jump between scenes.
-    pill: {
-      portrait: { font: 54, maxWidth: 980, at: { top: 104 } },
-      landscape: { font: 54, maxWidth: 980, at: { top: 104 } },
-    },
+    title: { x: 64, y: 112, w: 952, h: 312, font: 96 },
+    card: { x: 56, y: 452, w: 968, h: 818, minAspect: 0.9, maxAspect: 2 },
     opener: 104,
     headline: 84,
     dots: ['bl', 'br'],
@@ -132,62 +132,16 @@ const LAYOUT: Record<Shape, Layout> = {
 };
 const RADIUS = 24;
 
-/**
- * What each recording leaves out: the blank or "Loading..." frames before its
- * first painted screen (`start`), and any later blank or loading screen
- * (`skip`, from and up to, in the recording's own seconds). `from`: where the
- * first scene's clip starts, after `start`, when the opener covers its first
- * seconds. Measured frame by frame from the recordings of 2026-12-27 (README:
- * "After a new recording"). `seconds` is each recording's length then: a new
- * recording stops the build until it is measured.
- */
-export interface Clean {
-  seconds: number;
-  start: number;
-  skip?: [number, number][];
-  from?: number;
-}
-const CLEAN: Record<Cut, Record<string, Clean>> = {
-  full: {
-    setup: { seconds: 13.08, start: 0.4, from: 2.7 },
-    'check-in': { seconds: 15.56, start: 0, skip: [[8.44, 8.48]] },
-    'on-site': { seconds: 10.8, start: 0.44 },
-    export: { seconds: 13.36, start: 0.32 },
-    booking: { seconds: 5.36, start: 0.32, skip: [[1.04, 1.28]] },
-    schedule: { seconds: 5.76, start: 0.36 },
-  },
-  core: {
-    setup: { seconds: 13.0, start: 0.36, from: 2.7 },
-    'check-in': { seconds: 15.44, start: 0.04, skip: [[11.44, 11.48]] },
-    'on-site': { seconds: 10.32, start: 0.36 },
-    export: { seconds: 13.32, start: 0.28 },
-  },
+/** A phone recording sits in this frame (in its own pixels): the screen inside
+ * a plain body, on a tint wide enough for any crop. */
+const PHONE = {
+  width: 938,
+  height: 992,
+  body: { x: 260, y: 60, w: 418, h: 872, r: 56 },
+  bezel: 14,
+  screenRadius: 42,
 };
-
-function cleanOf(cut: Cut, id: string, file: string): Clean {
-  const clean = CLEAN[cut][id];
-  if (!clean) throw new Error(`No CLEAN entry for ${cut}/${id}: measure it (README).`);
-  const seconds = durationOf(file);
-  if (Math.abs(seconds - clean.seconds) > 0.02)
-    throw new Error(
-      `${cut}/${id} is ${String(seconds)} s, not the ${String(clean.seconds)} s measured: a new recording. Measure its blank frames again (README).`,
-    );
-  return clean;
-}
-
-/** The filter that drops a recording's blank start and loading screens. */
-function cleanFilter(clean: Clean | undefined, from: number): string {
-  if (!clean) return from > 0 ? `trim=start=${from.toFixed(3)},setpts=PTS-STARTPTS` : 'null';
-  const drop = (clean.skip ?? [])
-    .map(([a, b]) => `between(t,${a.toFixed(3)},${(b - 0.001).toFixed(3)})`)
-    .join('+');
-  return (
-    `trim=start=${clean.start.toFixed(3)},` +
-    (drop ? `select='not(${drop})',` : '') +
-    'setpts=N/FRAME_RATE/TB' +
-    (from > 0 ? `,trim=start=${from.toFixed(3)},setpts=PTS-STARTPTS` : '')
-  );
-}
+const SCREEN = { phone: { width: 390, height: 844 }, staff: { width: 1280, height: 800 } };
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const px = (n: number) => `${String(Math.round(n))}px`;
@@ -234,80 +188,6 @@ async function shot(page: Page, html: string, file: string) {
   await page.screenshot({ path: file, omitBackground: true });
 }
 
-/** A clip for the floating card: a recording (with its CLEAN entry) or a
- * ready-made clip, its own size, and whether it shows in a browser window. */
-export interface FloatingClip {
-  file: string;
-  width: number;
-  height: number;
-  browser: boolean;
-  clean?: Clean;
-}
-/** How long the clip shows (`seconds`, held on its last frame if it is shorter)
- * and from which of its own seconds it starts, after CLEAN (`from`). */
-export interface CardTiming {
-  seconds: number;
-  from?: number;
-}
-
-const familyOf = (clip: { width: number; height: number }): Family =>
-  clip.width < clip.height ? 'portrait' : 'landscape';
-
-/** Where a clip shows: as large as its family's area allows, at its own
- * shape, centred in it. A landscape clip without a browser bar may use the
- * bar's height too. */
-function boxOf(l: Layout, clip: FloatingClip): Box {
-  const area = l.area[familyOf(clip)];
-  const extra = familyOf(clip) === 'landscape' && !clip.browser ? l.chrome : 0;
-  const room = { x: area.x, y: area.y - extra, w: area.w, h: area.h + extra };
-  const scale = Math.min(room.w / clip.width, room.h / clip.height);
-  const w = Math.round(clip.width * scale);
-  const h = Math.round(clip.height * scale);
-  return {
-    x: room.x + Math.round((room.w - w) / 2),
-    y: room.y + Math.round((room.h - h) / 2),
-    w,
-    h,
-  };
-}
-
-/** The canvas with the card cut out of it: its shadow, its edge and, for a
- * staff recording, a plain browser bar showing app.entrisa.com. */
-async function cardFrame(page: Page, shape: Shape, box: Box, browser: boolean, file: string) {
-  const l = LAYOUT[shape];
-  const c = browser ? l.chrome : 0;
-  const card = { x: box.x, y: box.y - c, w: box.w, h: box.h + c };
-  const r = RADIUS;
-  // The canvas, with a rounded hole where the card is (even-odd path).
-  const hole = `M0 0H${String(l.width)}V${String(l.height)}H0Z M${String(card.x + r)} ${String(card.y)}H${String(card.x + card.w - r)}A${String(r)} ${String(r)} 0 0 1 ${String(card.x + card.w)} ${String(card.y + r)}V${String(card.y + card.h - r)}A${String(r)} ${String(r)} 0 0 1 ${String(card.x + card.w - r)} ${String(card.y + card.h)}H${String(card.x + r)}A${String(r)} ${String(r)} 0 0 1 ${String(card.x)} ${String(card.y + card.h - r)}V${String(card.y + r)}A${String(r)} ${String(r)} 0 0 1 ${String(card.x + r)} ${String(card.y)}Z`;
-  const mask = `url("data:image/svg+xml;base64,${Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${String(l.width)}" height="${String(l.height)}"><path fill-rule="evenodd" fill="#fff" d="${hole}"/></svg>`,
-  ).toString('base64')}")`;
-  const bg = canvas(l);
-  const pos = (b: Box) => `left:${px(b.x)};top:${px(b.y)};width:${px(b.w)};height:${px(b.h)}`;
-  await shot(
-    page,
-    doc(
-      l,
-      `<div class="world">${bg.html}<div class="shadow" style="${pos(card)}"></div></div>
-       <div class="edge" style="${pos(card)}"></div>
-       ${browser ? `<div class="bar" style="${pos({ x: card.x, y: card.y, w: card.w, h: c })}"><span class="dots3"><i></i><i></i><i></i></span><span class="addr">app.entrisa.com</span></div>` : ''}`,
-      `${bg.css}
-      .world{position:absolute;inset:0;-webkit-mask-image:${mask};mask-image:${mask}}
-      .shadow{position:absolute;border-radius:${px(r)};background:#fff;
-        box-shadow:0 30px 60px -24px rgba(11,59,60,.32),0 8px 20px -10px rgba(11,59,60,.18)}
-      .edge{position:absolute;border-radius:${px(r)};box-shadow:0 0 0 1px rgba(11,59,60,.12)}
-      .bar{position:absolute;border-radius:${px(r)} ${px(r)} 0 0;background:#FBFAF7;border-bottom:1px solid #E3DED3;
-        display:flex;align-items:center;gap:${px(c * 0.5)};padding:0 ${px(c * 0.55)}}
-      .dots3{display:flex;gap:${px(c * 0.16)}}
-      .dots3 i{display:block;width:${px(c * 0.22)};height:${px(c * 0.22)};border-radius:50%;background:#C9D3D6}
-      .addr{flex:1;max-width:56%;margin:0 auto;height:${px(c * 0.62)};border-radius:999px;background:#EEF0EC;color:#3D5758;
-        font:500 ${px(c * 0.36)}/1 ui-sans-serif,system-ui,sans-serif;display:flex;align-items:center;justify-content:center}`,
-    ),
-    file,
-  );
-}
-
 function ffmpeg(args: string[]) {
   const r = spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', ...args], {
     stdio: 'inherit',
@@ -315,101 +195,15 @@ function ffmpeg(args: string[]) {
   if (r.status !== 0) throw new Error(`ffmpeg failed: ${args.slice(-1).join(' ')}`);
 }
 
-const frames = new Map<string, string>();
-
-/**
- * One clip in the floating card, as its own short video (`out`): the canvas,
- * the card and the clip, `timing.seconds` long. The clip is any recording or
- * ready-made video; it is scaled to the card at its own shape, and a
- * recording's blank frames are left out first (`clip.clean`).
- */
-export async function floatingCard(
-  page: Page,
-  shape: Shape,
-  clip: FloatingClip,
-  timing: CardTiming,
-  out: string,
-): Promise<void> {
-  const l = LAYOUT[shape];
-  const box = boxOf(l, clip);
-  const key = `${shape}-${String(box.x)}-${String(box.y)}-${String(box.w)}-${String(box.h)}-${String(clip.browser)}`;
-  let frame = frames.get(key);
-  if (!frame) {
-    frame = `${OUT}stage-${key}.png`;
-    await cardFrame(page, shape, box, clip.browser, frame);
-    frames.set(key, frame);
-  }
-  ffmpeg([
-    ...[
-      '-f',
-      'lavfi',
-      '-i',
-      `color=c=${TEAL}:s=${String(l.width)}x${String(l.height)}:r=${String(FPS)}`,
-    ],
-    ...['-i', clip.file],
-    ...['-loop', '1', '-i', frame],
-    '-filter_complex',
-    `[1:v]${cleanFilter(clip.clean, timing.from ?? 0)},scale=${String(box.w)}:${String(box.h)}:flags=lanczos,fps=${String(FPS)},tpad=stop_mode=clone:stop_duration=${String(timing.seconds)},setsar=1[rec];` +
-      `[0:v][rec]overlay=${String(box.x)}:${String(box.y)}:shortest=0[a];[a][2:v]overlay=0:0,format=yuv420p[v]`,
-    ...['-map', '[v]', '-t', timing.seconds.toFixed(3), '-an', '-r', String(FPS)],
-    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', out],
-  ]);
-}
-
-/** A scene's clip: its recording in this cut, or its ready-made file. */
-function clipOf(cut: Cut, scene: Scene): FloatingClip {
-  if (scene.clip) {
-    const file = `${CLIPS}${scene.clip.file}`;
-    if (!existsSync(file))
-      throw new Error(`${scene.id}: ${file} is missing (README, "A clip in the floating card")`);
-    return { file, width: scene.clip.width, height: scene.clip.height, browser: false };
-  }
-  const file = `${OUT}${cut}/${scene.id}.webm`;
-  const size =
-    scene.viewport === 'phone' ? { width: 390, height: 844 } : { width: 1280, height: 800 };
-  return {
-    file,
-    ...size,
-    browser: scene.viewport === 'staff',
-    clean: cleanOf(cut, scene.id, file),
-  };
-}
-
-/** One caption pill: Deep Teal, white text (about 12:1), placed for its card. */
-async function pill(page: Page, shape: Shape, family: Family, text: string, file: string) {
-  const l = LAYOUT[shape];
-  const c = l.pill[family];
-  const margin = Math.round(l.width * 0.05);
-  const edge =
-    'left' in c.at
-      ? `left:${px(c.at.left)};right:${px(l.width - c.at.left - c.maxWidth)};top:${px(l.header.h)};bottom:0;align-items:center`
-      : 'top' in c.at
-        ? `left:0;right:0;top:${px(c.at.top)};padding:0 ${px(margin)}`
-        : `left:0;right:0;bottom:${px(c.at.bottom)};padding:0 ${px(margin)}`;
-  await page.setViewportSize({ width: l.width, height: l.height });
-  await page.setContent(
-    doc(
-      l,
-      `<div class="row"><p class="pill display">${esc(text)}</p></div>`,
-      `.row{position:absolute;${edge};display:flex;justify-content:center}
-       .pill{margin:0;max-width:${px(c.maxWidth)};background:${TEAL};color:#fff;
-         padding:${px(c.font * 0.36)} ${px(c.font * 0.72)};text-align:center;
-         font-weight:600;font-size:${px(c.font)};line-height:1.2;letter-spacing:-.005em;text-wrap:balance;
-         box-shadow:0 16px 36px -18px rgba(11,59,60,.6)}`,
-    ),
-  );
-  await page.evaluate(() => document.fonts.ready);
-  // A full pill on one line; on two, corners that keep the text clear of them.
-  await page.evaluate((font) => {
-    const p = document.querySelector<HTMLElement>('.pill');
-    if (p) p.style.borderRadius = `${String(Math.min(p.offsetHeight / 2, font * 0.9))}px`;
-  }, c.font);
-  await page.screenshot({ path: file, omitBackground: true });
-}
-
 /** Renders an animated page frame by frame (its CSS animations, paused and
  * stepped), as numbered PNGs in `dir`. */
-async function animate(page: Page, l: Layout, html: string, seconds: number, dir: string) {
+async function animate(
+  page: Page,
+  l: { width: number; height: number },
+  html: string,
+  seconds: number,
+  dir: string,
+) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   await page.setViewportSize({ width: l.width, height: l.height });
@@ -529,96 +323,553 @@ async function endCard(page: Page, shape: Shape, dir: string) {
   await animate(page, l, html, END_CARD, dir);
 }
 
-async function build(page: Page, cut: Cut, shape: Shape) {
-  const dir = `${OUT}${cut}/${shape}/`;
-  mkdirSync(dir, { recursive: true });
-  const scenes = scenesOf(cut);
-  const total = scenes.reduce((n, s) => n + s.seconds, 0);
-  const endAt = total - END_CARD;
+/** A rounded rectangle as an SVG path. */
+const rounded = (b: Box, r: number) =>
+  `M${String(b.x + r)} ${String(b.y)}H${String(b.x + b.w - r)}A${String(r)} ${String(r)} 0 0 1 ${String(b.x + b.w)} ${String(b.y + r)}V${String(b.y + b.h - r)}A${String(r)} ${String(r)} 0 0 1 ${String(b.x + b.w - r)} ${String(b.y + b.h)}H${String(b.x + r)}A${String(r)} ${String(r)} 0 0 1 ${String(b.x)} ${String(b.y + b.h - r)}V${String(b.y + r)}A${String(r)} ${String(r)} 0 0 1 ${String(b.x + r)} ${String(b.y)}Z`;
 
-  // 1. Each scene in the floating card. The first starts after the opener;
-  //    every one but the last runs CUT_FADE longer, for the cut.
-  const parts: string[] = [];
-  const spans: { scene: Scene; from: number; to: number }[] = [];
-  let at = 0;
-  for (const [i, scene] of scenes.entries()) {
-    const from = i === 0 ? OPENER : at;
-    const to = at + scene.seconds;
-    const clip = clipOf(cut, scene);
-    const part = `${dir}${scene.id}.mp4`;
-    await floatingCard(
-      page,
-      shape,
-      clip,
-      {
-        seconds: to - from + (i < scenes.length - 1 ? CUT_FADE : 0),
-        from: i === 0 ? (clip.clean?.from ?? 0) : 0,
-      },
-      part,
-    );
-    parts.push(part);
-    spans.push({ scene, from, to });
-    at = to;
-  }
-
-  // 2. A pill per English line, for its scene's card, shown while the card is.
-  const lines = cues(cut, 'en', 'caption');
-  const pills: { file: string; start: number; end: number }[] = [];
-  for (const [i, cue] of lines.entries()) {
-    const span = spans.find((s) => s.scene.id === cue.scene);
-    if (!span) continue;
-    const start = Math.max(cue.start, span.from) + 0.05;
-    const end = Math.min(cue.end, endAt) - 0.05;
-    if (end - start < 1) continue;
-    const file = `${dir}pill-${String(i)}.png`;
-    await pill(page, shape, familyOf(clipOf(cut, span.scene)), cue.text, file);
-    pills.push({ file, start, end });
-  }
-
-  // 3. The opener, the cards cut together at the scenes' own times, the pills,
-  //    then the end card wiped in over the last seconds. Encoded once.
-  const openerDir = `${OUT}opener-${shape}/`;
-  const endDir = `${OUT}end-${shape}/`;
-  const inputs = ['-framerate', String(FPS), '-i', `${openerDir}%04d.png`];
-  for (const p of parts) inputs.push('-i', p);
-  for (const p of pills) inputs.push('-loop', '1', '-t', String(total), '-i', p.file);
-  inputs.push('-framerate', String(FPS), '-i', `${endDir}%04d.png`);
-  const graph: string[] = [];
-  const norm = (i: number) =>
-    `[${String(i)}:v]fps=${String(FPS)},format=yuv420p,setsar=1[n${String(i)}]`;
-  for (let i = 0; i <= parts.length; i++) graph.push(norm(i));
-  let last = '[n0]';
-  spans.forEach((span, i) => {
-    graph.push(
-      `${last}[n${String(i + 1)}]xfade=transition=fade:duration=${String(CUT_FADE)}:offset=${span.from.toFixed(3)}[x${String(i)}]`,
-    );
-    last = `[x${String(i)}]`;
-  });
-  pills.forEach((p, i) => {
-    const input = 1 + parts.length + i;
-    graph.push(
-      `[${String(input)}:v]format=rgba,fade=t=in:st=${p.start.toFixed(3)}:d=${String(PILL_FADE)}:alpha=1,fade=t=out:st=${(p.end - PILL_FADE).toFixed(3)}:d=${String(PILL_FADE)}:alpha=1[p${String(i)}]`,
-      `${last}[p${String(i)}]overlay=0:0:enable='between(t,${p.start.toFixed(3)},${p.end.toFixed(3)})'[o${String(i)}]`,
-    );
-    last = `[o${String(i)}]`;
-  });
-  const end = 1 + parts.length + pills.length;
-  graph.push(
-    `[${String(end)}:v]format=rgba,tpad=start_duration=${endAt.toFixed(3)}:color=0x00000000[e]`,
-    `${last}[e]overlay=0:0:eof_action=repeat,format=yuv420p[out]`,
+/** The canvas with the card cut out of it, its shadow and its edge. */
+async function cardFrame(page: Page, shape: Shape, card: Box, file: string) {
+  const l = LAYOUT[shape];
+  const hole = `M0 0H${String(l.width)}V${String(l.height)}H0Z ${rounded(card, RADIUS)}`;
+  const mask = `url("data:image/svg+xml;base64,${Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${String(l.width)}" height="${String(l.height)}"><path fill-rule="evenodd" fill="#fff" d="${hole}"/></svg>`,
+  ).toString('base64')}")`;
+  const bg = canvas(l);
+  const pos = (b: Box) => `left:${px(b.x)};top:${px(b.y)};width:${px(b.w)};height:${px(b.h)}`;
+  await page.setViewportSize({ width: l.width, height: l.height });
+  await shot(
+    page,
+    doc(
+      l,
+      `<div class="world">${bg.html}<div class="shadow" style="${pos(card)}"></div></div>
+       <div class="edge" style="${pos(card)}"></div>`,
+      `${bg.css}
+      .world{position:absolute;inset:0;-webkit-mask-image:${mask};mask-image:${mask}}
+      .shadow{position:absolute;border-radius:${px(RADIUS)};background:#fff;
+        box-shadow:0 30px 60px -24px rgba(11,59,60,.32),0 8px 20px -10px rgba(11,59,60,.18)}
+      .edge{position:absolute;border-radius:${px(RADIUS)};box-shadow:0 0 0 1px rgba(11,59,60,.12)}`,
+    ),
+    file,
   );
-  // The silent video; the sound is added after (audio.ts), without re-encoding it.
-  const file = silentOf(cut, shape);
+}
+
+/** The plain phone: its body and the tint around it, with the screen left clear. */
+async function phoneFrame(page: Page, file: string) {
+  const b = PHONE.body;
+  const screen = {
+    x: b.x + PHONE.bezel,
+    y: b.y + PHONE.bezel,
+    w: b.w - 2 * PHONE.bezel,
+    h: b.h - 2 * PHONE.bezel,
+  };
+  const all = { x: 0, y: 0, w: PHONE.width, h: PHONE.height };
+  await page.setViewportSize({ width: PHONE.width, height: PHONE.height });
+  await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}</style>
+    <svg xmlns="http://www.w3.org/2000/svg" width="${String(PHONE.width)}" height="${String(PHONE.height)}">
+      <path fill-rule="evenodd" fill="${PHONE_TINT}" d="M0 0H${String(all.w)}V${String(all.h)}H0Z ${rounded(b, b.r)}"/>
+      <path fill-rule="evenodd" fill="${PHONE_BODY}" d="${rounded(b, b.r)} ${rounded(screen, PHONE.screenRadius)}"/>
+    </svg>`);
+  await page.screenshot({ path: file, omitBackground: true });
+}
+
+/** A screen's own pixels and where they sit in its frame: a staff screen is its
+ * own frame; a phone's sits in the plain phone. */
+interface Device {
+  width: number;
+  height: number;
+  /** Where the screen's top left corner is in the frame. */
+  at: { x: number; y: number };
+  phone: boolean;
+}
+const deviceOf = (phone: boolean, size = SCREEN.staff): Device =>
+  phone
+    ? {
+        width: PHONE.width,
+        height: PHONE.height,
+        at: { x: PHONE.body.x + PHONE.bezel, y: PHONE.body.y + PHONE.bezel },
+        phone,
+      }
+    : { width: size.width, height: size.height, at: { x: 0, y: 0 }, phone };
+
+/** What a shot crops to, in its frame's pixels, the card it fills, and the ring. */
+interface Framing {
+  crop: Box;
+  card: Box;
+  ring?: { box: Box; radius: number; stroke: number };
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * The crop for a mark: its frame box with a margin, widened to a card shape the
+ * layout allows, never zoomed past 1.6x (the recordings are 1x), kept inside
+ * the screen's frame; the card is that shape, centred in the card area.
+ */
+function framingOf(shape: Shape, device: Device, mark: Mark | undefined): Framing {
+  const l = LAYOUT[shape];
+  const shift = (b: Box): Box => ({ ...b, x: b.x + device.at.x, y: b.y + device.at.y });
+  const body = PHONE.body;
+  const whole = device.phone
+    ? { x: body.x, y: body.y, w: body.w, h: body.h }
+    : { x: 0, y: 0, w: device.width, h: device.height };
+  const marked = mark && !mark.screen ? shift(mark.frame) : whole;
+  // A phone is always shown from the top of its body down.
+  const top = device.phone ? Math.min(marked.y, body.y) : marked.y;
+  const frame = { ...marked, y: top, h: marked.y + marked.h - top };
+  const pad = device.phone ? 32 : 28;
+  let w = frame.w + 2 * pad;
+  let h = frame.h + 2 * pad;
+  const aspect = clamp(w / h, l.card.minAspect, l.card.maxAspect);
+  if (w / h < aspect) w = h * aspect;
+  else h = w / aspect;
+  const card = { w: l.card.w, h: l.card.w / aspect };
+  if (card.h > l.card.h) {
+    card.h = l.card.h;
+    card.w = l.card.h * aspect;
+  }
+  const MAX_ZOOM = 1.6;
+  if (card.w / w > MAX_ZOOM) {
+    w = card.w / MAX_ZOOM;
+    h = w / aspect;
+  }
+  // Inside the frame, and inside the page where its window was narrowed: a
+  // crop larger than that shrinks to fit, keeping its shape.
+  const bound =
+    mark && !device.phone
+      ? { width: Math.min(device.width, mark.view.w), height: Math.min(device.height, mark.view.h) }
+      : device;
+  const fit = Math.min(1, bound.width / w, bound.height / h);
+  w *= fit;
+  h *= fit;
+  const cx = frame.x + frame.w / 2;
+  const cy = frame.y + frame.h / 2;
+  const crop = {
+    x: Math.round(clamp(cx - w / 2, 0, bound.width - w)),
+    y: Math.round(clamp(cy - h / 2, 0, bound.height - h)),
+    w: Math.round(w),
+    h: Math.round(h),
+  };
+  const cw = Math.round(card.w / 2) * 2;
+  const ch = Math.round(card.h / 2) * 2;
+  const placed = {
+    x: l.card.x + Math.round((l.card.w - cw) / 2),
+    y: l.card.y + Math.round((l.card.h - ch) / 2),
+    w: cw,
+    h: ch,
+  };
+  if (!mark) return { crop, card: placed };
+  const scale = cw / crop.w;
+  // About 7 px wide in the wide cut and 9 px in the tall one, after the zoom.
+  const stroke = Math.max(3, Math.round((shape === 'wide' ? 7 : 9) / scale));
+  const gap = mark.screen ? 10 : Math.round(8 / Math.min(scale, 1.2) + stroke / 2);
+  const target = mark.screen ? { ...whole } : shift(mark.focus);
+  const box = {
+    x: target.x - gap,
+    y: target.y - gap,
+    w: target.w + 2 * gap,
+    h: target.h + 2 * gap,
+  };
+  return { crop, card: placed, ring: { box, radius: mark.screen ? body.r + gap : 14, stroke } };
+}
+
+/** The ring, drawn frame by frame in its frame's pixels: it pops in, and a
+ * softer halo pulses out from it once. Transparent around it. */
+async function ring(page: Page, device: Device, r: NonNullable<Framing['ring']>, dir: string) {
+  const html = `<!doctype html><html><head><style>
+    html,body{margin:0;width:${px(device.width)};height:${px(device.height)};background:transparent;overflow:hidden}
+    .r,.h{position:absolute;left:${px(r.box.x)};top:${px(r.box.y)};width:${px(r.box.w)};height:${px(r.box.h)};
+      border-radius:${px(r.radius)};box-sizing:border-box}
+    .r{border:${px(r.stroke)} solid ${SUNSET};animation:pop .28s cubic-bezier(.2,.8,.2,1) both}
+    .h{border:${px(r.stroke)} solid ${SUNSET_ON_DARK};animation:halo .62s cubic-bezier(.2,.7,.3,1) .12s both}
+    @keyframes pop{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
+    @keyframes halo{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(1.18)}}
+  </style></head><body><div class="h"></div><div class="r"></div></body></html>`;
+  await animate(page, { width: device.width, height: device.height }, html, RING_MOTION, dir);
+}
+
+/** `**phrase**` in a headline is its key phrase, in Sunset Orange. Each word is
+ * a span that rises in turn; punctuation stays with its word, in Deep Teal. */
+function words(headline: string): string {
+  const out: { text: string; key: boolean }[][] = [];
+  let spaced = true;
+  for (const part of headline.split(/(\*\*[^*]+\*\*)/)) {
+    if (!part) continue;
+    const key = part.startsWith('**');
+    const text = key ? part.slice(2, -2) : part;
+    const glue = !spaced && !/^\s/.test(text);
+    text
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((word, i) => {
+        const last = out[out.length - 1];
+        if (i === 0 && glue && last) last.push({ text: word, key });
+        else out.push([{ text: word, key }]);
+      });
+    spaced = /\s$/.test(text);
+  }
+  return out
+    .map(
+      (pieces, i) =>
+        `<span class="w" style="animation-delay:${(i * STAGGER).toFixed(2)}s">${pieces
+          .map((p) => (p.key ? `<em>${esc(p.text)}</em>` : esc(p.text)))
+          .join('')}</span>`,
+    )
+    .join(' ');
+}
+const RISE = `@keyframes word{from{transform:translateY(.32em);opacity:0;filter:blur(6px)}to{transform:none;opacity:1;filter:none}}
+  .w{display:inline-block;animation:word .35s cubic-bezier(.22,1,.36,1) both}
+  em{font-style:normal;color:${SUNSET}}`;
+
+/** The largest size, up to `font`, at which the text fits the box. */
+async function fitText(page: Page, selector: string, box: Box, font: number): Promise<number> {
+  return page.evaluate(
+    ({ selector, box, font }) => {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (!el) return font;
+      let size = font;
+      for (; size > 40; size -= 2) {
+        el.style.fontSize = `${String(size)}px`;
+        if (el.scrollHeight <= box.h && el.scrollWidth <= box.w) break;
+      }
+      return size;
+    },
+    { selector, box, font },
+  );
+}
+
+/** A shot's headline, rising in word by word: transparent but for the words.
+ * Returns the size it was set at. */
+async function headline(page: Page, shape: Shape, text: string, dir: string): Promise<number> {
+  const l = LAYOUT[shape];
+  const t = l.title;
+  const wide = shape === 'wide';
+  const html = doc(
+    l,
+    `<div class="title"><h1 class="display">${words(text)}</h1></div>`,
+    `${RISE}
+     .title{position:absolute;left:${px(t.x)};top:${px(t.y)};width:${px(t.w)};height:${px(t.h)};
+       display:flex;align-items:center;justify-content:${wide ? 'flex-start' : 'center'}}
+     h1{margin:0;color:${TEAL};font-weight:700;font-size:${px(t.font)};line-height:1.02;letter-spacing:-.028em;
+       text-align:${wide ? 'left' : 'center'};text-wrap:balance;max-width:100%}`,
+  );
+  return renderFitted(page, l, html, '.title h1', t, t.font, HEADLINE_MOTION, dir);
+}
+
+/** Renders text animated in its box, at the largest size that fits. */
+async function renderFitted(
+  page: Page,
+  l: Layout,
+  html: string,
+  selector: string,
+  box: Box,
+  font: number,
+  seconds: number,
+  dir: string,
+): Promise<number> {
+  await page.setViewportSize({ width: l.width, height: l.height });
+  await page.setContent(html);
+  await page.evaluate(() => document.fonts.ready);
+  const size = await fitText(page, selector, box, font);
+  await animate(
+    page,
+    l,
+    html.replace(`font-size:${px(font)}`, `font-size:${px(size)}`),
+    seconds,
+    dir,
+  );
+  return size;
+}
+
+/** A type-only beat on the canvas, like the opener: big words, centred, rising in. */
+async function typeBeat(page: Page, shape: Shape, text: string, dir: string): Promise<number> {
+  const l = LAYOUT[shape];
+  const bg = canvas(l);
+  const dot = Math.round(l.opener * 0.16);
+  const box = { x: l.width * 0.06, y: l.header.h, w: l.width * 0.88, h: l.height - l.header.h };
+  const html = doc(
+    l,
+    `${bg.html}<div class="stage"><div class="lead"><i></i><i></i><i></i></div><h1 class="beat display">${words(text)}</h1></div>`,
+    `${bg.css}${RISE}
+     @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+     .stage{position:absolute;left:${px(box.x)};width:${px(box.w)};top:${px(box.y)};bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${px(l.opener * 0.5)}}
+     .beat{margin:0;text-align:center;color:${TEAL};font-weight:700;font-size:${px(l.opener)};line-height:1.04;letter-spacing:-.028em;text-wrap:balance}
+     .lead{display:flex;gap:${px(dot * 0.7)}}
+     .lead i{display:block;width:${px(dot)};height:${px(dot)};border-radius:50%;animation:pop .3s cubic-bezier(.2,.8,.2,1) both}
+     .lead i:nth-child(1){background:${TEAL}}.lead i:nth-child(2){background:${TEAL_LIGHT};animation-delay:.06s}.lead i:nth-child(3){background:${SUNSET_ON_DARK};animation-delay:.12s}`,
+  );
+  return renderFitted(
+    page,
+    l,
+    html,
+    '.beat',
+    { ...box, h: box.h * 0.7 },
+    l.opener,
+    HEADLINE_MOTION,
+    dir,
+  );
+}
+
+/** A shot's picture source: a recording (with its mark) or a ready-made clip. */
+interface Source {
+  file: string;
+  device: Device;
+  /** Its own seconds the shot starts from. */
+  from: number;
+  mark?: Mark;
+  /** How long the screen holds still from `from`, if that matters. */
+  still?: number;
+}
+
+/** Seconds of frames a sequence directory holds. */
+const sequence = (dir: string) => ['-framerate', String(FPS), '-i', `${dir}%04d.png`];
+
+/**
+ * One screen shot as its own short video (`out`, `seconds` long): the canvas,
+ * the card with the screen cropped and pushed in, the ring on it, and the
+ * headline. Everything after `seconds - hold` holds its last frame.
+ */
+async function screenShot(
+  page: Page,
+  shape: Shape,
+  source: Source,
+  title: string,
+  seconds: number,
+  out: string,
+): Promise<{ framing: Framing; font: number }> {
+  const l = LAYOUT[shape];
+  const { device } = source;
+  const framing = framingOf(shape, device, source.mark);
+  const { crop, card } = framing;
+  const key = `${shape}-${String(card.x)}-${String(card.y)}-${String(card.w)}-${String(card.h)}`;
+  const stage = `${OUT}stage-${key}.png`;
+  if (!existsSync(stage)) await cardFrame(page, shape, card, stage);
+  const phone = `${OUT}phone.png`;
+  if (device.phone && !existsSync(phone)) await phoneFrame(page, phone);
+  const name = out.replace(/\.mp4$/, '');
+  const font = await headline(page, shape, title, `${name}-title/`);
+  const inputs = [
+    ...[
+      '-f',
+      'lavfi',
+      '-i',
+      `color=c=${TEAL}:s=${String(l.width)}x${String(l.height)}:r=${String(FPS)}`,
+    ],
+    ...['-ss', source.from.toFixed(3), '-i', source.file],
+    ...['-loop', '1', '-i', stage],
+    ...sequence(`${name}-title/`),
+  ];
+  const graph: string[] = [
+    `[1:v]fps=${String(FPS)},setpts=PTS-STARTPTS,format=rgba,tpad=stop_mode=clone:stop_duration=${seconds.toFixed(3)}[rec]`,
+  ];
+  let screen = '[rec]';
+  if (device.phone) {
+    inputs.push('-loop', '1', '-i', phone);
+    graph.push(
+      `color=c=${PHONE_TINT}:s=${String(device.width)}x${String(device.height)}:r=${String(FPS)},format=rgba[tint]`,
+      `[tint][rec]overlay=${String(device.at.x)}:${String(device.at.y)}:shortest=0[d0]`,
+      `[d0][4:v]overlay=0:0[dev]`,
+    );
+    screen = '[dev]';
+  }
+  if (framing.ring) {
+    const dir = `${name}-ring/`;
+    await ring(page, device, framing.ring, dir);
+    const input = inputs.filter((a) => a === '-i').length;
+    inputs.push(...sequence(dir));
+    graph.push(
+      `[${String(input)}:v]format=rgba,tpad=start_duration=${String(RING_AT)}:color=0x00000000[ring]`,
+      `${screen}[ring]overlay=0:0:eof_action=repeat[ringed]`,
+    );
+    screen = '[ringed]';
+  }
+  // The push-in: from the crop's own size to the card's, 1.00 to 1.04 over
+  // the shot, one resampling a frame, centred.
+  const grow = `(1+${String(PUSH)}*min(t/${seconds.toFixed(3)},1))`;
+  graph.push(
+    `${screen}crop=${String(crop.w)}:${String(crop.h)}:${String(crop.x)}:${String(crop.y)},` +
+      `scale=w='trunc(${String(card.w)}*${grow})':h='trunc(${String(card.h)}*${grow})':eval=frame:flags=lanczos,` +
+      `crop=${String(card.w)}:${String(card.h)},setsar=1[card]`,
+    `[0:v][card]overlay=${String(card.x)}:${String(card.y)}:shortest=0[a]`,
+    `[a][2:v]overlay=0:0[b]`,
+    `[3:v]format=rgba[title]`,
+    `[b][title]overlay=0:0:eof_action=repeat,format=yuv420p[v]`,
+  );
   ffmpeg([
     ...inputs,
     '-filter_complex',
     graph.join(';'),
-    ...['-map', '[out]', '-t', String(total), '-an', '-r', String(FPS)],
+    ...['-map', '[v]', '-t', seconds.toFixed(3), '-an', '-r', String(FPS)],
+    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', out],
+  ]);
+  return { framing, font };
+}
+
+/** A sequence of frames held on its last one, as a video `seconds` long. */
+function still(dir: string, seconds: number, out: string, from = 0) {
+  ffmpeg([
+    ...sequence(dir),
+    '-vf',
+    `trim=start=${from.toFixed(3)},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${seconds.toFixed(3)},format=yuv420p`,
+    ...['-t', seconds.toFixed(3), '-an', '-r', String(FPS)],
+    ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', out],
+  ]);
+}
+
+/** Marks from a cut's recording (record.ts). */
+function marksOf(cut: Cut): Record<string, Record<string, Mark>> {
+  const file = `${OUT}${cut}/marks.json`;
+  if (!existsSync(file)) throw new Error(`${file} is missing: run pnpm video:record`);
+  return JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, Mark>>;
+}
+
+/** Where a line's shot gets its picture. */
+function sourceOf(cut: Cut, shape: Shape, scene: Scene, line: Line, lines: Line[]): Source {
+  if (scene.clip) {
+    const file = `${CLIPS}${scene.clip.file}`;
+    if (!existsSync(file))
+      throw new Error(`${scene.id}: ${file} is missing (README, "A clip in the floating card")`);
+    const first = lines.find((l) => l.scene === scene.id)?.start ?? line.start;
+    return {
+      file,
+      device: deviceOf(false, { width: scene.clip.width, height: scene.clip.height }),
+      from: line.start - first,
+    };
+  }
+  const shot = line.shot;
+  if (shot.kind !== 'screen') throw new Error(`${scene.id}: not a screen shot`);
+  // The wide shape's close-up comes from the scene's own narrow recording.
+  const close = shape === 'wide' && shot.wideMark && scene.wide;
+  const clip = close ? `${scene.id}-wide` : scene.id;
+  const name = close ? (shot.wideMark ?? shot.mark) : shot.mark;
+  const mark = marksOf(cut)[clip]?.[name];
+  if (!mark) throw new Error(`${cut}/${clip}: no mark "${name}" in marks.json: record again`);
+  return {
+    file: `${OUT}${cut}/${clip}.webm`,
+    device: close
+      ? deviceOf(false, { width: scene.wide?.width ?? 1280, height: SCREEN.staff.height })
+      : deviceOf(scene.viewport === 'phone'),
+    from: mark.t + SETTLE,
+    mark,
+    still: HOLD / 1000 - SETTLE,
+  };
+}
+
+/** What each shot was drawn with, for the contact sheets and the PR. */
+interface Drawn {
+  cut: Cut;
+  shape: Shape;
+  shots: { label: string; at: number; font?: number; crop?: Box; card?: Box }[];
+}
+
+async function build(page: Page, cut: Cut, shape: Shape): Promise<Drawn> {
+  const dir = `${OUT}${cut}/${shape}/`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const { lines, endCard, total } = timeline(cut);
+  const scenes = new Map(scenesOf(cut).map((s) => [s.id, s]));
+  const parts: string[] = [];
+  const drawn: Drawn = { cut, shape, shots: [] };
+  for (const [i, line] of lines.entries()) {
+    const scene = scenes.get(line.scene);
+    if (!scene) continue;
+    // Every shot runs to the next line's first word; the last one on under the
+    // end card's wipe.
+    const seconds = line.until - line.start + (i === lines.length - 1 ? END_CARD : 0);
+    const part = `${dir}${String(i).padStart(2, '0')}-${line.scene}.mp4`;
+    const shot = line.shot;
+    if (shot.kind === 'opener') {
+      if (i !== 0) throw new Error('the opener is the first shot');
+      still(`${OUT}opener-${shape}/`, seconds, part);
+      drawn.shots.push({ label: 'Opener', at: 1.3 });
+    } else if (shot.kind === 'type') {
+      const beat = `${dir}${String(i).padStart(2, '0')}-beat/`;
+      const font = await typeBeat(page, shape, shot.headline, beat);
+      still(beat, seconds, part);
+      drawn.shots.push({ label: shot.headline, at: line.start + 0.8, font });
+    } else {
+      const source = sourceOf(cut, shape, scene, line, lines);
+      if (source.still !== undefined && i < lines.length - 1 && seconds > source.still)
+        throw new Error(
+          `${cut}/${scene.id}: the shot is ${seconds.toFixed(2)} s, its screen holds still ${source.still.toFixed(2)} s: lengthen HOLD`,
+        );
+      const { framing, font } = await screenShot(page, shape, source, shot.headline, seconds, part);
+      drawn.shots.push({
+        label: shot.headline,
+        at: line.start + Math.min(1.0, seconds - 0.2),
+        font,
+        crop: framing.crop,
+        card: framing.card,
+      });
+    }
+    parts.push(part);
+  }
+  drawn.shots.push({ label: 'End card', at: total - 0.4 });
+
+  // The shots cut together (no fades: quick cuts), then the end card wiped in
+  // over the last seconds. Encoded once.
+  const inputs = parts.flatMap((p) => ['-i', p]);
+  inputs.push(...sequence(`${OUT}end-${shape}/`));
+  const n = parts.length;
+  const graph = [
+    `${parts.map((_, i) => `[${String(i)}:v]`).join('')}concat=n=${String(n)}:v=1:a=0,fps=${String(FPS)},format=yuv420p,setsar=1[shots]`,
+    `[${String(n)}:v]format=rgba,tpad=start_duration=${endCard.toFixed(3)}:color=0x00000000[e]`,
+    `[shots][e]overlay=0:0:eof_action=repeat,format=yuv420p[out]`,
+  ];
+  // The silent video; the sound is added after (audio.ts), without re-encoding it.
+  ffmpeg([
+    ...inputs,
+    '-filter_complex',
+    graph.join(';'),
+    ...['-map', '[out]', '-t', total.toFixed(3), '-an', '-r', String(FPS)],
     ...['-c:v', 'libx264', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p'],
     ...['-preset', 'veryslow'],
-    ...['-crf', '28', '-movflags', '+faststart', file],
+    ...['-crf', '28', '-movflags', '+faststart', silentOf(cut, shape)],
   ]);
-  return { file, total };
+  return drawn;
+}
+
+/**
+ * A contact sheet for review (never committed): one frame per shot, at the
+ * moment its headline and ring are both in, plus the opener and the end card,
+ * each labelled with its time. Written to .out/contact-<cut>-<shape>.png.
+ */
+async function contactSheet(page: Page, drawn: Drawn) {
+  const l = LAYOUT[drawn.shape];
+  const dir = `${OUT}contact-${drawn.cut}-${drawn.shape}/`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const thumbs = drawn.shots.map((s, i) => {
+    const file = `${dir}${String(i).padStart(2, '0')}.png`;
+    ffmpeg([
+      '-ss',
+      s.at.toFixed(3),
+      '-i',
+      silentOf(drawn.cut, drawn.shape),
+      '-frames:v',
+      '1',
+      file,
+    ]);
+    return { ...s, file };
+  });
+  const cols = drawn.shape === 'wide' ? 3 : 4;
+  const w = drawn.shape === 'wide' ? 640 : 420;
+  const h = Math.round((w * l.height) / l.width);
+  const rows = Math.ceil(thumbs.length / cols);
+  const sheet = { width: cols * (w + 24) + 24, height: rows * (h + 64) + 88 };
+  await page.setViewportSize(sheet);
+  await page.setContent(`<!doctype html><style>
+    body{margin:0;background:#fff;font:15px/1.3 ui-sans-serif,system-ui,sans-serif;color:#0B3B3C}
+    h1{font-size:20px;margin:24px 24px 12px}
+    .g{display:grid;grid-template-columns:repeat(${String(cols)},${px(w)});gap:24px;padding:0 24px}
+    img{width:${px(w)};height:${px(h)};display:block;border:1px solid #ccd}
+    p{margin:6px 0 0}
+  </style><h1>${esc(`${fileOf(drawn.cut, 'mp4', drawn.shape)}: one frame per shot`)}</h1><div class="g">${thumbs
+    .map(
+      (t) =>
+        `<figure style="margin:0"><img src="data:image/png;base64,${readFileSync(t.file).toString('base64')}"><p>${t.at.toFixed(2)} s · ${esc(t.label.replace(/\*\*/g, ''))}${t.font ? ` · ${String(t.font)} px` : ''}</p></figure>`,
+    )
+    .join('')}</div>`);
+  await page.screenshot({ path: `${OUT}contact-${drawn.cut}-${drawn.shape}.png`, fullPage: true });
 }
 
 /** Where a shape's silent video is kept between the picture and the sound. */
@@ -626,6 +877,20 @@ const silentOf = (cut: Cut, shape: Shape) => `${OUT}${cut}/${shape}/video.mp4`;
 /** The previous video version's committed file. */
 const previousOf = (cut: Cut, shape: Shape) =>
   `${MEDIA}${fileOf(cut, 'mp4', shape).replace(/-v\d+\.mp4$/, `-v${String(MP4_VERSION - 1)}.mp4`)}`;
+
+/** The rendered cap height of a headline, in CSS pixels on a phone 390 px wide
+ * showing the tall cut (the frame scaled to its width). */
+async function capHeight(page: Page, font: number): Promise<number> {
+  await page.setContent(doc(LAYOUT.tall, '<canvas></canvas>', ''));
+  await page.evaluate(() => document.fonts.ready);
+  const cap = await page.evaluate((size) => {
+    const c = document.createElement('canvas').getContext('2d');
+    if (!c) return 0;
+    c.font = `700 ${String(size)}px 'Bricolage Grotesque'`;
+    return c.measureText('H').actualBoundingBoxAscent;
+  }, font);
+  return (cap * 390) / LAYOUT.tall.width;
+}
 
 async function main() {
   // --audio-only: keep the pictures (.out/<cut>/<shape>/video.mp4) and only
@@ -636,6 +901,11 @@ async function main() {
   const fromMp4 = process.argv.includes('--audio-from-mp4');
   const soundFromMp4 = process.argv.includes('--sound-from-mp4');
   const audioOnly = fromMp4 || process.argv.includes('--audio-only');
+  // --wide-only: new wide pictures only, each muxed with the sound of its own
+  // committed file, copied as it is; the tall files and the posters are left
+  // untouched. For a change to the wide shots alone, at the same timing.
+  const wideOnly = process.argv.includes('--wide-only');
+  const shapes: Shape[] = wideOnly ? ['wide'] : ['wide', 'tall'];
   const picturesOf = (cut: Cut, shape: Shape) =>
     fromMp4 ? previousOf(cut, shape) : silentOf(cut, shape);
   mkdirSync(MEDIA, { recursive: true });
@@ -648,22 +918,48 @@ async function main() {
       await opener(page, shape, `${OUT}opener-${shape}/`);
       await endCard(page, shape, `${OUT}end-${shape}/`);
     }
+    const fonts: Record<string, unknown> = {};
     for (const cut of ['full', 'core'] as const)
-      for (const shape of ['wide', 'tall'] as const) {
-        await page.setViewportSize({ width: LAYOUT[shape].width, height: LAYOUT[shape].height });
-        await build(page, cut, shape);
+      for (const shape of shapes) {
+        const drawn = await build(page, cut, shape);
+        await contactSheet(page, drawn);
+        fonts[`${cut}-${shape}`] = drawn.shots;
       }
+    const tallFonts = ((fonts['full-tall'] ?? []) as Drawn['shots']).flatMap((s) =>
+      s.font ? [s.font] : [],
+    );
+    if (tallFonts.length)
+      built.headlineCapHeightAt390 = {
+        smallest: await capHeight(page, Math.min(...tallFonts)),
+        largest: await capHeight(page, Math.max(...tallFonts)),
+      };
+    built.shots = fonts;
     await browser.close();
-    // A poster per shape: the pass, from the full cut's check-in scene.
-    const passAt = (scenesOf('full')[0]?.seconds ?? 15) + 13;
-    for (const shape of ['wide', 'tall'] as const)
+    // A poster per shape: the pass, from the full cut's check-in scene, with
+    // its headline and ring in.
+    const pass = timeline('full').lines.find(
+      (l) => l.shot.kind === 'screen' && l.shot.mark === 'pass',
+    );
+    const passAt = (pass?.start ?? 14) + 1.2;
+    for (const shape of wideOnly ? [] : (['wide', 'tall'] as const))
       ffmpeg([
-        ...['-ss', String(passAt), '-i', silentOf('full', shape)],
+        ...['-ss', passAt.toFixed(3), '-i', silentOf('full', shape)],
         ...['-frames:v', '1', '-q:v', '4', `${MEDIA}${fileOf('full', 'poster', shape)}`],
       ]);
   }
   for (const cut of ['full', 'core'] as const) {
     const total = durationOf(picturesOf(cut, 'wide'));
+    if (wideOnly) {
+      const file = `${MEDIA}${fileOf(cut, 'mp4', 'wide')}`;
+      const seconds = durationOf(file);
+      if (Math.abs(seconds - total) > 0.05)
+        throw new Error(`${file} is ${String(seconds)} s, the new pictures ${String(total)} s`);
+      const kept = `${OUT}${cut}/wide/kept-sound.mp4`;
+      renameSync(file, kept);
+      mux(silentOf(cut, 'wide'), kept, file);
+      built[file] = { seconds: total, ...loudnessOf(file), soundFrom: 'its own previous file' };
+      continue;
+    }
     if (soundFromMp4) {
       for (const shape of ['wide', 'tall'] as const) {
         const previous = previousOf(cut, shape);
@@ -689,5 +985,4 @@ async function main() {
   writeFileSync(`${OUT}built.json`, JSON.stringify(built, null, 2));
 }
 
-// Run as a script (assemble.sh); importable for floatingCard alone.
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

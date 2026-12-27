@@ -10,9 +10,10 @@
 //   but it runs only here, at build time, and nothing of it ships. No
 //   attribution is needed in the product. Package versions and both model
 //   files are pinned: a mismatch stops the build.
-// - One clip per spoken line, starting 0.15 s after its cue and ending at
-//   least 0.25 s before the cue ends. A clip that would run past that is sped
-//   up, at most 1.15x; one that still would not fit stops the build.
+// - One clip per spoken line, laid at its line's start in the cut's timeline
+//   (scenes.ts), which is built from these same clips' measured lengths
+//   (spoken.gen.ts, made by measure.ts). A clip of any other length stops the
+//   build: the timing would no longer be the voice's. Never sped up.
 // - Music: an I-vi-IV-V pad in C major from sine waves, no drums and no
 //   melody. The same every time, so a rebuild makes the same file.
 // - Mix: the music sits 18 dB under the voice while it speaks and 10 dB under
@@ -22,7 +23,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { cues, scenesOf, type Cut } from './scenes.ts';
+import { scenesOf, timeline, type Cut } from './scenes.ts';
+import { SPOKEN } from './spoken.gen.ts';
 
 const CLIPS = fileURLToPath(new URL('./clips/', import.meta.url));
 
@@ -41,12 +43,11 @@ export const KOKORO = {
     sha256: 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',
   },
 };
-const SPEED = 1.0;
-/** Each line starts this long after its cue, so the card is up first. */
-const LEAD = 0.15;
-const MAX_TEMPO = 1.15;
-/** Each line ends at least this long before its cue does. */
-const TAIL = 0.25;
+/** Kokoro's speed. 1.0: af_heart already reads at about 220 words a minute
+ * (decision 0118). Changing it means measuring again (measure.ts). */
+export const SPEED = 1.0;
+/** A clip may differ from its measured length by this much, in seconds. */
+const MEASURED = 0.02;
 const RATE = 48_000;
 const TARGET_LUFS = -16;
 const TARGET_TP = -1.5;
@@ -94,7 +95,9 @@ export function loudnessOf(file: string): { lufs: number; truePeak: number } {
 const TTS = new URL('./tts-kokoro.py', import.meta.url).pathname;
 
 /** The pinned Kokoro: its Python, model and voices, each checked. */
-function kokoro(): { python: string; model: string; voices: string } {
+let checked: { python: string; model: string; voices: string } | undefined;
+export function kokoro(): { python: string; model: string; voices: string } {
+  if (checked) return checked;
   const python = process.env.KOKORO_PY ?? '';
   const model = process.env.KOKORO_MODEL ?? '';
   const voices = process.env.KOKORO_VOICES ?? '';
@@ -117,7 +120,8 @@ function kokoro(): { python: string; model: string; voices: string } {
     const sha = createHash('sha256').update(readFileSync(path)).digest('hex');
     if (sha !== pin.sha256) throw new Error(`audio: ${path} is not ${pin.file} (sha256 ${sha})`);
   }
-  return { python, model, voices };
+  checked = { python, model, voices };
+  return checked;
 }
 
 export interface Spoken {
@@ -127,9 +131,22 @@ export interface Spoken {
   tempo: number;
 }
 
-/** The voiceover for a cut: one clip per caption line, laid on its cue. */
-function voiceover(cut: Cut, dir: string, total: number): { file: string; lines: Spoken[] } {
+/** One line read by the pinned Kokoro into a mono WAV, silence trimmed from both ends. */
+export function speak(text: string, out: string): number {
   const { python, model, voices } = kokoro();
+  run(python, [TTS, '--voice', VOICE.name, '--out', out, '--speed', String(SPEED)], text, {
+    KOKORO_MODEL: model,
+    KOKORO_VOICES: voices,
+  });
+  return durationOf(out);
+}
+
+/** The voiceover for a cut: one clip per spoken line, laid at its line's start. */
+function voiceover(cut: Cut, dir: string, total: number): { file: string; lines: Spoken[] } {
+  if (SPOKEN.speed !== SPEED || SPOKEN.voice !== VOICE.name)
+    throw new Error(
+      'audio: spoken.gen.ts was measured with another voice or speed: run measure.ts',
+    );
   const lines: Spoken[] = [];
   const unfit: string[] = [];
   const clips: string[] = [];
@@ -140,31 +157,25 @@ function voiceover(cut: Cut, dir: string, total: number): { file: string; lines:
       .filter((s) => s.clip?.sound)
       .map((s) => s.id),
   );
-  cues(cut, 'en', 'voice').forEach((cue, i) => {
-    if (speaking.has(cue.scene)) return;
+  timeline(cut).lines.forEach((line, i) => {
+    if (speaking.has(line.scene)) return;
     const raw = `${dir}line-${String(i)}.wav`;
-    run(python, [TTS, '--voice', VOICE.name, '--out', raw, '--speed', String(SPEED)], cue.text, {
-      KOKORO_MODEL: model,
-      KOKORO_VOICES: voices,
-    });
-    const spoken = durationOf(raw);
-    const start = cue.start + LEAD;
-    const room = cue.end - start - TAIL;
-    const tempo = spoken > room ? spoken / room : 1;
-    if (tempo > MAX_TEMPO)
+    const spoken = speak(line.text, raw);
+    if (Math.abs(spoken - line.spoken) > MEASURED)
       unfit.push(
-        `"${cue.text}": ${spoken.toFixed(2)} s for ${room.toFixed(2)} s (would need ${tempo.toFixed(2)}x)`,
+        `"${line.text}": ${spoken.toFixed(3)} s read, ${line.spoken.toFixed(3)} s measured`,
       );
-    lines.push({ text: cue.text, start, seconds: spoken / tempo, tempo });
+    lines.push({ text: line.text, start: line.start, seconds: spoken, tempo: 1 });
     const clip = `${dir}clip-${String(i)}.wav`;
     ffmpeg([
       ...['-i', raw, '-af'],
-      `aresample=${String(RATE)},${tempo > 1 ? `atempo=${tempo.toFixed(4)},` : ''}adelay=${String(Math.round(start * 1000))}:all=1`,
+      `aresample=${String(RATE)},adelay=${String(Math.round(line.start * 1000))}:all=1`,
       ...['-ac', '1', clip],
     ]);
     clips.push(clip);
   });
-  if (unfit.length) throw new Error(`audio: lines that do not fit their cue:\n${unfit.join('\n')}`);
+  if (unfit.length)
+    throw new Error(`audio: lines not as long as measured (run measure.ts):\n${unfit.join('\n')}`);
   if (speaking.size) clips.push(...clipSound(cut, dir, clips, lines));
   const file = `${dir}voice.wav`;
   ffmpeg([
@@ -195,24 +206,24 @@ export function clipSound(cut: Cut, dir: string, voiced: string[], lines: Spoken
     level = Math.min(-10, Math.max(-40, loudnessOf(read).lufs));
   }
   const out: string[] = [];
-  let at = 0;
+  const starts = timeline(cut).lines;
   for (const scene of scenesOf(cut)) {
+    const at = starts.find((l) => l.scene === scene.id)?.start ?? 0;
     if (scene.clip?.sound) {
       const file = `${dir}clip-${scene.id}.wav`;
       ffmpeg([
         ...['-i', `${CLIPS}${scene.clip.file}`, '-vn', '-af'],
-        `aresample=${String(RATE)},atrim=0:${scene.seconds.toFixed(3)},loudnorm=I=${level.toFixed(1)}:TP=-3:LRA=11,aresample=${String(RATE)},adelay=${String(Math.round(at * 1000))}:all=1`,
+        `aresample=${String(RATE)},atrim=0:${scene.clip.seconds.toFixed(3)},loudnorm=I=${level.toFixed(1)}:TP=-3:LRA=11,aresample=${String(RATE)},adelay=${String(Math.round(at * 1000))}:all=1`,
         ...['-ac', '1', file],
       ]);
       lines.push({
         text: scene.id,
         start: at,
-        seconds: Math.min(scene.seconds, durationOf(file) - at),
+        seconds: Math.min(scene.clip.seconds, durationOf(file) - at),
         tempo: 1,
       });
       out.push(file);
     }
-    at += scene.seconds;
   }
   lines.sort((a, b) => a.start - b.start);
   return out;
@@ -336,6 +347,8 @@ export function mux(video: string, sound: string, out: string): void {
   ffmpeg([
     ...['-i', video, '-i', sound],
     ...['-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-bsf:v', 'h264_metadata=level=4.1'],
-    ...['-c:a', 'copy', '-shortest', '-movflags', '+faststart', out],
+    // Both are made the same length; -shortest would cut the copied video at a
+    // packet boundary short of it.
+    ...['-c:a', 'copy', '-movflags', '+faststart', out],
   ]);
 }
