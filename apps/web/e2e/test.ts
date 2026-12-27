@@ -26,7 +26,7 @@
 // A failed test also prints what each of its open pages showed and saves a
 // screenshot of each (e2e/failure-evidence.ts), before any page is closed.
 import { test as base, expect, type BrowserContext, type Request } from '@playwright/test';
-import { describeFailedPages } from './failure-evidence.ts';
+import { describeFailedPages, MEDIA_EVENTS_KEPT, recordMediaEvents } from './failure-evidence.ts';
 
 let counter = 0;
 const nextAddress = (workerIndex: number) => {
@@ -139,6 +139,7 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
           },
         });
         watchApi(context);
+        await context.addInitScript(recordMediaEvents, MEDIA_EVENTS_KEPT);
         return context;
       };
       await use(browser);
@@ -212,6 +213,7 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
       if (message.type() === 'error' && /Content Security Policy/i.test(message.text()))
         violations.push(`${page.url()}: ${message.text()}`);
     });
+    await page.addInitScript(recordMediaEvents, MEDIA_EVENTS_KEPT);
     // The browser's own report, in case an engine words its console line differently.
     await page.addInitScript(() => {
       document.addEventListener('securitypolicyviolation', (e) => {

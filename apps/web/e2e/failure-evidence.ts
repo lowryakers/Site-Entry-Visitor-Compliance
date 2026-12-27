@@ -22,6 +22,9 @@ import { relative } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 
 const SNAPSHOT_CHARS = 2500;
+/** Media events kept per page, and printed (the last ones) on failure. */
+export const MEDIA_EVENTS_KEPT = 600;
+const MEDIA_EVENTS_SHOWN = 200;
 const MAX_PAGES = 4;
 const MAX_ITEMS = 25;
 /** Each step gets at most this long; a page that stopped answering costs seconds, not the job. */
@@ -68,6 +71,67 @@ const within = async <T>(work: Promise<T>): Promise<T | string> => {
   }
 };
 
+/**
+ * Runs in every page from its first script (e2e/test.ts): numbers each video
+ * and audio element as it first fires an event, and keeps every media event in
+ * order, with the element's state then. Captured on window, ahead of any
+ * listener a test adds, so an event a test gate stops is still recorded. On
+ * failure, readScreen prints the log and, for each element, whether it is
+ * still in the page and which React handlers it holds (decision 0119: a
+ * player swapped under a test shows here).
+ */
+export function recordMediaEvents(kept: number): void {
+  const w = window as { mediaLog?: unknown };
+  if (w.mediaLog) return;
+  const start = performance.now();
+  const ids = new WeakMap<HTMLMediaElement, number>();
+  const elements: HTMLMediaElement[] = [];
+  const events: string[] = [];
+  w.mediaLog = { elements, events, ids };
+  const names = [
+    'loadstart',
+    'durationchange',
+    'loadedmetadata',
+    'loadeddata',
+    'progress',
+    'canplay',
+    'canplaythrough',
+    'play',
+    'playing',
+    'pause',
+    'waiting',
+    'seeking',
+    'seeked',
+    'timeupdate',
+    'ended',
+    'ratechange',
+    'volumechange',
+    'stalled',
+    'suspend',
+    'emptied',
+    'abort',
+    'error',
+  ];
+  for (const name of names)
+    window.addEventListener(
+      name,
+      (e) => {
+        const m = e.target;
+        if (!(m instanceof HTMLMediaElement)) return;
+        let id = ids.get(m);
+        if (id === undefined) {
+          id = elements.push(m);
+          ids.set(m, id);
+        }
+        events.push(
+          `+${String(Math.round(performance.now() - start))}ms #${String(id)} ${name} at=${m.currentTime.toFixed(3)} ready=${String(m.readyState)}${m.seeking ? ' seeking' : ''}${m.paused ? ' paused' : ''}${m.isConnected ? '' : ' detached'}${m.error ? ` error=${String(m.error.code)}` : ''}`,
+        );
+        if (events.length > kept) events.splice(0, events.length - kept);
+      },
+      true,
+    );
+}
+
 interface Screen {
   title: string;
   viewport: string;
@@ -75,10 +139,11 @@ interface Screen {
   buttons: string[];
   focused: string;
   media: string[];
+  mediaEvents: string[];
 }
 
 /** Runs in the page. */
-function readScreen(max: number): Screen {
+function readScreen({ max, shownEvents }: { max: number; shownEvents: number }): Screen {
   const visible = (el: Element) =>
     el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const name = (el: Element) => {
@@ -130,6 +195,24 @@ function readScreen(max: number): Screen {
       spans.push(`${seconds(m.buffered.start(i))}-${seconds(m.buffered.end(i))}`);
     return `${el.tagName.toLowerCase()} at ${seconds(m.currentTime)} of ${seconds(m.duration)}: paused=${String(m.paused)} seeking=${String(m.seeking)} ended=${String(m.ended)} readyState=${String(m.readyState)} networkState=${String(m.networkState)} buffered=[${spans.join(', ')}] error=${m.error ? String(m.error.code) : 'none'}`;
   });
+  const log = (window as { mediaLog?: unknown }).mediaLog as
+    { elements: HTMLMediaElement[]; events: string[] } | undefined;
+  const mediaEvents = log
+    ? [
+        ...log.elements.map((m, i) => {
+          const key = Object.keys(m).find((k) => k.startsWith('__reactProps$'));
+          const props = key ? (m as unknown as Record<string, Record<string, unknown>>)[key] : null;
+          const handlers = props
+            ? Object.keys(props).filter((k) => /^on[A-Z]/.test(k) && typeof props[k] === 'function')
+            : [];
+          return `#${String(i + 1)} ${m.isConnected ? 'in the page' : 'detached'}, React handlers: ${handlers.length ? handlers.join(' ') : 'none'}`;
+        }),
+        ...(log.events.length > shownEvents
+          ? [`… ${String(log.events.length - shownEvents)} earlier events`]
+          : []),
+        ...log.events.slice(-shownEvents),
+      ]
+    : [];
   const active = document.activeElement;
   return {
     title: document.title,
@@ -138,12 +221,15 @@ function readScreen(max: number): Screen {
     buttons: list(buttons),
     focused: active && active !== document.body ? `${tag(active)} "${name(active)}"` : 'nothing',
     media: list(media),
+    mediaEvents,
   };
 }
 
 async function describePage(page: Page, index: number, count: number, info: TestInfo) {
   const lines = [`Page ${String(index)} of ${String(count)}: ${redactUrl(page.url())}`];
-  const screen = await within(page.evaluate(readScreen, MAX_ITEMS));
+  const screen = await within(
+    page.evaluate(readScreen, { max: MAX_ITEMS, shownEvents: MEDIA_EVENTS_SHOWN }),
+  );
   if (typeof screen === 'string') {
     lines.push(`Headings and buttons: ${screen}`);
   } else {
@@ -159,6 +245,11 @@ async function describePage(page: Page, index: number, count: number, info: Test
     lines.push(`Focused: ${screen.focused}`);
     if (screen.media.length)
       lines.push(`Media (${String(screen.media.length)}):`, ...screen.media.map((m) => `  ${m}`));
+    if (screen.mediaEvents.length)
+      lines.push(
+        'Media elements and events, in order:',
+        ...screen.mediaEvents.map((m) => `  ${m}`),
+      );
   }
   const snapshot = await within(page.locator('body').ariaSnapshot({ timeout: STEP_MS }));
   if (snapshot.startsWith('(')) {
