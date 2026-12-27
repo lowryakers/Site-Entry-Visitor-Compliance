@@ -56,6 +56,49 @@ async function settledScroll(page: Page) {
   expect(still, 'the page stopped scrolling').toBe(4);
 }
 
+/** Waits until the screen shows what a screenshot of it should: one frame
+ * drawn at the new scroll position, then every picture on screen loaded and
+ * decoded (the footer's panorama loads lazily, once it nears the screen). In
+ * place of a fixed wait; the screenshot itself draws the next frame. */
+async function settled(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await frame();
+    const onScreen = () =>
+      [...document.images].filter((img) => {
+        const r = img.getBoundingClientRect();
+        return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+      });
+    // Five seconds at most: the picture is for review, its absence is not a failure here.
+    const until = Date.now() + 5000;
+    while (Date.now() < until && onScreen().some((img) => !img.complete))
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    await Promise.all(onScreen().map((img) => img.decode().catch(() => undefined)));
+  });
+}
+
+/** Keeps the last view transition the page starts (the industry cards swap
+ * through one), so a test can wait for it to finish. */
+const keepViewTransitions = (page: Page) =>
+  page.addInitScript(() => {
+    // Absent in browsers without view transitions, whatever the DOM types say.
+    const doc = document as Partial<Pick<Document, 'startViewTransition'>>;
+    const start = doc.startViewTransition?.bind(document);
+    if (start)
+      doc.startViewTransition = (update) => {
+        const transition = start(update);
+        (window as unknown as { lastTransition?: ViewTransition }).lastTransition = transition;
+        return transition;
+      };
+  });
+/** Waits for the last view transition to finish. A screenshot taken during one
+ * shows a frame of the animation, and in each browser costs several times one
+ * taken after it. */
+const viewTransitionDone = (page: Page) =>
+  page.evaluate(async () => {
+    await (window as unknown as { lastTransition?: ViewTransition }).lastTransition?.finished;
+  });
+
 const storyRuns = (page: Page) =>
   page.evaluate(
     () =>
@@ -403,15 +446,22 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
   await expectAccessible(page);
 });
 
-test('the open industry card shows a check badge and a white ring, clear of its words', async ({
-  page,
-}) => {
-  await page.setViewportSize(DESKTOP);
-  await page.goto('/');
-  for (const key of ['food', 'logistics', 'manufacturing'] as const) {
+// One test per card, each opened from the page as it loads (food open), so
+// each stays well inside the time limit in WebKit, where every click waits out
+// several slow frames. The last also shows the open card on a phone.
+const INDUSTRIES = ['food', 'logistics', 'manufacturing'] as const;
+for (const key of INDUSTRIES)
+  test(`the open industry card shows a check badge and a white ring, clear of its words: ${key}`, async ({
+    page,
+  }) => {
+    await keepViewTransitions(page);
+    await page.setViewportSize(DESKTOP);
+    await page.goto('/');
     const card = page.locator(`.ind[data-ind="${key}"]`);
     await card.locator('.ind-btn').click();
     await expect(card).toHaveClass(/is-active/);
+    // The swap is a view transition: measured and photographed once it ends.
+    await viewTransitionDone(page);
     for (const other of await page.locator('.ind:not(.is-active) .ind-check').all())
       await expect(other).toBeHidden();
     const badge = card.locator('.ind-check');
@@ -434,11 +484,11 @@ test('the open industry card shows a check badge and a white ring, clear of its 
     );
     await page.locator('[aria-labelledby="who"]').scrollIntoViewIfNeeded();
     await shot(page, `desktop-industry-${key}`);
-  }
-  await page.setViewportSize(PHONE);
-  await page.locator('.ind.is-active').scrollIntoViewIfNeeded();
-  await shot(page, 'phone-industry');
-});
+    if (key !== INDUSTRIES.at(-1)) return;
+    await page.setViewportSize(PHONE);
+    await page.locator('.ind.is-active').scrollIntoViewIfNeeded();
+    await shot(page, 'phone-industry');
+  });
 
 /** sRGB relative luminance and the WCAG ratio of two pixels. */
 type Rgb = readonly [number, number, number];
@@ -514,42 +564,70 @@ test('never scrolls sideways at 320, 390 or 1280px, and the headings say “Ditc
   await expect(page.locator('#closer-h')).toHaveText('Ditch the clipboard.');
 });
 
-// The screenshots the redesign is reviewed from, with scheduling off and on.
+// The screenshots the redesign is reviewed from, with scheduling off and on, on
+// a desktop and a phone, the page in two parts: one test for each, so each
+// stays well inside the time limit in WebKit. There every frame drawn after a
+// scroll (on a desktop at the iPhone's 3x, a third of a second or more) and
+// every screenshot cost far more than in Chromium, and one test for all of
+// them ran past half its limit. The files are named as they were when one test
+// took all of them. The questions' part opens its rows in order, as a visitor
+// would, and photographs the whole page with them open.
+interface Review {
+  page: Page;
+  /** Scrolls `selector` to just below the header and photographs the screen, as `file`. */
+  at: (selector: string, file: string) => Promise<void>;
+  /** Photographs the screen (or the whole page) as it is, as `file`. */
+  photo: (file: string, fullPage?: boolean) => Promise<void>;
+}
+const REVIEW_PARTS: Record<string, (r: Review) => Promise<void>> = {
+  'hero to pricing': async ({ page, at, photo }) => {
+    await page.evaluate(() => {
+      scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await photo('hero');
+    await at('section.try', 'try');
+    await at('section[aria-labelledby="sched-h"]', 'scheduling');
+    await at('[aria-labelledby="who"]', 'industries');
+    await at('.price-facts', 'pricing-details');
+  },
+  'questions to footer': async ({ page, at, photo }) => {
+    await at('section[aria-labelledby="faq"]', 'faq-closed');
+    await page.locator('.faq-list summary').first().click();
+    await at('section[aria-labelledby="faq"]', 'faq-one-open');
+    await page.locator('details.fine-row summary').first().click();
+    await at('details.fine-row', 'faq-refunds-open');
+    await at('section[aria-labelledby="contact"]', 'contact');
+    await at('#closer-h', 'closer');
+    await at('.foot', 'footer');
+    await photo('full', true);
+  },
+};
 for (const scheduling of ['off', 'on'] as const)
-  test(`screenshots for review, scheduling ${scheduling}`, async ({ page }) => {
-    if (scheduling === 'off') await schedulingOff(page);
-    for (const [name, size] of [
-      ['desktop', DESKTOP],
-      ['phone', PHONE],
-    ] as const) {
-      await page.setViewportSize(size);
-      await page.goto('/');
-      const at = async (selector: string, file: string) => {
-        // Sections that only show with a switch on (the demo band, scheduling).
-        if ((await page.locator(selector).count()) === 0) return;
-        await page.evaluate((s) => {
-          const el = document.querySelector(s) as Element;
-          scrollTo({ top: scrollY + el.getBoundingClientRect().top - 80, behavior: 'instant' });
-        }, selector);
-        await page.waitForTimeout(250);
-        await shot(page, `${name}-${file}-scheduling-${scheduling}`);
-      };
-      await page.evaluate(() => {
-        scrollTo({ top: 0, behavior: 'instant' });
+  for (const [name, size] of [
+    ['desktop', DESKTOP],
+    ['phone', PHONE],
+  ] as const)
+    for (const [part, run] of Object.entries(REVIEW_PARTS))
+      test(`screenshots for review, scheduling ${scheduling}, ${name}, ${part}`, async ({
+        page,
+      }) => {
+        if (scheduling === 'off') await schedulingOff(page);
+        await page.setViewportSize(size);
+        await page.goto('/');
+        const photo = (file: string, fullPage = false) =>
+          shot(page, `${name}-${file}-scheduling-${scheduling}`, fullPage);
+        await run({
+          page,
+          photo,
+          at: async (selector, file) => {
+            // Sections that only show with a switch on (the demo band, scheduling).
+            if ((await page.locator(selector).count()) === 0) return;
+            await page.evaluate((s) => {
+              const el = document.querySelector(s) as Element;
+              scrollTo({ top: scrollY + el.getBoundingClientRect().top - 80, behavior: 'instant' });
+            }, selector);
+            await settled(page);
+            await photo(file);
+          },
+        });
       });
-      await shot(page, `${name}-hero-scheduling-${scheduling}`);
-      await at('section.try', 'try');
-      await at('section[aria-labelledby="sched-h"]', 'scheduling');
-      await at('[aria-labelledby="who"]', 'industries');
-      await at('.price-facts', 'pricing-details');
-      await at('section[aria-labelledby="faq"]', 'faq-closed');
-      await page.locator('.faq-list summary').first().click();
-      await at('section[aria-labelledby="faq"]', 'faq-one-open');
-      await page.locator('details.fine-row summary').first().click();
-      await at('details.fine-row', 'faq-refunds-open');
-      await at('section[aria-labelledby="contact"]', 'contact');
-      await at('#closer-h', 'closer');
-      await at('.foot', 'footer');
-      await shot(page, `${name}-full-scheduling-${scheduling}`, true);
-    }
-  });
