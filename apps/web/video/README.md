@@ -10,10 +10,10 @@ spoken words are drawn: they are in the caption tracks. Two cuts, both
 recorded from the same `scenes.ts`, each in two shapes, wide 1920×1080 for
 desktops and tall 1080×1350 for phones:
 
-- `how-it-works-v8.mp4`, `how-it-works-tall-v8.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
+- `how-it-works-v9.mp4`, `how-it-works-tall-v9.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
   health stop, On site, the auditor export, and booking a delivery, recorded
   as two clips: the phone booking, then the staff Schedule).
-- `how-it-works-core-v8.mp4`, `how-it-works-core-tall-v8.mp4`: the first four, recorded separately with
+- `how-it-works-core-v9.mp4`, `how-it-works-core-tall-v9.mp4`: the first four, recorded separately with
   scheduling off, so the staff screens show no Schedule tab and Setup no
   Scheduling section. The front page shows this one while scheduling is off
   for customers (`SCHEDULING_ENABLED`), so it never advertises booking.
@@ -113,6 +113,19 @@ version's committed file as it is (`-map 1:a:0 -c:a copy`), so no Kokoro is
 needed; it stops if the new pictures are not as long as the old file. Then
 delete the previous version's files. Version 7 was made this way; version 8
 was not (its timing is new).
+
+**Only one screen's words changed?** (a string in the app shown in one shot,
+the same timing) Bump `MP4_VERSION`, record (`pnpm video:record`, or the two
+Playwright runs in `record.sh` without its last line when Kokoro is not set
+up), then `bash video/assemble.sh --shot <mark>` with the shot's `mark` from
+`scenes.ts`. It draws that shot again in every cut and shape it is in, and puts
+it into the previous version's files: only the frames from the keyframe before
+the shot to the keyframe after it are encoded again; every other frame and the
+sound are copied as they are, and it stops unless a decode of both files shows
+every frame outside that span unchanged. The posters and the caption tracks
+are left as they are. Before and after frames of the shot land in
+`.out/shot-<mark>-<cut>-<shape>-(before|after).png`. Version 9 was made this
+way (`--shot pdf`, the audit export's intro, decision 0021).
 
 **Only the wide shots changed?** (a closer crop, the same timing) Record,
 then `node video/assemble.ts --wide-only`. It draws the wide cuts only and

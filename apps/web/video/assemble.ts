@@ -892,7 +892,175 @@ async function capHeight(page: Page, font: number): Promise<number> {
   return (cap * 390) / LAYOUT.tall.width;
 }
 
+/** Each frame's time in a video, in display order, and whether it is a keyframe. */
+function framesOf(file: string): { t: number; key: boolean }[] {
+  const r = spawnSync(
+    'ffprobe',
+    [
+      ...['-v', 'error', '-select_streams', 'v:0'],
+      ...['-show_entries', 'frame=pts_time,key_frame', '-of', 'csv=p=0', file],
+    ],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (r.status !== 0) throw new Error(`ffprobe failed on ${file}`);
+  return r.stdout
+    .trim()
+    .split('\n')
+    .map((row) => {
+      const [key, t] = row.split(',');
+      return { t: Number(t), key: key === '1' };
+    });
+}
+
+/** A video track's codec setup (its avcC box), to check two files can be joined. */
+function extradataOf(file: string): string {
+  const out = `${OUT}extradata.bin`;
+  ffmpeg(['-i', file, '-map', '0:v:0', '-c', 'copy', '-frames:v', '1', '-f', 'mp4', out]);
+  const mp4 = readFileSync(out);
+  const at = mp4.indexOf('avcC');
+  if (at < 4) throw new Error(`${file}: no avcC`);
+  return mp4.subarray(at - 4, at - 4 + mp4.readUInt32BE(at - 4)).toString('hex');
+}
+
+/** Each decoded frame's MD5, in display order. */
+function frameHashes(file: string): string[] {
+  const r = spawnSync(
+    'ffmpeg',
+    ['-nostdin', '-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'framemd5', '-'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (r.status !== 0) throw new Error(`ffmpeg framemd5 failed on ${file}`);
+  return r.stdout
+    .split('\n')
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(',').pop()?.trim() ?? '');
+}
+
+/**
+ * --shot <mark>: one screen shot drawn again (its screen recorded again, the
+ * same timing) and put into the previous version's files in its place, for a
+ * change to the words on one screen. Only the frames from the keyframe before
+ * the shot to the keyframe after it are encoded again (with the same settings
+ * as `build`); every other frame is copied as it is, and so is the sound. A
+ * check decodes both files and stops unless every frame outside that span is
+ * identical. The posters and the caption tracks are not touched.
+ */
+async function reshoot(page: Page, name: string, built: Record<string, unknown>) {
+  let found = false;
+  for (const cut of ['full', 'core'] as const) {
+    const { lines } = timeline(cut);
+    const i = lines.findIndex((l) => l.shot.kind === 'screen' && l.shot.mark === name);
+    const line = lines[i];
+    const scene = scenesOf(cut).find((s) => s.id === line?.scene);
+    if (!line || !scene || line.shot.kind !== 'screen') continue;
+    found = true;
+    if (i === lines.length - 1) throw new Error(`${cut}: the last shot runs under the end card`);
+    for (const shape of ['wide', 'tall'] as const) {
+      const dir = `${OUT}${cut}/${shape}/`;
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir, { recursive: true });
+      const previous = previousOf(cut, shape);
+      const seconds = line.until - line.start;
+      const part = `${dir}shot-${name}.mp4`;
+      const source = sourceOf(cut, shape, scene, line, lines);
+      if (source.still !== undefined && seconds > source.still)
+        throw new Error(`${cut}/${scene.id}: the shot is longer than its screen holds still`);
+      await screenShot(page, shape, source, line.shot.headline, seconds, part);
+
+      // The span to encode again: from the last keyframe at or before the
+      // shot's first frame to the first keyframe at or after its end.
+      const frames = framesOf(previous);
+      const first = Math.round(line.start * FPS);
+      const after = Math.round(line.until * FPS);
+      const keys = frames.flatMap((f, n) => (f.key ? [n] : []));
+      const from = Math.max(...keys.filter((n) => n <= first));
+      const to = Math.min(...keys.filter((n) => n >= after), frames.length);
+      const span = `${dir}span.mp4`;
+      ffmpeg([
+        ...['-i', previous, '-i', part, '-i', previous],
+        '-filter_complex',
+        [
+          `[0:v]trim=start_frame=${String(from)}:end_frame=${String(first)},setpts=PTS-STARTPTS[a]`,
+          `[1:v]trim=end_frame=${String(after - first)},setpts=PTS-STARTPTS[b]`,
+          `[2:v]trim=start_frame=${String(after)}:end_frame=${String(to)},setpts=PTS-STARTPTS[c]`,
+          `[a][b][c]concat=n=3:v=1:a=0,fps=${String(FPS)},format=yuv420p,setsar=1[out]`,
+        ].join(';'),
+        ...['-map', '[out]', '-an', '-r', String(FPS)],
+        ...['-c:v', 'libx264', '-profile:v', 'high', '-level:v', '4.1', '-pix_fmt', 'yuv420p'],
+        ...['-preset', 'veryslow', '-crf', '28', span],
+      ]);
+      if (extradataOf(span) !== extradataOf(previous))
+        throw new Error(`${cut}/${shape}: the new span's encoder setup differs from ${previous}`);
+      // Joined without encoding: before the span, the span, after it.
+      const before = `${dir}before.mp4`;
+      const rest = `${dir}after.mp4`;
+      const at = (n: number) => (frames[n]?.t ?? 0).toFixed(6);
+      // The first `from` packets: in a closed GOP (x264's), every frame shown
+      // before a keyframe is decoded before it.
+      ffmpeg(['-i', previous, '-map', '0:v:0', '-c', 'copy', '-frames:v', String(from), before]);
+      const list = [`file '${before}'`, `file '${span}'`];
+      if (to < frames.length) {
+        ffmpeg(['-ss', at(to), '-i', previous, '-map', '0:v:0', '-c', 'copy', rest]);
+        list.push(`file '${rest}'`);
+      }
+      writeFileSync(`${dir}join.txt`, `${list.join('\n')}\n`);
+      const silent = silentOf(cut, shape);
+      ffmpeg([
+        ...['-f', 'concat', '-safe', '0', '-i', `${dir}join.txt`],
+        ...['-map', '0:v:0', '-c', 'copy', '-movflags', '+faststart', silent],
+      ]);
+      const file = `${MEDIA}${fileOf(cut, 'mp4', shape)}`;
+      mux(silent, previous, file);
+
+      // Every frame outside the span as it was; the span's own frames new.
+      const was = frameHashes(previous);
+      const now = frameHashes(file);
+      if (now.length !== was.length)
+        throw new Error(`${file}: ${String(now.length)} frames, ${String(was.length)} before`);
+      const changed = now.flatMap((h, n) => (h === was[n] ? [] : [n]));
+      if (changed.some((n) => n < from || n >= to))
+        throw new Error(`${file}: a frame outside ${String(from)}..${String(to)} changed`);
+      // Before and after, for review (never committed): the shot with its
+      // headline and ring in.
+      const look = (line.start + Math.min(1.0, seconds - 0.2)).toFixed(3);
+      for (const [label, video] of [
+        ['before', previous],
+        ['after', file],
+      ] as const)
+        ffmpeg([
+          '-ss',
+          look,
+          '-i',
+          video,
+          '-frames:v',
+          '1',
+          `${OUT}shot-${name}-${cut}-${shape}-${label}.png`,
+        ]);
+      built[file] = {
+        seconds: durationOf(file),
+        ...loudnessOf(file),
+        soundFrom: previous,
+        reencoded: { fromFrame: from, toFrame: to, frames: to - from, of: frames.length },
+        framesChanged: changed.length,
+      };
+    }
+  }
+  if (!found) throw new Error(`--shot ${name}: no screen shot has that mark`);
+}
+
 async function main() {
+  const only = process.argv.indexOf('--shot');
+  if (only !== -1) {
+    const name = process.argv[only + 1];
+    if (!name) throw new Error('--shot needs a mark, as in scenes.ts');
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ deviceScaleFactor: 1 });
+    const built: Record<string, unknown> = {};
+    await reshoot(page, name, built);
+    await browser.close();
+    writeFileSync(`${OUT}built.json`, JSON.stringify(built, null, 2));
+    return;
+  }
   // --audio-only: keep the pictures (.out/<cut>/<shape>/video.mp4) and only
   // make and add the sound. --audio-from-mp4: the same, taking the pictures
   // from the committed files of the previous video version in public/media.

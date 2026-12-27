@@ -117,8 +117,11 @@ export const VERSION = 5;
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
  * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
  * version 6's sound, unchanged; 8 is VERSION 5, timed to the voice, with the
- * sound made again. Posters keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 8;
+ * sound made again; 9 is 8 with one shot drawn again (the audit export's
+ * intro no longer says "answers", decision 0021), every other frame and the
+ * sound copied as they were. Posters keep VERSION; each name changes only
+ * with its file. */
+export const MP4_VERSION = 9;
 /** The caption tracks' own version. 7 was the same text as 6 under new names,
  * served like the videos (strong ETag, ranges) and attached by script after the
  * video's metadata loads, because a <track> in the HTML breaks playback on

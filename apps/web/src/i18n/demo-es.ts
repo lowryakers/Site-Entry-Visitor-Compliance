@@ -220,7 +220,7 @@ export const demoEs: Record<DemoMessageKey, string> = {
   'demoStaff.export.title': 'Registros para un auditor',
   // es: needs a native read
   'demoStaff.export.intro':
-    'Todas las visitas en estas fechas, con respuestas, firmas y el texto exacto firmado.',
+    'Todas las visitas en estas fechas, con las firmas y el texto exacto firmado.',
   // es: needs a native read
   'demoStaff.export.from': 'Primer día',
   // es: needs a native read
