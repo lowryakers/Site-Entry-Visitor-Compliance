@@ -40,7 +40,7 @@ const PUBLIC_PAGES = SITEMAP_PATHS;
  * page's industry cards, video player and motion there only (decisions 0030,
  * 0046, 0050, 0114). All external. */
 const SCRIPTS_OF = (url: string) => [
-  '<script src="/site/menu-v1.js" defer></script>',
+  '<script src="/site/menu-v2.js" defer></script>',
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
@@ -221,15 +221,30 @@ describe('the front page story', () => {
       expect(html, `#${id ?? ''}`).toContain(`id="${id ?? ''}"`);
   });
 
-  it('says the trial and the current monthly price under the hero’s buttons, from the prices', async () => {
+  it('says the current monthly price and the trial under the hero’s buttons, from the prices', async () => {
     const html = (await get('/')).body;
     const fine = /<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]?.replace(/<[^>]+>/g, '');
     expect(fine).toBe(
-      `${String(TRIAL_DAYS)}-day free trial · $${String(PRICES.monthly)}/month per location · Cancel anytime`,
+      `$${String(PRICES.monthly)}/month per location · ${String(TRIAL_DAYS)}-day free trial`,
     );
     expect(/<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1]).toContain(
       `<a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a>`,
     );
+  });
+
+  it('keeps "Cancel anytime" under the trial button on every comparison and cost page, in each language', async () => {
+    // People there are weighing annual contracts (decision 0117): only the front
+    // page's line drops it. Every comparison, cost guide and feature matrix page,
+    // in whichever language it is served, so a page added to those groups is covered.
+    const pages = [...COMPETITORS.map((c) => `/${c.slug}`), ...COST_GUIDE, ...MATRIX_PAGES];
+    expect(pages.length).toBeGreaterThanOrEqual(8);
+    for (const url of pages) {
+      const html = (await get(url)).body;
+      const fine = /<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+      expect(fine, url).toContain(
+        { en: 'Cancel anytime', es: 'Cancele cuando quiera' }[langOf(html)],
+      );
+    }
   });
 
   it('links Pricing from the header, before Sign in, on every public page', async () => {
@@ -278,20 +293,29 @@ describe('the front page story', () => {
 });
 
 describe('the phone menu (no script)', () => {
-  it('is in the header of every public page: a <details> menu with Pricing then Sign in, and the phone CTA', async () => {
+  it('is in the header of every public page: a <details> menu with Start free trial first, then Pricing and Sign in', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
-      const header = /<header class="top">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+      const header = /<header class="top[^"]*">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
       expect(header, url).toContain('<details class="menu">');
       expect(header, url).toContain(`<summary class="menu-btn" aria-label="${W('menu', html)}">`);
-      expect(header, url).toMatch(
-        new RegExp(
-          `<a class="menu-row" href="/#pricing">${W('pricing', html)}</a>\\s*<a class="menu-row" href="[^"]*/login">${W('signIn', html)}</a>`,
+      // The menu's links, in order (decision 0117): the trial first, then the demo
+      // while it is on, then Pricing and Sign in.
+      const menu = /<div class="menu-panel">([\s\S]*?)<\/div>/.exec(header)?.[1] ?? '';
+      expect(
+        [...menu.matchAll(/<a class="([^"]+)" href="([^"]*)">([^<]*)<\/a>/g)].map((m) =>
+          m.slice(1),
         ),
-      );
-      expect(header, url).toContain(
-        `<a class="cta cta-m" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
-      );
+        url,
+      ).toEqual([
+        ['cta menu-cta', SIGNUP_OF(url), W('startTrial', html)],
+        ...(header.includes('has-demo') ? [['menu-row', '/try', 'Demo']] : []),
+        ['menu-row', '/#pricing', W('pricing', html)],
+        ['menu-row', `${APP}/login`, W('signIn', html)],
+      ]);
+      // Nothing else beside the logo on a phone: the old phone-only buttons are gone.
+      expect(header, url).not.toContain('cta-m');
+      expect(header, url).not.toContain('demo-m');
       expect(header, url).toContain(
         `<a class="cta cta-d" href="${SIGNUP_OF(url)}">${W('startTrial', html)}</a>`,
       );
@@ -300,12 +324,12 @@ describe('the phone menu (no script)', () => {
     }
   });
 
-  it('shows the menu at 480px and under, lands anchors below the open panel, and drops the CTA at 360px', async () => {
+  it('shows the menu at 820px and under, in place of the wide nav, and lands anchors below the open panel', async () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec((await get('/')).body)?.[1] ?? '';
-    const phone = /@media \(max-width:480px\)\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    const phone = /@media \(max-width:820px\)\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(phone).toContain('header.top nav.top{display:none}');
     expect(phone).toContain('details.menu{display:block');
-    expect(phone).toContain('html:has(details.menu[open]){scroll-padding-top:244px}');
-    expect(css).toContain('@media (max-width:360px){header.top a.cta-m{display:none}}');
+    expect(phone).toMatch(/html:has\(details\.menu\[open\]\)\{scroll-padding-top:\d+px\}/);
   });
 });
 

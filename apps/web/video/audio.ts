@@ -44,7 +44,7 @@ export const KOKORO = {
   },
 };
 /** Kokoro's speed. 1.0: af_heart already reads at about 220 words a minute
- * (decision 0117). Changing it means measuring again (measure.ts). */
+ * (decision 0118). Changing it means measuring again (measure.ts). */
 export const SPEED = 1.0;
 /** A clip may differ from its measured length by this much, in seconds. */
 const MEASURED = 0.02;

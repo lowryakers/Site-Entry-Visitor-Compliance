@@ -120,7 +120,7 @@ describe('the how-it-works video', () => {
         `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
       );
       expect(video).not.toContain(' default');
-      // The Captions button (decision 0117): under the player, hidden until the
+      // The Captions button (decision 0118): under the player, hidden until the
       // script runs, not pressed (English captions off by default), named in
       // both languages.
       const cc =
@@ -170,7 +170,7 @@ describe('the how-it-works video', () => {
   });
 
   it('draws one shot per spoken line, each with a short headline and one key phrase', () => {
-    // Decision 0117: no spoken words in the pictures, a 3-to-6-word headline
+    // Decision 0118: no spoken words in the pictures, a 3-to-6-word headline
     // per shot instead, its key phrase (**…**) in Sunset Orange naming what the
     // ring marks. The opener opens the video and nowhere else.
     SCENES.forEach((scene, n) => {
@@ -191,7 +191,7 @@ describe('the how-it-works video', () => {
   });
 
   it('times every cut to its voice: no pause in it longer than allowed', () => {
-    // Decision 0117: each scene is its voice clips, at most 0.25 s between
+    // Decision 0118: each scene is its voice clips, at most 0.25 s between
     // lines and about 0.3 s after its last; each line's shot starts on its
     // first word; no pause over 0.4 s but the one of about 0.5 s before the
     // end card. The limits are written here, not read from scenes.ts.

@@ -12,8 +12,9 @@
 // time limit). Display text (24px and up, or 18.66px
 // bold) needs 3:1, any other text 4.5:1 (WCAG 2.2 AA, 1.4.3).
 // The page is measured in three parts, each its own test, and the dimmed
-// steps in another. The ratios are written to .e2e/screenshots/contrast-*.json
-// for review.
+// steps in another. The hero's muted price and trial line (decision 0117),
+// drawn in neither accent, is measured the same way in its own test. The
+// ratios are written to .e2e/screenshots/contrast-*.json for review.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { PNG } from 'pngjs';
@@ -309,6 +310,46 @@ for (const [name, width, height] of VIEWS)
       expect(results.map((r) => r.id).sort((a, b) => a - b)).toEqual(mine.map((t) => t.id));
       report(results, `contrast-${name}-${part}.json`, info);
     });
+
+// The hero's price and trial line, every element of it with text of its own
+// (the line and its Pricing link), whatever colour it is drawn in, against the
+// real hero behind it: 4.5:1 (it is small text), on a desktop and a phone.
+for (const [name, width, height] of VIEWS)
+  test(`${name}: the hero's price and trial line passes AA against its real background`, async ({
+    page,
+  }, info) => {
+    const { targets } = await load(page, width, height);
+    const line = await page.evaluate((first) => {
+      const els = [...document.querySelectorAll<HTMLElement>('.hero .fine, .hero .fine *')].filter(
+        (el) =>
+          [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()),
+      );
+      const parse = (c: string) =>
+        (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
+      return els.map((el, i) => {
+        const s = getComputedStyle(el);
+        el.dataset.contrast = String(first + i);
+        return {
+          id: first + i,
+          at: 0,
+          what: `hero line <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}"`,
+          token: 'hero line',
+          size: parseFloat(s.fontSize),
+          weight: Number(s.fontWeight),
+          fg: parse(s.color),
+        };
+      });
+    }, targets.length);
+    // The line itself and its link.
+    expect(line.map((t) => t.what)).toEqual([
+      expect.stringMatching(/^hero line <p> /),
+      expect.stringMatching(/^hero line <a> "\$\d+\/month per location"$/),
+    ]);
+    const results = await measureWhole(page, line);
+    expect(results.map((r) => r.id)).toEqual(line.map((t) => t.id));
+    expect(results.every((r) => r.needed === 4.5)).toBe(true);
+    report(results, `contrast-${name}-hero-line.json`, info);
+  });
 
 // The scroll story runs on a wide screen only (a phone gets the stacked cards).
 test('desktop: every dimmed step of the scroll story passes AA against its real background', async ({

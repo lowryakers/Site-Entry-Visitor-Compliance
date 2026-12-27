@@ -1,4 +1,4 @@
-# "See how it works" (decisions 0050, 0116, 0117)
+# "See how it works" (decisions 0050, 0116, 0118)
 
 A walk-through on the front page, recorded from the real app with sample
 data, in one style from start to finish (version 5 of the look): the
@@ -128,7 +128,7 @@ level 4.1), adds the new soundtrack with `-movflags +faststart`, and writes the
 new files. Only if the timing is unchanged: a new length of any line means
 new pictures. Then delete the previous version's mp4s and caption tracks.
 
-## The look (version 5 of the pictures, decision 0117)
+## The look (version 5 of the pictures, decision 0118)
 
 - **Canvas:** `#F6F4EF` with a 40 px grid in `rgba(11,59,60,0.05)`, three
   dots (`#0B3B3C`, `#135557`, `#FF6B35`) in two corners, and a header bar:

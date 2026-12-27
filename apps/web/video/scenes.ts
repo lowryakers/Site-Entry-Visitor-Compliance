@@ -111,7 +111,7 @@ export const isRecorded = (scene: Scene): scene is RecordedScene => !scene.clip;
 /** The current recording; bump it on every re-record (file names carry -vN).
  * The posters carry it. 4 was the Deep Teal and warm white look (the floating
  * card, the opener and the end card); 5 is one style throughout (decision
- * 0117): a headline per shot instead of the caption pills, tight crops, rings. */
+ * 0118): a headline per shot instead of the caption pills, tight crops, rings. */
 export const VERSION = 5;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
@@ -449,7 +449,7 @@ const stamp = (seconds: number) => {
 };
 
 /**
- * The pacing, in seconds (decision 0117): the first line starts `first` in, as
+ * The pacing, in seconds (decision 0118): the first line starts `first` in, as
  * the opener's first beat is timed to it; lines in a scene are at most
  * `between` apart, a scene ends `after` its last line, and the end card starts
  * `beforeEnd` after the last line and lasts `endCard`. Every cut falls on a

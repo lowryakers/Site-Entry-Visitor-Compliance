@@ -8,11 +8,12 @@ import { layout } from '../../api/src/site/pages.ts';
  * header), so rendering that function for each pair covers every page's header,
  * including a language or a flag the browser suite's server is not running with.
  *
- * At every phone width it stays one row inside the screen with room to spare,
- * in the page's own font and in a wide one (e2e/demo-links.spec.ts has why),
- * and every button and link beside the logo stays at least 44x44.
+ * At every phone and portrait-tablet width (820px and under, decision 0117) it
+ * stays one row inside the screen with room to spare, in the page's own font and
+ * in a wide one (e2e/demo-links.spec.ts has why), it shows only the logo and the
+ * menu button, and the menu button stays at least 44x44.
  */
-const WIDTHS = [320, 360, 375, 390, 414, 480];
+const WIDTHS = [320, 360, 375, 390, 414, 480, 600, 768, 820];
 const WIDE_FONT =
   "header.top, header.top * { font-family: 'DejaVu Sans', 'Verdana', sans-serif !important }";
 const FONTS = ['', WIDE_FONT];
@@ -74,7 +75,6 @@ for (const { lang, demo } of VARIANTS) {
               w: Math.round(b.width),
               h: Math.round(b.height),
             }));
-          const cta = box(document.querySelector('header.top a.cta-m'));
           const menu = box(document.querySelector('header.top .menu-btn'));
           return {
             headerHeight: box(document.querySelector('header.top'))?.height ?? 0,
@@ -83,12 +83,11 @@ for (const { lang, demo } of VARIANTS) {
             wide: document.documentElement.scrollWidth > deviceWidth,
             spare: firstAfter - (brand?.right ?? 0),
             controls,
-            cta: cta && cta.width > 0 ? Math.round(cta.width) : 0,
             menu: menu && menu.width > 0,
           };
         }, width);
         rows.push(
-          `${at}: rightmost ${r.rightmost.toFixed(1)} of ${String(width)}, spare ${r.spare.toFixed(1)}, CTA ${r.cta ? `${String(r.cta)}px` : 'hidden'}`,
+          `${at}: rightmost ${r.rightmost.toFixed(1)} of ${String(width)}, spare ${r.spare.toFixed(1)}`,
         );
         expect.soft(Math.max(...r.tops) - Math.min(...r.tops), `${at} one row`).toBeLessThan(6);
         expect.soft(r.headerHeight, `${at} header height`).toBeLessThan(80);
@@ -96,6 +95,13 @@ for (const { lang, demo } of VARIANTS) {
         expect.soft(r.wide, `${at} sideways scroll`).toBe(false);
         expect.soft(r.spare, `${at} room to spare`).toBeGreaterThanOrEqual(SPARE);
         expect.soft(r.menu, `${at} menu button shown`).toBe(true);
+        // Beside the logo, only the menu button (decision 0117).
+        expect
+          .soft(
+            r.controls.map((c) => c.name),
+            `${at} beside the logo`,
+          )
+          .toEqual(['menu-btn']);
         for (const c of r.controls) {
           expect.soft(c.w, `${at} ${c.name} width`).toBeGreaterThanOrEqual(44);
           expect.soft(c.h, `${at} ${c.name} height`).toBeGreaterThanOrEqual(44);

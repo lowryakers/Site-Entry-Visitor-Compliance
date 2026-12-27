@@ -15,13 +15,16 @@ import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
-const shot = async (page: Page, name: string, fullPage = false) => {
+/** `css`: at CSS pixels, not the device's. A desktop-sized screen at an
+ * iPhone's 3x is 3840px wide, a size no screen has, and in WebKit each such
+ * photograph costs a second or more against a quarter of that at CSS pixels. */
+const shot = async (page: Page, name: string, fullPage = false, css = false) => {
   mkdirSync(SHOTS, { recursive: true });
   // A whole page at CSS pixels: at an iPhone's 3x it would pass WebKit's 32767px limit.
   await page.screenshot({
     path: new URL(`home-${name}.png`, SHOTS).pathname,
     fullPage,
-    ...(fullPage ? { scale: 'css' as const } : {}),
+    ...(fullPage || css ? { scale: 'css' as const } : {}),
   });
 };
 const DESKTOP = { width: 1280, height: 900 } as const;
@@ -105,18 +108,52 @@ const storyRuns = (page: Page) =>
       getComputedStyle(document.querySelector('.how-grid article') as Element).display ===
       'contents',
   );
-/** Puts step `n`'s words in the middle of the screen. */
-const centreStep = (page: Page, n: number) =>
-  page.evaluate((n) => {
-    const r = (
-      document.querySelector(`.step-${String(n)} .step-copy`) as Element
-    ).getBoundingClientRect();
-    scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
-  }, n);
-const opacities = (page: Page, selector: string) =>
+/** Where the story is at one frame: each picture's and each step's words'
+ * opacity and top, the header's bottom and the scroll position, all read at
+ * once in the page. */
+interface StoryFrame {
+  viz: string;
+  copy: string;
+  vizTops: number[];
+  copyTops: number[];
+  header: number;
+  scrollY: number;
+}
+/** Puts step `n`'s words in the middle of the screen and waits, a frame at a
+ * time in the page, until step `n` is the current one (`viz` and `copy`, the
+ * opacities wanted) or five seconds pass, then returns the story as drawn at
+ * that frame. One round trip: in WebKit every frame on a wide screen at the
+ * iPhone's 3x costs a third of a second or more, and Playwright's polls and
+ * actionability waits each cost several. */
+const centreStep = (page: Page, n: number, want: { viz: string; copy: string }) =>
   page.evaluate(
-    (s) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el).opacity).join(' '),
-    selector,
+    async ({ n, want }): Promise<StoryFrame> => {
+      const copyOf = (i: number) =>
+        document.querySelector(`.step-${String(i)} .step-copy`) as Element;
+      const r = copyOf(n).getBoundingClientRect();
+      scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+      const opacity = (s: string) =>
+        [...document.querySelectorAll(s)].map((el) => getComputedStyle(el).opacity).join(' ');
+      const read = (): StoryFrame => ({
+        viz: opacity('.how-grid .viz'),
+        copy: opacity('.step-copy'),
+        vizTops: [...document.querySelectorAll('.how-grid .viz')].map(
+          (el) => el.getBoundingClientRect().top,
+        ),
+        copyTops: [1, 2, 3].map((i) => copyOf(i).getBoundingClientRect().top),
+        header: document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0,
+        scrollY,
+      });
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const until = performance.now() + 5000;
+      let now = read();
+      while ((now.viz !== want.viz || now.copy !== want.copy) && performance.now() < until) {
+        await frame();
+        now = read();
+      }
+      return now;
+    },
+    { n, want },
   );
 
 test.describe('the "Three steps" story', () => {
@@ -135,31 +172,57 @@ test.describe('the "Three steps" story', () => {
       for (const viz of await page.locator('.how-grid .viz').all()) await expect(viz).toBeVisible();
       return;
     }
-    const tops: number[] = [];
+    const frames: StoryFrame[] = [];
     for (const n of [1, 2, 3]) {
-      await centreStep(page, n);
-      const shown = [1, 2, 3].map((i) => (i === n ? '1' : '0')).join(' ');
-      await expect.poll(() => opacities(page, '.how-grid .viz')).toBe(shown);
-      // The current step is whole, the others dimmed (contrast: home-contrast.spec.ts).
-      await expect
-        .poll(() => opacities(page, '.step-copy'))
-        .toBe([1, 2, 3].map((i) => (i === n ? '1' : '0.72')).join(' '));
-      const viz = await page.locator(`.step-${String(n)} .viz`).boundingBox();
-      tops.push(Math.round(viz?.y ?? -1));
-      expect(viz?.y ?? 0).toBeGreaterThanOrEqual(72);
-      await shot(page, `desktop-story-step-${String(n)}`);
+      const want = {
+        viz: [1, 2, 3].map((i) => (i === n ? '1' : '0')).join(' '),
+        // The current step is whole, the others dimmed (contrast: home-contrast.spec.ts).
+        copy: [1, 2, 3].map((i) => (i === n ? '1' : '0.72')).join(' '),
+      };
+      const now = await centreStep(page, n, want);
+      expect(now.viz, `step ${String(n)}: only its picture shown`).toBe(want.viz);
+      expect(now.copy, `step ${String(n)}: only its words whole`).toBe(want.copy);
+      // Below the sticky header, which is 72px tall.
+      const shownTop = now.vizTops[n - 1] ?? -1;
+      expect(shownTop).toBeGreaterThanOrEqual(72);
+      expect(shownTop).toBeGreaterThanOrEqual(now.header);
+      frames.push(now);
+      await shot(page, `desktop-story-step-${String(n)}`, false, true);
     }
-    // Pinned: from the first step to the last it does not move.
-    expect(new Set(tops).size, tops.join(' ')).toBe(1);
+    // Pinned: the page scrolled on from step to step (the words moved up the
+    // screen with it), yet the picture shown, at every step, is at the same
+    // place on the screen. Without position: sticky it would move with the
+    // words, by the same distance. (A hidden picture waits 16px lower, to rise.)
+    const [first, , last] = frames as [StoryFrame, StoryFrame, StoryFrame];
+    expect(last.scrollY - first.scrollY, 'the page scrolled from step 1 to step 3').toBeGreaterThan(
+      200,
+    );
+    expect(
+      (first.copyTops[0] ?? 0) - (last.copyTops[0] ?? 0),
+      'step 1’s words moved up the screen as far as the page scrolled',
+    ).toBeCloseTo(last.scrollY - first.scrollY, 0);
+    const tops = frames.map((f, i) => Math.round(f.vizTops[i] ?? -1));
+    expect(
+      new Set(tops).size,
+      `the shown picture’s top at steps 1, 2 and 3: ${tops.join(' ')}`,
+    ).toBe(1);
     // A keyboard scrolls through it like any page: nothing holds the scroll.
-    await page.evaluate(() => {
+    // A click at the screen's edge (not on anything) gives the page the keys;
+    // page.mouse, as Playwright's click would scroll the page back to its top.
+    const atStory = await page.evaluate(() => {
       const r = (document.querySelector('.story') as Element).getBoundingClientRect();
       scrollTo({ top: scrollY + r.top - 72, behavior: 'instant' });
+      return scrollY;
     });
-    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    await page.mouse.click(5, 300);
     const before = await page.evaluate(() => scrollY);
+    expect(before, 'the keys start at the story').toBe(atStory);
     for (let i = 0; i < 4; i += 1) await page.keyboard.press('PageDown');
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 1000);
+    // Waited for in the page, a frame at a time: a smooth scroll ends between Playwright's polls.
+    await page.waitForFunction((before) => scrollY > before + 1000, before, {
+      polling: 'raf',
+      timeout: 5000,
+    });
     await expectAccessible(page);
     await expectNoHorizontalScroll(page);
   });
@@ -392,7 +455,7 @@ const fineLines = (page: Page) =>
     return { lines, centre: (box.left + box.right) / 2 };
   });
 
-test('the hero offers the trial (and the demo, while it is on), and its trial line wraps cleanly on a phone', async ({
+test('the hero offers the trial (and the demo, while it is on), and its price and trial line stays one line', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -405,12 +468,12 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
   await expect(page.locator('.hero a[href="#audit"]')).toHaveCount(0);
   await expect(page.locator('section#audit, #audit')).toHaveCount(1);
   const fine = page.locator('.hero .fine');
-  await expect(fine.locator('a[href="#pricing"]')).toHaveText(/^\$\d+\/month per location$/);
-  // Wide: one line, both dots showing.
-  expect((await fineLines(page)).lines.map((l) => l.text)).toEqual([
-    '14-day free trial · $49/month per location · Cancel anytime',
-  ]);
-  await expect(fine.locator('.fine-sep')).toBeVisible();
+  // One muted line (decision 0117): the price, still the link to Pricing, then the trial.
+  const LINE = '$49/month per location · 14-day free trial';
+  await expect(fine).toHaveText(LINE);
+  await expect(fine).not.toContainText('Cancel anytime');
+  await expect(fine.locator('a[href="#pricing"]')).toHaveText('$49/month per location');
+  expect((await fineLines(page)).lines.map((l) => l.text)).toEqual([LINE]);
   await shot(page, 'hero-desktop-1440');
   await expectNoHorizontalScroll(page);
 
@@ -427,11 +490,9 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
     expect(
       lines.map((l) => l.text),
       at,
-    ).toEqual(['14-day free trial · $49/month per location', 'Cancel anytime']);
-    for (const line of lines) {
-      expect(line.text.startsWith('·'), `${at}: "${line.text}" starts with a dot`).toBe(false);
+    ).toEqual([LINE]);
+    for (const line of lines)
       expect(Math.abs(line.centre - centre), `${at}: "${line.text}" is centred`).toBeLessThan(2);
-    }
     // The line itself sits centred under the full-width buttons.
     const fineBox = await fine.boundingBox();
     const buttons = await page.locator('.hero .actions').boundingBox();
@@ -443,7 +504,6 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
       ),
       at,
     ).toBeLessThan(2);
-    await expect(fine.locator('.fine-sep')).toBeHidden();
     await expect(fine.locator('a[href="#pricing"]')).toBeVisible();
     await shot(page, `hero-phone-${String(size.width)}`);
     await expectNoHorizontalScroll(page);
@@ -584,6 +644,8 @@ interface Review {
   at: (selector: string, file: string) => Promise<void>;
   /** Photographs the screen (or the whole page) as it is, as `file`. */
   photo: (file: string, fullPage?: boolean) => Promise<void>;
+  /** Clicks the first `selector`, as a visitor would, and waits until `open` matches. */
+  tap: (selector: string, open: string) => Promise<void>;
 }
 const REVIEW_PARTS: Record<string, (r: Review) => Promise<void>> = {
   'hero to pricing': async ({ page, at, photo }) => {
@@ -596,11 +658,11 @@ const REVIEW_PARTS: Record<string, (r: Review) => Promise<void>> = {
     await at('[aria-labelledby="who"]', 'industries');
     await at('.price-facts', 'pricing-details');
   },
-  'questions to footer': async ({ page, at, photo }) => {
+  'questions to footer': async ({ at, photo, tap }) => {
     await at('section[aria-labelledby="faq"]', 'faq-closed');
-    await page.locator('.faq-list summary').first().click();
+    await tap('.faq-list summary', '.faq-list details:first-child[open]');
     await at('section[aria-labelledby="faq"]', 'faq-one-open');
-    await page.locator('details.fine-row summary').first().click();
+    await tap('details.fine-row summary', 'details.fine-row[open]');
     await at('details.fine-row', 'faq-refunds-open');
     await at('section[aria-labelledby="contact"]', 'contact');
     await at('#closer-h', 'closer');
@@ -620,11 +682,29 @@ for (const scheduling of ['off', 'on'] as const)
         if (scheduling === 'off') await schedulingOff(page);
         await page.setViewportSize(size);
         await page.goto('/');
+        // A desktop at CSS pixels (see shot).
         const photo = (file: string, fullPage = false) =>
-          shot(page, `${name}-${file}-scheduling-${scheduling}`, fullPage);
+          shot(page, `${name}-${file}-scheduling-${scheduling}`, fullPage, name === 'desktop');
         await run({
           page,
           photo,
+          tap: async (selector, open) => {
+            // page.mouse, not Playwright's click: in WebKit at the iPhone's 3x
+            // its wait for the row to hold still costs a second or more.
+            const { x, y } = await page.evaluate((s) => {
+              const el = document.querySelector(s) as Element;
+              const below =
+                document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0;
+              let r = el.getBoundingClientRect();
+              if (r.top < below || r.bottom > innerHeight) {
+                el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                r = el.getBoundingClientRect();
+              }
+              return { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2 };
+            }, selector);
+            await page.mouse.click(x, y);
+            await expect(page.locator(open)).toBeAttached();
+          },
           at: async (selector, file) => {
             // Sections that only show with a switch on (the demo band, scheduling).
             if ((await page.locator(selector).count()) === 0) return;

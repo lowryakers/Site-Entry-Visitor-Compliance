@@ -20,12 +20,12 @@
 // plays the wide file. The poster is a <picture> behind the player that picks
 // its shape by the same width, so a page loads one poster. The spoken lines
 // (scenes.ts, `voice`) are the caption tracks and the transcript; the picture
-// shows only a short headline per shot, not the spoken words (decision 0117).
+// shows only a short headline per shot, not the spoken words (decision 0118).
 // English and Spanish caption tracks and the full transcript. The scripted
 // player has no <track> in its HTML: on iOS 18.7 a <track> child makes the
 // video fail with error 4 before it plays, so video-v10.js adds the tracks after
 // the video's metadata loads (data-track-en, data-track-es): none on by
-// default on an English page (decision 0117: each shot's headline carries the
+// default on an English page (decision 0118: each shot's headline carries the
 // gist; a Captions button under the player turns them on), Spanish
 // on by default on a Spanish one; if that still breaks playback it takes them off and
 // reloads once (decision 0062). The <noscript> player keeps its <track>s. The cut follows SCHEDULING_ENABLED:
@@ -48,7 +48,7 @@ export const VIDEO_TEXT = {
     es: 'Configuración, registro de visitantes y reserva de citas, de principio a fin.',
   },
   transcript: { en: 'Transcript', es: 'Transcripción' },
-  // The Captions button under the player (/site/video-v10.js, decision 0117).
+  // The Captions button under the player (/site/video-v10.js, decision 0118).
   captions: { en: 'Captions', es: 'Subtítulos' },
   fallback: {
     en: 'This browser does not play the video here.',

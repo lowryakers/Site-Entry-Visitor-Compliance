@@ -384,7 +384,7 @@ describe('/compare and /es/compare', () => {
       expect(graph.map((n) => n['@type'])).toEqual(['Organization', 'WebPage', 'BreadcrumbList']);
       expect(blocks[0]).not.toMatch(/aggregateRating|"review/i);
       const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1]);
-      expect(scripts).toEqual([' type="application/ld+json"', ' src="/site/menu-v1.js" defer']);
+      expect(scripts).toEqual([' type="application/ld+json"', ' src="/site/menu-v2.js" defer']);
       expect(html).not.toMatch(/\son[a-z]+=/i);
       expect(main(html)).not.toMatch(/<img|<svg|<picture|<script/);
     },

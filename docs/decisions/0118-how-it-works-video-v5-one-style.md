@@ -1,4 +1,4 @@
-# 0117 "See how it works", version 5 of the look: one style, timed to the voice
+# 0118 "See how it works", version 5 of the look: one style, timed to the voice
 
 **Status: Proposed (December 27, 2026).** Owner: Lowry, from his brief of
 December 27, 2026. Builds on decisions 0050 (the video), 0061 (file names and

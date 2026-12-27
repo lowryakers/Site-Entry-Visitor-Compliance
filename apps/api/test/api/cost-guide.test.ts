@@ -278,7 +278,7 @@ describe('the cost guide, in both languages', () => {
       const html = await get(path);
       expect(html).toMatch(/<table>\s*<caption>/);
       const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((m) => m[1]);
-      expect(scripts).toEqual([' type="application/ld+json"', ' src="/site/menu-v1.js" defer']);
+      expect(scripts).toEqual([' type="application/ld+json"', ' src="/site/menu-v2.js" defer']);
       expect(html).not.toMatch(/\son[a-z]+=/i);
     },
   );

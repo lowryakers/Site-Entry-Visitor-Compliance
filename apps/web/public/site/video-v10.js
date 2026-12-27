@@ -1,4 +1,4 @@
-// "See how it works" (decisions 0050, 0059, 0061, 0062, 0117; version 10). The <video> has
+// "See how it works" (decisions 0050, 0059, 0061, 0062, 0118; version 10). The <video> has
 // native controls and no <source> or <track> children. This script picks its file once, before
 // anything loads: the tall one on a screen up to 640px wide, the wide one
 // otherwise (data-src-tall, data-src-wide), and sets video.src. The visitor's
@@ -15,12 +15,12 @@
 // fail with error 4 on iOS 18.7, so the English and Spanish tracks
 // (data-track-en, data-track-es) are added here once the video's metadata has
 // loaded. On an English page none is on by default (the pictures carry a
-// headline per shot, decision 0117); on a Spanish page the Spanish track is on
+// headline per shot, decision 0118); on a Spanish page the Spanish track is on
 // (v9). If a media error follows, they are taken off and the same file
 // reloaded once, never more; the player then carries data-captions="off", the
 // Captions button is hidden again, and any note's code says "captions-off".
 //
-// The Captions button (v10, decision 0117), under the player: the native CC
+// The Captions button (v10, decision 0118), under the player: the native CC
 // control differs between browsers and iPhone Safari's inline player has none,
 // so this one turns the page language's track on and off. aria-pressed says
 // whether any track is showing, also when the native control changed it.

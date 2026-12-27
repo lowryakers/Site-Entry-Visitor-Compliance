@@ -311,7 +311,7 @@ test('an abort (load() again while loading) never shows the link', async ({ page
 
 // Decision 0062: no <track> in the player's HTML (it breaks playback on iOS
 // 18.7); video-v10.js adds both once the metadata has loaded. English page:
-// none showing (each shot's headline carries the gist, decision 0117).
+// none showing (each shot's headline carries the gist, decision 0118).
 // Spanish page: Spanish showing.
 for (const language of ['en', 'es'] as const) {
   test(`captions are added after the metadata loads; ${language === 'en' ? 'none' : 'Spanish'} on by default (${language} page)`, async ({
@@ -365,7 +365,7 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-// Decision 0117: English captions stay off by default, and a Captions button
+// Decision 0118: English captions stay off by default, and a Captions button
 // under the player (the native CC control varies, and iPhone Safari's inline
 // player has none) turns them on and off, with aria-pressed following.
 test('the Captions button: 44×44 at 390px, under the player, turns English captions on and off', async ({

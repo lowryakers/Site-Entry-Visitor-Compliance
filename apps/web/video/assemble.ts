@@ -1,6 +1,6 @@
 // Builds "See how it works" (decision 0050) from the clips record.ts made, in
 // two shapes for each cut: wide 1920x1080 for desktops, tall 1080x1350 (4:5)
-// for phones. Version 5 of the look (decision 0117): the opener's style from
+// for phones. Version 5 of the look (decision 0118): the opener's style from
 // start to finish, in Entrisa's palette:
 //
 // - A warm white canvas (#F6F4EF) with a faint blueprint grid, three-dot corner

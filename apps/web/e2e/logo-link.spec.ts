@@ -1,8 +1,8 @@
 // The public site's header logo is a link home, and a full touch target
-// (WCAG 2.5.5, Apple's 44pt): the logo link at least 44px tall, and where the
-// logo shows as a square mark (the demo's Entrisa mark, or the Spanish header's
-// cropped logo on phones), its link at least 44x44. The hit area grows around
-// the logo, never the logo itself.
+// (WCAG 2.5.5, Apple's 44pt): the logo link at least 44px tall. Since decision
+// 0117 the header shows the whole logo, the mark with the Entrisa wordmark, at
+// every width, in every language and with the demo on or off: never a square
+// mark alone. The hit area grows around the logo, never the logo itself.
 //
 // The header is built by one function from its language and the demo switch,
 // so rendering it for each pair covers every page's header, including a flag
@@ -12,9 +12,8 @@ import { layout } from '../../api/src/site/pages.ts';
 
 const TARGET = 44;
 const WIDTHS = [375, 1280] as const;
-/** The logo's drawn height at each width; a square mark is 32x32 wherever it shows. */
+/** The logo's drawn height at each width. */
 const LOGO_HEIGHT = { 375: 28, 1280: 34 } as const;
-const MARK = 32;
 const VARIANTS = (['en', 'es'] as const).flatMap((lang) =>
   [true, false].map((demo) => ({ lang, demo })),
 );
@@ -59,16 +58,14 @@ for (const { lang, demo } of VARIANTS) {
           wide: document.documentElement.scrollWidth > window.innerWidth,
         };
       });
-      // One image shows. Square, it is a mark: 32x32 and its link 44x44.
-      // Otherwise it is the logo at its own height, in a link 44px tall.
+      // One image shows: the whole logo at its own height (the wordmark makes it
+      // over four times as wide as tall), in a link 44px tall.
       expect(r.images, `${at} images shown`).toHaveLength(1);
       const image = r.images[0] ?? { w: 0, h: 0 };
-      const mark = image.w === image.h;
-      // The demo's mark, and the Spanish header's square logo, show only on phones.
-      expect(mark, `${at} shows a mark`).toBe(phone && (demo || lang === 'es'));
-      expect(image.h, `${at} logo drawn at its own size`).toBe(mark ? MARK : LOGO_HEIGHT[width]);
+      expect(image.w / image.h, `${at} the whole logo, wordmark too`).toBeGreaterThan(4);
+      expect(image.h, `${at} logo drawn at its own size`).toBe(LOGO_HEIGHT[width]);
       expect(r.h, `${at} link height`).toBeGreaterThanOrEqual(TARGET);
-      if (mark) expect(r.w, `${at} mark link width`).toBeGreaterThanOrEqual(TARGET);
+      expect(r.w, `${at} link width`).toBeGreaterThanOrEqual(TARGET);
       expect(r.wide, `${at} sideways scroll`).toBe(false);
       await ctx.close();
     }
