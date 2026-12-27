@@ -117,9 +117,6 @@ footer.bottom nav a:hover{text-decoration:underline}
   .wrap{padding:0 20px}
   header.top .wrap{min-height:64px;column-gap:8px}
   .brand img{height:28px}
-  nav.top{gap:2px;margin-left:auto}
-  nav.top a{padding:10px 8px;font-size:14.5px}
-  nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0;flex-direction:column;align-items:flex-start;gap:18px}
   .foot-qr{display:none}
@@ -128,15 +125,14 @@ footer.bottom nav a:hover{text-decoration:underline}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px;padding-bottom:4px}
   footer.bottom nav{justify-content:flex-start}
 }
-details.menu,header.top a.cta-m{display:none}
-/* Phones (480px and under): logo, Start free trial, menu button. The menu
-   holds Pricing and Sign in. At 360px and under the header CTA is left out
-   (it does not fit beside the logo and menu button); the hero's button is just below. */
-@media (max-width:480px){
+details.menu{display:none}
+/* Phones and portrait tablets (820px and under, decision 0117): the Entrisa logo
+   (mark and wordmark) and the menu button, nothing else. The menu holds Start
+   free trial first, then the demo while it is on, then Pricing and Sign in. */
+@media (max-width:820px){
   header.top nav.top{display:none}
   header.top .wrap{flex-wrap:nowrap}
-  header.top a.cta-m{display:inline-flex;margin-left:auto;white-space:nowrap;flex:none;padding:0 14px;font-size:14.5px}
-  details.menu{display:block;margin-left:6px}
+  details.menu{display:block;margin-left:auto}
   .menu-btn{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .menu-btn::-webkit-details-marker{display:none}
   .menu-btn::marker{content:''}
@@ -146,14 +142,15 @@ details.menu,header.top a.cta-m{display:none}
   details.menu[open] .menu-btn .i-close{display:inline}
   .menu-panel{position:absolute;left:0;right:0;top:100%;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 18px 32px -16px rgba(11,31,42,.28);padding:12px 20px 20px}
   .menu-panel nav{display:grid;gap:10px}
+  .menu-panel a.menu-cta{min-height:60px;font-size:20px}
   .menu-panel a.menu-row{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 22px;border-radius:18px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font:500 24px/1 var(--display);letter-spacing:-.015em}
   .menu-panel a.menu-row:hover{background:var(--paper-2)}
   .menu-panel a.menu-row:active{background:var(--line)}
   .menu-panel a.menu-row::after{content:'';width:9px;height:9px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg)}
   /* <details> stays open after an anchor jump; land the target below the open panel. */
-  html:has(details.menu[open]){scroll-padding-top:244px}
+  html:has(details.menu[open]){scroll-padding-top:316px}
+  html:has(header.top.has-demo details.menu[open]){scroll-padding-top:386px}
 }
-@media (max-width:360px){header.top a.cta-m{display:none}}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
 
 html{scroll-behavior:smooth}
@@ -231,8 +228,7 @@ html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-b
 .hero h1 .beat,.hero h1 .b2,.hero h1 .b3{display:block}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
-.fine strong{color:var(--ink)}
-.fine a.fine-price{color:var(--teal);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.fine a.fine-price{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 .stage{position:relative;height:700px}
 .block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:var(--glow),var(--stage)}
 .block::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
@@ -303,11 +299,8 @@ html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-b
   .chip.c1{left:14px;top:20px;right:auto}
   .chip.c2{right:14px;top:62px}
   .chip.c3{display:none}
-  /* The trial line centres under the full-width buttons in two lines, with no
-     dot left at the start of the second: "Cancel anytime" takes its own line. */
-  .fine{text-align:center;margin:16px auto 0;text-wrap:balance}
-  .fine-sep{display:none}
-  .fine-tail{display:block;margin-top:4px}
+  /* The price and trial line centres under the full-width buttons, on one line. */
+  .fine{text-align:center;margin:16px auto 0}
 }
 
 .problem{padding-bottom:96px}
@@ -640,11 +633,11 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
       <a href="https://app.entrisa.test/login">Sign in</a>
       <a class="cta cta-d" href="https://app.entrisa.test/signup">Start free trial</a>
     </nav>
-    <a class="cta cta-m" href="https://app.entrisa.test/signup">Start free trial</a>
     <details class="menu">
       <summary class="menu-btn" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
         <nav aria-label="Menu">
+          <a class="cta menu-cta" href="https://app.entrisa.test/signup">Start free trial</a>
           <a class="menu-row" href="/#pricing">Pricing</a>
           <a class="menu-row" href="https://app.entrisa.test/login">Sign in</a>
         </nav>
@@ -674,7 +667,7 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
         <a class="btn primary" href="https://app.entrisa.test/signup">Start free trial <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
         
       </div>
-      <p class="fine"><strong>14-day free trial</strong> · <a class="fine-price" href="#pricing">$49/month per location</a><span class="fine-sep"> · </span><span class="fine-tail">Cancel anytime</span></p>
+      <p class="fine"><a class="fine-price" href="#pricing">$49/month per location</a> · 14-day free trial</p>
     </div>
 
     <div class="stage" role="img" aria-label="Illustration, with sample data: a visitor's phone showing a health question and a signed set of site rules, next to a staff list titled On site now with four names and arrival times.">
@@ -1046,7 +1039,7 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
   </nav>
 </footer>
 <div class="foot-art" aria-hidden="true"><img src="/brand/footer-plant-panorama-v1.webp" alt="" width="1280" height="696" loading="lazy" decoding="async"></div></div>
-<script src="/site/menu-v1.js" defer></script>
+<script src="/site/menu-v2.js" defer></script>
 <script src="/site/industries-v1.js" defer></script>
 <script src="/site/video-v9.js" defer></script>
 <script src="/site/motion-v1.js" defer></script>

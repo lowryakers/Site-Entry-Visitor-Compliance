@@ -392,7 +392,7 @@ const fineLines = (page: Page) =>
     return { lines, centre: (box.left + box.right) / 2 };
   });
 
-test('the hero offers the trial (and the demo, while it is on), and its trial line wraps cleanly on a phone', async ({
+test('the hero offers the trial (and the demo, while it is on), and its price and trial line stays one line', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -405,12 +405,12 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
   await expect(page.locator('.hero a[href="#audit"]')).toHaveCount(0);
   await expect(page.locator('section#audit, #audit')).toHaveCount(1);
   const fine = page.locator('.hero .fine');
-  await expect(fine.locator('a[href="#pricing"]')).toHaveText(/^\$\d+\/month per location$/);
-  // Wide: one line, both dots showing.
-  expect((await fineLines(page)).lines.map((l) => l.text)).toEqual([
-    '14-day free trial · $49/month per location · Cancel anytime',
-  ]);
-  await expect(fine.locator('.fine-sep')).toBeVisible();
+  // One muted line (decision 0117): the price, still the link to Pricing, then the trial.
+  const LINE = '$49/month per location · 14-day free trial';
+  await expect(fine).toHaveText(LINE);
+  await expect(fine).not.toContainText('Cancel anytime');
+  await expect(fine.locator('a[href="#pricing"]')).toHaveText('$49/month per location');
+  expect((await fineLines(page)).lines.map((l) => l.text)).toEqual([LINE]);
   await shot(page, 'hero-desktop-1440');
   await expectNoHorizontalScroll(page);
 
@@ -427,11 +427,9 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
     expect(
       lines.map((l) => l.text),
       at,
-    ).toEqual(['14-day free trial · $49/month per location', 'Cancel anytime']);
-    for (const line of lines) {
-      expect(line.text.startsWith('·'), `${at}: "${line.text}" starts with a dot`).toBe(false);
+    ).toEqual([LINE]);
+    for (const line of lines)
       expect(Math.abs(line.centre - centre), `${at}: "${line.text}" is centred`).toBeLessThan(2);
-    }
     // The line itself sits centred under the full-width buttons.
     const fineBox = await fine.boundingBox();
     const buttons = await page.locator('.hero .actions').boundingBox();
@@ -443,7 +441,6 @@ test('the hero offers the trial (and the demo, while it is on), and its trial li
       ),
       at,
     ).toBeLessThan(2);
-    await expect(fine.locator('.fine-sep')).toBeHidden();
     await expect(fine.locator('a[href="#pricing"]')).toBeVisible();
     await shot(page, `hero-phone-${String(size.width)}`);
     await expectNoHorizontalScroll(page);

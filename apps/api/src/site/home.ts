@@ -92,8 +92,7 @@ const CSS_HERO = `
 .hero h1 .beat,.hero h1 .b2,.hero h1 .b3{display:block}
 .hero .actions{margin-top:34px}
 .fine{font-size:15px;color:var(--muted);margin:22px 0 0;max-width:30rem}
-.fine strong{color:var(--ink)}
-.fine a.fine-price{color:var(--teal);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.fine a.fine-price{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 .stage{position:relative;height:700px}
 .block{position:absolute;inset:0 0 0 24px;border-radius:var(--r-lg);overflow:hidden;background:var(--glow),var(--stage)}
 .block::before{content:'';position:absolute;inset:0;background-image:var(--dots);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 80%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%)}
@@ -164,11 +163,8 @@ const CSS_HERO = `
   .chip.c1{left:14px;top:20px;right:auto}
   .chip.c2{right:14px;top:62px}
   .chip.c3{display:none}
-  /* The trial line centres under the full-width buttons in two lines, with no
-     dot left at the start of the second: "Cancel anytime" takes its own line. */
-  .fine{text-align:center;margin:16px auto 0;text-wrap:balance}
-  .fine-sep{display:none}
-  .fine-tail{display:block;margin-top:4px}
+  /* The price and trial line centres under the full-width buttons, on one line. */
+  .fine{text-align:center;margin:16px auto 0}
 }
 `;
 
@@ -465,7 +461,7 @@ const hero = (signup: string, demo: boolean) => `<section class="hero" aria-labe
         ${trialButton(signup)}
         ${demoButton(demo)}
       </div>
-      <p class="fine"><strong>${String(TRIAL_DAYS)}-day free trial</strong> · <a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a><span class="fine-sep"> · </span><span class="fine-tail">Cancel anytime</span></p>
+      <p class="fine"><a class="fine-price" href="#pricing">$${String(PRICES.monthly)}/month per location</a> · ${String(TRIAL_DAYS)}-day free trial</p>
     </div>
 
     <div class="stage" role="img" aria-label="Illustration, with sample data: a visitor's phone showing a health question and a signed set of site rules, next to a staff list titled On site now with four names and arrival times.">
