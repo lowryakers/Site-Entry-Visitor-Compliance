@@ -47,8 +47,7 @@ for (const [name, size] of [
     }
     // The sticky header's backdrop blur, and the big shadows, switched off.
     await page.addStyleTag({
-      content:
-        'header.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+      content: 'header.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
     });
     await to(page, '[aria-labelledby="who"]');
     await frames(page);
@@ -74,13 +73,19 @@ test('profile industry cards', async ({ page }) => {
     await time(`click ${key}`, () => card.locator('.ind-btn').click());
     await time(`is-active ${key}`, () => card.and(page.locator('.is-active')).waitFor());
     await time(`view transition done ${key}`, () =>
-      page.evaluate(async () => {
-        const vt = document.getAnimations().filter((a) =>
-          String((a.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition'),
-        );
-        await Promise.all(vt.map((a) => a.finished));
-        return vt.length;
-      }).then((n) => console.log(`[profile] vt animations ${key}: ${String(n)}`)),
+      page
+        .evaluate(async () => {
+          const vt = document
+            .getAnimations()
+            .filter((a) =>
+              String((a.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith(
+                '::view-transition',
+              ),
+            );
+          await Promise.all(vt.map((a) => a.finished));
+          return vt.length;
+        })
+        .then((n) => console.log(`[profile] vt animations ${key}: ${String(n)}`)),
     );
     await time(`others hidden ${key}`, async () => {
       for (const other of await page.locator('.ind:not(.is-active) .ind-check').all())
@@ -106,12 +111,43 @@ test('profile contrast desktop screenshot', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(DESKTOP);
   await page.goto('/');
-  for (const top of [0, 900, 1800, 2700, 3600, 4500, 5400, 6300]) {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  console.log(`[profile] desktop page height ${String(height)}`);
+  for (let top = 0; top < height; top += 800) {
+    await page.evaluate((t) => {
+      scrollTo({ top: t, behavior: 'instant' });
+    }, top);
+    await time(`contrast still-wait at ${String(top)}`, () =>
+      page
+        .evaluate(async () => {
+          const els = [...document.querySelectorAll('main *')].slice(0, 4000);
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const snap = () => els.map((el) => JSON.stringify(el.getBoundingClientRect()));
+          let last = snap();
+          let n = 0;
+          for (let still = 0; still < 3 && n < 120; n += 1) {
+            await frame();
+            const now = snap();
+            still = now.every((r, i) => r === last[i]) ? still + 1 : 0;
+            last = now;
+          }
+          return n;
+        })
+        .then((n) => console.log(`[profile] frames to still at ${String(top)}: ${String(n)}`)),
+    );
+    await time(`contrast desktop css shot at ${String(top)}`, () =>
+      page.screenshot({ scale: 'css' }),
+    );
+  }
+  await page.addStyleTag({
+    content: 'header.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+  });
+  for (let top = 0; top < height; top += 1600) {
     await page.evaluate((t) => {
       scrollTo({ top: t, behavior: 'instant' });
     }, top);
     await frames(page);
-    await time(`contrast desktop css shot at ${String(top)}`, () =>
+    await time(`contrast desktop css shot, no header blur, at ${String(top)}`, () =>
       page.screenshot({ scale: 'css' }),
     );
   }
