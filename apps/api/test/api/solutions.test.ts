@@ -284,7 +284,9 @@ describe('the solution pages (decision 0051)', () => {
 
   it('say what Entrisa records for a standard or a law, and link its source', async () => {
     const food = main((await get(on, '/food-plant-visitor-sign-in')).body);
-    expect(food).toContain('helps you keep the visitor records SQF auditors ask for');
+    expect(food).toContain(
+      'helps you keep the visitor records SQF, BRCGS, FDA, and CFIA auditors ask for',
+    );
     expect(food).toContain(`<a href="${FDA_PERSONNEL_RULE}">FDA’s personnel rule</a>`);
     // No clause numbers from SQF; the source for SQF itself is sqfi.com.
     expect(food).not.toMatch(/\b\d{1,2}\.\d+\.\d+/);

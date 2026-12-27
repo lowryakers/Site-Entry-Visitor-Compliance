@@ -24,7 +24,7 @@ export function leadContactOf(
   if (!settings.phoneCapture) return null;
   const phone = request.phone?.trim() ?? '';
   if (!request.smsConsent) return null;
-  if (!phone) throw badRequest('Enter a mobile number to be texted, or untick the box.');
+  if (!phone) throw badRequest('Enter a mobile number to be texted, or uncheck the box.');
   if (request.smsConsent.textVersion !== SMS_CONSENT.version)
     throw badRequest('The texting consent wording was just updated. Please reload the page.');
   const e164 = toNanpE164(phone);

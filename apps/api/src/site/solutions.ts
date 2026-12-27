@@ -110,8 +110,8 @@ export const SOLUTIONS: readonly Solution[] = [
       es: 'Registro de visitantes para plantas de alimentos que detiene en la puerta a quien llega enfermo',
     },
     lead: {
-      en: `Visitors, contractors and drivers scan a QR code at your door, answer your health questions and sign your food safety rules on their own phone. ${P} helps you keep the visitor records SQF auditors ask for, without a paper book or a lobby kiosk.`,
-      es: `Visitantes, contratistas y conductores escanean un código QR en su puerta, responden sus preguntas de salud y firman sus reglas de inocuidad en su propio teléfono. ${P} le ayuda a guardar los registros de visitantes que piden los auditores de SQF, sin libro de papel ni quiosco en la recepción.`,
+      en: `Visitors, contractors and drivers scan a QR code at your door, answer your health questions and sign your food safety rules on their own phone. ${P} helps you keep the visitor records SQF, BRCGS, FDA, and CFIA auditors ask for, without a paper book or a lobby kiosk.`,
+      es: `Visitantes, contratistas y conductores escanean un código QR en su puerta, responden sus preguntas de salud y firman sus reglas de inocuidad en su propio teléfono. ${P} le ayuda a guardar los registros de visitantes que piden los auditores de SQF, BRCGS, la FDA y la CFIA, sin libro de papel ni quiosco en la recepción.`,
     },
     steps: [
       {
