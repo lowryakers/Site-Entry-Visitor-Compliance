@@ -69,14 +69,25 @@ jobs:
     # own limit. The single job reached its 25-minute limit at ~24 minutes for
     # the full suite. The iPhone (WebKit) job runs 20-29 minutes and once ran
     # out of time while uploading its results with no test failing, so it gets
-    # 45 minutes; the others keep 30.
-    name: Browser tests (${{ matrix.project }})
+    # 45 minutes; the others keep 30. At 30 minutes for 753 tests it was split
+    # into two Playwright shards (--shard=1/2, 2/2), each with the same 45:
+    # every test runs in exactly one of them (the config is fullyParallel, so
+    # the split is by test, not by file).
+    name: Browser tests (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.project == 'phone-iphone' && 45 || 30 }}
     strategy:
       fail-fast: false
       matrix:
-        project: [phone-android, tablet-kiosk, phone-iphone]
+        include:
+          - project: phone-android
+          - project: tablet-kiosk
+          - project: phone-iphone
+            shard: 1
+            shards: 2
+          - project: phone-iphone
+            shard: 2
+            shards: 2
     # Playwright's own image has the browsers and their system packages
     # preinstalled, so the job never waits on an apt mirror (one took 18 min
     # and cancelled PR #35). The tag must match @playwright/test in
@@ -108,7 +119,7 @@ jobs:
           echo "CPUs: $cpus"
           echo "Model: $model"
           echo "Memory: $memory"
-          echo "::notice title=Runner (${{ matrix.project }})::$cpus CPUs, $model, $memory"
+          echo "::notice title=Runner (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})::$cpus CPUs, $model, $memory"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -145,13 +156,13 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=${{ matrix.project }}
+          pnpm --filter @app/web e2e --project=${{ matrix.project }} ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }}
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-screenshots-${{ matrix.project }}
+          name: e2e-screenshots-${{ matrix.project }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: apps/web/.e2e/screenshots
           if-no-files-found: ignore
           retention-days: 7
@@ -163,13 +174,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
 
-  # The one status to require: green only when every device's job is green.
+  # The one status to require: green only when every job of the e2e matrix
+  # (each device, and both iPhone shards) is green. needs.e2e.result is
+  # "success" only if all of them succeeded; a failed, cancelled or skipped one
+  # makes it something else, and this job fails.
   browser-tests:
     name: Browser tests
     needs: e2e
@@ -177,7 +191,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: All three devices passed
+      - name: Every device and shard passed
         run: |
           echo "e2e matrix result: ${{ needs.e2e.result }}"
           test "${{ needs.e2e.result }}" = success
