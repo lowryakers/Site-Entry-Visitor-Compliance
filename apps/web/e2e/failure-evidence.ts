@@ -112,21 +112,51 @@ export function recordMediaEvents(kept: number): void {
     'abort',
     'error',
   ];
+  const idOf = (m: HTMLMediaElement) => {
+    let id = ids.get(m);
+    if (id === undefined) {
+      id = elements.push(m);
+      ids.set(m, id);
+    }
+    return id;
+  };
+  const stamp = () => `+${String(Math.round(performance.now() - start))}ms`;
+  const state = (m: HTMLMediaElement) =>
+    `at=${m.currentTime.toFixed(3)} ready=${String(m.readyState)}${m.seeking ? ' seeking' : ''}${m.paused ? ' paused' : ''}${m.isConnected ? '' : ' detached'}`;
+  const note = (line: string) => {
+    events.push(line);
+    if (events.length > kept) events.splice(0, events.length - kept);
+  };
+  // Every play() the page makes, and how it ended. A test's own wrapper
+  // installed later (stickPlays, holdSeeks) answers some calls itself; those
+  // reach this only when it passes them on.
+  const ownPlay = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'play')?.value as (
+    this: HTMLMediaElement,
+  ) => Promise<void>;
+  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    const id = idOf(this);
+    note(`${stamp()} #${String(id)} play() called ${state(this)}`);
+    const answer = ownPlay.call(this);
+    answer.then(
+      () => {
+        note(`${stamp()} #${String(id)} play() resolved ${state(this)}`);
+      },
+      (e: unknown) => {
+        const err = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+        note(`${stamp()} #${String(id)} play() rejected ${err} ${state(this)}`);
+      },
+    );
+    return answer;
+  };
   for (const name of names)
     window.addEventListener(
       name,
       (e) => {
         const m = e.target;
         if (!(m instanceof HTMLMediaElement)) return;
-        let id = ids.get(m);
-        if (id === undefined) {
-          id = elements.push(m);
-          ids.set(m, id);
-        }
-        events.push(
-          `+${String(Math.round(performance.now() - start))}ms #${String(id)} ${name} at=${m.currentTime.toFixed(3)} ready=${String(m.readyState)}${m.seeking ? ' seeking' : ''}${m.paused ? ' paused' : ''}${m.isConnected ? '' : ' detached'}${m.error ? ` error=${String(m.error.code)}` : ''}`,
+        note(
+          `${stamp()} #${String(idOf(m))} ${name} ${state(m)}${m.error ? ` error=${String(m.error.code)}` : ''}`,
         );
-        if (events.length > kept) events.splice(0, events.length - kept);
       },
       true,
     );
