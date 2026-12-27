@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { type Browser, test } from '@playwright/test';
 import { signUpSite } from '../e2e/accounts.ts';
 import { generate } from './generate.ts';
-import { scenesOf } from './scenes.ts';
+import { isRecorded, scenesOf } from './scenes.ts';
 
 const CUT = process.env.VIDEO_CUT === 'core' ? 'core' : 'full';
 const OUT = fileURLToPath(new URL(`./.out/${CUT}/`, import.meta.url));
@@ -64,7 +64,8 @@ async function sampleLogo(
 
 test('record every scene', async ({ browser, baseURL }) => {
   mkdirSync(OUT, { recursive: true });
-  const scenes = scenesOf(CUT);
+  // Ready-made clips (a testimonial) are not recorded: assemble.ts reads their files.
+  const scenes = scenesOf(CUT).filter(isRecorded);
   const booking = scenes.some((s) => s.id === 'booking');
   // Set-up, not recorded: a sample food site, its owner signed in, and, for the
   // full cut, booking on.
@@ -77,6 +78,14 @@ test('record every scene', async ({ browser, baseURL }) => {
   // The file input is visually hidden behind its label, as for a visitor.
   await setup.getByLabel('Choose a logo').setInputFiles(await sampleLogo(browser, origin));
   await setup.getByRole('img', { name: /logo/i }).first().waitFor();
+  // "Tell another plant manager" (decision 0100) would sit above On site's list
+  // in the recording: answered "Not now" here, off camera, as the card's own
+  // button does (it shows only once the site has had a visitor).
+  const notNow = await setup.request.post('/api/staff/share-prompt', {
+    headers: { origin },
+    data: { action: 'dismissed' },
+  });
+  if (!notNow.ok()) throw new Error(`share-prompt: ${String(notNow.status())}`);
   let bookingPath = '';
   if (booking) {
     const settings = await setup.request.get('/api/staff/schedule/settings');

@@ -1,6 +1,6 @@
 // "See how it works" (decision 0050): the video on the front page, served from
 // our own origin with no change to the Content Security Policy.
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -295,22 +295,18 @@ describe('the how-it-works video', () => {
     await app.close();
   });
 
-  it('keeps every earlier version of the files: video 6 is byte for byte 5, captions 7 are 6 and 5', () => {
+  it('keeps only the files the page names in public/media: no earlier version left behind', () => {
+    // Every name carries -vN and is cached for a year, so a new version is a
+    // new file, and the one it replaces is deleted in the same change
+    // (decision 0116): a file nothing names is never shipped.
     const media = fileURLToPath(new URL('../../../web/public/media/', import.meta.url));
-    for (const cut of ['full', 'core'] as const) {
-      for (const name of [HOW_IT_WORKS[cut].mp4, HOW_IT_WORKS[cut].mp4Tall]) {
-        expect(name, name).toMatch(/-v6\.mp4$/);
-        const v5 = readFileSync(join(media, name.replace(/-v6\./, '-v5.')));
-        expect(readFileSync(join(media, name)).equals(v5), name).toBe(true);
-      }
-      for (const name of [HOW_IT_WORKS[cut].en, HOW_IT_WORKS[cut].es]) {
-        expect(name, name).toMatch(/-v7\.vtt$/);
-        for (const earlier of ['-v6.', '-v5.']) {
-          const old = readFileSync(join(media, name.replace(/-v7\./, earlier)));
-          expect(readFileSync(join(media, name)).equals(old), `${name} vs ${earlier}`).toBe(true);
-        }
-      }
-    }
+    const named = new Set<string>([HOW_IT_WORKS.poster, HOW_IT_WORKS.posterTall]);
+    for (const cut of ['full', 'core'] as const)
+      for (const key of ['mp4', 'mp4Tall', 'en', 'es'] as const) named.add(HOW_IT_WORKS[cut][key]);
+    expect(readdirSync(media).sort()).toEqual([...named].sort());
+    // The pictures' version and the posters' move together; the captions keep
+    // theirs until their bytes change.
+    expect(HOW_IT_WORKS.poster).toBe(`how-it-works-poster-v${String(HOW_IT_WORKS.version)}.jpg`);
   });
 
   it('serves the v7 captions like the videos: strong ETag, ranges, If-Range, never compressed', async () => {

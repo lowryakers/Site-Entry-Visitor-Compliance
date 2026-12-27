@@ -12,6 +12,7 @@ import { COMPANY } from '@app/shared/legal';
 import { PRICES, TRIAL_DAYS } from '@app/shared/plans';
 import { HORIZON_DAYS, STEP_MINUTES } from '../domain/slots.ts';
 import { DOCUMENT_REMINDER_DAYS } from '../jobs.ts';
+import { HOW_IT_WORKS } from './how-it-works.gen.ts';
 import { escapeHtml, type JsonLdNode, layout, softwareApplication } from './pages.ts';
 import { publicPage } from './registry.ts';
 
@@ -988,12 +989,13 @@ export const SOLUTIONS: readonly Solution[] = [
       },
     ],
     figure: {
-      file: '/media/how-it-works-poster-v3.jpg',
+      // The video's own poster (apps/web/video): its name follows each new version.
+      file: `/media/${HOW_IT_WORKS.poster}`,
       width: 1920,
       height: 1080,
       alt: {
-        en: 'A phone showing a visitor pass for Ana Ruiz at Sample Foods, Plant 1, with a Sign out button.',
-        es: 'Un teléfono con el pase de visitante de Ana Ruiz en Sample Foods, Planta 1, con un botón para cerrar la visita.',
+        en: 'A phone showing a visitor pass for Sam Lee at Sample Foods, Plant 1, with a Sign out button.',
+        es: 'Un teléfono con el pase de visitante de Sam Lee en Sample Foods, Planta 1, con un botón para cerrar la visita.',
       },
       caption: {
         en: 'Sample data: the pass on the phone after checking in.',

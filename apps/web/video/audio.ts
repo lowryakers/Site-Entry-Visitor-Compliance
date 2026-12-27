@@ -21,7 +21,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { cues, type Cut } from './scenes.ts';
+import { fileURLToPath } from 'node:url';
+import { cues, scenesOf, type Cut } from './scenes.ts';
+
+const CLIPS = fileURLToPath(new URL('./clips/', import.meta.url));
 
 /** The voice: the engine, and the voice within it. */
 export const VOICE = { engine: 'kokoro-82m-v1.0', name: 'af_heart' };
@@ -130,7 +133,15 @@ function voiceover(cut: Cut, dir: string, total: number): { file: string; lines:
   const lines: Spoken[] = [];
   const unfit: string[] = [];
   const clips: string[] = [];
+  // A ready-made clip with its own sound (a testimonial) speaks for itself:
+  // its lines are not read, its sound is laid at its scene instead (below).
+  const speaking = new Set(
+    scenesOf(cut)
+      .filter((s) => s.clip?.sound)
+      .map((s) => s.id),
+  );
   cues(cut, 'en', 'voice').forEach((cue, i) => {
+    if (speaking.has(cue.scene)) return;
     const raw = `${dir}line-${String(i)}.wav`;
     run(python, [TTS, '--voice', VOICE.name, '--out', raw, '--speed', String(SPEED)], cue.text, {
       KOKORO_MODEL: model,
@@ -154,6 +165,7 @@ function voiceover(cut: Cut, dir: string, total: number): { file: string; lines:
     clips.push(clip);
   });
   if (unfit.length) throw new Error(`audio: lines that do not fit their cue:\n${unfit.join('\n')}`);
+  if (speaking.size) clips.push(...clipSound(cut, dir, clips, lines));
   const file = `${dir}voice.wav`;
   ffmpeg([
     ...clips.flatMap((c) => ['-i', c]),
@@ -162,6 +174,48 @@ function voiceover(cut: Cut, dir: string, total: number): { file: string; lines:
     ...['-map', '[a]', '-ar', String(RATE), file],
   ]);
   return { file, lines };
+}
+
+/**
+ * The sound of each ready-made clip that has its own (scenes.ts, `clip.sound`),
+ * as long as its scene, at the voice's loudness, laid at its scene's start. Each
+ * is added to `lines`, so the music ducks under it as under the voice.
+ */
+export function clipSound(cut: Cut, dir: string, voiced: string[], lines: Spoken[]): string[] {
+  // The read lines' loudness, for the clips to match.
+  let level = -20;
+  if (voiced.length) {
+    const read = `${dir}read.wav`;
+    ffmpeg([
+      ...voiced.flatMap((c) => ['-i', c]),
+      '-filter_complex',
+      `${voiced.map((_, i) => `[${String(i)}:a]`).join('')}amix=inputs=${String(voiced.length)}:normalize=0:duration=longest[a]`,
+      ...['-map', '[a]', read],
+    ]);
+    level = Math.min(-10, Math.max(-40, loudnessOf(read).lufs));
+  }
+  const out: string[] = [];
+  let at = 0;
+  for (const scene of scenesOf(cut)) {
+    if (scene.clip?.sound) {
+      const file = `${dir}clip-${scene.id}.wav`;
+      ffmpeg([
+        ...['-i', `${CLIPS}${scene.clip.file}`, '-vn', '-af'],
+        `aresample=${String(RATE)},atrim=0:${scene.seconds.toFixed(3)},loudnorm=I=${level.toFixed(1)}:TP=-3:LRA=11,aresample=${String(RATE)},adelay=${String(Math.round(at * 1000))}:all=1`,
+        ...['-ac', '1', file],
+      ]);
+      lines.push({
+        text: scene.id,
+        start: at,
+        seconds: Math.min(scene.seconds, durationOf(file) - at),
+        tempo: 1,
+      });
+      out.push(file);
+    }
+    at += scene.seconds;
+  }
+  lines.sort((a, b) => a.start - b.start);
+  return out;
 }
 
 // I-vi-IV-V in C major, low and close: C, Am, F, G (Hz).
