@@ -19,13 +19,14 @@
 // emptied again if the video starts. Without JavaScript a <noscript> player
 // plays the wide file. The poster is a <picture> behind the player that picks
 // its shape by the same width, so a page loads one poster. The spoken lines
-// (scenes.ts, `voice`) are the caption tracks and the transcript; the cards in
-// the picture stay as drawn.
+// (scenes.ts, `voice`) are the caption tracks and the transcript; the picture
+// shows only a short headline per shot, not the spoken words (decision 0117).
 // English and Spanish caption tracks and the full transcript. The scripted
 // player has no <track> in its HTML: on iOS 18.7 a <track> child makes the
 // video fail with error 4 before it plays, so video-v9.js adds the tracks after
 // the video's metadata loads (data-track-en, data-track-es): none on by
-// default on an English page (the English is drawn into the picture), Spanish
+// default on an English page (decision 0062's rule, from when the English was
+// drawn into the picture; since decision 0117 it is not), Spanish
 // on by default on a Spanish one; if that still breaks playback it takes them off and
 // reloads once (decision 0062). The <noscript> player keeps its <track>s. The cut follows SCHEDULING_ENABLED:
 // booking is never shown while it is off for customers. The front page is

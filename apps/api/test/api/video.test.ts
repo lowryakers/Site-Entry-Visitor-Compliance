@@ -11,7 +11,15 @@ import { buildServer, DEFAULT_PUBLIC_URL } from '../../src/server.ts';
 import { HOW_IT_WORKS } from '../../src/site/how-it-works.gen.ts';
 import { VIDEO_TEXT } from '../../src/site/video.ts';
 import { runtimeDatabase } from '../support/db.ts';
-import { SCENES, transcript, captions, fileOf } from '../../../web/video/scenes.ts';
+import {
+  SCENES,
+  transcript,
+  captions,
+  fileOf,
+  spokenOf,
+  timeline,
+  voiceGaps,
+} from '../../../web/video/scenes.ts';
 import { transcriptModule } from '../../../web/video/generate.ts';
 import { readFileSync, utimesSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -145,9 +153,60 @@ describe('the how-it-works video', () => {
       expect(text.es, key).not.toBe('');
     }
     for (const scene of SCENES) {
-      expect(scene.captions.es.length, scene.id).toBe(scene.captions.en.length);
       expect(scene.voice.es.length, scene.id).toBe(scene.voice.en.length);
       for (const line of scene.voice.es) expect(line, scene.id).not.toBe('');
+    }
+  });
+
+  it('draws one shot per spoken line, each with a short headline and one key phrase', () => {
+    // Decision 0117: no spoken words in the pictures, a 3-to-6-word headline
+    // per shot instead, its key phrase (**…**) in Sunset Orange naming what the
+    // ring marks. The opener opens the video and nowhere else.
+    SCENES.forEach((scene, n) => {
+      expect(scene.shots.length, scene.id).toBe(scene.voice.en.length);
+      scene.shots.forEach((shot, i) => {
+        if (shot.kind === 'opener') {
+          expect([n, i], scene.id).toEqual([0, 0]);
+          return;
+        }
+        // A headline is 3 to 6 words; a type-only beat a punchline of 1 to 4.
+        const words = shot.headline.replace(/\*\*/g, '').split(/\s+/);
+        expect(words.length, shot.headline).toBeGreaterThanOrEqual(shot.kind === 'type' ? 1 : 3);
+        expect(words.length, shot.headline).toBeLessThanOrEqual(shot.kind === 'type' ? 4 : 6);
+        expect(shot.headline.match(/\*\*[^*]+\*\*/g), shot.headline).toHaveLength(1);
+        if (shot.kind === 'screen') expect(scene.clip, scene.id).toBeUndefined();
+      });
+    });
+  });
+
+  it('times every cut to its voice: no pause in it longer than allowed', () => {
+    // Decision 0117: each scene is its voice clips, at most 0.25 s between
+    // lines and about 0.3 s after its last; each line's shot starts on its
+    // first word; no pause over 0.4 s but the one of about 0.5 s before the
+    // end card. The limits are written here, not read from scenes.ts.
+    for (const cut of ['full', 'core'] as const) {
+      const { lines, endCard, total } = timeline(cut);
+      for (const { after, kind, gap } of voiceGaps(cut)) {
+        expect(gap, after).toBeGreaterThan(0);
+        if (kind === 'line') expect(gap, `${cut}: after "${after}"`).toBeLessThanOrEqual(0.25);
+        if (kind === 'scene') expect(gap, `${cut}: after "${after}"`).toBeLessThanOrEqual(0.3);
+        if (kind === 'end') {
+          expect(gap, `${cut}: before the end card`).toBeGreaterThanOrEqual(0.4);
+          expect(gap, `${cut}: before the end card`).toBeLessThanOrEqual(0.55);
+        }
+      }
+      lines.forEach((line, i) => {
+        // Each line is as long as its measured clip, and its shot runs from its
+        // first word to the next line's.
+        expect(line.end - line.start, line.text).toBeCloseTo(spokenOf(line.text), 6);
+        expect(line.until, line.text).toBe(lines[i + 1]?.start ?? endCard);
+        expect(line.start * 30, line.text).toBeCloseTo(
+          i === 0 ? 4.5 : Math.round(line.start * 30),
+          6,
+        );
+      });
+      expect(total).toBeCloseTo(endCard + 3.5, 6);
+      expect(HOW_IT_WORKS[cut].seconds).toBe(Math.round(total * 1000) / 1000);
     }
   });
 

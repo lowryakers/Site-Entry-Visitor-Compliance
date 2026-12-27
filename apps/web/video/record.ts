@@ -1,14 +1,15 @@
 // Records the scenes of one cut of "See how it works" (decision 0050), VIDEO_CUT
-// full or core, into video/.out/<cut>/<scene>.webm, then writes every caption
-// track and the front page's transcript from scenes.ts. record.sh runs it once
+// full or core, into video/.out/<cut>/<scene>.webm, with each shot's mark (when
+// it opens and where its ring and crop are) in marks.json, then writes every
+// caption track and the front page's transcript from scenes.ts. record.sh runs it once
 // per cut; assemble.sh turns the clips into the cuts. Sample data only: a
 // made-up site, signed up here, on the local test servers.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { type Browser, test } from '@playwright/test';
+import { type Browser, type Locator, test } from '@playwright/test';
 import { signUpSite } from '../e2e/accounts.ts';
 import { generate } from './generate.ts';
-import { isRecorded, scenesOf } from './scenes.ts';
+import { isRecorded, scenesOf, type Part, type SceneContext } from './scenes.ts';
 
 const CUT = process.env.VIDEO_CUT === 'core' ? 'core' : 'full';
 const OUT = fileURLToPath(new URL(`./.out/${CUT}/`, import.meta.url));
@@ -17,6 +18,21 @@ const OUT = fileURLToPath(new URL(`./.out/${CUT}/`, import.meta.url));
 // timezoneId).
 const OFFSET_MS = Number(process.env.VIDEO_FAKETIME_OFFSET ?? 0) * 1000;
 const fakeNow = () => new Date(Date.now() + OFFSET_MS);
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** A shot's mark (scenes.ts): when, in seconds into the recording, and where. */
+export interface Mark {
+  t: number;
+  focus: Box;
+  frame: Box;
+  /** The ring goes round the whole phone. */
+  screen: boolean;
+}
 
 const SIZE = {
   phone: { width: 390, height: 844 },
@@ -106,6 +122,8 @@ test('record every scene', async ({ browser, baseURL }) => {
   await setupContext.close();
 
   const timings: Record<string, number> = {};
+  /** Per scene, per mark: seconds into its recording, and the ring's and the crop's boxes. */
+  const marks: Record<string, Record<string, Mark>> = {};
   for (const scene of scenes) {
     const context = await browser.newContext({
       baseURL: origin,
@@ -124,12 +142,41 @@ test('record every scene', async ({ browser, baseURL }) => {
     page.once('load', () => {
       timings[scene.id] = (Date.now() - started) / 1000;
     });
-    await scene.steps({ page, qrPath: site.qrPath, bookingPath });
+    const own: Record<string, Mark> = {};
+    marks[scene.id] = own;
+    const size = SIZE[scene.viewport];
+    const boxOf = async (part: Part | 'screen'): Promise<Box> => {
+      if (part === 'screen') return { x: 0, y: 0, w: size.width, h: size.height };
+      const boxes: Box[] = [];
+      const list: readonly Locator[] = Array.isArray(part) ? part : [part as Locator];
+      for (const l of list) {
+        const b = await l.boundingBox();
+        if (!b) throw new Error(`${scene.id}: a mark's part is not on screen`);
+        boxes.push({ x: b.x, y: b.y, w: b.width, h: b.height });
+      }
+      const x = Math.min(...boxes.map((b) => b.x));
+      const y = Math.min(...boxes.map((b) => b.y));
+      const w = Math.max(...boxes.map((b) => b.x + b.w)) - x;
+      const h = Math.max(...boxes.map((b) => b.y + b.h)) - y;
+      return { x, y, w, h };
+    };
+    const mark: SceneContext['mark'] = async (name, focus, frame) => {
+      const t = (Date.now() - started) / 1000;
+      const ring = await boxOf(focus);
+      own[name] = {
+        t,
+        focus: ring,
+        frame: frame ? await boxOf(frame) : ring,
+        screen: focus === 'screen',
+      };
+    };
+    await scene.steps({ page, qrPath: site.qrPath, bookingPath, mark });
     await context.close();
     await page.video()?.saveAs(`${OUT}${scene.id}.webm`);
     await page.video()?.delete();
   }
   writeFileSync(`${OUT}timings.json`, JSON.stringify(timings, null, 2));
+  writeFileSync(`${OUT}marks.json`, JSON.stringify(marks, null, 2));
 
   // Captions and transcript, generated from scenes.ts.
   generate();
