@@ -4,8 +4,8 @@ export const HOW_IT_WORKS = {
   "poster": "how-it-works-poster-v5.jpg",
   "posterTall": "how-it-works-poster-tall-v5.jpg",
   "full": {
-    "mp4": "how-it-works-v9.mp4",
-    "mp4Tall": "how-it-works-tall-v9.mp4",
+    "mp4": "how-it-works-v8.mp4",
+    "mp4Tall": "how-it-works-tall-v8.mp4",
     "en": "how-it-works-captions-en-v8.vtt",
     "es": "how-it-works-captions-es-v8.vtt",
     "seconds": 38.667,
@@ -25,8 +25,8 @@ export const HOW_IT_WORKS = {
     ]
   },
   "core": {
-    "mp4": "how-it-works-core-v9.mp4",
-    "mp4Tall": "how-it-works-core-tall-v9.mp4",
+    "mp4": "how-it-works-core-v8.mp4",
+    "mp4Tall": "how-it-works-core-tall-v8.mp4",
     "en": "how-it-works-core-captions-en-v8.vtt",
     "es": "how-it-works-core-captions-es-v8.vtt",
     "seconds": 33.133,

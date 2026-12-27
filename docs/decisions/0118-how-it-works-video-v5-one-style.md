@@ -95,13 +95,3 @@ focus, frame)` when a shot's screen is ready; the recording writes when,
   bottom.
 - **Crossfades between shots**: the brief asks for quick cuts, and a fade
   would show the new headline over the old screen.
-
-## Addendum, December 27, 2026: videos version 9 (decision 0021 wording)
-
-The audit export's intro in the Visit log no longer says "answers" ("Every
-visit in these dates, with signatures and the exact wording signed."), and the
-"Every visit, in **one PDF**." shot shows it. Only that shot was drawn again,
-from a new recording, with `assemble.sh --shot pdf` (README): every other
-frame, the sound, the timing, the posters (`-v5`) and the caption tracks (`-v8`,
-the same bytes) are unchanged. Videos are version 9 (`MP4_VERSION = 9`); the
-`-v8` videos are deleted.
