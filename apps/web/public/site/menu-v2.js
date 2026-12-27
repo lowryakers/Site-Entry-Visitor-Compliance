@@ -1,11 +1,14 @@
 // The public header's phone menu (details.menu) closes by itself when the
-// visitor picks a link in it, scrolls, presses Escape or taps outside it.
-// Without this file the menu still opens and closes with its button (decision 0029).
+// visitor picks a link in it, scrolls, presses Escape or taps outside it, and its
+// button says whether it is open (aria-expanded, decision 0117). Without this
+// file the menu still opens and closes with its button (decision 0029).
 (() => {
   const menu = document.querySelector('details.menu');
   if (!menu) return;
   const summary = menu.querySelector('summary');
   let openedAt = window.scrollY;
+  const expanded = () => summary.setAttribute('aria-expanded', String(menu.open));
+  expanded();
 
   const close = () => {
     if (menu.open) menu.open = false;
@@ -21,6 +24,7 @@
 
   menu.addEventListener('toggle', () => {
     openedAt = window.scrollY;
+    expanded();
   });
 
   // A scroll with the menu open closes it. Small moves (rubber-banding) are ignored.

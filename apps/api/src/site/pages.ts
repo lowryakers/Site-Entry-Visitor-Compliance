@@ -411,9 +411,6 @@ footer.bottom nav a:hover{text-decoration:underline}
   .wrap{padding:0 20px}
   header.top .wrap{min-height:64px;column-gap:8px}
   .brand img{height:28px}
-  nav.top{gap:2px;margin-left:auto}
-  nav.top a{padding:10px 8px;font-size:14.5px}
-  nav.top a.cta{padding:0 14px;margin-left:2px}
   main.doc{padding:32px 20px 72px}
   .footlogo{padding:48px 20px 0;flex-direction:column;align-items:flex-start;gap:18px}
   .foot-qr{display:none}
@@ -422,15 +419,14 @@ footer.bottom nav a:hover{text-decoration:underline}
   footer.bottom{grid-template-columns:1fr;padding-left:20px;padding-right:20px;padding-bottom:4px}
   footer.bottom nav{justify-content:flex-start}
 }
-details.menu,header.top a.cta-m{display:none}
-/* Phones (480px and under): logo, Start free trial, menu button. The menu
-   holds Pricing and Sign in. At 360px and under the header CTA is left out
-   (it does not fit beside the logo and menu button); the hero's button is just below. */
-@media (max-width:480px){
+details.menu{display:none}
+/* Phones and portrait tablets (820px and under, decision 0117): the Entrisa logo
+   (mark and wordmark) and the menu button, nothing else. The menu holds Start
+   free trial first, then the demo while it is on, then Pricing and Sign in. */
+@media (max-width:820px){
   header.top nav.top{display:none}
   header.top .wrap{flex-wrap:nowrap}
-  header.top a.cta-m{display:inline-flex;margin-left:auto;white-space:nowrap;flex:none;padding:0 14px;font-size:14.5px}
-  details.menu{display:block;margin-left:6px}
+  details.menu{display:block;margin-left:auto}
   .menu-btn{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .menu-btn::-webkit-details-marker{display:none}
   .menu-btn::marker{content:''}
@@ -440,63 +436,24 @@ details.menu,header.top a.cta-m{display:none}
   details.menu[open] .menu-btn .i-close{display:inline}
   .menu-panel{position:absolute;left:0;right:0;top:100%;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 18px 32px -16px rgba(11,31,42,.28);padding:12px 20px 20px}
   .menu-panel nav{display:grid;gap:10px}
+  .menu-panel a.menu-cta{min-height:60px;font-size:20px}
   .menu-panel a.menu-row{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 22px;border-radius:18px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font:500 24px/1 var(--display);letter-spacing:-.015em}
   .menu-panel a.menu-row:hover{background:var(--paper-2)}
   .menu-panel a.menu-row:active{background:var(--line)}
   .menu-panel a.menu-row::after{content:'';width:9px;height:9px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg)}
   /* <details> stays open after an anchor jump; land the target below the open panel. */
-  html:has(details.menu[open]){scroll-padding-top:244px}
+  html:has(details.menu[open]){scroll-padding-top:316px}
+  html:has(header.top.has-demo details.menu[open]){scroll-padding-top:386px}
 }
-@media (max-width:360px){header.top a.cta-m{display:none}}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
-`;
-
-/** The Spanish header's rules, sent only on Spanish pages, so English pages are
- * exactly as before. "Comenzar prueba gratis" is about 70px wider than "Start
- * free trial": on phones the logo shows only its mark (as with the demo link),
- * cropped from the same image so the markup is the English header's, and the
- * button still fits beside the menu button with room to spare in wider fonts.
- * Measured at every phone width in e2e/header-fit.spec.ts. */
-const ES_HEADER_STYLE = `
-@media (max-width:480px){
-  header.top .brand img:not(.mark){width:32px;height:32px;object-fit:cover;object-position:left center}
-  /* Its link is 44x44 like the demo mark's, grown left into the page's margin so
-     nothing else in the row moves. */
-  header.top .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
-}
-/* With the demo link too, the three fit only from about 426px in a wide font:
-   up to 440px the button is left out, as every header does under 360px. */
-@media (max-width:440px){header.top.has-demo a.cta-m{display:none}}
 `;
 
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
  * with it off every page is exactly as before. */
 const DEMO_HEADER_STYLE = `
-/* The demo's way in (decision 0049), only while the demo is on. On phones it
-   sits beside Start free trial. Up to 760px it reads "Demo", and up to
-   600px the logo becomes the Entrisa mark, so every link stays and the header never wraps,
-   with room to spare in wider fonts. */
-header.top a.demo-m,header.top .brand .mark{display:none}
-header.top a.demo-m{font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;padding:10px 8px;border-radius:999px;min-height:44px;align-items:center;white-space:nowrap;flex:none}
-header.top a.demo-m:hover{background:rgba(11,31,42,.06)}
-@media (max-width:480px){
-  header.top a.demo-m{display:inline-flex;margin-left:auto}
-  header.top a.demo-m + a.cta-m{margin-left:4px}
-}
+/* The demo's way in (decision 0049), only while the demo is on: "Try the demo"
+   in the wide header, "Demo" in the phone menu (decision 0117). */
 header.top .demo-short{display:none}
-@media (max-width:600px){
-  header.top.has-demo .brand img:not(.mark){display:none}
-  header.top.has-demo .brand .mark{display:block;height:32px;width:32px}
-  /* The mark's link is 44x44. It grows left into the page's margin, so the mark and
-     the rest of the row stay exactly where they were (no less room beside it). */
-  header.top.has-demo .brand{min-width:44px;justify-content:flex-end;margin-left:-12px}
-}
-/* Short where the header is tight, with room to spare in wider fonts too
-   (measured in DejaVu Sans, a common fallback). */
-@media (max-width:760px){
-  header.top .demo-long{display:none}
-  header.top .demo-short{display:inline}
-}
 `;
 
 /** One public page: the shared head, header and footer around a body. The
@@ -594,12 +551,12 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link
 <meta name="twitter:card" content="summary_large_image">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang, about))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
-<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${lang === 'es' ? ES_HEADER_STYLE : ''}${style}</style>
+<style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
 </head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="146" height="34">${demo ? `<img class="mark" src="${SITE_MARK}" alt="${COMPANY.product}" width="32" height="32">` : ''}</a>
+    <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="146" height="34"></a>
     <nav class="top" aria-label="${w('main')}">
       <a class="pricing" href="/#pricing">${w('pricing')}</a>
       ${
@@ -610,17 +567,17 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
       }<a href="${app}/login">${w('signIn')}</a>
       <a class="cta cta-d" href="${signup}">${w('startTrial')}</a>
     </nav>
-    ${
-      demo
-        ? `<a class="demo-m" href="/try"><span class="demo-long">${tryEn('headerLink')}</span><span class="demo-short">${tryEn('headerLinkShort')}</span></a>
-    `
-        : ''
-    }<a class="cta cta-m" href="${signup}">${w('startTrial')}</a>
     <details class="menu">
       <summary class="menu-btn" aria-label="${w('menu')}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
       <div class="menu-panel">
         <nav aria-label="${w('menu')}">
-          <a class="menu-row" href="/#pricing">${w('pricing')}</a>
+          <a class="cta menu-cta" href="${signup}">${w('startTrial')}</a>
+          ${
+            demo
+              ? `<a class="menu-row" href="/try">${tryEn('headerLinkShort')}</a>
+          `
+              : ''
+          }<a class="menu-row" href="/#pricing">${w('pricing')}</a>
           <a class="menu-row" href="${app}/login">${w('signIn')}</a>
         </nav>
       </div>
@@ -641,7 +598,7 @@ ${footerNav(demo, publicPagesFor({ scheduling }))}
   </nav>
 </footer>
 <div class="foot-art" aria-hidden="true"><img src="${FOOTER_ART}" alt="" width="1280" height="696" loading="lazy" decoding="async"></div></div>
-${menuScript ? '<script src="/site/menu-v1.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
+${menuScript ? '<script src="/site/menu-v2.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
 </html>`;
 }
 

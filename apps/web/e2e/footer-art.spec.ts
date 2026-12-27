@@ -61,6 +61,23 @@ async function atBottom(page: Page) {
     .toBe(1280);
 }
 
+/** Until the page has not scrolled for three frames in a row (a smooth scroll ended). */
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = scrollY;
+        let still = 0;
+        const tick = () => {
+          still = scrollY === last ? still + 1 : 0;
+          last = scrollY;
+          if (still >= 3) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
 /** The viewport at the page's bottom, and the whole footer (taller than the
  * viewport, so its logo row is above the bottom's picture). */
 const shot = async (page: Page, name: string) => {
@@ -185,6 +202,10 @@ for (const path of PAGES) {
         return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor };
       });
       expect(ring).toEqual({ style: 'solid', width: 3, color: 'rgb(243, 182, 63)' });
+      // Shift+Tab and Tab scroll the page smoothly; axe measures it once it is
+      // still. Mid-scroll, a footer link passing under the sticky header reads as
+      // an obscured touch target.
+      await settled(page);
       await expectAccessible(page);
     });
 

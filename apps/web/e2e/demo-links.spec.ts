@@ -1,13 +1,16 @@
 // The live demo's ways in (decision 0049): with the demo on, the site header
 // never wraps, from a small phone to a desktop, and every new link is a full
-// touch target. Which links render and where they point is checked in the API
-// suite (demo.test.ts).
+// touch target. At 820px and under the demo link is in the menu, not the bar
+// (decision 0117); above, the bar shows it once. Which links render and where
+// they point is checked in the API suite (demo.test.ts).
 import { expect, test } from './test.ts';
 
 const WIDTHS = [
-  320, 360, 361, 375, 390, 400, 414, 440, 441, 480, 481, 540, 600, 601, 720, 721, 760, 761, 1024,
-  1280,
+  320, 360, 361, 375, 390, 400, 414, 440, 441, 480, 481, 540, 600, 601, 720, 721, 760, 761, 768,
+  820, 821, 1024, 1280,
 ];
+/** The widest screen with the phone menu in place of the wide nav (decision 0117). */
+const MENU_UP_TO = 820;
 /** The page's own font, then a wide one forced on the header: DejaVu Sans is a
  * common Linux fallback (the CI machines'), so a header that only just fits
  * fails here, not on someone's phone. */
@@ -51,9 +54,11 @@ test('the header stays one row at every width with the demo links in it', async 
           ...shown.filter((b) => brand && b.left >= brand.right - 1).map((b) => b.left),
         );
         const demo = [...document.querySelectorAll('header.top a[href="/try"]')]
+          .filter((e) => !e.closest('.menu-panel'))
           .map((e) => e.getBoundingClientRect())
           .filter((b) => b.width > 0);
         return {
+          inMenu: document.querySelectorAll('header.top .menu-panel a[href="/try"]').length,
           headerHeight: header?.height ?? 0,
           tops: shown.map((b) => Math.round(b.top + b.height / 2)),
           demo: demo.map((b) => ({ w: b.width, h: b.height })),
@@ -68,10 +73,14 @@ test('the header stays one row at every width with the demo links in it', async 
       expect(r.overflows, `${at} header inside the screen`).toBe(false);
       expect(r.wide, `${at} sideways scroll`).toBe(false);
       expect(r.spare, `${at} room to spare`).toBeGreaterThanOrEqual(SPARE);
-      // Exactly one demo link shows, and it is at least 44x44.
-      expect(r.demo, `${at} demo link`).toHaveLength(1);
-      expect(r.demo[0]?.h ?? 0).toBeGreaterThanOrEqual(44);
-      expect(r.demo[0]?.w ?? 0).toBeGreaterThanOrEqual(44);
+      // The menu always holds it. Above the menu's widths exactly one shows in the
+      // bar, at least 44x44; at them, none does (it is in the menu).
+      expect(r.inMenu, `${at} demo link in the menu`).toBe(1);
+      expect(r.demo, `${at} demo link in the bar`).toHaveLength(width > MENU_UP_TO ? 1 : 0);
+      for (const d of r.demo) {
+        expect(d.h).toBeGreaterThanOrEqual(44);
+        expect(d.w).toBeGreaterThanOrEqual(44);
+      }
       await ctx.close();
     }
 });
