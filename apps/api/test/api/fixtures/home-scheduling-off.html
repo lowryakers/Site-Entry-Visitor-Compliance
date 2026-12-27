@@ -202,19 +202,25 @@ main p,main li,.lead{text-wrap:pretty}
   .actions{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
-/* Headings and product previews rise 18px into place as they come into view,
-   only where scroll-driven animation is supported and motion is welcome; with
-   no support, reduced motion or in print they are simply there. They move but
-   never fade: text at part opacity is below AA for that moment, so nothing on
-   the page is ever drawn that way. Fill forwards, not both: until it starts to
-   enter (off screen) it sits where it belongs, so a link to it (#pricing,
-   #audit) lands where it should. A non-zero duration, which Firefox needs. */
-@keyframes rise{from{translate:0 18px}to{translate:none}}
-@supports (animation-timeline:view()){
-  @media screen and (prefers-reduced-motion:no-preference){
-    main h2.display,.panel,.how-player,.stop-ui,.plan.rec{animation:rise 1ms ease-out forwards;animation-timeline:view();animation-range:entry 0% entry 100%}
-  }
+/* Motion (decision 0114 and its addendum): /site/motion-v1.js adds motion-on
+   to <html> where motion is welcome. Headings and product pictures then start
+   12px low and 4px soft and sharpen into place as they come into view
+   (is-visible); the hero's headline does once, line by line (hero-in); the
+   header lifts off the page once scrolled (nav-scrolled: paint only, so
+   nothing below it moves). Nothing fades: text at part opacity is below AA for
+   that moment, so no rule here sets opacity. With no script, reduced motion or
+   in print none of this applies and everything is simply there. translate,
+   not transform, so a picture keeps its own tilt. */
+@keyframes sharpen{from{translate:0 10px;filter:blur(4px)}to{translate:none;filter:none}}
+@media screen and (prefers-reduced-motion:no-preference){
+  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec){transition:translate .55s cubic-bezier(.22,1,.36,1),filter .55s cubic-bezier(.22,1,.36,1)}
+  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec):not(.is-visible){translate:0 12px;filter:blur(4px)}
+  html.motion-on.hero-in .hero h1 .beat{animation:sharpen .55s cubic-bezier(.22,1,.36,1) backwards}
+  html.motion-on.hero-in .hero h1 .beat+.beat{animation-delay:60ms}
+  html.motion-on header.top{transition:box-shadow .25s ease,background-color .25s ease,border-color .25s ease}
 }
+html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
+@media print{html.motion-on header.top.nav-scrolled{box-shadow:none}}
 
 .hero{padding:40px 0 96px;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center}
@@ -1041,5 +1047,6 @@ section[aria-labelledby="contact"] p{margin:0;color:var(--muted);font-size:16px}
 <script src="/site/menu-v1.js" defer></script>
 <script src="/site/industries-v1.js" defer></script>
 <script src="/site/video-v9.js" defer></script>
+<script src="/site/motion-v1.js" defer></script>
 </body>
 </html>

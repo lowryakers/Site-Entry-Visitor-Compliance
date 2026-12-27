@@ -47,3 +47,34 @@ alone (opacity keeps one rule for the number, heading and line).
 
 **Later:** the theme colour and the app's own teal, if the app takes the new
 palette; a Spanish front page (0020).
+
+## Addendum, 2026-12-27: the front page's motion is a script
+
+`/site/motion-v1.js` (external, `defer`, on `/` only, so `script-src 'self'`
+and every other page's header are unchanged) now does the entrance, and the
+"Three steps" story stays CSS as above.
+
+- **One entrance system, not two.** The scroll-timeline `rise` on
+  `main h2.display, .panel, .how-player, .stop-ui, .plan.rec` is gone; the
+  script watches the same elements with an IntersectionObserver (once each,
+  8% short of the screen's bottom edge) and adds `is-visible`. Chosen over keeping `rise` and
+  revealing only other elements because two systems on one page would move in
+  two different ways, and the script works in every browser (Firefox has no
+  view timelines, so it had no entrance at all). What is on screen when the
+  script runs is shown at once, never hidden and brought back.
+- **Still no fades.** Elements start 12px low and `blur(4px)` and sharpen into
+  place over 0.55s; the hero's two lines do the same once on arrival (60ms
+  apart, only if the page has not painted yet). Opacity is never touched, so
+  axe and `e2e/home-contrast.spec.ts` can never catch text mid-fade, and the
+  hero's headline counts for Largest Contentful Paint from its first frame.
+  `test/unit/site-motion.test.ts` fails any rule under `motion-on`, or any
+  animation one runs, that sets opacity.
+- **Nothing stays hidden.** With no script, reduced motion (the script exits
+  and changes nothing) or in print, every element is at opacity 1 with no
+  translate and no filter. If the observer has said nothing in 2.5s, everything
+  is shown. If it is working, the reveal keeps going past 2.5s (a timer that
+  revealed everything at 2.5s regardless would end all motion for anyone who
+  reads the hero first).
+- **The header lifts once scrolled past 80px** (`nav-scrolled`): a shadow, a
+  firmer background and border. Paint only, so its 44x44 targets and the page
+  below it do not move. `e2e/home-motion.spec.ts` checks all of the above.
