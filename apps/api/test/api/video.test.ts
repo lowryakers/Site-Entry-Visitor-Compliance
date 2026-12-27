@@ -106,7 +106,7 @@ describe('the how-it-works video', () => {
       // The fallback inside the player, and the transcript's download link.
       expect(video).toContain(`<a href="/media/${cut.mp4}">${VIDEO_TEXT.download.en}</a>`);
       // The scripted player has no <track> in its HTML (a <track> child breaks
-      // playback on iOS 18.7, decision 0062): video-v9.js adds both after the
+      // playback on iOS 18.7, decision 0062): video-v10.js adds both after the
       // metadata loads, from these attributes. The <noscript> player keeps them.
       const scriptedPlayer =
         /<video class="how-video" [^>]*>[\s\S]*?<\/video>/.exec(video)?.[0] ?? '';
@@ -120,6 +120,17 @@ describe('the how-it-works video', () => {
         `<track kind="captions" srclang="es" label="Español" src="/media/${cut.es}">`,
       );
       expect(video).not.toContain(' default');
+      // The Captions button (decision 0117): under the player, hidden until the
+      // script runs, not pressed (English captions off by default), named in
+      // both languages.
+      const cc =
+        /<button type="button" class="how-cc"[^>]*>[\s\S]*?<\/button>/.exec(html)?.[0] ?? '';
+      expect(cc).toContain('aria-pressed="false"');
+      expect(cc).toContain(' hidden ');
+      expect(cc).toContain(`data-captions-en="${VIDEO_TEXT.captions.en}"`);
+      expect(cc).toContain(`data-captions-es="${VIDEO_TEXT.captions.es}"`);
+      expect(cc).toContain('<span class="how-cc-badge" aria-hidden="true">CC</span>');
+      expect(html.indexOf('class="how-cc"')).toBeGreaterThan(html.indexOf('</noscript>'));
       // The live region the watcher fills, with its lines in both languages.
       const status = /<div class="how-status" role="status"[^>]*>/.exec(html)?.[0] ?? '';
       expect(status).not.toBe('');
@@ -128,7 +139,7 @@ describe('the how-it-works video', () => {
         expect(status).toContain(`data-${key}-es="${VIDEO_TEXT[key].es}"`);
       }
       // The watcher, deferred and from our own origin.
-      expect(html).toContain('<script src="/site/video-v9.js" defer></script>');
+      expect(html).toContain('<script src="/site/video-v10.js" defer></script>');
       // Every /media file the page names is a file in the web app.
       for (const name of new Set([...html.matchAll(/"\/media\/([^"]+)"/g)].map((m) => m[1] ?? '')))
         expect(

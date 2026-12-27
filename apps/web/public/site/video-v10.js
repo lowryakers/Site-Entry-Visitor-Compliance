@@ -1,4 +1,4 @@
-// "See how it works" (decisions 0050, 0059, 0061, 0062; version 9). The <video> has
+// "See how it works" (decisions 0050, 0059, 0061, 0062, 0117; version 10). The <video> has
 // native controls and no <source> or <track> children. This script picks its file once, before
 // anything loads: the tall one on a screen up to 640px wide, the wide one
 // otherwise (data-src-tall, data-src-wide), and sets video.src. The visitor's
@@ -14,10 +14,16 @@
 // Captions (version 8, decision 0062): a <track> in the HTML makes the video
 // fail with error 4 on iOS 18.7, so the English and Spanish tracks
 // (data-track-en, data-track-es) are added here once the video's metadata has
-// loaded. On an English page none is on by default (the English is already
-// drawn into the picture); on a Spanish page the Spanish track is on (v9). If a media error follows, they are
-// taken off and the same file reloaded once, never more; the player then
-// carries data-captions="off" and any note's code says "captions-off".
+// loaded. On an English page none is on by default (the pictures carry a
+// headline per shot, decision 0117); on a Spanish page the Spanish track is on
+// (v9). If a media error follows, they are taken off and the same file
+// reloaded once, never more; the player then carries data-captions="off", the
+// Captions button is hidden again, and any note's code says "captions-off".
+//
+// The Captions button (v10, decision 0117), under the player: the native CC
+// control differs between browsers and iPhone Safari's inline player has none,
+// so this one turns the page language's track on and off. aria-pressed says
+// whether any track is showing, also when the native control changed it.
 (() => {
   const video = document.querySelector('video.how-video');
   const status = document.querySelector('.how-status');
@@ -31,6 +37,34 @@
   const tall = window.matchMedia('(max-width:640px)').matches;
   const chosen = (tall ? video.dataset.srcTall : video.dataset.srcWide) || '';
   if (chosen && !video.getAttribute('src')) video.src = chosen;
+
+  // The Captions button, hidden in the HTML so it never shows without this script.
+  const cc = document.querySelector('.how-cc');
+  const ccLabel = cc && cc.querySelector('.how-cc-label');
+  if (cc && ccLabel)
+    ccLabel.textContent = cc.dataset['captions' + (es ? 'Es' : 'En')] || ccLabel.textContent;
+  // Whether captions should show: wanted before the tracks exist is applied once they do.
+  let wanted = es;
+  const showing = () => [...video.textTracks].some((t) => t.mode === 'showing');
+  const syncButton = () => {
+    if (cc) cc.setAttribute('aria-pressed', String(showing()));
+  };
+  const apply = () => {
+    for (const t of video.textTracks)
+      t.mode = wanted && t.language === (es ? 'es' : 'en') ? 'showing' : 'disabled';
+    syncButton();
+  };
+  if (cc) {
+    cc.hidden = false;
+    cc.setAttribute('aria-pressed', String(wanted));
+    // A <button>: Enter and Space press it.
+    cc.addEventListener('click', () => {
+      wanted = !(video.textTracks.length ? showing() : wanted);
+      if (video.textTracks.length) apply();
+      else cc.setAttribute('aria-pressed', String(wanted));
+    });
+  }
+  video.textTracks.addEventListener('change', syncButton);
 
   let watchdog = 0;
   // Captions: added once after loadedmetadata; on a media error after that,
@@ -59,14 +93,18 @@
     // A default set after the fact is not always honoured, and the browser's
     // own track selection, which runs after this, can switch on every track it
     // was given (Chromium does). So set every mode once that has run.
+    // The button's choice, if pressed before the tracks came, wins.
     window.setTimeout(() => {
-      for (const t of video.textTracks)
-        t.mode = t.language === onByDefault ? 'showing' : 'disabled';
+      if (cc) apply();
+      else
+        for (const t of video.textTracks)
+          t.mode = t.language === onByDefault ? 'showing' : 'disabled';
     }, 0);
   };
   const dropTracksAndReload = () => {
     captionsOff = true;
     player.dataset.captions = 'off';
+    if (cc) cc.hidden = true;
     for (const track of video.querySelectorAll('track')) track.remove();
     // eslint-disable-next-line no-console
     console.warn('See how it works: captions removed after a media error; reloading once.');

@@ -62,6 +62,25 @@ focus, frame)` when a shot's screen is ready; the recording writes when,
   The previous files (`-v7` videos, `-v4` posters, `-v7` caption tracks) are
   deleted in the same change, as in decision 0116.
 
+- **English captions stay off by default** (Lowry, December 27, 2026): the
+  headlines carry the gist for a muted viewer, and captions on by default
+  would put a second block of text over every shot. WCAG asks only that
+  captions be available. Spanish stays on by default on a Spanish page
+  (today no page renders the player in Spanish: it is only on `/`, which is
+  English). If watch data shows muted viewers dropping off, English can be
+  turned on by default with one line (`wanted` in `video-v10.js`, under a new
+  script name).
+- **A Captions button under the player** (`/site/video-v10.js`, replacing
+  `video-v9.js`, which is deleted): the native CC control differs between
+  browsers and iPhone Safari's inline player has none. A real `<button>`
+  named "Captions" ("Subtítulos" on a Spanish page) with a "CC" badge,
+  `aria-pressed` saying whether a track is showing (also when the native
+  control changed it), at least 44×44 at every width, with a visible focus
+  ring. It sits right-aligned under the player, so it never covers the
+  picture's headline or the native controls. It is hidden in the HTML and
+  shown by the script; without JavaScript the `<noscript>` player keeps its
+  `<track>`s. No change to the Content Security Policy, no inline script.
+
 ## Rejected
 
 - **The whole 4.5 s opener, then a colour picker shot**: the voice would have
@@ -71,5 +90,8 @@ focus, frame)` when a shot's screen is ready; the recording writes when,
   One line in `scenes.ts` brings it back if preferred.
 - **Speeding the voice to 1.05 or 1.1**: little time saved, at a pace already
   quick; and nobody here could listen to it.
+- **The Captions button over the picture**: in the tall cut the headline
+  runs nearly edge to edge at the top, and the native controls take the
+  bottom.
 - **Crossfades between shots**: the brief asks for quick cuts, and a fade
   would show the new headline over the old screen.

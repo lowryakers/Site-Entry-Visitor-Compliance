@@ -4,7 +4,7 @@
 // any screen. Two shapes: tall (4:5) for phones held upright, wide (16:9) for
 // wider screens.
 // The player is one visible <video> with native controls, playsinline and
-// preload="metadata", and no <source> children (version 7). /site/video-v9.js
+// preload="metadata", and no <source> children (version 7). /site/video-v10.js
 // picks the file once, before anything loads: the tall one when
 // matchMedia('(max-width:640px)') matches, the wide one otherwise, from the
 // player's data-src-tall and data-src-wide, and sets video.src. Why not
@@ -23,10 +23,10 @@
 // shows only a short headline per shot, not the spoken words (decision 0117).
 // English and Spanish caption tracks and the full transcript. The scripted
 // player has no <track> in its HTML: on iOS 18.7 a <track> child makes the
-// video fail with error 4 before it plays, so video-v9.js adds the tracks after
+// video fail with error 4 before it plays, so video-v10.js adds the tracks after
 // the video's metadata loads (data-track-en, data-track-es): none on by
-// default on an English page (decision 0062's rule, from when the English was
-// drawn into the picture; since decision 0117 it is not), Spanish
+// default on an English page (decision 0117: each shot's headline carries the
+// gist; a Captions button under the player turns them on), Spanish
 // on by default on a Spanish one; if that still breaks playback it takes them off and
 // reloads once (decision 0062). The <noscript> player keeps its <track>s. The cut follows SCHEDULING_ENABLED:
 // booking is never shown while it is off for customers. The front page is
@@ -48,12 +48,14 @@ export const VIDEO_TEXT = {
     es: 'Configuración, registro de visitantes y reserva de citas, de principio a fin.',
   },
   transcript: { en: 'Transcript', es: 'Transcripción' },
+  // The Captions button under the player (/site/video-v10.js, decision 0117).
+  captions: { en: 'Captions', es: 'Subtítulos' },
   fallback: {
     en: 'This browser does not play the video here.',
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
-  // Shown under the player if the video does not start (/site/video-v9.js).
+  // Shown under the player if the video does not start (/site/video-v10.js).
   failed: { en: 'The video did not start here.', es: 'El video no se inició aquí.' },
   open: { en: 'Open the video (MP4)', es: 'Abrir el video (MP4)' },
   code: { en: 'Code:', es: 'Código:' },
@@ -100,6 +102,9 @@ ${tracks}
         </video>
       </noscript>
     </div>
+    <div class="how-tools">
+      <button type="button" class="how-cc" aria-pressed="false" hidden ${both('captions')}><span class="how-cc-badge" aria-hidden="true">CC</span><span class="how-cc-label">${en('captions')}</span></button>
+    </div>
     <div class="how-status" role="status" ${both('failed')} ${both('open')} ${both('code')}></div>
     <details class="how-transcript">
       <summary>${en('transcript')}</summary>
@@ -119,7 +124,7 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v9.js fills if the video does not
+/* Under the player, a live region /site/video-v10.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}
@@ -129,6 +134,15 @@ export const CSS_VIDEO = `
 @media (max-width:640px){
   .how-player{aspect-ratio:4/5;max-width:min(540px, calc((100svh - 96px) * 4 / 5));margin:0 auto}
 }
+/* The Captions button: under the player, right-aligned, so it never covers the
+   picture (the headline is top or left in every shot) or the native controls.
+   44px tall at every width; pressed, it fills Deep Teal. */
+.how-tools{display:flex;justify-content:flex-end;margin-top:12px}
+.how-cc{display:inline-flex;align-items:center;gap:10px;min-height:44px;min-width:44px;padding:0 18px 0 12px;border:2px solid var(--teal);border-radius:999px;background:#fff;color:var(--teal);font:inherit;font-weight:600;cursor:pointer}
+.how-cc[hidden]{display:none}
+.how-cc-badge{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 4px;border:2px solid currentColor;border-radius:5px;font-size:.75rem;font-weight:800;letter-spacing:.04em;line-height:1}
+.how-cc[aria-pressed="true"]{background:var(--teal);color:#fff}
+.how-cc:focus-visible{outline:3px solid #C84314;outline-offset:3px}
 .how-transcript{margin-top:16px}
 .how-transcript summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px}
 .how-transcript ol{margin:8px 0 0;padding-left:1.4em;color:var(--ink)}
