@@ -193,9 +193,9 @@ export const COMPARE_TEXT = {
   },
   cta: { en: 'Start free trial', es: 'Comenzar prueba gratis' }, // es: needs a native read
   ctaFine: {
-    en: '{monthly}/month per location · {days}-day free trial',
+    en: '{days}-day free trial · {monthly} a month per location · Cancel anytime',
     // es: needs a native read
-    es: '{monthly} al mes por ubicación · Prueba gratis de {days} días',
+    es: 'Prueba gratis de {days} días · {monthly} al mes por ubicación · Cancele cuando quiera',
   },
 } as const satisfies Record<string, Pair>;
 

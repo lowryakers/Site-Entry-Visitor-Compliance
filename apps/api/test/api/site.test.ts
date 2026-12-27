@@ -232,6 +232,21 @@ describe('the front page story', () => {
     );
   });
 
+  it('keeps "Cancel anytime" under the trial button on every comparison and cost page, in each language', async () => {
+    // People there are weighing annual contracts (decision 0117): only the front
+    // page's line drops it. Every comparison, cost guide and feature matrix page,
+    // in whichever language it is served, so a page added to those groups is covered.
+    const pages = [...COMPETITORS.map((c) => `/${c.slug}`), ...COST_GUIDE, ...MATRIX_PAGES];
+    expect(pages.length).toBeGreaterThanOrEqual(8);
+    for (const url of pages) {
+      const html = (await get(url)).body;
+      const fine = /<p class="fine">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+      expect(fine, url).toContain(
+        { en: 'Cancel anytime', es: 'Cancele cuando quiera' }[langOf(html)],
+      );
+    }
+  });
+
   it('links Pricing from the header, before Sign in, on every public page', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;

@@ -37,9 +37,10 @@ the menu starts, and **amends 0030** (the menu script is now `menu-v2.js`).
   `TRIAL_DAYS`, the price still the link to Pricing (underlined, in the line's
   colour). "Cancel anytime" is dropped; the refund and cancellation terms are
   unchanged on the page. The line is one line at every width down to 360px.
-  The comparison pages and the cost guide carry the same line under their
-  buttons, in English and Spanish ("$49 al mes por ubicación · Prueba gratis
-  de 14 días"), so they say it the same way.
+- **The comparison pages, the feature comparison and the cost guide keep
+  "Cancel anytime"** ("Cancele cuando quiera" in Spanish) under their trial
+  button, worded as before (Lowry, December 27): people there are comparing
+  Entrisa against annual contracts. Only the front page's line drops it.
 - **There is no Spanish front page**, so the brief's Spanish hero line has no
   page of its own. One is not built here.
 
@@ -56,7 +57,9 @@ the menu starts, and **amends 0030** (the menu script is now `menu-v2.js`).
 - `e2e/home-contrast.spec.ts`: the hero line and its link at 4.5:1 against the
   real hero, on a desktop and a phone (about 7:1 today).
 - `e2e/home-redesign.spec.ts` and `test/api/site.test.ts`: the line's words, its
-  link, one line at 1440, 390 and 360.
+  link, one line at 1440, 390 and 360. `site.test.ts` also holds "Cancel
+  anytime" (or its Spanish) under the trial button on every comparison, feature
+  comparison and cost guide page.
 
 ## Rejected
 

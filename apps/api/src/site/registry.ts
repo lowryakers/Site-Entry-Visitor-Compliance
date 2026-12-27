@@ -67,10 +67,10 @@ const LEGAL_LASTMOD: Record<LegalDocument, string> = {
 
 /** When each comparison page's words last changed (decision 0107). */
 const COMPETITOR_LASTMOD: Record<(typeof COMPETITORS)[number]['slug'], string> = {
-  'envoy-alternative': '2026-12-27',
-  'swipedon-alternative': '2026-12-27',
-  'greetly-alternative': '2026-12-27',
-  'ilobby-alternative': '2026-12-27',
+  'envoy-alternative': '2026-12-24',
+  'swipedon-alternative': '2026-12-24',
+  'greetly-alternative': '2026-12-24',
+  'ilobby-alternative': '2026-12-24',
 };
 
 /** The legal documents' names, as links and in their pages' titles. */
@@ -271,7 +271,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // the English one; the two link each other.
   {
     path: COST_GUIDE_PATHS.en,
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-24',
     title: 'Visitor management software cost',
     group: 'compare',
     footer: true,
@@ -279,7 +279,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: COST_GUIDE_PATHS.es,
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-24',
     title: 'Costo del software de gestión de visitantes',
     group: 'compare',
     footer: false,
@@ -289,7 +289,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // links the English one; the two link each other.
   {
     path: MATRIX_PATHS.en,
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-24',
     title: 'Feature comparison',
     group: 'compare',
     footer: true,
@@ -298,7 +298,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: MATRIX_PATHS.es,
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-24',
     title: 'Comparación de funciones',
     group: 'compare',
     footer: false,
