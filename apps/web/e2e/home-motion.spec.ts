@@ -1,6 +1,6 @@
 // The front page's motion (decision 0114, addendum 2026-12-27), from
-// /site/motion-v1.js: headings and product pictures sharpen and rise into
-// place as they come into view, the hero's headline once on arrival, and the
+// /site/motion-v1.js: headings and product pictures rise into place as they
+// come into view, the hero's headline once on arrival, and the
 // header lifts off the page once scrolled. Checked here:
 // - Nothing ever fades: every watched element is at opacity 1 on every frame
 //   of its reveal, so axe and the contrast suite can never catch text mid-fade.
@@ -124,7 +124,7 @@ test('if IntersectionObserver never answers, everything is shown after 2.5s', as
   expect(off, JSON.stringify(off, null, 2)).toEqual([]);
 });
 
-test('a revealed element sharpens and rises at full opacity on every frame', async ({ page }) => {
+test('a revealed element rises at full opacity on every frame', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.classList.contains('motion-on'));
@@ -145,7 +145,7 @@ test('a revealed element sharpens and rises at full opacity on every frame', asy
     return seen;
   }, WATCHED);
   // It did move (frames mid-reveal), it ended in place, and never below opacity 1.
-  expect(frames.some((f) => f.filter.startsWith('blur'))).toBe(true);
+  expect(frames.some((f) => f.translate !== 'none')).toBe(true);
   expect(frames.at(-1)).toEqual({ opacity: '1', translate: 'none', filter: 'none' });
   expect(frames.filter((f) => f.opacity !== '1')).toEqual([]);
 });

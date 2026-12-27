@@ -1,6 +1,6 @@
 // The front page's motion (decision 0114, addendum 2026-12-27): headings and
-// product pictures sharpen and rise into place as they come into view, the
-// hero's headline does once on arrival, and the header lifts off the page once
+// product pictures rise into place as they come into view, the hero's
+// headline rises and sharpens once on arrival, and the header lifts off once
 // it is scrolled. Nothing ever fades: every element is at full opacity
 // throughout. With reduced motion this file changes nothing; without it, the
 // page reads as it always did.
