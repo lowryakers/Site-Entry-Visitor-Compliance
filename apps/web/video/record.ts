@@ -32,6 +32,8 @@ export interface Mark {
   frame: Box;
   /** The ring goes round the whole phone. */
   screen: boolean;
+  /** The page's size at the mark (a scene may narrow its window): no crop goes past it. */
+  view: { w: number; h: number };
 }
 
 const SIZE = {
@@ -124,15 +126,21 @@ test('record every scene', async ({ browser, baseURL }) => {
   const timings: Record<string, number> = {};
   /** Per scene, per mark: seconds into its recording, and the ring's and the crop's boxes. */
   const marks: Record<string, Record<string, Mark>> = {};
-  for (const scene of scenes) {
+  /** Records one clip, `id`.webm, at its own size, running `steps`. */
+  const record = async (
+    id: string,
+    viewport: (typeof scenes)[number]['viewport'],
+    size: { width: number; height: number },
+    steps: (s: SceneContext) => Promise<void>,
+  ) => {
     const context = await browser.newContext({
       baseURL: origin,
-      viewport: SIZE[scene.viewport],
+      viewport: size,
       deviceScaleFactor: 1,
-      isMobile: scene.viewport === 'phone',
-      hasTouch: scene.viewport === 'phone',
-      ...(scene.viewport === 'staff' ? { storageState: state } : {}),
-      recordVideo: { dir: OUT, size: SIZE[scene.viewport] },
+      isMobile: viewport === 'phone',
+      hasTouch: viewport === 'phone',
+      ...(viewport === 'staff' ? { storageState: state } : {}),
+      recordVideo: { dir: OUT, size },
     });
     await context.clock.install({ time: fakeNow() });
     const page = await context.newPage();
@@ -140,18 +148,17 @@ test('record every scene', async ({ browser, baseURL }) => {
     await page.goto('about:blank');
     // The clip starts once the scene's first page has drawn.
     page.once('load', () => {
-      timings[scene.id] = (Date.now() - started) / 1000;
+      timings[id] = (Date.now() - started) / 1000;
     });
     const own: Record<string, Mark> = {};
-    marks[scene.id] = own;
-    const size = SIZE[scene.viewport];
+    marks[id] = own;
     const boxOf = async (part: Part | 'screen'): Promise<Box> => {
       if (part === 'screen') return { x: 0, y: 0, w: size.width, h: size.height };
       const boxes: Box[] = [];
       const list: readonly Locator[] = Array.isArray(part) ? part : [part as Locator];
       for (const l of list) {
         const b = await l.boundingBox();
-        if (!b) throw new Error(`${scene.id}: a mark's part is not on screen`);
+        if (!b) throw new Error(`${id}: a mark's part is not on screen`);
         boxes.push({ x: b.x, y: b.y, w: b.width, h: b.height });
       }
       const x = Math.min(...boxes.map((b) => b.x));
@@ -168,12 +175,24 @@ test('record every scene', async ({ browser, baseURL }) => {
         focus: ring,
         frame: frame ? await boxOf(frame) : ring,
         screen: focus === 'screen',
+        view: { w: size.width, h: size.height },
       };
     };
-    await scene.steps({ page, qrPath: site.qrPath, bookingPath, mark });
+    await steps({ page, qrPath: site.qrPath, bookingPath, mark });
     await context.close();
-    await page.video()?.saveAs(`${OUT}${scene.id}.webm`);
+    await page.video()?.saveAs(`${OUT}${id}.webm`);
     await page.video()?.delete();
+  };
+  for (const scene of scenes) {
+    await record(scene.id, scene.viewport, SIZE[scene.viewport], scene.steps);
+    // The wide shape's close-ups, in a narrower window from the start.
+    if (scene.wide)
+      await record(
+        `${scene.id}-wide`,
+        scene.viewport,
+        { width: scene.wide.width, height: SIZE[scene.viewport].height },
+        scene.wide.steps,
+      );
   }
   writeFileSync(`${OUT}timings.json`, JSON.stringify(timings, null, 2));
   writeFileSync(`${OUT}marks.json`, JSON.stringify(marks, null, 2));

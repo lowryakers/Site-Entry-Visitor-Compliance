@@ -39,13 +39,21 @@ export const HOLD = 5500;
  * the phrase in **…** is Sunset Orange and names what the ring marks.
  * - opener: the kinetic-type opener's first beat (assemble.ts), as it was.
  * - screen: the recording from its `mark`, in the floating card, the ring on
- *   the mark's focus, the headline beside it (wide) or over it (tall).
+ *   the mark's focus, the headline beside it (wide) or over it (tall);
+ *   `wideMark`, a closer crop of the same thing for the wide shape.
  * - type: a type-only beat on the canvas, like the opener.
  * - clip: a ready-made clip's next stretch (ClipScene), in the card.
  */
 export type Shot =
   | { kind: 'opener' }
-  | { kind: 'screen'; headline: string; mark: string }
+  | {
+      kind: 'screen';
+      headline: string;
+      mark: string;
+      /** In the wide shape only, the shot opens on this mark instead: the same
+       * ring on the same element, cropped closer, so its text reads at 1920. */
+      wideMark?: string;
+    }
   | { kind: 'type'; headline: string }
   | { kind: 'clip'; headline: string };
 
@@ -65,6 +73,12 @@ interface SceneBase {
 export interface RecordedScene extends SceneBase {
   viewport: Viewport;
   steps: (s: SceneContext) => Promise<void>;
+  /**
+   * The wide shape's close-ups (a shot's `wideMark`): recorded on their own, in
+   * a narrower window from the start, so the same part of the screen is
+   * narrow enough to show larger in the wide card. `<id>-wide.webm`.
+   */
+  wide?: { width: number; steps: (s: SceneContext) => Promise<void> };
   clip?: never;
 }
 
@@ -272,7 +286,12 @@ export const SCENES: readonly Scene[] = [
       ],
     },
     shots: [
-      { kind: 'screen', headline: '**Who’s on site**, right now.', mark: 'list' },
+      {
+        kind: 'screen',
+        headline: '**Who’s on site**, right now.',
+        mark: 'list',
+        wideMark: 'list-close',
+      },
       { kind: 'type', headline: 'No **clipboard**.' },
     ],
     steps: async ({ page, mark }) => {
@@ -284,6 +303,20 @@ export const SCENES: readonly Scene[] = [
         page.locator('main ul').first(),
       ]);
       await pause(page, HOLD);
+    },
+    wide: {
+      width: 600,
+      steps: async ({ page, mark }) => {
+        await page.goto('/app');
+        await page.getByRole('heading', { name: 'On site' }).waitFor();
+        await pause(page, 2000);
+        // From the app's header down to the list, so no tab is cut at the top.
+        await mark('list-close', page.locator('main ul').first(), [
+          page.locator('header').first(),
+          page.locator('main ul').first(),
+        ]);
+        await pause(page, HOLD);
+      },
     },
   },
   {
@@ -301,7 +334,12 @@ export const SCENES: readonly Scene[] = [
       ],
     },
     shots: [
-      { kind: 'screen', headline: 'Every visit, in **one PDF**.', mark: 'pdf' },
+      {
+        kind: 'screen',
+        headline: 'Every visit, in **one PDF**.',
+        mark: 'pdf',
+        wideMark: 'pdf-close',
+      },
       { kind: 'type', headline: 'Download. **Hand it over.**' },
     ],
     steps: async ({ page, mark }) => {
@@ -317,6 +355,23 @@ export const SCENES: readonly Scene[] = [
         page.getByRole('link', { name: 'Download roll calls (CSV)' }),
       ]);
       await pause(page, HOLD);
+    },
+    wide: {
+      width: 600,
+      steps: async ({ page, mark }) => {
+        await page.goto('/app/visits');
+        await page.getByRole('heading', { name: 'Visit log' }).waitFor();
+        await page.getByText('Records for an auditor').scrollIntoViewIfNeeded();
+        const pdf = page.getByRole('link', { name: 'Download audit packet (PDF)' });
+        await pdf.hover();
+        await pause(page, 1500);
+        // Its buttons stack at this width: the part shows larger, nothing cut.
+        await mark('pdf-close', pdf, [
+          page.locator('#export-title'),
+          page.getByRole('link', { name: 'Download roll calls (CSV)' }),
+        ]);
+        await pause(page, HOLD);
+      },
     },
   },
   {

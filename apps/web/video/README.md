@@ -114,6 +114,12 @@ needed; it stops if the new pictures are not as long as the old file. Then
 delete the previous version's files. Version 7 was made this way; version 8
 was not (its timing is new).
 
+**Only the wide shots changed?** (a closer crop, the same timing) Record,
+then `node video/assemble.ts --wide-only`. It draws the wide cuts only and
+muxes each with the sound of its own committed file, copied as it is; the
+tall files and the posters are left as they are, byte for byte. The names
+need no new version if the files are not on main yet.
+
 **Only the sound changed?** Bump `MP4_VERSION` in `scenes.ts`, run
 `node video/generate.ts` (the caption tracks and transcript), then
 `bash video/assemble.sh --audio-from-mp4`. It takes each picture from the
@@ -140,7 +146,12 @@ new pictures. Then delete the previous version's mp4s and caption tracks.
   mark, cropped to the mark's frame box with a margin, in a card of 24 px
   corners and a soft shadow, at the same place in every shot (right, or
   under the headline); phone screens in a plain phone frame. Every screen is
-  pushed in from 1.00 to 1.04 over its shot. The ring (`#C84314`, 5.0:1 on
+  pushed in from 1.00 to 1.04 over its shot. A shot can name a `wideMark`
+  for the wide shape only: the same ring on the same element, cropped closer,
+  from the scene's own short recording in a 600 px window (`wide` in
+  `scenes.ts`, `<id>-wide.webm`), where the part is narrow enough to show
+  larger in the card (On site, the audit export), so their text reads at 1920. A window resized in the middle of a recording is not reliably
+  recorded, so these are clips of their own. The ring (`#C84314`, 5.0:1 on
   the app's white; a softer `#FF6B35` halo pulses out once, as decoration)
   pops in with the headline round the mark's focus box.
 - **Type-only beats:** a few lines are big words on the canvas instead, like

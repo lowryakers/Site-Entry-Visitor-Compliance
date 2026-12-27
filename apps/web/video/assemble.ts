@@ -25,7 +25,7 @@
 // colors; ffmpeg stacks it. H.264 High, yuv420p, CRF 28, +faststart. Then the
 // sound (audio.ts), added without re-encoding.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import {
@@ -432,15 +432,20 @@ function framingOf(shape: Shape, device: Device, mark: Mark | undefined): Framin
     w = card.w / MAX_ZOOM;
     h = w / aspect;
   }
-  // Inside the frame: a crop larger than it shrinks to fit, keeping its shape.
-  const fit = Math.min(1, device.width / w, device.height / h);
+  // Inside the frame, and inside the page where its window was narrowed: a
+  // crop larger than that shrinks to fit, keeping its shape.
+  const bound =
+    mark && !device.phone
+      ? { width: Math.min(device.width, mark.view.w), height: Math.min(device.height, mark.view.h) }
+      : device;
+  const fit = Math.min(1, bound.width / w, bound.height / h);
   w *= fit;
   h *= fit;
   const cx = frame.x + frame.w / 2;
   const cy = frame.y + frame.h / 2;
   const crop = {
-    x: Math.round(clamp(cx - w / 2, 0, device.width - w)),
-    y: Math.round(clamp(cy - h / 2, 0, device.height - h)),
+    x: Math.round(clamp(cx - w / 2, 0, bound.width - w)),
+    y: Math.round(clamp(cy - h / 2, 0, bound.height - h)),
     w: Math.round(w),
     h: Math.round(h),
   };
@@ -718,7 +723,7 @@ function marksOf(cut: Cut): Record<string, Record<string, Mark>> {
 }
 
 /** Where a line's shot gets its picture. */
-function sourceOf(cut: Cut, scene: Scene, line: Line, lines: Line[]): Source {
+function sourceOf(cut: Cut, shape: Shape, scene: Scene, line: Line, lines: Line[]): Source {
   if (scene.clip) {
     const file = `${CLIPS}${scene.clip.file}`;
     if (!existsSync(file))
@@ -732,12 +737,17 @@ function sourceOf(cut: Cut, scene: Scene, line: Line, lines: Line[]): Source {
   }
   const shot = line.shot;
   if (shot.kind !== 'screen') throw new Error(`${scene.id}: not a screen shot`);
-  const mark = marksOf(cut)[scene.id]?.[shot.mark];
-  if (!mark)
-    throw new Error(`${cut}/${scene.id}: no mark "${shot.mark}" in marks.json: record again`);
+  // The wide shape's close-up comes from the scene's own narrow recording.
+  const close = shape === 'wide' && shot.wideMark && scene.wide;
+  const clip = close ? `${scene.id}-wide` : scene.id;
+  const name = close ? (shot.wideMark ?? shot.mark) : shot.mark;
+  const mark = marksOf(cut)[clip]?.[name];
+  if (!mark) throw new Error(`${cut}/${clip}: no mark "${name}" in marks.json: record again`);
   return {
-    file: `${OUT}${cut}/${scene.id}.webm`,
-    device: deviceOf(scene.viewport === 'phone'),
+    file: `${OUT}${cut}/${clip}.webm`,
+    device: close
+      ? deviceOf(false, { width: scene.wide?.width ?? 1280, height: SCREEN.staff.height })
+      : deviceOf(scene.viewport === 'phone'),
     from: mark.t + SETTLE,
     mark,
     still: HOLD / 1000 - SETTLE,
@@ -777,7 +787,7 @@ async function build(page: Page, cut: Cut, shape: Shape): Promise<Drawn> {
       still(beat, seconds, part);
       drawn.shots.push({ label: shot.headline, at: line.start + 0.8, font });
     } else {
-      const source = sourceOf(cut, scene, line, lines);
+      const source = sourceOf(cut, shape, scene, line, lines);
       if (source.still !== undefined && i < lines.length - 1 && seconds > source.still)
         throw new Error(
           `${cut}/${scene.id}: the shot is ${seconds.toFixed(2)} s, its screen holds still ${source.still.toFixed(2)} s: lengthen HOLD`,
@@ -891,6 +901,11 @@ async function main() {
   const fromMp4 = process.argv.includes('--audio-from-mp4');
   const soundFromMp4 = process.argv.includes('--sound-from-mp4');
   const audioOnly = fromMp4 || process.argv.includes('--audio-only');
+  // --wide-only: new wide pictures only, each muxed with the sound of its own
+  // committed file, copied as it is; the tall files and the posters are left
+  // untouched. For a change to the wide shots alone, at the same timing.
+  const wideOnly = process.argv.includes('--wide-only');
+  const shapes: Shape[] = wideOnly ? ['wide'] : ['wide', 'tall'];
   const picturesOf = (cut: Cut, shape: Shape) =>
     fromMp4 ? previousOf(cut, shape) : silentOf(cut, shape);
   mkdirSync(MEDIA, { recursive: true });
@@ -905,18 +920,19 @@ async function main() {
     }
     const fonts: Record<string, unknown> = {};
     for (const cut of ['full', 'core'] as const)
-      for (const shape of ['wide', 'tall'] as const) {
+      for (const shape of shapes) {
         const drawn = await build(page, cut, shape);
         await contactSheet(page, drawn);
         fonts[`${cut}-${shape}`] = drawn.shots;
       }
-    const tallFonts = (fonts['full-tall'] as Drawn['shots']).flatMap((s) =>
+    const tallFonts = ((fonts['full-tall'] ?? []) as Drawn['shots']).flatMap((s) =>
       s.font ? [s.font] : [],
     );
-    built.headlineCapHeightAt390 = {
-      smallest: await capHeight(page, Math.min(...tallFonts)),
-      largest: await capHeight(page, Math.max(...tallFonts)),
-    };
+    if (tallFonts.length)
+      built.headlineCapHeightAt390 = {
+        smallest: await capHeight(page, Math.min(...tallFonts)),
+        largest: await capHeight(page, Math.max(...tallFonts)),
+      };
     built.shots = fonts;
     await browser.close();
     // A poster per shape: the pass, from the full cut's check-in scene, with
@@ -925,7 +941,7 @@ async function main() {
       (l) => l.shot.kind === 'screen' && l.shot.mark === 'pass',
     );
     const passAt = (pass?.start ?? 14) + 1.2;
-    for (const shape of ['wide', 'tall'] as const)
+    for (const shape of wideOnly ? [] : (['wide', 'tall'] as const))
       ffmpeg([
         ...['-ss', passAt.toFixed(3), '-i', silentOf('full', shape)],
         ...['-frames:v', '1', '-q:v', '4', `${MEDIA}${fileOf('full', 'poster', shape)}`],
@@ -933,6 +949,17 @@ async function main() {
   }
   for (const cut of ['full', 'core'] as const) {
     const total = durationOf(picturesOf(cut, 'wide'));
+    if (wideOnly) {
+      const file = `${MEDIA}${fileOf(cut, 'mp4', 'wide')}`;
+      const seconds = durationOf(file);
+      if (Math.abs(seconds - total) > 0.05)
+        throw new Error(`${file} is ${String(seconds)} s, the new pictures ${String(total)} s`);
+      const kept = `${OUT}${cut}/wide/kept-sound.mp4`;
+      renameSync(file, kept);
+      mux(silentOf(cut, 'wide'), kept, file);
+      built[file] = { seconds: total, ...loudnessOf(file), soundFrom: 'its own previous file' };
+      continue;
+    }
     if (soundFromMp4) {
       for (const shape of ['wide', 'tall'] as const) {
         const previous = previousOf(cut, shape);
