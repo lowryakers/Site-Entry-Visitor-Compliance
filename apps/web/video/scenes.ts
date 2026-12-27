@@ -18,9 +18,8 @@ export interface SceneContext {
   bookingPath: string;
 }
 
-export interface Scene {
+interface SceneBase {
   id: string;
-  viewport: Viewport;
   /** Seconds the scene lasts in the video. */
   seconds: number;
   /** In both cuts, or only the full one (booking: scheduling is off for customers). */
@@ -28,18 +27,52 @@ export interface Scene {
   /** The cards burned into the pictures, one per line, shown in turn across the scene. */
   captions: { en: readonly string[]; es: readonly string[] };
   /** What the voiceover says, one line after another across the scene. The
-   * caption tracks (.vtt) and the page's transcript follow these, not the cards. */
+   * caption tracks (.vtt) and the page's transcript follow these, not the cards.
+   * For a clip with its own sound, what is said in it (not read by the voice). */
   voice: { en: readonly string[]; es: readonly string[] };
-  steps: (s: SceneContext) => Promise<void>;
 }
 
-/** The current recording; bump it on every re-record (file names carry -vN). */
-export const VERSION = 3;
+/** A scene recorded from the product by record.ts. */
+export interface RecordedScene extends SceneBase {
+  viewport: Viewport;
+  steps: (s: SceneContext) => Promise<void>;
+  clip?: never;
+}
+
+/**
+ * A ready-made clip shown in the same floating card as the recordings, such as
+ * a 15-second customer testimonial: one entry here, nothing recorded
+ * (README, "A clip in the floating card"). The file is in video/clips/, git-ignored
+ * like the recordings, and the clip plays from its start for `seconds`.
+ */
+export interface ClipScene extends SceneBase {
+  clip: {
+    /** Under apps/web/video/clips/. */
+    file: string;
+    /** The clip's own size, for its shape in the card. */
+    width: number;
+    height: number;
+    /** Its own sound (a person speaking) in place of the voiceover for the scene. */
+    sound: boolean;
+  };
+  viewport?: never;
+  steps?: never;
+}
+
+export type Scene = RecordedScene | ClipScene;
+
+export const isRecorded = (scene: Scene): scene is RecordedScene => !scene.clip;
+
+/** The current recording; bump it on every re-record (file names carry -vN).
+ * The posters carry it. 4 is the Deep Teal and warm white look (the floating
+ * card, the opener and the end card) and the recording after decision 0091. */
+export const VERSION = 4;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
- * keeps a bad cached copy (decision 0061). The caption tracks follow the voice, so they carry
- * it too. Posters keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 6;
+ * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
+ * version 6's sound, unchanged. Posters keep VERSION; each name changes only
+ * with its file. */
+export const MP4_VERSION = 7;
 /** The caption tracks' own version. 7 is the same text as 6 under new names,
  * served like the videos (strong ETag, ranges) and attached by script after the
  * video's metadata loads, because a <track> in the HTML breaks playback on
@@ -143,23 +176,34 @@ export const SCENES: readonly Scene[] = [
       ],
     },
     steps: async ({ page, qrPath }) => {
+      // Timed to the voice: the stop shows during its line (5 to 10 s), the
+      // pass during the last one (10 to 15 s).
       await page.goto(qrPath);
-      await pause(page, 1200);
+      await pause(page, 2500);
       await page.getByRole('button', { name: 'Visitor', exact: true }).click();
       await page.getByLabel('First name').fill('Ana');
       await page.getByLabel('Last name').fill('Ruiz');
       await page.getByLabel('Mobile phone').fill('435 851 0275');
-      // Every question answered No, then the health question Yes: it stops entry.
+      // Every question answered No, then the health question Yes: it stops entry,
+      // right at the questions, for good (decision 0091).
       await answerAllNo(page);
       await health(page).getByRole('radio', { name: 'Yes' }).check();
-      await pause(page, 800);
+      await pause(page, 2300);
       await page.getByRole('button', { name: 'Continue' }).click();
-      await signAll(page);
       await page.getByRole('heading', { name: 'Please don’t enter yet' }).waitFor();
-      await pause(page, 2500);
-      await page.getByRole('button', { name: 'Go back and change my answer' }).click();
-      await health(page).getByRole('radio', { name: 'No' }).check();
-      await pause(page, 600);
+      await pause(page, 3300);
+      // Otherwise: the next visitor, on their own phone, answers No and signs.
+      await page.evaluate(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+      });
+      await page.goto(qrPath);
+      await page.getByRole('button', { name: 'Visitor', exact: true }).click();
+      await page.getByLabel('First name').fill('Sam');
+      await page.getByLabel('Last name').fill('Lee');
+      await page.getByLabel('Mobile phone').fill('435 851 0276');
+      await answerAllNo(page);
+      await pause(page, 500);
       await page.getByRole('button', { name: 'Continue' }).click();
       await signAll(page);
       await page.getByRole('heading', { name: 'Visitor pass' }).waitFor();
@@ -294,6 +338,8 @@ export interface Cue {
   start: number;
   end: number;
   text: string;
+  /** The scene the line belongs to. */
+  scene: string;
 }
 
 /** A cut's lines and their times: each scene's lines share its time equally.
@@ -306,7 +352,7 @@ export function cues(cut: Cut, language: 'en' | 'es', kind: 'voice' | 'caption')
     const lines = kind === 'voice' ? scene.voice[language] : scene.captions[language];
     const each = scene.seconds / lines.length;
     lines.forEach((text, i) => {
-      out.push({ start: at + i * each, end: at + (i + 1) * each, text });
+      out.push({ start: at + i * each, end: at + (i + 1) * each, text, scene: scene.id });
     });
     at += scene.seconds;
   }

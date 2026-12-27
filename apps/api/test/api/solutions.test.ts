@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { buildServer } from '../../src/server.ts';
+import { HOW_IT_WORKS } from '../../src/site/how-it-works.gen.ts';
 import { notFoundPage } from '../../src/site/pages.ts';
 import { PUBLIC_PAGES, SCHEDULING_PAGES } from '../../src/site/registry.ts';
 import {
@@ -170,7 +171,9 @@ describe('the solution pages (decision 0051)', () => {
       expect(figure).toMatch(/alt="[^"]{20,}"/);
       const src = /<img src="([^"]+)"/.exec(figure)?.[1] ?? '';
       expect(src, s.path).toMatch(
-        /^\/(guides\/quickstart-[\w-]+\.png|media\/how-it-works-poster-v3\.jpg)$/,
+        new RegExp(
+          `^/(guides/quickstart-[\\w-]+\\.png|media/${HOW_IT_WORKS.poster.replace(/\./g, '\\.')})$`,
+        ),
       );
       expect(existsSync(new URL(src.slice(1), WEB_PUBLIC)), src).toBe(true);
     }
