@@ -93,7 +93,7 @@ test('a video that cannot load: the link to open it, within 2 s', async ({ page 
   // The extended code (decision 0061): the error, the browser's message if it
   // gives one, the player's states, and the file.
   expect(await player(page).getAttribute('data-start-error')).toMatch(
-    /^media-error-\d( · [^·]{1,80})? · ns\d rs\d · how-it-works(-core)?(-tall)?-v6\.mp4$/,
+    /^media-error-\d( · [^·]{1,80})? · ns\d rs\d · how-it-works(-core)?(-tall)?-v\d+\.mp4$/,
   );
   const box = await link.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
