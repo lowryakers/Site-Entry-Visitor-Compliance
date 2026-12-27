@@ -62,17 +62,18 @@ and every other page's header are unchanged) now does the entrance, and the
   two different ways, and the script works in every browser (Firefox has no
   view timelines, so it had no entrance at all). What is on screen when the
   script runs is shown at once, never hidden and brought back.
-- **Still no fades.** Elements start 12px low and rise into place over 0.55s;
-  the hero's two lines rise and sharpen from `blur(4px)` once on arrival (60ms
-  apart, only if the page has not painted yet). The first version blurred
-  every revealed element too: in WebKit (an iPhone's engine) every screenshot
-  with those big blurred panels on it took twice as long and the browser suite
-  timed out on the front page, and a blur on large layers costs a low-end
-  phone the same way, so only the headline blurs. Opacity is never touched, so
+- **Still no fades, and no blur anywhere.** Elements start 12px low and rise
+  into place over 0.35s; the hero's two lines rise 10px once on arrival (60ms
+  apart, only if the page has not painted yet). The first version blurred and
+  took 0.55s: in WebKit (an iPhone's engine) every screenshot with blurred
+  panels on it took twice as long, the browser suite timed out on the front
+  page, and even with only the headline blurred the front page's WebKit tests
+  ran close to their 30s limit, so the motion is shorter and blur-free
+  (Lowry, December 27). Opacity is never touched, so
   axe and `e2e/home-contrast.spec.ts` can never catch text mid-fade, and the
   hero's headline counts for Largest Contentful Paint from its first frame.
   `test/unit/site-motion.test.ts` fails any rule under `motion-on`, or any
-  animation one runs, that sets opacity.
+  animation one runs, that sets or transitions opacity or filter.
 - **Nothing stays hidden.** With no script, reduced motion (the script exits
   and changes nothing) or in print, every element is at opacity 1 with no
   translate and no filter. If the observer has said nothing in 2.5s, everything

@@ -1,7 +1,9 @@
 // The front page's motion (decision 0114, addendum 2026-12-27). Nothing it
-// does may draw text at part opacity: axe measured text caught mid-fade below
-// AA, so every rule that applies only with motion on (any selector naming
-// motion-on), and every animation such a rule runs, leaves opacity alone. A
+// does may draw text at part opacity (axe measured text caught mid-fade below
+// AA) or blur it (WebKit draws a blurred element slowly enough to double the
+// front page's browser tests): every rule that applies only with motion on
+// (any selector naming motion-on), and every animation such a rule runs,
+// leaves opacity and filter alone, and transitions neither. A
 // rule added later is checked without anyone listing it. The script and the
 // styles name the same elements, and the script stays small.
 import { readFileSync } from 'node:fs';
@@ -34,17 +36,20 @@ describe('the front page’s motion', () => {
   const css = styleOf(homePage(APP));
   const motion = rules(css).filter((r) => r.selector.includes('motion-on'));
 
-  it('never changes opacity: neither its rules nor the animations they run', () => {
+  it('never changes opacity or filter: neither its rules nor the animations they run', () => {
     expect(motion.length).toBeGreaterThanOrEqual(4);
-    for (const r of motion) expect(r.body, r.selector).not.toMatch(/(^|;)\s*opacity\s*:/);
+    for (const r of motion) {
+      expect(r.body, r.selector).not.toMatch(/(^|;)\s*(-webkit-)?(opacity|filter)\s*:/);
+      expect(r.body, r.selector).not.toMatch(/transition[^;]*\b(opacity|filter|all)\b/);
+    }
     const names = motion.flatMap((r) =>
       [...r.body.matchAll(/animation(?:-name)?\s*:\s*([\w-]+)/g)].map((m) => m[1] ?? ''),
     );
-    expect(names).toContain('sharpen');
+    expect(names).toContain('rise-in');
     for (const name of names) {
       const block = keyframes(css, name);
       expect(block, name).not.toBe('');
-      expect(block, name).not.toMatch(/opacity/);
+      expect(block, name).not.toMatch(/opacity|filter/);
     }
   });
 

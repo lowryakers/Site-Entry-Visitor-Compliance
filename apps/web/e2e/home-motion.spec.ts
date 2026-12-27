@@ -112,7 +112,7 @@ test('if IntersectionObserver never answers, everything is shown after 2.5s', as
   expect(await page.locator(waiting).count()).toBeGreaterThan(0);
   await expect(page.locator(waiting)).toHaveCount(0, { timeout: 5000 });
   expect(Date.now() - start).toBeGreaterThanOrEqual(2400);
-  // Once the 0.55s settles: whole, sharp and in place.
+  // Once the 0.35s settles: whole and in place.
   await page.waitForFunction(
     () =>
       !document
@@ -148,6 +148,8 @@ test('a revealed element rises at full opacity on every frame', async ({ page })
   expect(frames.some((f) => f.translate !== 'none')).toBe(true);
   expect(frames.at(-1)).toEqual({ opacity: '1', translate: 'none', filter: 'none' });
   expect(frames.filter((f) => f.opacity !== '1')).toEqual([]);
+  // Nor is it ever blurred (decision 0114 addendum: no blur anywhere).
+  expect(frames.filter((f) => f.filter !== 'none')).toEqual([]);
 });
 
 test('the lifted header keeps its targets and the page width, and moves nothing below it', async ({

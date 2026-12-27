@@ -1,6 +1,6 @@
 // The front page's motion (decision 0114, addendum 2026-12-27): headings and
 // product pictures rise into place as they come into view, the hero's
-// headline rises and sharpens once on arrival, and the header lifts off once
+// headline rises once on arrival, and the header lifts off once
 // it is scrolled. Nothing ever fades: every element is at full opacity
 // throughout. With reduced motion this file changes nothing; without it, the
 // page reads as it always did.
@@ -18,7 +18,7 @@
     const r = el.getBoundingClientRect();
     if (r.height && r.top < innerHeight * 0.92 && r.bottom > 0) show(el);
   }
-  // The headline only if the page has not been painted yet, so it never blurs again.
+  // The headline only if the page has not been painted yet, so it never jumps back.
   if (!performance.getEntriesByName('first-contentful-paint').length) root.classList.add('hero-in');
   root.classList.add('motion-on');
 

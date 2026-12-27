@@ -63,20 +63,20 @@ main p,main li,.lead{text-wrap:pretty}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
 /* Motion (decision 0114 and its addendum): /site/motion-v1.js adds motion-on
    to <html> where motion is welcome. Headings and product pictures then start
-   12px low and rise into place as they come into view (is-visible); the
-   hero's headline rises and sharpens from 4px soft once, line by line
-   (hero-in). Only the headline blurs: a blur on the big panels made every
-   screenshot of them in WebKit (an iPhone's engine) take twice as long. The
-   header lifts off the page once scrolled (nav-scrolled: paint only, so
+   12px low and rise into place over 0.35s as they come into view
+   (is-visible); the hero's headline rises 10px once, line by line, 60ms apart
+   (hero-in). No blur anywhere: WebKit (an iPhone's engine) draws a blurred
+   element slowly, and the browser suite's time on WebKit doubled. The header
+   lifts off the page once scrolled (nav-scrolled: paint only, so
    nothing below it moves). Nothing fades: text at part opacity is below AA for
    that moment, so no rule here sets opacity. With no script, reduced motion or
    in print none of this applies and everything is simply there. translate,
    not transform, so a picture keeps its own tilt. */
-@keyframes sharpen{from{translate:0 10px;filter:blur(4px)}to{translate:none;filter:none}}
+@keyframes rise-in{from{translate:0 10px}to{translate:none}}
 @media screen and (prefers-reduced-motion:no-preference){
-  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec){transition:translate .55s cubic-bezier(.22,1,.36,1)}
+  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec){transition:translate .35s cubic-bezier(.22,1,.36,1)}
   html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec):not(.is-visible){translate:0 12px}
-  html.motion-on.hero-in .hero h1 .beat{animation:sharpen .55s cubic-bezier(.22,1,.36,1) backwards}
+  html.motion-on.hero-in .hero h1 .beat{animation:rise-in .35s cubic-bezier(.22,1,.36,1) backwards}
   html.motion-on.hero-in .hero h1 .beat+.beat{animation-delay:60ms}
   html.motion-on header.top{transition:box-shadow .25s ease,background-color .25s ease,border-color .25s ease}
 }
