@@ -11,9 +11,11 @@
 // photograph costs a second or more, and one per target ran past the test's
 // time limit). Display text (24px and up, or 18.66px
 // bold) needs 3:1, any other text 4.5:1 (WCAG 2.2 AA, 1.4.3).
-// The ratios are written to .e2e/screenshots/contrast.json for review.
+// The page is measured in three parts, each its own test, and the dimmed
+// steps in another. The ratios are written to .e2e/screenshots/contrast-*.json
+// for review.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
 
@@ -40,6 +42,8 @@ const over = (fg: Rgb, alpha: number, bg: Rgb): Rgb => [
 
 interface Target {
   id: number;
+  /** Where its top is, as a share of the page's height (0 the top, 1 the bottom). */
+  at: number;
   what: string;
   token: string;
   size: number;
@@ -66,8 +70,10 @@ async function findTargets(page: Page, story: boolean): Promise<Target[]> {
     probe.remove();
     const parse = (c: string) =>
       (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
+    const pageHeight = document.documentElement.scrollHeight;
     const targets: {
       id: number;
+      at: number;
       what: string;
       token: string;
       size: number;
@@ -83,6 +89,7 @@ async function findTargets(page: Page, story: boolean): Promise<Target[]> {
       el.dataset.contrast = String(targets.length);
       targets.push({
         id: targets.length,
+        at: (box.top + scrollY) / pageHeight,
         what: `${el.closest('[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '?'} <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}"`,
         token,
         size: parseFloat(s.fontSize),
@@ -172,7 +179,7 @@ async function measureAll(page: Page, seen: Seen[], targets: Target[]) {
       el.removeAttribute('data-contrast-hide');
   });
   return seen.map(({ id, alpha, box }) => {
-    const target = targets[id] as Target;
+    const target = targets.find((t) => t.id === id) as Target;
     const x0 = Math.max(0, Math.floor(box.x));
     const y0 = Math.max(0, Math.floor(box.y));
     const x1 = Math.min(png.width, Math.ceil(box.x + box.width));
@@ -248,65 +255,95 @@ const VIEWS = [
   ['desktop', 1280, 900],
   ['phone', 390, 844],
 ] as const;
+/** The page in three parts, by where each target's top is: every target in
+ * exactly one. One test for each, so each stays well inside the time limit in
+ * WebKit, where every frame drawn on a desktop at the iPhone's 3x takes a third
+ * of a second or more, and the waits for the page to stand still add up. */
+const PARTS = [
+  ['top', 0, 1 / 3],
+  ['middle', 1 / 3, 2 / 3],
+  ['bottom', 2 / 3, Infinity],
+] as const;
+
+/** Loads the front page at the view's size and marks every target on it. */
+async function load(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.addStyleTag({
+    content:
+      '[data-contrast-hide],[data-contrast-hide] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important}',
+  });
+  const story = await page.evaluate(
+    () =>
+      getComputedStyle(document.querySelector('.how-grid article') as Element).display ===
+      'contents',
+  );
+  const targets = await findTargets(page, story);
+  // The accents are on the page: the hero's, the dark chapters' and the closer's.
+  expect(targets.filter((t) => t.token === '--accent').length).toBeGreaterThanOrEqual(3);
+  expect(targets.filter((t) => t.token === '--accent-on-dark').length).toBeGreaterThanOrEqual(4);
+  return { story, targets };
+}
+
+/** Writes the ratios for review, lists them on the test, and fails on any below AA. */
+function report(results: Result[], file: string, info: TestInfo) {
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(new URL(file, SHOTS), `${JSON.stringify(results, null, 2)}\n`);
+  for (const r of results)
+    info.annotations.push({
+      type: 'contrast',
+      description: `${r.what} ${r.token} ${String(r.size)}px/${String(r.weight)}: ${String(r.ratio)}:1 (needs ${String(r.needed)})`,
+    });
+  const failing = results.filter((r) => r.ratio < r.needed);
+  expect(failing, JSON.stringify(failing, null, 2)).toEqual([]);
+}
 
 for (const [name, width, height] of VIEWS)
-  test(`${name}: every accent used as text, and every dimmed step, passes AA against its real background`, async ({
-    page,
-  }, info) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await page.addStyleTag({
-      content:
-        '[data-contrast-hide],[data-contrast-hide] *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important}',
-    });
-    const story = await page.evaluate(
-      () =>
-        getComputedStyle(document.querySelector('.how-grid article') as Element).display ===
-        'contents',
-    );
-    const targets = await findTargets(page, story);
-    // The accents are on the page: the hero's, the dark chapters' and the closer's.
-    expect(targets.filter((t) => t.token === '--accent').length).toBeGreaterThanOrEqual(3);
-    expect(targets.filter((t) => t.token === '--accent-on-dark').length).toBeGreaterThanOrEqual(4);
-    const byId = (t: Target) => t.id;
-    const results = await measureWhole(
+  for (const [part, from, to] of PARTS)
+    test(`${name}, ${part} of the page: every accent used as text passes AA against its real background`, async ({
       page,
-      targets.filter((t) => t.token !== 'dimmed step'),
-    );
-    if (story) {
-      // The second step current: the first and the third are dimmed.
-      await page.evaluate(() => {
-        const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
-        scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
-      });
-      const dimmed = targets.filter((t) => t.token === 'dimmed step').map(byId);
-      // Measured where they are: scrolling one to the middle would make it current.
-      await page.waitForFunction(
-        (ids) =>
-          ids.every((id) => {
-            let o = 1;
-            for (
-              let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
-              a;
-              a = a.parentElement
-            )
-              o *= Number(getComputedStyle(a).opacity);
-            return o < 0.9;
-          }),
-        dimmed,
-        { polling: 'raf' },
-      );
-      // Those wholly on screen, below the header, are photographed together.
-      results.push(...(await measureAll(page, await inView(page, dimmed), targets)));
-      expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
-    }
-    mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(new URL(`contrast-${name}.json`, SHOTS), `${JSON.stringify(results, null, 2)}\n`);
-    for (const r of results)
-      info.annotations.push({
-        type: 'contrast',
-        description: `${r.what} ${r.token} ${String(r.size)}px/${String(r.weight)}: ${String(r.ratio)}:1 (needs ${String(r.needed)})`,
-      });
-    const failing = results.filter((r) => r.ratio < r.needed);
-    expect(failing, JSON.stringify(failing, null, 2)).toEqual([]);
+    }, info) => {
+      const { targets } = await load(page, width, height);
+      const mine = targets.filter((t) => t.token !== 'dimmed step' && t.at >= from && t.at < to);
+      const results = await measureWhole(page, mine);
+      expect(results.map((r) => r.id).sort((a, b) => a - b)).toEqual(mine.map((t) => t.id));
+      report(results, `contrast-${name}-${part}.json`, info);
+    });
+
+// The scroll story runs on a wide screen only (a phone gets the stacked cards).
+test('desktop: every dimmed step of the scroll story passes AA against its real background', async ({
+  page,
+}, info) => {
+  const { story, targets } = await load(page, 1280, 900);
+  if (!story) {
+    // A browser without scroll-driven animation: no step is ever dimmed.
+    info.annotations.push({ type: 'story', description: 'not supported: nothing dimmed' });
+    return;
+  }
+  // The second step current: the first and the third are dimmed.
+  await page.evaluate(() => {
+    const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
+    scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
   });
+  const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
+  // Measured where they are: scrolling one to the middle would make it current.
+  await page.waitForFunction(
+    (ids) =>
+      ids.every((id) => {
+        let o = 1;
+        for (
+          let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
+          a;
+          a = a.parentElement
+        )
+          o *= Number(getComputedStyle(a).opacity);
+        return o < 0.9;
+      }),
+    dimmed,
+    { polling: 'raf' },
+  );
+  // Those wholly on screen, below the header, are photographed together.
+  const results = await measureAll(page, await inView(page, dimmed), targets);
+  expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
+  report(results, 'contrast-desktop-dimmed-steps.json', info);
+});
