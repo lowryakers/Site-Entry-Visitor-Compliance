@@ -16,8 +16,8 @@ export const INDUSTRY_TEXT = {
     es: 'Plantas de alimentos, bebidas y suplementos',
   },
   foodDesc: {
-    en: 'Screen out illness at the entrance and keep the visitor logs SQF and FDA auditors ask for.',
-    es: 'Detenga las enfermedades en la entrada y guarde los registros de visitantes que piden los auditores de SQF y la FDA.',
+    en: 'Screen out illness at the entrance and keep the visitor records SQF, BRCGS, FDA, and CFIA auditors ask for.',
+    es: 'Detenga las enfermedades en la entrada y guarde los registros de visitantes que piden los auditores de SQF, BRCGS, la FDA y la CFIA.',
   },
   foodCaption: {
     en: 'Illustration, with sample data: a health check answered yes, and entry stopped.',

@@ -139,7 +139,7 @@ const CSS_HERO = `
 @media (max-width:1100px){
   .hero .wrap{grid-template-columns:1fr;gap:48px}
   .hero-copy{container-type:inline-size}
-  .hero h1{font-size:clamp(36px,11.2cqw,78px);margin-bottom:76px}
+  .hero h1{font-size:clamp(36px,11.2cqw,78px);margin-bottom:26px}
   .stage{max-width:620px;margin:20px auto 0;width:100%}
 }
 @media (max-width:720px){
@@ -692,6 +692,7 @@ const pricing = (
     </div>
     <div class="price-note">
 <p><strong>${String(TRIAL_DAYS)}-day free trial.</strong> A payment method is required to start; you are not charged until the trial ends, and you can cancel any time before then. Prices in US dollars, plus any tax that applies.</p>
+<p>Sites in the US and Canada can sign up today, billed in US dollars, with visitor sign-in in English and Spanish.</p>
 <p class="cmp-link"><a href="/compare">How ${COMPANY.product} compares</a> · <a href="/plain-terms">${P.plainTerms.en}</a></p>
     </div>
     <div class="actions">${trialButton(signup)}</div>
