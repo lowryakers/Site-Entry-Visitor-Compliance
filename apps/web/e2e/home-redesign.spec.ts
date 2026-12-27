@@ -15,13 +15,16 @@ import { expect, test } from './test.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
-const shot = async (page: Page, name: string, fullPage = false) => {
+/** `css`: at CSS pixels, not the device's. A desktop-sized screen at an
+ * iPhone's 3x is 3840px wide, a size no screen has, and in WebKit each such
+ * photograph costs a second or more against a quarter of that at CSS pixels. */
+const shot = async (page: Page, name: string, fullPage = false, css = false) => {
   mkdirSync(SHOTS, { recursive: true });
   // A whole page at CSS pixels: at an iPhone's 3x it would pass WebKit's 32767px limit.
   await page.screenshot({
     path: new URL(`home-${name}.png`, SHOTS).pathname,
     fullPage,
-    ...(fullPage ? { scale: 'css' as const } : {}),
+    ...(fullPage || css ? { scale: 'css' as const } : {}),
   });
 };
 const DESKTOP = { width: 1280, height: 900 } as const;
@@ -157,10 +160,8 @@ test.describe('the "Three steps" story', () => {
   test('on a wide screen the picture stays pinned below the header and swaps Scan, Sign, Who’s on site', async ({
     page,
   }) => {
-    const t0 = Date.now();
     await page.setViewportSize(DESKTOP);
     await page.goto('/');
-    console.log(`[lap] pinned loaded ${String(Date.now() - t0)}`);
     const supported = await page.evaluate(
       () => CSS.supports('animation-timeline: view()') && CSS.supports('timeline-scope: none'),
     );
@@ -171,9 +172,6 @@ test.describe('the "Three steps" story', () => {
       for (const viz of await page.locator('.how-grid .viz').all()) await expect(viz).toBeVisible();
       return;
     }
-    const lap = (l: string) => {
-      console.log(`[lap] pinned ${l} ${String(Date.now() - t0)}`);
-    };
     const frames: StoryFrame[] = [];
     for (const n of [1, 2, 3]) {
       const want = {
@@ -182,7 +180,6 @@ test.describe('the "Three steps" story', () => {
         copy: [1, 2, 3].map((i) => (i === n ? '1' : '0.72')).join(' '),
       };
       const now = await centreStep(page, n, want);
-      lap(`step ${String(n)} measured`);
       expect(now.viz, `step ${String(n)}: only its picture shown`).toBe(want.viz);
       expect(now.copy, `step ${String(n)}: only its words whole`).toBe(want.copy);
       // Below the sticky header, which is 72px tall.
@@ -190,8 +187,7 @@ test.describe('the "Three steps" story', () => {
       expect(shownTop).toBeGreaterThanOrEqual(72);
       expect(shownTop).toBeGreaterThanOrEqual(now.header);
       frames.push(now);
-      await shot(page, `desktop-story-step-${String(n)}`);
-      lap(`step ${String(n)} shot`);
+      await shot(page, `desktop-story-step-${String(n)}`, false, true);
     }
     // Pinned: the page scrolled on from step to step (the words moved up the
     // screen with it), yet the picture shown, at every step, is at the same
@@ -222,12 +218,13 @@ test.describe('the "Three steps" story', () => {
     const before = await page.evaluate(() => scrollY);
     expect(before, 'the keys start at the story').toBe(atStory);
     for (let i = 0; i < 4; i += 1) await page.keyboard.press('PageDown');
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 1000);
-    lap('keys');
+    // Waited for in the page, a frame at a time: a smooth scroll ends between Playwright's polls.
+    await page.waitForFunction((before) => scrollY > before + 1000, before, {
+      polling: 'raf',
+      timeout: 5000,
+    });
     await expectAccessible(page);
-    lap('axe');
     await expectNoHorizontalScroll(page);
-    lap('end');
   });
 
   test('on a phone it is three stacked cards, nothing pinned, every picture shown', async ({
@@ -685,18 +682,12 @@ for (const scheduling of ['off', 'on'] as const)
       test(`screenshots for review, scheduling ${scheduling}, ${name}, ${part}`, async ({
         page,
       }) => {
-        const t0 = Date.now();
         if (scheduling === 'off') await schedulingOff(page);
         await page.setViewportSize(size);
         await page.goto('/');
-        const lap = (l: string) => {
-          console.log(`[lap] review ${scheduling} ${name} ${part} ${l} ${String(Date.now() - t0)}`);
-        };
-        const photo = async (file: string, fullPage = false) => {
-          await shot(page, `${name}-${file}-scheduling-${scheduling}`, fullPage);
-          lap(`shot ${file}`);
-        };
-        lap('loaded');
+        // A desktop at CSS pixels (see shot).
+        const photo = (file: string, fullPage = false) =>
+          shot(page, `${name}-${file}-scheduling-${scheduling}`, fullPage, name === 'desktop');
         await run({
           page,
           photo,
@@ -716,7 +707,6 @@ for (const scheduling of ['off', 'on'] as const)
             }, selector);
             await page.mouse.click(x, y);
             await expect(page.locator(open)).toBeAttached();
-            lap(`tap ${selector}`);
           },
           at: async (selector, file) => {
             // Sections that only show with a switch on (the demo band, scheduling).

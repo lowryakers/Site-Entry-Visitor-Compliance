@@ -220,10 +220,6 @@ async function measureWhole(page: Page, targets: Target[]) {
     .sort((a, b) => a.top - b.top)
     .map(({ t }) => t.id);
   const results: Result[] = [];
-  const t0 = Date.now();
-  const lap = (l: string) => {
-    console.log(`[lap] contrast ${test.info().title.slice(0, 22)} ${l} ${String(Date.now() - t0)}`);
-  };
   while (left.length > 0) {
     const first = left[0] as number;
     await page.evaluate((id) => {
@@ -236,7 +232,6 @@ async function measureWhole(page: Page, targets: Target[]) {
       });
     }, first);
     let seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
-    lap(`inView ${String(first)} saw ${String(seen.length)}`);
     if (!seen.some((s) => s.id === first)) {
       await page.evaluate((id) => {
         (document.querySelector(`[data-contrast="${String(id)}"]`) as Element).scrollIntoView({
@@ -245,14 +240,12 @@ async function measureWhole(page: Page, targets: Target[]) {
         });
       }, first);
       seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
-      lap(`inView centred ${String(first)} saw ${String(seen.length)}`);
       expect(
         seen.some((s) => s.id === first),
         `${(targets.find((t) => t.id === first) as Target).what}: in view and at opacity 1`,
       ).toBe(true);
     }
     results.push(...(await measureAll(page, seen, targets)));
-    lap('measured');
     for (const s of seen) left.splice(left.indexOf(s.id), 1);
   }
   return results;
@@ -310,9 +303,7 @@ for (const [name, width, height] of VIEWS)
     test(`${name}, ${part} of the page: every accent used as text passes AA against its real background`, async ({
       page,
     }, info) => {
-      const t0 = Date.now();
       const { targets } = await load(page, width, height);
-      console.log(`[lap] contrast ${name} ${part} loaded ${String(Date.now() - t0)}`);
       const mine = targets.filter((t) => t.token !== 'dimmed step' && t.at >= from && t.at < to);
       const results = await measureWhole(page, mine);
       expect(results.map((r) => r.id).sort((a, b) => a - b)).toEqual(mine.map((t) => t.id));
