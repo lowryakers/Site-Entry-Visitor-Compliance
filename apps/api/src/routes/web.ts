@@ -69,7 +69,7 @@ export async function webRoutes(
         path.startsWith('assets/') ||
         /^brand\/fonts\/[^/]+\.woff2$/.test(path) ||
         // Brand artwork with a version in its name (the footer's panorama and QR).
-        /^brand\/[^/]+-v\d+\.(webp|svg)$/.test(path) ||
+        /^brand\/[^/]+-v\d+\.(webp|svg|png)$/.test(path) ||
         /^site\/[^/]+-v\d+\.js$/.test(path) ||
         /^media\/[^/]+-v\d+\.(mp4|vtt|jpg|webp)$/.test(path) ||
         // The free tools' files and previews (decision 0053).

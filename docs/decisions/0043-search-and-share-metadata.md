@@ -51,3 +51,12 @@ search engines should index the website, not the app's address.
   `hreflang` alternates (`en`, `es`, `x-default`) and sitemap entries.
 - **IndexNow:** it needs a key file and a ping from the deploy. Cloudflare's
   Crawler Hints would need the site proxied through Cloudflare.
+
+## Addendum (December 27, 2026)
+
+The share image is now `/brand/og-entrisa-v2.png` (1200×630), in the Deep
+Teal, Sunset Orange and Bricolage Grotesque look of decision 0114. The file
+name carries a version so link previews in iMessage, X, LinkedIn and Slack
+fetch the new picture instead of a cached old one, and so the site can cache
+it for a year under the versioned `/brand/` rule. The old `og-entrisa.png`
+is removed. A future change to the picture gets a new version number.

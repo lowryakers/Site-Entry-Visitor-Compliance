@@ -140,12 +140,20 @@ describe('brand files', () => {
   it('keeps brand artwork with a version in its name a year, served as its type', async () => {
     // Artwork named -vN is never changed in place: a new picture gets a new
     // name, so browsers may keep it. Unversioned logos keep a short cache.
-    const TYPES: Record<string, string> = { webp: 'image/webp', svg: 'image/svg+xml' };
+    const TYPES: Record<string, string> = {
+      webp: 'image/webp',
+      svg: 'image/svg+xml',
+      png: 'image/png',
+    };
     const versioned = readdirSync(join(PUBLIC, 'brand')).filter((n) =>
-      /-v\d+\.(webp|svg)$/.test(n),
+      /-v\d+\.(webp|svg|png)$/.test(n),
     );
     expect(versioned).toEqual(
-      expect.arrayContaining(['footer-plant-panorama-v1.webp', 'footer-qr-try-v1.svg']),
+      expect.arrayContaining([
+        'footer-plant-panorama-v1.webp',
+        'footer-qr-try-v1.svg',
+        'og-entrisa-v2.png',
+      ]),
     );
     for (const name of versioned) {
       for (const host of ['app.entrisa.test', 'entrisa.test']) {
