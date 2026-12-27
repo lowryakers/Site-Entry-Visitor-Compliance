@@ -28,7 +28,7 @@ export const escapeHtml = (s: string) =>
  * cards name it, never the app's address. */
 export const WEBSITE = COMPANY.website.replace(/\/+$/, '');
 /** The 1200×630 share card (Open Graph and Twitter). */
-export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa.png`;
+export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa-v2.png`;
 
 /**
  * Structured data for search engines, as one JSON-LD block in the head. It is
