@@ -1051,14 +1051,16 @@ describe('search results and share cards (decision 0043)', () => {
       expect(meta(html, 'og:url'), url).toBe(`https://entrisa.com${url}`);
       expect(meta(html, 'og:type'), url).toBe('website');
       expect(meta(html, 'og:site_name'), url).toBe('Entrisa');
-      expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa.png');
+      expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa-v2.png');
       expect(meta(html, 'og:locale'), url).toBe(langOf(html) === 'es' ? 'es_US' : 'en_US');
       expect(meta(html, 'twitter:card'), url).toBe('summary_large_image');
     }
   });
 
   it('has the share image, 1200×630, where the cards say', () => {
-    const png = readFileSync(new URL('../../../web/public/brand/og-entrisa.png', import.meta.url));
+    const png = readFileSync(
+      new URL('../../../web/public/brand/og-entrisa-v2.png', import.meta.url),
+    );
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
   });
