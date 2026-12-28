@@ -13,10 +13,11 @@ import type {
   VideoTicketStatus,
 } from '@app/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { call } from '../api.ts';
+import { ApiError, call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
+import { getWatched, postWatched, stallBounded } from './kiosk-queue.ts';
 import { MAX_RESTARTS, STALL_MS, STUCK_MS, WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
@@ -132,12 +133,36 @@ export function SafetyVideoStep({
   const [saving, setSaving] = useState(false);
   const path = playbackPath(source);
 
+  /** The last load's link request: only its answer is used. */
+  const linkLoad = useRef<AbortController | null>(null);
+  /**
+   * A new link, waited for as long as it moves (decision 0119: the 8 seconds
+   * of decision 0120), then failed, which offers Try again. An earlier load's
+   * answer is dropped (and its request given up), so a player is never
+   * swapped out under the visitor.
+   */
   const fetchLink = useCallback(() => {
-    call<SafetyVideoPlayback>('GET', path).then(setPlayback, () => {
-      setFailed(true);
-    });
+    linkLoad.current?.abort();
+    const mine = new AbortController();
+    linkLoad.current = mine;
+    stallBounded((watch) => getWatched<SafetyVideoPlayback>(path, watch), {
+      controller: mine,
+    }).then(
+      (p) => {
+        if (linkLoad.current === mine) setPlayback(p);
+      },
+      () => {
+        if (linkLoad.current === mine) setFailed(true);
+      },
+    );
   }, [path]);
-  useEffect(fetchLink, [fetchLink]);
+  useEffect(() => {
+    fetchLink();
+    return () => {
+      linkLoad.current?.abort();
+      linkLoad.current = null;
+    };
+  }, [fetchLink]);
 
   const stopStallTimer = () => {
     window.clearTimeout(stall.current);
@@ -458,13 +483,31 @@ export function VideoFirst({
   const [ticket, setTicket] = useState<VideoTicket | null>(null);
   const [state, setState] = useState<VideoTicketStatus['state'] | 'failed'>('waiting');
   const base = `/api/entry/${encodeURIComponent(entryToken)}/safety-video/tickets`;
+  /** The last code asked for: only its answer is used. */
+  const ticketAsk = useRef<AbortController | null>(null);
 
+  // Waited for as long as it moves (the 8 seconds of decision 0120), then
+  // failed, which offers a new code.
   const fetchTicket = useCallback(() => {
-    call<VideoTicket>('POST', base, {}).then(setTicket, () => {
-      setState('failed');
-    });
+    ticketAsk.current?.abort();
+    const mine = new AbortController();
+    ticketAsk.current = mine;
+    stallBounded((watch) => postWatched<VideoTicket>(base, {}, watch), { controller: mine }).then(
+      (t) => {
+        if (ticketAsk.current === mine) setTicket(t);
+      },
+      () => {
+        if (ticketAsk.current === mine) setState('failed');
+      },
+    );
   }, [base]);
-  useEffect(fetchTicket, [fetchTicket]);
+  useEffect(() => {
+    fetchTicket();
+    return () => {
+      ticketAsk.current?.abort();
+      ticketAsk.current = null;
+    };
+  }, [fetchTicket]);
   const again = () => {
     setTicket(null);
     setState('waiting');
@@ -473,13 +516,26 @@ export function VideoFirst({
 
   useEffect(() => {
     if (!ticket || state !== 'waiting') return;
+    // One question at a time, each given up when it stops moving (8 seconds);
+    // an answer that lands after this ticket or state was left behind (a new
+    // code) is dropped, so it never speaks for the new one.
+    let current = true;
+    let asking = false;
     const ask = () => {
-      call<VideoTicketStatus>('POST', `${base}/status`, { token: ticket.token }).then(
-        (s) => {
-          setState(s.state);
-        },
-        () => undefined,
-      );
+      if (asking) return;
+      asking = true;
+      stallBounded((watch) =>
+        postWatched<VideoTicketStatus>(`${base}/status`, { token: ticket.token }, watch),
+      )
+        .then(
+          (s) => {
+            if (current) setState(s.state);
+          },
+          () => undefined,
+        )
+        .finally(() => {
+          asking = false;
+        });
     };
     // Every 3 seconds, which a browser may slow down while this tab is
     // hidden; and at once when it is looked at again (back from the video's tab).
@@ -491,6 +547,7 @@ export function VideoFirst({
     window.addEventListener('focus', ask);
     window.addEventListener('pageshow', ask);
     return () => {
+      current = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
       window.removeEventListener('focus', ask);
@@ -576,17 +633,45 @@ export function VideoFirst({
 /** The page the gate's code opens on the visitor's own phone (/w/<token>). */
 export function TicketWatchPage({ token }: { token: string }) {
   const { t } = useVideoI18n();
-  const [page, setPage] = useState<VideoTicketPage | 'gone' | null>(null);
+  const [page, setPage] = useState<VideoTicketPage | 'gone' | 'failed' | null>(null);
   const [done, setDone] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    call<VideoTicketPage>('GET', `/api/video-tickets/${encodeURIComponent(token)}`).then(
-      setPage,
-      () => {
-        setPage('gone');
+    // Waited for as long as it moves (the 8 seconds of decision 0120). The
+    // server refusing the link (404, 403) is a link that ended; no answer, a
+    // server fault or a rate limit is Try again.
+    let current = true;
+    stallBounded((watch) =>
+      getWatched<VideoTicketPage>(`/api/video-tickets/${encodeURIComponent(token)}`, watch),
+    ).then(
+      (p) => {
+        if (current) setPage(p);
+      },
+      (e: unknown) => {
+        const refused =
+          e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429;
+        if (current) setPage(refused ? 'gone' : 'failed');
       },
     );
-  }, [token]);
+    return () => {
+      current = false;
+    };
+  }, [token, attempt]);
   if (!page) return <Screen title={t('common.loading')} />;
+  if (page === 'failed')
+    return (
+      <Screen title={t('video.title')}>
+        <RetryBox
+          message={t('video.failed')}
+          retry={t('video.retry')}
+          onRetry={() => {
+            setPage(null);
+            setAttempt((n) => n + 1);
+          }}
+          hint={t('video.frontDesk')}
+        />
+      </Screen>
+    );
   const eyebrow =
     page === 'gone' ? undefined : [page.site.organizationName, page.site.locationName].join(' · ');
   const brand = page === 'gone' ? null : siteBrandOf(page.site.brandColor);

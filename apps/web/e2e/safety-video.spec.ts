@@ -599,6 +599,176 @@ test('Try again with a slow new link: the player the visitor starts is the one t
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
 });
 
+// A request that never answers holds its route until the test lets it go; a
+// request the page gave up on meanwhile is already handled.
+async function holdRoute(page: Page, url: string, method = 'GET') {
+  const held: Route[] = [];
+  let seen: () => void = () => undefined;
+  const first = new Promise<void>((resolve) => {
+    seen = resolve;
+  });
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) {
+      await route.fallback();
+      return;
+    }
+    held.push(route);
+    seen();
+  });
+  return {
+    first,
+    release: async () => {
+      await page.unroute(url);
+      for (const route of held)
+        await route.fallback().catch((e: unknown) => {
+          if (!String(e).includes('already handled')) throw e;
+        });
+    },
+  };
+}
+
+// Decision 0119: Try again drops the old link and shows "Loading the video…"
+// until the new one comes. A new link that never came left the visitor there
+// for good, with no Try again (the slow offer needs a player). The request
+// is now given up after 8 seconds with nothing moving (decision 0120), on the
+// page's own clock, and the failed state offers Try again.
+test('Try again whose new link never answers still offers Try again within 8 s', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const { page, site } = await toVideoSite(owner, browser, info, 'dead-link');
+  await page.clock.install();
+  const bucket = (url: URL) => url.port === '4900';
+  await page.context().route(bucket, (route) => route.abort('internetdisconnected'));
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Lin',
+    email: `video-dead-link-${info.project.name}-${Date.now()}@example.com`,
+  });
+  const box = page.getByTestId('video-retry-box');
+  await expect(box).toContainText(v['video.failed']);
+  await page.context().unroute(bucket);
+
+  const link = await holdRoute(page, '**/api/entry/*/safety-video');
+  await box.getByRole('button', { name: v['video.retry'] }).click();
+  await link.first;
+  await expect(page.getByText(v['video.loading'])).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await page.clock.runFor(8_000);
+  await expect(box).toContainText(v['video.failed']);
+  await expect(box.getByRole('button', { name: v['video.retry'] })).toBeVisible();
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+
+  // The signal is back: Try again loads it, and a full watch counts.
+  await link.release();
+  await box.getByRole('button', { name: v['video.retry'] }).click();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
+/** A walk-in on their own phone at a site with "at the gate" off, before sign-in. */
+async function toVideoFirst(owner: Page, browser: Browser, info: TestInfo, who: string) {
+  const { page, site } = await toVideoSite(owner, browser, info, who);
+  const origin = new URL(info.project.use.baseURL ?? '').origin;
+  const off = await owner.request.put('/api/staff/safety-video/at-gate', {
+    headers: { origin },
+    data: { atGate: false },
+  });
+  expect(off.status()).toBe(200);
+  await page.clock.install();
+  return { page, site };
+}
+
+// The gate's code (VideoFirst) had no time limit either: a ticket request
+// that never answered left "Loading the video…" with no way on.
+test('a ticket request that never answers offers a new code within 8 s', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const { page, site } = await toVideoFirst(owner, browser, info, 'dead-ticket');
+  const ticket = await holdRoute(page, '**/api/entry/*/safety-video/tickets', 'POST');
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Tia',
+    email: `video-dead-ticket-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await expect(page.getByRole('heading', { name: v['video.first.title'] })).toBeVisible();
+  await ticket.first;
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.loading']);
+  await page.clock.runFor(8_000);
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.failed']);
+  const newCode = page.getByRole('button', { name: v['video.first.newCode'] });
+  await expect(newCode).toBeVisible();
+
+  await ticket.release();
+  await newCode.click();
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.first.waiting']);
+  await expect(page.getByTestId('video-watch')).toBeVisible();
+});
+
+// A status question for the old code could land after "Get a new code" and
+// speak for the new one: here it says "watched", and the gate offered
+// Continue for a code nobody watched. Questions also piled up while one hung.
+test('a stale ticket poll answer does not change the new ticket’s state', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const { page, site } = await toVideoFirst(owner, browser, info, 'stale-poll');
+  // The first question about the first code hangs; later ones about it say
+  // the code ran out. Questions about any later code reach the server.
+  let firstToken: string | null = null;
+  const held: Route[] = [];
+  let seen: () => void = () => undefined;
+  const heldOne = new Promise<void>((resolve) => {
+    seen = resolve;
+  });
+  await page.route('**/api/entry/*/safety-video/tickets/status', async (route) => {
+    const { token } = route.request().postDataJSON() as { token: string };
+    firstToken ??= token;
+    if (token !== firstToken) await route.fallback();
+    else if (!held.length) {
+      held.push(route);
+      seen();
+    } else await route.fulfill({ json: { state: 'ended' } });
+  });
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Sol',
+    email: `video-stale-poll-${info.project.name}-${Date.now()}@example.com`,
+  });
+  const status = page.getByTestId('video-status');
+  await expect(status).toHaveText(v['video.first.waiting']);
+  await page.clock.runFor(3_000);
+  await heldOne;
+  await page.clock.runFor(12_000);
+  await expect(status).toHaveText(v['video.first.ended']);
+  await page.getByRole('button', { name: v['video.first.newCode'] }).click();
+  await expect(status).toHaveText(v['video.first.waiting']);
+
+  // The old question's answer lands now. Then either the gate takes it
+  // (Continue shows) or the new code's own question is answered by the
+  // server (still waiting); after that, nothing about the new code changed.
+  const newCodeAsked = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/safety-video/tickets/status') &&
+      (r.request().postDataJSON() as { token: string }).token !== firstToken,
+  );
+  for (const route of held)
+    await route.fulfill({ json: { state: 'watched' } }).catch((e: unknown) => {
+      if (!String(e).includes('already handled')) throw e;
+    });
+  const continueButton = page.getByTestId('video-continue');
+  await Promise.race([
+    page.clock.runFor(3_000).then(() => newCodeAsked),
+    continueButton.waitFor().catch(() => undefined),
+  ]);
+  await expect(status).toHaveText(v['video.first.waiting']);
+  await expect(continueButton).toHaveCount(0);
+});
+
 // Chromium can leave the seek back after a refused skip unfinished (decision
 // 0112; the Android project, "a full watch counts when the browser never
 // reports "ended"", 1 failure on main f19c099): asked to play, the whole video

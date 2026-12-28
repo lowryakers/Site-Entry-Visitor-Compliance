@@ -115,29 +115,57 @@ export function signalHandled(signal: number): void {
 }
 
 /**
- * Runs one request of the queue: given up once it has not moved for the
- * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
- * `signalBack`. Throws when it fails or is given up.
+ * Runs one request, given up once it has not moved for `wait` (decision
+ * 0120: no byte going out, then no answer). The queue's sends use it through
+ * `bounded`; a request outside the queue (the safety video's link and ticket,
+ * decision 0119) uses it alone, with the plain 8 seconds and none of the
+ * queue's state. Throws when it fails or is given up.
  */
-export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  const mine = { controller, afterSignal: retryPending !== 0 };
-  retryPending = 0;
-  onTheirWay.add(mine);
-  const wait = stallMs();
+export async function stallBounded<T>(
+  request: (watch: Watch) => Promise<T>,
+  {
+    wait = SEND_TIMEOUT_MS,
+    controller = new AbortController(),
+    onStall,
+  }: { wait?: number; controller?: AbortController; onStall?: () => void } = {},
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const moving = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      stalls++;
+      onStall?.();
       controller.abort();
     }, wait);
   };
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });
-    // Given up as its answer arrived: what was read may be cut short. Sent again.
+    // Given up as its answer arrived: what was read may be cut short.
     if (controller.signal.aborted) throw new Error('Given up');
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Runs one request of the queue: given up once it has not moved for the
+ * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
+ * `signalBack`. Throws when it fails or is given up; the next run sends again.
+ */
+export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const mine = { controller, afterSignal: retryPending !== 0 };
+  retryPending = 0;
+  onTheirWay.add(mine);
+  try {
+    const result = await stallBounded(request, {
+      wait: stallMs(),
+      controller,
+      onStall: () => {
+        stalls++;
+      },
+    });
     stalls = 0;
     return result;
   } catch (e) {
@@ -145,7 +173,6 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
     if (e instanceof ApiError && e.status > 0) stalls = 0;
     throw e;
   } finally {
-    clearTimeout(timer);
     onTheirWay.delete(mine);
   }
 }
@@ -156,14 +183,28 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
  * gone out: a large file on a slow connection is still moving, a dead one is
  * not. Fails as ApiError, as `call` does ('network' when there was no answer).
  */
-export function postWatched<T>(path: string, json: unknown, { signal, moving }: Watch): Promise<T> {
+export function postWatched<T>(path: string, json: unknown, watch: Watch): Promise<T> {
+  return requestWatched<T>('POST', path, json, watch);
+}
+
+/** `postWatched` for a GET (the safety video's link, decision 0119). */
+export function getWatched<T>(path: string, watch: Watch): Promise<T> {
+  return requestWatched<T>('GET', path, undefined, watch);
+}
+
+function requestWatched<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  json: unknown,
+  { signal, moving }: Watch,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const noAnswer = () => {
       reject(new ApiError(0, 'network', 'No connection'));
     };
-    xhr.open('POST', path);
-    xhr.setRequestHeader('content-type', 'application/json');
+    xhr.open(method, path);
+    if (json !== undefined) xhr.setRequestHeader('content-type', 'application/json');
     // Bytes going out, then all of them out (the wait for the answer's headers
     // starts), then the headers and the answer arriving.
     xhr.upload.onprogress = moving;
@@ -197,7 +238,7 @@ export function postWatched<T>(path: string, json: unknown, { signal, moving }: 
       },
       { once: true },
     );
-    xhr.send(JSON.stringify(json));
+    xhr.send(json === undefined ? null : JSON.stringify(json));
   });
 }
 
