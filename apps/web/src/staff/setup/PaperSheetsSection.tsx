@@ -18,7 +18,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import type { UploadSource } from '../../ui/direct-upload.ts';
-import { Notice } from '../../ui/ui.tsx';
+import { Notice, TypedInput, TypedTextarea } from '../../ui/ui.tsx';
 import { formatDate } from '../format.ts';
 import { paperSheetsApi } from '../paper-sheets-api.ts';
 import { failureReason } from './SetupPage.tsx';
@@ -292,14 +292,12 @@ export function PaperSheetsSection({
         <p id={`${id}-names-hint`} className="text-sm text-ink-muted">
           {t('paper.namesHint')}
         </p>
-        <textarea
+        <TypedTextarea
           id={`${id}-names`}
           value={names}
           rows={3}
           aria-describedby={`${id}-names-hint`}
-          onChange={(e) => {
-            setNames(e.target.value);
-          }}
+          onValue={setNames}
           className="w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-3 text-base"
         />
         {namesProblem && (
@@ -426,15 +424,13 @@ function ScannedSearch({ scanPath }: { scanPath: (sheetId: string) => string }) 
         {t('paper.searchHint')}
       </p>
       <div className="flex min-w-0 gap-2">
-        <input
+        <TypedInput
           id={`${id}-q`}
           type="search"
           value={q}
           aria-describedby={`${id}-hint`}
           autoComplete="off"
-          onChange={(e) => {
-            setQ(e.target.value);
-          }}
+          onValue={setQ}
           className={FIELD}
         />
         <button

@@ -2,10 +2,13 @@
 // column, large type, touch targets at least 48px, nothing that scrolls sideways.
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -301,6 +304,73 @@ export function Button({
   );
 }
 
+/**
+ * Keeps a typed field's state in step with what is in it (decision 0127).
+ *
+ * A controlled field shows its state, and React writes that state back into
+ * the field on every redraw. React updates the state only for a change it
+ * counts: one that reached the field through the value setter it watches
+ * (autofill can do this) passes unseen. On iPhone (WebKit) the Setup forms
+ * lost typed text this way: the field kept its focus and was not mounted
+ * again, its text was gone after the page's late loads redrew it, and its
+ * main button stayed off.
+ *
+ * The returned ref listens for the field's own input events, so every change
+ * reaches `onValue`, counted by React or not, and the next redraw writes back
+ * what is already there. React's own onChange stays: the two calls carry the
+ * same value.
+ */
+export function useFollowsTyping(onValue: (value: string) => void) {
+  const latest = useRef(onValue);
+  useLayoutEffect(() => {
+    latest.current = onValue;
+  });
+  return useCallback((field: HTMLInputElement | HTMLTextAreaElement | null) => {
+    if (!field) return;
+    const follow = () => {
+      latest.current(field.value);
+    };
+    field.addEventListener('input', follow);
+    return () => {
+      field.removeEventListener('input', follow);
+    };
+  }, []);
+}
+
+/** An <input> whose state follows what is in it (useFollowsTyping). */
+export function TypedInput({
+  onValue,
+  ...props
+}: Omit<ComponentProps<'input'>, 'onChange' | 'ref'> & { onValue: (value: string) => void }) {
+  const follow = useFollowsTyping(onValue);
+  return (
+    <input
+      {...props}
+      ref={follow}
+      onChange={(e) => {
+        onValue(e.target.value);
+      }}
+    />
+  );
+}
+
+/** A <textarea> whose state follows what is in it (useFollowsTyping). */
+export function TypedTextarea({
+  onValue,
+  ...props
+}: Omit<ComponentProps<'textarea'>, 'onChange' | 'ref'> & { onValue: (value: string) => void }) {
+  const follow = useFollowsTyping(onValue);
+  return (
+    <textarea
+      {...props}
+      ref={follow}
+      onChange={(e) => {
+        onValue(e.target.value);
+      }}
+    />
+  );
+}
+
 export function TextField({
   label,
   value,
@@ -348,6 +418,7 @@ export function TextField({
 }) {
   const { t } = useI18n();
   const id = useId();
+  const follow = useFollowsTyping(onChange);
   const described =
     [hint && `${id}-hint`, error && `${id}-error`, describedBy].filter(Boolean).join(' ') ||
     undefined;
@@ -358,6 +429,7 @@ export function TextField({
         {optional && <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>}
       </label>
       <input
+        ref={follow}
         id={id}
         type={type}
         name={name}
