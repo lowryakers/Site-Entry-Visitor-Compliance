@@ -10,12 +10,20 @@ import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { formatDateTime, siteDay } from './format.ts';
-import { Badge, PageTitle } from './parts.tsx';
+import { Badge, Card, PageTitle } from './parts.tsx';
 import { forgetCheckoutFrom } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
 import { discountAtTrialEnd, discountLine } from './billing-discount.ts';
 
-const CARD = 'flex flex-col gap-3 card p-4 sm:p-6';
+/**
+ * One spacing scale, on 4px steps: sections 16px apart on a phone and 24px from
+ * 640px (the staff app's own gaps), a line and its button 12px, a button and
+ * its note 8px, lines of one fact 4px. One reading column, so a line of text
+ * never runs the width of a desktop.
+ */
+const COLUMN = 'flex w-full max-w-2xl flex-col gap-4 sm:gap-6';
+/** A button that is the width of the phone, and of its words from 640px. */
+const ACTION = 'w-full sm:w-auto sm:min-w-72';
 
 /** Statuses in which the plan is running (the API's own list). */
 const LIVE = new Set(['trialing', 'active', 'past_due']);
@@ -132,7 +140,7 @@ export function BillingPage({
   };
 
   return (
-    <>
+    <div className={COLUMN}>
       <PageTitle title={t('billing.title')} />
       {/* Admins read billing (decision 0026); what they cannot do comes first. */}
       {!canManage && <Notice>{t('billing.ownerOnly')}</Notice>}
@@ -165,72 +173,71 @@ export function BillingPage({
       {error && <Notice tone="warning">{error}</Notice>}
 
       {hasSubscription && billing.status && (
-        <section className={`${CARD} gap-1 tabular-nums`}>
-          {billing.plan && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-              <span>
-                {t(`billing.plan.${billing.plan}`)} ·{' '}
-                {t(`billing.${billing.plan}`, {
-                  // The site's own price: an earlier one stays (decision 0067).
-                  price: planPrice(billing.plan, billing.priceCents),
-                })}
-              </span>
-              {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
+        <Card className="tabular-nums">
+          <div className="flex flex-col gap-1">
+            {billing.plan && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">
+                <span>
+                  {t(`billing.plan.${billing.plan}`)} ·{' '}
+                  {t(`billing.${billing.plan}`, {
+                    // The site's own price: an earlier one stays (decision 0067).
+                    price: planPrice(billing.plan, billing.priceCents),
+                  })}
+                </span>
+                {billing.plan === 'yearly' && <Badge>{t('billing.twoMonthsFree')}</Badge>}
+              </p>
+            )}
+            {/* A promotion code or coupon (decision 0104): said next to the price, never folded into it. */}
+            {billing.discount && (
+              <p className="font-semibold text-accent-strong">
+                {discountLine(t, language, billing.discount, date)}
+              </p>
+            )}
+            <p>
+              {billing.status === 'trialing' && billing.trialEnd
+                ? t('billing.status.trialing', { date: date(billing.trialEnd) })
+                : t(`billing.status.${billing.status}`)}
             </p>
-          )}
-          {/* A promotion code or coupon (decision 0104): said next to the price, never folded into it. */}
-          {billing.discount && (
-            <p className="font-semibold text-accent-strong">
-              {discountLine(t, language, billing.discount, date)}
-            </p>
-          )}
-          <p>
-            {billing.status === 'trialing' && billing.trialEnd
-              ? t('billing.status.trialing', { date: date(billing.trialEnd) })
-              : t(`billing.status.${billing.status}`)}
-          </p>
-          {billing.cancelAtPeriodEnd || ended
-            ? endsOn && (
-                <p className="text-sm text-ink-muted">
-                  {t('billing.endsNoCharge', { date: date(endsOn) })}
-                </p>
-              )
-            : billing.status === 'trialing'
-              ? billing.trialEnd &&
-                billing.plan && (
+            {billing.cancelAtPeriodEnd || ended
+              ? endsOn && (
                   <p className="text-sm text-ink-muted">
-                    {t(
-                      {
-                        covered: 'billing.firstChargeCovered' as const,
-                        less: 'billing.firstChargeDiscounted' as const,
-                        none: 'billing.firstCharge' as const,
-                      }[discountAtTrialEnd(billing) ?? 'none'],
-                      {
-                        price: planPrice(billing.plan, billing.priceCents),
-                        date: date(billing.trialEnd),
-                      },
-                    )}
+                    {t('billing.endsNoCharge', { date: date(endsOn) })}
                   </p>
                 )
-              : billing.currentPeriodEnd && (
-                  <p className="text-sm text-ink-muted">
-                    {t('billing.renews', { date: date(billing.currentPeriodEnd) })}
-                  </p>
-                )}
-        </section>
+              : billing.status === 'trialing'
+                ? billing.trialEnd &&
+                  billing.plan && (
+                    <p className="text-sm text-ink-muted">
+                      {t(
+                        {
+                          covered: 'billing.firstChargeCovered' as const,
+                          less: 'billing.firstChargeDiscounted' as const,
+                          none: 'billing.firstCharge' as const,
+                        }[discountAtTrialEnd(billing) ?? 'none'],
+                        {
+                          price: planPrice(billing.plan, billing.priceCents),
+                          date: date(billing.trialEnd),
+                        },
+                      )}
+                    </p>
+                  )
+                : billing.currentPeriodEnd && (
+                    <p className="text-sm text-ink-muted">
+                      {t('billing.renews', { date: date(billing.currentPeriodEnd) })}
+                    </p>
+                  )}
+          </div>
+        </Card>
       )}
 
       {mayAskRefund && refundOffer?.state === 'eligible' && (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
           <p>
             {t('billing.refundLine', {
               date: siteDay(language, refundOffer.refundBy, refundOffer.timeZone),
             })}
           </p>
-          <Link
-            href="/billing/refund"
-            className="flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) border border-field bg-paper px-5 text-base font-semibold text-ink hover:bg-surface active:bg-line"
-          >
+          <Link href="/billing/refund" className={`btn btn-secondary ${ACTION} sm:self-start`}>
             {t('billing.refundButton')}
           </Link>
         </section>
@@ -247,7 +254,7 @@ export function BillingPage({
           {/* Same height, buttons on one line, at every width. */}
           <div className="grid items-stretch gap-4 sm:grid-cols-2">
             {(['monthly', 'yearly'] as const).map((plan) => (
-              <div key={plan} className={`${CARD} h-full`}>
+              <Card key={plan} className="h-full">
                 <p className="text-lg font-semibold tabular-nums">
                   {t(`billing.${plan}`, { price: PRICES[plan] })}
                 </p>
@@ -258,7 +265,8 @@ export function BillingPage({
                 )}
                 <div className="mt-auto pt-2">
                   <Button
-                    variant={plan === 'monthly' ? 'primary' : 'secondary'}
+                    // The screen's one "start" action is orange; the other plan is a choice beside it.
+                    variant={plan === 'monthly' ? 'cta' : 'secondary'}
                     disabled={busy}
                     onClick={() => {
                       // Started here, so it comes back here (decision 0056).
@@ -280,7 +288,7 @@ export function BillingPage({
                         )}
                   </Button>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
           {billing.trialAvailable && (
@@ -290,23 +298,27 @@ export function BillingPage({
       )}
 
       {hasSubscription && canManage && (
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void go(() => staffApi.billingPortal(), 'billing.portalFailed')}
-        >
-          {t('billing.manage')}
-        </Button>
-      )}
-      {hasSubscription && canManage && (
-        <p className="text-sm text-ink-muted">{t('billing.manageHint')}</p>
+        <section className="flex flex-col gap-2">
+          <div className={`${ACTION} sm:self-start`}>
+            {/* The shared Button, with room for its words on two lines (a phone, in Spanish). */}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void go(() => staffApi.billingPortal(), 'billing.portalFailed')}
+              className="btn btn-secondary w-full py-2 text-base"
+            >
+              {t('billing.manage')}
+            </button>
+          </div>
+          <p className="text-sm text-ink-muted">{t('billing.manageHint')}</p>
+        </section>
       )}
       {canCancel && (
         // Under the manage button and its note (which says "the button above"):
         // first the reason step, then Stripe's cancel page (decision 0038).
         <Link
           href="/billing/cancel"
-          className="flex min-h-(--spacing-touch) items-center self-center px-2 font-medium text-accent underline underline-offset-4 hover:text-accent-strong"
+          className="btn btn-quiet self-center px-2 sm:-ms-2 sm:self-start"
         >
           {t('billing.cancel')}
         </Link>
@@ -314,10 +326,12 @@ export function BillingPage({
       {canKeep && (
         // Where "Cancel plan" would be: take the cancellation off in Stripe,
         // without its portal (decision 0041).
-        <Button disabled={busy} onClick={() => void keep()}>
-          {t('billing.keep')}
-        </Button>
+        <div className={`${ACTION} sm:self-start`}>
+          <Button disabled={busy} onClick={() => void keep()}>
+            {t('billing.keep')}
+          </Button>
+        </div>
       )}
-    </>
+    </div>
   );
 }

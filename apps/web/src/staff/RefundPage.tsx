@@ -11,8 +11,8 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { dollars, siteDay } from './format.ts';
 
-const SECONDARY =
-  'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-field bg-paper px-5 text-base font-semibold text-ink hover:bg-surface active:bg-line';
+/** The page's one column, on the staff app's spacing scale. */
+const COLUMN = 'flex w-full max-w-2xl flex-col gap-4';
 
 export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> }) {
   const { t, language } = useStaffI18n();
@@ -50,10 +50,11 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
     }
   };
 
-  const title = 'text-[1.75rem] leading-tight text-ink outline-none sm:text-[2rem]';
+  // PageTitle's heading, focusable from code (parts.tsx's takes no ref).
+  const title = 'text-title text-ink outline-none';
   if (done)
     return (
-      <section className="flex max-w-xl flex-col gap-4">
+      <section className={COLUMN}>
         <h1 ref={heading} tabIndex={-1} className={title}>
           {t('refund.done', { amount: dollars(done.amountCents) })}
         </h1>
@@ -63,7 +64,10 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
             date: siteDay(language, done.recordsUntil, done.timeZone),
           })}
         </p>
-        <Link href="/billing" className={`${SECONDARY} self-start`}>
+        <Link
+          href="/billing"
+          className="btn btn-secondary w-full sm:w-auto sm:min-w-72 sm:self-start"
+        >
           {t('refund.back')}
         </Link>
       </section>
@@ -75,7 +79,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
   if (offer.state !== 'eligible') return <Redirect to="/billing" replace />;
 
   return (
-    <section className="flex max-w-xl flex-col gap-4">
+    <section className={COLUMN}>
       <h1 ref={heading} tabIndex={-1} className={title}>
         {t('refund.question', { amount: dollars(offer.amountCents) })}
       </h1>
@@ -86,7 +90,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
         <Button disabled={busy} onClick={() => void refund()}>
           {t('refund.confirm')}
         </Button>
-        <Link href="/billing" className={SECONDARY}>
+        <Link href="/billing" className="btn btn-secondary">
           {t('cancel.keep')}
         </Link>
       </div>

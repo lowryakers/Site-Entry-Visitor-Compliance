@@ -19,6 +19,7 @@ import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice } from '../ui/ui.tsx';
 import { formatDate, formatDay } from './format.ts';
+import { Card } from './parts.tsx';
 
 const DAY = 86_400_000;
 
@@ -60,18 +61,15 @@ export function CancelPage({ billing }: { billing: BillingState }) {
   };
 
   return (
-    <>
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        className="text-[1.75rem] leading-tight text-ink outline-none sm:text-[2rem]"
-      >
+    <div className="flex w-full max-w-2xl flex-col gap-4 sm:gap-6">
+      {/* PageTitle's heading, focusable from code (parts.tsx's takes no ref). */}
+      <h1 ref={heading} tabIndex={-1} className="text-title text-ink outline-none">
         {t('cancel.title')}
       </h1>
       {error && <Notice tone="warning">{error}</Notice>}
       <WhatHappens billing={billing} />
       <DownloadEverything />
-      <section className="flex max-w-xl flex-col gap-4">
+      <section className="flex flex-col gap-4">
         <ChoiceGroup
           legend={t('cancel.legend')}
           options={RETENTION_REASONS.map((value) => ({
@@ -88,13 +86,13 @@ export function CancelPage({ billing }: { billing: BillingState }) {
           type="button"
           disabled={busy}
           onClick={() => void go(undefined)}
-          className="flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4 disabled:opacity-60"
+          className="btn btn-quiet -ms-2 self-start px-2"
         >
           {t('cancel.skip')}
         </button>
         {withNote && (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={noteId} className="text-sm font-medium">
+            <label htmlFor={noteId} className="text-sm font-semibold">
               {t(
                 reason === 'other'
                   ? 'cancel.noteOther'
@@ -112,7 +110,7 @@ export function CancelPage({ billing }: { billing: BillingState }) {
                 setNote(e.target.value);
               }}
               aria-describedby={`${noteId}-left`}
-              className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 py-2 text-base leading-relaxed outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+              className="field py-2 leading-relaxed"
             />
             <p id={`${noteId}-left`} className="text-sm text-ink-muted tabular-nums">
               {t('cancel.noteLeft', { n: NOTE_MAX - note.length })}
@@ -125,15 +123,12 @@ export function CancelPage({ billing }: { billing: BillingState }) {
           <Button disabled={busy} onClick={() => void go(reason)}>
             {t('cancel.continue')}
           </Button>
-          <Link
-            href="/billing"
-            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-field bg-paper px-5 text-base font-semibold text-ink hover:bg-surface active:bg-line"
-          >
+          <Link href="/billing" className="btn btn-secondary">
             {t('cancel.keep')}
           </Link>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -166,9 +161,6 @@ function WhatHappens({ billing }: { billing: BillingState }) {
   );
 }
 
-const DOWNLOAD =
-  'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-4 text-center font-semibold';
-
 /**
  * Every record the site has kept, through the visit log's own two downloads: one
  * audit packet and one spreadsheet, or a pair per year when the history is
@@ -195,11 +187,8 @@ function DownloadEverything() {
     `/api/staff/exports/visits.${format}?${new URLSearchParams({ ...range, language }).toString()}`;
 
   return (
-    <section
-      aria-labelledby="everything-title"
-      className="flex max-w-xl flex-col gap-3 card p-4 sm:p-6"
-    >
-      <h2 id="everything-title" className="text-lg font-semibold">
+    <Card labelledBy="everything-title">
+      <h2 id="everything-title" className="text-heading">
         {t('cancel.download.title')}
       </h2>
       {history === null ? (
@@ -230,7 +219,8 @@ function DownloadEverything() {
                     href={href('pdf', range)}
                     download
                     {...(several ? { 'aria-label': `${t('export.pdf')}, ${label}` } : {})}
-                    className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]`}
+                    // Both quiet: the page's one main action is Continue, below.
+                    className="btn btn-secondary py-2"
                   >
                     {t('export.pdf')}
                   </a>
@@ -238,7 +228,7 @@ function DownloadEverything() {
                     href={href('csv', range)}
                     download
                     {...(several ? { 'aria-label': `${t('export.csv')}, ${label}` } : {})}
-                    className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line`}
+                    className="btn btn-secondary py-2"
                   >
                     {t('export.csv')}
                   </a>
@@ -248,6 +238,6 @@ function DownloadEverything() {
           })}
         </>
       )}
-    </section>
+    </Card>
   );
 }
