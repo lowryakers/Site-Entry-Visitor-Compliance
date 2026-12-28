@@ -30,6 +30,7 @@ import {
   forget,
   keep,
   kept,
+  signalBack,
   subscribe,
   type KeptSignIn,
   type Send,
@@ -80,10 +81,13 @@ export const markOnline = () => {
 
 const sender =
   (token: string): Send =>
-  (signIns) =>
-    call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
-      signIns,
-    });
+  (signIns, signal) =>
+    call<OfflineBatchResponse>(
+      'POST',
+      `/api/entry/${encodeURIComponent(token)}/offline-visits`,
+      { signIns },
+      signal,
+    );
 
 /**
  * Deletes what is past the device's 7 days, whatever its state (refused ones
@@ -244,7 +248,11 @@ export function startKiosk(token: string, phone = false): () => void {
   const stopPhone = phone ? keepSending(token, () => sendNow(token, true)) : null;
   if (!phone) void sendNow(token);
   const timer = phone ? undefined : setInterval(() => void sendNow(token), RETRY_MS);
-  const online = () => void sendNow(token);
+  // A send still on its way from before is given up first (decision 0120).
+  const online = () => {
+    signalBack();
+    void sendNow(token);
+  };
   if (!phone) window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal. A phone's visitor already
   // has the language they use (an English one never downloads Spanish).

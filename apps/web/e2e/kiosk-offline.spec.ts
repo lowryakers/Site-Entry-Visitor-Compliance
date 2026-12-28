@@ -710,6 +710,81 @@ test('connected but nothing gets through: the photo cannot reach the bucket, so 
   ]);
 });
 
+/**
+ * A contractor signed in with no signal, kept with its photo, and the tablet's
+ * first send of it never answered: as on weak Wi-Fi, where a request can hang
+ * rather than fail. Returns the signal coming back for everything else; the
+ * hanging send stays as it is (decision 0120).
+ */
+async function keptWithASendThatHangs(page: Page, context: BrowserContext, label: string) {
+  const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
+  if (!contractor) throw new Error('starter pack has no contractor');
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  const path = await tablet(page, label);
+  await openWithSignal(page, path);
+  const noSignal = (route: Route) => route.abort();
+  await context.route('**/*', noSignal);
+  let sends = 0;
+  await context.route('**/api/entry/*/offline-visits', (route) =>
+    ++sends === 1 ? new Promise<void>(() => undefined) : route.fallback(),
+  );
+  await page.getByRole('button', { name: contractor.name.en }).click();
+  await page.getByLabel(m['details.firstName']).fill('Kai');
+  await page.getByLabel(m['details.lastName']).fill('Gate');
+  await fillContact(page, 'en');
+  await answerAll(page, contractor.questions, 'en');
+  await page.getByRole('button', { name: m['common.continue'] }).click();
+  await giveDocuments(page, contractor.documents, 'en');
+  for (let i = 0; i < contractor.agreements.length; i++) {
+    await page.getByLabel(m['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: m['agreement.sign'] }).click();
+  }
+  await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+  await expect.poll(() => sends).toBe(1);
+  expect(await queued(page)).toHaveLength(1);
+  return async () => {
+    await context.unroute('**/*', noSignal);
+  };
+}
+
+/** Sent once, with its file: Kai is on site with the insurance current. */
+async function kaiSentOnce(page: Page) {
+  await expect.poll(async () => (await queued(page)).length).toBe(0);
+  const kai = (await onSite(page)).filter((v) => v.visitorName === 'Kai Gate');
+  expect(kai).toHaveLength(1);
+  const detail = (await (
+    await page.request.get(`/api/staff/visits/${kai[0]?.id ?? ''}`)
+  ).json()) as { documents: { kind: string; status: string }[] };
+  expect(detail.documents).toEqual([
+    expect.objectContaining({ kind: 'insurance', status: 'current' }),
+  ]);
+}
+
+test('a send that never gets an answer is given up when the signal is back, and the sign-in sent', async ({
+  page,
+  context,
+}, info) => {
+  const signalBack = await keptWithASendThatHangs(page, context, `kistuck-${info.project.name}`);
+  await signalBack();
+  // The browser says so once, as it does; nothing else nudges the tablet.
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await kaiSentOnce(page);
+});
+
+test('a send that never gets an answer is given up after 8 seconds, with no word from the browser', async ({
+  page,
+  context,
+}, info) => {
+  // Wi-Fi whose internet comes back says nothing: only the tablet's own timers move it.
+  await page.clock.install();
+  const signalBack = await keptWithASendThatHangs(page, context, `kistuck8-${info.project.name}`);
+  await signalBack();
+  // The send is given up at 8 seconds, and the next try is the 15-second one.
+  await page.clock.fastForward(8_000 + 15_000);
+  await kaiSentOnce(page);
+});
+
 test('the bucket never answers: after 8 seconds the tablet keeps the photo and goes on', async ({
   page,
   context,

@@ -14,6 +14,10 @@
 //   it is older than OFFLINE_EXPIRE_DAYS by this device's clock.
 // - One the server refused for good (it could not have come from the form)
 //   stays, marked, and is not sent again: staff see it as not sent.
+// - A send is never waited for without end (decision 0120): one with no
+//   answer in SEND_TIMEOUT_MS is given up, and one that left before the
+//   browser said the signal was back is given up then. Either way the next
+//   run sends again, which the server answers from what it already stored.
 import type {
   DocumentKind,
   ErrorCode,
@@ -22,6 +26,7 @@ import type {
   OfflineSignInRequest,
 } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
+import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
 
@@ -41,7 +46,59 @@ export interface KeptSignIn {
 const BATCH = 25;
 const DAY_MS = 86_400_000;
 
-export type Send = (signIns: OfflineSignInRequest[]) => Promise<OfflineBatchResponse>;
+/** `signal` aborts the request: the send was given up (see `bounded`). */
+export type Send = (
+  signIns: OfflineSignInRequest[],
+  signal: AbortSignal,
+) => Promise<OfflineBatchResponse>;
+
+/**
+ * A send with no answer in this long is given up, as a sign-in with no answer
+ * is (decision 0072): on weak Wi-Fi a request may hang rather than fail, and
+ * every later run would otherwise wait behind it (decision 0120).
+ */
+export const SEND_TIMEOUT_MS = FALLBACK_MS;
+
+/** The sends on their way now. */
+const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
+/** The browser said the signal is back, and no send has left since. */
+let signalJustBack = false;
+
+/**
+ * The browser says the signal is back. A send that left before then went out
+ * on the connection that had none and may never be answered: it is given up
+ * now, and the run it belongs to (oneAtATime) sends again at once. The send
+ * that follows left after the signal came back, so later calls leave it be;
+ * SEND_TIMEOUT_MS still bounds it. Called again and again, it never gives up
+ * the send that followed it, so the queue always moves on.
+ */
+export function signalBack(): void {
+  for (const s of onTheirWay) if (!s.afterSignal) s.controller.abort();
+  signalJustBack = true;
+}
+
+/**
+ * Runs one request of the queue: given up after SEND_TIMEOUT_MS, or by
+ * `signalBack`. Throws when it fails or is given up.
+ */
+export async function bounded<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const mine = { controller, afterSignal: signalJustBack };
+  signalJustBack = false;
+  onTheirWay.add(mine);
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, SEND_TIMEOUT_MS);
+  try {
+    const result = await request(controller.signal);
+    // Given up as its answer arrived: what was read may be cut short. Sent again.
+    if (controller.signal.aborted) throw new Error('Given up');
+    return result;
+  } finally {
+    clearTimeout(timer);
+    onTheirWay.delete(mine);
+  }
+}
 
 function read(token: string): KeptSignIn[] {
   try {
@@ -190,7 +247,7 @@ export const flush = oneAtATime(
       }
       let answer: OfflineBatchResponse;
       try {
-        answer = await send(signIns);
+        answer = await bounded((signal) => send(signIns, signal));
       } catch {
         return 'later';
       }
