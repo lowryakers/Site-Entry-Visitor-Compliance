@@ -12,7 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
-import { shiftTab, tab } from './keyboard.ts';
+import { findTabKeys, shiftTab, tab } from './keyboard.ts';
 import { textsTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
@@ -140,6 +140,8 @@ for (const language of ['en', 'es'] as const) {
   }, info) => {
     await signedIn(page, `feature-keys-${language}-${info.project.name}`);
     const p = parts(page);
+    // Before any dialog opens, and before focus matters (e2e/keyboard.ts).
+    await findTabKeys(page);
     await p.help.focus();
     await page.keyboard.press('Enter');
     // Help puts focus on its heading; the button is a few Tabs on.

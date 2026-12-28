@@ -42,6 +42,14 @@ async function keys(page: Page): Promise<{ next: string; back: string }> {
   return webkit;
 }
 
+/**
+ * Finds the keys now, while nothing modal is open: the probe's buttons sit
+ * outside any dialog, where a modal dialog lets no focus go.
+ */
+export async function findTabKeys(page: Page) {
+  await keys(page);
+}
+
 /** Moves focus to the next control, as Tab does in Chromium. */
 export async function tab(page: Page) {
   await page.keyboard.press((await keys(page)).next);
