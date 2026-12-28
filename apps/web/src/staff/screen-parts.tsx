@@ -8,9 +8,10 @@ import { PageTitle } from './parts.tsx';
 
 /**
  * The red of an emergency or a step that cannot be undone, in the shared pill
- * shape. `outline` is the quiet form, for when nothing is at stake.
+ * shape. `outline` is the quiet form, for when nothing is at stake. Colour
+ * changes only on hover and press, never a filter.
  */
-export const BTN_DANGER = 'btn bg-danger text-white hover:brightness-90 active:brightness-80';
+export const BTN_DANGER = 'btn bg-danger text-white hover:bg-danger/90 active:bg-danger/80';
 export const BTN_DANGER_OUTLINE =
   'btn border-2 border-danger bg-paper text-danger hover:bg-danger/5 active:bg-danger/10';
 

@@ -281,7 +281,7 @@ test('screenshots', async ({ browser }, info) => {
       await expect(page.getByText(m['testimonial.question'])).toBeVisible();
       await screenIsSound(page);
       await shoot(page, 'ask-testimonial', width);
-      await page.getByRole('button', { name: m['testimonial.good'] }).click();
+      await page.getByRole('button', { name: m['testimonial.good'], exact: true }).click();
       await expect(page.getByText(m['testimonial.goodTitle'])).toBeVisible();
       await screenIsSound(page);
       await shoot(page, 'ask-testimonial-good', width);
@@ -301,6 +301,154 @@ test('screenshots', async ({ browser }, info) => {
     }
     await context.close();
   }
+
+  // At 320px, in Spanish (the longer strings), with text at 200%: nothing
+  // scrolls sideways on any of these screens.
+  if (!only || only.includes('narrow')) {
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 640 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.254.32.9' });
+    await useLanguage(page, 'es');
+    await page.goto('/');
+    const site = await signUpSiteByRequest(page, 'shots-b-320', 'starter', 'Mesa Foods');
+    for (let i = 0; i < PEOPLE.length; i++) await signIn(page, site, i);
+    const visits = (await (await page.request.get('/api/staff/on-site')).json()) as VisitSummary[];
+    const points = (await (await page.request.get('/api/staff/entry-points')).json()) as {
+      id: string;
+      kind: string;
+    }[];
+    const qr = points.find((p) => p.kind === 'qr')?.id ?? '';
+    for (const zoom of ['100%', '200%'])
+      for (const path of [
+        '/app',
+        '/app/roll-call',
+        '/app/visits',
+        `/app/visits/${visits[0]?.id ?? ''}`,
+        '/app/invites',
+        '/app/qr',
+        `/app/qr/${qr}/poster`,
+      ]) {
+        await page.goto(path);
+        await expect(page.locator('main h1').first()).toBeVisible();
+        await page.evaluate((z) => {
+          document.documentElement.style.fontSize = z;
+        }, zoom);
+        const wide = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(wide, `${path} at 320px, text ${zoom}`).toBeLessThanOrEqual(0);
+      }
+    await context.close();
+  }
+
+  // Every screen again in Spanish, at 390px: axe, sideways scroll, field edges.
+  if (!only || only.includes('es'))
+    for (const width of [390, 1280] as const) {
+      const es = CATALOG.es;
+      const { context, page, site } = await owner(
+        browser,
+        width,
+        `shots-b-es-${String(width)}`,
+        'es',
+      );
+      for (let i = 0; i < PEOPLE.length; i++) await signIn(page, site, i);
+      const visits = (await (
+        await page.request.get('/api/staff/on-site')
+      ).json()) as VisitSummary[];
+      const points = (await (await page.request.get('/api/staff/entry-points')).json()) as {
+        id: string;
+        kind: string;
+      }[];
+      const qr = points.find((p) => p.kind === 'qr')?.id ?? '';
+      const headers = { origin: new URL(page.url()).origin };
+      const current = await page.request.get('/api/staff/schedule/settings');
+      const { bookingUrl: _, ...settings } = (await current.json()) as Record<string, unknown>;
+      await page.request.put('/api/staff/schedule/settings', {
+        data: { ...settings, enabled: true },
+        headers,
+      });
+      const screens: [string, string][] = [
+        ['/app', es['onSite.title']],
+        ['/app/roll-call', es['rollCall.title']],
+        ['/app/visits', es['log.title']],
+        [`/app/visits/${visits[0]?.id ?? ''}`, visits[0]?.visitorName ?? ''],
+        ['/app/invites', es['invites.title']],
+        ['/app/qr', es['qr.title']],
+        ['/app/schedule', es['schedule.title']],
+      ];
+      for (const [path, heading] of screens) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+        await screenIsSound(page);
+      }
+      await page.goto('/app/roll-call');
+      await page.getByRole('button', { name: es['rollCall.begin'] }).click();
+      await expect(page.getByRole('button', { name: /Ana López/ })).toBeVisible();
+      await screenIsSound(page);
+      for (const path of [`/app/qr/${qr}/poster`, '/app/schedule/poster']) {
+        await page.goto(path);
+        await expect(page.locator('article')).toBeVisible();
+        await screenIsSound(page);
+      }
+      await page.goto(`/app/preview/${qr}`);
+      await expect(page.getByText(es['preview.banner'])).toBeVisible();
+      await screenIsSound(page);
+      await page.route('**/api/staff/share-prompt', (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: { show: true, link: 'http://localhost/signup?ref=ABCD2345' } })
+          : route.fulfill({ json: { ok: true } }),
+      );
+      await page.route('**/api/testimonial-ask', (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: { show: true, name: 'Sam Lee', company: 'Mesa Foods' } })
+          : route.fulfill({ json: { ok: true } }),
+      );
+      await page.goto('/app');
+      await expect(page.getByText(es['testimonial.question'])).toBeVisible();
+      await screenIsSound(page);
+      await page.getByRole('button', { name: es['testimonial.good'], exact: true }).click();
+      await screenIsSound(page);
+      await page.unroute('**/api/testimonial-ask');
+      await page.route('**/api/review-ask', (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: { show: true, url: 'https://g2.example/reviews' } })
+          : route.fulfill({ json: { ok: true } }),
+      );
+      await page.route('**/api/testimonial-ask', (route) =>
+        route.fulfill({ json: { show: false } }),
+      );
+      await page.goto('/app');
+      await expect(page.getByText(es['reviewAsk.text'])).toBeVisible();
+      await screenIsSound(page);
+      await page.unroute('**/api/review-ask');
+      await page.route('**/api/review-ask', (route) => route.fulfill({ json: { show: false } }));
+      await page.goto('/app');
+      await expect(page.getByText(es['tellAPlant.text'])).toBeVisible();
+      await screenIsSound(page);
+      if (width === 390) {
+        await page.locator('[data-staff-menu-button]').click();
+        await page.locator('#staff-menu').getByRole('button', { name: es['help.button'] }).click();
+        await expect(page.locator('#staff-menu')).toBeHidden();
+      } else {
+        await page.getByRole('banner').getByRole('button', { name: es['help.button'] }).click();
+      }
+      await expect(page.locator('#help-panel')).toBeVisible();
+      await screenIsSound(page);
+      await page.getByRole('button', { name: es['feature.button'] }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await screenIsSound(page);
+      await context.close();
+      // Getting Started's "Want us to set this up?", in Spanish.
+      const fresh = await owner(browser, width, `shots-b-es-new-${String(width)}`, 'es');
+      await fresh.page.goto('/app');
+      await expect(fresh.page.getByRole('heading', { name: es['setupHelp.title'] })).toBeVisible();
+      await screenIsSound(fresh.page);
+      await fresh.context.close();
+    }
 
   // A new site, before its first visitor: Getting Started, with "Want us to set this up?".
   if (!only || only.includes('setup-help'))
