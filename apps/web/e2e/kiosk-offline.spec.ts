@@ -9,7 +9,7 @@ import { expect, test } from './test.ts';
 import {
   ENTRY_WORKER,
   openInApp,
-  servedWithNoNetwork,
+  expectServedWithNoNetwork,
   workerKeepsThePage,
 } from './offline-worker.ts';
 import { expectNoScreeningKept } from './kept-storage.ts';
@@ -336,11 +336,7 @@ test.describe('with its page kept by the service worker', () => {
     await workerKeepsThePage(page, ENTRY_WORKER);
 
     await context.setOffline(true);
-    expect(await servedWithNoNetwork(page, ENTRY_WORKER)).toEqual({
-      controlled: true,
-      pageKept: true,
-      missing: [],
-    });
+    await expectServedWithNoNetwork(page, ENTRY_WORKER);
     await signIn(page, 'Ed');
     await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
     await page.getByRole('button', { name: CATALOG.en['kiosk.done.button'] }).click();

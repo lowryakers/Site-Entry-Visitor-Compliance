@@ -403,6 +403,8 @@ test('a network error mid-play on a Spanish page: the Spanish captions come back
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect.poll(() => showingTracks(page), { timeout: 10_000 }).toEqual(['es']);
+  // In view, as a person sees it: WebKit does not play a player off screen.
+  await video(page).scrollIntoViewIfNeeded();
   await play(page);
   await expect
     .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5_000 })

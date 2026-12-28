@@ -8,6 +8,7 @@
 // those files with no network; what was kept survives the screens being
 // opened again in the app, and is sent once the signal is back.
 import type { Page } from '@playwright/test';
+import { expect } from './test.ts';
 
 export interface WorkerCaches {
   /** The cache holding the page itself, and the address it is kept under. */
@@ -42,12 +43,14 @@ export const workerKeepsThePage = (page: Page, caches: WorkerCaches) =>
   }, caches);
 
 /**
- * With the network off: every built file the page has loaded, fetched from the
- * page, as a reload would. Returns those that did not come back (none, when
- * the worker serves them all), and whether the page itself is still kept.
+ * With the network off: every built file the page has loaded, looked up in the
+ * worker's cache as the worker looks it up, and fetched from the page, as a
+ * reload would. Returns those not cached and those that did not come back
+ * (none of each, when the worker serves them all), and whether the page itself
+ * is still kept.
  */
 export const servedWithNoNetwork = (page: Page, caches: WorkerCaches) =>
-  page.evaluate(async ({ shell, shellUrl }) => {
+  page.evaluate(async ({ shell, shellUrl, files }) => {
     const loaded = [
       ...new Set(
         performance
@@ -56,17 +59,45 @@ export const servedWithNoNetwork = (page: Page, caches: WorkerCaches) =>
           .filter((n) => n.startsWith(`${location.origin}/assets/`)),
       ),
     ];
-    const missing: string[] = [];
+    const kept = await window.caches.open(files);
+    const notCached: string[] = [];
+    const notServed: string[] = [];
     for (const url of loaded) {
+      const path = new URL(url).pathname;
+      if (!(await kept.match(url, { ignoreVary: true }))) notCached.push(path);
       const ok = await fetch(url).then(
         (r) => r.ok,
         () => false,
       );
-      if (!ok) missing.push(new URL(url).pathname);
+      if (!ok) notServed.push(path);
     }
     const pageKept = Boolean(await (await window.caches.open(shell)).match(shellUrl));
-    return { controlled: navigator.serviceWorker.controller !== null, pageKept, missing };
+    return {
+      controlled: navigator.serviceWorker.controller !== null,
+      pageKept,
+      notCached,
+      notServed,
+    };
   }, caches);
+
+/**
+ * The worker can answer for the page with the network off: it controls it,
+ * keeps it, and has every file it loaded; in Chromium each of those files is
+ * also fetched from the page and comes back. Playwright's WebKit failed most
+ * of those fetches with the network off while the worker had every file (3
+ * runs of 4 in CI, on the same commit), the same harness limit that stops it
+ * from loading the page itself offline; there the cache is read directly.
+ */
+export async function expectServedWithNoNetwork(page: Page, caches: WorkerCaches) {
+  const served = await servedWithNoNetwork(page, caches);
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  expect({ ...served, notServed: webkit ? [] : served.notServed }).toEqual({
+    controlled: true,
+    pageKept: true,
+    notCached: [],
+    notServed: [],
+  });
+}
 
 /** Opens a screen of the app as its own links do: no page load (the router follows pushState). */
 export const openInApp = (page: Page, path: string) =>

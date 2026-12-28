@@ -139,10 +139,26 @@ for (const language of ['en', 'es'] as const) {
     const p = parts(page);
     await p.help.focus();
     await page.keyboard.press('Enter');
-    // Help puts focus on its heading; the button is a few Tabs on.
-    for (let i = 0; i < 6 && !(await p.request.evaluate((e) => e === document.activeElement)); i++)
+    // Help puts focus on its heading; the button is a few Tabs on. Where focus
+    // went on each press is in the message if it never gets there.
+    const trail: string[] = [];
+    for (
+      let i = 0;
+      i < 6 && !(await p.request.evaluate((e) => e === document.activeElement));
+      i++
+    ) {
+      trail.push(
+        await page.evaluate(() => {
+          const e = document.activeElement;
+          return e ? `${e.tagName}:${e.textContent.trim().slice(0, 24)}` : 'none';
+        }),
+      );
       await tab(page);
-    await expect(p.request).toBeFocused();
+    }
+    expect(
+      await p.request.evaluate((e) => e === document.activeElement),
+      `focus went ${trail.join(' → ')}`,
+    ).toBe(true);
     await page.keyboard.press('Enter');
     await expect(p.box).toBeFocused();
     await page.keyboard.type('Keyboard only');

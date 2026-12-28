@@ -10,7 +10,7 @@ import { signUpSite } from './accounts.ts';
 import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
-import { APP_WORKER, openInApp, servedWithNoNetwork } from './offline-worker.ts';
+import { APP_WORKER, openInApp, expectServedWithNoNetwork } from './offline-worker.ts';
 
 const m = CATALOG.en;
 // For review: each screen with no signal, on each device (CI keeps these).
@@ -107,12 +107,7 @@ async function markedAcrossReload(page: Page, info: TestInfo, inApp = false) {
   await openRollCall(page);
 
   await page.context().setOffline(true);
-  if (inApp)
-    expect(await servedWithNoNetwork(page, APP_WORKER)).toEqual({
-      controlled: true,
-      pageKept: true,
-      missing: [],
-    });
+  if (inApp) await expectServedWithNoNetwork(page, APP_WORKER);
   await page.getByRole('button', { name: m['rollCall.begin'] }).click();
   await person(page, 'Ana Muster').click();
   await expect(tally(page)).toHaveText(counted(1, 2));

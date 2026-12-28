@@ -23,7 +23,7 @@ import { expectNoScreeningKept } from './kept-storage.ts';
 import {
   ENTRY_WORKER,
   openInApp,
-  servedWithNoNetwork,
+  expectServedWithNoNetwork,
   workerKeepsThePage,
 } from './offline-worker.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
@@ -792,11 +792,7 @@ test.describe('with its pages kept by the service worker, and no page load with 
     await signOut(page, 'en');
 
     await context.setOffline(true);
-    expect(await servedWithNoNetwork(page, ENTRY_WORKER)).toEqual({
-      controlled: true,
-      pageKept: true,
-      missing: [],
-    });
+    await expectServedWithNoNetwork(page, ENTRY_WORKER);
     // The poster's page again, opened in the app: the second visit from the kept form.
     await openInApp(page, site.qrPath);
     await secondVisit(page, 'en');

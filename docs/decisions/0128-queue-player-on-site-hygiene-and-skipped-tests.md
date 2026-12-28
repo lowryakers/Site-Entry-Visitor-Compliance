@@ -108,7 +108,7 @@ Android on main.
   network off, even from a worker's cache. The variants run on every device
   and check the same with no page load (`e2e/offline-worker.ts`): the worker
   controls the page, keeps the page and every built file it loaded, and serves
-  those files with the network off; what was kept survives the screens being
+  those files with the network off (in Chromium a fetch from the page proves it; Playwright's WebKit failed most such fetches with the network off while the worker held every file, 3 runs of 4 on one commit, so there the worker's cache is read directly); what was kept survives the screens being
   opened again in the app; and it is sent once the signal is back. Broken on
   purpose: a worker that keeps no files fails them.
 - **header-fit (×4)** runs on the iPhone too, once per engine; the tablet's is
