@@ -1,6 +1,7 @@
 // What the staff app keeps on this phone so a roll call can start with no
 // signal (decision 0071). All of it is in localStorage, under keys that name the
-// signed-in staff member, and all of it is removed at sign-out:
+// signed-in staff member, and all of it is removed at sign-out (when a session
+// just ends, a roll call not yet sent stays for the next sign-in: decision 0122):
 //
 // - entrisa:session:<user>   who is signed in, so the app opens with no signal;
 // - entrisa:on-site:<user>   the last "On site now" list: names, type, company, and when;
@@ -134,6 +135,18 @@ export function forget(userId: string) {
   const local = localRollCall(userId);
   if (local) remove(`rollcall:${local.id}`);
   for (const kind of ['session', 'on-site', 'roll-call'] as const) remove(key(kind, userId));
+  if (read(CURRENT) === userId) remove(CURRENT);
+}
+
+/**
+ * The session ended on its own (not a sign-out): all of it goes but a roll
+ * call started with no signal and not yet sent, with its taps (decision
+ * 0122). Evacuation taps are not lost to an expired sign-in: the same person
+ * signing in again on this phone sends them. Anyone else signing in here
+ * removes them (rememberSession), and so does signing out.
+ */
+export function sessionEnded(userId: string) {
+  for (const kind of ['session', 'on-site'] as const) remove(key(kind, userId));
   if (read(CURRENT) === userId) remove(CURRENT);
 }
 
