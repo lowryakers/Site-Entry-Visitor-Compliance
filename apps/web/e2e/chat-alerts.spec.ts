@@ -12,7 +12,7 @@
 import { mkdirSync } from 'node:fs';
 import type { ChatAlertsState } from '@app/shared';
 import type { Language } from '@app/shared/locale';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
@@ -131,32 +131,54 @@ async function showState(page: Page, state: ChatAlertsState) {
   );
 }
 
+/** A new site's owner on Setup, Integrations, in `language`: its chat section. */
+async function openChat(
+  page: Page,
+  language: Language,
+  label: string,
+  at = '/app/setup#integrations',
+) {
+  await useLanguage(page, 'en');
+  await signUpSiteByRequest(page, label);
+  await useLanguage(page, language);
+  await page.goto(at);
+  const chat = page
+    .locator('#integrations')
+    .locator('section[aria-labelledby="chat-alerts-title"]');
+  await expect(chat.getByRole('heading', { name: CATALOG[language]['chat.title'] })).toBeVisible();
+  return chat;
+}
+
+/** Saves the chat section for review, focus off it. */
+function shooter(page: Page, chat: Locator, project: string, language: Language) {
+  mkdirSync(SHOTS, { recursive: true });
+  return async (name: string) => {
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await chat.scrollIntoViewIfNeeded();
+    await chat.screenshot({
+      path: new URL(`${project}-chat-${name}-${language}.png`, SHOTS).pathname,
+    });
+  };
+}
+
+// Three tests a language, each from its own new site, so each loads the long
+// Setup page at most twice and scans it at most twice: one test of all of it
+// ran close to the time limit on an iPhone (decision 0129).
 for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
-  test(`an owner sets up host alerts in chat (${language})`, async ({ page }, info) => {
+  test(`an owner sets up host alerts in chat: nothing connected, refused addresses, Connect Slack (${language})`, async ({
+    page,
+  }, info) => {
     const m = CATALOG[language];
-    await useLanguage(page, 'en');
-    await signUpSiteByRequest(page, `chat-${language}-${info.project.name}`);
-    await useLanguage(page, language);
-    await page.goto('/app/setup#integrations');
-    const section = page.locator('#integrations');
-    const chat = section.locator('section[aria-labelledby="chat-alerts-title"]');
-    await expect(chat.getByRole('heading', { name: m['chat.title'] })).toBeVisible();
+    const chat = await openChat(page, language, `chat-${language}-${info.project.name}`);
     // Nothing connected: each service, with its way in.
     await expect(chat.getByRole('button', { name: m['chat.connectSlack'] })).toBeVisible();
     await expect(chat.getByLabel(m['chat.address.teams'])).toBeVisible();
     await expect(chat.getByLabel(m['chat.address.google_chat'])).toBeVisible();
     await expect(chat.getByText(m['chat.notConnected'], { exact: true })).toHaveCount(3);
     await screenIsSound(page);
-    mkdirSync(SHOTS, { recursive: true });
-    const shoot = async (name: string) => {
-      await page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      });
-      await chat.scrollIntoViewIfNeeded();
-      await chat.screenshot({
-        path: new URL(`${info.project.name}-chat-${name}-${language}.png`, SHOTS).pathname,
-      });
-    };
+    const shoot = shooter(page, chat, info.project.name, language);
     await shoot('none');
 
     // Refused before any lookup, each with where to copy the right address from.
@@ -195,9 +217,22 @@ for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
     expect(asked?.searchParams.get('redirect_uri')).toMatch(
       /\/api\/staff\/chat-alerts\/slack\/callback$/,
     );
+  });
+
+  test(`an owner sets up host alerts in chat: back from Slack, then connected (${language})`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
+    // Opened straight on the address Slack sends back to after Cancel.
+    const chat = await openChat(
+      page,
+      language,
+      `chat-back-${language}-${info.project.name}`,
+      '/app/setup?chat=slack_cancelled#integrations',
+    );
+    const shoot = shooter(page, chat, info.project.name, language);
 
     // Back from Slack after Cancel: a plain message, and the address is tidied.
-    await page.goto('/app/setup?chat=slack_cancelled#integrations');
     await expect(chat.getByRole('status')).toHaveText(m['chat.return.slack_cancelled']);
     await expect(page).not.toHaveURL(/chat=/);
 
@@ -220,10 +255,16 @@ for (const language of ['en', 'es'] as const satisfies readonly Language[]) {
     expect(await chat.textContent()).not.toMatch(/workflows|services\/|sig=/);
     await screenIsSound(page);
     await shoot('connected');
+  });
 
-    // A channel gone: say so, and offer to connect again.
+  test(`an owner sets up host alerts in chat: a channel gone (${language})`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
     await showState(page, FAILING);
-    await page.reload();
+    const chat = await openChat(page, language, `chat-gone-${language}-${info.project.name}`);
+    const shoot = shooter(page, chat, info.project.name, language);
+    // A channel gone: say so, and offer to connect again.
     await expect(chat.getByText(m['chat.needsReconnect'])).toBeVisible();
     await expect(chat.getByText(m['chat.problem.gone'])).toBeVisible();
     await expect(chat.getByRole('button', { name: m['chat.connectSlack'] })).toBeVisible();

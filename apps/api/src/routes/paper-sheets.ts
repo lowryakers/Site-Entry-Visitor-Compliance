@@ -10,6 +10,7 @@
 // Postgres. Either way the fingerprint kept is the server's own SHA-256.
 import {
   PaperSheetAdd,
+  PaperSheetAdded,
   PaperSheets,
   PaperSheetUploadRequest,
   UPLOAD_MAX_BYTES,
@@ -23,12 +24,14 @@ import { withTenant } from '../db/tenant.ts';
 import { detectDocumentType } from '../domain/documents.ts';
 import {
   checkSheetDates,
+  claimSheetClientId,
   homeLocation,
   listPaperSheets,
   paperSheetFile,
   recordPaperSheet,
 } from '../domain/paper-sheets.ts';
 import { checkFilename } from '../domain/setup-help.ts';
+import type { TenantTx } from '../db/tenant.ts';
 import {
   confirmUpload,
   insertPending,
@@ -53,6 +56,13 @@ const Params = z.object({ sheetId: z.uuid() });
 /** The file inside the request, base64, with the sheet's details around it. */
 const ADD_BODY_LIMIT = 12 * 1024 * 1024;
 const NOT_A_SHEET = 'Add a photo or a PDF of the sheet';
+
+/** The answer to an add, the first time and on every resend (decision 0126). */
+const recorded = async (tx: TenantTx, sheetId: string): Promise<PaperSheetAdded> => ({
+  status: 'recorded',
+  sheetId,
+  sheets: await listPaperSheets(tx),
+});
 
 export const paperSheetRoutes =
   (deps: { db: Database; storage: Storage }): FastifyPluginCallbackZod =>
@@ -104,13 +114,15 @@ export const paperSheetRoutes =
     );
 
     // The sheet itself: its details, with `uploadId` once sent to the bucket,
-    // or the file inside the request where there is none.
+    // or the file inside the request where there is none. Sent again with the
+    // same `clientId` (an answer that never arrived), it is answered with the
+    // sheet already recorded, never a second one (decision 0126).
     app.post(
       '/api/staff/paper-sheets',
       {
         config: { ...keepers, rateLimit: { max: 20, timeWindow: '1 minute' } },
         bodyLimit: ADD_BODY_LIMIT,
-        schema: { body: PaperSheetAdd, response: { 200: PaperSheets } },
+        schema: { body: PaperSheetAdd, response: { 200: PaperSheetAdded } },
       },
       async (request) => {
         const who = actor(request);
@@ -120,14 +132,20 @@ export const paperSheetRoutes =
           coveredFrom: body.coveredFrom,
           coveredTo: body.coveredTo,
           names: body.names,
+          clientId: body.clientId,
         };
         if ('uploadId' in body) {
           requireDirect(storage);
-          // The dates first, before anything is copied in the bucket.
-          const [row] = await withTenant(db, who.orgId, async (tx) => {
+          // A resend first: its upload may be attached already, or be a new one.
+          // Then the dates, before anything is copied in the bucket.
+          const opened = await withTenant(db, who.orgId, async (tx) => {
+            const earlier = await claimSheetClientId(tx, who.orgId, body.clientId);
+            if (earlier) return { answer: await recorded(tx, earlier) };
             await checkSheetDates(tx, details);
-            return openPending(tx, [body.uploadId]);
+            return { rows: await openPending(tx, [body.uploadId]) };
           });
+          if ('answer' in opened) return opened.answer;
+          const [row] = opened.rows;
           if (!row || row.scope !== 'paper_sheet') throw UPLOAD_USED();
           // Outside any transaction: the bucket is never waited on holding one.
           const confirmation = await confirmUpload(storage, row);
@@ -142,6 +160,13 @@ export const paperSheetRoutes =
               'We could not save your file. Try again in a minute.',
             );
           return withTenant(db, who.orgId, async (tx) => {
+            // The same sheet sent twice at once: the other send recorded it
+            // while this one checked the file. This copy is then no one's.
+            const earlier = await claimSheetClientId(tx, who.orgId, body.clientId);
+            if (earlier) {
+              await retireUploadedObject(tx, confirmation.stored.key);
+              return recorded(tx, earlier);
+            }
             await lockOpenUpload(tx, row.id, row.storage_key);
             const id = await recordPaperSheet(tx, who, {
               ...details,
@@ -153,7 +178,7 @@ export const paperSheetRoutes =
             });
             if (!(await markAttached(tx, row.id, { paperSheetId: id }))) throw UPLOAD_USED();
             await retireUploadedObject(tx, row.storage_key);
-            return listPaperSheets(tx);
+            return recorded(tx, id);
           });
         }
         // No bucket: the file came in the request. Its own bytes say what it is.
@@ -163,14 +188,16 @@ export const paperSheetRoutes =
         const contentType = detectDocumentType(data);
         if (!contentType) throw badRequest(NOT_A_SHEET);
         return withTenant(db, who.orgId, async (tx) => {
-          await recordPaperSheet(tx, who, {
+          const earlier = await claimSheetClientId(tx, who.orgId, body.clientId);
+          if (earlier) return recorded(tx, earlier);
+          const id = await recordPaperSheet(tx, who, {
             ...details,
             contentType,
             sizeBytes: data.length,
             sha256: createHash('sha256').update(data).digest('hex'),
             data,
           });
-          return listPaperSheets(tx);
+          return recorded(tx, id);
         });
       },
     );

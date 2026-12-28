@@ -263,6 +263,47 @@ test('book -> check in without details', async ({ page }, info) => {
   await expect(row.getByText(en['schedule.status.arrived'], { exact: true })).toBeVisible();
 });
 
+// Decision 0126: a booking whose answer was lost is sent again with the same
+// resend key, and the server gives back the booking it already made. The first
+// send reaches the server and books the time, but its answer never arrives;
+// the carrier taps Book again and sees their booking, and the site has one.
+test('a booking whose answer was lost, sent again, is still one booking', async ({
+  page,
+}, info) => {
+  const b = BOOKING.en;
+  await useLanguage(page, 'en');
+  await signUpSiteByRequest(page, `book-resend-${info.project.name}`);
+  const bookingPath = await turnOnBookingByRequest(page);
+  const company = `Resend Freight ${String(info.workerIndex)}`;
+  const sent: { resendKey?: string }[] = [];
+  await page.route('**/api/book/*/bookings', async (route) => {
+    sent.push(route.request().postDataJSON() as { resendKey?: string });
+    if (sent.length > 1) return route.fallback();
+    // Booked by the server; the answer is lost on the way back.
+    await route.fetch();
+    return route.abort('connectionreset');
+  });
+  await page.goto(bookingPath);
+  await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
+  await bookableTime(page, 'en').click();
+  await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
+  await page.getByLabel(b['booking.details.company']).fill(company);
+  await page
+    .getByLabel(b['booking.details.email'])
+    .fill(`resend-${String(Date.now())}@example.com`);
+  const bookButton = page.getByRole('button', { name: b['booking.book'] });
+  await bookButton.click();
+  await expect(page.getByText(b['booking.failed'], { exact: true })).toBeVisible();
+  await bookButton.click();
+  await expect(page.getByRole('heading', { name: b['booking.done.booked'] })).toBeVisible();
+
+  await expect(await scheduleRow(page, company)).toHaveCount(1);
+  // Because both sends carried the one key made for this booking.
+  expect(sent).toHaveLength(2);
+  expect(sent[0]?.resendKey).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]?.resendKey).toBe(sent[0]?.resendKey);
+});
+
 test('reschedule and cancel from the email', async ({ page }, info) => {
   await useLanguage(page, 'en');
   await signUpSite(page, `manage-${info.workerIndex}`);
@@ -427,20 +468,23 @@ test('the Schedule nav item shows only once booking is on', async ({ page }, inf
   await expect(page.getByRole('link', { name: en['nav.schedule'], exact: true })).toBeVisible();
 });
 
-test('booking notice and privacy link on both pages', async ({ page }, info) => {
-  await useLanguage(page, 'en');
-  await signUpSite(page, `notice-${String(info.workerIndex)}`);
-  const bookingPath = await turnOnBooking(page);
-  // Spanish first: English books below, and a booking holds the only door for an
-  // hour, so after it today may have one time left (late evening: 22:30 only).
-  // Every pick here is made before that booking, like every other test's.
-  for (const language of ['es', 'en'] as const) {
+// The booking notice and its privacy link: one test per page and language,
+// each from its own site. Sign-up and Setup's booking switch are not their
+// subject (the rest of this file drives them in the browser): the same
+// requests they send. Each test makes at most one booking, after its picks.
+for (const language of ['es', 'en'] as const) {
+  test(`booking notice and privacy link under the Book button (${language})`, async ({
+    page,
+  }, info) => {
     const b = BOOKING[language];
+    await useLanguage(page, 'en');
+    await signUpSiteByRequest(page, `notice-${language}-${String(info.workerIndex)}`);
+    const bookingPath = await turnOnBookingByRequest(page);
     await useLanguage(page, language);
     // Step 3: under the Book button.
     await page.goto(bookingPath);
     await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
-    // Booked below (English), so never the first time, which may start in seconds.
+    // Never the first time, which may start in seconds.
     await bookableTime(page, language).click();
     await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeVisible();
     const notice = page.getByText(b['booking.notice'].split('{site}')[0] ?? '');
@@ -448,35 +492,34 @@ test('booking notice and privacy link on both pages', async ({ page }, info) => 
     const link = page.getByRole('link', { name: b['booking.noticeLink'] });
     await expect(link).toHaveAttribute('href', 'https://entrisa.com/privacy');
     await screenIsGood(page);
-    if (language === 'en') {
-      // The details page: under the Save button.
-      await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
-      await page
-        .getByLabel(b['booking.details.company'])
-        .fill(`Notice Co ${String(info.workerIndex)}`);
-      await page
-        .getByLabel(b['booking.details.email'])
-        .fill(`notice-${String(Date.now())}@example.com`);
-      await page.getByRole('button', { name: b['booking.book'] }).click();
-      const details =
-        (await page
-          .getByRole('link', { name: b['booking.done.addDetails'] })
-          .getAttribute('href')) ?? '';
-      for (const lang of ['en', 'es'] as const) {
-        const d = BOOKING[lang];
-        await useLanguage(page, lang);
-        await page.goto(details);
-        await expect(
-          page.getByRole('heading', { name: d['booking.details.pageTitle'] }),
-        ).toBeVisible();
-        await expect(page.getByText(d['booking.notice'].split('{site}')[0] ?? '')).toBeVisible();
-        await expect(page.getByRole('link', { name: d['booking.noticeLink'] })).toHaveAttribute(
-          'href',
-          'https://entrisa.com/privacy',
-        );
-        await screenIsGood(page);
-      }
-    }
+  });
+}
+
+test('booking notice and privacy link on the details page, in English and Spanish', async ({
+  page,
+}, info) => {
+  await useLanguage(page, 'en');
+  await signUpSiteByRequest(page, `notice-details-${String(info.workerIndex)}`);
+  const bookingPath = await turnOnBookingByRequest(page);
+  // Booked in English, as a carrier does from the Book button.
+  const { detailsPath } = await book(
+    page,
+    bookingPath,
+    'en',
+    `Notice Co ${String(info.workerIndex)}`,
+  );
+  // The details page: under the Save button.
+  for (const lang of ['en', 'es'] as const) {
+    const d = BOOKING[lang];
+    await useLanguage(page, lang);
+    await page.goto(detailsPath);
+    await expect(page.getByRole('heading', { name: d['booking.details.pageTitle'] })).toBeVisible();
+    await expect(page.getByText(d['booking.notice'].split('{site}')[0] ?? '')).toBeVisible();
+    await expect(page.getByRole('link', { name: d['booking.noticeLink'] })).toHaveAttribute(
+      'href',
+      'https://entrisa.com/privacy',
+    );
+    await screenIsGood(page);
   }
 });
 

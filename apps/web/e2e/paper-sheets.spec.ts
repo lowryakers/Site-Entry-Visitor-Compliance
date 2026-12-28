@@ -97,3 +97,49 @@ for (const language of ['en', 'es'] as const) {
     await shoot(page, section, `${info.project.name}-paper-sheets-added-${language}`);
   });
 }
+
+// Decision 0126: a sheet can never be removed (decision 0087), so a send whose
+// answer was lost must not make a second one. The first add reaches the server
+// and is recorded, but its answer never arrives: "Not saved". Picking the same
+// file again resends it with the id made when it was first picked, and the
+// server answers with the sheet it has. One sheet is listed, never two.
+test('a sheet whose answer was lost, picked again after "Not saved", is still one sheet', async ({
+  page,
+}, info) => {
+  const m = CATALOG.en;
+  await useLanguage(page, 'en');
+  await signUpSiteByRequest(page, `paper-resend-${info.project.name}`);
+  await page.goto('/app/setup#paper');
+  const section = page.locator('#paper');
+  await expect(section.getByText(m['paper.empty'], { exact: true })).toBeVisible();
+
+  const sent: { clientId?: string }[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/staff/paper-sheets',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent.push(route.request().postDataJSON() as { clientId?: string });
+      if (sent.length > 1) return route.fallback();
+      // Recorded by the server; the answer is lost on the way back.
+      await route.fetch();
+      return route.abort('connectionreset');
+    },
+  );
+  const photo = { ...certificatePhoto(), name: 'IMG_2041.png' };
+  const pick = section.getByLabel(m['paper.add'], { exact: true });
+  await pick.setInputFiles(photo);
+  await expect(section.getByText(m['setup.saveFailed'].split('{')[0] ?? '')).toBeVisible();
+  await expect(pick).toBeEnabled();
+  await pick.setInputFiles(photo);
+  await expect(section.getByText(m['paper.added'], { exact: true })).toBeVisible();
+
+  const list = section.getByRole('list', { name: m['paper.listLabel'] });
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  // The server's own list, read again, says the same.
+  await page.reload();
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  // Because both sends carried the one id made when the file was first picked.
+  expect(sent).toHaveLength(2);
+  expect(sent[0]?.clientId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]?.clientId).toBe(sent[0]?.clientId);
+});

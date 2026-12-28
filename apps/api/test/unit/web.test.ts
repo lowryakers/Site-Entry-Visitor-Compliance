@@ -82,7 +82,7 @@ it('answers an unknown public address with a real 404 page', async () => {
     expect(res.body, url).not.toContain('<title>app</title>');
     // The public site's one script, and no other (decisions 0020, 0030).
     const scripts = [...res.body.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)].map((m) => m[0]);
-    expect(scripts, url).toEqual(['<script src="/site/menu-v2.js" defer></script>']);
+    expect(scripts, url).toEqual(['<script src="/site/menu-v3.js" defer></script>']);
   }
 });
 
