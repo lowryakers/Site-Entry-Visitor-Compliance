@@ -40,32 +40,15 @@ export const STALL_CAP_MS = 60_000;
  * its usual wait. With no body, the usual wait alone.
  */
 export const FLOOR_BYTES_PER_S = 16 * 1024;
-/** The longest silence a queue's send with a body is allowed (decision 0125). */
+/** The longest silence a send with a body is allowed, at a time (decision 0125). */
 export const BODY_CAP_MS = 120_000;
-
-/** A signed bucket link's life when its address does not say: PUT_TTL_SECONDS in the API. */
-const LINK_TTL_MS = 600_000;
-/** A send to a signed link is given up this long before the link ends. */
-export const LINK_MARGIN_MS = 15_000;
-
-/**
- * When a send to a signed link must have finished, as a `performance.now()`
- * time: the link's life from its signature (X-Amz-Expires, set by the API's
- * signing), counted from when the link arrived on this device, less
- * LINK_MARGIN_MS. Counted on this device, so a wrong clock on it changes nothing.
- */
-export function linkEndsAt(url: string, arrivedAt: number): number {
-  const seconds = Number(new URL(url).searchParams.get('X-Amz-Expires'));
-  const life = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : LINK_TTL_MS;
-  return arrivedAt + life - LINK_MARGIN_MS;
-}
 
 /**
  * The one stall timer (decisions 0120, 0125): `onStall` once nothing has
  * moved for `base` ms, plus the time left until the bytes reported would
- * have arrived at FLOOR_BYTES_PER_S, never past `capMs()` from now.
+ * have arrived at FLOOR_BYTES_PER_S, never more than BODY_CAP_MS.
  */
-function stallTimer(base: number, capMs: () => number, onStall: () => void) {
+function stallTimer(base: number, onStall: () => void) {
   const started = performance.now();
   let sent = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,7 +56,7 @@ function stallTimer(base: number, capMs: () => number, onStall: () => void) {
     if (bytes !== undefined) sent = bytes;
     const due = (sent / FLOOR_BYTES_PER_S) * 1000 - (performance.now() - started);
     clearTimeout(timer);
-    timer = setTimeout(onStall, Math.max(0, Math.min(capMs(), Math.max(0, due) + base)));
+    timer = setTimeout(onStall, Math.min(BODY_CAP_MS, Math.max(0, due) + base));
   };
   const stop = () => {
     clearTimeout(timer);
@@ -131,14 +114,10 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
   const mine = { controller, afterSignal: retryPending !== 0 };
   retryPending = 0;
   onTheirWay.add(mine);
-  const { moving, stop } = stallTimer(
-    stallMs(),
-    () => BODY_CAP_MS,
-    () => {
-      stalls++;
-      controller.abort();
-    },
-  );
+  const { moving, stop } = stallTimer(stallMs(), () => {
+    stalls++;
+    controller.abort();
+  });
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });
@@ -160,13 +139,13 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
  * A send of its own, not the queue's (decision 0125): a file to the bucket or
  * to Setup. The same stall rule, with its own state: its wait is always the
  * 8 seconds plus the bytes' time, its stalls never lengthen the queue's next
- * wait, and "signal back" leaves it be. Never silent past `endsAt` (a
- * `performance.now()` time: a signed link's end), else BODY_CAP_MS at a time.
- * `signal` cancels it. Throws when it fails, stalls or is cancelled.
+ * wait, and "signal back" leaves it be. Never silent more than BODY_CAP_MS at a
+ * time. A signed link's end does not cut it off: the bucket checks the link
+ * when the PUT starts. `signal` cancels it. Throws when it fails, stalls or is cancelled.
  */
 export async function boundedSend<T>(
   request: (watch: Watch) => Promise<T>,
-  { endsAt, signal }: { endsAt?: number; signal?: AbortSignal } = {},
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<T> {
   const controller = new AbortController();
   const cancel = () => {
@@ -174,11 +153,7 @@ export async function boundedSend<T>(
   };
   signal?.addEventListener('abort', cancel, { once: true });
   if (signal?.aborted) controller.abort();
-  const { moving, stop } = stallTimer(
-    SEND_TIMEOUT_MS,
-    () => (endsAt === undefined ? BODY_CAP_MS : endsAt - performance.now()),
-    cancel,
-  );
+  const { moving, stop } = stallTimer(SEND_TIMEOUT_MS, cancel);
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });

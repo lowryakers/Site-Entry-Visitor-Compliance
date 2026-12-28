@@ -121,15 +121,20 @@ async function chooseScan(page: Page, scan: Buffer) {
 }
 
 test.describe('a scan sent to the bucket', () => {
-  for (const rate of [50 * KB, 20 * KB]) {
+  // 2 MB at 20 KB/s, to keep the suite's time down: the device's network
+  // buffer takes more than that at once, so it is silent far past 8 seconds.
+  for (const { mb, rate } of [
+    { mb: 6, rate: 50 * KB },
+    { mb: 2, rate: 20 * KB },
+  ]) {
     const label = `${String(rate / KB)} KB/s`;
-    test(`a 6 MB scan at ${label} arrives on the first try`, async ({ page }, info) => {
-      const expected = (6 * MB) / rate;
+    test(`a ${String(mb)} MB scan at ${label} arrives on the first try`, async ({ page }, info) => {
+      const expected = (mb * MB) / rate;
       // The file itself takes `expected` seconds; twice that, and set-up.
       test.setTimeout((2 * expected + 120) * 1000);
       await useLanguage(page, 'en');
       const site = await signUpSite(page, `slow-scan-${String(rate)}-${info.project.name}`);
-      const size = uniqueSize(6 * MB);
+      const size = uniqueSize(mb * MB);
       const slow = await page.request.post(
         `${BUCKET}/__throttle?size=${String(size)}&rate=${String(rate)}`,
       );
@@ -146,7 +151,7 @@ test.describe('a scan sent to the bucket', () => {
       });
       const seconds = (Date.now() - started) / 1000;
       report(
-        `6 MB scan at ${label}: ${String(await status.getAttribute('data-phase'))} after ${seconds.toFixed(1)} s, ${String(puts.length)} PUT(s); progress: ${await progressLine(page)}`,
+        `${String(mb)} MB scan at ${label}: ${String(await status.getAttribute('data-phase'))} after ${seconds.toFixed(1)} s, ${String(puts.length)} PUT(s); progress: ${await progressLine(page)}`,
       );
       await expect(status).toHaveAttribute('data-phase', 'saved');
       expect(Number(await status.getAttribute('data-size'))).toBe(size);

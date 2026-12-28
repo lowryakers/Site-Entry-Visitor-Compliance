@@ -47,14 +47,13 @@ system (decision 0060), and the kiosk's and phone's kept sign-ins (decisions
   never lengthen the queue's next wait, and "signal back" leaves it be. The
   body goes with `sendBody` (XMLHttpRequest, with progress). There is no
   second timer.
-- **A bucket upload is never silent past 15 seconds before its signed link
-  ends.** The link's life is read from its signature: `X-Amz-Expires`, which
-  the API's signing sets to `PUT_TTL_SECONDS` (600). It is counted from when
-  the link arrived on the device, so a phone with a wrong clock changes
-  nothing. A link with no `X-Amz-Expires` gets the known 600 seconds. Past
-  that point, no retry is made with the old link; Retry asks for a new one
-  (decision 0058). The previous-records POST, which has no link, has the
-  120 seconds.
+- **A bucket upload is not cut off at its signed link's end** (Lowry's
+  decision). The bucket checks the link's `X-Amz-Expires` (600 seconds,
+  `PUT_TTL_SECONDS`) only when the PUT starts, so a PUT still moving after
+  that is still taken. A dead upload is given up by the rule above, never
+  silent more than 120 seconds at a time, like every other send with a body.
+  A retry on a link that has ended is refused (403, not retried), and Retry
+  asks for a new one (decision 0058).
 - **No resuming.** The link is one signed PUT, and the bucket and the signing
   have no multipart or resumable upload. A retry sends the file from its
   start. Resuming would need multipart uploads (one signed link per part, a
@@ -82,7 +81,11 @@ never answers it, chosen by its exact size. The preview server
 (`scripts/e2e-slow-line.ts`) reads one tablet's sends to the API slowly. The
 tests print each send's timing (`e2e/slow-uploads.spec.ts`).
 
-- A 6 MB scan at 50 KB/s, and at 20 KB/s, is saved on the first try, with one PUT.
+- A 6 MB scan at 50 KB/s, and a 2 MB scan at 20 KB/s, is saved on the first
+  try, with one PUT. At 20 KB/s, 2 MB is enough: the device's buffer takes
+  more than that at once, so the send is silent far past 8 seconds. A 6 MB
+  file at that speed (about 5 minutes) passed too, and was made smaller to
+  keep the suite's time down.
 - A kept sign-in with a 6 MB scan, sent from the tablet at 50 KB/s, arrives
   in its first send.
 - A line that dies mid-upload is given up within the rule, and the second PUT
@@ -108,6 +111,10 @@ removed, are in the pull request.
   84 KB/s, gaps up to 11.7 seconds), so the largest step never raised the wait.
   How a browser splits its reports is its own choice. How many bytes it
   reports is not.
+- **Cutting a bucket upload off 15 seconds before its link ends** (this
+  record's third version). The bucket takes a PUT that started in time, so
+  that limit would only stop a slow upload that was still moving. A 200 MB
+  safety video would have needed about 340 KB/s.
 - **A second timer for uploads** (this record's second version). Lowry's
   review: one rule, one timer, shared.
 - **Throttling with Chrome's DevTools in the test.** It runs only in Chromium,

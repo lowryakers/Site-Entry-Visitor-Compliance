@@ -15,7 +15,7 @@
 // still show it and retry it.
 import type { UploadTicket } from '@app/shared';
 import { DOCUMENT_MAX_BYTES } from './document-file.ts';
-import { boundedSend, linkEndsAt, sendBody } from '../bounded.ts';
+import { boundedSend, sendBody } from '../bounded.ts';
 import type {
   CapError,
   DirectUpload,
@@ -149,16 +149,15 @@ class PutError extends Error {
 /**
  * One PUT of the file to its signed link. Given up once it stops moving, by
  * the stall rule that allows for the device's network buffer (bounded.ts,
- * decision 0125), never for taking long, and never past `endsAt`: 15
- * seconds before the link ends. A single signed PUT cannot be resumed, so a
- * retry sends the file from its start.
+ * decision 0125), never for taking long. The link's 10 minutes do not cut
+ * it off: the bucket checks the link when the PUT starts. A single signed
+ * PUT cannot be resumed, so a retry sends the file from its start.
  */
 async function putOnce(
   ticket: UploadTicket,
   blob: Blob,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
-  endsAt: number,
 ): Promise<void> {
   let status: number;
   try {
@@ -176,7 +175,7 @@ async function putOnce(
           },
           watch,
         ),
-      { endsAt, signal },
+      { signal },
     ));
   } catch {
     throw new PutError(signal.aborted ? -1 : 0);
@@ -196,17 +195,15 @@ async function put(
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const endsAt = linkEndsAt(ticket.url, performance.now());
   for (let attempt = 0; ; attempt++) {
     try {
-      await putOnce(ticket, blob, onProgress, signal, endsAt);
+      await putOnce(ticket, blob, onProgress, signal);
       return;
     } catch (err) {
       const status = err instanceof PutError ? err.status : 0;
       const retryable = status === 0 || status >= 500;
-      // Past the link's end a retry would be refused: Retry asks for a new link.
-      const linkOver = performance.now() >= endsAt;
-      if (signal.aborted || !retryable || linkOver || attempt >= PUT_RETRIES) throw err;
+      // A link past its end is refused (403, not retried): Retry asks for a new one.
+      if (signal.aborted || !retryable || attempt >= PUT_RETRIES) throw err;
       await sleep(1000 * 2 ** attempt);
     }
   }
