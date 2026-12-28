@@ -31,6 +31,7 @@ import {
   kept,
   postWatched,
   signalBack,
+  signalHandled,
   subscribe,
   type KeptSignIn,
   type Send,
@@ -249,8 +250,10 @@ export function startKiosk(token: string, phone = false): () => void {
   const timer = phone ? undefined : setInterval(() => void sendNow(token), RETRY_MS);
   // A send still on its way from before is given up first (decision 0120).
   const online = () => {
-    signalBack();
-    void sendNow(token);
+    const signal = signalBack();
+    void sendNow(token).finally(() => {
+      signalHandled(signal);
+    });
   };
   if (!phone) window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal. A phone's visitor already

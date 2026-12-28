@@ -720,7 +720,7 @@ async function keptWithNoSignal(
   page: Page,
   context: BrowserContext,
   label: string,
-  { firstSendHangs }: { firstSendHangs: boolean },
+  { firstSendHangs, onlineFirst = false }: { firstSendHangs: boolean; onlineFirst?: boolean },
 ) {
   const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
   if (!contractor) throw new Error('starter pack has no contractor');
@@ -728,6 +728,8 @@ async function keptWithNoSignal(
   await useLanguage(page, 'en');
   const path = await tablet(page, label);
   await openWithSignal(page, path);
+  // The browser says "online" while nothing waits: a Wi-Fi blip at an empty tablet.
+  if (onlineFirst) await page.evaluate(() => window.dispatchEvent(new Event('online')));
   const noSignal = (route: Route) => route.abort();
   await context.route('**/*', noSignal);
   let sends = 0;
@@ -779,6 +781,19 @@ test('a send that never gets an answer is given up when the signal is back, and 
   await kaiSentOnce(page);
 });
 
+test('an "online" with nothing waiting does not keep the next signal from giving up a send that hangs', async ({
+  page,
+  context,
+}, info) => {
+  const signalBack = await keptWithNoSignal(page, context, `kiblip-${info.project.name}`, {
+    firstSendHangs: true,
+    onlineFirst: true,
+  });
+  await signalBack();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await kaiSentOnce(page);
+});
+
 test('a send that never gets an answer is given up after 8 seconds, with no word from the browser', async ({
   page,
   context,
@@ -794,12 +809,12 @@ test('a send that never gets an answer is given up after 8 seconds, with no word
   await kaiSentOnce(page);
 });
 
-test('a kept 3 MB PDF on Wi-Fi so slow its send takes about 14 seconds: still sent, once', async ({
+test('a kept 3 MB PDF on Wi-Fi so slow its send takes about 18 seconds: still sent, once', async ({
   page,
   context,
 }, info) => {
   test.skip(info.project.name === 'phone-iphone', 'upload throttling is Chromium only (CDP)');
-  // The transfer itself takes about 14 seconds: the test waits for it.
+  // The transfer itself takes about 18 seconds: the test waits for it.
   test.setTimeout(90_000);
   const signalBack = await keptWithNoSignal(page, context, `kislow-${info.project.name}`, {
     firstSendHangs: false,
@@ -842,14 +857,14 @@ test('a kept 3 MB PDF on Wi-Fi so slow its send takes about 14 seconds: still se
     });
     db.close();
   });
-  // About 4 MB to send (base64) at 300 KB/s.
+  // About 4 MB to send (base64) at 230 KB/s.
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false,
     latency: 0,
     downloadThroughput: -1,
-    uploadThroughput: 300 * 1024,
+    uploadThroughput: 230 * 1024,
   });
   const sends: string[] = [];
   page.on('request', (r) => {

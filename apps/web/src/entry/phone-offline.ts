@@ -31,6 +31,7 @@ import {
   oneAtATime,
   postWatched,
   signalBack,
+  signalHandled,
   subscribe as subscribeQueue,
   type KeptSignIn,
   type Send,
@@ -368,8 +369,11 @@ export function keepSending(
   const stopWatching = subscribe(schedule);
   // A send still on its way from before is given up first (decision 0120).
   const online = () => {
-    signalBack();
-    tick();
+    const signal = signalBack();
+    void run().finally(() => {
+      signalHandled(signal);
+      schedule();
+    });
   };
   window.addEventListener('online', online);
   window.addEventListener('focus', tick);

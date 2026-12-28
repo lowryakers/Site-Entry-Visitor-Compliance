@@ -67,51 +67,83 @@ export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<Of
  * answer is (decision 0072): on weak Wi-Fi a request may hang rather than
  * fail, and every later run would otherwise wait behind it (decision 0120).
  * Counted from the last byte that went out, so a large file on a slow
- * connection takes as long as it takes, and once all is sent, the answer has
- * this long to start.
+ * connection takes as long as it takes; once all is sent, the answer's
+ * headers have this long to arrive.
  */
 export const SEND_TIMEOUT_MS = FALLBACK_MS;
+/** The longest wait for a send to move again, however often sends stalled. */
+export const STALL_CAP_MS = 60_000;
+
+/**
+ * Sends given up in a row for not moving. Each doubles the next one's wait,
+ * up to STALL_CAP_MS: a connection with long pauses still gets its file
+ * through, rather than being cut off and started again every 8 seconds.
+ * Any answer from the server starts it again at 8 seconds.
+ */
+let stalls = 0;
+const stallMs = () => Math.min(SEND_TIMEOUT_MS * 2 ** stalls, STALL_CAP_MS);
 
 /** The sends on their way now. */
 const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
-/** The browser said the signal is back, and no send has left since. */
-let signalJustBack = false;
+/** How often the browser said the signal is back. */
+let signals = 0;
+/** The signal whose own retry has sent nothing yet, or 0: the next send is that retry. */
+let retryPending = 0;
 
 /**
  * The browser says the signal is back. A send that left before then went out
  * on the connection that had none and may never be answered: it is given up
  * now, and the run it belongs to (oneAtATime) sends again at once. The send
  * that follows left after the signal came back, so later calls leave it be;
- * SEND_TIMEOUT_MS still bounds it. Called again and again, it never gives up
+ * the stall wait still bounds it. Called again and again, it never gives up
  * the send that followed it, so the queue always moves on.
+ *
+ * Returns this signal, for `signalHandled` once its retry has run: a signal
+ * whose retry sent nothing (nothing waiting) must not mark a later send,
+ * made with no signal, as the one that followed it.
  */
-export function signalBack(): void {
+export function signalBack(): number {
   for (const s of onTheirWay) if (!s.afterSignal) s.controller.abort();
-  signalJustBack = true;
+  signals++;
+  retryPending = signals;
+  return signals;
+}
+
+/** The retry started by this signal has run, whether or not it sent anything. */
+export function signalHandled(signal: number): void {
+  if (retryPending === signal) retryPending = 0;
 }
 
 /**
- * Runs one request of the queue: given up once it has not moved for
- * SEND_TIMEOUT_MS, or by `signalBack`. Throws when it fails or is given up.
+ * Runs one request of the queue: given up once it has not moved for the
+ * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
+ * `signalBack`. Throws when it fails or is given up.
  */
 export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const mine = { controller, afterSignal: signalJustBack };
-  signalJustBack = false;
+  const mine = { controller, afterSignal: retryPending !== 0 };
+  retryPending = 0;
   onTheirWay.add(mine);
+  const wait = stallMs();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const moving = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      stalls++;
       controller.abort();
-    }, SEND_TIMEOUT_MS);
+    }, wait);
   };
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });
     // Given up as its answer arrived: what was read may be cut short. Sent again.
     if (controller.signal.aborted) throw new Error('Given up');
+    stalls = 0;
     return result;
+  } catch (e) {
+    // The server answered, if only with an error: the connection works.
+    if (e instanceof ApiError && e.status > 0) stalls = 0;
+    throw e;
   } finally {
     clearTimeout(timer);
     onTheirWay.delete(mine);
@@ -132,9 +164,11 @@ export function postWatched<T>(path: string, json: unknown, { signal, moving }: 
     };
     xhr.open('POST', path);
     xhr.setRequestHeader('content-type', 'application/json');
-    // Bytes going out, then all of them out (the answer's wait starts), then the answer arriving.
+    // Bytes going out, then all of them out (the wait for the answer's headers
+    // starts), then the headers and the answer arriving.
     xhr.upload.onprogress = moving;
     xhr.upload.onload = moving;
+    xhr.onreadystatechange = moving;
     xhr.onprogress = moving;
     xhr.onerror = noAnswer;
     xhr.onabort = noAnswer;
