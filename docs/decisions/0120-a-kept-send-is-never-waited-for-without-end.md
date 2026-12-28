@@ -113,3 +113,9 @@ Broken on purpose:
 - **Giving up every send under way at each "online" event.** A test or a flapping
   connection that fires "online" again and again would give up every send and
   never finish one.
+
+## Later
+
+- December 28, 2026: the stall timer and the XMLHttpRequest events that count
+  as moving moved to `apps/web/src/stall.ts`, so file uploads use the same
+  rule (decision 0125). The queue's behaviour did not change.

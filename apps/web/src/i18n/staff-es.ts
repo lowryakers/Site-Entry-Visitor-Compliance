@@ -1183,6 +1183,9 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
   // es: needs a native read
+  'previous.stopped': 'la carga se detuvo antes de terminar',
+  'previous.tryAgain': 'Intentar de nuevo',
+  // es: needs a native read
   'nav.invites': 'Invitaciones',
   // es: needs a native read
   'invites.title': 'Invitar a un visitante',
@@ -1483,6 +1486,9 @@ export const staffEs: StaffMessages = {
   'video.setup.tooLarge': 'Ese video pesa más de {mb} MB. Elija un MP4 más pequeño.',
   // es: needs a native read
   'video.setup.uploading': 'Carga en curso… {percent} %',
+  // es: needs a native read
+  'video.setup.stalled': 'La carga se detuvo y no terminó. No se cambió nada.',
+  'video.setup.tryAgain': 'Intentar de nuevo',
   // es: needs a native read
   'video.setup.captions': 'Subtítulos (opcional, .vtt)',
   // es: needs a native read

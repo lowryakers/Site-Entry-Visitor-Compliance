@@ -928,6 +928,8 @@ export const staffEn = {
   'previous.progress': 'Uploading {n} of {total}',
   'previous.uploadedMany': '{n} files were uploaded.',
   'previous.oneFailed': '{name} was not uploaded: {reason}',
+  'previous.stopped': 'the upload stopped before it finished',
+  'previous.tryAgain': 'Try again',
   // Pre-registration invites (decision 0088).
   'nav.invites': 'Invites',
   'invites.title': 'Invite a visitor',
@@ -1094,6 +1096,8 @@ export const staffEn = {
   'video.setup.remove': 'Remove',
   'video.setup.tooLarge': 'That video is larger than {mb} MB. Choose a smaller MP4.',
   'video.setup.uploading': 'Uploading… {percent}%',
+  'video.setup.stalled': 'The upload stopped and did not finish. Nothing was changed.',
+  'video.setup.tryAgain': 'Try again',
   'video.setup.captions': 'Captions (optional, .vtt)',
   'video.setup.captionsEn': 'English',
   'video.setup.captionsEs': 'Spanish',
