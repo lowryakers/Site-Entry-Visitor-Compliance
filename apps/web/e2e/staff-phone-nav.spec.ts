@@ -30,6 +30,9 @@ const menu = (page: Page) => page.locator('#staff-menu');
 async function menuShows(page: Page, current: string) {
   await menuButton(page).click();
   await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
+  // The page behind is inert while the menu is open: nothing half covered by
+  // it can be tapped, focused or counted as a small target.
+  await expect(page.locator('main')).toHaveAttribute('inert', '');
   const nav = menu(page).getByRole('navigation');
   await expect(nav).toBeVisible();
   const row = nav.locator('[aria-current="page"]');
@@ -79,6 +82,7 @@ for (const language of ['en', 'es'] as const) {
     await expect(page).toHaveURL(/\/app\/qr$/);
     await expect(menu(page)).toBeHidden();
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('main')).not.toHaveAttribute('inert');
 
     // Escape closes it and puts focus back on its button.
     await menuShows(page, s['nav.qr']);
