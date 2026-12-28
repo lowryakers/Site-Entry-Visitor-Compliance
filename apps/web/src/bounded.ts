@@ -90,13 +90,14 @@ export function signalHandled(signal: number): void {
  * Runs one request, given up once it has not moved for `wait` (decision
  * 0120: no byte going out, then no answer), plus the time left until the
  * bytes of its body reported sent would have arrived at FLOOR_BYTES_PER_S,
- * never more than BODY_CAP_MS at a time (decision 0125). The one stall timer. The queue's sends use it through
- * `bounded`; a request outside the queue (the safety video's link and ticket,
- * decision 0119) uses it alone, with the plain 8 seconds and none of the
- * queue's state. Throws when it fails or is given up (ApiError 'network').
- * A request that ignores its signal (a promise of the upload engine,
- * decision 0124) is given up all the same. A file sent on its own (the
- * bucket, Setup's uploads) uses it alone too, with its own `controller`.
+ * never more than BODY_CAP_MS at a time (decision 0125): the one stall
+ * timer. The queue's sends use it through `bounded`; a request outside the
+ * queue (the safety video's link and ticket, decision 0119) uses it alone,
+ * with the plain 8 seconds and none of the queue's state, as a file sent on
+ * its own does (the bucket, Setup's uploads), with its own `controller`.
+ * Throws when it fails or is given up (ApiError 'network'). A request that
+ * ignores its signal (a promise of the upload engine, decision 0124) is
+ * given up all the same.
  */
 export async function stallBounded<T>(
   request: (watch: Watch) => Promise<T>,
