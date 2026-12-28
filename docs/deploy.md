@@ -38,18 +38,21 @@ What happens on each deploy:
    NODE_ENV=production
    TRUST_PROXY=true
    PUBLIC_URL=https://<your-domain>
-   EMAIL_TRANSPORT=log
+   EMAIL_TRANSPORT=resend
+   RESEND_API_KEY=<from Resend>
+   EMAIL_FROM=Entrisa <hello@entrisa.com>
    ```
 
    - `PUBLIC_URL` is the address people use (the generated Railway domain for
      now). Links in emails point there, and the app refuses change requests
      that come from any other site, so it must match exactly, with `https://`
      and no trailing slash.
-   - `EMAIL_TRANSPORT=log` writes emails, including sign-in links, to the
-     deploy logs instead of sending them. Staging only: replace it with
-     Resend (`EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM`) before
-     any real customer signs up. Postmark (`EMAIL_TRANSPORT=postmark`,
+   - With `NODE_ENV=production` the app refuses to start on `EMAIL_TRANSPORT=log`
+     or `file` (decision 0123): a sign-in link is a session, so it is emailed,
+     never written to the deploy logs. The log transport writes only which
+     template went to which domain. Postmark (`EMAIL_TRANSPORT=postmark`,
      `POSTMARK_SERVER_TOKEN`) still works, but the Privacy Policy lists Resend.
+     A staging service without email set up runs with `NODE_ENV=development`.
    - `ALLOW_DRAFT_PACKS=true` (not in the block above) offers every industry
      pack at sign-up, drafts included. Dev/staging only: add it on a staging
      service if you want drafts there. Production offerings = reviewed packs +
@@ -229,8 +232,7 @@ yet): a weekly copy of the bucket to a second provider.
   has a line `health check: database not ready` with the exact cause.
 - `https://<domain>/api/health/storage` answers 200 with `"storage":"ok"`
   (or `"off"` where no bucket is set).
-- Sign up at `https://<domain>/signup`. With `EMAIL_TRANSPORT=log`, find the
-  link in the deploy logs by searching for `auth/`.
+- Sign up at `https://<domain>/signup` and follow the link in the email.
 
 ## Changing the database
 
