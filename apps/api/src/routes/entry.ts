@@ -305,6 +305,17 @@ export const entryRoutes =
             // The demo: nothing in the batch can be stored. Anything
             // unexpected is the server's, and the device keeps the rest.
             if (!(e instanceof HttpError) || e.statusCode === 403) throw e;
+            // A send the device gave up may have been stored meanwhile, by
+            // another request for the same id (decision 0120): its file is then
+            // attached, and this one finds it used. The stored visit is the
+            // answer, never a refusal the device would keep as unsent.
+            const stored = await withTenant(db, entry.orgId, (tx) =>
+              alreadyReceived(tx, signIn.clientId),
+            );
+            if (stored) {
+              results.push(stored);
+              continue;
+            }
             results.push({
               clientId: signIn.clientId,
               error: { code: e.code, message: e.message },

@@ -116,7 +116,7 @@ export const demoEn = {
   'demoStaff.status.auto': 'Closed automatically: actual departure time not recorded',
   'demoStaff.export.title': 'Records for an auditor',
   'demoStaff.export.intro':
-    'Every visit in these dates, with answers, signatures and the exact wording signed.',
+    'Every visit in these dates, with signatures and the exact wording signed.',
   'demoStaff.export.from': 'First day',
   'demoStaff.export.to': 'Last day',
   'demoStaff.export.pdf': 'Download audit packet (PDF)',

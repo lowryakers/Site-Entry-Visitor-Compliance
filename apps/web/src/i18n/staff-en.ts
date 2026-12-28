@@ -83,8 +83,7 @@ export const staffEn = {
   'log.none': 'No visits yet. They appear here after the first sign-in.',
   'log.clear': 'Clear filters',
   'export.title': 'Records for an auditor',
-  'export.intro':
-    'Every visit in these dates, with answers, signatures and the exact wording signed.',
+  'export.intro': 'Every visit in these dates, with signatures and the exact wording signed.',
   'export.from': 'First day',
   'export.to': 'Last day',
   'export.pdf': 'Download audit packet (PDF)',

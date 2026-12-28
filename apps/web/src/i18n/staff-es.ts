@@ -98,8 +98,7 @@ export const staffEs: StaffMessages = {
   'log.none': 'Todavía no hay visitas. Aparecen aquí después del primer registro.',
   'log.clear': 'Quitar filtros',
   'export.title': 'Registros para un auditor',
-  'export.intro':
-    'Todas las visitas en estas fechas, con respuestas, firmas y el texto exacto firmado.',
+  'export.intro': 'Todas las visitas en estas fechas, con las firmas y el texto exacto firmado.',
   'export.from': 'Primer día',
   'export.to': 'Último día',
   'export.pdf': 'Descargar paquete de auditoría (PDF)',

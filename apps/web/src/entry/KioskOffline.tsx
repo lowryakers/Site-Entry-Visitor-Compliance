@@ -19,7 +19,6 @@ import type {
 import { isScreeningQuestion, OFFLINE_ALERT_HOURS, stoppedBy } from '@app/shared/rules';
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { GivenDocument } from './DocumentStep.tsx';
-import { call } from '../api.ts';
 import { loadCatalog, useI18n } from '../i18n/i18n.tsx';
 import { Button, Screen } from '../ui/ui.tsx';
 import { useKioskI18n } from '../i18n/kiosk.tsx';
@@ -30,6 +29,9 @@ import {
   forget,
   keep,
   kept,
+  postWatched,
+  signalBack,
+  signalHandled,
   subscribe,
   type KeptSignIn,
   type Send,
@@ -80,10 +82,12 @@ export const markOnline = () => {
 
 const sender =
   (token: string): Send =>
-  (signIns) =>
-    call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
-      signIns,
-    });
+  (signIns, watch) =>
+    postWatched<OfflineBatchResponse>(
+      `/api/entry/${encodeURIComponent(token)}/offline-visits`,
+      { signIns },
+      watch,
+    );
 
 /**
  * Deletes what is past the device's 7 days, whatever its state (refused ones
@@ -244,7 +248,13 @@ export function startKiosk(token: string, phone = false): () => void {
   const stopPhone = phone ? keepSending(token, () => sendNow(token, true)) : null;
   if (!phone) void sendNow(token);
   const timer = phone ? undefined : setInterval(() => void sendNow(token), RETRY_MS);
-  const online = () => void sendNow(token);
+  // A send still on its way from before is given up first (decision 0120).
+  const online = () => {
+    const signal = signalBack();
+    void sendNow(token).finally(() => {
+      signalHandled(signal);
+    });
+  };
   if (!phone) window.addEventListener('online', online);
   // A visitor may switch to Spanish with no signal. A phone's visitor already
   // has the language they use (an English one never downloads Spanish).

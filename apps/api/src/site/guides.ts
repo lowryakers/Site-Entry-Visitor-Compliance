@@ -63,7 +63,7 @@ ${figure('quickstart-poster.png', 840, 935, 'The entrance poster: “Sign in her
 <li><h3>Do a test check-in on your phone</h3>
 <p>Point your phone’s camera at the poster and tap the link. Choose a visitor type, enter your details, answer the questions and sign. No app is needed. You finish on a <strong>Visitor pass</strong>.</p></li>
 <li><h3>Watch On site now</h3>
-<p>In ${product}, open <strong>On site</strong>. Your test visit appears in <strong>On site now</strong> with the time you arrived. Open your name to see the answers and signed agreements, or use <strong>Print list</strong> for a paper copy.</p></li>
+<p>In ${product}, open <strong>On site</strong>. Your test visit appears in <strong>On site now</strong> with the time you arrived. Open your name to see your visit and what you signed, or use <strong>Print list</strong> for a paper copy.</p></li>
 <li><h3>Run a roll call drill</h3>
 <p>From <strong>On site</strong>, tap <strong>Roll call</strong>, then <strong>Start roll call</strong>. Tap each person when found. Anyone on your team can join from their own phone. Tap <strong>Finish roll call</strong>; the drill is kept under <strong>Past roll calls</strong>.</p></li>
 <li><h3>Sign the test visitor out</h3>
