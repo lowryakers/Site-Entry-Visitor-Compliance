@@ -383,7 +383,8 @@ describe('the phone pass', () => {
       method: 'GET',
       url: `/api/entry/${b.entryToken}/passes/${pass}`,
     });
-    expect(res.statusCode).toBe(404);
+    // As a pass that never existed, or one that ended (decision 0130).
+    expect(res.statusCode).toBe(410);
   });
 });
 
