@@ -165,7 +165,7 @@ export function SectionMenu({
               onClick={(e) => {
                 go(e, section.id);
               }}
-              className="flex min-h-11 items-center rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-accent/10 hover:text-ink aria-[current=location]:bg-accent aria-[current=location]:font-semibold aria-[current=location]:text-accent-ink"
+              className="flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-muted hover:bg-ink/6 hover:text-ink aria-[current=location]:bg-accent aria-[current=location]:font-semibold aria-[current=location]:text-accent-ink"
             >
               {section.label}
             </a>

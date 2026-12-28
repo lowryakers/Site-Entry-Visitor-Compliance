@@ -1,21 +1,27 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens. Every colour, radius and type size used in the app comes from
- * here, so the look is changed in one place and stays consistent.
- * Phone first: base sizes are for a 375px-wide screen held at arm's length,
- * often outdoors, often with gloves; touch targets are at least 48px.
+ * Design tokens (decision 0129). Every colour, radius, shadow and type size the
+ * app uses comes from here, so the look is changed in one place and stays
+ * consistent. Phone first: base sizes are for a 375px-wide screen held at arm's
+ * length, often outdoors, often with gloves; touch targets are at least 48px.
  *
- * The Entrisa values are the public site's (apps/api/src/site/pages.ts,
- * decision 0024), with parallel names: --teal is --color-accent, --ink
- * --color-brand-ink, --paper --color-page, --line --color-brand-line. The
- * visitor check-in keeps its white page and cool greys; only the accent is
- * shared with it. The staff app takes the rest through .staff-shell below.
+ * The Entrisa values are the public site's (apps/api/src/site/pages.ts, decision
+ * 0114), with parallel names: --teal is --color-accent and --color-brand-ink,
+ * --paper is --color-page, --line is --color-brand-line. Contrast is checked from
+ * this file by apps/api/test/invariants/contrast.test.ts.
+ *
+ * Two looks share the accent:
+ * - The visitor check-in and the pass keep their white page and cool greys
+ *   (chosen for phones read outdoors in sun); only the accent is Deep Teal.
+ * - The staff app and the account screens (sign-in, sign-up) take the site's warm
+ *   page, Deep Teal ink and lines through .staff-shell and .brand-page below.
  */
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--display);
 
+  /* The visitor screens' cool greys. */
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
   --color-paper: #ffffff;
@@ -25,29 +31,68 @@
      against the white field and what is around it (WCAG 1.4.11). --color-line
      is for decorative dividers and card edges. */
   --color-field: #7b8794;
-  --color-accent: #036e7e;
-  --color-accent-strong: #02586a;
+
+  /* Deep Teal: the accent everywhere, the staff app's ink, and the focus ring. */
+  --color-accent: #0b3b3c;
+  --color-accent-strong: #082d2e;
+  --color-accent-press: #062122;
   --color-accent-ink: #ffffff;
   --color-danger: #b91c1c;
 
-  /* Entrisa brand: the logo, and the staff app's ink, page and lines. */
-  --color-brand-teal: #036e7e;
-  --color-brand-mint: #5fcfbc;
+  /* Sunset Orange: only the one "start or upgrade" action of a screen. White
+     text on it; --color-cta-on-dark is for marks and display text on Deep Teal. */
+  --color-cta: #c84314;
+  --color-cta-strong: #a8370f;
+  --color-cta-on-dark: #ff6b35;
+
+  /* Entrisa brand: the staff app's ink, page and lines (the public site's). */
+  --color-brand-teal: #0b3b3c;
   --color-mint-100: #ddf5f0;
-  --color-brand-ink: #0b1f2a;
-  --color-brand-ink-muted: #44565f;
-  --color-brand-line: #dad5c8;
-  --color-brand-field: #8a8170;
-  --color-page: #f4f1ea;
-  --color-page-2: #ece7dc;
+  --color-brand-ink: #0b3b3c;
+  --color-brand-ink-muted: #3d5758;
+  --color-brand-line: #dad5c9;
+  /* A field's edge on the warm page and on white cards: 3:1 on both. */
+  --color-brand-field: #6b7f80;
+  --color-page: #f6f4ef;
+  --color-page-2: #ece9e0;
 
   /* A calm "to do" (a site that is not live yet), not an error. */
   --color-notice: #fbf3e4;
   --color-notice-line: #f3b63f;
 
-  --radius-control: 0.75rem;
-  --radius-card: 1.25rem;
+  /* Fields and small controls; cards (the site's UI cards); buttons are pills,
+     as on the site. */
+  --radius-control: 0.875rem;
+  --radius-card: 1.5rem;
+  --radius-button: 999px;
   --spacing-touch: 3rem;
+
+  /* The site's soft shadow (pages.ts --shadow), quieter for a screen of cards. */
+  --shadow-card: 0 1px 2px rgb(11 59 60 / 0.06), 0 10px 28px -14px rgb(11 59 60 / 0.2);
+  /* Menus, sheets and dialogs: lifted off the page. */
+  --shadow-lift: 0 18px 32px -16px rgb(11 31 42 / 0.28);
+
+  /*
+   * One type scale (decision 0129). Headings are Bricolage Grotesque on Entrisa's
+   * own screens (weight 500, tight tracking, as the site's); body text is the
+   * system font. Visitor screens keep the system font for their headings, so a
+   * visitor's phone never downloads the display font.
+   *   display  sign-in and new-account headings (the site's doc h1, smaller)
+   *   title    a staff screen's title
+   *   heading  a card's heading
+   */
+  --text-display: clamp(2rem, 1.55rem + 1.9vw, 2.75rem);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+  --text-title--line-height: 1.12;
+  --text-title--letter-spacing: -0.015em;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.25;
+  --text-heading--letter-spacing: -0.01em;
+
+  /* The phone menu's fade, the site's (decision 0129). */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* The heading font, by one name: --display, as on the public site (pages.ts).
@@ -56,9 +101,9 @@
   --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Bricolage Grotesque for the staff app's headings, the public site's file
- * (decisions 0024, 0027). Fetched only when a heading uses it, so a visitor's
- * phone at the gate never downloads it. There is no italic. */
+/* Bricolage Grotesque for Entrisa's own headings, the public site's file and
+ * path (decisions 0024, 0027). Fetched only when a heading uses it, so a
+ * visitor's phone at the gate never downloads it. There is no italic. */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('/brand/fonts/bricolage-grotesque-display-v1.woff2') format('woff2');
@@ -73,10 +118,11 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* The signed-in staff app: Entrisa's ink, warm page and lines. Cards and
- * fields stay white (--color-paper); --color-surface, the quiet fill for
- * hovers and code, becomes the warm page tone. */
-.staff-shell {
+/* Entrisa's own screens (the signed-in staff app, sign-in and sign-up): the
+ * site's ink, warm page and lines. Cards and fields stay white (--color-paper);
+ * --color-surface, the quiet fill for hovers and code, becomes the warm page. */
+.staff-shell,
+.brand-page {
   --color-ink: var(--color-brand-ink);
   --color-ink-muted: var(--color-brand-ink-muted);
   --color-line: var(--color-brand-line);
@@ -85,30 +131,209 @@ html {
   background: var(--color-page);
   color: var(--color-ink);
 }
+
 @layer base {
   /* Body text only: buttons and labels keep the browser's own wrapping. */
   p,
   li {
     text-wrap: pretty;
   }
-  .staff-shell :focus-visible {
-    /* Dark ink: at least 3:1 on the white cards and on the warm page. */
-    outline: 3px solid var(--color-ink);
+  /* One focus ring everywhere: 3px of Deep Teal, at least 3:1 on white, the
+     cool surface, the warm page and the second page colour. On a site's own
+     colour bar it takes the bar's text colour, which is chosen to contrast. */
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
-  .staff-shell h1,
-  .staff-shell h2 {
+  [data-on-bar] :focus-visible {
+    outline-color: currentColor;
+  }
+  :is(.staff-shell, .brand-page) :is(h1, h2) {
     font-family: var(--font-display);
     font-weight: 500;
-    letter-spacing: -0.015em;
     text-wrap: balance;
     /* Emphasis stays upright: no slanted copy of a font with no italic. */
     font-synthesis: none;
   }
+  :is(.staff-shell, .brand-page) h1 {
+    letter-spacing: -0.015em;
+  }
+  :is(.staff-shell, .brand-page) h2 {
+    letter-spacing: -0.01em;
+  }
+}
+
+/*
+ * The shared parts (decision 0129), one definition each, so a link styled as a
+ * button and the Button component look the same. Pills as on the site: 48px tall
+ * (56px on a tablet's check-in), weight 700.
+ *   btn            the shape: add one of the tones below
+ *   btn-primary    Deep Teal, the screen's main action
+ *   btn-cta        Sunset Orange, only the one "start or upgrade" action
+ *   btn-secondary  white with an edge
+ *   btn-quiet      a text button: no fill until hovered
+ */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--spacing-touch);
+  min-width: var(--spacing-touch);
+  /* Room above and below a label that wraps to two lines (Spanish, 200% text). */
+  padding-block: 0.625rem;
+  padding-inline: 1.375rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    border-color: transparent;
+    background: var(--color-line);
+    color: var(--color-ink-muted);
+    box-shadow: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled):active {
+      translate: 0 1px;
+    }
+  }
+}
+@utility btn-primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  &:not(:disabled):hover {
+    background: var(--color-accent-strong);
+  }
+  &:not(:disabled):active {
+    background: var(--color-accent-press);
+  }
+}
+@utility btn-cta {
+  background: var(--color-cta);
+  color: #fff;
+  &:not(:disabled):hover,
+  &:not(:disabled):active {
+    background: var(--color-cta-strong);
+  }
+}
+@utility btn-secondary {
+  border-color: var(--color-field);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  &:not(:disabled):hover {
+    background: var(--color-surface);
+  }
+  &:not(:disabled):active {
+    background: var(--color-line);
+  }
+}
+@utility btn-quiet {
+  background: transparent;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  &:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  }
+  &:not(:disabled):active {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+}
+
+/* A text field, select or signature pad: white, a 3:1 edge, the focus ring. */
+@utility field {
+  min-height: var(--spacing-touch);
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  padding-inline: 0.875rem;
+  font-size: var(--text-base);
+  &:focus-visible {
+    border-color: var(--color-accent);
+    outline-offset: 1px;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+}
+
+/* A white card: the site's line, radius and soft shadow. */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+
+/* A dialog or sheet: a card lifted off the page, over a dimmed screen. */
+@utility sheet {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-lift);
+  &::backdrop {
+    background: rgb(6 33 34 / 0.45);
+  }
+}
+
+/* A link in running text: Deep Teal, underlined, a little room under the line. */
+@utility link {
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/*
+ * The staff app's phone menu (820px and under, as the site's, decision 0117):
+ * a fade and an 8px slide over 220ms, ease-out, opening and closing. Instant
+ * when the person asks for less motion. Hidden (and out of the tab order) while
+ * closed, once the fade has finished.
+ */
+.staff-menu {
+  transition:
+    opacity 220ms var(--ease-out-soft),
+    translate 220ms var(--ease-out-soft),
+    visibility 0s linear 220ms;
+  &:not([data-open]) {
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 -8px;
+    pointer-events: none;
+  }
+  &[data-open] {
+    transition-delay: 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 @media print {
-  .staff-shell {
+  .staff-shell,
+  .brand-page {
     background: none;
+  }
+  .card {
+    box-shadow: none;
+  }
+}
+
+/* The emailed link's "Signing you in" bar: a short sweep, still under reduced motion. */
+@keyframes account-progress {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 300% 0;
   }
 }

@@ -10,6 +10,32 @@ import { expectAccessible, expectFieldEdges, expectNoHorizontalScroll } from './
 
 type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
 
+/**
+ * Where the staff app's tabs, Help and Sign out are (decision 0129): the header
+ * on a wide screen; at 820px and under, the menu, opened here first. Waits for
+ * the signed-in app's own header (the one that holds the menu), so it never
+ * answers for the loading screen or a sign-in screen, which show the logo too.
+ */
+export async function staffNav(page: Page): Promise<Locator> {
+  const header = page.getByRole('banner').filter({ has: page.locator('#staff-menu') });
+  await expect(header.getByRole('link', { name: 'Entrisa', exact: true })).toBeVisible();
+  const button = page.locator('button[aria-controls="staff-menu"]');
+  if (!(await button.isVisible())) return header;
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const menu = page.locator('#staff-menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Closes the staff app's phone menu if it is open (Escape), so it covers nothing. */
+export async function closeStaffNav(page: Page) {
+  const button = page.locator('button[aria-controls="staff-menu"]');
+  if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) === 'true') {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#staff-menu')).toBeHidden();
+  }
+}
+
 export async function useLanguage(page: Page, language: Language) {
   await page.addInitScript((lang) => {
     localStorage.setItem('language', lang);

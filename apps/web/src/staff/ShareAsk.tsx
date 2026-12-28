@@ -105,7 +105,7 @@ export function ShareAsk({ onSettled }: { onSettled?: () => void } = {}) {
         <section
           aria-labelledby="share-ask-title"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-5"
+          className="flex flex-col gap-3 card p-4 sm:p-5"
         >
           <h2 id="share-ask-title" className="text-lg font-semibold text-ink">
             {t('tellAPlant.title')}

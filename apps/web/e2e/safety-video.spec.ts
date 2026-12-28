@@ -16,6 +16,7 @@ import {
   answerAll,
   fillContact,
   screenIsSound,
+  staffNav,
   targetsFitTheDevice,
   useLanguage,
 } from './flows.ts';
@@ -795,7 +796,8 @@ test('a refused video link in the staff preview leaves its error code for Help',
   // Out of the preview (in the app, so the id kept in memory stays), Help names that error.
   await owner.getByRole('link', { name: m['preview.exit'] }).click();
   await expect(owner).not.toHaveURL(/\/app\/preview\//);
-  await owner.getByRole('button', { name: m['help.button'] }).click();
+  // Help: beside Sign out, or at 820px and under in the menu (decision 0129).
+  await (await staffNav(owner)).getByRole('button', { name: m['help.button'] }).click();
   const panel = owner.getByRole('region', { name: m['help.title'] });
   await expect(panel.getByText(m['help.lastError'].replace('{id}', errorId))).toBeVisible();
 });

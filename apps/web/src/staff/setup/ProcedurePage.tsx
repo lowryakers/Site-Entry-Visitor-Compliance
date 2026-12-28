@@ -147,10 +147,7 @@ export function ProcedurePage() {
       <div role="status">
         {copied === 'no' && <Notice tone="warning">{t('procedure.copyFailed')}</Notice>}
       </div>
-      <article
-        aria-label={t('procedure.title')}
-        className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6"
-      >
+      <article aria-label={t('procedure.title')} className="flex flex-col gap-3 card p-4 sm:p-6">
         <Blocks blocks={procedureBlocks(merged)} />
       </article>
     </>

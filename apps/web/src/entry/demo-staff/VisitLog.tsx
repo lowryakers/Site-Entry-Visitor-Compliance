@@ -206,10 +206,7 @@ export function VisitLog({
         </div>
       )}
       {filter.show !== 'refused' && visits.length > 0 && (
-        <ul
-          data-testid="demo-log-rows"
-          className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs"
-        >
+        <ul data-testid="demo-log-rows" className="flex flex-col divide-y divide-line card">
           {visits.map((r) => (
             <li
               key={r.id}
@@ -238,10 +235,7 @@ export function VisitLog({
         </ul>
       )}
       {filter.show === 'refused' && refused.length > 0 && (
-        <ul
-          data-testid="demo-log-rows"
-          className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs"
-        >
+        <ul data-testid="demo-log-rows" className="flex flex-col divide-y divide-line card">
           {refused.map((r) => (
             <li
               key={r.id}

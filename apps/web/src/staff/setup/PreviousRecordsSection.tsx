@@ -309,7 +309,7 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
         <button
           type="button"
           onClick={() => void upload(stopped)}
-          className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
+          className="btn btn-secondary self-start text-sm"
         >
           {t('previous.tryAgain')}
         </button>

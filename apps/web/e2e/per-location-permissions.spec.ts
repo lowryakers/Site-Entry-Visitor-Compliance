@@ -148,8 +148,10 @@ for (const language of ['en', 'es'] as const) {
     ).toBeVisible();
     await expect(staff.getByText('Bo Muster')).toBeVisible();
     await expect(staff.getByText('Ana Muster')).toHaveCount(0);
-    // Invites are the first location's: not in Dee's tabs.
-    await expect(staff.getByRole('link', { name: m['nav.invites'], exact: true })).toHaveCount(0);
+    // Invites are the first location's: not in Dee's tabs, nor in the phone menu, open or not.
+    await expect(
+      staff.getByRole('link', { name: m['nav.invites'], exact: true, includeHidden: true }),
+    ).toHaveCount(0);
     await screenIsSound(staff);
     await staffContext.close();
     // The owner still sees both.

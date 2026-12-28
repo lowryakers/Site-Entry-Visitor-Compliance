@@ -35,7 +35,8 @@ function appTokens(scope?: string): Map<string, string> {
     }
   };
   take(block(/@theme\s*\{([^}]*)\}/));
-  if (scope) take(block(new RegExp(`\\n${scope.replace('.', '\\.')}\\s*\\{([^}]*)\\}`)));
+  // The scope's own rule, alone or first in a list (".staff-shell, .brand-page {").
+  if (scope) take(block(new RegExp(`\\n${scope.replace('.', '\\.')}[^{]*\\{([^}]*)\\}`)));
   return tokens;
 }
 
@@ -85,11 +86,10 @@ const TEAL_AREA_RING = outlineColourOf(
   HOME,
   /\.closer :focus-visible[^{]*\{outline-color:([^;}]+)\}/,
 );
-const STAFF_RING = ringOf(
-  APP,
-  /\.staff-shell :focus-visible \{[^}]*outline: 3px solid var\(--color-([a-z0-9-]+)\)/,
-  t,
-);
+// The app's one focus ring (decision 0129), drawn with each scope's own tokens.
+const APP_RING_RULE = /\n {2}:focus-visible \{[^}]*outline: 3px solid var\(--color-([a-z0-9-]+)\)/;
+const APP_RING = ringOf(APP, APP_RING_RULE, a);
+const STAFF_RING = ringOf(APP, APP_RING_RULE, t);
 
 type Kind = 'text' | 'large text' | 'border' | 'focus ring';
 const MIN: Record<Kind, number> = { text: 4.5, 'large text': 3, border: 3, 'focus ring': 3 };
@@ -240,6 +240,13 @@ const PAIRS: Pair[] = [
     bg: a('accent-strong'),
   },
   { kind: 'text', what: 'app: ink on notice', fg: a('ink'), bg: a('notice') },
+  { kind: 'text', what: 'app: white on accent-press (pressed)', fg: WHITE, bg: a('accent-press') },
+  // The one "start or upgrade" button (decision 0129): white on Sunset Orange.
+  { kind: 'text', what: 'app: white on the orange button', fg: WHITE, bg: a('cta') },
+  { kind: 'text', what: 'app: white on the orange button (hover)', fg: WHITE, bg: a('cta-strong') },
+  { kind: 'text', what: 'app: disabled button words', fg: a('ink-muted'), bg: a('line') },
+  { kind: 'focus ring', what: 'app: ring on white', fg: APP_RING, bg: a('paper') },
+  { kind: 'focus ring', what: 'app: ring on surface', fg: APP_RING, bg: a('surface') },
   // ── App (visitor screens): borders ──
   { kind: 'border', what: 'app: field edge on white', fg: a('field'), bg: a('paper') },
   { kind: 'border', what: 'app: field edge on surface', fg: a('field'), bg: a('surface') },
@@ -251,9 +258,16 @@ const PAIRS: Pair[] = [
   { kind: 'text', what: 'staff: accent links on warm page', fg: t('accent'), bg: t('surface') },
   { kind: 'text', what: 'staff: accent links on white cards', fg: t('accent'), bg: t('paper') },
   { kind: 'text', what: 'staff: danger on white cards', fg: t('danger'), bg: t('paper') },
+  { kind: 'text', what: 'staff: muted on page-2', fg: t('ink-muted'), bg: t('page-2') },
+  { kind: 'text', what: 'staff: ink on notice', fg: t('ink'), bg: t('notice') },
+  { kind: 'text', what: 'staff: badge on mint', fg: t('accent-strong'), bg: t('mint-100') },
+  { kind: 'text', what: 'staff: disabled button words', fg: t('ink-muted'), bg: t('line') },
+  { kind: 'text', what: 'staff: menu row on Deep Teal', fg: t('accent-ink'), bg: t('accent') },
   // ── Staff app: borders and focus rings ──
   { kind: 'border', what: 'staff: field edge on white cards', fg: t('field'), bg: t('paper') },
   { kind: 'border', what: 'staff: field edge on warm page', fg: t('field'), bg: t('surface') },
+  { kind: 'border', what: 'staff: field edge on page-2', fg: t('field'), bg: t('page-2') },
+  { kind: 'focus ring', what: 'staff: ring on page-2', fg: STAFF_RING, bg: t('page-2') },
   { kind: 'focus ring', what: 'staff: ring on warm page', fg: STAFF_RING, bg: t('surface') },
   { kind: 'focus ring', what: 'staff: ring on white cards', fg: STAFF_RING, bg: t('paper') },
 ];

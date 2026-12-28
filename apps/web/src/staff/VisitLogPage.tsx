@@ -182,7 +182,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
         </div>
       )}
       {result?.kind === 'visits' && result.rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs">
+        <ul className="flex flex-col divide-y divide-line card">
           {result.rows.map((v) => (
             <li key={v.id}>
               <Link
@@ -225,7 +225,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
       )}
       {result?.kind === 'refused' && result.rows.length > 0 && (
         // Not links: a refusal has no page, and nothing more about it is shown.
-        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs">
+        <ul className="flex flex-col divide-y divide-line card">
           {result.rows.map((r) => (
             <li
               key={r.id}
@@ -270,10 +270,7 @@ function ExportPanel() {
     `/api/staff/exports/${file}?${new URLSearchParams({ from, to, language }).toString()}`;
 
   return (
-    <section
-      aria-labelledby="export-title"
-      className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6"
-    >
+    <section aria-labelledby="export-title" className="flex flex-col gap-3 card p-4 sm:p-6">
       <h2 id="export-title" className="text-lg font-semibold">
         {t('export.title')}
       </h2>

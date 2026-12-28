@@ -145,7 +145,7 @@ function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => v
         event.preventDefault();
         onStay();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-(--radius-card) border border-line bg-paper p-5 text-ink shadow-lg backdrop:bg-ink/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md sheet p-5 text-ink"
     >
       <div className="flex flex-col gap-3">
         <h2 id={`${id}-title`} className="text-xl">

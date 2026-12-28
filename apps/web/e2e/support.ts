@@ -1,8 +1,31 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-/** WCAG 2.2 AA, the bar for every screen (axe has no separate 2.2 A tag). */
+/**
+ * WCAG 2.2 AA, the bar for every screen (axe has no separate 2.2 A tag). On the
+ * screen as it settles: a CSS transition still running (a fade, such as the staff
+ * menu's, decision 0129) is waited out first, so contrast is measured on what
+ * stays, not on text halfway through fading. Only transitions, and only short
+ * ones: a page's own animations (the front page's, which run for a long time)
+ * are never waited for.
+ */
 export async function expectAccessible(page: Page): Promise<void> {
+  // At most 1.5s: a paused transition never finishes, and is not waited for either.
+  await page.evaluate(() =>
+    Promise.race([
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSTransition)
+          .filter((a) => {
+            const t = a.effect?.getComputedTiming();
+            return Number(t?.endTime ?? Infinity) - Number(t?.localTime ?? 0) <= 1000;
+          })
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    ]),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

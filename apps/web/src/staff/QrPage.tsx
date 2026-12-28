@@ -8,8 +8,7 @@ import { Notice } from '../ui/ui.tsx';
 import { Badge, PageTitle } from './parts.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 
-const CARD =
-  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
+const CARD = 'flex flex-col gap-3 card p-4 sm:p-6';
 
 /** Live unless billing is on and the subscription does not allow sign-in (decision 0011). */
 export function QrPage({

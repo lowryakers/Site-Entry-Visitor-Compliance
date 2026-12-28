@@ -15,8 +15,7 @@ import { forgetCheckoutFrom } from './checkout-from-start.ts';
 import { useRechecks } from './rechecks.ts';
 import { discountAtTrialEnd, discountLine } from './billing-discount.ts';
 
-const CARD =
-  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
+const CARD = 'flex flex-col gap-3 card p-4 sm:p-6';
 
 /** Statuses in which the plan is running (the API's own list). */
 const LIVE = new Set(['trialing', 'active', 'past_due']);

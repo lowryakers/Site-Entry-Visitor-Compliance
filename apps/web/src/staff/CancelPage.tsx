@@ -197,7 +197,7 @@ function DownloadEverything() {
   return (
     <section
       aria-labelledby="everything-title"
-      className="flex max-w-xl flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6"
+      className="flex max-w-xl flex-col gap-3 card p-4 sm:p-6"
     >
       <h2 id="everything-title" className="text-lg font-semibold">
         {t('cancel.download.title')}

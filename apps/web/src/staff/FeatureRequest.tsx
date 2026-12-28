@@ -104,7 +104,7 @@ export function FeatureRequestDialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-(--radius-card) border border-line bg-paper p-5 text-ink shadow-lg backdrop:bg-ink/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto sheet p-5 text-ink"
     >
       <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <h2 id={`${id}-title`} className="text-xl font-semibold">

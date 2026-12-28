@@ -134,7 +134,7 @@ export function OnSite({
           <p className="text-lg">{t('demoTab.desk.empty')}</p>
         </div>
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs">
+        <ul className="flex flex-col divide-y divide-line card">
           {people.map((p) => (
             <li
               key={p.id}

@@ -5,6 +5,8 @@ export const staffEn = {
   'nav.log': 'Visit log',
   'nav.qr': 'QR code',
   'nav.signOut': 'Sign out',
+  // The phone menu's button (820px and under), the public site's word.
+  'nav.menu': 'Menu',
   'signup.title': 'Set up your site',
   'signup.trial': '{days}-day free trial. Cancel any time.',
   'signup.intro': 'Takes a few minutes. We’ll email you a link to confirm.',

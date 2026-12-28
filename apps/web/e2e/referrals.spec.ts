@@ -83,7 +83,10 @@ async function adminOf(page: Page, browser: Browser, language: Language) {
   const admin = await context.newPage();
   await useLanguage(admin, language);
   await admin.goto(await latestLinkTo(email));
-  await expect(admin.getByRole('navigation').first()).toBeVisible();
+  // Signed in: the staff app's first screen (the sign-in screens have the logo too).
+  await expect(
+    admin.getByRole('heading', { name: CATALOG[language]['onSite.title'] }),
+  ).toBeVisible();
   return { context, admin };
 }
 
