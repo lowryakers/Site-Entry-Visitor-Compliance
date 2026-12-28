@@ -729,6 +729,7 @@ test('a kept sign-in the site says is past 7 days is said on the phone, not drop
   await useLanguage(page, 'en');
   const site = await signUpSiteByRequest(page, `phsrvexp-${info.project.name}`);
   await firstVisit(page, site.qrPath, 'en');
+  const firstPass = new URL(page.url()).pathname.split('/').at(-1) ?? '';
   await signOut(page, 'en');
   await noSignal(context);
   await page.goto(site.qrPath);
@@ -759,9 +760,23 @@ test('a kept sign-in the site says is past 7 days is said on the phone, not drop
     p['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
   );
   await screenIsSound(page);
-  // Nothing of it is left on the phone.
+  // Nothing of it is left on the phone. The first visit's pass, signed out
+  // with signal, is kept with its sign-out time for 24 hours (decision 0130):
+  // that copy, and only that one, may still name the visitor.
+  const copy = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+    return key ? { key, value: localStorage.getItem(key) ?? '' } : null;
+  });
+  if (copy) {
+    const held = JSON.parse(copy.value) as {
+      passToken: string;
+      pass: { signedOutAt: string | null };
+    };
+    expect(held.passToken).toBe(firstPass);
+    expect(held.pass.signedOutAt).not.toBeNull();
+  }
   const kept = await everythingKept(page);
-  expect(kept).not.toContain('Ana Phone');
+  expect(copy ? kept.replace(`${copy.key}=${copy.value}`, '') : kept).not.toContain('Ana Phone');
 });
 
 test('the storage check finds an answer kept inside the kept form and one kept beside it', async ({
