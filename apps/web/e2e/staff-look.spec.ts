@@ -6,7 +6,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
+import { closeStaffNav, driverArrives, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 import { expectNoHorizontalScroll } from './support.ts';
@@ -51,8 +51,12 @@ async function coworker(browser: Browser, baseURL: string, email: string) {
   return { context, page };
 }
 
-const tab = (page: Page, key: 'nav.billing' | 'nav.setup') =>
-  page.getByRole('navigation').getByRole('link', { name: m[key], exact: true });
+/** A tab, shown: in the header, or at 820px and under in the opened menu. */
+const tab = async (page: Page, key: 'nav.billing' | 'nav.setup') =>
+  (await staffNav(page)).getByRole('link', { name: m[key], exact: true });
+/** A tab nowhere: not in the header's tabs, nor in the phone menu, open or not. */
+const noTab = (page: Page, key: 'nav.billing' | 'nav.setup') =>
+  page.getByRole('link', { name: m[key], exact: true, includeHidden: true });
 const trialLink = (page: Page) =>
   page.getByRole('link', { name: m['billing.qrOffAction'], exact: true });
 const askOwner = (page: Page) => page.getByText(m['qr.askOwner']);
@@ -83,12 +87,14 @@ test('only an owner is offered the trial; staff do not see billing at all', asyn
   await expect(notice).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(trialLink(page)).toBeVisible();
-  await expect(tab(page, 'nav.billing')).toBeVisible();
+  await expect(await tab(page, 'nav.billing')).toBeVisible();
+  await closeStaffNav(page);
   await soundEverywhere(page);
 
   // An admin reads billing, but is not offered the trial anywhere.
   const admin = await coworker(browser, baseURL, adminEmail);
-  await expect(tab(admin.page, 'nav.billing')).toBeVisible();
+  await expect(await tab(admin.page, 'nav.billing')).toBeVisible();
+  await closeStaffNav(admin.page);
   await expect(admin.page.getByText(m['qr.askOwner'])).toBeVisible(); // the checklist
   // In any role: the checklist's trial action is a button (decision 0056).
   await expect(admin.page.getByText(m['start.trialAction'], { exact: true })).toHaveCount(0);
@@ -103,7 +109,7 @@ test('only an owner is offered the trial; staff do not see billing at all', asyn
 
   // Staff: no Billing tab, and the address leads back to On site.
   const staff = await coworker(browser, baseURL, staffEmail);
-  await expect(tab(staff.page, 'nav.billing')).toHaveCount(0);
+  await expect(noTab(staff.page, 'nav.billing')).toHaveCount(0);
   await staff.page.goto('/app/billing');
   await expect(staff.page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
   await expect(staff.page).toHaveURL(/\/app\/?$/);

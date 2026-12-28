@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import type { BrowserContextOptions, Page, Route, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite, type Site } from './accounts.ts';
-import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, PACKS } from './packs.ts';
 
 const SENTENCE = {
@@ -152,7 +152,7 @@ async function ownerSetsFallback(page: Page, label: string): Promise<Site> {
   const m = CATALOG.en;
   await useLanguage(page, 'en');
   const site = await signUpSite(page, label);
-  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.setup'], exact: true }).click();
   const group = page.getByRole('group', { name: m['branding.fallback.sentence'] });
   await group.getByLabel(m['setup.english']).fill(SENTENCE.en);
   await group.getByLabel(m['setup.spanish']).fill(SENTENCE.es);

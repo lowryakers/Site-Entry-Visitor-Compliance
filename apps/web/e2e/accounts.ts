@@ -18,6 +18,7 @@ import {
 } from '@playwright/test';
 import type { EntryPointInfo, SignUpRequest } from '@app/shared';
 import { LEGAL_VERSIONS } from '@app/shared/legal';
+import { staffNav } from './flows.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
@@ -351,7 +352,7 @@ export async function signUpSite(
   }
   await page.goto(await latestLinkTo(email));
   await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
-  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.qr'], exact: true }).click();
   const url = await page.locator('code').first().textContent();
   if (!url) throw new Error('no QR link');
   return { email, qrPath: new URL(url).pathname };

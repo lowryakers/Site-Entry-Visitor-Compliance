@@ -10,7 +10,7 @@ import { bookingEs } from '../src/i18n/booking-es.ts';
 import { expect, test } from './test.ts';
 import { signUpSite, signUpSiteByRequest, type Site } from './accounts.ts';
 import { textsTo } from './mailbox.ts';
-import { answerAll, certificatePhoto, fillContact, useLanguage } from './flows.ts';
+import { answerAll, certificatePhoto, fillContact, staffNav, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -421,10 +421,15 @@ test('the Schedule nav item shows only once booking is on', async ({ page }, inf
   const site: Site = await signUpSite(page, `nav-${info.workerIndex}`);
   expect(site.qrPath).toBeTruthy();
   await page.goto('/app');
-  await expect(page.getByRole('link', { name: en['nav.schedule'], exact: true })).toHaveCount(0);
+  // Not in the tabs, nor in the phone menu, open or not.
+  await expect(
+    page.getByRole('link', { name: en['nav.schedule'], exact: true, includeHidden: true }),
+  ).toHaveCount(0);
   await turnOnBooking(page);
   await page.goto('/app');
-  await expect(page.getByRole('link', { name: en['nav.schedule'], exact: true })).toBeVisible();
+  await expect(
+    (await staffNav(page)).getByRole('link', { name: en['nav.schedule'], exact: true }),
+  ).toBeVisible();
 });
 
 test('booking notice and privacy link on both pages', async ({ page }, info) => {

@@ -7,6 +7,11 @@ import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
+/** The shared button tones (app.css, decision 0129). */
+const FILLED = /\bbtn-primary\b/;
+const FILLED_START = /\bbtn-cta\b/;
+const OUTLINED = /\bbtn-secondary\b/;
+
 const m = CATALOG.en;
 
 const billing = (qrActive: boolean) => ({
@@ -37,11 +42,13 @@ test('the checklist starts with the trial, and only the next step is the filled 
   await expect(steps.nth(0)).toContainText('Step 1 of 3');
   await expect(steps.nth(1)).toContainText(m['start.poster']);
   await expect(steps.nth(2)).toContainText(m['start.test'].slice(0, 20));
-  // One filled button: the trial's. The poster waits, outlined.
+  // One filled button: the trial's, the screen's one orange "start" action
+  // (decision 0129). The poster waits, outlined.
   const trial = page.getByRole('button', { name: m['start.trialAction'] });
   const poster = page.getByRole('link', { name: m['start.posterAction'] });
-  await expect(trial).toHaveClass(/bg-accent/);
-  await expect(poster).not.toHaveClass(/bg-accent/);
+  await expect(trial).toHaveClass(FILLED_START);
+  await expect(poster).toHaveClass(OUTLINED);
+  await expect(poster).not.toHaveClass(FILLED);
   await screenIsSound(page);
 
   // Trial started: step 1 is checked off, and the poster becomes the filled button.
@@ -50,7 +57,8 @@ test('the checklist starts with the trial, and only the next step is the filled 
   await page.reload();
   await expect(steps.nth(0)).toContainText('Step 1 of 3, done');
   await expect(trial).toHaveCount(0);
-  await expect(poster).toHaveClass(/bg-accent/);
+  await expect(poster).toHaveClass(FILLED);
+  await expect(page.locator('.btn-cta')).toHaveCount(0);
 });
 
 test('a visitor scanning before the trial starts is told plainly, with no pointless retry', async ({

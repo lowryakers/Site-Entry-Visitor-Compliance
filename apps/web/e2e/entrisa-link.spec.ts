@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { Language } from '@app/shared/locale';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
+import { driverArrives, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG, entryUrl, kioskUrl } from './packs.ts';
 
 const m = CATALOG.en;
@@ -157,7 +157,7 @@ test('the demo site shows it', async ({ page }) => {
 test('the poster has no link of any kind to Entrisa’s site', async ({ page }, info) => {
   await useLanguage(page, 'en');
   await signUpSite(page, `link-poster-${info.project.name}`);
-  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.qr'], exact: true }).click();
   await page.getByRole('link', { name: m['poster.print'] }).click();
   await expect(page.getByRole('article', { name: m['poster.open'] })).toBeVisible();
   await expect(anyLink(page)).toHaveCount(0);

@@ -5,7 +5,7 @@
 import type { Page, Route, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { screenIsSound, useLanguage } from './flows.ts';
+import { screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
 /** Holds every request to `path` with `method` until release() is called. */
@@ -47,7 +47,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 /** Setup, reached by the app's own link, so Back is a move inside the app. */
 async function openSetupInApp(page: Page, c: (typeof CATALOG)['en' | 'es']) {
   await page.goto('/app/visits');
-  await page.getByRole('link', { name: c['nav.setup'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: c['nav.setup'], exact: true }).click();
   await expect(page).toHaveURL(/\/app\/setup$/);
 }
 
@@ -82,7 +82,7 @@ for (const language of ['en', 'es'] as const) {
     await shot(page, info, `saving-${language}`);
 
     // An in-app link: asked, and the page stays.
-    await page.getByRole('link', { name: c['nav.log'], exact: true }).click();
+    await (await staffNav(page)).getByRole('link', { name: c['nav.log'], exact: true }).click();
     const ask = page.getByRole('alertdialog', { name: c['leaveWhileSaving.title'] });
     await expect(ask).toBeVisible();
     await expect(ask).toContainText(c['leaveWhileSaving.body']);
@@ -150,7 +150,7 @@ test('nothing in flight: no warning on a link, Back or a reload', async ({ page 
   await page.getByLabel(c['branding.color.hex']).fill('1a73e8');
 
   const ask = page.getByRole('alertdialog');
-  await page.getByRole('link', { name: c['nav.log'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: c['nav.log'], exact: true }).click();
   await expect(page).toHaveURL(/\/app\/visits$/);
   await page.evaluate(() => {
     history.back();
@@ -187,14 +187,14 @@ test('two saves at once: the warning holds until the last is answered', async ({
   branding.release();
   await expect(welcomeStatus).toHaveText(c['setup.saved']);
   const ask = page.getByRole('alertdialog', { name: c['leaveWhileSaving.title'] });
-  await page.getByRole('link', { name: c['nav.log'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: c['nav.log'], exact: true }).click();
   await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: c['leaveWhileSaving.stay'] }).click();
 
   // The last is answered: leaving is just leaving.
   settings.release();
   await expect(retentionStatus).toHaveText(c['settings.saved']);
-  await page.getByRole('link', { name: c['nav.log'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: c['nav.log'], exact: true }).click();
   await expect(page).toHaveURL(/\/app\/visits$/);
   await expect(ask).toHaveCount(0);
 });

@@ -83,7 +83,10 @@ async function adminOf(page: Page, browser: Browser, language: Language) {
   const admin = await context.newPage();
   await useLanguage(admin, language);
   await admin.goto(await latestLinkTo(email));
-  await expect(admin.getByRole('navigation').first()).toBeVisible();
+  // The staff app is open: its header, with the Entrisa logo.
+  await expect(
+    admin.getByRole('banner').getByRole('link', { name: 'Entrisa', exact: true }),
+  ).toBeVisible();
   return { context, admin };
 }
 
