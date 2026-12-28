@@ -9,10 +9,6 @@ import { staffApi } from '../staff-api.ts';
 import { usePromptSettled } from './prompt-settled.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
-const ACTION =
-  'inline-flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-5 text-base font-semibold';
-const SECONDARY = `${ACTION} border border-field bg-paper text-ink hover:bg-surface active:bg-line`;
-
 /** mailto: with only a subject and body; the person picks the recipient in their own mail app. */
 export const shareMailto = (subject: string, body: string) =>
   `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -105,9 +101,9 @@ export function ShareAsk({ onSettled }: { onSettled?: () => void } = {}) {
         <section
           aria-labelledby="share-ask-title"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 card p-4 sm:p-5"
+          className="card flex flex-col gap-4 p-5 sm:p-6"
         >
-          <h2 id="share-ask-title" className="text-lg font-semibold text-ink">
+          <h2 id="share-ask-title" className="text-heading text-ink">
             {t('tellAPlant.title')}
           </h2>
           <p className="text-base text-ink">{t('tellAPlant.text')}</p>
@@ -117,7 +113,7 @@ export function ShareAsk({ onSettled }: { onSettled?: () => void } = {}) {
               onClick={() => {
                 shared('email');
               }}
-              className={`${ACTION} bg-accent text-accent-ink hover:bg-accent-strong`}
+              className="btn btn-primary"
             >
               {t('tellAPlant.email')}
             </a>
@@ -128,15 +124,15 @@ export function ShareAsk({ onSettled }: { onSettled?: () => void } = {}) {
               onClick={() => {
                 shared('linkedin');
               }}
-              className={SECONDARY}
+              className="btn btn-secondary"
             >
               {t('tellAPlant.linkedin')}
               <span className="sr-only"> {t('tellAPlant.newTab')}</span>
             </a>
-            <button type="button" onClick={copyLink} className={SECONDARY}>
+            <button type="button" onClick={copyLink} className="btn btn-secondary">
               {copy === 'copied' ? t('tellAPlant.copied') : t('tellAPlant.copy')}
             </button>
-            <button type="button" onClick={notNow} className={SECONDARY}>
+            <button type="button" onClick={notNow} className="btn btn-quiet">
               {t('tellAPlant.notNow')}
             </button>
           </div>

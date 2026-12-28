@@ -21,7 +21,16 @@ import { GettingStarted } from './GettingStarted.tsx';
 import { ReviewAsk } from './ReviewAsk.tsx';
 import { ShareAsk } from './ShareAsk.tsx';
 import { TestimonialAsk } from './TestimonialAsk.tsx';
-import { Badge, PageTitle } from './parts.tsx';
+import { Badge, EmptyState } from './parts.tsx';
+import {
+  BTN_DANGER,
+  BTN_DANGER_OUTLINE,
+  BTN_ROW,
+  LIST,
+  META,
+  PageHeader,
+  ROW,
+} from './screen-parts.tsx';
 
 const REFRESH_MS = 30_000;
 /**
@@ -174,6 +183,46 @@ export function OnSitePage({
 
   return (
     <>
+      {/* The header first, so Roll call never moves when a prompt arrives. */}
+      <PageHeader
+        title={t('onSite.title')}
+        actions={
+          <>
+            {/* Always here, for every role (decision 0018). Solid red when anyone
+                is on site, or when we cannot tell (loading, or the list failed);
+                outlined only when the list says the site is empty. */}
+            <Link href="/roll-call" className={nobodyHere ? BTN_DANGER_OUTLINE : BTN_DANGER}>
+              {t('rollCall.start')}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                window.print();
+              }}
+              className="btn btn-secondary"
+            >
+              {t('onSite.print')}
+            </button>
+          </>
+        }
+      >
+        {locations && (
+          <p className="text-ink-muted">
+            {t('onSite.yourLocations', { names: locations.join(', ') })}
+          </p>
+        )}
+        {visits && (
+          <p className="text-lg text-ink-muted tabular-nums" role="status">
+            {t('onSite.count', { n: visits.length + unsent.length })}
+            {updatedAt && (
+              <span className="text-sm">
+                {' '}
+                · {t('onSite.updated', { time: formatTime(language, updatedAt.toISOString()) })}
+              </span>
+            )}
+          </p>
+        )}
+      </PageHeader>
       {/* One prompt at a time, decided by the server: the G2 banner (decision
           0064), then the testimonial prompt (0103), both the owner's only, then
           "Tell another plant manager" (0100) for owners and admins once set up,
@@ -192,50 +241,6 @@ export function OnSitePage({
           uploads={uploads}
         />
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle title={t('onSite.title')}>
-          {locations && (
-            <p className="text-ink-muted">
-              {t('onSite.yourLocations', { names: locations.join(', ') })}
-            </p>
-          )}
-          {visits && (
-            <p className="text-lg text-ink-muted tabular-nums" role="status">
-              {t('onSite.count', { n: visits.length + unsent.length })}
-              {updatedAt && (
-                <span className="text-sm">
-                  {' '}
-                  · {t('onSite.updated', { time: formatTime(language, updatedAt.toISOString()) })}
-                </span>
-              )}
-            </p>
-          )}
-        </PageTitle>
-        <div className="flex shrink-0 gap-2 print:hidden">
-          {/* Always here, for every role (decision 0018). Solid red when anyone
-              is on site, or when we cannot tell (loading, or the list failed);
-              outlined only when the list says the site is empty. */}
-          <Link
-            href="/roll-call"
-            className={`flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border-2 border-danger px-4 text-sm font-semibold ${
-              nobodyHere
-                ? 'bg-paper text-danger hover:bg-danger/5'
-                : 'bg-danger text-white hover:brightness-110'
-            }`}
-          >
-            {t('rollCall.start')}
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              window.print();
-            }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 text-sm font-semibold hover:bg-surface active:bg-line"
-          >
-            {t('onSite.print')}
-          </button>
-        </div>
-      </div>
       {failed && visits === null && saved ? (
         <SavedOnSite saved={saved} />
       ) : (
@@ -243,29 +248,28 @@ export function OnSitePage({
       )}
       {unsent.length > 0 && <UnsentHere people={unsent} />}
       {visits?.length === 0 && unsent.length === 0 && (
-        <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
-          <p className="text-lg">{t('onSite.empty')}</p>
+        <EmptyState>
+          <p className="text-lg text-ink">{t('onSite.empty')}</p>
           <Link
             href="/qr"
-            className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline underline-offset-4 print:hidden"
+            className="link inline-flex min-h-(--spacing-touch) items-center print:hidden"
           >
             {t('onSite.openQr')}
           </Link>
-        </div>
+        </EmptyState>
       )}
       {visits !== null && visits.length > 0 && promptsSettled && (
-        <ul className="flex flex-col divide-y divide-line card print:rounded-none print:shadow-none">
+        <ul className={`${LIST} print:rounded-none print:shadow-none`}>
           {visits.map((v) => (
-            <li
-              key={v.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
-            >
+            <li key={v.id} className={ROW}>
               <Link
                 href={`/visits/${v.id}`}
-                className="min-w-0 [overflow-wrap:anywhere] underline underline-offset-4"
+                className="group flex min-w-0 flex-col items-start gap-1 [overflow-wrap:anywhere]"
               >
-                <p className="text-lg font-semibold">{v.visitorName}</p>
-                <p className="text-sm text-ink-muted">
+                <span className="text-lg font-semibold underline decoration-1 underline-offset-4 group-hover:decoration-2">
+                  {v.visitorName}
+                </span>
+                <span className={META}>
                   {[
                     localize(v.visitorTypeName, language),
                     v.company,
@@ -273,43 +277,47 @@ export function OnSitePage({
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-                </p>
-                <p className="text-sm text-ink-muted tabular-nums">
+                </span>
+                <span className="text-sm text-ink-muted tabular-nums">
                   {t('onSite.since', { time: formatTime(language, v.signedInAt) })}
-                </p>
+                </span>
                 {documentFlags(t, v.documents).length > 0 && (
-                  <p className="text-sm font-semibold text-danger">
+                  <span className="text-sm font-semibold text-danger">
                     {documentFlags(t, v.documents).join(' · ')}
-                  </p>
+                  </span>
                 )}
                 {/* Signed in on a kiosk with no signal at a site with a safety video (decision 0090). */}
                 {v.videoNotWatched === 'offline' && (
-                  <p className="text-sm font-semibold text-danger" data-testid="video-offline">
+                  <span className="text-sm font-semibold text-danger" data-testid="video-offline">
                     {t('visit.videoOffline')}
-                  </p>
+                  </span>
                 )}
                 {/* The host was not told this visitor arrived (decision 0085). */}
                 {v.hostAlertFailed && v.hostName && (
-                  <p className="text-sm font-semibold text-danger">
+                  <span className="text-sm font-semibold text-danger">
                     {t('onSite.alertFailed', { host: v.hostName })}
-                  </p>
+                  </span>
                 )}
-                {documentsOk(t, v.documents).map((ok) => (
-                  <Badge key={ok}>{ok}</Badge>
-                ))}
-                {v.bookingStartsAt && (
-                  <Badge>
-                    {t('onSite.booked', { time: formatTime(language, v.bookingStartsAt) })}
-                  </Badge>
+                {(documentsOk(t, v.documents).length > 0 || v.bookingStartsAt) && (
+                  <span className="flex flex-wrap gap-2 pt-1">
+                    {documentsOk(t, v.documents).map((ok) => (
+                      <Badge key={ok}>{ok}</Badge>
+                    ))}
+                    {v.bookingStartsAt && (
+                      <Badge>
+                        {t('onSite.booked', { time: formatTime(language, v.bookingStartsAt) })}
+                      </Badge>
+                    )}
+                  </span>
                 )}
               </Link>
-              <div className="flex gap-2 print:hidden">
+              <div className="flex shrink-0 flex-wrap gap-2 print:hidden">
                 {confirming === v.id ? (
                   <>
                     <button
                       type="button"
                       onClick={() => void signOut(v.id)}
-                      className="min-h-(--spacing-touch) max-w-full rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
+                      className={`${BTN_DANGER} ${BTN_ROW} max-w-full [overflow-wrap:anywhere]`}
                     >
                       {t('onSite.confirmSignOut', { name: v.visitorName })}
                     </button>
@@ -318,7 +326,7 @@ export function OnSitePage({
                       onClick={() => {
                         setConfirming(null);
                       }}
-                      className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold"
+                      className={`btn btn-secondary ${BTN_ROW}`}
                     >
                       {t('pass.cancel')}
                     </button>
@@ -330,7 +338,7 @@ export function OnSitePage({
                       setConfirming(v.id);
                     }}
                     aria-label={`${t('onSite.signOut')}: ${v.visitorName}`}
-                    className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
+                    className={`btn btn-secondary ${BTN_ROW}`}
                   >
                     {t('onSite.signOut')}
                   </button>
@@ -353,13 +361,15 @@ function SavedOnSite({ saved }: { saved: SavedList }) {
         {t('onSite.saved', { time: formatTime(language, saved.asOf), n: saved.people.length })}
       </Notice>
       {saved.people.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper">
+        <ul className={LIST}>
           {saved.people.map((p) => (
-            <li key={p.visitId} className="px-4 py-3 sm:px-6">
-              <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
-              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
-                {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
-              </p>
+            <li key={p.visitId} className={ROW}>
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
+                <p className={META}>
+                  {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
@@ -376,21 +386,18 @@ function SavedOnSite({ saved }: { saved: SavedList }) {
 function UnsentHere({ people }: { people: UnsentPerson[] }) {
   const { t, language } = useStaffI18n();
   return (
-    <ul
-      className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-notice-line bg-paper"
-      data-testid="not-yet-sent"
-    >
+    <ul className={`${LIST} border-notice-line`} data-testid="not-yet-sent">
       {people.map((p) => (
-        <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-3 sm:px-6">
+        <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-4 sm:px-6">
           <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
-          <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+          <p className={META}>
             {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
           </p>
           <p className="text-sm text-ink-muted tabular-nums">
             {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
           </p>
-          <span className="inline-flex items-center rounded-full border border-notice-line bg-notice px-2.5 py-0.5 text-sm font-semibold text-ink">
-            {t('onSite.notSent')}
+          <span className="pt-1">
+            <Badge tone="attention">{t('onSite.notSent')}</Badge>
           </span>
         </li>
       ))}

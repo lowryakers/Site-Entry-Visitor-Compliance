@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { auditorApi } from '../auditor-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
+import { BTN_ROW, LABEL, ROW } from './screen-parts.tsx';
 
 /** A calendar date on this device, as YYYY-MM-DD. */
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA').format(d);
@@ -70,13 +71,13 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
   };
 
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
-      <h3 id="share-title" className="text-base font-semibold">
+    <div className="flex flex-col gap-4 border-t border-line pt-5">
+      <h3 id="share-title" className="font-semibold">
         {t('share.title')}
       </h3>
       <p className="text-sm text-ink-muted">{t('share.intro')}</p>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <label htmlFor="share-until" className="text-sm font-medium">
+        <label htmlFor="share-until" className={LABEL}>
           {t('share.until')}
         </label>
         <input
@@ -89,7 +90,7 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
             setUntil(e.target.value);
           }}
           aria-describedby={untilValid ? undefined : 'share-until-error'}
-          className="min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base"
+          className="field w-full"
         />
         {!untilValid && (
           <p id="share-until-error" role="alert" className="text-sm font-medium text-danger">
@@ -97,17 +98,19 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
           </p>
         )}
       </div>
-      <Button
-        variant="secondary"
-        disabled={!valid || !untilValid || busy}
-        onClick={() => void create()}
-        testId="share-create"
-      >
-        {t('share.create')}
-      </Button>
+      <div className="sm:max-w-sm">
+        <Button
+          variant="secondary"
+          disabled={!valid || !untilValid || busy}
+          onClick={() => void create()}
+          testId="share-create"
+        >
+          {t('share.create')}
+        </Button>
+      </div>
       {failed && <Notice tone="warning">{t('share.failed')}</Notice>}
       {made && (
-        <div className="flex flex-col gap-2 rounded-(--radius-control) bg-surface p-3">
+        <div className="flex flex-col gap-3 rounded-(--radius-control) bg-surface p-4">
           <p role="status" className="text-sm font-medium">
             {t('share.made')}
           </p>
@@ -121,7 +124,7 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
             onFocus={(e) => {
               e.target.select();
             }}
-            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 font-mono text-sm"
+            className="field w-full min-w-0 font-mono text-sm"
           />
           <Button variant="secondary" onClick={() => void copy()}>
             {copied ? t('share.copied') : t('share.copy')}
@@ -133,10 +136,7 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
           <h4 className="text-sm font-semibold">{t('share.active')}</h4>
           <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
             {links.map((l) => (
-              <li
-                key={l.id}
-                className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
+              <li key={l.id} className={`${ROW} sm:px-4`}>
                 <span className="flex min-w-0 flex-col text-sm tabular-nums [overflow-wrap:anywhere]">
                   <span className="font-medium">
                     {t('share.item', {
@@ -153,7 +153,7 @@ export function AuditorShare({ from, to, valid }: { from: string; to: string; va
                   type="button"
                   aria-label={t('share.revokeLabel', { from: l.from, to: l.to })}
                   onClick={() => void revoke(l.id)}
-                  className="min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) border border-field bg-paper px-4 text-sm font-semibold text-danger hover:bg-surface active:bg-line"
+                  className={`btn btn-secondary ${BTN_ROW} shrink-0 self-start text-danger sm:self-auto`}
                 >
                   {t('share.revoke')}
                 </button>
