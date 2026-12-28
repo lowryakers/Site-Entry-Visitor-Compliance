@@ -1,7 +1,7 @@
 // Records from a site's previous system (decision 0060): what is accepted, who
 // can reach it, how it is kept and removed, and where it shows (the packet)
 // and never shows (the visit log, the spreadsheet, the counts).
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   EntryConfig,
   PREVIOUS_RECORD_MAX_BYTES,
@@ -228,6 +228,56 @@ describe('who can reach them', () => {
     expect(PreviousRecords.parse((await list(b.cookie)).json())).toEqual([]);
     // Still there for its own site.
     expect((await download(a.cookie, theirs.id)).statusCode).toBe(200);
+  });
+});
+
+describe('a resend after a lost answer (decision 0125)', () => {
+  const auditCount = async (site: Site) =>
+    (
+      await admin.query<{ n: string }>(
+        `SELECT count(*) AS n FROM audit_log
+          WHERE org_id = $1 AND action = 'previous_record.uploaded'`,
+        [site.orgId],
+      )
+    ).rows[0]?.n;
+
+  it('makes one record from a request sent twice, one after the other or both at once', async () => {
+    const site = await newSite();
+    const query = { filename: 'lobby-log-2025.csv', clientId: randomUUID() };
+    const first = await upload(site.cookie, CSV, query);
+    const again = await upload(site.cookie, CSV, query);
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(PreviousRecord.parse(again.json())).toEqual(PreviousRecord.parse(first.json()));
+    // Two at once: the second waits for the first, then finds its record.
+    const together = { filename: 'visitor-book.pdf', clientId: randomUUID() };
+    const both = await Promise.all([
+      upload(site.cookie, PDF, together),
+      upload(site.cookie, PDF, together),
+    ]);
+    expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
+    const [a, b] = both.map((r) => PreviousRecord.parse(r.json()));
+    expect(a?.id).toBe(b?.id);
+
+    const listed = PreviousRecords.parse((await list(site.cookie)).json());
+    expect(listed.map((r) => r.filename).sort()).toEqual([
+      'lobby-log-2025.csv',
+      'visitor-book.pdf',
+    ]);
+    expect(await auditCount(site)).toBe('2');
+  });
+
+  it('refuses another file under an id already used, at this site or another', async () => {
+    const site = await newSite();
+    const clientId = randomUUID();
+    expect((await upload(site.cookie, CSV, { filename: 'a.csv', clientId })).statusCode).toBe(200);
+    const other = await upload(site.cookie, PDF, { filename: 'b.pdf', clientId });
+    expect(other.statusCode).toBe(400);
+    // Another site using the same id learns nothing of the first site's file.
+    const elsewhere = await newSite('Other Records Foods');
+    const theirs = await upload(elsewhere.cookie, CSV, { filename: 'a.csv', clientId });
+    expect(theirs.statusCode).toBe(400);
+    expect(PreviousRecords.parse((await list(elsewhere.cookie)).json())).toEqual([]);
+    expect(PreviousRecords.parse((await list(site.cookie)).json())).toHaveLength(1);
   });
 });
 

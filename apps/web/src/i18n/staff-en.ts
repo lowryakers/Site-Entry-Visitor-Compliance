@@ -65,6 +65,9 @@ export const staffEn = {
   'onSite.print': 'Print list',
   'onSite.signOut': 'Sign out',
   'onSite.confirmSignOut': 'Sign out {name}?',
+  'onSite.signOutFailed': '{name} was not signed out: Entrisa could not be reached. Try again.',
+  'onSite.signOutRetry': 'Try again',
+  'onSite.signOutDismiss': 'Dismiss',
   'onSite.updated': 'Updated {time}',
   'log.title': 'Visit log',
   'log.search': 'Search name, company, host or email',
@@ -210,6 +213,12 @@ export const staffEn = {
   // Kiosk sign-ins kept on this tablet with no signal (decision 0090).
   'onSite.notSent': 'Not yet sent',
   'visit.videoOffline': 'Safety video not watched (offline)',
+  // A kept sign-in refused for good (decision 0124): never sent, and why, in plain words.
+  'onSite.refused': 'Not sent: {reason}',
+  'onSite.refusedNote': 'Signed in on this tablet with no signal at {time}. It will not be sent.',
+  'onSite.refused.reason.form': 'it did not match the site’s form',
+  'onSite.refused.reason.tooLarge': 'its file is too large to send',
+  'onSite.refused.reason.other': 'the site did not accept it',
   'onSite.notSentNote':
     'Signed in on this tablet with no signal at {time}. Sent when the signal is back.',
   'rollCall.notSent':
@@ -225,6 +234,10 @@ export const staffEn = {
     'Another staff member started this roll call first. This phone is on theirs now, and your taps were kept.',
   'rollCall.notKept':
     'This roll call could not be saved: it was started too long ago, or the clock on this phone is off. Start a new one.',
+  // A sign-in that ended while the phone had no signal (decision 0122).
+  'rollCall.signedOut':
+    'Your sign-in has ended, so this roll call is not sent yet. Your taps are kept on this phone: sign in again on this phone and open Roll call to send them.',
+  'rollCall.signInAgain': 'Sign in again',
   'team.title': 'Your team',
   'team.hint':
     'People who can sign in to see who is on site, the visit log and roll call. Each gets an emailed link; no passwords.',
@@ -928,6 +941,8 @@ export const staffEn = {
   'previous.progress': 'Uploading {n} of {total}',
   'previous.uploadedMany': '{n} files were uploaded.',
   'previous.oneFailed': '{name} was not uploaded: {reason}',
+  'previous.stopped': 'the upload stopped before it finished',
+  'previous.tryAgain': 'Try again',
   // Pre-registration invites (decision 0088).
   'nav.invites': 'Invites',
   'invites.title': 'Invite a visitor',
@@ -1094,6 +1109,8 @@ export const staffEn = {
   'video.setup.remove': 'Remove',
   'video.setup.tooLarge': 'That video is larger than {mb} MB. Choose a smaller MP4.',
   'video.setup.uploading': 'Uploading… {percent}%',
+  'video.setup.stalled': 'The upload stopped and did not finish. Nothing was changed.',
+  'video.setup.tryAgain': 'Try again',
   'video.setup.captions': 'Captions (optional, .vtt)',
   'video.setup.captionsEn': 'English',
   'video.setup.captionsEs': 'Spanish',

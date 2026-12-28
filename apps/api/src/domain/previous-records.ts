@@ -119,7 +119,17 @@ export async function listPreviousRecords(tx: TenantTx): Promise<PreviousRecord[
 export async function uploadPreviousRecord(
   tx: TenantTx,
   actor: Actor,
-  input: { filename: string; coveredFrom?: string; coveredTo?: string; data: Buffer },
+  input: {
+    filename: string;
+    coveredFrom?: string;
+    coveredTo?: string;
+    data: Buffer;
+    /**
+     * The browser's id for this file (decision 0125), kept as the record's
+     * own id: a resend after a lost answer finds it and is answered with it.
+     */
+    clientId?: string;
+  },
 ): Promise<PreviousRecord> {
   const filename = cleanFilename(input.filename);
   if (!filename) throw badRequest('Give the file a name');
@@ -137,9 +147,10 @@ export async function uploadPreviousRecord(
     .orderBy('id')
     .executeTakeFirstOrThrow();
   const sha256 = createHash('sha256').update(input.data).digest('hex');
-  const { id } = await tx
+  const inserted = await tx
     .insertInto('previous_records')
     .values({
+      ...(input.clientId ? { id: input.clientId } : {}),
       org_id: actor.orgId,
       location_id: home.id,
       original_filename: filename,
@@ -151,8 +162,22 @@ export async function uploadPreviousRecord(
       covered_from: input.coveredFrom ?? null,
       covered_to: input.coveredTo ?? null,
     })
+    // A resend racing the first waits for it here, then inserts nothing.
+    .onConflict((oc) => oc.column('id').doNothing())
     .returning('id')
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  if (!inserted) {
+    // Already stored: the same file again from this site is answered with
+    // its record, and nothing else is written. Anything else under that id
+    // (another file, a deleted one, or none this site can see) is refused.
+    const stored = await listed(tx)
+      .where('r.id', '=', input.clientId ?? '')
+      .where('r.sha256', '=', sha256)
+      .executeTakeFirst();
+    if (!stored) throw badRequest('That upload was already used for another file.');
+    return toRecord(stored);
+  }
+  const { id } = inserted;
   await audit(tx, actor, 'previous_record.uploaded', id, {
     filename,
     sizeBytes: input.data.length,

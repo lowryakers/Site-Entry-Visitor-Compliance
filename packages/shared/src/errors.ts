@@ -38,6 +38,9 @@ export const ErrorCode = z.enum([
   'offline_expired',
   // A visitor's pass link past 24 hours after its visit signed out, or one that never existed (decision 0130): 410, one answer for both.
   'pass_ended',
+  // A booking resend key already used for other details, or more than 24 hours
+  // ago (decision 0126): 409, with no booking and no links. Book again with a new key.
+  'resend_conflict',
   // A kiosk sign-in whose id the server already has (decision 0090): 409. It was stored once.
   'already_received',
   // The site has a safety video this visitor has not watched, and they may

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } 
 import { Link, useLocation } from 'wouter';
 import { ApiError } from '../api.ts';
 import { staffApi } from '../staff-api.ts';
+import { unsentRollCallFor } from '../staff/offline.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
@@ -698,8 +699,12 @@ export function AuthPage({ token }: { token: string }) {
     if (started.current) return;
     started.current = true;
     staffApi.useLink(token).then(
-      () => {
-        navigate('/app', { replace: true });
+      (session) => {
+        // Taps this person made that the server does not have yet (a sign-in
+        // that ended with no signal): straight to Roll call, which sends them.
+        navigate(unsentRollCallFor(session.user.id) ? '/app/roll-call' : '/app', {
+          replace: true,
+        });
       },
       () => {
         setFailed(true);

@@ -3,8 +3,7 @@
 // never sees it, against the real server. For the banner itself the server's
 // "show" is set in flight, as a qualifying site gets it (21 days live, 25
 // check-ins, a paid plan); the answers still go to the real server.
-import type { Browser, Page, Request } from '@playwright/test';
-import type { Language } from '@app/shared/locale';
+import type { Page, Request } from '@playwright/test';
 import { signUpSite } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
@@ -118,44 +117,3 @@ test('"Leave a review" opens the listing in a new tab and hides the banner', asy
   expect(await (await request.response())?.json()).toEqual({ recorded: false });
   await expect(page.getByText(CATALOG.en['reviewAsk.text'])).toHaveCount(0);
 });
-
-// The pictures for review (docs/screenshots/review-ask/): an iPhone-sized
-// phone and a desktop, both languages, at twice the pixels. SCREENSHOTS=1 to refresh.
-test('screenshots', async ({ browser }, info) => {
-  test.skip(!process.env.SCREENSHOTS || info.project.name !== 'phone-android', 'on request');
-  const sizes = {
-    iphone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false },
-  } as const;
-  for (const [device, size] of Object.entries(sizes))
-    for (const language of ['en', 'es'] as const) await shoot(browser, device, size, language);
-});
-
-async function shoot(
-  browser: Browser,
-  device: string,
-  size: { viewport: { width: number; height: number }; isMobile: boolean; hasTouch: boolean },
-  language: Language,
-) {
-  const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
-  const page = await context.newPage();
-  await page.setExtraHTTPHeaders({
-    'x-forwarded-for': `10.250.${device.length}.${language === 'en' ? 1 : 2}`,
-  });
-  await useLanguage(page, 'en');
-  await signUpSite(page, `review-shot-${device}-${language}`, 'starter', 'Mesa Foods');
-  await useLanguage(page, language);
-  await qualifies(page);
-  // A qualifying site has had visitors, so On site shows no getting-started
-  // panel: only whether anyone has ever signed in is read from this answer.
-  await page.route('**/api/staff/visits?limit=1', (route) => route.fulfill({ json: [{}] }));
-  await page.goto('/app');
-  await expect(banner(page)).toContainText(CATALOG[language]['reviewAsk.text']);
-  await expect(
-    page.getByRole('heading', { name: CATALOG[language]['onSite.title'] }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: `../../docs/screenshots/review-ask/${device}-${language}.png`,
-  });
-  await context.close();
-}

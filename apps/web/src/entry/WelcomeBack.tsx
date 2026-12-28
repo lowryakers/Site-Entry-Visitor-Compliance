@@ -23,6 +23,7 @@ import { api, ApiError } from '../api.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
 import { dropPassCopyFor, keptSignIn, keptSignOuts, refreshPassCopy } from './phone-offline.ts';
+import { bounded } from '../bounded.ts';
 import { heldInvite } from './invite-store.ts';
 import { inviteApi } from '../invite-api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';
@@ -144,6 +145,8 @@ const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
  * can be reused), and whether each document this phone gave before is still
  * on file and current. Any failure covers nothing: the visitor is asked, as on
  * any visit. Asked once per type and email, even if the screen is shown again.
+ * Sign in waits on these: none is waited for longer than 8 seconds, and no
+ * answer in that time is a failure (decision 0124).
  */
 let checks: {
   key: string;
@@ -167,9 +170,15 @@ function checksFor(
   if (checks?.key === key) return checks;
   const returned =
     returningToken && email && vt.agreements.some((a) => a.reusable)
-      ? api.returning(entryToken, { token: returningToken, email, visitorTypeId: vt.id }).then(
+      ? bounded(
+          () => api.returning(entryToken, { token: returningToken, email, visitorTypeId: vt.id }),
+          { visitor: true },
+        ).then(
           (a) => a.covered,
-          () => null,
+          // No answer (none in 8 seconds, or no connection): nothing is covered,
+          // and Sign in does not wait 8 seconds more to ask again. Any other
+          // failure (too many requests) is asked again at Sign in.
+          (e: unknown) => (e instanceof ApiError && e.status === 0 ? [] : null),
         )
       : Promise.resolve([]);
   // An invite for this type (decision 0088): is it this site's and still
@@ -177,7 +186,9 @@ function checksFor(
   const held = heldInvite.get();
   const invited =
     held && held.visitorTypeId === vt.id && email
-      ? inviteApi.check(entryToken, { token: held.token, visitorTypeId: vt.id }).then(
+      ? bounded(() => inviteApi.check(entryToken, { token: held.token, visitorTypeId: vt.id }), {
+          visitor: true,
+        }).then(
           (r) => {
             if (r.state === 'ended') heldInvite.clear();
             return r.state === 'open' ? r.covered : null;
@@ -201,7 +212,7 @@ function checksFor(
       const token = rememberedDocument.get(entryToken, kind) ?? held?.documents[kind];
       if (!token) return [kind, null];
       try {
-        const d = await api.documentOnFile(entryToken, token);
+        const d = await bounded(() => api.documentOnFile(entryToken, token), { visitor: true });
         return [kind, d.expiresOn >= localDay() ? { kind, token } : null];
       } catch (e) {
         if (e instanceof ApiError && e.code === 'not_found')

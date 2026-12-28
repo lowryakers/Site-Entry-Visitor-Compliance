@@ -123,6 +123,15 @@ taps OK or Sign in again:
 - refused by the site (it could not have come from the form): "… was not sent.
   The site could not accept it. Please tell site staff."
 
+**The site's 7 days too (decision 0128, December 28).** A kept sign-in the
+site refuses as older than 7 days by its own clock (410 `offline_expired`,
+when the 7 days end while it is on its way) is said exactly as the phone's own
+7 days are, once; its kept sign-out and its pass go with it, unsaid. Until
+then the queue forgot it with nothing on screen, and the phone said only that
+its sign-out "could not be accepted". And the cleanup runs one at a time, so
+a phone woken with focus, pageshow and visibilitychange together says each
+expired sign-in once, not twice.
+
 **Safari clearing the phone's data.** Safari may delete a site's storage after
 7 days without a visit, and a visitor may clear history; then the phone itself
 has nothing left. So the pass page's address carries the fact: a kept sign-in's

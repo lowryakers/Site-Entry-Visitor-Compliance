@@ -16,7 +16,7 @@ import {
 import { useId, useState } from 'react';
 import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, Notice, TextField } from '../../ui/ui.tsx';
+import { Button, Notice, TextField, TypedInput } from '../../ui/ui.tsx';
 import { SaveRow, SaveStatus } from '../parts.tsx';
 import { useSave } from '../pending-saves.ts';
 import { LocalizedFields, SmallButton } from './fields.tsx';
@@ -142,12 +142,10 @@ function ColorSettings({
           <label htmlFor={`${id}-hex`} className="text-sm font-medium">
             {t('branding.color.hex')}
           </label>
-          <input
+          <TypedInput
             id={`${id}-hex`}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
+            onValue={setText}
             inputMode="text"
             autoComplete="off"
             spellCheck={false}

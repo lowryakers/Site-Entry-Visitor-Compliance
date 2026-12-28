@@ -127,6 +127,31 @@ export interface NewPaperSheet {
   coveredFrom: string;
   coveredTo: string;
   names: string[];
+  /** The page's id for the sheet (decision 0126), when it sent one. */
+  clientId?: string | undefined;
+}
+
+/**
+ * A resend never makes a second sheet (decision 0126). Holds the page's id for
+ * a sheet until the caller's transaction ends, so two sends of one sheet run
+ * one after the other, and gives the sheet already recorded with it, if any.
+ * The unique index paper_sheets_client stands behind it. No id, no lock.
+ */
+export async function claimSheetClientId(
+  tx: TenantTx,
+  orgId: string,
+  clientId: string | undefined,
+): Promise<string | null> {
+  if (!clientId) return null;
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`paper_sheet:${orgId}:${clientId}`}, 0))`.execute(
+    tx,
+  );
+  const row = await tx
+    .selectFrom('paper_sheets')
+    .select('id')
+    .where('client_id', '=', clientId)
+    .executeTakeFirst();
+  return row?.id ?? null;
 }
 
 /** Adds the sheet and its audit entry, in the caller's transaction. */
@@ -151,6 +176,7 @@ export async function recordPaperSheet(
       covered_from: sheet.coveredFrom,
       covered_to: sheet.coveredTo,
       names: sheet.names,
+      client_id: sheet.clientId ?? null,
       uploaded_by: actor.userId,
     })
     .returning('id')

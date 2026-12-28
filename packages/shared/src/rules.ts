@@ -159,3 +159,13 @@ export const OFFLINE_EXPIRE_DAYS = 7;
  * phone's (decision 0130).
  */
 export const PASS_LINK_HOURS_AFTER_SIGN_OUT = 24;
+
+/**
+ * The largest body of one sign-in the API takes, in bytes (anything larger is
+ * refused 413): a document's file in base64, a third larger than the file,
+ * and room for the rest. A device checks a kept sign-in against it before
+ * sending (decision 0124): through a proxy the 413 may arrive as a 502 or a
+ * cut connection, and the device would send it again and again.
+ */
+export const signInBodyLimit = (documentMaxBytes: number) =>
+  Math.ceil((documentMaxBytes * 4) / 3) + 256 * 1024;

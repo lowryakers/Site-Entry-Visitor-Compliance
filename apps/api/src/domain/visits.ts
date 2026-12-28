@@ -282,6 +282,36 @@ interface AnswerRecord {
   screening?: 'passed';
 }
 
+/**
+ * The answers of a sign-in kept with no signal (decisions 0090, 0094),
+ * recorded against the questions as they are now, never refused: the site may
+ * have changed them after the device loaded the form, and the person is
+ * already inside. An answer to a question since removed, or no longer asked
+ * given the other answers, is left out; a required question added since is
+ * recorded unanswered; an answer that no longer fits its question (a choice
+ * since removed, a shorter limit) is recorded as given.
+ */
+export function keptAnswers(
+  questions: Question[],
+  answers: Record<string, string>,
+): AnswerRecord[] {
+  const known = new Set(questions.map((q) => q.key));
+  const current = Object.fromEntries(Object.entries(answers).filter(([k]) => known.has(k)));
+  return shownQuestions(questions, current).map((q): AnswerRecord => {
+    const given = current[q.key]?.trim() ?? '';
+    if (q.type === 'yes_no' && q.allowedAnswer !== undefined)
+      return { key: q.key, label: q.label, answer: null, screening: 'passed' };
+    if (given === '') return { key: q.key, label: q.label, answer: null };
+    const option = q.type === 'choice' ? q.options.find((o) => o.value === given) : undefined;
+    return {
+      key: q.key,
+      label: q.label,
+      answer: given,
+      ...(option ? { answerLabel: option.label } : {}),
+    };
+  });
+}
+
 /** Checks every answer against its question. Returns the snapshot to store, or the screening question that stopped entry. */
 export function checkAnswers(
   questions: Question[],
