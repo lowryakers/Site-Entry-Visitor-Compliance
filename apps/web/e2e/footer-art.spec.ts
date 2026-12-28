@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
-import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+import { expectAccessible, expectNoHorizontalScroll, scrollSettled } from './support.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const DESKTOP = { width: 1440, height: 900 } as const;
@@ -60,23 +60,6 @@ async function atBottom(page: Page) {
     .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
     .toBe(1280);
 }
-
-/** Until the page has not scrolled for three frames in a row (a smooth scroll ended). */
-const settled = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        let last = scrollY;
-        let still = 0;
-        const tick = () => {
-          still = scrollY === last ? still + 1 : 0;
-          last = scrollY;
-          if (still >= 3) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
 
 /** The viewport at the page's bottom, and the whole footer (taller than the
  * viewport, so its logo row is above the bottom's picture). */
@@ -205,7 +188,7 @@ for (const path of PAGES) {
       // Shift+Tab and Tab scroll the page smoothly; axe measures it once it is
       // still. Mid-scroll, a footer link passing under the sticky header reads as
       // an obscured touch target.
-      await settled(page);
+      await scrollSettled(page);
       await expectAccessible(page);
     });
 
