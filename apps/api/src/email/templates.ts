@@ -6,6 +6,8 @@ import { ATTRIBUTION_MAX, FEEDBACK_MAX, QUOTE_MAX } from '@app/shared/testimonia
 import { z } from 'zod';
 
 export interface RenderedEmail {
+  /** The template it came from, for logs (decision 0123): never its text. */
+  template?: string;
   subject: string;
   text: string;
   /** For an email whose point is a sign-in link: the HTML part's button and
@@ -852,5 +854,5 @@ const RENDER: Record<TemplateName, (data: unknown, language: Language) => Render
 
 export function renderEmail(template: string, data: unknown, language: Language): RenderedEmail {
   if (!(template in RENDER)) throw new Error(`Unknown email template ${template}`);
-  return RENDER[template as TemplateName](data, language);
+  return { template, ...RENDER[template as TemplateName](data, language) };
 }
