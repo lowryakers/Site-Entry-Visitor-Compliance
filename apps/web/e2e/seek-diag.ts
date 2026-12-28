@@ -4,10 +4,12 @@ import type { Page, TestInfo } from '@playwright/test';
 import { expect } from './test.ts';
 
 export function installSeekDiag(): void {
-  const w = window as { seekDiag?: string[] };
+  const w = window as { seekDiag?: string[]; seekDiagFull?: boolean };
   if (w.seekDiag) return;
   const log: string[] = [];
   w.seekDiag = log;
+  // Duration and seekable are read only from the test's skip on: read before
+  // the metadata, seekable makes WebKit's GStreamer player keep a duration of 0.
   const t0 = performance.now();
   const ms = () => `+${String(Math.round(performance.now() - t0))}ms`;
   const ranges = (r: TimeRanges) => {
@@ -20,7 +22,10 @@ export function installSeekDiag(): void {
   const get = d.get;
   const set = d.set;
   const st = (m: HTMLMediaElement) =>
-    `raw=${(get.call(m) as number).toFixed(3)} dur=${String(m.duration)} rs=${String(m.readyState)} ns=${String(m.networkState)} seeking=${String(m.seeking)} paused=${String(m.paused)} seekable=${ranges(m.seekable)} buffered=${ranges(m.buffered)}`;
+    `raw=${(get.call(m) as number).toFixed(3)} rs=${String(m.readyState)} ns=${String(m.networkState)} seeking=${String(m.seeking)} paused=${String(m.paused)}` +
+    (w.seekDiagFull && m.readyState > 0
+      ? ` dur=${String(m.duration)} seekable=${ranges(m.seekable)} buffered=${ranges(m.buffered)}`
+      : '');
   Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
     configurable: true,
     get(this: HTMLMediaElement) {
@@ -66,6 +71,7 @@ export async function diagnosedSkip(
   expected: string,
 ) {
   const at = await page.locator('video').evaluate((e: HTMLVideoElement, t: number | 'end') => {
+    (window as { seekDiagFull?: boolean }).seekDiagFull = true;
     const r = e.seekable;
     const pre = `rs=${String(e.readyState)} dur=${String(e.duration)} seekable=${r.length ? `${String(r.start(0))}-${String(r.end(0))}` : 'none'}`;
     e.currentTime = t === 'end' ? e.duration : t;
