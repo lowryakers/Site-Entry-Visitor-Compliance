@@ -40,8 +40,6 @@ async function visitorScreen(page: Page, name: string) {
   await shot(page, name);
 }
 
-test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, and staff on theirs');
-
 for (const language of ['en', 'es'] as const) {
   test(`${language}: an invited contractor signs before arriving and is at the gate in the questions and one tap`, async ({
     page: owner,

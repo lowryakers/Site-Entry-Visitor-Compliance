@@ -1,6 +1,7 @@
 // What the staff app keeps on this phone so a roll call can start with no
 // signal (decision 0071). All of it is in localStorage, under keys that name the
-// signed-in staff member, and all of it is removed at sign-out:
+// signed-in staff member, and all of it is removed at sign-out (when a session
+// just ends, a roll call not yet sent stays for the next sign-in: decision 0122):
 //
 // - entrisa:session:<user>   who is signed in, so the app opens with no signal;
 // - entrisa:on-site:<user>   the last "On site now" list: names, type, company, and when;
@@ -16,7 +17,7 @@ import type {
   VisitSummary,
 } from '@app/shared';
 import { KIOSK_QUEUE } from '../entry/kiosk-keys.ts';
-import type { KeptSignIn } from '../entry/kiosk-queue.ts';
+import type { KeptSignIn, Refusal } from '../entry/kiosk-queue.ts';
 
 const PREFIX = 'entrisa:';
 const key = (kind: 'session' | 'on-site' | 'roll-call', userId: string) =>
@@ -137,6 +138,30 @@ export function forget(userId: string) {
   if (read(CURRENT) === userId) remove(CURRENT);
 }
 
+/**
+ * The session ended on its own (not a sign-out): all of it goes but a roll
+ * call started with no signal and not yet sent, with its taps (decision
+ * 0122). Evacuation taps are not lost to an expired sign-in: the same person
+ * signing in again on this phone sends them. Anyone else signing in here
+ * removes them (rememberSession), and so does signing out.
+ */
+export function sessionEnded(userId: string) {
+  // CURRENT stays: who the taps are for, so their next sign-in opens Roll call
+  // (unsentRollCallFor). With no saved session it opens nothing by itself.
+  for (const kind of ['session', 'on-site'] as const) remove(key(kind, userId));
+}
+
+/**
+ * Whether this phone holds a roll call, or taps, not yet sent for this person:
+ * a roll call they started with no signal, or taps on a shared roll call made
+ * while they were the one signed in here. Their sign-in then opens Roll call,
+ * which sends them at once (decision 0122). Anyone else's sign-in does not.
+ */
+export function unsentRollCallFor(userId: string): boolean {
+  if (localRollCall(userId)) return true;
+  return read(CURRENT) === userId && keys().some((k) => k.startsWith('rollcall:'));
+}
+
 /** Someone signed in on this device's kiosk with no signal, not yet on the server (decision 0090). */
 export interface UnsentPerson {
   clientId: string;
@@ -145,12 +170,18 @@ export interface UnsentPerson {
   visitorTypeName: LocalizedText;
   /** This device's clock when they finished. */
   recordedAt: string;
+  /**
+   * Refused for good: never sent, so never "sent when the signal is back"
+   * (decision 0124). Absent: still kept, and sent again.
+   */
+  refused?: Refusal;
 }
 
 /**
- * The kiosk sign-ins kept on this device and not yet sent: the tablet's own
- * On site now shows them, and its roll call warns about them. Refusals are
- * not here: they are not on site. Never a screening answer: the queue has none.
+ * The kiosk sign-ins kept on this device and not on the server: the tablet's
+ * own On site now shows them, those still to be sent apart from those refused
+ * for good (decision 0124), and its roll call warns about all of them (the
+ * tablet let each one in). Never a screening answer: the queue has none.
  */
 export function unsentOnThisDevice(): UnsentPerson[] {
   return keys()
@@ -163,6 +194,7 @@ export function unsentOnThisDevice(): UnsentPerson[] {
       company: s.request.person.company?.trim() || null,
       visitorTypeName: s.typeName,
       recordedAt: s.request.recordedAt,
+      ...(s.refused ? { refused: s.refused } : {}),
     }))
     .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
 }

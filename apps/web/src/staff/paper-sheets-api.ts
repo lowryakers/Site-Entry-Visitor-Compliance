@@ -3,6 +3,7 @@
 import type {
   PaperSheet,
   PaperSheetAdd,
+  PaperSheetAdded,
   PaperSheetUploadRequest,
   ScannedRowMatch,
   ScannedRowsConfirm,
@@ -19,8 +20,12 @@ export const paperSheetsApi = {
   /** With the bucket on: where to send the file. */
   upload: (request: PaperSheetUploadRequest) =>
     call<UploadTicket>('POST', '/api/staff/paper-sheets/uploads', request),
-  /** The sheet: its details, and the upload id or (no bucket) the file itself. */
-  add: (sheet: PaperSheetAdd) => call<PaperSheet[]>('POST', '/api/staff/paper-sheets', sheet),
+  /**
+   * The sheet: its details, and the upload id or (no bucket) the file itself.
+   * Sent again with the same clientId, the answer is the sheet already
+   * recorded (decision 0126).
+   */
+  add: (sheet: PaperSheetAdd) => call<PaperSheetAdded>('POST', '/api/staff/paper-sheets', sheet),
   fileUrl: sheetPath,
   /** The sheet shown beside its rows. */
   viewUrl: (id: string) => `${sheetPath(id)}/view`,

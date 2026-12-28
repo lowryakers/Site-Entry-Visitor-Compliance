@@ -45,7 +45,26 @@ import { entrySlot } from './upload-notes.ts';
 import { useCertificateReading } from '../ui/certificate-reading.ts';
 
 type KeptModule = typeof KeptUi;
-import { FALLBACK_MS } from './fallback.tsx';
+import { bounded } from '../bounded.ts';
+
+/** No answer in time: see `ticketedInTime`. */
+const SLOW = Symbol('no answer in 8 seconds');
+
+/**
+ * The upload's id; null when issuing it failed; SLOW when it got no answer
+ * in 8 seconds (decisions 0072, 0124): on weak Wi-Fi a request may hang
+ * rather than fail. The 8 seconds start again each time the upload moves on
+ * (the file made ready, the issue sent), so only the network's silence counts.
+ */
+const ticketedInTime = (upload: DirectUpload): Promise<string | null | typeof SLOW> =>
+  bounded(
+    ({ moving, signal }) => {
+      const stop = upload.subscribe(moving);
+      signal.addEventListener('abort', stop, { once: true });
+      return upload.ticketed().finally(stop);
+    },
+    { visitor: true },
+  ).catch(() => SLOW);
 
 /** What the visitor gives for one document: a new file, one on file, or nothing. */
 export type GivenDocument =
@@ -319,8 +338,8 @@ export function DocumentStep({
       const next = await startUpload(picked);
       uploadSlots.set(slot, next);
       next.ensure(k.expiresOn, sourceFor(k.expiresOn));
-      const uploadId = await next.ticketed();
-      if (uploadId) {
+      const uploadId = await ticketedInTime(next);
+      if (typeof uploadId === 'string') {
         onNext({ kind, expiresOn: k.expiresOn, uploadId });
         return;
       }
@@ -447,23 +466,13 @@ export function DocumentStep({
     // file itself to arrive: that goes on in the background.
     setReading(true);
     chosen.ensure(expiresOn, source);
-    // On a kiosk, no answer in the sign-in's 8 seconds (decision 0072) is no
+    // No answer in the sign-in's 8 seconds (decisions 0072, 0124) is no
     // connection too: a request on weak Wi-Fi may hang rather than fail.
-    const ticket = onNoConnection
-      ? Promise.race([
-          chosen.ticketed(),
-          new Promise<'slow'>((resolve) =>
-            setTimeout(() => {
-              resolve('slow');
-            }, FALLBACK_MS),
-          ),
-        ])
-      : chosen.ticketed();
-    void ticket.then(async (uploadId) => {
+    void ticketedInTime(chosen).then(async (uploadId) => {
       setReading(false);
-      if (uploadId && uploadId !== 'slow') nextWithFile({ kind, expiresOn, uploadId });
+      if (typeof uploadId === 'string') nextWithFile({ kind, expiresOn, uploadId });
       else if (
-        (uploadId === 'slow' || chosen.state.error === 'network') &&
+        (uploadId === SLOW || chosen.state.error === 'network') &&
         onNoConnection &&
         lastPicked.current
       ) {

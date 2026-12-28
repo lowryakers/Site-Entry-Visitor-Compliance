@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import {
   AuditorLinkCreated,
   EntryConfig,
+  PaperSheetAdded,
   PaperSheets,
   SignInResponse,
   VisitSummaries,
@@ -103,11 +104,10 @@ const download = (cookie: string, id: string) =>
 async function added(site: Site, file = JPEG, details: Partial<PaperSheetAdd> = {}) {
   const res = await add(site.cookie, file, details);
   expect(res.statusCode, res.body).toBe(200);
-  const sheets = PaperSheets.parse(res.json());
-  const sheet = sheets.find(
-    (s) => s.sha256 === sha(file) && s.filename === (details.filename ?? 'IMG_2041.jpg'),
-  );
+  const { sheetId, sheets } = PaperSheetAdded.parse(res.json());
+  const sheet = sheets.find((s) => s.id === sheetId);
   if (!sheet) throw new Error('not listed');
+  expect(sheet).toMatchObject({ sha256: sha(file), filename: details.filename ?? 'IMG_2041.jpg' });
   return sheet;
 }
 
@@ -271,7 +271,7 @@ describe('the file and its record', () => {
       bucketApp,
     );
     expect(res.statusCode, res.body).toBe(200);
-    const [sheet] = PaperSheets.parse(res.json());
+    const [sheet] = PaperSheetAdded.parse(res.json()).sheets;
     expect(sheet?.sha256).toBe(sha(body));
     const row = await admin.query<{ storage_key: string | null; data: Buffer | null }>(
       'SELECT storage_key, data FROM paper_sheets WHERE id = $1',
@@ -289,6 +289,84 @@ describe('the file and its record', () => {
     expect(twice.statusCode).toBe(400);
     const count = await admin.query('SELECT 1 FROM paper_sheets WHERE org_id = $1', [site.orgId]);
     expect(count.rowCount).toBe(1);
+  });
+});
+
+describe('a resend (decision 0126)', () => {
+  const rowsOf = async (orgId: string) =>
+    (await admin.query<{ id: string }>('SELECT id FROM paper_sheets WHERE org_id = $1', [orgId]))
+      .rows;
+  const addedAudits = async (orgId: string) =>
+    (
+      await admin.query(
+        "SELECT 1 FROM audit_log WHERE org_id = $1 AND action = 'paper_sheet.added'",
+        [orgId],
+      )
+    ).rowCount;
+
+  it('two identical sheets sent at once, with one id, make one sheet, and both are answered "recorded" with it', async () => {
+    const site = await newSite();
+    const clientId = crypto.randomUUID();
+    const [a, b] = await Promise.all([
+      add(site.cookie, JPEG, { clientId }),
+      add(site.cookie, JPEG, { clientId }),
+    ]);
+    expect([a.statusCode, b.statusCode], `${a.body} ${b.body}`).toEqual([200, 200]);
+    const first = PaperSheetAdded.parse(a.json());
+    const second = PaperSheetAdded.parse(b.json());
+    expect(first.status).toBe('recorded');
+    expect(second.status).toBe('recorded');
+    expect(second.sheetId).toBe(first.sheetId);
+    expect(await rowsOf(site.orgId)).toEqual([{ id: first.sheetId }]);
+    expect(await addedAudits(site.orgId)).toBe(1);
+    // Sent again later (the answer was lost): the same sheet, still one.
+    const again = await add(site.cookie, JPEG, { clientId });
+    expect(PaperSheetAdded.parse(again.json())).toMatchObject({
+      status: 'recorded',
+      sheetId: first.sheetId,
+    });
+    expect(await rowsOf(site.orgId)).toHaveLength(1);
+    // Another id is another sheet, as before.
+    await added(site, JPEG, { clientId: crypto.randomUUID() });
+    expect(await rowsOf(site.orgId)).toHaveLength(2);
+  });
+
+  it('with the bucket on, the same sheet sent twice at once is one sheet, and a resend with a new upload gets it back', async () => {
+    const site = await newSite('Bucket Resend Foods', 60, bucketApp);
+    const body = pdfOf(6000);
+    const sent = async () => {
+      const { ticket } = await ticketFrom(
+        bucketApp,
+        '/api/staff/paper-sheets/uploads',
+        { filename: 'scan.pdf', ...fileRequest(body) },
+        { cookie: site.cookie },
+      );
+      if (!ticket) throw new Error('no ticket');
+      expect((await putTo(ticket, body)).status).toBe(200);
+      return ticket.uploadId;
+    };
+    const clientId = crypto.randomUUID();
+    const uploadId = await sent();
+    const details = { filename: 'scan.pdf', uploadId, data: undefined, clientId };
+    const [a, b] = await Promise.all([
+      add(site.cookie, Buffer.alloc(0), details, bucketApp),
+      add(site.cookie, Buffer.alloc(0), details, bucketApp),
+    ]);
+    expect([a.statusCode, b.statusCode], `${a.body} ${b.body}`).toEqual([200, 200]);
+    const first = PaperSheetAdded.parse(a.json());
+    expect(PaperSheetAdded.parse(b.json()).sheetId).toBe(first.sheetId);
+    expect(await rowsOf(site.orgId)).toEqual([{ id: first.sheetId }]);
+    // The file picked again after "save failed": a new upload, the same id.
+    const again = await add(
+      site.cookie,
+      Buffer.alloc(0),
+      { ...details, uploadId: await sent() },
+      bucketApp,
+    );
+    expect(again.statusCode, again.body).toBe(200);
+    expect(PaperSheetAdded.parse(again.json()).sheetId).toBe(first.sheetId);
+    expect(await rowsOf(site.orgId)).toHaveLength(1);
+    expect(await addedAudits(site.orgId)).toBe(1);
   });
 });
 

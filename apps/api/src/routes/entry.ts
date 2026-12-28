@@ -20,6 +20,7 @@ import {
   OfflineSignOutRequest,
   OfflineBatchResponse,
   OFFLINE_EXPIRE_DAYS,
+  signInBodyLimit,
   type OfflineSignInData,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -37,6 +38,7 @@ import {
   confirmAll,
   insertPending,
   openPending,
+  readPending,
   refuse,
   requireDirect,
   retryAfterSignIn,
@@ -49,6 +51,8 @@ import type { Storage } from '../storage/index.ts';
 import {
   checkScreening,
   getPass,
+  livePass,
+  passEnded,
   loadEntryConfig,
   returningCover,
   signIn,
@@ -60,14 +64,20 @@ import { hashToken } from '../domain/tokens.ts';
 import { clientAddress } from '../http/client-address.ts';
 import { badRequest, HttpError } from '../http/http-error.ts';
 import { demoCaps } from '../domain/demo-caps.ts';
-import { alreadyReceived, signInOffline } from '../domain/offline-sign-in.ts';
+import {
+  alreadyReceived,
+  KeptRefusal,
+  keptNotRefused,
+  refuseKept,
+  signInOffline,
+} from '../domain/offline-sign-in.ts';
 
 const EntryParams = z.object({ entryToken: z.string() });
 const DocumentParams = EntryParams.extend({
   documentToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
 });
 // A sign-in may carry a document photo or PDF, base64-encoded (a third larger).
-const SIGN_IN_BODY_LIMIT = Math.ceil((DOCUMENT_MAX_BYTES * 4) / 3) + 256 * 1024;
+const SIGN_IN_BODY_LIMIT = signInBodyLimit(DOCUMENT_MAX_BYTES);
 const PassParams = EntryParams.extend({ passToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) });
 
 /**
@@ -106,9 +116,12 @@ export const entryRoutes =
       storage?: Storage;
       /** AI reading is on (decision 0108): certificates are read as they are chosen (0109). */
       aiReading?: boolean;
+      /** The clock a pass link's end is read on (decision 0130; tests move it). Absent: the real one. */
+      now?: () => Date;
     } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
+    const now = options.now ?? (() => new Date());
     // The demo site's caps (decision 0049); only demo check-ins count.
     const caps = demoCaps(db);
     const storage = options.storage ?? postgresStorage();
@@ -215,47 +228,50 @@ export const entryRoutes =
     );
 
     /**
-     * The files a kept sign-in names by upload id (decision 0090): sent to the
-     * bucket while there was signal, before the sign-in was kept. Each must be
-     * this site's, from a QR or kiosk page, of the kind named, and not attached
-     * to anything; then the bucket is asked, as for a sign-in with signal
-     * (decision 0058), and the server's own copy and hash are what is stored.
-     * A file the bucket refuses (not a photo or PDF) is left out: the person
-     * is already inside, and the visit shows the document as missing.
+     * The files a kept sign-in names by upload id (decisions 0090, 0094): sent
+     * to the bucket while there was signal, before the sign-in was kept. Each
+     * must be this site's, from a QR or kiosk page, of the kind named, and not
+     * attached to anything, or the sign-in is refused. One still open is
+     * checked in the bucket, as for a sign-in with signal (decision 0058), and
+     * the server's own copy and hash are what is stored. A file the bucket
+     * refuses (not a photo or PDF), or one whose hold ran out before the
+     * sign-in arrived (swept, or about to be), is left out: the person is
+     * already inside, and the visit shows the document as missing.
      */
     async function keptFiles(entry: ReturnType<typeof entryOf>, signIn: OfflineSignInData) {
       const named = signIn.documents.flatMap((d) => ('uploadId' in d ? [d] : []));
       const uploads: CheckedUploads = new Map();
       if (!named.length) return { documents: signIn.documents, uploads };
       requireDirect(storage);
-      const rows = await withTenant(db, entry.orgId, (tx) =>
-        openPending(
-          tx,
-          named.map((d) => d.uploadId),
-        ),
-      );
+      const ids = named.map((d) => d.uploadId);
+      const { all, open } = await withTenant(db, entry.orgId, async (tx) => ({
+        all: await readPending(tx, ids),
+        open: await openPending(tx, ids),
+      }));
       for (const d of named) {
-        const row = rows.find((r) => r.id === d.uploadId);
+        // Another site's upload is not even visible here (row-level security).
+        const row = all.find((r) => r.id === d.uploadId);
         if (
           !row ||
           row.scope !== 'entry' ||
           row.location_id !== entry.locationId ||
           row.visit_id !== null ||
+          row.booking_id !== null ||
+          row.state === 'attached' ||
           row.kind !== d.kind
         )
-          throw UPLOAD_USED();
+          throw refuseKept('upload_not_ours');
       }
-      const checked = await confirmAll(storage, rows);
-      const refused = rows.filter((r) => checked.get(r.id)?.result === 'refused');
+      const checked = await confirmAll(storage, open);
+      const refused = open.filter((r) => checked.get(r.id)?.result === 'refused');
       if (refused.length) await refuse(db, storage, refused, app.log);
-      for (const r of rows) {
+      for (const r of open) {
         const confirmation = checked.get(r.id);
         if (confirmation && confirmation.result !== 'refused')
           uploads.set(r.id, { row: r, confirmation });
       }
-      const gone = new Set(refused.map((r) => r.id));
       return {
-        documents: signIn.documents.filter((d) => !('uploadId' in d && gone.has(d.uploadId))),
+        documents: signIn.documents.filter((d) => !('uploadId' in d) || uploads.has(d.uploadId)),
         uploads,
       };
     }
@@ -316,6 +332,10 @@ export const entryRoutes =
               results.push(stored);
               continue;
             }
+            // Only a reason decision 0090 allows refuses a kept sign-in: the
+            // device keeps a refused one, marked, and never sends it again.
+            // Anything else is the server's, and the device sends it later.
+            if (!(e instanceof KeptRefusal)) throw keptNotRefused(e);
             results.push({
               clientId: signIn.clientId,
               error: { code: e.code, message: e.message },
@@ -385,13 +405,9 @@ export const entryRoutes =
               options.documentsMaxPerDay,
               (await expiredDocumentsPolicy(tx)) !== 'block',
             );
-          // A kiosk may keep the sign-in that names this file until the
-          // signal is back: the file is held as long (decision 0090).
-          const point = await tx
-            .selectFrom('entry_points')
-            .select('kind')
-            .where('id', '=', entry.entryPointId)
-            .executeTakeFirstOrThrow();
+          // A kiosk tablet (decision 0090) or a visitor's phone (decision
+          // 0094) may keep the sign-in that names this file until the signal
+          // is back: the file is held as long.
           return insertPending(tx, {
             orgId: entry.orgId,
             locationId: entry.locationId,
@@ -401,7 +417,7 @@ export const entryRoutes =
             size: body.size,
             sha256: body.sha256,
             expiresOn: body.expiresOn,
-            ...(point.kind === 'kiosk' ? { heldDays: OFFLINE_EXPIRE_DAYS } : {}),
+            heldDays: OFFLINE_EXPIRE_DAYS,
           });
         });
         return ticketFor(storage, {
@@ -487,8 +503,9 @@ export const entryRoutes =
 
     // After sign-in, a retry for a document still pending comes from the
     // visitor's own pass for that visit (decision 0058): a new object key each
-    // time, the old one superseded. 404 for another visit's upload, 409 once the
-    // file is received, 429 past 5 a visit in an hour.
+    // time, the old one superseded. 410 for a pass that ended or never existed
+    // (decision 0130), 404 for another visit's upload, 409 once the file is
+    // received, 429 past 5 a visit in an hour.
     app.post(
       '/api/entry/:entryToken/passes/:passToken/uploads/retry',
       {
@@ -499,14 +516,12 @@ export const entryRoutes =
         const entry = entryOf(request);
         if (entry.demo) throw badRequest('The demo takes no documents.');
         const visit = await withTenant(db, entry.orgId, (tx) =>
-          tx
-            .selectFrom('visits')
-            .select('id')
-            .where('pass_token_hash', '=', hashToken(request.params.passToken))
-            .where('location_id', '=', entry.locationId)
+          livePass(tx, hashToken(request.params.passToken), now())
+            .select('v.id')
+            .where('v.location_id', '=', entry.locationId)
             .executeTakeFirst(),
         );
-        if (!visit) throw new HttpError(404, 'not_found', 'Not found');
+        if (!visit) throw passEnded();
         return retryAfterSignIn(db, storage, entry.orgId, visit.id, request.body.uploadId);
       },
     );
@@ -519,7 +534,9 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        return withTenant(db, entry.orgId, (tx) => getPass(tx, entry, request.params.passToken));
+        return withTenant(db, entry.orgId, (tx) =>
+          getPass(tx, entry, request.params.passToken, now()),
+        );
       },
     );
 
@@ -532,14 +549,15 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          signOutSelf(tx, entry, request.params.passToken),
+          signOutSelf(tx, entry, request.params.passToken, now()),
         );
       },
     );
 
     // A sign-out the visitor's own phone kept with no signal (decision 0094),
     // sent when it has one: closed now, with the phone's time beside it. Sent
-    // again, it changes nothing. 404 while the server has no such pass.
+    // again, it changes nothing. 410 while the server has no such pass, or
+    // once its link has ended (decision 0130).
     app.post(
       '/api/entry/:entryToken/passes/:passToken/offline-sign-out',
       {
@@ -549,7 +567,7 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          signOutOffline(tx, entry, request.params.passToken, request.body),
+          signOutOffline(tx, entry, request.params.passToken, request.body, now()),
         );
       },
     );

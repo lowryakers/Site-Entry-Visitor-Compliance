@@ -27,7 +27,9 @@ for (const { lang, demo } of VARIANTS) {
     browser,
     page,
   }, info) => {
-    test.skip(!info.project.name.startsWith('phone-android'), 'one run covers every width');
+    // Once per engine: Chromium (the Android run) and WebKit (the iPhone's); the
+    // tablet's is Chromium again, at widths this test sets itself.
+    test.skip(info.project.name === 'tablet-kiosk', 'the Android run covers Chromium');
     await page.goto('/');
     const base = new URL(page.url()).origin;
     const html = layout('Header', 'Header', base, '<main><h1>Header</h1></main>', '', {

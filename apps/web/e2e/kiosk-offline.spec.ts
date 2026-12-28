@@ -6,6 +6,12 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { EntryPointInfo, Language, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
+import {
+  ENTRY_WORKER,
+  openInApp,
+  expectServedWithNoNetwork,
+  workerKeepsThePage,
+} from './offline-worker.ts';
 import { expectNoScreeningKept } from './kept-storage.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import {
@@ -308,6 +314,38 @@ test.describe('with its page kept by the service worker', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
     await expect(page.getByTestId('kiosk-queue')).toHaveText(KIOSK.en['kiosk.queue.one']);
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => queued(page)).toEqual([]);
+    expect((await onSite(page)).map((v) => v.visitorName)).toEqual(['Ed Gate']);
+  });
+
+  // The same with no reload, so it runs in WebKit too (e2e/offline-worker.ts).
+  test('with no signal at all and no reload, the worker serves the tablet and it keeps its queue', async ({
+    page,
+    context,
+  }, info) => {
+    await useLanguage(page, 'en');
+    const path = await tablet(page, `kiswnr-${info.project.name}`);
+    await openWithSignal(page, path);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    // Controlled from here on: every file the page needs passes through the worker.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+    await workerKeepsThePage(page, ENTRY_WORKER);
+
+    await context.setOffline(true);
+    await expectServedWithNoNetwork(page, ENTRY_WORKER);
+    await signIn(page, 'Ed');
+    await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
+    await page.getByRole('button', { name: CATALOG.en['kiosk.done.button'] }).click();
+    // The start screen again, opened in the app: the queue is still there and said.
+    await openInApp(page, '/');
+    await openInApp(page, path);
+    await expect(page.getByRole('heading', { name: CATALOG.en['entry.chooseType'] })).toBeVisible();
+    await expect(page.getByTestId('kiosk-queue')).toHaveText(KIOSK.en['kiosk.queue.one']);
+    expect(await queued(page)).toHaveLength(1);
 
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
