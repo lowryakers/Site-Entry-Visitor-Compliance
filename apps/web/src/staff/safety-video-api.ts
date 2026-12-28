@@ -2,29 +2,36 @@
 // captions, the "at the gate" switch and the preview's link. Staff screens only.
 import type { SafetyVideoPlayback, SafetyVideoSettings, UploadTicket } from '@app/shared';
 import { ApiError, call, send } from '../api.ts';
-import { sendWatched } from '../ui/watched-send.ts';
+import { boundedSend, linkEndsAt, sendBody } from '../bounded.ts';
 
 /**
  * The browser's PUT to the bucket, with progress (0 to 1). Given up once it
- * stops moving (decision 0125), so Setup offers Try again rather
- * than a spinner that never ends. A slow line that keeps moving is never cut off.
+ * stops moving, by the stall rule that allows for the device's network
+ * buffer, and never past 15 seconds before the signed link ends (bounded.ts,
+ * decision 0125), so Setup offers Try again rather than a spinner that never
+ * ends. A slow line that keeps moving is not cut off before then.
  */
 async function putWithProgress(ticket: UploadTicket, file: File, onProgress: (p: number) => void) {
-  let status: number;
-  try {
-    ({ status } = await sendWatched({
-      method: 'PUT',
-      url: ticket.url,
-      headers: ticket.headers,
-      body: file,
-      onProgress: (loaded, total) => {
-        onProgress(loaded / total);
-      },
-    }));
-  } catch {
-    // Stalled or no answer: the same to Setup, which offers Try again.
+  const endsAt = linkEndsAt(ticket.url, performance.now());
+  const { status } = await boundedSend(
+    (watch) =>
+      sendBody(
+        {
+          method: 'PUT',
+          url: ticket.url,
+          headers: ticket.headers,
+          body: file,
+          onProgress: (loaded, total) => {
+            onProgress(loaded / total);
+          },
+        },
+        watch,
+      ),
+    { endsAt },
+  ).catch(() => {
+    // Given up or no answer: the same to Setup, which offers Try again.
     throw new ApiError(0, 'network', 'No connection');
-  }
+  });
   if (status < 200 || status >= 300)
     throw new ApiError(status, 'storage_unavailable', 'The upload did not finish.');
 }

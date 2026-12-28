@@ -108,3 +108,10 @@ Broken on purpose, each test fails:
 - **A sign-in link back to Roll call.** Sign-in is by email link, which has no
   return address today. Adding one is a change to sign-in, not to the roll
   call.
+
+## Later
+
+- December 28, 2026: a send with a body may also stay silent until the bytes
+  it reported would have arrived at 16 KB/s, never more than 120 seconds at a
+  time, and file uploads use the same timer with their own state (decision
+  0125). Nothing else here changed.

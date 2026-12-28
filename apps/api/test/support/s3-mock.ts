@@ -57,6 +57,12 @@ export interface S3Mock {
   throttlePuts(size: number, bytesPerSecond: number): void;
   /** A PUT of exactly `size` bytes is never read nor answered: a line that hangs. */
   holdPuts(size: number): void;
+  /**
+   * The next PUT of exactly `size` bytes is read for `after` bytes, then
+   * never again and never answered: a line that dies mid-upload. Later ones
+   * of that size are taken as usual.
+   */
+  killNextPut(size: number, after: number): void;
   /** Puts an object directly (test set-up). */
   putObject(key: string, body: Buffer, contentType: string, lastModified?: Date): void;
   close(): Promise<void>;
@@ -85,6 +91,7 @@ export async function startS3Mock(
   const hanging = new Set<ServerResponse>();
   const slowPuts = new Map<number, number>();
   const heldPuts = new Set<number>();
+  const dyingPuts = new Map<number, number>();
   const sockets = new Set<Socket>();
   const signer = new SignatureV4({
     service: 's3',
@@ -185,11 +192,12 @@ export async function startS3Mock(
         return;
       }
       // The browser tests' controls (scripts/e2e-s3.ts): one size's PUTs slow, or held.
-      if (req.method === 'POST' && (url.pathname === '/__throttle' || url.pathname === '/__hold')) {
+      if (req.method === 'POST' && ['/__throttle', '/__hold', '/__kill'].includes(url.pathname)) {
         const size = Number(url.searchParams.get('size'));
-        const rate = Number(url.searchParams.get('rate'));
         if (url.pathname === '/__hold') heldPuts.add(size);
-        else slowPuts.set(size, rate);
+        else if (url.pathname === '/__kill')
+          dyingPuts.set(size, Number(url.searchParams.get('after')));
+        else slowPuts.set(size, Number(url.searchParams.get('rate')));
         res.writeHead(204);
         res.end();
         return;
@@ -223,6 +231,21 @@ export async function startS3Mock(
       const length = Number(req.headers['content-length'] ?? -1);
       if (fault === 'hang' || (req.method === 'PUT' && heldPuts.has(length))) {
         hanging.add(res);
+        return;
+      }
+      const dieAfter = req.method === 'PUT' ? dyingPuts.get(length) : undefined;
+      if (dieAfter !== undefined) {
+        dyingPuts.delete(length);
+        hanging.add(res);
+        let read = 0;
+        const take = (c: Buffer) => {
+          read += c.length;
+          if (read < dieAfter) return;
+          req.off('data', take);
+          req.pause();
+          record(0);
+        };
+        req.on('data', take);
         return;
       }
       if (fault === 'error500') {
@@ -442,6 +465,9 @@ export async function startS3Mock(
     },
     holdPuts(size) {
       heldPuts.add(size);
+    },
+    killNextPut(size, after) {
+      dyingPuts.set(size, after);
     },
     putObject(key, body, contentType, lastModified = new Date()) {
       objects.set(key, { body, contentType, lastModified });

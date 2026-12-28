@@ -12,7 +12,7 @@ import type {
   UploadTicket,
 } from '@app/shared';
 import { ApiError, call, send } from '../api.ts';
-import { sendWatched, type Sent } from '../ui/watched-send.ts';
+import { boundedSend, sendBody } from '../bounded.ts';
 
 export const setupHelpApi = {
   hostList: (request: PeopleListRequest) =>
@@ -51,22 +51,24 @@ export const setupHelpApi = {
     clientId: string,
     onProgress: (sent: number) => void,
   ): Promise<PreviousRecord> => {
-    let answer: Sent;
-    try {
-      answer = await sendWatched({
-        method: 'POST',
-        url: `/api/staff/previous-records?${new URLSearchParams({
-          filename: file.name,
-          clientId,
-          ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-        }).toString()}`,
-        headers: { 'content-type': 'application/octet-stream' },
-        body: file,
-        onProgress,
-      });
-    } catch {
+    const answer = await boundedSend((watch) =>
+      sendBody(
+        {
+          method: 'POST',
+          url: `/api/staff/previous-records?${new URLSearchParams({
+            filename: file.name,
+            clientId,
+            ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
+          }).toString()}`,
+          headers: { 'content-type': 'application/octet-stream' },
+          body: file,
+          onProgress,
+        },
+        watch,
+      ),
+    ).catch(() => {
       throw new ApiError(0, 'network', 'No connection');
-    }
+    });
     let json: unknown = null;
     try {
       json = JSON.parse(answer.text);
