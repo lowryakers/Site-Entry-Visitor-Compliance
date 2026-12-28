@@ -6,24 +6,31 @@
 // A slow send that keeps moving is never cut off; one where nothing moves is
 // given up (stall.ts, decision 0120). What counts as "nothing moving" has to
 // allow for how a browser reports a file going out: it counts bytes as sent
-// once the device's network buffer has taken them, so progress arrives in
-// steps the size of what that buffer took at once, and once the last step is
-// reported, everything the buffer still holds has yet to leave. On a slow
-// line with a large buffer the gaps between steps are long and the answer
-// comes long after the last one. So the wait grows with the largest step seen:
-// the time that step takes to leave on a slow uplink, never less than the 8
-// seconds and never more than the 60 of decision 0120.
+// once the device's network buffer has taken them. The buffer can take
+// megabytes at once and then nothing for a long time while it empties, and
+// once the last byte is reported everything it holds has yet to leave. So
+// the wait allows for the line: on the slowest uplink served, everything
+// reported so far has left by the send's start plus that many bytes at that
+// speed. Until then the send may be silent; after it, 8 seconds of nothing is
+// a stall. Never more than decision 0120's 60 seconds at a time.
 import { STALL_CAP_MS, STALL_MS, stallTimer, watchXhr } from '../stall.ts';
 
 /**
- * The slowest uplink a step is allowed for: 256 kbps, a weak 3G line, about a
+ * The slowest uplink served: 256 kbps, a weak 3G line, about a
  * third of Chrome's "Slow 4G" upload (decision 0072).
  */
 export const SLOW_UPLINK_BYTES_PER_S = 32 * 1024;
 
-/** How long nothing may move, after a largest step of `step` bytes. */
-export const stallWaitMs = (step: number): number =>
-  Math.min(STALL_CAP_MS, Math.max(STALL_MS, (step / SLOW_UPLINK_BYTES_PER_S) * 1000));
+/**
+ * How long nothing may move, `elapsedMs` into a send that has reported
+ * `sent` bytes: the time left until the slowest uplink served would have
+ * carried them all, plus the 8 seconds, never more than 60.
+ */
+export const stallWaitMs = (sent: number, elapsedMs: number): number =>
+  Math.min(
+    STALL_CAP_MS,
+    Math.max(0, (sent / SLOW_UPLINK_BYTES_PER_S) * 1000 - elapsedMs) + STALL_MS,
+  );
 
 /** Why a send did not get an answer. */
 export class SendFailed extends Error {
@@ -58,9 +65,9 @@ export function sendWatched(o: {
     const xhr = new XMLHttpRequest();
     let failed: SendFailed['reason'] = 'network';
     let sent = 0;
-    let step = 0;
+    let started = 0;
     const timer = stallTimer(
-      () => stallWaitMs(step),
+      () => stallWaitMs(sent, performance.now() - started),
       () => {
         failed = 'stalled';
         xhr.abort();
@@ -81,7 +88,6 @@ export function sendWatched(o: {
       if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
     // Before watchXhr's own listener, so the wait it sets counts this step.
     xhr.upload.addEventListener('progress', (e) => {
-      step = Math.max(step, e.loaded - sent);
       sent = e.loaded;
       if (e.lengthComputable && e.total > 0) o.onProgress?.(e.loaded, e.total);
     });
@@ -104,6 +110,7 @@ export function sendWatched(o: {
       return;
     }
     o.signal?.addEventListener('abort', cancel, { once: true });
+    started = performance.now();
     timer.moving();
     xhr.send(o.body);
   });

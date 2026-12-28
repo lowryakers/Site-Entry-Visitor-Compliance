@@ -33,13 +33,15 @@ send a file from the browser: a visitor's document to the bucket (decision
   never for taking long.** The 60-second limit is gone. A 6 MB scan at Slow 4G
   takes as long as it takes, on its first try.
 - **The stall wait allows for the device's network buffer.** A browser counts
-  bytes as sent once the network buffer has taken them. So progress comes in
-  steps the size of what the buffer took at once, and after the last step,
-  what the buffer still holds has yet to leave. The wait is the time the
-  largest step seen so far takes to leave at 32 KB/s (256 kbps, a weak 3G
-  line), never under decision 0120's 8 seconds and never over its 60
-  (`stallWaitMs`). Small steps, as on a phone's real line, keep it at 8
-  seconds. A hang, where no step comes at all, is given up at 8 seconds.
+  bytes as sent once the network buffer has taken them. The buffer can take
+  megabytes at once, then report nothing while it empties, and after the last
+  byte is reported, what it holds has yet to leave. So the wait allows for
+  the line. On the slowest uplink served, 32 KB/s (256 kbps, a weak 3G line),
+  everything reported so far has left by the send's start plus that many
+  bytes at that speed. Until then the send may be silent; after it, decision
+  0120's 8 seconds of nothing is a stall. Never more than 60 seconds at a
+  time (`stallWaitMs`). A hang, where nothing is reported, is given up at 8
+  seconds. A line that dies mid-upload is given up within 60.
 - **The signed link's 10 minutes.** The API signs a PUT for 600 seconds
   (`PUT_TTL_SECONDS`), and the bucket checks that time when the PUT starts.
   Each stall wait is at most 60 seconds, so no wait runs past the link. A
@@ -84,10 +86,13 @@ Each test below fails on 6e34f5a and passes with this change.
 
 Broken on purpose:
 
-- With a flat 8-second stall wait in place of the step rule, the 6 MB scan
-  fails after 29 seconds, with three PUTs. On the test machine's loopback,
-  the buffer takes about 4 MB at once, and later steps come 13 to 17 seconds
-  apart at 84 KB/s.
+- With a flat 8-second stall wait, the 6 MB scan fails after 29 seconds, with
+  three PUTs. On the test machine's loopback, Chromium reports about 4 MB
+  sent in the first 0.1 second, and then 2 more events, up to 20 seconds
+  apart, at 84 KB/s. The test prints each PUT's progress events.
+- This record's first version allowed for the largest single progress step.
+  Chromium passed, but WebKit cut the scan off at 8 seconds on every try,
+  because it reports the buffer filling in many small steps.
 - Without `ON CONFLICT DO NOTHING`, both API tests fail: the racing resend
   gets 500.
 
@@ -96,7 +101,10 @@ Broken on purpose:
 - **A longer flat timeout.** It still cuts off a line slower than it
   allows, on every try (decision 0120, rejected there for the same reason).
 - **8 seconds after the last byte, as for the queue's small JSON body.** For
-  a file, the last step reported is not the last byte sent. The queue's own
+  a file, the last byte reported is not the last byte sent. The queue's own
   sends are unchanged.
+- **A wait from the largest progress step** (this record's first version).
+  How a browser splits what the buffer took into events is its own choice.
+  The bytes it reports are not.
 - **Throttling with Chrome's DevTools in the test.** It runs only in Chromium,
   and an iPhone-only failure is the one a visitor hits first.

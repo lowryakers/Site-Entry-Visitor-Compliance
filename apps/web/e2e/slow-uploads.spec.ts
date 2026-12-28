@@ -54,6 +54,27 @@ test('a 6 MB scan on a line at Slow 4G upload speed arrives on the first try', a
   );
   expect(slow.status()).toBe(204);
   const puts = bucketPuts(page);
+  // How the browser reported the file going out, for the line printed below:
+  // each large send's progress events, as (ms since send, bytes).
+  await page.addInitScript(() => {
+    const w = window as unknown as { putProgress: [number, number][][] };
+    w.putProgress = [];
+    const send = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'send')?.value as (
+      this: XMLHttpRequest,
+      body?: Document | XMLHttpRequestBodyInit | null,
+    ) => void;
+    XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body) {
+      if (body instanceof Blob && body.size > 1024 * 1024) {
+        const seen: [number, number][] = [];
+        w.putProgress.push(seen);
+        const t0 = performance.now();
+        this.upload.addEventListener('progress', (e) => {
+          seen.push([Math.round(performance.now() - t0), e.loaded]);
+        });
+      }
+      send.call(this, body);
+    };
+  });
 
   await page.goto(site.qrPath);
   await page.getByRole('button', { name: contractor.name.en }).click();
@@ -73,7 +94,15 @@ test('a 6 MB scan on a line at Slow 4G upload speed arrives on the first try', a
   // Over twice the time the file needs: a cut-off and a resend would still be under way.
   await expect(status).toHaveAttribute('data-phase', /saved|failed/, { timeout: 180_000 });
   const seconds = (Date.now() - started) / 1000;
-  const line = `6 MB scan (${String(size)} bytes) at ${String(SLOW_4G_UP)} B/s: ${await status.getAttribute('data-phase')} after ${seconds.toFixed(1)} s, ${String(puts.length)} PUT(s)`;
+  const progress = await page.evaluate(() =>
+    (window as unknown as { putProgress: [number, number][][] }).putProgress.map((seen) => {
+      let gap = 0;
+      for (let i = 1; i < seen.length; i++)
+        gap = Math.max(gap, (seen[i]?.[0] ?? 0) - (seen[i - 1]?.[0] ?? 0));
+      return `${String(seen.length)} events, first ${JSON.stringify(seen[0])}, last ${JSON.stringify(seen.at(-1))}, longest gap ${String(gap)} ms`;
+    }),
+  );
+  const line = `6 MB scan (${String(size)} bytes) at ${String(SLOW_4G_UP)} B/s: ${await status.getAttribute('data-phase')} after ${seconds.toFixed(1)} s, ${String(puts.length)} PUT(s); progress per PUT: ${progress.join(' | ')}`;
   console.log(line);
   info.annotations.push({ type: 'slow upload', description: line });
   await expect(status).toHaveAttribute('data-phase', 'saved');
