@@ -60,3 +60,19 @@ name carries a version so link previews in iMessage, X, LinkedIn and Slack
 fetch the new picture instead of a cached old one, and so the site can cache
 it for a year under the versioned `/brand/` rule. The old `og-entrisa.png`
 is removed. A future change to the picture gets a new version number.
+
+## Addendum (December 28, 2026)
+
+The share image is now `/brand/og-entrisa-v3.png` (1200×630), drawn to match
+the current front page: the page's warm white, the Deep Teal logo, the
+headline "Visitor sign-in for plants and warehouses" in Bricolage Grotesque
+with "plants and warehouses" in Sunset Orange, the line "QR sign-in,
+screening, and signed site rules, in English and Spanish.", and the hero's
+"On site now" card on its teal panel, with sample names only. Pages now also
+send `twitter:image`, the same address as `og:image`.
+
+The picture is no longer a hand-made file: `apps/web/scripts/make-share-image.ts`
+renders it from an HTML template in Chromium at 1200×630 (scale 1), from the
+site's own font and logo files. The rule above holds: `og-entrisa-v2.png` is
+removed, and the next change to the picture is `og-entrisa-v4.png`, made by
+raising the script's version.
