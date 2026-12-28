@@ -36,6 +36,8 @@ export const ErrorCode = z.enum([
   'invite_ended',
   // A sign-in or sign-out kept with no signal for longer than the device keeps one (decisions 0090, 0094): 410.
   'offline_expired',
+  // A visitor's pass link past 24 hours after its visit signed out, or one that never existed (decision 0130): 410, one answer for both.
+  'pass_ended',
   // A booking resend key already used for other details, or more than 24 hours
   // ago (decision 0126): 409, with no booking and no links. Book again with a new key.
   'resend_conflict',

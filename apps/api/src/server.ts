@@ -163,7 +163,7 @@ export interface ServerDeps {
   ai?: AiService | null;
   /** Tests only: told of each paper-form reading started, to wait for it. */
   onPaperFormReading?: (reading: Promise<void>) => void;
-  /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules, a helper's end, the 60-day refund window and a pass link's end (decision 0130) read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
@@ -276,6 +276,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       trustProxy: deps.trustProxy === true,
       storage,
       aiReading: Boolean(deps.ai),
+      ...(deps.now ? { now: deps.now } : {}),
     }),
   );
   await app.register(

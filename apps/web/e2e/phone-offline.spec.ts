@@ -729,6 +729,7 @@ test('a kept sign-in the site says is past 7 days is said on the phone, not drop
   await useLanguage(page, 'en');
   const site = await signUpSiteByRequest(page, `phsrvexp-${info.project.name}`);
   await firstVisit(page, site.qrPath, 'en');
+  const firstPass = new URL(page.url()).pathname.split('/').at(-1) ?? '';
   await signOut(page, 'en');
   await noSignal(context);
   await page.goto(site.qrPath);
@@ -759,9 +760,23 @@ test('a kept sign-in the site says is past 7 days is said on the phone, not drop
     p['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
   );
   await screenIsSound(page);
-  // Nothing of it is left on the phone.
+  // Nothing of it is left on the phone. The first visit's pass, signed out
+  // with signal, is kept with its sign-out time for 24 hours (decision 0130):
+  // that copy, and only that one, may still name the visitor.
+  const copy = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+    return key ? { key, value: localStorage.getItem(key) ?? '' } : null;
+  });
+  if (copy) {
+    const held = JSON.parse(copy.value) as {
+      passToken: string;
+      pass: { signedOutAt: string | null };
+    };
+    expect(held.passToken).toBe(firstPass);
+    expect(held.pass.signedOutAt).not.toBeNull();
+  }
   const kept = await everythingKept(page);
-  expect(kept).not.toContain('Ana Phone');
+  expect(copy ? kept.replace(`${copy.key}=${copy.value}`, '') : kept).not.toContain('Ana Phone');
 });
 
 test('the storage check finds an answer kept inside the kept form and one kept beside it', async ({
@@ -1072,11 +1087,23 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-/** The open pass this phone keeps for the link (decision 0094), if any. */
+/** The pass this phone keeps for the link (decisions 0094, 0130), if any. */
 const passKept = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
+/** The sign-out time kept with that pass: set once the phone knows the visit ended (decision 0130). */
+const keptSignedOutAt = (page: Page) =>
+  page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+    const copy = key
+      ? (JSON.parse(localStorage.getItem(key) ?? 'null') as {
+          pass: { signedOutAt: string | null };
+        } | null)
+      : null;
+    return copy?.pass.signedOutAt ?? null;
+  });
+const DAY_AND_A_MINUTE = 24 * 3_600_000 + 60_000;
 
-test('the kept pass is deleted once the visitor’s own sign-out is sent', async ({
+test('the kept pass is kept with the site’s sign-out time once the visitor’s own sign-out is sent, and goes 24 hours after it', async ({
   page,
   context,
 }, info) => {
@@ -1097,6 +1124,11 @@ test('the kept pass is deleted once the visitor’s own sign-out is sent', async
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  // Sent: kept, signed out, with the site's time (decision 0130).
+  await expect.poll(() => keptSignedOutAt(page)).not.toBeNull();
+  const out = new Date((await keptSignedOutAt(page)) ?? 0).getTime();
+  await page.clock.setSystemTime(out + DAY_AND_A_MINUTE);
+  await page.reload();
   await expect.poll(() => passKept(page)).toEqual([]);
   expect(await everythingKept(page)).not.toContain('Ana Phone');
 });
@@ -1154,12 +1186,13 @@ for (const kept of ['sign-in', 'sign-out'] as const)
       if (late === 'fails') await held?.abort('internetdisconnected');
       // Sent again at once (the next retry would be 15 seconds away).
       await expect.poll(() => waitingOnPhone(page), { timeout: 5_000 }).toEqual([]);
+      // Sent: the copy now holds the site's sign-out time (decision 0130).
       if (kept === 'sign-out')
-        await expect.poll(() => passKept(page), { timeout: 5_000 }).toEqual([]);
+        await expect.poll(() => keptSignedOutAt(page), { timeout: 5_000 }).not.toBeNull();
       await context.unrouteAll({ behavior: 'ignoreErrors' });
     });
 
-test('the kept pass is deleted once the phone hears staff signed the visit out', async ({
+test('the kept pass is kept with the time once the phone hears staff signed the visit out, and goes 24 hours after it', async ({
   page,
   context,
 }, info) => {
@@ -1186,6 +1219,10 @@ test('the kept pass is deleted once the phone hears staff signed the visit out',
   await expect(
     page.getByRole('heading', { name: CATALOG.en['welcome.title'].replace('{name}', 'Ana') }),
   ).toBeVisible();
+  await expect.poll(() => keptSignedOutAt(page)).not.toBeNull();
+  const signedOut = new Date((await keptSignedOutAt(page)) ?? 0).getTime();
+  await page.clock.setSystemTime(signedOut + DAY_AND_A_MINUTE);
+  await page.reload();
   await expect.poll(() => passKept(page)).toEqual([]);
   expect(await everythingKept(page)).not.toContain('Ana Phone');
 });

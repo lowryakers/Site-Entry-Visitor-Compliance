@@ -155,6 +155,10 @@ export const en = {
   'entrisaLink.text': 'Visitor sign-in by Entrisa',
   'entrisaLink.newTab': '(opens in a new tab)',
   'pass.invalid': 'This pass isn’t valid.',
+  // A pass link 24 hours after sign-out, or one that never existed (decision 0130).
+  'pass.ended': 'This pass has expired',
+  'pass.endedBody':
+    'Passes stop working 24 hours after you sign out. To visit again, scan the QR code at the site.',
   // The pass's color and word, which change each day (decision 0081).
   'pass.dayColor': 'Color of the day',
   'pass.color.blue': 'Blue',
