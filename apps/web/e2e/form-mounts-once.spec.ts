@@ -101,6 +101,16 @@ async function hold(page: Page, paths: string[]) {
 const TYPED =
   'input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=url],input[type=search],input[type=number],textarea';
 
+/**
+ * How a field is filled. `typed`: as Playwright types. `unnoticed`: the way
+ * autofill can, and the way the iPhone failures look (the field focused, not
+ * mounted again, its text gone and its button off): the value goes in through
+ * the setter React watches, with an input event, so React does not count it
+ * as a change (as in sign-up's #100).
+ */
+const HOW = ['typed', 'unnoticed'] as const;
+type How = (typeof HOW)[number];
+
 /** Buttons that open a form in place (they carry no aria-expanded to find them by). */
 const OPENERS: string[] = [m['locations.add'], m['list.open']];
 
@@ -182,7 +192,7 @@ const drawn = (page: Page) =>
  * page (a property, not an attribute, so React sees nothing) and kept by
  * handle, so a field mounted again shows up as a handle no longer connected.
  */
-async function typeNewFields(page: Page, typed: Typed[], stamp: string) {
+async function typeNewFields(page: Page, typed: Typed[], stamp: string, how: How) {
   // Fields a person opens first: every closed <details>, and every form behind
   // an opening button.
   const openers = await page.evaluateHandle((names) => {
@@ -236,7 +246,12 @@ async function typeNewFields(page: Page, typed: Typed[], stamp: string) {
         (b) => b.disabled,
       );
     });
-    await handle.fill(value);
+    if (how === 'typed') await handle.fill(value);
+    else
+      await handle.evaluate((el, v) => {
+        (el as HTMLInputElement).value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, value);
     await page.evaluate((n) => {
       const w = window as unknown as {
         __off: HTMLButtonElement[];
@@ -255,13 +270,14 @@ async function typeThroughLoads(
   page: Page,
   loads: Awaited<ReturnType<typeof holdLoads>>,
   stamp: string,
+  how: How,
 ) {
   const typed: Typed[] = [];
   const open = loads.open;
   // The page's first load (who is signed in) is asked for before anything is drawn.
   await expect.poll(loads.held).toBeGreaterThan(0);
   for (;;) {
-    await typeNewFields(page, typed, stamp);
+    await typeNewFields(page, typed, stamp, how);
     // Wait for the next load the page asks for, or for the page to be done asking.
     await expect.poll(() => loads.held() > 0 || open() === 0).toBe(true);
     if (loads.held() === 0) break;
@@ -325,6 +341,7 @@ async function check(page: Page, typed: Typed[], label: string) {
     typed.map(({ n, value }) => ({ n, value })),
   );
   const report = typed.map((f, i) => ({ where: f.where, label: f.label, ...seen[i] }));
+  console.log(`FIELDS ${label} ${JSON.stringify(report)}`);
   for (const [i, field] of typed.entries()) {
     const r = seen[i];
     if (!r) continue;
@@ -341,75 +358,78 @@ async function check(page: Page, typed: Typed[], label: string) {
                 !(window as unknown as { __main: HTMLButtonElement[][] }).__main[n]?.[k]?.disabled,
               [field.n, j] as const,
             ),
-          { message: `${name}: "${button}" is enabled` },
+          { message: `${name}: "${button}" is enabled`, timeout: 3000 },
         )
         .toBe(true);
   }
-  console.log(`FIELDS ${label} ${JSON.stringify(report)}`);
 }
 
-test('every Setup section keeps what was typed while its loads arrive', async ({ page }, info) => {
-  await useLanguage(page, 'en');
-  await signUpSite(page, `mounts-${info.project.name}`);
-  const stamp = `${info.project.name}-${String(Date.now())}`;
-  await page.goto('about:blank');
-  const requests = countRequests(page);
-  const loads = await holdLoads(page);
-  await page.goto('/app/setup');
-  const typed = await typeThroughLoads(page, loads, stamp);
-
-  // Every section in Setup's list was reached, and each with a field was typed into.
-  const sections = await page
-    .locator('nav a[href^="#"]')
-    .evaluateAll((links) => links.map((a) => a.getAttribute('href')));
-  const reached = new Set(typed.map((f) => f.where));
-  console.log(`Setup on ${info.project.name}: sections`, sections, 'typed in', [...reached]);
-  expect(sections.length).toBeGreaterThan(5);
-  for (const id of ['#hosts', '#team', '#look']) expect(reached).toContain(id);
-  await check(page, typed, `setup ${info.project.name}`);
-  const repeated = Object.entries(requests).filter(([, count]) => count > 1);
-  expect.soft(repeated, 'a request repeated: a load that never settles').toEqual([]);
-});
-
-test('every Setup page a section links to keeps what was typed while its loads arrive', async ({
-  page,
-}, info) => {
-  await useLanguage(page, 'en');
-  await signUpSite(page, `mounts-pages-${info.project.name}`);
-  const stamp = `${info.project.name}-${String(Date.now())}`;
-  await page.goto('/app/setup');
-  await expect(page.locator('nav a[href^="#"]').first()).toBeAttached();
-  // One of each kind: /setup/types/<id> and /setup/types/<other id> are one form.
-  const pages = await page.evaluate(() => {
-    const ids = [...document.querySelectorAll('nav a[href^="#"]')].map((a) =>
-      a.getAttribute('href')?.slice(1),
-    );
-    const kinds = new Map<string, string>();
-    for (const id of ids)
-      for (const a of document.getElementById(id ?? '')?.querySelectorAll('a[href]') ?? []) {
-        const path = new URL((a as HTMLAnchorElement).href).pathname;
-        if (!path.startsWith('/app/setup/')) continue;
-        const kind = path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id');
-        if (!kinds.has(kind)) kinds.set(kind, path);
-      }
-    return [...kinds.values()];
-  });
-  console.log(`Setup pages on ${info.project.name}`, pages);
-  expect(pages.length).toBeGreaterThan(2);
-  for (const path of pages) {
+for (const how of HOW) {
+  test(`every Setup section keeps what was ${how} while its loads arrive`, async ({
+    page,
+  }, info) => {
+    await useLanguage(page, 'en');
+    await signUpSite(page, `mounts-${how}-${info.project.name}`);
+    const stamp = `${info.project.name}-${String(Date.now())}`;
     await page.goto('about:blank');
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
-    page.removeAllListeners('request');
+    const requests = countRequests(page);
     const loads = await holdLoads(page);
-    await page.goto(path);
-    const typed = await typeThroughLoads(page, loads, stamp);
-    await check(
-      page,
-      typed,
-      `${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')} ${info.project.name}`,
-    );
-  }
-});
+    await page.goto('/app/setup');
+    const typed = await typeThroughLoads(page, loads, stamp, how);
+
+    // Every section in Setup's list was reached, and each with a field was typed into.
+    const sections = await page
+      .locator('nav a[href^="#"]')
+      .evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+    const reached = new Set(typed.map((f) => f.where));
+    console.log(`Setup on ${info.project.name}: sections`, sections, 'typed in', [...reached]);
+    expect(sections.length).toBeGreaterThan(5);
+    for (const id of ['#hosts', '#team', '#look']) expect(reached).toContain(id);
+    await check(page, typed, `setup ${how} ${info.project.name}`);
+    const repeated = Object.entries(requests).filter(([, count]) => count > 1);
+    expect.soft(repeated, 'a request repeated: a load that never settles').toEqual([]);
+  });
+
+  test(`every Setup page a section links to keeps what was ${how} while its loads arrive`, async ({
+    page,
+  }, info) => {
+    await useLanguage(page, 'en');
+    await signUpSite(page, `mounts-pages-${how}-${info.project.name}`);
+    const stamp = `${info.project.name}-${String(Date.now())}`;
+    await page.goto('/app/setup');
+    await expect(page.locator('nav a[href^="#"]').first()).toBeAttached();
+    // One of each kind: /setup/types/<id> and /setup/types/<other id> are one form.
+    const pages = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('nav a[href^="#"]')].map((a) =>
+        a.getAttribute('href')?.slice(1),
+      );
+      const kinds = new Map<string, string>();
+      for (const id of ids)
+        for (const a of document.getElementById(id ?? '')?.querySelectorAll('a[href]') ?? []) {
+          const path = new URL((a as HTMLAnchorElement).href).pathname;
+          if (!path.startsWith('/app/setup/')) continue;
+          const kind = path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id');
+          if (!kinds.has(kind)) kinds.set(kind, path);
+        }
+      return [...kinds.values()];
+    });
+    console.log(`Setup pages on ${info.project.name}`, pages);
+    expect(pages.length).toBeGreaterThan(2);
+    for (const path of pages) {
+      await page.goto('about:blank');
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      page.removeAllListeners('request');
+      const loads = await holdLoads(page);
+      await page.goto(path);
+      const typed = await typeThroughLoads(page, loads, stamp, how);
+      await check(
+        page,
+        typed,
+        `${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')} ${how} ${info.project.name}`,
+      );
+    }
+  });
+}
 
 test('sign-up mounts once, and a late load keeps what was typed', async ({ page }, info) => {
   await useLanguage(page, 'en');
