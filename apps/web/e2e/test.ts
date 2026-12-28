@@ -214,6 +214,73 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
         violations.push(`${page.url()}: ${message.text()}`);
     });
     await page.addInitScript(recordMediaEvents, MEDIA_EVENTS_KEPT);
+    // TEMPORARY diagnostic (reverted before review): every input event on a
+    // field, and every write to a field's value by script (React's included).
+    await page.addInitScript(() => {
+      const t0 = performance.now();
+      const log: string[] = [];
+      (window as unknown as { __fieldLog: string[] }).__fieldLog = log;
+      const at = () => (performance.now() - t0).toFixed(0);
+      const name = (el: unknown) =>
+        el instanceof HTMLElement
+          ? `${el.tagName}#${el.id}[${((el as HTMLInputElement).labels?.[0]?.innerText ?? '').slice(0, 20)}]`
+          : 'none';
+      const push = (line: string) => {
+        log.push(line);
+        if (log.length > 600) log.splice(0, 100);
+      };
+      for (const type of [
+        'beforeinput',
+        'input',
+        'focusin',
+        'focusout',
+        'compositionstart',
+        'compositionend',
+      ])
+        document.addEventListener(
+          type,
+          (e) => {
+            if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement))
+              return;
+            push(
+              `${at()} ${type} ${name(e.target)} v=${JSON.stringify(e.target.value)} trusted=${String(e.isTrusted)} active=${name(document.activeElement)}`,
+            );
+          },
+          true,
+        );
+      for (const proto of [HTMLInputElement.prototype, HTMLTextAreaElement.prototype]) {
+        const d = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (!d?.get || !d.set) continue;
+        // eslint-disable-next-line @typescript-eslint/unbound-method -- called with .call(this)
+        const { get, set } = d;
+        Object.defineProperty(proto, 'value', {
+          configurable: true,
+          enumerable: d.enumerable ?? false,
+          get() {
+            return get.call(this) as string;
+          },
+          set(v: unknown) {
+            const before = get.call(this) as string;
+            if (before !== String(v))
+              push(
+                `${at()} WRITE ${name(this)} ${JSON.stringify(before)} -> ${JSON.stringify(String(v))}`,
+              );
+            set.call(this, v);
+          },
+        });
+      }
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.removedNodes)
+            if (
+              n instanceof Element &&
+              (n.matches('input,textarea') || n.querySelector('input,textarea'))
+            )
+              push(
+                `${at()} REMOVED ${n.tagName} (${n.querySelectorAll('input,textarea').length} fields)`,
+              );
+      }).observe(document, { childList: true, subtree: true });
+    });
     // The browser's own report, in case an engine words its console line differently.
     await page.addInitScript(() => {
       document.addEventListener('securitypolicyviolation', (e) => {
@@ -227,6 +294,10 @@ export const test = base.extend<{ closeContexts: undefined; errorAnswers: undefi
     // Torn down before Playwright closes this page's context: every page the
     // test opened, in any context, is still on screen.
     if (info.status !== info.expectedStatus) {
+      const fieldLog = await page
+        .evaluate(() => (window as unknown as { __fieldLog?: string[] }).__fieldLog ?? [])
+        .catch(() => ['(page gone)']);
+      console.log(`FIELD-LOG for "${info.title}":\n${fieldLog.slice(-200).join('\n')}`);
       described.add(info);
       await describeFailedPages(
         page
