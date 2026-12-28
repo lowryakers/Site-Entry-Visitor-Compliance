@@ -20,6 +20,7 @@ import {
   OfflineSignOutRequest,
   OfflineBatchResponse,
   OFFLINE_EXPIRE_DAYS,
+  signInBodyLimit,
   type OfflineSignInData,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -67,7 +68,7 @@ const DocumentParams = EntryParams.extend({
   documentToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
 });
 // A sign-in may carry a document photo or PDF, base64-encoded (a third larger).
-const SIGN_IN_BODY_LIMIT = Math.ceil((DOCUMENT_MAX_BYTES * 4) / 3) + 256 * 1024;
+const SIGN_IN_BODY_LIMIT = signInBodyLimit(DOCUMENT_MAX_BYTES);
 const PassParams = EntryParams.extend({ passToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) });
 
 /**

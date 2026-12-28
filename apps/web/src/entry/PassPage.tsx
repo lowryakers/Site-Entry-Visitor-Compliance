@@ -39,6 +39,7 @@ import {
   useKeptOnPhone,
   VideoMissedNote,
 } from './PhoneOffline.tsx';
+import { bounded } from './kiosk-queue.ts';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -121,13 +122,14 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   };
 
   // The site's own pass, once it can have it: not while the sign-in waits on
-  // this phone, and again once a kept sign-out has been sent.
+  // this phone, and again once a kept sign-out has been sent. No answer in 8
+  // seconds is no connection (decision 0124): the pass this phone kept, if any.
   const waitingIn = queued !== undefined && !queued.refused;
   const waitingOut = keptOut !== undefined;
   useEffect(() => {
     if (waitingIn) return;
     let current = true;
-    api.pass(entryToken, passToken).then(
+    bounded(() => api.pass(entryToken, passToken), { visitor: true }).then(
       (p) => {
         if (!current) return;
         setFromSite(p);

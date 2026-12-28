@@ -40,6 +40,9 @@ import { askToKeep, keepSending, newPassToken, sendWaiting } from './phone-offli
 import { PhoneStatus } from './PhoneOffline.tsx';
 
 export type { KeptSignIn };
+// For the check-in page's own requests a visitor waits on (decision 0124):
+// it is in the first download, so it reaches the queue's bound only here.
+export { bounded } from './kiosk-queue.ts';
 
 /** How often a tablet with sign-ins waiting tries again. */
 const RETRY_MS = 15_000;
