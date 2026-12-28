@@ -10,6 +10,7 @@
 // saved too (.e2e/paper-scan-packet-<device>.pdf), for its appendix page.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import type { ScannedRowInput, ScannedRowsConfirm, SheetReadingResult } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { certificatePhoto, dayFromToday, screenIsSound, useLanguage } from './flows.ts';
@@ -75,20 +76,62 @@ async function siteWithSheet(page: Page, name: string, language: 'en' | 'es') {
   return section;
 }
 
+/** One tap reads the sheet and opens it beside what was read; the two halves. */
+async function readSheet(page: Page, section: Locator, language: 'en' | 'es') {
+  const m = CATALOG[language];
+  await section.getByRole('button', { name: m['paper.read'] }).click();
+  await expect(page).toHaveURL(/\/app\/setup\/paper-sheets\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1, name: m['scan.title'] })).toBeVisible();
+  return {
+    sheet: page.getByRole('region', { name: m['scan.sheet'] }),
+    rows: page.getByRole('region', { name: m['scan.rows'] }),
+  };
+}
+
+/**
+ * The sheet read and its rows confirmed by the same requests the check screen
+ * sends: the unclear company filled in from the sheet, and the row the reading
+ * missed added (Ana Ruiz, José Peña of Peña Electric, Lee Park).
+ */
+async function confirmByRequest(page: Page) {
+  const headers = { origin: new URL(test.info().project.use.baseURL ?? '').origin };
+  const sheets = (await (await page.request.get('/api/staff/paper-sheets')).json()) as {
+    id: string;
+  }[];
+  const sheetId = sheets[0]?.id;
+  if (!sheetId || sheets.length !== 1) throw new Error(`sheets: ${String(sheets.length)}`);
+  const read = await page.request.post(`/api/staff/paper-sheets/${sheetId}/reading`, { headers });
+  expect(read.status(), await read.text()).toBe(200);
+  const result = (await read.json()) as SheetReadingResult;
+  if (result.status !== 'read') throw new Error(`reading: ${result.status}`);
+  const today = dayFromToday(0);
+  const rows: ScannedRowInput[] = result.reading.rows.map((r) => ({
+    date: r.date.value ?? today,
+    visitorName: r.visitorName.value ?? '',
+    company: r.company.value ?? (r.company.state === 'unclear' ? 'Peña Electric' : null),
+    host: r.host.value,
+    timeIn: r.timeIn.value,
+    timeOut: r.timeOut.value,
+  }));
+  expect(rows.map((r) => r.visitorName)).toEqual(['Ana Ruiz', 'José Peña']);
+  rows.push({ date: today, visitorName: 'Lee Park' });
+  const confirmed = await page.request.post(`/api/staff/paper-sheets/${sheetId}/rows`, {
+    headers,
+    data: { readingId: result.reading.id, rows } satisfies ScannedRowsConfirm,
+  });
+  expect(confirmed.status(), await confirmed.text()).toBe(200);
+}
+
+// One test per screen, each from a fresh site with one sheet: the check screen
+// as read, confirming it, and the search inside Paper sheets afterwards.
 for (const language of ['en', 'es'] as const) {
-  test(`${language}: an owner reads a paper sheet's names, checks them beside the sheet, confirms, and finds them`, async ({
+  test(`${language}: an owner reads a paper sheet's names and checks them beside the sheet`, async ({
     page,
   }, info) => {
     const m = CATALOG[language];
     const device = info.project.name;
     const section = await siteWithSheet(page, `paper-scan-${language}-${device}`, language);
-
-    // One tap reads the sheet and opens it beside what was read.
-    await section.getByRole('button', { name: m['paper.read'] }).click();
-    await expect(page).toHaveURL(/\/app\/setup\/paper-sheets\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole('heading', { level: 1, name: m['scan.title'] })).toBeVisible();
-    const sheet = page.getByRole('region', { name: m['scan.sheet'] });
-    const rows = page.getByRole('region', { name: m['scan.rows'] });
+    const { sheet, rows } = await readSheet(page, section, language);
     await expect(sheet.getByRole('img', { name: m['scan.sheetAlt'] })).toBeVisible();
     await expect(rows.getByText(m['scan.check'], { exact: true })).toBeVisible();
 
@@ -134,7 +177,17 @@ for (const language of ['en', 'es'] as const) {
       await shoot(page, page.locator('main'), `desktop-paper-scan-check-${language}`);
       if (phone) await page.setViewportSize(phone);
     }
+  });
 
+  test(`${language}: an owner fixes what was read, confirms it, and is back in Paper sheets`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
+    const device = info.project.name;
+    const section = await siteWithSheet(page, `paper-confirm-${language}-${device}`, language);
+    const { rows } = await readSheet(page, section, language);
+    const row2 = rows.getByRole('group', { name: fill(m['scan.row'], { n: 2 }) });
+    const unclear = row2.getByLabel(m['scan.company'], { exact: true });
     // Nothing is kept until confirmed: a name left out is caught first.
     await row2.getByLabel(m['scan.name'], { exact: true }).fill('');
     await rows.getByRole('button', { name: m['scan.confirm'] }).click();
@@ -161,8 +214,21 @@ for (const language of ['en', 'es'] as const) {
     await targetsAtLeast44(page.locator('main'));
     await shoot(page, rows, `${device}-paper-scan-confirmed-${language}`);
 
-    // Back in Paper sheets: the count, and the search inside it.
+    // Back in Paper sheets: the count (the search inside it is the next test).
     await page.getByRole('link', { name: m['scan.back'] }).click();
+    await expect(
+      section.getByText(fill(m['paper.scannedMany'], { n: 3 }), { exact: true }),
+    ).toBeVisible();
+  });
+
+  test(`${language}: an owner finds confirmed names with the search inside Paper sheets`, async ({
+    page,
+  }, info) => {
+    const m = CATALOG[language];
+    const device = info.project.name;
+    const section = await siteWithSheet(page, `paper-search-${language}-${device}`, language);
+    await confirmByRequest(page);
+    await page.reload();
     await expect(
       section.getByText(fill(m['paper.scannedMany'], { n: 3 }), { exact: true }),
     ).toBeVisible();

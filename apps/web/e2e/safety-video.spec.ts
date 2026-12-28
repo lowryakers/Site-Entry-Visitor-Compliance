@@ -444,9 +444,14 @@ test('a full watch counts when the browser never reports "ended"', async ({
     .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
     .toBeGreaterThan(0);
 
-  // Skipping to the end is sent back and does not count, "ended" or not.
+  // Skipping to the end (its last 0.2 s) is sent back and does not count,
+  // "ended" or not. Not to the exact duration: the iPhone project's WebKit
+  // (GStreamer, on Linux) can finish a seek to exactly the duration at 0:00,
+  // so nothing moved and there was no skip to send back (1 run in 2,200; 11
+  // in 2,000 with the video already downloaded). A phone that does that has
+  // skipped nothing either.
   await player(page).evaluate((e: HTMLVideoElement) => {
-    e.currentTime = e.duration;
+    e.currentTime = e.duration - 0.2;
   });
   await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
   await expect(player(page)).toHaveAttribute('data-watched', 'false');

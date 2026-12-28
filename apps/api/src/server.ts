@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -67,6 +67,12 @@ import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
+import {
+  requestSerializer,
+  SecretPaths,
+  type SerializedError,
+  serializeError,
+} from './http/log-redaction.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 import { postgresStorage } from './storage/postgres.ts';
@@ -163,6 +169,15 @@ export interface ServerDeps {
   checkInFlushEveryMs?: number;
 }
 
+/** The logger's serializers: requests with their secrets masked, errors without row values. */
+export const loggerSerializers = (secretPaths: SecretPaths) => {
+  const req = requestSerializer(secretPaths, redactPathSecrets);
+  return {
+    req: (request: FastifyRequest) => req(request),
+    err: (err: FastifyError) => serializeError(err) as SerializedError,
+  };
+};
+
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
@@ -176,6 +191,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const offeredPacks = offeredAtSignUp(allPacks, deps.allowDraftPacks === true);
   // The demo site exists before the first request reaches it (decision 0049).
   if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
+  const secretPaths = new SecretPaths();
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     // Unique across restarts and instances, unlike Fastify's counter, so an
@@ -185,15 +201,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       level: deps.logLevel ?? 'info',
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       redact: ['req.headers.authorization', 'req.headers.cookie'],
-      // A secret carried in a path (the lead reply webhook) never reaches a log.
-      serializers: {
-        req: (req: FastifyRequest) => ({
-          method: req.method,
-          url: redactPathSecrets(req.url),
-          host: req.host,
-          remoteAddress: req.ip,
-        }),
-      },
+      // A secret carried in a path never reaches a log (decision 0123): the
+      // lead reply webhook's, and every route parameter named as a token or
+      // secret, read from the routes as they are registered. A database
+      // error's detail and values never do either.
+      serializers: loggerSerializers(secretPaths),
     },
   }).withTypeProvider<ZodTypeProvider>();
 
@@ -202,6 +214,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const routeTable: RouteRecord[] = [];
   app.decorate('routeTable', routeTable);
   app.addHook('onRoute', (route) => {
+    secretPaths.add(route.url);
     const access = applyRouteAccess(route, authenticators);
     for (const method of [route.method].flat()) {
       routeTable.push({

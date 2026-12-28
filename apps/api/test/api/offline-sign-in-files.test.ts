@@ -3,7 +3,7 @@
 // server attaches that file when the sign-in arrives, once, after checking it
 // is this site's and attached to nothing else. What is stored is the server's
 // own copy and hash (decision 0058), never what the tablet declared.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   EntryConfig,
   isScreeningQuestion,
@@ -227,7 +227,9 @@ it('an upload attached to another sign-in, or another site’s, is refused', asy
   expect((await filesOf(other)).documents).toHaveLength(0);
 });
 
-it('a QR poster’s upload is still swept after 15 minutes; only a kiosk’s is held', async () => {
+it('a QR poster’s upload is held as long as a phone keeps its sign-in, as a kiosk’s is', async () => {
+  // A visitor's own phone keeps a sign-in with no signal too (decision 0094),
+  // for the same 7 days, and it may name a file that reached the bucket.
   const k = await newKiosk();
   const { ticket } = await ticketFrom(app, `/api/entry/${k.customer.entryToken}/uploads`, {
     kind: 'insurance',
@@ -241,8 +243,63 @@ it('a QR poster’s upload is still swept after 15 minutes; only a kiosk’s is 
     [[ticket?.uploadId, kiosk]],
   );
   const minutes = (id: string | undefined) => Number(rows.find((r) => r.id === id)?.minutes);
-  expect(minutes(ticket?.uploadId)).toBeCloseTo(15, 0);
+  expect(minutes(ticket?.uploadId)).toBeCloseTo(7 * 24 * 60, 0);
   expect(minutes(kiosk)).toBeCloseTo(7 * 24 * 60, 0);
+});
+
+it('a phone’s kept sign-in naming an upload past its hold is stored, document missing', async () => {
+  // Decision 0090, "The person is already inside": a file whose hold ran out
+  // before the sign-in arrived is left out, as one the bucket refuses; the
+  // sign-in is never refused for it. Swept already, or about to be.
+  const k = await newKiosk();
+  const phone = { ...k, token: k.customer.entryToken };
+  const swept = await uploaded(phone);
+  const lapsed = await uploaded(phone);
+  await admin.query(
+    `UPDATE pending_uploads SET created_at = created_at - interval '8 days',
+            expires_at = now() - interval '1 hour' WHERE id = ANY($1)`,
+    [[swept, lapsed]],
+  );
+  await verifyPendingUploads(db, storage, { ...quiet, error: () => undefined });
+  await admin.query(
+    `UPDATE pending_uploads SET state = 'uploaded', settled_at = NULL WHERE id = $1`,
+    [lapsed],
+  );
+  const states = await admin.query<{ id: string; state: string }>(
+    `SELECT id, state FROM pending_uploads WHERE id = ANY($1)`,
+    [[swept, lapsed]],
+  );
+  expect(Object.fromEntries(states.rows.map((r) => [r.id, r.state]))).toEqual({
+    [swept]: 'expired',
+    [lapsed]: 'uploaded',
+  });
+
+  const signIns = [swept, lapsed].map((id, i) => ({
+    ...kept(phone, id, `Ana${String(i)}`),
+    passToken: randomBytes(24).toString('base64url'),
+  }));
+  expect(await send(phone, signIns)).toEqual([
+    expect.objectContaining({ outcome: 'signed_in' }),
+    expect.objectContaining({ outcome: 'signed_in' }),
+  ]);
+  const stored = await withTenant(db, k.customer.orgId, async (tx) => ({
+    visits: await tx.selectFrom('visits').select('documents_required').execute(),
+    documents: await tx.selectFrom('documents').select('id').execute(),
+    links: await tx.selectFrom('visit_documents').select('visit_id').execute(),
+  }));
+  // Both visits stored, each asked for insurance and has none on file.
+  expect(stored.visits).toEqual([
+    { documents_required: expect.arrayContaining(['insurance']) as unknown },
+    { documents_required: expect.arrayContaining(['insurance']) as unknown },
+  ]);
+  expect(stored.documents).toEqual([]);
+  expect(stored.links).toEqual([]);
+  // Neither file was attached by the late sign-in.
+  const after = await admin.query<{ visit_id: string | null }>(
+    `SELECT visit_id FROM pending_uploads WHERE id = ANY($1)`,
+    [[swept, lapsed]],
+  );
+  expect(after.rows).toEqual([{ visit_id: null }, { visit_id: null }]);
 });
 
 it('a kiosk file never sent with a sign-in is deleted from the bucket once its 7-day hold is over', async () => {

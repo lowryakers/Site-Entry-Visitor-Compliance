@@ -117,17 +117,27 @@ refuses (not a photo or PDF) is left out and the visit shows the document as
 missing; an upload attached elsewhere, or another site's, refuses the
 sign-in. A resend is answered from the visit already stored and never touches
 the file again, so the file is attached once. An upload issued to a kiosk
-page is **held for 7 days** instead of 15 minutes before an unused one is
-swept from the bucket, so it is still there when the kept sign-in arrives; a
-retry never shortens the hold. A QR poster's uploads are unchanged. Checked:
+page, or to a QR poster's page (a visitor's own phone keeps sign-ins too,
+decision 0094; December 28), is **held for 7 days** instead of 15 minutes
+before an unused one is swept from the bucket, so it is still there when the
+kept sign-in arrives; a retry never shortens the hold. **An upload whose hold
+ran out before the sign-in arrived** (swept, or past its time and about to
+be; one issued before this change was held 15 minutes) is this site's and
+attached to nothing, so it is treated as a file the bucket refuses: the visit
+is stored without it and shows the document as missing (December 28; before,
+the sign-in was refused, the phone kept it as refused for good and dropped
+its kept sign-out). Checked:
 the file uploaded, the signal dropped before the last signature, the first send
 reaching the server with its answer lost and the tablet sending again: one
 visit, the file on it once, current (browser, every device); in the API, three
 hours of sweeps first, then three sends, two at once: one visit, one document,
 one link, the document's hash the file's own; the same upload named by a
-second sign-in or another site's tablet: refused. Broken on purpose: the
+second sign-in or another site's tablet: refused; a phone's kept sign-in
+naming an upload already swept, and one past its hold not yet swept: both
+stored, the document missing, neither file attached. Broken on purpose: the
 server leaving the named file out makes the browser test find the document
-missing; a kiosk upload not held makes the API test find it swept.
+missing; a kiosk upload not held makes the API test find it swept; a QR
+upload held 15 minutes, or a lapsed upload refused again, fails its API test.
 
 **The person is already inside, so the server records what the tablet
 recorded.** A kept sign-in is not refused for a rule that changed after the
@@ -135,11 +145,63 @@ tablet loaded the form: an agreement re-issued since (the signature is
 recorded against the revision the visitor saw, still checked by its words'
 hash), a visitor type turned off, the site's documents rule (missing or
 expired documents are flagged for staff, never "blocked"), or the day's
-upload limit (the files are not stored and staff see why, decision 0048). It
-is refused only when it could not have come from the form (a screening answer,
-a wording hash that does not match, an agreement of another site) or when it
-is too old. A refused one stays on the tablet, marked, and is not sent again;
-it counts as unsent.
+upload limit (the files are not stored and staff see why, decision 0048).
+Nor, since December 28: a host turned off since (the visit keeps the host's
+id and name; no host is emailed for a kept sign-in anyway; a host id this
+site never had keeps the name the device sent), a document the type no longer
+asks for (stored with the visit, whose required list is the type's now), a
+file kept on the device that is not a photo or PDF of at most 8 MB (left out,
+the document missing, as the bucket's refusal), or questions changed since
+(answers are recorded against the questions as they are now: one to a
+question removed or no longer asked is left out, a required one added since
+is recorded unanswered, one that no longer fits its question is recorded as
+given). It is refused only when it could not have come from the form or when
+it is too old. A refused one stays on the device, marked, and is not sent
+again; it counts as unsent.
+
+**Refused only for these reasons** (`KEPT_REFUSALS` in
+`offline-sign-in.ts`; December 28). Each is answered for that sign-in alone;
+the batch route answers **any other error as the server's** (500), so the
+device keeps the sign-in and sends it again, and the log names the check. A
+refusal added later anywhere on the way therefore drops nothing until it is
+added to this list, to the code's and to its test, which compares the three:
+
+- `pass_mismatch`: a phone's kept sign-in without the pass it made, or a
+  tablet's with one (decision 0094).
+- `sent_before_made`: recorded more than 2 minutes after it was sent.
+- `expired`: older than 7 days by the server's clock (410 `offline_expired`).
+- `unknown_type`: a visitor type this site never had (types are turned off,
+  never deleted).
+- `screening_answer`: a screening question's answer (decision 0021).
+- `stopped_with_evidence`: a stopped sign-in with a signature or a file.
+- `foreign_agreement`: an agreement revision this site never had.
+- `wording_mismatch`: a signature whose words' hash is not the revision's.
+- `signed_twice`: the same agreement signed twice.
+- `document_twice`: the same document kind given twice.
+- `pass_taken`: a phone's pass another visit already has.
+- `upload_not_ours`: an upload attached to something else, another site's,
+  or of another kind than named.
+
+Checked (API): the list against this section; a check on the way made to
+refuse gives a 500 and stores nothing, and the same sign-in sent again is
+stored; a host turned off, a document no longer asked for, and questions
+changed, each stored where they were refused before. Broken on purpose: the
+route answering any error per sign-in fails the 500 check.
+
+**A kept sign-in replaces only the visits that began before it** (December
+28). A visitor signed in with a kept sign-in replaces an open visit of theirs
+at the site only if that visit began before the kept one was recorded (the
+device's time moved to the server's clock, as for the 7 days). A visit began
+at its `signed_in_at`, or, for a kept one (whose `signed_in_at` is when it was
+received), at its own recorded time moved the same way.
+If they have a visit signed in since, the kept one is the one replaced: it is
+stored already signed out (`replaced`, at the time it is stored), and the
+newer visit stays open. Checked: a visit signed in online at 9:00 and a kept
+sign-in recorded at 6:00 arriving at 10:00: the 9:00 visit stays open; one
+recorded after 9:00 still replaces it; two kept sign-ins arriving newest
+first leave the newer open. Broken on purpose: without the time condition the
+9:00 visit is closed; comparing a kept visit's `signed_in_at` instead of its
+recorded time closes the newer kept visit (both fail their tests).
 
 **Both times are stored.** A kept visit's `signed_in_at` is when the server
 received it (the server's clock, so the record and every list stay in order),

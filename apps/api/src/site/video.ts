@@ -80,7 +80,7 @@ export function videoSection(scheduling: boolean): string {
   ]
     .map((t) => `        ${t}`)
     .join('\n');
-  return `<section class="sec how" aria-labelledby="how-h">
+  return `<section class="sec how" id="how-it-works" aria-labelledby="how-h">
   <div class="wrap">
     <div class="sec-head">
       <h2 id="how-h" class="display">${en('heading')}</h2>

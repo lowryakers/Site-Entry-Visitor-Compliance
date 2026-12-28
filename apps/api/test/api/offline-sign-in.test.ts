@@ -24,6 +24,7 @@ import { buildServer } from '../../src/server.ts';
 import { runtimeDatabase } from '../support/db.ts';
 import { answersFor, validSignIn } from '../support/sign-in.ts';
 import { fromOurSite } from '../support/http.ts';
+import { day, pdfOf, sha256 } from '../support/uploads.ts';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { visitsCsv } from '../../src/exports/csv.ts';
 import { visitsPdf } from '../../src/exports/pdf.ts';
@@ -497,4 +498,145 @@ describe('a site with a safety video (decision 0089)', () => {
     await results(k, [kept(k, 1)]);
     expect(await flagOf(k)).toEqual([{ video_not_watched: null }]);
   });
+});
+
+// Decision 0090, "The person is already inside": a rule that changed after the
+// tablet loaded the form never refuses what the tablet recorded (H2), and a
+// late kept sign-in never closes a newer visit (M1).
+describe('a rule changed after the tablet loaded the form', () => {
+  it('a host turned off since: the visit keeps the host’s id and name, and no email goes out', async () => {
+    const k = await newKiosk();
+    const host = await withTenant(db, k.customer.orgId, (tx) =>
+      tx
+        .insertInto('hosts')
+        .values({ org_id: k.customer.orgId, name: 'Dana Host', email: 'dana@example.com' })
+        .returning(['id'])
+        .executeTakeFirstOrThrow(),
+    );
+    const one = kept(k, 1, { hostId: host.id });
+    await withTenant(db, k.customer.orgId, (tx) =>
+      tx.updateTable('hosts').set({ active: false }).where('id', '=', host.id).execute(),
+    );
+    expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+    const stored = await withTenant(db, k.customer.orgId, async (tx) => ({
+      visits: await tx.selectFrom('visits').select(['host_id', 'host_name']).execute(),
+      emails: await tx.selectFrom('outbound_emails').select('id').execute(),
+    }));
+    expect(stored.visits).toEqual([{ host_id: host.id, host_name: 'Dana Host' }]);
+    expect(stored.emails).toEqual([]);
+  });
+
+  it('a document the type no longer asks for: stored with the visit, never refused', async () => {
+    const k = await newKiosk();
+    const type = k.config.visitorTypes.find((t) => t.documents.includes('insurance'));
+    if (!type) throw new Error('food_plant has no type that asks for insurance');
+    const file = pdfOf(5000);
+    const one = kept({ ...k, type }, 1, {
+      documents: [{ kind: 'insurance', expiresOn: day(200), data: file.toString('base64') }],
+    });
+    await withTenant(db, k.customer.orgId, (tx) =>
+      tx.updateTable('visitor_types').set({ documents: [] }).where('id', '=', type.id).execute(),
+    );
+    expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+    const stored = await withTenant(db, k.customer.orgId, async (tx) => ({
+      visits: await tx.selectFrom('visits').select(['id', 'documents_required']).execute(),
+      documents: await tx.selectFrom('documents').select(['kind', 'sha256']).execute(),
+      links: await tx.selectFrom('visit_documents').select('visit_id').execute(),
+    }));
+    expect(stored.visits).toEqual([{ id: expect.any(String) as unknown, documents_required: [] }]);
+    expect(stored.documents).toEqual([{ kind: 'insurance', sha256: sha256(file) }]);
+    expect(stored.links).toEqual([{ visit_id: stored.visits[0]?.id }]);
+  });
+
+  it('questions changed since: answers recorded against the questions now, never refused', async () => {
+    const k = await newKiosk();
+    // The tablet's form had a question the site has since removed, and lacks a
+    // required one the site has since added.
+    const asOnTablet = kept(k, 1).answers;
+    const one = kept(k, 1, { answers: { ...asOnTablet, removed_since: 'An answer' } });
+    const added = {
+      key: 'added_since',
+      type: 'text',
+      label: { en: 'Badge number', es: 'Número de gafete' },
+      required: true,
+      maxLength: 40,
+    };
+    await withTenant(db, k.customer.orgId, async (tx) => {
+      const row = await tx
+        .selectFrom('visitor_types')
+        .select('questions')
+        .where('id', '=', k.type.id)
+        .executeTakeFirstOrThrow();
+      await tx
+        .updateTable('visitor_types')
+        .set({ questions: JSON.stringify([...(row.questions as object[]), added]) })
+        .where('id', '=', k.type.id)
+        .execute();
+    });
+    // The removed question was never this type's; before, both refused it.
+    expect(await results(k, [one])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+    const [visit] = await visitsOf(k);
+    const answers = visit?.answers as { key: string; answer: string | null }[];
+    expect(answers.find((a) => a.key === 'added_since')).toMatchObject({ answer: null });
+    expect(answers.find((a) => a.key === 'removed_since')).toBeUndefined();
+    // Every other answer as the tablet recorded it.
+    for (const [key, answer] of Object.entries(asOnTablet))
+      expect(answers.find((a) => a.key === key)).toMatchObject({ answer });
+  });
+});
+
+it('a kept sign-in recorded at 6:00 arriving at 10:00 never closes a visit signed in online at 9:00', async () => {
+  const k = await newKiosk();
+  // Online at "9:00": the same person, signed in with signal.
+  const online = await app.inject({
+    method: 'POST',
+    headers: fromOurSite,
+    url: `/api/entry/${k.token}/visits`,
+    payload: { ...validSignIn(k.type, 'en', { firstName: 'Ana1', lastName: 'Gate' }) },
+    remoteAddress: nextIp(),
+  });
+  expect(online.statusCode).toBe(200);
+  // Kept on the tablet since "6:00", three hours before, and received now.
+  const early = kept(k, 1, { recordedAt: new Date(Date.now() - 3 * 3600_000).toISOString() });
+  expect(await results(k, [early])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+  const open = () =>
+    withTenant(db, k.customer.orgId, (tx) =>
+      tx
+        .selectFrom('visits')
+        .select(['client_id', 'signed_out_method'])
+        .orderBy('signed_in_at')
+        .execute(),
+    );
+  // The online visit stays open; the late one is the one replaced.
+  expect(await open()).toEqual([
+    { client_id: null, signed_out_method: null },
+    { client_id: early.clientId, signed_out_method: 'replaced' },
+  ]);
+  // One kept after the online visit began still replaces it, as before.
+  const later = kept(k, 1, { recordedAt: new Date().toISOString() });
+  expect(await results(k, [later])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+  expect(await open()).toEqual([
+    { client_id: null, signed_out_method: 'replaced' },
+    { client_id: early.clientId, signed_out_method: 'replaced' },
+    { client_id: later.clientId, signed_out_method: null },
+  ]);
+});
+
+it('two kept sign-ins of one person arriving newest first: the newer stays open', async () => {
+  // A kept visit's signed_in_at is when it was received; which one is newer
+  // is when each was recorded, on the server's clock.
+  const k = await newKiosk();
+  const newer = kept(k, 1, { recordedAt: new Date(Date.now() - 3600_000).toISOString() });
+  const older = kept(k, 1, { recordedAt: new Date(Date.now() - 2 * 3600_000).toISOString() });
+  expect(await results(k, [newer])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+  expect(await results(k, [older])).toEqual([expect.objectContaining({ outcome: 'signed_in' })]);
+  const rows = await withTenant(db, k.customer.orgId, (tx) =>
+    tx.selectFrom('visits').select(['client_id', 'signed_out_method']).execute(),
+  );
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      { client_id: newer.clientId, signed_out_method: null },
+      { client_id: older.clientId, signed_out_method: 'replaced' },
+    ]),
+  );
 });
