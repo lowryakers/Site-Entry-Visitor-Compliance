@@ -6,7 +6,7 @@ decision 0120's stall wait, in `apps/web/src/bounded.ts` (decision 0122), and
 uses it for every send with a body: a visitor's document to the bucket
 (decision 0058), Setup's safety video (decision 0089), records from a previous
 system (decision 0060), and the kiosk's and phone's kept sign-ins (decisions
-0090, 0094). Decisions 0058, 0060, 0089, 0120 and 0122 stand.
+0090, 0094). Decisions 0058, 0060, 0089, 0120, 0122 and 0124 stand.
 
 ## What was wrong
 
@@ -35,18 +35,22 @@ system (decision 0060), and the kiosk's and phone's kept sign-ins (decisions
 - **One rule, in `bounded.ts`, for every watched send.** A send may stay
   silent until the bytes it reported would have arrived at the floor speed,
   **16 KB/s**, plus its usual wait. With no body it is the usual wait alone.
-  `Watch.moving` now carries the bytes reported (`xhr.upload` progress). There
-  is one stall timer in the app (`stallTimer`, private to `bounded.ts`).
-- **The queue keeps everything else of decisions 0120 and 0122**: its usual
-  wait is still 8 seconds, doubling after stalls in a row up to 60 seconds.
-  "Signal back" still gives up a send that left before it (`signalBack`,
-  `afterSignal`). A send with a body is never silent more than **120
-  seconds** at a time (`BODY_CAP_MS`).
-- **A file upload is a send of its own** (`boundedSend`). It uses the same rule
-  and timer, with its own state. Its usual wait is always 8 seconds. Its stalls
-  never lengthen the queue's next wait, and "signal back" leaves it be. The
-  body goes with `sendBody` (XMLHttpRequest, with progress). There is no
-  second timer.
+  `Watch.moving` now carries the bytes reported (`xhr.upload` progress). The
+  timer is `stallBounded`'s, the one stall timer in the app (decision 0124
+  made it the core of `bounded`). `sendWatched` is the one watched request:
+  it also takes a file body, with a signed link's headers and progress.
+- **The queue keeps everything else of decisions 0120, 0122 and 0124**: its
+  usual wait is still 8 seconds, doubling after stalls in a row up to 60
+  seconds (`capped`). "Signal back" still gives up a send that left before it
+  (`signalBack`, `afterSignal`). A visitor's request is still a flat 8
+  seconds, and a request that ignores its signal is given up all the same.
+  A send with a body is never silent more than **120 seconds** at a time
+  (`BODY_CAP_MS`).
+- **A file upload is a send of its own.** It runs through `stallBounded`
+  alone, with its own controller (which Cancel aborts). Its usual wait is
+  always 8 seconds. Its stalls never lengthen the queue's next wait, and
+  "signal back" leaves it be. There is no second timer and no second request
+  helper.
 - **A bucket upload is not cut off at its signed link's end** (Lowry's
   decision). The bucket checks the link's `X-Amz-Expires` (600 seconds,
   `PUT_TTL_SECONDS`) only when the PUT starts, so a PUT still moving after

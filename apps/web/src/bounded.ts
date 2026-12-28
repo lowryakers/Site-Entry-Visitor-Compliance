@@ -1,12 +1,13 @@
 // A request that is never waited for without end (decision 0120): given up
 // once nothing has moved for the stall wait, or when the browser says the
 // signal is back, so one request with no answer cannot hold back every later
-// one. The kiosk queue's sends (kiosk-queue.ts) and the evacuation roll call's
-// (decision 0122) go through it. Its own module, so the staff app has it
-// without the kiosk queue. One stall count and one "signal back" for the
-// page: they describe its connection, whichever feature is sending.
+// one. The kiosk queue's sends (kiosk-queue.ts), the safety video's link and
+// ticket (decision 0119) and the evacuation roll call's requests (decision
+// 0122) go through it. Its own module, so the staff app and the safety video
+// have it without the kiosk queue. One stall count and one "signal back" for
+// the page: they describe its connection, whichever feature is sending.
 import type { ErrorResponse } from '@app/shared';
-import { ApiError } from './api.ts';
+import { ApiError, rememberErrorId } from './api.ts';
 import { FALLBACK_MS } from './entry/fallback.tsx';
 
 /**
@@ -44,34 +45,15 @@ export const FLOOR_BYTES_PER_S = 16 * 1024;
 export const BODY_CAP_MS = 120_000;
 
 /**
- * The one stall timer (decisions 0120, 0125): `onStall` once nothing has
- * moved for `base` ms, plus the time left until the bytes reported would
- * have arrived at FLOOR_BYTES_PER_S, never more than BODY_CAP_MS.
- */
-function stallTimer(base: number, onStall: () => void) {
-  const started = performance.now();
-  let sent = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const moving = (bytes?: number) => {
-    if (bytes !== undefined) sent = bytes;
-    const due = (sent / FLOOR_BYTES_PER_S) * 1000 - (performance.now() - started);
-    clearTimeout(timer);
-    timer = setTimeout(onStall, Math.min(BODY_CAP_MS, Math.max(0, due) + base));
-  };
-  const stop = () => {
-    clearTimeout(timer);
-  };
-  return { moving, stop };
-}
-
-/**
  * Sends given up in a row for not moving. Each doubles the next one's wait,
  * up to STALL_CAP_MS: a connection with long pauses still gets its file
  * through, rather than being cut off and started again every 8 seconds.
  * Any answer from the server starts it again at 8 seconds.
  */
 let stalls = 0;
-const stallMs = () => Math.min(SEND_TIMEOUT_MS * 2 ** stalls, STALL_CAP_MS);
+/** The wait after `n` failures in a row: 8, 16, 32 seconds, up to STALL_CAP_MS. */
+export const capped = (n: number) => Math.min(SEND_TIMEOUT_MS * 2 ** n, STALL_CAP_MS);
+const stallMs = () => capped(stalls);
 
 /** The sends on their way now. */
 const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
@@ -105,24 +87,86 @@ export function signalHandled(signal: number): void {
 }
 
 /**
+ * Runs one request, given up once it has not moved for `wait` (decision
+ * 0120: no byte going out, then no answer), plus the time left until the
+ * bytes of its body reported sent would have arrived at FLOOR_BYTES_PER_S,
+ * never more than BODY_CAP_MS at a time (decision 0125). The one stall timer. The queue's sends use it through
+ * `bounded`; a request outside the queue (the safety video's link and ticket,
+ * decision 0119) uses it alone, with the plain 8 seconds and none of the
+ * queue's state. Throws when it fails or is given up (ApiError 'network').
+ * A request that ignores its signal (a promise of the upload engine,
+ * decision 0124) is given up all the same. A file sent on its own (the
+ * bucket, Setup's uploads) uses it alone too, with its own `controller`.
+ */
+export async function stallBounded<T>(
+  request: (watch: Watch) => Promise<T>,
+  {
+    wait = SEND_TIMEOUT_MS,
+    controller = new AbortController(),
+    onStall,
+  }: { wait?: number; controller?: AbortController; onStall?: () => void } = {},
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = performance.now();
+  let sent = 0;
+  const moving = (bytes?: number) => {
+    if (typeof bytes === 'number') sent = bytes;
+    const due = (sent / FLOOR_BYTES_PER_S) * 1000 - (performance.now() - started);
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => {
+        onStall?.();
+        controller.abort();
+      },
+      Math.min(BODY_CAP_MS, Math.max(0, due) + wait),
+    );
+  };
+  const givenUp = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener(
+      'abort',
+      () => {
+        reject(new ApiError(0, 'network', 'No connection'));
+      },
+      { once: true },
+    );
+  });
+  moving();
+  try {
+    const result = await Promise.race([request({ signal: controller.signal, moving }), givenUp]);
+    // Given up as its answer arrived: what was read may be cut short.
+    if (controller.signal.aborted) throw new Error('Given up');
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Runs one request of the queue: given up once it has not moved for the
  * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
- * `signalBack`. Throws when it fails or is given up.
+ * `signalBack`. Throws when it fails or is given up; the next run sends again.
+ *
+ * `visitor`: a request a person on the visitor path waits on (decision 0124),
+ * such as their pass or the returning check: `stallBounded` alone, the flat 8
+ * seconds of decision 0072, with none of the queue's state.
  */
-export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
+export async function bounded<T>(
+  request: (watch: Watch) => Promise<T>,
+  { visitor = false }: { visitor?: boolean } = {},
+): Promise<T> {
+  if (visitor) return stallBounded(request);
   const controller = new AbortController();
   const mine = { controller, afterSignal: retryPending !== 0 };
   retryPending = 0;
   onTheirWay.add(mine);
-  const { moving, stop } = stallTimer(stallMs(), () => {
-    stalls++;
-    controller.abort();
-  });
-  moving();
   try {
-    const result = await request({ signal: controller.signal, moving });
-    // Given up as its answer arrived: what was read may be cut short. Sent again.
-    if (controller.signal.aborted) throw new Error('Given up');
+    const result = await stallBounded(request, {
+      wait: stallMs(),
+      controller,
+      onStall: () => {
+        stalls++;
+      },
+    });
     stalls = 0;
     return result;
   } catch (e) {
@@ -130,38 +174,7 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
     if (e instanceof ApiError && e.status > 0) stalls = 0;
     throw e;
   } finally {
-    stop();
     onTheirWay.delete(mine);
-  }
-}
-
-/**
- * A send of its own, not the queue's (decision 0125): a file to the bucket or
- * to Setup. The same stall rule, with its own state: its wait is always the
- * 8 seconds plus the bytes' time, its stalls never lengthen the queue's next
- * wait, and "signal back" leaves it be. Never silent more than BODY_CAP_MS at a
- * time. A signed link's end does not cut it off: the bucket checks the link
- * when the PUT starts. `signal` cancels it. Throws when it fails, stalls or is cancelled.
- */
-export async function boundedSend<T>(
-  request: (watch: Watch) => Promise<T>,
-  { signal }: { signal?: AbortSignal } = {},
-): Promise<T> {
-  const controller = new AbortController();
-  const cancel = () => {
-    controller.abort();
-  };
-  signal?.addEventListener('abort', cancel, { once: true });
-  if (signal?.aborted) controller.abort();
-  const { moving, stop } = stallTimer(SEND_TIMEOUT_MS, cancel);
-  moving();
-  try {
-    const result = await request({ signal: controller.signal, moving });
-    if (controller.signal.aborted) throw new Error('Given up');
-    return result;
-  } finally {
-    stop();
-    signal?.removeEventListener('abort', cancel);
   }
 }
 
@@ -169,7 +182,8 @@ export async function boundedSend<T>(
  * A JSON POST of the queue, watched as it goes (decision 0120). Through
  * XMLHttpRequest, not fetch, because only it says how much of the body has
  * gone out: a large file on a slow connection is still moving, a dead one is
- * not. Fails as ApiError, as `call` does ('network' when there was no answer).
+ * not. Fails as ApiError, as `call` does ('network' when there was no answer),
+ * and keeps the error's id for Help as `call` does.
  */
 export function postWatched<T>(path: string, json: unknown, watch: Watch): Promise<T> {
   return sendWatched<T>('POST', path, json, watch);
@@ -177,13 +191,21 @@ export function postWatched<T>(path: string, json: unknown, watch: Watch): Promi
 
 /**
  * `postWatched` for any method, with no body when `json` is undefined: the
- * roll call's requests (decision 0122).
+ * safety video's link and ticket page (decision 0119) and the roll call's
+ * requests (decision 0122). With `file`, that is the body instead (decision
+ * 0125): a document to its signed bucket link, Setup's video and records,
+ * with the link's own headers and the bytes sent so far.
  */
 export function sendWatched<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
   json: unknown,
   { signal, moving }: Watch,
+  file?: {
+    body: Blob;
+    headers?: Record<string, string>;
+    onProgress?: (loaded: number, total: number) => void;
+  },
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -192,7 +214,24 @@ export function sendWatched<T>(
     };
     xhr.open(method, path);
     if (json !== undefined) xhr.setRequestHeader('content-type', 'application/json');
-    watchXhr(xhr, moving);
+    for (const [name, value] of Object.entries(file?.headers ?? {}))
+      // The browser sets Content-Length itself.
+      if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
+    // Bytes going out (with how many), then all of them out (the wait for the
+    // answer's headers starts), then the headers and the answer arriving.
+    xhr.upload.onprogress = (e) => {
+      moving(e.loaded);
+      if (e.lengthComputable && e.total > 0) file?.onProgress?.(e.loaded, e.total);
+    };
+    xhr.upload.onload = () => {
+      moving();
+    };
+    xhr.onreadystatechange = () => {
+      moving();
+    };
+    xhr.onprogress = () => {
+      moving();
+    };
     xhr.onerror = noAnswer;
     xhr.onabort = noAnswer;
     xhr.onload = () => {
@@ -207,6 +246,9 @@ export function sendWatched<T>(
         return;
       }
       const error = (body as Partial<ErrorResponse> | null)?.error;
+      // Its id for Help, as `call` keeps it (decision 0085). A request given up
+      // had no answer, so no id: the last one stays.
+      rememberErrorId(error?.id);
       reject(new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText));
     };
     if (signal.aborted) {
@@ -220,75 +262,6 @@ export function sendWatched<T>(
       },
       { once: true },
     );
-    xhr.send(json === undefined ? null : JSON.stringify(json));
-  });
-}
-
-/**
- * A watched request's signs of life: bytes of the body going out (with how
- * many), then all of them out (the wait for the answer's headers starts),
- * then the headers and the answer arriving.
- */
-function watchXhr(xhr: XMLHttpRequest, moving: Watch['moving']) {
-  xhr.upload.addEventListener('progress', (e) => {
-    moving(e.loaded);
-  });
-  xhr.upload.addEventListener('load', () => {
-    moving();
-  });
-  xhr.addEventListener('readystatechange', () => {
-    moving();
-  });
-  xhr.addEventListener('progress', () => {
-    moving();
-  });
-}
-
-/**
- * A file (or any body) sent watched (decision 0125): to a signed bucket link
- * or to the API. Resolves with the answer whatever its status; fails as
- * ApiError 'network' when there was no answer or the watch gave it up.
- */
-export function sendBody(
-  o: {
-    method: 'PUT' | 'POST';
-    url: string;
-    headers?: Record<string, string>;
-    body: Blob;
-    /** Bytes of the body sent so far, and the whole. */
-    onProgress?: (loaded: number, total: number) => void;
-  },
-  { signal, moving }: Watch,
-): Promise<{ status: number; text: string }> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const noAnswer = () => {
-      reject(new ApiError(0, 'network', 'No connection'));
-    };
-    xhr.open(o.method, o.url);
-    for (const [name, value] of Object.entries(o.headers ?? {}))
-      // The browser sets Content-Length itself.
-      if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
-    xhr.upload.addEventListener('progress', (e) => {
-      if (e.lengthComputable && e.total > 0) o.onProgress?.(e.loaded, e.total);
-    });
-    watchXhr(xhr, moving);
-    xhr.onerror = noAnswer;
-    xhr.onabort = noAnswer;
-    xhr.onload = () => {
-      resolve({ status: xhr.status, text: xhr.responseText });
-    };
-    if (signal.aborted) {
-      noAnswer();
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () => {
-        xhr.abort();
-      },
-      { once: true },
-    );
-    xhr.send(o.body);
+    xhr.send(file ? file.body : json === undefined ? null : JSON.stringify(json));
   });
 }

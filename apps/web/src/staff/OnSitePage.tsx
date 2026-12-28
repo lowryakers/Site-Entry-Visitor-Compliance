@@ -368,32 +368,71 @@ function SavedOnSite({ saved }: { saved: SavedList }) {
   );
 }
 
+/** A refusal's reason, in plain words: never the server's own text (decision 0124). */
+const refusalReason = (refused: NonNullable<UnsentPerson['refused']>) =>
+  refused === 'too_large'
+    ? ('onSite.refused.reason.tooLarge' as const)
+    : refused === 'invalid_request'
+      ? ('onSite.refused.reason.form' as const)
+      : ('onSite.refused.reason.other' as const);
+
 /**
- * People signed in on this tablet with no signal, not yet on the server
- * (decision 0090): on the list, plainly tagged. Staff cannot sign them out
- * from here until the server has them.
+ * People signed in on this tablet with no signal, not on the server (decision
+ * 0090): on the list, plainly tagged. Those still kept and sent again are
+ * "Not yet sent"; those refused for good are "Not sent", with why, and never
+ * said to be sent when the signal is back (decision 0124). Staff cannot sign
+ * them out from here until the server has them.
  */
 function UnsentHere({ people }: { people: UnsentPerson[] }) {
   const { t, language } = useStaffI18n();
+  const waiting = people.filter((p) => !p.refused);
+  const refused = people.filter((p) => p.refused);
+  const person = (p: UnsentPerson) => (
+    <>
+      <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
+      <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+        {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+      </p>
+    </>
+  );
   return (
-    <ul
-      className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-notice-line bg-paper"
-      data-testid="not-yet-sent"
-    >
-      {people.map((p) => (
-        <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-3 sm:px-6">
-          <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
-          <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
-            {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
-          </p>
-          <p className="text-sm text-ink-muted tabular-nums">
-            {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
-          </p>
-          <span className="inline-flex items-center rounded-full border border-notice-line bg-notice px-2.5 py-0.5 text-sm font-semibold text-ink">
-            {t('onSite.notSent')}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {waiting.length > 0 && (
+        <ul
+          className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-notice-line bg-paper"
+          data-testid="not-yet-sent"
+        >
+          {waiting.map((p) => (
+            <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-3 sm:px-6">
+              {person(p)}
+              <p className="text-sm text-ink-muted tabular-nums">
+                {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
+              </p>
+              <span className="inline-flex items-center rounded-full border border-notice-line bg-notice px-2.5 py-0.5 text-sm font-semibold text-ink">
+                {t('onSite.notSent')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {refused.length > 0 && (
+        <ul
+          className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-danger/40 bg-paper"
+          data-testid="not-sent-refused"
+        >
+          {refused.map((p) => (
+            <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-3 sm:px-6">
+              {person(p)}
+              <p className="text-sm text-ink-muted tabular-nums">
+                {t('onSite.refusedNote', { time: formatTime(language, p.recordedAt) })}
+              </p>
+              <span className="inline-flex max-w-full items-center rounded-full border border-danger/40 bg-danger/5 px-2.5 py-0.5 text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+                {t('onSite.refused', { reason: t(refusalReason(p.refused ?? 'internal')) })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

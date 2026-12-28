@@ -1,7 +1,6 @@
 // Setup help (decision 0074): staff screens only, so none of it is in the
 // visitor's initial JavaScript.
 import type {
-  ErrorResponse,
   PeopleList,
   PeopleListRequest,
   PreviousRecord,
@@ -11,8 +10,8 @@ import type {
   TeamMember,
   UploadTicket,
 } from '@app/shared';
-import { ApiError, call, send } from '../api.ts';
-import { boundedSend, sendBody } from '../bounded.ts';
+import { call, send } from '../api.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 
 export const setupHelpApi = {
   hostList: (request: PeopleListRequest) =>
@@ -51,32 +50,17 @@ export const setupHelpApi = {
     clientId: string,
     onProgress: (sent: number) => void,
   ): Promise<PreviousRecord> => {
-    const answer = await boundedSend((watch) =>
-      sendBody(
-        {
-          method: 'POST',
-          url: `/api/staff/previous-records?${new URLSearchParams({
-            filename: file.name,
-            clientId,
-            ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-          }).toString()}`,
-          headers: { 'content-type': 'application/octet-stream' },
-          body: file,
-          onProgress,
-        },
-        watch,
-      ),
-    ).catch(() => {
-      throw new ApiError(0, 'network', 'No connection');
-    });
-    let json: unknown = null;
-    try {
-      json = JSON.parse(answer.text);
-    } catch {
-      // Not JSON: the status says what happened.
-    }
-    if (answer.status >= 200 && answer.status < 300) return json as PreviousRecord;
-    const error = (json as Partial<ErrorResponse> | null)?.error;
-    throw new ApiError(answer.status, error?.code ?? 'internal', error?.message ?? 'Not uploaded');
+    const path = `/api/staff/previous-records?${new URLSearchParams({
+      filename: file.name,
+      clientId,
+      ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
+    }).toString()}`;
+    return stallBounded((watch) =>
+      sendWatched<PreviousRecord>('POST', path, undefined, watch, {
+        body: file,
+        headers: { 'content-type': 'application/octet-stream' },
+        onProgress,
+      }),
+    );
   },
 };

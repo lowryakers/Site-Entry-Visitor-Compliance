@@ -2,7 +2,7 @@
 // captions, the "at the gate" switch and the preview's link. Staff screens only.
 import type { SafetyVideoPlayback, SafetyVideoSettings, UploadTicket } from '@app/shared';
 import { ApiError, call, send } from '../api.ts';
-import { boundedSend, sendBody } from '../bounded.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 
 /**
  * The browser's PUT to the bucket, with progress (0 to 1). Given up once it
@@ -12,25 +12,20 @@ import { boundedSend, sendBody } from '../bounded.ts';
  * the bucket checks the signed link when the PUT starts.
  */
 async function putWithProgress(ticket: UploadTicket, file: File, onProgress: (p: number) => void) {
-  const { status } = await boundedSend((watch) =>
-    sendBody(
-      {
-        method: 'PUT',
-        url: ticket.url,
-        headers: ticket.headers,
-        body: file,
-        onProgress: (loaded, total) => {
-          onProgress(loaded / total);
-        },
+  await stallBounded((watch) =>
+    sendWatched('PUT', ticket.url, undefined, watch, {
+      body: file,
+      headers: ticket.headers,
+      onProgress: (loaded, total) => {
+        onProgress(loaded / total);
       },
-      watch,
-    ),
-  ).catch(() => {
-    // Given up or no answer: the same to Setup, which offers Try again.
+    }),
+  ).catch((err: unknown) => {
+    // Given up or no answer ('network'): Setup offers Try again.
+    if (err instanceof ApiError && err.status > 0)
+      throw new ApiError(err.status, 'storage_unavailable', 'The upload did not finish.');
     throw new ApiError(0, 'network', 'No connection');
   });
-  if (status < 200 || status >= 300)
-    throw new ApiError(status, 'storage_unavailable', 'The upload did not finish.');
 }
 
 export const videoApi = {

@@ -15,7 +15,8 @@
 // still show it and retry it.
 import type { UploadTicket } from '@app/shared';
 import { DOCUMENT_MAX_BYTES } from './document-file.ts';
-import { boundedSend, sendBody } from '../bounded.ts';
+import { ApiError } from '../api.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 import type {
   CapError,
   DirectUpload,
@@ -159,28 +160,31 @@ async function putOnce(
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  let status: number;
+  // Its own controller: cancelling the upload gives it up, and none of the
+  // queue's state is touched.
+  const controller = new AbortController();
+  const cancel = () => {
+    controller.abort();
+  };
+  signal.addEventListener('abort', cancel, { once: true });
   try {
-    ({ status } = await boundedSend(
+    await stallBounded(
       (watch) =>
-        sendBody(
-          {
-            method: ticket.method,
-            url: ticket.url,
-            headers: ticket.headers,
-            body: blob,
-            onProgress: (loaded, total) => {
-              onProgress(loaded / total);
-            },
+        sendWatched(ticket.method, ticket.url, undefined, watch, {
+          body: blob,
+          headers: ticket.headers,
+          onProgress: (loaded, total) => {
+            onProgress(loaded / total);
           },
-          watch,
-        ),
-      { signal },
-    ));
-  } catch {
-    throw new PutError(signal.aborted ? -1 : 0);
+        }),
+      { controller },
+    );
+  } catch (err) {
+    if (signal.aborted) throw new PutError(-1);
+    throw new PutError(err instanceof ApiError ? err.status : 0);
+  } finally {
+    signal.removeEventListener('abort', cancel);
   }
-  if (status < 200 || status >= 300) throw new PutError(status);
 }
 
 const sleep = (ms: number) =>
