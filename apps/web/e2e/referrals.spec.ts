@@ -83,9 +83,9 @@ async function adminOf(page: Page, browser: Browser, language: Language) {
   const admin = await context.newPage();
   await useLanguage(admin, language);
   await admin.goto(await latestLinkTo(email));
-  // The staff app is open: its header, with the Entrisa logo.
+  // Signed in: the staff app's first screen (the sign-in screens have the logo too).
   await expect(
-    admin.getByRole('banner').getByRole('link', { name: 'Entrisa', exact: true }),
+    admin.getByRole('heading', { name: CATALOG[language]['onSite.title'] }),
   ).toBeVisible();
   return { context, admin };
 }

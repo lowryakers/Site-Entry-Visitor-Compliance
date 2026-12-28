@@ -383,7 +383,10 @@ function StaffShell() {
           </div>
         </div>
       </header>
+      {/* While the phone menu is open the page behind it is inert: nothing half
+          covered by the menu can be tapped or focused (a tap there closes the menu). */}
       <main
+        inert={menuOpen}
         className={`${COLUMN} flex flex-1 flex-col gap-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:gap-6 sm:pt-8`}
       >
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}
