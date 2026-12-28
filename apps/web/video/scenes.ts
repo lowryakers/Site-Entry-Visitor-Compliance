@@ -32,7 +32,7 @@ export interface SceneContext {
 }
 
 /** How long a screen holds still after its mark: longer than any shot. */
-export const HOLD = 5500;
+export const HOLD = 6500;
 
 /**
  * What the picture shows while a line is spoken. A headline is 3 to 6 words;
@@ -104,26 +104,71 @@ export interface ClipScene extends SceneBase {
   steps?: never;
 }
 
-export type Scene = RecordedScene | ClipScene;
+/** A scene of type-only beats on the canvas (the hook, the wrap): nothing recorded. */
+export interface TypeScene extends SceneBase {
+  shots: readonly Extract<Shot, { kind: 'type' }>[];
+  clip?: never;
+  viewport?: never;
+  steps?: never;
+}
 
-export const isRecorded = (scene: Scene): scene is RecordedScene => !scene.clip;
+export type Scene = RecordedScene | ClipScene | TypeScene;
+
+export const isRecorded = (scene: Scene): scene is RecordedScene =>
+  typeof scene.steps === 'function';
+
+/**
+ * How Kokoro reads a line, where its own reading of the text is not enough
+ * (decision 0121): Kokoro's phonemes for the same words, and a pitch contour
+ * over one stretch of the clip (seconds in the trimmed clip, Hz), resynthesised
+ * by PSOLA in tts-kokoro.py. The caption tracks and the transcript keep the
+ * line as written. The hook is a question, but Kokoro reads it falling, its
+ * "-board" creaky, whatever the punctuation: here "-board" carries the stress,
+ * and "clipboard" is reshaped to rise, about 21% over the rest of the line.
+ * A new reading means measuring again (measure.ts).
+ */
+export interface Reading {
+  phonemes: string;
+  pitch?: { from: number; to: number; points: readonly (readonly [number, number])[] };
+}
+export const READING: Partial<Record<string, Reading>> = {
+  'Still signing visitors in on a clipboard?': {
+    phonemes: 'stˈɪl sˈaɪnɪŋ vˈɪzɪɾɚz ɪn ˌɔn ɐ klɪpbˈɔːɹd?',
+    pitch: {
+      from: 1.595,
+      to: 1.97,
+      points: [
+        [1.61, 210],
+        [1.65, 204],
+        [1.82, 234],
+        [1.87, 254],
+        [1.925, 284],
+        [1.95, 288],
+      ],
+    },
+  },
+};
 
 /** The current recording; bump it on every re-record (file names carry -vN).
  * The posters carry it. 4 was the Deep Teal and warm white look (the floating
  * card, the opener and the end card); 5 is one style throughout (decision
- * 0118): a headline per shot instead of the caption pills, tight crops, rings. */
-export const VERSION = 5;
+ * 0118): a headline per shot instead of the caption pills, tight crops, rings;
+ * 6 pins every headline to one anchor (decision 0121), so the pass poster moves. */
+export const VERSION = 6;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
  * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
  * version 6's sound, unchanged; 8 is VERSION 5, timed to the voice, with the
- * sound made again. Posters keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 8;
+ * sound made again; 9 adds the hook and the wrap, holds each scene's last
+ * headline, pins the headlines and smooths the push-in (decision 0121). Posters
+ * keep VERSION; each name changes only with its file. */
+export const MP4_VERSION = 10;
 /** The caption tracks' own version. 7 was the same text as 6 under new names,
  * served like the videos (strong ETag, ranges) and attached by script after the
  * video's metadata loads, because a <track> in the HTML breaks playback on
- * iOS 18.7 (decision 0062). 8 is the same words at the new timing. */
-export const CAPTIONS_VERSION = 8;
+ * iOS 18.7 (decision 0062). 8 is the same words at the new timing; 9 adds the
+ * hook and the wrap, at the v9 timing; 10 is the v10 timing. */
+export const CAPTIONS_VERSION = 10;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
@@ -151,6 +196,16 @@ async function signAll(page: Page) {
 }
 
 export const SCENES: readonly Scene[] = [
+  {
+    // The hook (decision 0121): one type-only beat before the opener.
+    id: 'hook',
+    cuts: ['full', 'core'],
+    voice: {
+      en: ['Still signing visitors in on a clipboard?'],
+      es: ['¿Todavía registra a sus visitantes en una tabla sujetapapeles?'],
+    },
+    shots: [{ kind: 'type', headline: 'Still signing visitors in on a **clipboard**?' }],
+  },
   {
     id: 'setup',
     viewport: 'staff',
@@ -425,6 +480,16 @@ export const SCENES: readonly Scene[] = [
       await pause(page, HOLD);
     },
   },
+  {
+    // The wrap (decision 0121): one type-only beat, then the end card.
+    id: 'wrap',
+    cuts: ['full', 'core'],
+    voice: {
+      en: ['Every visit, signed and in one place.'],
+      es: ['Cada visita, firmada y en un solo lugar.'],
+    },
+    shots: [{ kind: 'type', headline: 'Every visit, **signed** and in one place.' }],
+  },
 ];
 
 export const scenesOf = (cut: Cut) => SCENES.filter((s) => s.cuts.includes(cut));
@@ -449,34 +514,46 @@ const stamp = (seconds: number) => {
 };
 
 /**
- * The pacing, in seconds (decision 0118): the first line starts `first` in, as
- * the opener's first beat is timed to it; lines in a scene are at most
- * `between` apart, a scene ends `after` its last line, and the end card starts
- * `beforeEnd` after the last line and lasts `endCard`. Every cut falls on a
- * frame (FPS), never later than these.
+ * The pacing, in seconds (decisions 0118, 0121), so each line is heard and its
+ * picture seen: the first line starts `first` in. Every line has a shot of its
+ * own. A screen shot (a screenshot and its ring) opens `lead` before its
+ * line's first word, so the screen is seen before it is named, and holds
+ * `hold.screen` past its line, the push-in still moving, before the next shot
+ * opens; a type-only beat (and the opener) opens on its first word and holds
+ * `hold.type`. The wrap holds `beforeEnd` before the end card, which lasts
+ * `endCard`. Every cut falls on a frame (FPS), never later than these.
  */
 export const TIMING = {
   fps: 30,
-  first: 0.15,
-  between: 0.25,
-  after: 0.3,
-  beforeEnd: 0.5,
+  first: 0.1,
+  lead: 0.3,
+  hold: { screen: 1.5, type: 0.85 },
+  beforeEnd: 1.0,
   endCard: 3.5,
 } as const;
 
+/** A screen shot opens this long before its line's first word; others on it. */
+export const leadOf = (shot: Shot) => (shot.kind === 'screen' ? TIMING.lead : 0);
+/** How long a shot holds past its spoken line before the next one opens. */
+export const holdOf = (shot: Shot) =>
+  shot.kind === 'screen' ? TIMING.hold.screen : TIMING.hold.type;
+
 /** A spoken line in a cut: when its voice clip starts and ends, and its shot,
- * which starts with it (on its first word) and lasts until the next line's. */
+ * which opens at `cut` (its first word, or `lead` before it) and lasts until
+ * the next line's shot opens. */
 export interface Line {
   scene: string;
   /** The line's place in its scene. */
   index: number;
   text: string;
   shot: Shot;
+  /** When its shot opens: its first word, less the shot's lead (0 for the first). */
+  cut: number;
   start: number;
   /** The measured length of its voice clip (spoken.gen.ts). */
   spoken: number;
   end: number;
-  /** When its shot ends: the next line's start, or the end card's. */
+  /** When its shot ends: the next line's cut, or the end card's. */
   until: number;
 }
 
@@ -501,21 +578,37 @@ export function timeline(cut: Cut): Timeline {
   const frame = (t: number) => Math.floor(t * TIMING.fps + 1e-6) / TIMING.fps;
   const lines: Line[] = [];
   let end = 0;
-  for (const [n, scene] of scenesOf(cut).entries()) {
+  for (const scene of scenesOf(cut)) {
     if (scene.shots.length !== scene.voice.en.length)
       throw new Error(`${scene.id}: one shot per spoken line`);
     // A clip with its own sound: its lines follow one another through it.
     const own = scene.clip?.sound === true ? scene.clip.seconds / scene.voice.en.length : 0;
     scene.voice.en.forEach((text, index) => {
-      const gap = index === 0 ? TIMING.after : own ? 0 : TIMING.between;
-      const start = n === 0 && index === 0 ? TIMING.first : frame(end + gap);
-      const spoken = own || spokenOf(text);
       const shot = scene.shots[index] ?? { kind: 'opener' as const };
+      const lead = leadOf(shot);
+      const previous = lines.at(-1);
+      let start: number;
+      let at: number;
+      if (!previous) {
+        // The video's first line: its shot opens the video.
+        start = TIMING.first;
+        at = 0;
+      } else if (own && index > 0) {
+        // A clip speaking for itself runs on, line after line.
+        start = frame(end);
+        at = start;
+      } else {
+        // The last shot holds, then this one opens, its lead before its word.
+        at = frame(end + holdOf(previous.shot));
+        start = at + lead;
+      }
+      const spoken = own || spokenOf(text);
       lines.push({
         scene: scene.id,
         index,
         text,
         shot,
+        cut: at,
         start,
         spoken,
         end: start + spoken,
@@ -526,23 +619,46 @@ export function timeline(cut: Cut): Timeline {
   }
   const endCard = frame(end + TIMING.beforeEnd);
   lines.forEach((line, i) => {
-    line.until = lines[i + 1]?.start ?? endCard;
+    line.until = lines[i + 1]?.cut ?? endCard;
   });
   return { lines, endCard, total: endCard + TIMING.endCard };
 }
 
-/** Every pause in the voice: between two lines of a scene, between scenes, and before the end card. */
-export function voiceGaps(
-  cut: Cut,
-): { after: string; kind: 'line' | 'scene' | 'end'; gap: number }[] {
+/** Every pause after a line: the voice's gap to the next line, and how long
+ * its shot holds past it before the next shot opens (the hold), and the next
+ * shot's lead before its first word. Within a scene, between scenes, and
+ * before the end card. */
+export function voiceGaps(cut: Cut): {
+  after: string;
+  kind: 'line' | 'scene' | 'end';
+  /** The shot the pause closes. */
+  shot: Shot['kind'];
+  gap: number;
+  hold: number;
+  /** The next shot's lead before its first word. */
+  lead: number;
+}[] {
   const { lines, endCard } = timeline(cut);
   return lines.map((line, i) => {
     const next = lines[i + 1];
-    if (!next) return { after: line.text, kind: 'end' as const, gap: endCard - line.end };
+    if (!next) {
+      const gap = endCard - line.end;
+      return {
+        after: line.text,
+        kind: 'end' as const,
+        shot: line.shot.kind,
+        gap,
+        hold: gap,
+        lead: 0,
+      };
+    }
     return {
       after: line.text,
       kind: next.scene === line.scene ? ('line' as const) : ('scene' as const),
+      shot: line.shot.kind,
       gap: next.start - line.end,
+      hold: next.cut - line.end,
+      lead: next.start - next.cut,
     };
   });
 }
@@ -556,13 +672,15 @@ export interface Cue {
 }
 
 /** A cut's spoken lines and their times (the voice, the caption tracks and the
- * transcript): each from its first word until the next line starts. Spanish
+ * transcript): each from its first word until the next line's first word (or
+ * the end card). Spanish
  * lines take their English line's place. */
 export function cues(cut: Cut, language: 'en' | 'es'): Cue[] {
   const scenes = new Map(scenesOf(cut).map((s) => [s.id, s]));
-  return timeline(cut).lines.map((line) => ({
+  const { lines, endCard } = timeline(cut);
+  return lines.map((line, i) => ({
     start: line.start,
-    end: line.until,
+    end: lines[i + 1]?.start ?? endCard,
     text: scenes.get(line.scene)?.voice[language][line.index] ?? line.text,
     scene: line.scene,
   }));
