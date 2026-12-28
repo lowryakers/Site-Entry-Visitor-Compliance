@@ -153,3 +153,13 @@ export function withPassedScreening(
 export const OFFLINE_ALERT_HOURS = 24;
 /** An offline kiosk sign-in not sent after this long is dropped from the tablet, and refused by the API. */
 export const OFFLINE_EXPIRE_DAYS = 7;
+
+/**
+ * The largest body of one sign-in the API takes, in bytes (anything larger is
+ * refused 413): a document's file in base64, a third larger than the file,
+ * and room for the rest. A device checks a kept sign-in against it before
+ * sending (decision 0124): through a proxy the 413 may arrive as a 502 or a
+ * cut connection, and the device would send it again and again.
+ */
+export const signInBodyLimit = (documentMaxBytes: number) =>
+  Math.ceil((documentMaxBytes * 4) / 3) + 256 * 1024;

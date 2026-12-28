@@ -65,11 +65,12 @@ export const previousRecordRoutes =
         if (!Buffer.isBuffer(request.body)) throw badRequest('Upload a CSV or PDF file');
         const data = request.body;
         const who = actor(request);
-        const { filename, coveredFrom, coveredTo } = request.query;
+        const { filename, coveredFrom, coveredTo, clientId } = request.query;
         return withTenant(db, who.orgId, (tx) =>
           uploadPreviousRecord(tx, who, {
             filename,
             data,
+            ...(clientId ? { clientId } : {}),
             ...(coveredFrom && coveredTo ? { coveredFrom, coveredTo } : {}),
           }),
         );

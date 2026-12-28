@@ -97,7 +97,7 @@ describe('brand files', () => {
     // A script is cached as immutable, so a changed script gets a new name
     // (decision 0030, as for fonts in 0028).
     const scripts = readdirSync(join(PUBLIC, 'site')).filter((n) => n.endsWith('.js'));
-    expect(scripts).toContain('menu-v2.js');
+    expect(scripts).toContain('menu-v3.js');
     for (const name of scripts) {
       expect(name, name).toMatch(/-v\d+\.js$/);
       const res = await app.inject({ method: 'GET', url: `/site/${name}` });

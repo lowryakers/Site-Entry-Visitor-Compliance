@@ -4,6 +4,7 @@
 // and visitors who watched the old one watch the new one.
 import type { SafetyVideoPlayback, SafetyVideoSettings } from '@app/shared';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ApiError } from '../../api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { Notice } from '../../ui/ui.tsx';
 import { SaveStatus } from '../parts.tsx';
@@ -61,6 +62,8 @@ export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {})
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [preview, setPreview] = useState<SafetyVideoPlayback | null>(null);
+  // A video whose upload stopped with no answer (decision 0125): Try again sends it again.
+  const [stopped, setStopped] = useState<File | null>(null);
   const saving = useSave();
 
   useEffect(() => {
@@ -72,14 +75,18 @@ export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {})
       .finally(() => onLoaded?.());
   }, [onLoaded]);
 
-  const run = async (work: () => Promise<SafetyVideoSettings>) => {
+  const run = async (work: () => Promise<SafetyVideoSettings>, video?: File) => {
     setError(null);
+    setStopped(null);
     try {
       const next = await saving.run(work);
       setSettings(next);
       setPreview(null);
     } catch (err) {
-      setError(t('setup.saveFailed', { reason: failureReason(err) }));
+      if (video && err instanceof ApiError && err.code === 'network') {
+        setStopped(video);
+        setError(t('video.setup.stalled'));
+      } else setError(t('setup.saveFailed', { reason: failureReason(err) }));
     } finally {
       setProgress(null);
     }
@@ -89,6 +96,10 @@ export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {})
   const video = settings.video;
   const busy = saving.state.saving;
   const max = megabytes(settings.maxBytes);
+  const uploadVideo = (file: File) => {
+    setProgress(0);
+    void run(() => videoApi.upload(file, settings.uploads, setProgress), file);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -109,7 +120,23 @@ export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {})
       ) : (
         <p className="text-ink-muted">{t('video.setup.none')}</p>
       )}
-      {error && <Notice tone="warning">{error}</Notice>}
+      {error && (
+        <div className="flex flex-col gap-2" data-testid="video-error">
+          <Notice tone="warning">{error}</Notice>
+          {stopped && (
+            <div>
+              <SmallButton
+                disabled={busy}
+                onClick={() => {
+                  uploadVideo(stopped);
+                }}
+              >
+                {t('video.setup.tryAgain')}
+              </SmallButton>
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <FileButton
           accept="video/mp4,.mp4"
@@ -120,8 +147,7 @@ export function SafetyVideoSection({ onLoaded }: { onLoaded?: () => void } = {})
               setError(t('video.setup.tooLarge', { mb: max }));
               return;
             }
-            setProgress(0);
-            void run(() => videoApi.upload(file, settings.uploads, setProgress));
+            uploadVideo(file);
           }}
         >
           {video ? t('video.setup.replace') : t('video.setup.choose')}
