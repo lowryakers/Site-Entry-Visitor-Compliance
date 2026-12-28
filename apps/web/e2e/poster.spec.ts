@@ -5,7 +5,7 @@ import { expect, test } from './test.ts';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { signUpSite } from './accounts.ts';
-import { screenIsSound, useLanguage } from './flows.ts';
+import { screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
 const m = CATALOG.en;
@@ -31,7 +31,7 @@ test('the poster’s QR code scans to the site’s sign-in link, and the logo sh
   const company = `Site poster-${info.project.name}`;
 
   // Upload a logo.
-  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.setup'], exact: true }).click();
   await page
     .getByLabel(m['branding.choose'])
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng() });
@@ -41,7 +41,7 @@ test('the poster’s QR code scans to the site’s sign-in link, and the logo sh
   await screenIsSound(page);
 
   // The poster.
-  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.qr'], exact: true }).click();
   await page.getByRole('link', { name: m['poster.print'] }).click();
   const poster = page.getByRole('article', { name: m['poster.open'] });
   await expect(poster.getByText(m['poster.headline'])).toBeVisible();
@@ -86,7 +86,7 @@ test('a site with a brand color gets a strip of it across the top, in print too'
     const json = (await response.json()) as Record<string, unknown>;
     await route.fulfill({ response, json: { ...json, brandColor: '#0B5394' } });
   });
-  await page.getByRole('link', { name: m['nav.qr'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.qr'], exact: true }).click();
   await page.getByRole('link', { name: m['poster.print'] }).click();
   const poster = page.getByRole('article', { name: m['poster.open'] });
   const strip = poster.locator('[data-brand-strip]');

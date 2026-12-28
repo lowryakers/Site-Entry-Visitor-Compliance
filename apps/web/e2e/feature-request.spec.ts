@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
-import { screenIsSound, useLanguage } from './flows.ts';
+import { screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { textsTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
@@ -44,14 +44,20 @@ for (const language of ['en', 'es'] as const) {
     const site = await signUpSiteByRequest(page, label);
     await useLanguage(page, language);
     await page.goto('/app/#today');
-    await expect(page.getByRole('button', { name: m['help.button'] })).toBeVisible();
+    // The staff app's header is there (Help is in it, or at 820px and under in its menu).
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'Entrisa', exact: true }),
+    ).toBeVisible();
     return site;
   }
 
   const parts = (page: Page) => {
     const dialog = page.getByRole('dialog', { name: m['feature.title'] });
     return {
-      help: page.getByRole('button', { name: m['help.button'] }),
+      /** Help: beside Sign out, or at 820px and under in the menu (opened first). */
+      toggleHelp: async () => {
+        await (await staffNav(page)).getByRole('button', { name: m['help.button'] }).click();
+      },
       request: page.getByRole('button', { name: m['feature.button'] }),
       dialog,
       box: dialog.getByLabel(m['feature.label']),
@@ -67,7 +73,7 @@ for (const language of ['en', 'es'] as const) {
     const device = info.project.name;
     await signedIn(page, `feature-${language}-${device}`);
     const p = parts(page);
-    await p.help.click();
+    await p.toggleHelp();
     // The header with Help open never scrolls sideways at 390 px.
     if (device === 'phone-android') await fitsAt(page, 390);
 
@@ -99,7 +105,7 @@ for (const language of ['en', 'es'] as const) {
   }, info) => {
     await signedIn(page, `feature-close-${language}-${info.project.name}`);
     const p = parts(page);
-    await p.help.click();
+    await p.toggleHelp();
 
     await p.request.click();
     await p.box.fill('half a thought');
@@ -136,7 +142,14 @@ for (const language of ['en', 'es'] as const) {
     test.skip(info.project.name !== 'phone-android', 'one run covers the keyboard');
     await signedIn(page, `feature-keys-${language}`);
     const p = parts(page);
-    await p.help.focus();
+    // On a phone Help is in the menu: its button, Enter, then Tab on to Help.
+    const menu = page.locator('button[aria-controls="staff-menu"]');
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    const help = page.locator('#staff-menu').getByRole('button', { name: m['help.button'] });
+    for (let i = 0; i < 12 && !(await help.evaluate((e) => e === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
+    await expect(help).toBeFocused();
     await page.keyboard.press('Enter');
     // Help puts focus on its heading; the button is a few Tabs on.
     for (let i = 0; i < 6 && !(await p.request.evaluate((e) => e === document.activeElement)); i++)
@@ -171,7 +184,7 @@ for (const language of ['en', 'es'] as const) {
     await page.route('**/api/staff/feature-requests', (route) =>
       route.abort('internetdisconnected'),
     );
-    await p.help.click();
+    await p.toggleHelp();
     await p.request.click();
     await p.box.fill('Kept when the network drops');
     await p.send.click();
@@ -196,7 +209,7 @@ for (const language of ['en', 'es'] as const) {
         type: 'scrollWidth',
         description: `${language} ${at}: ${String(scroll)}`,
       });
-      await p.help.click();
+      await p.toggleHelp();
       await page.evaluate(() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       });
@@ -218,7 +231,7 @@ for (const language of ['en', 'es'] as const) {
       });
       await fitsAt(page, width);
       await shoot(page, page.locator('header'), `${language}-${at}-thanks`);
-      await p.help.click();
+      await p.toggleHelp();
       await expect(p.request).toHaveCount(0);
     }
   });

@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
 import { billingOn, CHECKOUT_TITLE, checkoutSteps, PRICE_IDS } from './billing-double.ts';
-import { screenIsSound, useLanguage } from './flows.ts';
+import { screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { emailCount, subjectsTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
@@ -38,7 +38,8 @@ for (const plan of ['monthly', 'yearly'] as const) {
     const yearly = panel.getByRole('button', {
       name: m['start.trialYearly'].replace('{price}', String(PRICES.yearly)),
     });
-    await expect(monthly).toHaveClass(/bg-accent/);
+    // Filled: the screen's one orange "start" action (decision 0129).
+    await expect(monthly).toHaveClass(/\bbtn-cta\b/);
     await expect(yearly).toBeVisible();
     await expect(
       panel.getByText(m['start.trialThen'].replace('{price}', String(PRICES.monthly))),
@@ -91,7 +92,7 @@ for (const language of ['en', 'es'] as const)
 
     // Straight on to "Your site is ready" while the webhook is still on its
     // way: the trial is done there too, never "Start free trial" again.
-    await page.getByRole('link', { name: l['nav.onSite'] }).click();
+    await (await staffNav(page)).getByRole('link', { name: l['nav.onSite'] }).click();
     await expect(page.getByRole('heading', { name: l['start.title'] })).toBeVisible();
     await expect(steps(page, language).nth(0)).toContainText(l['start.done']);
     await expect(page.getByRole('button', { name: l['start.trialAction'] })).toHaveCount(0);
@@ -108,8 +109,9 @@ for (const language of ['en', 'es'] as const)
     await expect(page.getByText(l['billing.started'])).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole('heading', { name: l['start.title'] })).toBeVisible();
     await expect(steps(page, language).nth(0)).toContainText(l['start.done']);
+    // The poster is now the filled (Deep Teal) button.
     await expect(page.getByRole('link', { name: l['start.posterAction'] })).toHaveClass(
-      /bg-accent/,
+      /\bbtn-primary\b/,
     );
     await expect(page.getByRole('button', { name: l['start.trialAction'] })).toHaveCount(0);
 

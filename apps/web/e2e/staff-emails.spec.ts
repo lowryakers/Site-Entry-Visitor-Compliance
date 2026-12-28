@@ -24,7 +24,7 @@ import type {
 import { shownQuestions } from '@app/shared/rules';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest, type Site } from './accounts.ts';
-import { E2E_PHONE, screenIsSound, useLanguage } from './flows.ts';
+import { E2E_PHONE, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
@@ -193,7 +193,11 @@ for (const language of ['en', 'es'] as const) {
     await page.goto('/app/visits/00000000-0000-4000-8000-000000000000');
     const errorId = ((await (await refused).json()) as { error: { id: string } }).error.id;
     expect(errorId).toMatch(/^[\w-]{4,}$/);
-    const help = page.getByRole('button', { name: m['help.button'] });
+    // Help is beside Sign out, or at 820px and under in the menu. Closing
+    // Help puts focus back on what opened it: Help, or the menu's button.
+    const help = (await staffNav(page)).getByRole('button', { name: m['help.button'] });
+    const menuButton = page.locator('button[aria-controls="staff-menu"]');
+    const opener = (await menuButton.isVisible()) ? menuButton : help;
     await expect(help).toHaveAttribute('aria-expanded', 'false');
     await help.click();
     const panel = page.getByRole('region', { name: m['help.title'] });
@@ -212,6 +216,6 @@ for (const language of ['en', 'es'] as const) {
     await shoot(page, page.locator('header'), `help-${language}-${device}`);
     await panel.getByRole('button', { name: m['help.close'] }).click();
     await expect(panel).toHaveCount(0);
-    await expect(help).toBeFocused();
+    await expect(opener).toBeFocused();
   });
 }

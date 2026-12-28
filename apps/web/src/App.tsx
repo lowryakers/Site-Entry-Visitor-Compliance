@@ -12,16 +12,10 @@ function Home() {
       title={t('app.name')}
       footer={
         <>
-          <Link
-            href="/signup"
-            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) bg-accent px-5 text-base font-semibold text-accent-ink hover:brightness-110"
-          >
+          <Link href="/signup" className="btn btn-primary">
             {t('home.signup')}
           </Link>
-          <Link
-            href="/login"
-            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-line bg-paper px-5 text-base font-semibold text-ink hover:bg-surface"
-          >
+          <Link href="/login" className="btn btn-secondary">
             {t('home.login')}
           </Link>
         </>

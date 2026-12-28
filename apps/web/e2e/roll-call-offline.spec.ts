@@ -7,7 +7,7 @@ import type { RollCall, RollCallSummary, VisitSummary } from '@app/shared';
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
+import { driverArrives, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
@@ -376,7 +376,7 @@ for (const language of ['en', 'es'] as const) {
     await shot('roll-call-joined');
 
     // Signing out takes everything this staff member kept on the phone.
-    await page.getByRole('button', { name: l['nav.signOut'] }).click();
+    await (await staffNav(page)).getByRole('button', { name: l['nav.signOut'] }).click();
     await expect(page).toHaveURL(/\/login/);
     expect(
       await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:'))),
