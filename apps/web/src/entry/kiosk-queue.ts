@@ -353,8 +353,13 @@ export const flush = oneAtATime(
         return 'later';
       }
       for (const r of answer.results) {
-        if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
-        else {
+        if ('outcome' in r) await forget(token, r.clientId);
+        else if (r.error.code === 'offline_expired') {
+          // Too old by the server's clock: said like the device's own expiry (decision 0094).
+          const k = read(token).find((x) => x.request.clientId === r.clientId);
+          if (k) onExpired?.(k);
+          await forget(token, r.clientId);
+        } else {
           write(
             token,
             read(token).map((k) =>

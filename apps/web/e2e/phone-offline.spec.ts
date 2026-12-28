@@ -525,6 +525,136 @@ test('a sign-out kept on the phone is deleted at 7 days and a minute, with its p
   expect(await waitingOnPhone(page)).toEqual([]);
 });
 
+/** What the phone keeps as given up unsent, as stored: what and why. */
+const unsentOnPhone = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('entrisa:phone:unsent:'))
+      .flatMap(
+        (k) => JSON.parse(localStorage.getItem(k) ?? '[]') as { what: string; why: string }[],
+      )
+      .map((u) => `${u.what} ${u.why}`),
+  );
+
+/**
+ * Waits until every IndexedDB write the phone queued before now has finished
+ * and the code waiting on it has run: two writes of its own on the kept files'
+ * store, which IndexedDB runs after every earlier one.
+ */
+const filesSettled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open('entrisa-kiosk', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('files');
+        r.onsuccess = () => {
+          resolve(r.result);
+        };
+        r.onerror = () => {
+          reject(new Error('open'));
+        };
+      });
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').delete('none');
+        tx.oncomplete = () => {
+          resolve();
+        };
+      });
+      db.close();
+    }
+  });
+
+test('focus, pageshow and visibilitychange at once: each expired sign-in is said once (decision 0128)', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phwake-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // A second sign-in kept from an earlier day with no signal: two waiting.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((x) => x.startsWith('entrisa:kiosk:queue:')) ?? '';
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      request: { clientId: string; passToken: string; recordedAt: string };
+    }[];
+    const first = list[0];
+    if (!first) throw new Error('nothing kept');
+    const earlier = structuredClone(first);
+    earlier.request.clientId = crypto.randomUUID();
+    earlier.request.passToken = `${first.request.passToken.slice(0, -4)}AAAA`;
+    earlier.request.recordedAt = new Date(
+      Date.parse(first.request.recordedAt) - 60_000,
+    ).toISOString();
+    localStorage.setItem(key, JSON.stringify([earlier, first]));
+  });
+  expect(await keptSignIns(page)).toHaveLength(2);
+  // 7 days and a minute later, the phone is picked up again: the browser says
+  // focus, pageshow and visibilitychange together, as a phone does on waking.
+  await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => keptSignIns(page)).toEqual([]);
+  await filesSettled(page);
+  // Each of the two said once: no line twice.
+  expect(await unsentOnPhone(page)).toEqual(['signIn expired', 'signIn expired']);
+  const lines = page
+    .getByTestId('phone-not-sent')
+    .getByText(p['phone.notSent.signIn.expired'].split('{time}')[0] ?? '');
+  await expect(lines).toHaveCount(2);
+});
+
+test('a kept sign-in the site says is past 7 days is said on the phone, not dropped silently (decision 0094)', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phsrvexp-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // Signed out too, with no signal: a sign-in and its sign-out kept.
+  await signOut(page, 'en');
+  // Kept just under 7 days by the phone's clock; by the time it reaches the
+  // site it is past them (its answer: offline_expired).
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await context.route('**/api/entry/*/offline-visits', async (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    await route.fulfill({
+      json: {
+        results: body.signIns.map((s) => ({
+          clientId: s.clientId,
+          error: { code: 'offline_expired', message: 'This was kept for more than 7 days' },
+        })),
+      },
+    });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  // Said once, as the phone's own 7 days are: the sign-in, and nothing for its sign-out.
+  await expect.poll(() => unsentOnPhone(page)).toEqual(['signIn expired']);
+  const notSent = page.getByTestId('phone-not-sent').first();
+  await expect(notSent).toContainText(p['phone.notSent.signIn.expired'].split('{time}')[0] ?? '');
+  await expect(notSent).not.toContainText(
+    p['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
+  );
+  await screenIsSound(page);
+  // Nothing of it is left on the phone.
+  const kept = await everythingKept(page);
+  expect(kept).not.toContain('Ana Phone');
+});
+
 test('the storage check finds an answer kept inside the kept form and one kept beside it', async ({
   page,
 }, info) => {
