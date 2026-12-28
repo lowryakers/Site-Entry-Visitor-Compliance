@@ -61,8 +61,6 @@ const pathOf = (text: string, pattern: RegExp) => {
   return new URL(found).pathname;
 };
 
-test.skip(({ isMobile }) => !isMobile, 'a contractor’s own phone');
-
 for (const language of ['en', 'es'] as const) {
   test(`${language}: the contractor's email, the upload page and the opt-out`, async ({
     page,

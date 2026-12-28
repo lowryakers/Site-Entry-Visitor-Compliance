@@ -5,7 +5,7 @@
 // field edges, and saved for review (apps/web/.e2e/screenshots/staff-emails-*.png).
 //
 // Whether an alert went through is the outbox's own result, which the e2e API
-// (EMAIL_TRANSPORT=log) never refuses; the API suite proves the note from a real
+// (EMAIL_TRANSPORT=file) never refuses; the API suite proves the note from a real
 // refused send (apps/api/test/api/staff-emails.test.ts). Here the API's answer
 // is marked, to check what the note looks like and that it reads well.
 //

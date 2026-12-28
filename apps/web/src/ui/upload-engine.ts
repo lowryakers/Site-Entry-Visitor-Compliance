@@ -8,12 +8,15 @@
 // One DirectUpload per file slot. It starts the moment a file is chosen:
 // photos are shrunk (off the main thread where the browser can), the exact
 // bytes to send are hashed (SHA-256), then the upload is issued and sent in
-// the background with progress, a 60-second timeout and two retries. Uploads
+// the background with progress and two retries, each given up only once it
+// stops moving (decision 0125), never for being slow. Uploads
 // live in a module-level registry, so one started on the document step keeps
 // going while the visitor reads and signs, and the confirmation screen can
 // still show it and retry it.
 import type { UploadTicket } from '@app/shared';
 import { DOCUMENT_MAX_BYTES } from './document-file.ts';
+import { ApiError } from '../api.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 import type {
   CapError,
   DirectUpload,
@@ -27,7 +30,6 @@ export const PHOTO_MAX_EDGE = 2000;
 export const JPEG_QUALITY = 0.82;
 /** Smaller photos that already fit are sent as they are. */
 export const SHRINK_OVER_BYTES = 1024 * 1024;
-const PUT_TIMEOUT_MS = 60_000;
 const PUT_RETRIES = 2;
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
 type AllowedType = (typeof ALLOWED)[number];
@@ -135,7 +137,7 @@ export async function prepareForUpload(
   return { error: file.size > DOCUMENT_MAX_BYTES ? 'tooLarge' : 'unreadable' };
 }
 
-/** A PUT that answered with something other than 2xx (or never answered). */
+/** A PUT that answered with something other than 2xx (or never answered: 0, or -1 cancelled). */
 class PutError extends Error {
   override name = 'PutError';
   readonly status: number;
@@ -145,38 +147,44 @@ class PutError extends Error {
   }
 }
 
-function putOnce(
+/**
+ * One PUT of the file to its signed link. Given up once it stops moving, by
+ * the stall rule that allows for the device's network buffer (bounded.ts,
+ * decision 0125), never for taking long. The link's 10 minutes do not cut
+ * it off: the bucket checks the link when the PUT starts. A single signed
+ * PUT cannot be resumed, so a retry sends the file from its start.
+ */
+async function putOnce(
   ticket: UploadTicket,
   blob: Blob,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(ticket.method, ticket.url);
-    xhr.timeout = PUT_TIMEOUT_MS;
-    for (const [name, value] of Object.entries(ticket.headers)) xhr.setRequestHeader(name, value);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new PutError(xhr.status));
-    };
-    xhr.onerror = () => {
-      reject(new PutError(0));
-    };
-    xhr.ontimeout = () => {
-      reject(new PutError(0));
-    };
-    xhr.onabort = () => {
-      reject(new PutError(-1));
-    };
-    signal.addEventListener('abort', () => {
-      xhr.abort();
-    });
-    xhr.send(blob);
-  });
+  // Its own controller: cancelling the upload gives it up, and none of the
+  // queue's state is touched.
+  const controller = new AbortController();
+  const cancel = () => {
+    controller.abort();
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    await stallBounded(
+      (watch) =>
+        sendWatched(ticket.method, ticket.url, undefined, watch, {
+          body: blob,
+          headers: ticket.headers,
+          onProgress: (loaded, total) => {
+            onProgress(loaded / total);
+          },
+        }),
+      { controller },
+    );
+  } catch (err) {
+    if (signal.aborted) throw new PutError(-1);
+    throw new PutError(err instanceof ApiError ? err.status : 0);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
 }
 
 const sleep = (ms: number) =>
@@ -198,6 +206,7 @@ async function put(
     } catch (err) {
       const status = err instanceof PutError ? err.status : 0;
       const retryable = status === 0 || status >= 500;
+      // A link past its end is refused (403, not retried): Retry asks for a new one.
       if (signal.aborted || !retryable || attempt >= PUT_RETRIES) throw err;
       await sleep(1000 * 2 ** attempt);
     }

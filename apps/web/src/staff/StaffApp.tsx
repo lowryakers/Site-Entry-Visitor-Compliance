@@ -18,7 +18,7 @@ import {
 } from './checkout-from-start.ts';
 import { CancelPage } from './CancelPage.tsx';
 import { HELP_PANEL_ID, HelpPanel } from './HelpPanel.tsx';
-import { forget, rememberSession, savedSession } from './offline.ts';
+import { forget, rememberSession, savedSession, sessionEnded } from './offline.ts';
 import { OnSitePage } from './OnSitePage.tsx';
 import { PosterPage } from './PosterPage.tsx';
 import { PreviewPage } from './PreviewPage.tsx';
@@ -160,9 +160,10 @@ function StaffShell() {
       },
       (e: unknown) => {
         if (e instanceof ApiError && e.code === 'unauthorized') {
-          // The session ended: what it kept on this phone goes with it.
+          // The session ended: what it kept on this phone goes with it, but a
+          // roll call not yet sent, kept for the next sign-in (decision 0122).
           const saved = savedSession();
-          if (saved) forget(saved.user.id);
+          if (saved) sessionEnded(saved.user.id);
           navigate('~/login', { replace: true });
         } else if (e instanceof ApiError && e.code === 'network') {
           // No signal: open with who was signed in last, so the roll call works (decision 0071).

@@ -6,7 +6,7 @@
 // can be forwarded to a carrier (driver, phone, trailer, bill of lading) and
 // carries no booker power. Both stop working at arrival, cancel, no-show, or
 // 12 hours after the slot (app.resolve_booking_token).
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto';
 import {
   BOOKING_KINDS,
   CONFIRMATION_ALPHABET,
@@ -433,17 +433,128 @@ export interface BookInput {
   email: string;
   reference?: string | null | undefined;
   language: 'en' | 'es';
+  /** The page's key for this booking (decision 0126), when it sent one. */
+  resendKey?: string | undefined;
+}
+
+/** How long a resend is answered with the booking it repeats (decision 0126). */
+export const RESEND_WINDOW_MS = 24 * 60 * 60_000;
+
+/**
+ * A booking's two links, shown once. With the page's resend key (decision
+ * 0126) they are HMAC-SHA256, under BOOKING_LINK_SECRET, of the key and the
+ * booking's own id, so a resend can show the same links again while only
+ * hashes are stored: neither the key, the links nor the secret is in the
+ * database, and without the secret the links cannot be worked out. Without a
+ * key, random as before.
+ */
+export function bookingTokens(secret: string, resendKey: string | undefined, bookingId: string) {
+  if (!resendKey) return { manageToken: newToken(), detailsToken: newToken() };
+  const derive = (purpose: string) =>
+    createHmac('sha256', secret)
+      .update(`booking-link:${purpose}:${resendKey}:${bookingId}`)
+      .digest()
+      .subarray(0, 24)
+      .toString('base64url');
+  return { manageToken: derive('manage'), detailsToken: derive('details') };
+}
+
+/**
+ * What makes a request this booking (decision 0126), as a SHA-256: the
+ * booker's email (lowercased, trimmed), the kind (the booking's visitor type),
+ * the time, the booker's name and company, and the reference. Not the
+ * language, which only chooses the email's language. No value is stored.
+ */
+function resendFingerprint(input: BookInput): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        input.email.trim().toLowerCase(),
+        input.kind,
+        new Date(input.startsAt).toISOString(),
+        input.name.trim(),
+        input.company.trim(),
+        input.reference?.trim() || null,
+      ]),
+    )
+    .digest('hex');
+}
+
+const resendConflict = () =>
+  new HttpError(
+    409,
+    'resend_conflict',
+    'This booking was already sent with other details, or too long ago. Book again.',
+  );
+
+/** What the booking page is told: the booking, its check-in and both links. */
+async function bookResult(
+  tx: TenantTx,
+  ids: { locationId: string },
+  booking: { id: string; email: string },
+  tokens: { manageToken: string; detailsToken: string },
+  publicUrl: string,
+) {
+  const summary = await summaryOf(tx, booking.id, null);
+  return {
+    ...summary,
+    checkInUrl: checkInUrl(publicUrl, await qrToken(tx, ids.locationId), tokens.detailsToken),
+    email: booking.email,
+    ...tokens,
+  };
 }
 
 export async function book(
   tx: TenantTx,
   ids: { orgId: string; locationId: string },
   input: BookInput,
-  publicUrl: string,
+  server: { publicUrl: string; linkSecret: string },
   now = new Date(),
 ) {
+  const { publicUrl, linkSecret } = server;
   // Under the site's lock, so parallel requests are counted one after another.
   const row = await lockSettings(tx, ids.locationId);
+  // A resend (decision 0126), or the same booking sent twice at once: under the
+  // same lock, so the second finds the first. It gets the booking back only
+  // with the same details, within 24 hours, and while the links can still be
+  // worked out (the secret unchanged); otherwise a 409, with no booking and no
+  // links, so a key alone never opens a booking. The unique index
+  // bookings_resend_key (per site, as this lookup) stands behind it.
+  const resendKey = input.resendKey?.toLowerCase();
+  const resend = resendKey
+    ? { keyHash: hashToken(resendKey), fingerprint: resendFingerprint(input) }
+    : null;
+  if (resend) {
+    const earlier = await tx
+      .selectFrom('bookings')
+      .select([
+        'id',
+        'booker_email',
+        'created_at',
+        'resend_fingerprint',
+        'manage_token_hash',
+        'details_token_hash',
+      ])
+      .where('location_id', '=', ids.locationId)
+      .where('resend_key_hash', '=', resend.keyHash)
+      .executeTakeFirst();
+    if (earlier) {
+      const tokens = bookingTokens(linkSecret, resendKey, earlier.id);
+      const same =
+        earlier.resend_fingerprint === resend.fingerprint &&
+        now.getTime() - new Date(earlier.created_at).getTime() < RESEND_WINDOW_MS &&
+        hashToken(tokens.manageToken) === earlier.manage_token_hash &&
+        hashToken(tokens.detailsToken) === earlier.details_token_hash;
+      if (!same) throw resendConflict();
+      return bookResult(
+        tx,
+        ids,
+        { id: earlier.id, email: earlier.booker_email },
+        tokens,
+        publicUrl,
+      );
+    }
+  }
   // Per email at this site: an hour, and a day (as sign-in links, #53).
   const counts = await tx
     .selectFrom('bookings')
@@ -474,12 +585,13 @@ export async function book(
     if (tries > 20) throw new Error('no free confirmation code');
     code = confirmationCode();
   }
-  const manageToken = newToken();
-  const detailsToken = newToken();
+  const bookingId = randomUUID();
+  const { manageToken, detailsToken } = bookingTokens(linkSecret, resendKey, bookingId);
   const status: BookingStatus = row.require_approval ? 'requested' : 'booked';
   const booking = await tx
     .insertInto('bookings')
     .values({
+      id: bookingId,
       org_id: ids.orgId,
       location_id: ids.locationId,
       kind: input.kind,
@@ -494,6 +606,8 @@ export async function book(
       confirmation_code: code,
       manage_token_hash: hashToken(manageToken),
       details_token_hash: hashToken(detailsToken),
+      resend_key_hash: resend?.keyHash ?? null,
+      resend_fingerprint: resend?.fingerprint ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -508,14 +622,13 @@ export async function book(
   };
   await queueBookerEmail(tx, booking.id, status === 'requested' ? 'requested' : 'confirmed', links);
   if (status === 'requested') await queueStaffRequest(tx, booking.id, publicUrl);
-  const summary = await summaryOf(tx, booking.id, null);
-  return {
-    ...summary,
-    checkInUrl: checkInUrl(publicUrl, await qrToken(tx, ids.locationId), detailsToken),
-    email: input.email,
-    detailsToken,
-    manageToken,
-  };
+  return bookResult(
+    tx,
+    ids,
+    { id: booking.id, email: input.email },
+    { manageToken, detailsToken },
+    publicUrl,
+  );
 }
 
 // ── A booking's views ───────────────────────────────────────────────────────

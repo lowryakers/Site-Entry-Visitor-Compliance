@@ -632,13 +632,12 @@ const storedNow = (page: Page) =>
     databases: (await indexedDB.databases()).map((db) => db.name),
   }));
 
-// Two tests, each with its own reload, so neither runs near the time limit on
-// an iPhone; between them every staff view is covered (decision 0129).
-test('On site, the visit log and invites work in this tab only, call no server, and a reload puts them back', async ({
-  page,
-}) => {
-  const d = DEMO.en;
-  const m = CATALOG.en;
+/**
+ * The staff views work in this tab only, call no server, and a reload puts every
+ * sample back. One test per view, each from a fresh /try: the demo opened at a
+ * phone's width, what the check-in keeps noted, then every request watched.
+ */
+async function staffSample(page: Page) {
   await useLanguage(page, 'en');
   await page.setViewportSize({ width: 390, height: 800 });
   await openDemo(page);
@@ -647,7 +646,20 @@ test('On site, the visit log and invites work in this tab only, call no server, 
   const seen = watchRequests(page);
   const panel = () => page.getByRole('tabpanel');
   const status = (text: string) => panel().getByRole('status').filter({ hasText: text });
+  /** Nothing but the app's own files the whole way, and nothing new kept in the browser. */
+  const nothingLeftTheTab = async () => {
+    // No API call, no write.
+    expect(seen).toEqual([]);
+    // Storage is as the check-in left it.
+    expect(await storedNow(page)).toEqual(stored);
+  };
+  return { d: DEMO.en, m: CATALOG.en, panel, status, nothingLeftTheTab };
+}
 
+test('staff views, on site: sign out, print and roll call stay in this tab, and a reload puts them back', async ({
+  page,
+}) => {
+  const { d, panel, status, nothingLeftTheTab } = await staffSample(page);
   // On site: sign out with its confirm step, roll call, print.
   await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
   await panel()
@@ -671,6 +683,30 @@ test('On site, the visit log and invites work in this tab only, call no server, 
   ).toBeVisible();
   await panel().getByRole('button', { name: d['demoTab.desk.back'] }).click();
 
+  await nothingLeftTheTab();
+
+  // A reload puts every sample back.
+  await page.reload();
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
+  await expect(panel().getByText(d['demoTab.desk.count'].replace('{n}', '5'))).toBeVisible();
+  await expect(panel().getByText('Alex Morgan')).toBeVisible();
+});
+
+test('staff views, visit log: search, views, filters and exports stay in this tab', async ({
+  page,
+}) => {
+  const { d, panel, status, nothingLeftTheTab } = await staffSample(page);
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
+  // As the on-site test leaves it: Alex Morgan signed out (the "on site" view counts four).
+  await panel()
+    .getByRole('button', { name: `${d['demoTab.desk.signOut']}: Alex Morgan` })
+    .click();
+  await panel()
+    .getByRole('button', {
+      name: d['demoTab.desk.confirmSignOut'].replace('{name}', 'Alex Morgan'),
+    })
+    .click();
+  await expect(panel().getByText(d['demoTab.desk.count'].replace('{n}', '4'))).toBeVisible();
   // Visit log: search, the views, nothing found, Clear filters, the auditor's buttons.
   await goTo(page, d, view('visit-log'));
   const rows = panel().getByTestId('demo-log-rows').getByRole('listitem');
@@ -714,6 +750,14 @@ test('On site, the visit log and invites work in this tab only, call no server, 
   await expect(status(d['demoStaff.x.shareNote'])).toBeVisible();
   await expectAccessible(page);
 
+  await nothingLeftTheTab();
+});
+
+test('staff views, invites: an invite added and cancelled stays in this tab, and a reload takes it away', async ({
+  page,
+}) => {
+  const { d, m, panel, status, nothingLeftTheTab } = await staffSample(page);
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
   // Invites: checked like the real form, then added to the list; cancel works.
   await goTo(page, d, view('invites'));
   await panel().getByRole('button', { name: d['demoStaff.invites.send'] }).click();
@@ -734,33 +778,19 @@ test('On site, the visit log and invites work in this tab only, call no server, 
   await expect(invite).toContainText(d['demoStaff.invites.status.canceled']);
   await expectAccessible(page);
 
-  // Nothing but the app's own files the whole way: no API call, no write.
-  expect(seen).toEqual([]);
-  // Nothing new kept in the browser: storage is as the check-in left it.
-  expect(await storedNow(page)).toEqual(stored);
+  await nothingLeftTheTab();
 
   // A reload puts every sample back.
   await page.reload();
   await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
-  await expect(panel().getByText(d['demoTab.desk.count'].replace('{n}', '5'))).toBeVisible();
-  await expect(panel().getByText('Alex Morgan')).toBeVisible();
   await goTo(page, d, view('invites'));
   await expect(panel().getByText('Test Visitor')).toHaveCount(0);
 });
 
-test('the QR code and setup work in this tab only, call no server, and a reload puts them back', async ({
+test('staff views, QR code: copy, poster and tablet stay in this tab; Open sign-in page stays in the demo', async ({
   page,
 }) => {
-  const d = DEMO.en;
-  await useLanguage(page, 'en');
-  await page.setViewportSize({ width: 390, height: 800 });
-  await openDemo(page);
-  // What the check-in itself keeps (its language, its offline sentence) before any sample is used.
-  const stored = await storedNow(page);
-  const seen = watchRequests(page);
-  const panel = () => page.getByRole('tabpanel');
-  const status = (text: string) => panel().getByRole('status').filter({ hasText: text });
-
+  const { d, panel, status, nothingLeftTheTab } = await staffSample(page);
   await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
   // QR code: copy (or the sample note), the poster, the tablet; Open sign-in page stays in the demo.
   await goTo(page, d, view('qr'));
@@ -787,6 +817,13 @@ test('the QR code and setup work in this tab only, call no server, and a reload 
   );
   await expect(page).toHaveURL(/\/e\/demo_sample_foods_entry$/);
 
+  await nothingLeftTheTab();
+});
+
+test('staff views, setup: changes stay in this tab, and a reload puts every sample back', async ({
+  page,
+}) => {
+  const { d, panel, status, nothingLeftTheTab } = await staffSample(page);
   // Setup: switches, the welcome line's counter, the record period, a read-only type, an agreement.
   await page.getByRole('tab', { name: d['demoTab.tab.setup'] }).click();
   const weekly = panel().getByRole('switch', { name: d['demoStaff.emails.weekly'] });
@@ -811,10 +848,7 @@ test('the QR code and setup work in this tab only, call no server, and a reload 
   await panel().getByRole('button', { name: d['demoStaff.branding.choose'] }).click();
   await expectAccessible(page);
 
-  // Nothing but the app's own files the whole way: no API call, no write.
-  expect(seen).toEqual([]);
-  // Nothing new kept in the browser: storage is as the check-in left it.
-  expect(await storedNow(page)).toEqual(stored);
+  await nothingLeftTheTab();
 
   // A reload puts every sample back.
   await page.reload();

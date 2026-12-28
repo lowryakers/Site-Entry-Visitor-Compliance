@@ -10,6 +10,7 @@ import {
   SCHEDULING_PAGES,
   SITEMAP_PATHS,
 } from '../api/src/site/registry.ts';
+import { e2eSlowLine } from './scripts/e2e-slow-line.ts';
 
 // The API's address in development and in browser tests (which run their own).
 // The public website (front page, legal pages, help and guides, /health, the
@@ -79,7 +80,13 @@ function chunkAddresses(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), chunkAddresses()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    chunkAddresses(),
+    // The browser tests only: a slow line to the API, made in this server (decision 0125).
+    ...(process.env.E2E_BUCKET_ENDPOINT ? [e2eSlowLine(target)] : []),
+  ],
   server: { proxy: api },
   // In the browser tests files go to a test bucket (decision 0058): its origins
   // join connect-src exactly as the API adds them in production.

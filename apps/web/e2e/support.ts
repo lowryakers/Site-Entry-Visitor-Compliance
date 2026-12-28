@@ -32,6 +32,27 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
+/**
+ * Until the page has not scrolled for three frames in a row: a smooth scroll
+ * (html{scroll-behavior:smooth}, a focus moving on and off screen, an anchor
+ * jump) has ended. Measured in the page, a frame at a time.
+ */
+export const scrollSettled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = scrollY;
+        let still = 0;
+        const tick = () => {
+          still = scrollY === last ? still + 1 : 0;
+          last = scrollY;
+          if (still >= 3) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const { overflow, wide } = await page.evaluate(() => {

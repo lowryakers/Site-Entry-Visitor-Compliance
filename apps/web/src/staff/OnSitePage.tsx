@@ -3,11 +3,11 @@
 // someone who left without signing out.
 import type { BillingState, UploadMode, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Notice } from '../ui/ui.tsx';
+import { Button, Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
 import {
@@ -141,9 +141,15 @@ export function OnSitePage({
     };
   }, []);
 
+  // Polls can overlap (the 30-second timer, a sign-out's own reload): only the
+  // latest one asked is applied, so an older list never brings back someone
+  // signed out since, nor is saved for an offline roll call (decision 0128).
+  const asked = useRef(0);
   const load = useCallback(() => {
+    const mine = ++asked.current;
     staffApi.onSite().then(
       (v) => {
+        if (mine !== asked.current) return;
         const now = new Date();
         setVisits(v);
         // Sent ones are now in the server's list: read the tablet's again with it.
@@ -155,6 +161,7 @@ export function OnSitePage({
         saveOnSite(userId, v, now);
       },
       () => {
+        if (mine !== asked.current) return;
         setFailed(true);
         setSaved(savedOnSite(userId));
       },
@@ -173,9 +180,13 @@ export function OnSitePage({
   // button is quiet.
   const nobodyHere = visits !== null && !failed && visits.length === 0 && unsent.length === 0;
 
-  const signOut = async (id: string) => {
+  // A sign-out that did not go through: said until dismissed or tried again,
+  // never cleared by the next poll (decision 0128).
+  const [signOutFailed, setSignOutFailed] = useState<{ id: string; name: string } | null>(null);
+  const signOut = async (id: string, name: string) => {
+    setSignOutFailed(null);
     await staffApi.signOutVisit(id).catch(() => {
-      setFailed(true);
+      setSignOutFailed({ id, name });
     });
     setConfirming(null);
     load();
@@ -245,6 +256,32 @@ export function OnSitePage({
         <SavedOnSite saved={saved} />
       ) : (
         failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>
+      )}
+      {signOutFailed && (
+        <Notice tone="warning">
+          <div className="flex flex-col items-start gap-3">
+            <p className="[overflow-wrap:anywhere]">
+              {t('onSite.signOutFailed', { name: signOutFailed.name })}
+            </p>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button
+                onClick={() => {
+                  void signOut(signOutFailed.id, signOutFailed.name);
+                }}
+              >
+                {t('onSite.signOutRetry')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSignOutFailed(null);
+                }}
+              >
+                {t('onSite.signOutDismiss')}
+              </Button>
+            </div>
+          </div>
+        </Notice>
       )}
       {unsent.length > 0 && <UnsentHere people={unsent} />}
       {visits?.length === 0 && unsent.length === 0 && (
@@ -316,7 +353,7 @@ export function OnSitePage({
                   <>
                     <button
                       type="button"
-                      onClick={() => void signOut(v.id)}
+                      onClick={() => void signOut(v.id, v.visitorName)}
                       className={`${BTN_DANGER} ${BTN_ROW} max-w-full [overflow-wrap:anywhere]`}
                     >
                       {t('onSite.confirmSignOut', { name: v.visitorName })}
@@ -378,29 +415,68 @@ function SavedOnSite({ saved }: { saved: SavedList }) {
   );
 }
 
+/** A refusal's reason, in plain words: never the server's own text (decision 0124). */
+const refusalReason = (refused: NonNullable<UnsentPerson['refused']>) =>
+  refused === 'too_large'
+    ? ('onSite.refused.reason.tooLarge' as const)
+    : refused === 'invalid_request'
+      ? ('onSite.refused.reason.form' as const)
+      : ('onSite.refused.reason.other' as const);
+
 /**
- * People signed in on this tablet with no signal, not yet on the server
- * (decision 0090): on the list, plainly tagged. Staff cannot sign them out
- * from here until the server has them.
+ * People signed in on this tablet with no signal, not on the server (decision
+ * 0090): on the list, plainly tagged. Those still kept and sent again are
+ * "Not yet sent"; those refused for good are "Not sent", with why, and never
+ * said to be sent when the signal is back (decision 0124). Staff cannot sign
+ * them out from here until the server has them.
  */
 function UnsentHere({ people }: { people: UnsentPerson[] }) {
   const { t, language } = useStaffI18n();
+  const waiting = people.filter((p) => !p.refused);
+  const refused = people.filter((p) => p.refused);
+  const person = (p: UnsentPerson) => (
+    <>
+      <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
+      <p className={META}>
+        {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
+      </p>
+    </>
+  );
   return (
-    <ul className={`${LIST} border-notice-line`} data-testid="not-yet-sent">
-      {people.map((p) => (
-        <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-4 sm:px-6">
-          <p className="text-lg font-semibold [overflow-wrap:anywhere]">{p.visitorName}</p>
-          <p className={META}>
-            {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
-          </p>
-          <p className="text-sm text-ink-muted tabular-nums">
-            {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
-          </p>
-          <span className="pt-1">
-            <Badge tone="attention">{t('onSite.notSent')}</Badge>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {waiting.length > 0 && (
+        <ul className={`${LIST} border-notice-line`} data-testid="not-yet-sent">
+          {waiting.map((p) => (
+            <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-4 sm:px-6">
+              {person(p)}
+              <p className="text-sm text-ink-muted tabular-nums">
+                {t('onSite.notSentNote', { time: formatTime(language, p.recordedAt) })}
+              </p>
+              <span className="pt-1">
+                <Badge tone="attention">{t('onSite.notSent')}</Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {refused.length > 0 && (
+        <ul className={`${LIST} border-danger/40`} data-testid="not-sent-refused">
+          {refused.map((p) => (
+            <li key={p.clientId} className="flex flex-col items-start gap-1 px-4 py-4 sm:px-6">
+              {person(p)}
+              <p className="text-sm text-ink-muted tabular-nums">
+                {t('onSite.refusedNote', { time: formatTime(language, p.recordedAt) })}
+              </p>
+              {/* Calm, never an alarm (parts.tsx Badge): the list's red edge says it is not kept. */}
+              <span className="max-w-full pt-1 [overflow-wrap:anywhere]">
+                <Badge tone="attention">
+                  {t('onSite.refused', { reason: t(refusalReason(p.refused ?? 'internal')) })}
+                </Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

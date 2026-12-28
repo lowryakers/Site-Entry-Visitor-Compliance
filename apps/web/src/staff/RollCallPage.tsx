@@ -6,7 +6,9 @@
 import type { RollCall, RollCallSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'wouter';
 import { ApiError } from '../api.ts';
+import { signalBack, signalHandled } from '../bounded.ts';
 import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
@@ -55,6 +57,19 @@ const movePending = (from: string, to: string) => {
 const noAnswer = (e: unknown) =>
   !(e instanceof ApiError) || e.code === 'network' || e.status >= 500;
 
+/**
+ * The server refused a start made with no signal, for good (decision 0122):
+ * 400, a start time it will not take (ahead of its clock, or more than 12
+ * hours ago), or 409, an id already taken. Only these drop the roll call.
+ * Anything else keeps it, with its taps, and it is sent again: no answer, a
+ * sign-in that ended while there was no signal (401), a rate limit (429), a
+ * server error (5xx).
+ */
+const refused = (e: unknown) =>
+  e instanceof ApiError && (e.status === 400 || e.status === 409) && e.code === 'invalid_request';
+/** The sign-in ended: nothing is sent until this person signs in again. */
+const signedOutError = (e: unknown) => e instanceof ApiError && e.status === 401;
+
 export function RollCallPage({
   userId,
   userName,
@@ -97,6 +112,8 @@ export function RollCallPage({
   // With no signal and no roll call: when the list a start would use was saved.
   const [savedAsOf, setSavedAsOf] = useState<string | null>(null);
   const [notice, setNotice] = useState<'noSaved' | 'notKept' | 'joined' | null>(null);
+  // The server answered 401: the taps wait on this phone for a new sign-in (decision 0122).
+  const [signedOut, setSignedOut] = useState(false);
   const syncing = useRef<Promise<RollCall> | null>(null);
 
   const loadHistory = useCallback(() => {
@@ -125,7 +142,7 @@ export function RollCallPage({
           try {
             sent = await staffApi.startRollCall({ id: local.id, startedAt: local.startedAt });
           } catch (e) {
-            if (noAnswer(e)) throw e;
+            if (!refused(e)) throw e;
             // Refused (started too long ago, or the phone's clock is far off): it cannot be kept.
             dropLocalRollCall(userId);
             writePending(local.id, {});
@@ -161,9 +178,11 @@ export function RollCallPage({
         }
         if (!sentAny) follow(await staffApi.rollCall(id));
         setOffline(false);
+        setSignedOut(false);
       } catch (e) {
         // Finished on another phone: nothing more to send.
         if (e instanceof ApiError && e.status === 409) writePending(id, {});
+        else if (signedOutError(e)) setSignedOut(true);
         else setOffline(true);
       }
       setPending(readPending(id));
@@ -215,14 +234,22 @@ export function RollCallPage({
   useEffect(() => {
     if (!call || call.finishedAt) return;
     const tick = () => void sync(call);
+    // The signal is back: a request that left without it is given up now, not
+    // waited for, and everything waiting goes again (decision 0122).
+    const back = () => {
+      const signal = signalBack();
+      void sync(call).finally(() => {
+        signalHandled(signal);
+      });
+    };
     const timer = setInterval(tick, SYNC_MS);
-    window.addEventListener('online', tick);
+    window.addEventListener('online', back);
     // The signal can come back before this listener is here (a reloaded app is
     // still opening): whatever is waiting on this phone goes now, not a tick later.
     if (localRollCall(userId)?.id === call.id || Object.keys(readPending(call.id)).length) tick();
     return () => {
       clearInterval(timer);
-      window.removeEventListener('online', tick);
+      window.removeEventListener('online', back);
     };
   }, [call, sync, userId]);
 
@@ -275,8 +302,9 @@ export function RollCallPage({
       setCall(await staffApi.finishRollCall(latest.id));
       setConfirmFinish(false);
       loadHistory();
-    } catch {
-      setOffline(true);
+    } catch (e) {
+      if (signedOutError(e)) setSignedOut(true);
+      else setOffline(true);
     } finally {
       setBusy(false);
     }
@@ -312,6 +340,15 @@ export function RollCallPage({
       )}
       {notice === 'noSaved' && <Notice tone="warning">{t('rollCall.noSaved')}</Notice>}
       {notice === 'notKept' && <Notice tone="warning">{t('rollCall.notKept')}</Notice>}
+      {signedOut && (
+        <Notice tone="warning">
+          {t('rollCall.signedOut')}{' '}
+          {/* Out of the staff app: the sign-in page keeps what this phone holds. */}
+          <Link href="~/login" className="link inline-flex min-h-(--spacing-touch) items-center">
+            {t('rollCall.signInAgain')}
+          </Link>
+        </Notice>
+      )}
       {notice === 'joined' && <Notice tone="info">{t('rollCall.joined')}</Notice>}
       {/* Kiosk sign-ins this tablet has not sent yet are on no server list (decision 0090). */}
       {unsent.length > 0 && (

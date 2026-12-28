@@ -4,8 +4,8 @@
 // account. English and Spanish, each screen sound (axe, no sideways scroll).
 // The browser suite's server has billing off, so billing is stubbed as
 // billing-price.spec.ts does.
-import type { Browser, Page, Route } from '@playwright/test';
-import type { BillingState, Discount, Language } from '@app/shared';
+import type { Page, Route } from '@playwright/test';
+import type { BillingState, Discount } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
@@ -162,51 +162,3 @@ for (const language of ['en', 'es'] as const)
       await screenIsSound(page);
     });
   });
-
-// The pictures for review (docs/screenshots/pilot-promo-codes/): an
-// iPhone-sized phone and a desktop, both languages. SCREENSHOTS=1 to refresh.
-test('screenshots', async ({ browser }, info) => {
-  test.skip(!process.env.SCREENSHOTS || info.project.name !== 'phone-android', 'on request');
-  test.setTimeout(300_000);
-  const sizes = {
-    '390': { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false },
-  } as const;
-  const widths: string[] = [];
-  for (const [device, size] of Object.entries(sizes))
-    for (const language of ['en', 'es'] as const)
-      for (const [shot, state] of [
-        ['billing-100', { ...base, discount: PILOT }],
-        ['billing-trial-100', trialing(PILOT)],
-        // A partial code, on the phone only.
-        ...(device === '390' ? ([['billing-20', { ...base, discount: TWENTY }]] as const) : []),
-      ] as const)
-        widths.push(await shoot(browser, `${shot}-${device}-${language}`, size, language, state));
-  console.log(widths.join('\n'));
-});
-
-async function shoot(
-  browser: Browser,
-  file: string,
-  size: { viewport: { width: number; height: number }; isMobile: boolean; hasTouch: boolean },
-  language: Language,
-  state: BillingState,
-): Promise<string> {
-  const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
-  const page = await context.newPage();
-  await page.setExtraHTTPHeaders({
-    'x-forwarded-for': `10.251.${file.length}.${language === 'en' ? 1 : 2}`,
-  });
-  await useLanguage(page, 'en');
-  await signUpSiteByRequest(page, `promo-shot-${file}`, 'starter', 'Mesa Foods');
-  await useLanguage(page, language);
-  await billingWith(page, state);
-  await expect(page.getByText(/^Pilot code|^20%/).first()).toBeVisible();
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  await page.screenshot({
-    path: `../../docs/screenshots/pilot-promo-codes/${file}.png`,
-    fullPage: true,
-  });
-  await context.close();
-  return `${file}: scrollWidth ${String(width)} at ${String(size.viewport.width)}`;
-}

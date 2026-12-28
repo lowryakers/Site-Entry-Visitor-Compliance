@@ -1,7 +1,8 @@
 // A document's file, kept on a kiosk tablet until its sign-in is sent
 // (decision 0090). Too large for localStorage, so in IndexedDB, named by the
 // sign-in's id and the document's kind; removed as soon as the sign-in is sent
-// or expires. Nothing else is kept here.
+// or expires, and at the 7-day cleanup when no kept sign-in names it
+// (decision 0124). Nothing else is kept here.
 const DB = 'entrisa-kiosk';
 const STORE = 'files';
 
@@ -57,3 +58,18 @@ export const dropFiles = (clientId: string) =>
   run('readwrite', (s) => s.delete(IDBKeyRange.bound(`${clientId}:`, `${clientId}:￿`))).then(
     () => undefined,
   );
+
+/**
+ * Every file whose sign-in is not in `named` goes (decision 0124): a file
+ * left behind when its sign-in could not be kept, or was removed without it.
+ */
+export async function dropFilesExcept(named: ReadonlySet<string>): Promise<void> {
+  const keys = await run<IDBValidKey[]>('readonly', (s) => s.getAllKeys());
+  const orphans = keys.map(String).filter((k) => !named.has(k.slice(0, k.indexOf(':'))));
+  if (orphans.length === 0) return;
+  await run('readwrite', (s) => {
+    let last: IDBRequest<undefined> | undefined;
+    for (const k of orphans) last = s.delete(k);
+    return last as IDBRequest<undefined>;
+  });
+}

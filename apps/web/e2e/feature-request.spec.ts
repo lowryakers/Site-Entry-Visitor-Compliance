@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, staffNav, useLanguage } from './flows.ts';
+import { findTabKeys, shiftTab, tab } from './keyboard.ts';
 import { textsTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
@@ -138,22 +139,41 @@ for (const language of ['en', 'es'] as const) {
     await expect(p.thanks).toHaveCount(0);
   });
 
-  test(`${language}: keyboard only, focus stays inside while open`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone-android', 'one run covers the keyboard');
-    await signedIn(page, `feature-keys-${language}`);
+  // On every device, WebKit too: tab() is Tab, or Alt+Tab where WebKit's Tab skips buttons.
+  test(`${language}: keyboard only, focus stays inside while open`, async ({
+    page,
+    browserName,
+  }, info) => {
+    await signedIn(page, `feature-keys-${language}-${info.project.name}`);
     const p = parts(page);
-    // On a phone Help is in the menu: its button, Enter, then Tab on to Help.
+    // Before any dialog opens, and before focus matters (e2e/keyboard.ts).
+    await findTabKeys(page);
     const menu = page.locator('button[aria-controls="staff-menu"]');
-    await menu.focus();
-    await page.keyboard.press('Enter');
-    const help = page.locator('#staff-menu').getByRole('button', { name: m['help.button'] });
-    for (let i = 0; i < 12 && !(await help.evaluate((e) => e === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
-    await expect(help).toBeFocused();
+    if (await menu.isVisible()) {
+      // At 820px and under Help is in the menu: its button, Enter, then on to Help.
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      const help = page.locator('#staff-menu').getByRole('button', { name: m['help.button'] });
+      for (let i = 0; i < 12 && !(await help.evaluate((e) => e === document.activeElement)); i++)
+        await tab(page);
+      await expect(help).toBeFocused();
+    } else await page.getByRole('banner').getByRole('button', { name: m['help.button'] }).focus();
     await page.keyboard.press('Enter');
     // Help puts focus on its heading; the button is a few Tabs on.
-    for (let i = 0; i < 6 && !(await p.request.evaluate((e) => e === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
+    await expect(page.getByRole('heading', { name: m['help.title'] })).toBeFocused();
+    if (browserName === 'webkit') {
+      // Playwright's WebKit leaves the page on a Tab from an element the page
+      // focused itself (tabindex -1): focus went H2 → BODY on every press in CI,
+      // while Tab between controls works (e2e/keyboard.ts). So the Tabs start
+      // at the button; the dialog below is keyboard only on every engine.
+      await p.request.focus();
+    } else
+      for (
+        let i = 0;
+        i < 6 && !(await p.request.evaluate((e) => e === document.activeElement));
+        i++
+      )
+        await tab(page);
     await expect(p.request).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(p.box).toBeFocused();
@@ -161,14 +181,14 @@ for (const language of ['en', 'es'] as const) {
 
     // Tab and Shift+Tab never leave the dialog.
     for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-      await page.keyboard.press(key);
+      await (key === 'Tab' ? tab(page) : shiftTab(page));
       expect(
         await page.evaluate(() => document.activeElement?.closest('dialog') !== null),
         `focus after ${key}`,
       ).toBe(true);
     }
     await p.box.focus();
-    await page.keyboard.press('Tab');
+    await tab(page);
     await expect(p.send).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(p.dialog).toHaveCount(0);

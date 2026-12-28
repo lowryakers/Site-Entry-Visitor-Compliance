@@ -7,8 +7,9 @@
 //
 // It keeps the page's own files and nothing else: never an /api answer, so
 // nothing a visitor typed is ever in it. The page is always fetched first and
-// the saved copy used only when that fails, so a deploy reaches every tablet
-// that has signal.
+// the saved copy used only when that fails, answers with a server error, or
+// takes over 5 seconds (decision 0124), so a deploy reaches every tablet that
+// has signal. Only the app's own page is ever saved as the page.
 'use strict';
 
 const SHELL = 'entrisa-entry-shell';
@@ -32,9 +33,19 @@ const filesIn = (html) =>
     (m) => m[1],
   );
 
+// How long a page request may take before the kept page is opened instead
+// (decision 0124): on weak Wi-Fi a request may hang rather than fail.
+const NETWORK_MS = 5000;
+
+// The app's own page names its built entry file. A page that does not (a
+// Wi-Fi login page answering 200 for every address) is never kept: kept, it
+// would replace the page and drop every kept file (decision 0124).
+const namesTheApp = (html) => /<script\b[^>]*\bsrc="\/assets\/[^"]+\.js"/.test(html);
+
 /** Keeps the app's page, its files, and drops files an older page needed. */
 async function keepShell(response) {
   const html = await response.clone().text();
+  if (!namesTheApp(html)) return;
   const shell = await caches.open(SHELL);
   const before = await shell.match(SHELL_URL);
   await shell.put(SHELL_URL, response);
@@ -78,22 +89,41 @@ self.addEventListener('message', (event) => {
   );
 });
 
+/**
+ * The page from the network when it answers in time and the server works;
+ * else the kept page (decision 0124): on an error, a 5xx, or no answer in
+ * NETWORK_MS. With no kept page, whatever the network gives.
+ */
+async function openPage(event, request) {
+  const kept = () => caches.match(SHELL_URL, { cacheName: SHELL });
+  const network = fetch(request).then((response) => {
+    if (response.ok) event.waitUntil(keepShell(response.clone()));
+    return response;
+  });
+  // Answered after the kept page was opened: nothing waits for it.
+  network.catch(() => undefined);
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(resolve, NETWORK_MS, null);
+  });
+  try {
+    const response = await Promise.race([network, slow]);
+    if (response && response.status < 500) return response;
+    return (await kept()) || (response ?? (await network));
+  } catch {
+    return (await kept()) || Response.error();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
   if (request.mode === 'navigate' && isAppPage(url)) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) event.waitUntil(keepShell(response.clone()));
-          return response;
-        })
-        .catch(() =>
-          caches.match(SHELL_URL, { cacheName: SHELL }).then((saved) => saved || Response.error()),
-        ),
-    );
+    event.respondWith(openPage(event, request));
     return;
   }
 
