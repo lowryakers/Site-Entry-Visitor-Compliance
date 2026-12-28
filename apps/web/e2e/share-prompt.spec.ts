@@ -3,8 +3,8 @@
 // signs in, the site's own referral link in the email and LinkedIn links, and
 // "Not now" gone for good across reloads. Staff, the demo and the review
 // banner's turn are the API suite's (test/api/share-prompt.test.ts).
-import type { Browser, Page } from '@playwright/test';
-import type { EntryConfig, Language } from '@app/shared';
+import type { Page } from '@playwright/test';
+import type { EntryConfig } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSite, type Site } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
@@ -154,50 +154,4 @@ async function setUp(page: Page, show = true) {
       ? route.fulfill({ json: show ? SHOWN : { show: false } })
       : route.continue(),
   );
-}
-
-// The pictures for review (docs/screenshots/share-after-setup/): a 390px phone
-// and a desktop, both languages, and On site once dismissed. SCREENSHOTS=1 to refresh.
-test('screenshots', async ({ browser }, info) => {
-  test.skip(!process.env.SCREENSHOTS || info.project.name !== 'phone-android', 'on request');
-  const sizes = {
-    phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false },
-  } as const;
-  for (const [device, size] of Object.entries(sizes))
-    for (const language of ['en', 'es'] as const) await shoot(browser, device, size, language);
-  await shoot(browser, 'phone', sizes.phone, 'en', false);
-});
-
-async function shoot(
-  browser: Browser,
-  device: string,
-  size: { viewport: { width: number; height: number }; isMobile: boolean; hasTouch: boolean },
-  language: Language,
-  show = true,
-) {
-  const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
-  const page = await context.newPage();
-  await page.setExtraHTTPHeaders({
-    'x-forwarded-for': `10.252.${device.length}.${language === 'en' ? 1 : 2}${show ? 0 : 1}`,
-  });
-  await useLanguage(page, 'en');
-  await signUpSite(page, `share-shot-${device}-${language}`, 'starter', 'Mesa Foods');
-  await useLanguage(page, language);
-  await setUp(page, show);
-  await page.goto('/app');
-  const m = CATALOG[language];
-  await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
-  if (show) await expect(card(page)).toContainText(m['tellAPlant.text']);
-  else await expect(page.getByText(m['tellAPlant.title'])).toHaveCount(0);
-  console.log(
-    `${device}-${language}${show ? '' : '-dismissed'} scrollWidth=${String(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    )} innerWidth=${String(await page.evaluate(() => window.innerWidth))}`,
-  );
-  await page.screenshot({
-    path: `../../docs/screenshots/share-after-setup/${device}-${language}${show ? '' : '-dismissed'}.png`,
-    fullPage: true,
-  });
-  await context.close();
 }

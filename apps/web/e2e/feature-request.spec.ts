@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { screenIsSound, useLanguage } from './flows.ts';
+import { shiftTab, tab } from './keyboard.ts';
 import { textsTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
@@ -132,15 +133,15 @@ for (const language of ['en', 'es'] as const) {
     await expect(p.thanks).toHaveCount(0);
   });
 
+  // On every device, WebKit too: tab() is Tab, or Alt+Tab where WebKit's Tab skips buttons.
   test(`${language}: keyboard only, focus stays inside while open`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone-android', 'one run covers the keyboard');
-    await signedIn(page, `feature-keys-${language}`);
+    await signedIn(page, `feature-keys-${language}-${info.project.name}`);
     const p = parts(page);
     await p.help.focus();
     await page.keyboard.press('Enter');
     // Help puts focus on its heading; the button is a few Tabs on.
     for (let i = 0; i < 6 && !(await p.request.evaluate((e) => e === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
+      await tab(page);
     await expect(p.request).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(p.box).toBeFocused();
@@ -148,14 +149,14 @@ for (const language of ['en', 'es'] as const) {
 
     // Tab and Shift+Tab never leave the dialog.
     for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
-      await page.keyboard.press(key);
+      await (key === 'Tab' ? tab(page) : shiftTab(page));
       expect(
         await page.evaluate(() => document.activeElement?.closest('dialog') !== null),
         `focus after ${key}`,
       ).toBe(true);
     }
     await p.box.focus();
-    await page.keyboard.press('Tab');
+    await tab(page);
     await expect(p.send).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(p.dialog).toHaveCount(0);
