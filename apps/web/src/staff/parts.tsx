@@ -1,6 +1,6 @@
 // Pieces only the staff app uses, kept out of ui.tsx so they never reach a
 // visitor's phone with the check-in's code.
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import type { SaveState } from './pending-saves.ts';
 
@@ -63,11 +63,24 @@ export function EmptyState({ children }: { children: ReactNode }) {
   );
 }
 
-/** A screen's title and the one status line under it. */
-export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * A screen's title and the one status line under it. The heading can be focused
+ * from code (pass `ref`), to move focus to it when the screen changes; never by Tab.
+ */
+export function PageTitle({
+  title,
+  children,
+  ref,
+}: {
+  title: string;
+  children?: ReactNode;
+  ref?: Ref<HTMLHeadingElement>;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h1 className="text-title text-ink">{title}</h1>
+      <h1 ref={ref} tabIndex={-1} className="text-title text-ink outline-none">
+        {title}
+      </h1>
       {children}
     </div>
   );

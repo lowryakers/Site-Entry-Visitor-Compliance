@@ -180,6 +180,8 @@ html {
   gap: 0.5rem;
   min-height: var(--spacing-touch);
   min-width: var(--spacing-touch);
+  /* Room above and below a label that wraps to two lines (Spanish, 200% text). */
+  padding-block: 0.625rem;
   padding-inline: 1.375rem;
   border: 1px solid transparent;
   border-radius: var(--radius-button);
