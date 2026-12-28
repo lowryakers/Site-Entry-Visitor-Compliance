@@ -178,6 +178,37 @@ it('the signal drops after the file reached the bucket: sent twice, the visit ha
   expect(documents[0]?.sha256).toBe(sha256(body));
 });
 
+it('the first send given up and sent again while it is still being stored: one visit, and both answers say signed in', async () => {
+  // Decision 0120: a send the tablet gave up may still be stored by the
+  // server while the next one is on its way. Whichever stores it first, the
+  // other must answer from that visit, never refuse it because its file is
+  // now attached to it. Twelve kiosks, the second send a little later each
+  // time, so it meets the first at every step of storing it.
+  const kiosks = await Promise.all(Array.from({ length: 12 }, () => newKiosk()));
+  const sent = await Promise.all(
+    kiosks.map(async (k, i) => {
+      const one = kept(k, await uploaded(k, pdfOf(6000)));
+      const later = new Promise<void>((resolve) => setTimeout(resolve, i * 4));
+      return {
+        k,
+        results: await Promise.all([send(k, [one]), later.then(() => send(k, [one]))]),
+      };
+    }),
+  );
+  // A file the bucket had not confirmed yet is finished by the usual check.
+  await verifyPendingUploads(db, storage, { ...quiet, error: () => undefined });
+  for (const { k, results } of sent) {
+    expect(results.flat()).toEqual([
+      expect.objectContaining({ outcome: 'signed_in' }),
+      expect.objectContaining({ outcome: 'signed_in' }),
+    ]);
+    const { visits, documents, links } = await filesOf(k);
+    expect(visits).toHaveLength(1);
+    expect(documents).toHaveLength(1);
+    expect(links).toEqual([{ visit_id: visits[0]?.id, document_id: documents[0]?.id }]);
+  }
+});
+
 it('an upload attached to another sign-in, or another site’s, is refused', async () => {
   const k = await newKiosk();
   const other = await newKiosk();

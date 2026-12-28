@@ -221,6 +221,10 @@ export function SafetyVideoStep({
     stuckForGood.current = false;
     setSlow(false);
     setFailed(false);
+    // No player on the old link while the new one comes: it would be swapped
+    // for a new player when the link arrives, paused at the start, and a tap on
+    // play in between would be lost (decision 0119).
+    setPlayback(null);
     setAttempt((n) => n + 1);
     fetchLink();
   };
