@@ -21,15 +21,20 @@
 // Nothing here is a screening answer (decision 0021).
 import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
-import { ApiError, call } from '../api.ts';
+import { ApiError } from '../api.ts';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
 import {
+  bounded,
   expireOld,
   flush,
   kept,
   oneAtATime,
+  postWatched,
+  signalBack,
+  signalHandled,
   subscribe as subscribeQueue,
   type KeptSignIn,
+  type Send,
 } from './kiosk-queue.ts';
 
 const SIGN_OUTS = 'entrisa:phone:signouts:';
@@ -214,10 +219,14 @@ export async function expireOnPhone(token: string): Promise<void> {
   }
 }
 
-const sendSignIns = (token: string) => (signIns: Parameters<Parameters<typeof flush>[1]>[0]) =>
-  call<OfflineBatchResponse>('POST', `/api/entry/${encodeURIComponent(token)}/offline-visits`, {
-    signIns,
-  });
+const sendSignIns =
+  (token: string): Send =>
+  (signIns, watch) =>
+    postWatched<OfflineBatchResponse>(
+      `/api/entry/${encodeURIComponent(token)}/offline-visits`,
+      { signIns },
+      watch,
+    );
 
 /**
  * Sends everything this phone keeps for the link, oldest first: sign-ins,
@@ -250,10 +259,13 @@ const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'>
       continue;
     }
     try {
-      await call(
-        'POST',
-        `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
-        { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
+      // Never waited for without end (decision 0120).
+      await bounded((watch) =>
+        postWatched(
+          `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
+          { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
+          watch,
+        ),
       );
     } catch (e) {
       if (
@@ -355,7 +367,15 @@ export function keepSending(
   tick();
   // Something new to send: the quick pace starts now.
   const stopWatching = subscribe(schedule);
-  window.addEventListener('online', tick);
+  // A send still on its way from before is given up first (decision 0120).
+  const online = () => {
+    const signal = signalBack();
+    void run().finally(() => {
+      signalHandled(signal);
+      schedule();
+    });
+  };
+  window.addEventListener('online', online);
   window.addEventListener('focus', tick);
   window.addEventListener('pageshow', tick);
   document.addEventListener('visibilitychange', shown);
@@ -363,7 +383,7 @@ export function keepSending(
     stopped = true;
     clearTimeout(timer);
     stopWatching();
-    window.removeEventListener('online', tick);
+    window.removeEventListener('online', online);
     window.removeEventListener('focus', tick);
     window.removeEventListener('pageshow', tick);
     document.removeEventListener('visibilitychange', shown);
