@@ -38,7 +38,9 @@ export const STALL_CAP_MS = 60_000;
  * Any answer from the server starts it again at 8 seconds.
  */
 let stalls = 0;
-const stallMs = () => Math.min(SEND_TIMEOUT_MS * 2 ** stalls, STALL_CAP_MS);
+/** The wait after `n` failures in a row: 8, 16, 32 seconds, up to STALL_CAP_MS. */
+export const capped = (n: number) => Math.min(SEND_TIMEOUT_MS * 2 ** n, STALL_CAP_MS);
+const stallMs = () => capped(stalls);
 
 /** The sends on their way now. */
 const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
@@ -76,7 +78,9 @@ export function signalHandled(signal: number): void {
  * 0120: no byte going out, then no answer). The queue's sends use it through
  * `bounded`; a request outside the queue (the safety video's link and ticket,
  * decision 0119) uses it alone, with the plain 8 seconds and none of the
- * queue's state. Throws when it fails or is given up.
+ * queue's state. Throws when it fails or is given up (ApiError 'network').
+ * A request that ignores its signal (a promise of the upload engine,
+ * decision 0124) is given up all the same.
  */
 export async function stallBounded<T>(
   request: (watch: Watch) => Promise<T>,
@@ -94,9 +98,18 @@ export async function stallBounded<T>(
       controller.abort();
     }, wait);
   };
+  const givenUp = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener(
+      'abort',
+      () => {
+        reject(new ApiError(0, 'network', 'No connection'));
+      },
+      { once: true },
+    );
+  });
   moving();
   try {
-    const result = await request({ signal: controller.signal, moving });
+    const result = await Promise.race([request({ signal: controller.signal, moving }), givenUp]);
     // Given up as its answer arrived: what was read may be cut short.
     if (controller.signal.aborted) throw new Error('Given up');
     return result;
@@ -109,8 +122,16 @@ export async function stallBounded<T>(
  * Runs one request of the queue: given up once it has not moved for the
  * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
  * `signalBack`. Throws when it fails or is given up; the next run sends again.
+ *
+ * `visitor`: a request a person on the visitor path waits on (decision 0124),
+ * such as their pass or the returning check: `stallBounded` alone, the flat 8
+ * seconds of decision 0072, with none of the queue's state.
  */
-export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
+export async function bounded<T>(
+  request: (watch: Watch) => Promise<T>,
+  { visitor = false }: { visitor?: boolean } = {},
+): Promise<T> {
+  if (visitor) return stallBounded(request);
   const controller = new AbortController();
   const mine = { controller, afterSignal: retryPending !== 0 };
   retryPending = 0;

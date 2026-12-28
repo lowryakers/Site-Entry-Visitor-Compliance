@@ -20,6 +20,15 @@
 //   is given up then. A slow send that keeps moving is never cut off. Either
 //   way the next run sends again, which the server answers from what it
 //   already stored.
+// - The queue always moves on (decision 0124). A batch the server refuses
+//   whole (400, or 413: too large) is split until the one it refuses is
+//   alone, and that one is marked refused. A device too full to write a mark
+//   keeps it in memory and goes on. An answer that leaves a sign-in out is
+//   tried again only after a wait that doubles, as a stalled send's does.
+//   A kept file no kept sign-in names is deleted at the 7-day cleanup.
+//   A batch the server fails on (500) goes one at a time; one it fails on
+//   alone stays kept, never refused, and waits before it is sent again,
+//   while those after it go on.
 import type {
   DocumentKind,
   ErrorCode,
@@ -27,10 +36,15 @@ import type {
   OfflineBatchResponse,
   OfflineSignInRequest,
 } from '@app/shared';
-import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
-import { bounded, type Watch } from '../bounded.ts';
+import { OFFLINE_EXPIRE_DAYS, signInBodyLimit } from '@app/shared/rules';
+import { ApiError } from '../api.ts';
+import { bounded, capped, type Watch } from '../bounded.ts';
+import { DOCUMENT_MAX_BYTES } from '../ui/document-file.ts';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
-import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
+import { dropFiles, dropFilesExcept, keepFile, keptFile } from './kiosk-files.ts';
+
+/** Why a kept sign-in is not sent: the server's code, or too large to send at all. */
+export type Refusal = ErrorCode | 'too_large';
 
 export interface KeptSignIn {
   request: Omit<OfflineSignInRequest, 'sentAt' | 'documents'>;
@@ -41,8 +55,11 @@ export interface KeptSignIn {
   files: ({ kind: DocumentKind; expiresOn: string } | { kind: DocumentKind; uploadId: string })[];
   /** For this device's On site now (staff, decision 0090): the type's name. */
   typeName: LocalizedText;
-  /** The server refused it for a reason a resend will not change. */
-  refused?: ErrorCode;
+  /**
+   * The server refused it for a reason a resend will not change; 'too_large'
+   * when its body is over what the server takes (decision 0124).
+   */
+  refused?: Refusal;
 }
 
 const BATCH = 25;
@@ -65,13 +82,29 @@ export {
 /** `postWatched` with the queue's own request. */
 export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<OfflineBatchResponse>;
 
+/**
+ * What this page knows that it could not write to the device (decision 0124):
+ * a refusal it could not mark, a sign-in the server has that it could not
+ * remove. Read as if written, and written again with the next change, so a
+ * full device never sends the same sign-in again and again.
+ */
+const refusedHere = new Map<string, Refusal>();
+const goneHere = new Set<string>();
+
 function read(token: string): KeptSignIn[] {
+  let list: KeptSignIn[];
   try {
     const text = localStorage.getItem(KIOSK_QUEUE + token);
-    return text ? (JSON.parse(text) as KeptSignIn[]) : [];
+    list = text ? (JSON.parse(text) as KeptSignIn[]) : [];
   } catch {
     return [];
   }
+  return list
+    .filter((k) => !goneHere.has(k.request.clientId))
+    .map((k) => {
+      const refused = refusedHere.get(k.request.clientId);
+      return refused && !k.refused ? { ...k, refused } : k;
+    });
 }
 function write(token: string, list: KeptSignIn[]) {
   if (list.length) localStorage.setItem(KIOSK_QUEUE + token, JSON.stringify(list));
@@ -106,16 +139,67 @@ export async function keep(
   signIn: KeptSignIn,
   files: { kind: DocumentKind; data: string }[],
 ): Promise<void> {
-  for (const f of files) await keepFile(signIn.request.clientId, f.kind, f.data);
-  const list = read(token);
-  if (!list.some((k) => k.request.clientId === signIn.request.clientId)) list.push(signIn);
-  write(token, list);
+  const id = signIn.request.clientId;
+  keeping.add(id);
+  try {
+    for (const f of files) await keepFile(id, f.kind, f.data);
+    const list = read(token);
+    if (!list.some((k) => k.request.clientId === id)) list.push(signIn);
+    write(token, list);
+  } catch (e) {
+    // Not kept after all (the device is full): its files go too, never left behind.
+    await dropFiles(id).catch(() => undefined);
+    throw e;
+  } finally {
+    keeping.delete(id);
+  }
+  changed();
+}
+
+/** Sign-ins whose files are being kept right now, not yet in their list. */
+const keeping = new Set<string>();
+
+/**
+ * Writes the list; a device too full for it is not a reason to stop. Too
+ * full for a refusal's mark, it writes the list without the marks it keeps
+ * in memory, so a sign-in the server has is still removed.
+ */
+function tryWrite(token: string, list: KeptSignIn[]) {
+  try {
+    write(token, list);
+    return;
+  } catch {
+    // Storage refused: what this page knows stays in memory (refusedHere, goneHere).
+  }
+  try {
+    write(
+      token,
+      list.map((k) => {
+        if (!refusedHere.has(k.request.clientId)) return k;
+        const { refused: _, ...unmarked } = k;
+        return unmarked;
+      }),
+    );
+  } catch {
+    // Not even that: the next change tries again.
+  }
+}
+
+/** The server refused it for good: marked, kept, and not sent again. */
+function markRefused(token: string, clientId: string, code: Refusal) {
+  refusedHere.set(clientId, code);
+  tryWrite(
+    token,
+    read(token).map((k) => (k.request.clientId === clientId ? { ...k, refused: code } : k)),
+  );
   changed();
 }
 
 /** The server has it (by another way, e.g. an answer that came late): it goes. */
 export async function forget(token: string, clientId: string): Promise<void> {
-  write(
+  goneHere.add(clientId);
+  refusedHere.delete(clientId);
+  tryWrite(
     token,
     read(token).filter((k) => k.request.clientId !== clientId),
   );
@@ -141,6 +225,29 @@ export async function expireOld(
     onExpired?.(k);
     await forget(token, k.request.clientId);
   }
+  await dropOrphans();
+}
+
+/**
+ * Deletes every kept file that no kept sign-in on this device names, for any
+ * link (decision 0124): one whose sign-in could not be written, or was
+ * removed while its file was not. Its sign-in would have expired with it, so
+ * no file outlives OFFLINE_EXPIRE_DAYS. Nothing is deleted when the lists
+ * cannot be read.
+ */
+async function dropOrphans(): Promise<void> {
+  const named = new Set(keeping);
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(KIOSK_QUEUE)) continue;
+      for (const k of JSON.parse(localStorage.getItem(key) ?? '[]') as KeptSignIn[])
+        if (!goneHere.has(k.request.clientId)) named.add(k.request.clientId);
+    }
+  } catch {
+    return;
+  }
+  await dropFilesExcept(named).catch(() => undefined);
 }
 
 /**
@@ -174,9 +281,31 @@ export function oneAtATime<A extends unknown[], T>(
   };
 }
 
+/** The largest body the server takes for a batch: the same as for one sign-in. */
+const BODY_LIMIT = signInBodyLimit(DOCUMENT_MAX_BYTES);
+
+/** Answers in a row that left a sent sign-in out, and when the next send may go. */
+let incomplete = 0;
+let holdUntil = 0;
+
+/**
+ * Kept sign-ins the server failed on alone (500), and when each may go again
+ * (decision 0124): never refused, only waited for, 8, 16, 32 seconds, up to a
+ * minute, the stall wait's doubling. The rest go on without them.
+ */
+const failedOn = new Map<string, { until: number; times: number }>();
+
+/** The server failed on the whole request (500): one sign-in in it may be the cause. */
+const serverFailed = (e: unknown) => e instanceof ApiError && e.status === 500;
+
+/** A whole request the server will never take as it is: 400, or 413 (too large). */
+const refusedWhole = (e: unknown) =>
+  e instanceof ApiError && (e.status === 400 || e.status === 413);
+
 /**
  * Sends what is kept, oldest first, until all is sent or one send fails.
  * 'later': it stopped for want of a connection or a working server.
+ * 'held': what is left waits after the server failed on it alone (500).
  * One flush at a time (oneAtATime).
  */
 export const flush = oneAtATime(
@@ -185,18 +314,27 @@ export const flush = oneAtATime(
     send: Send,
     /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
     onExpired?: (k: KeptSignIn) => void,
-  ): Promise<'sent' | 'later'> => {
+  ): Promise<'sent' | 'later' | 'held'> => {
+    // The most sent together: halved while the server refuses the batch whole,
+    // one at a time for the rest of the run once it failed on a batch (500).
+    let most = BATCH;
+    let alone = false;
     for (;;) {
       await expireOld(token, onExpired);
-      const open = read(token).filter((k) => !k.refused);
+      const waiting = read(token).filter((k) => !k.refused);
+      if (!waiting.length) return 'sent';
+      const now = Date.now();
+      const open = waiting.filter((k) => (failedOn.get(k.request.clientId)?.until ?? 0) <= now);
       const first = open[0];
-      if (!first) return 'sent';
+      if (!first) return 'held';
+      // The last answer left one out: not again before its wait is over.
+      if (Date.now() < holdUntil) return 'later';
       // A sign-in with files kept here goes alone; others go together, up to the next one.
       const heavy = (k: KeptSignIn) => k.files.some((f) => !('uploadId' in f));
       const withFiles = open.findIndex(heavy);
       const sendNow = heavy(first)
         ? [first]
-        : open.slice(0, withFiles === -1 ? BATCH : Math.min(BATCH, withFiles));
+        : open.slice(0, withFiles === -1 ? most : Math.min(most, withFiles));
       const signIns: OfflineSignInRequest[] = [];
       for (const k of sendNow) {
         const documents = [];
@@ -210,24 +348,57 @@ export const flush = oneAtATime(
         }
         signIns.push({ ...k.request, sentAt: new Date().toISOString(), documents });
       }
+      // Larger than the server takes in one body: never sent, refused here
+      // as the server would refuse it (413), and the next one goes.
+      if (heavy(first) && new Blob([JSON.stringify({ signIns })]).size > BODY_LIMIT) {
+        markRefused(token, first.request.clientId, 'too_large');
+        continue;
+      }
       let answer: OfflineBatchResponse;
       try {
         answer = await bounded((watch) => send(signIns, watch));
-      } catch {
-        return 'later';
+      } catch (e) {
+        if (serverFailed(e)) {
+          // Failed on a batch: each goes alone, so the others get through.
+          // Failed on one alone: it stays kept, not refused, and waits its turn.
+          if (sendNow.length > 1) {
+            most = 1;
+            alone = true;
+          } else {
+            const times = failedOn.get(first.request.clientId)?.times ?? 0;
+            failedOn.set(first.request.clientId, {
+              until: Date.now() + capped(times),
+              times: times + 1,
+            });
+          }
+          continue;
+        }
+        if (!refusedWhole(e)) return 'later';
+        // Refused whole: split it, until the one the server will not take is
+        // alone. That one is refused for good, as the server would have said.
+        if (sendNow.length > 1) most = Math.ceil(sendNow.length / 2);
+        else
+          markRefused(
+            token,
+            first.request.clientId,
+            e instanceof ApiError && e.status === 413 ? 'too_large' : 'invalid_request',
+          );
+        continue;
       }
+      if (!alone) most = BATCH;
+      for (const s of signIns) failedOn.delete(s.clientId);
       for (const r of answer.results) {
         if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
-        else {
-          write(
-            token,
-            read(token).map((k) =>
-              k.request.clientId === r.clientId ? { ...k, refused: r.error.code } : k,
-            ),
-          );
-          changed();
-        }
+        else markRefused(token, r.clientId, r.error.code);
       }
+      // Every sign-in sent has its answer, or the queue would send it again at
+      // once, and again: it waits 8, 16, 32 seconds, up to a minute.
+      const answered = new Set(answer.results.map((r) => r.clientId));
+      if (signIns.some((s) => !answered.has(s.clientId))) {
+        holdUntil = Date.now() + capped(incomplete++);
+        return 'later';
+      }
+      incomplete = 0;
     }
   },
 );

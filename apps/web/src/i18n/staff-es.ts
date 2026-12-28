@@ -244,6 +244,17 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'visit.videoOffline': 'Video de seguridad no visto (sin conexión)',
   // es: needs a native read
+  // A kept sign-in refused for good (decision 0124): never sent, and why, in plain words.
+  // es: needs a native read
+  'onSite.refused': 'No enviado: {reason}',
+  // es: needs a native read
+  'onSite.refusedNote': 'Se registró en esta tableta sin señal a las {time}. No se enviará.',
+  // es: needs a native read
+  'onSite.refused.reason.form': 'no coincidía con el formulario del sitio',
+  // es: needs a native read
+  'onSite.refused.reason.tooLarge': 'su archivo es demasiado grande para enviarlo',
+  // es: needs a native read
+  'onSite.refused.reason.other': 'el sitio no lo aceptó',
   'onSite.notSentNote':
     'Se registró en esta tableta sin señal a las {time}. Se envía cuando vuelva la señal.',
   // es: needs a native read
