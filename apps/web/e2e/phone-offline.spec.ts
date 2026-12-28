@@ -791,12 +791,9 @@ test.describe('with its pages kept by the service worker, and no page load with 
         ]),
       );
     await signOut(page, 'en');
-    if (browserName === 'webkit') {
-      // With signal, the poster's page once in the app, so its code is loaded
-      // (the app's own loaders, with their preload links). Playwright's WebKit
-      // fails a page's requests with the network off even where the worker
-      // holds the file, so code first needed offline falls back to the paper
-      // sheet there, a harness limit (the worker keeping it is checked below).
+    const webkit = browserName === 'webkit';
+    if (webkit) {
+      // With signal, the poster's page once in the app, so its code is loaded.
       await openInApp(page, site.qrPath);
       await expect(
         page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
@@ -809,6 +806,21 @@ test.describe('with its pages kept by the service worker, and no page load with 
     await expectServedWithNoNetwork(page, ENTRY_WORKER);
     // The poster's page again, opened in the app: the second visit from the kept form.
     await openInApp(page, site.qrPath);
+    if (webkit) {
+      // The app fetches a screen's file before each import (retryable-import.ts),
+      // and Playwright's WebKit fails every page request with the network off,
+      // even where the worker holds the file (Safari and Chromium take it from
+      // the worker). So in WebKit the check ends at the kept form opening; the
+      // sign-in and sign-out with no network run in Chromium, here and above.
+      await expect(
+        page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
+      ).toBeVisible();
+      test.info().annotations.push({
+        type: 'webkit',
+        description: 'ends at the kept form: Playwright WebKit fails page requests offline',
+      });
+      return;
+    }
     await secondVisit(page, 'en');
     await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
     // The pass opened again in the app: from what the phone kept.
