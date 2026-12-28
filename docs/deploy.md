@@ -41,6 +41,7 @@ What happens on each deploy:
    EMAIL_TRANSPORT=resend
    RESEND_API_KEY=<from Resend>
    EMAIL_FROM=Entrisa <hello@entrisa.com>
+   BOOKING_LINK_SECRET=<random, 32+ characters: openssl rand -base64 32>
    ```
 
    - `PUBLIC_URL` is the address people use (the generated Railway domain for
@@ -53,6 +54,12 @@ What happens on each deploy:
      template went to which domain. Postmark (`EMAIL_TRANSPORT=postmark`,
      `POSTMARK_SERVER_TOKEN`) still works, but the Privacy Policy lists Resend.
      A staging service without email set up runs with `NODE_ENV=development`.
+   - With `NODE_ENV=production` the app also refuses to start without
+     `BOOKING_LINK_SECRET` (decision 0126): a booking's manage and details
+     links are worked out under it, so a booking page's resend can show them
+     again. Keep it secret and never paste it anywhere else. Changing it
+     leaves links already sent working; only a resend from before the change
+     is refused.
    - `ALLOW_DRAFT_PACKS=true` (not in the block above) offers every industry
      pack at sign-up, drafts included. Dev/staging only: add it on a staging
      service if you want drafts there. Production offerings = reviewed packs +

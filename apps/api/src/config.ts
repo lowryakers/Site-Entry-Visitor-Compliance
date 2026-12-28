@@ -202,6 +202,19 @@ export const ServerConfig = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
       .optional(),
+    // ── Booking links on a resend (decision 0126). Required in production. ──
+    /**
+     * At least 32 random characters (openssl rand -base64 32). A booking's
+     * manage and details links are an HMAC of the resend key and the booking's
+     * id under it, so a resend can show them again while only their hashes are
+     * stored. Changing it means a resend sent before the change is refused
+     * (409) instead of shown links that no longer work; the links already sent
+     * keep working. Never logged.
+     */
+    BOOKING_LINK_SECRET: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().min(32, 'must be at least 32 characters').optional(),
+    ),
     // ── Chat host alerts (decision 0113). Unset: off, nothing in Setup. ──
     /**
      * 32 random bytes, base64 (openssl rand -base64 32). Encrypts each site's
@@ -236,6 +249,10 @@ export const ServerConfig = z
   .refine((c) => !(c.PAPER_FORM_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
     error: 'PAPER_FORM_PROVIDER=fake is for development and tests, never production',
     path: ['PAPER_FORM_PROVIDER'],
+  })
+  .refine((c) => c.NODE_ENV !== 'production' || c.BOOKING_LINK_SECRET !== undefined, {
+    error: 'BOOKING_LINK_SECRET is required in production (decision 0126)',
+    path: ['BOOKING_LINK_SECRET'],
   })
   .refine((c) => !(c.AI_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
     error: 'AI_PROVIDER=fake is for development and tests, never production',

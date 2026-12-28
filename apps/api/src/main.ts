@@ -156,6 +156,8 @@ const app = await buildServer({
   signupMaxPerHour: config.SIGNUP_MAX_PER_HOUR,
   documentsMaxPerDay: config.DOCUMENTS_MAX_PER_DAY,
   schedulingEnabled: config.SCHEDULING_ENABLED,
+  // Required in production (config); elsewhere the development value.
+  ...(config.BOOKING_LINK_SECRET ? { bookingLinkSecret: config.BOOKING_LINK_SECRET } : {}),
   demoEnabled: config.DEMO_ENABLED,
   reviewAsk: reviewAskSettings(config),
   paperFormReader,

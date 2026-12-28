@@ -153,6 +153,14 @@ export const BookRequest = z.strictObject({
     .refine(looksLikeEmail, { error: 'email is not valid' }),
   reference: optionalField(80, (v) => !hasWebAddress(v), NO_LINKS_MESSAGE),
   language: Language,
+  /**
+   * The page's key for this booking, a random (version 4) UUID made for these
+   * details and sent again unchanged with a resend (decision 0126). A resend
+   * with the same details within 24 hours, or two at once, gets the first
+   * booking back, never a second; with other details, or later, it is refused
+   * (409 resend_conflict). Optional only for a page loaded before it.
+   */
+  resendKey: z.uuidv4().optional(),
 });
 export type BookRequest = z.input<typeof BookRequest>;
 
