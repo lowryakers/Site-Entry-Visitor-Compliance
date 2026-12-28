@@ -84,6 +84,12 @@ for (const language of ['en', 'es'] as const) {
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('main')).not.toHaveAttribute('inert');
 
+    // The row of the page you are on closes it too: no new page to close it behind.
+    await menuShows(page, s['nav.qr']);
+    await menu(page).getByRole('link', { name: s['nav.qr'], exact: true }).click();
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator('main')).not.toHaveAttribute('inert');
+
     // Escape closes it and puts focus back on its button.
     await menuShows(page, s['nav.qr']);
     await page.keyboard.press('Escape');

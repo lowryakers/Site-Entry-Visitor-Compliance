@@ -327,7 +327,14 @@ function StaffShell() {
           className="staff-menu absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto border-b border-line bg-page shadow-lift min-[821px]:hidden"
         >
           <div className={`${COLUMN} flex flex-col gap-2.5 pt-3 pb-5`}>
-            <nav aria-label={session.organization.name} className="grid gap-2.5">
+            {/* A row closes the menu, the one for this page too (no new page to close it). */}
+            <nav
+              aria-label={session.organization.name}
+              className="grid gap-2.5"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('a')) setMenuOpen(false);
+              }}
+            >
               <NavLink href="/" row>
                 {t('nav.onSite')}
               </NavLink>
