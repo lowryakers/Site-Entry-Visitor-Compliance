@@ -64,8 +64,8 @@ Browser, on the tablet and the phone, with a send held with no answer:
   internet. On the tablet's clock, the send is given up at 8 seconds and the
   15-second try sends it once.
 - Tablet and Android (Chromium only: the throttling is CDP): a kept 3 MB PDF
-  sent at 300 KB/s (about 14 seconds). It
-  arrives in one send, never cut off and started again.
+  sent at 300 KB/s (about 14 seconds). It arrives in one send, never cut off
+  and started again.
 - Phone: a kept sign-in, and a kept sign-out, each with no answer when the
   signal comes back. Each is sent again at once.
 
