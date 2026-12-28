@@ -69,6 +69,10 @@ export const staffEs: StaffMessages = {
   'onSite.print': 'Imprimir lista',
   'onSite.signOut': 'Registrar salida',
   'onSite.confirmSignOut': '¿Registrar la salida de {name}?',
+  'onSite.signOutFailed':
+    'No se registró la salida de {name}: no se pudo conectar con Entrisa. Inténtelo de nuevo.',
+  'onSite.signOutRetry': 'Intentar de nuevo',
+  'onSite.signOutDismiss': 'Cerrar',
   'onSite.updated': 'Actualizado a las {time}',
   'log.title': 'Registro de visitas',
   // es: needs a native read
