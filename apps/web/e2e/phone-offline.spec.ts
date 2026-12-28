@@ -24,7 +24,6 @@ import {
   ENTRY_WORKER,
   openInApp,
   expectServedWithNoNetwork,
-  loadKeptScriptsInWebKit,
   workerKeepsThePage,
 } from './offline-worker.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
@@ -765,6 +764,7 @@ test.describe('with its pages kept by the service worker, and no page load with 
   test('the second visit and the sign-out with no network at all: served by the worker, kept and sent', async ({
     page,
     context,
+    browserName,
   }, info) => {
     const m = CATALOG.en;
     await useLanguage(page, 'en');
@@ -791,7 +791,19 @@ test.describe('with its pages kept by the service worker, and no page load with 
         ]),
       );
     await signOut(page, 'en');
-    await loadKeptScriptsInWebKit(page, ENTRY_WORKER);
+    if (browserName === 'webkit') {
+      // With signal, the poster's page once in the app, so its code is loaded
+      // (the app's own loaders, with their preload links). Playwright's WebKit
+      // fails a page's requests with the network off even where the worker
+      // holds the file, so code first needed offline falls back to the paper
+      // sheet there, a harness limit (the worker keeping it is checked below).
+      await openInApp(page, site.qrPath);
+      await expect(
+        page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
+      ).toBeVisible();
+      await openInApp(page, passPath);
+      await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toBeVisible();
+    }
 
     await context.setOffline(true);
     await expectServedWithNoNetwork(page, ENTRY_WORKER);

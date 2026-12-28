@@ -117,7 +117,7 @@ Android on main.
   device. WebKit's Tab reaches buttons and links only with its "tab to links"
   setting (Safari's "Press Tab to highlight each item"); otherwise Alt+Tab
   does. `e2e/keyboard.ts` finds which on two buttons of its own, per page,
-  never assumes it. One difference stays: Playwright's WebKit leaves the page on a Tab from an element the page focused itself (Help's heading, tabindex -1; focus went to the body on every press in CI), so there the Tabs start at the Request button; the dialog is keyboard only on every engine. For the phone's no-reload variant, WebKit loads the scripts the worker keeps while it has signal, since it fails a page's requests with the network off even where the worker holds the file.
+  never assumes it. One difference stays: Playwright's WebKit leaves the page on a Tab from an element the page focused itself (Help's heading, tabindex -1; focus went to the body on every press in CI), so there the Tabs start at the Request button; the dialog is keyboard only on every engine. For the phone's no-reload variant, WebKit opens the poster's page once in the app while it has signal, so its code is loaded by the app's own loaders: it fails a page's requests with the network off even where the worker holds the file, and code first needed offline fell back to the paper sheet.
 - **The five SCREENSHOTS-only tests are deleted** (billing-discount,
   per-location-permissions, review-ask, share-prompt, visit-search). Each drew
   states its own file already asserts in English and Spanish on every device
