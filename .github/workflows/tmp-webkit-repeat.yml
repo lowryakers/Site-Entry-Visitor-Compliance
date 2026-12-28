@@ -33,7 +33,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Skip tests, 200 times each
+      - name: The skip-to-the-end test, 2000 times
         run: |
           node -e "const net = require('net');
             net.createServer((c) => {
@@ -46,8 +46,8 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          CI=1 pnpm --filter @app/web e2e --project=phone-iphone e2e/safety-video.spec.ts --repeat-each=200 --shard=${{ matrix.shard }}/8 --reporter=line --max-failures=0 \
-            -g 'skipping ahead does not|never reports|refused skip|stays stuck|stays unfinished|cannot skip it' 2>&1 | tee run.log; status=${PIPESTATUS[0]}
+          CI=1 pnpm --filter @app/web e2e --project=phone-iphone e2e/safety-video.spec.ts --repeat-each=2000 --shard=${{ matrix.shard }}/8 --reporter=line --max-failures=0 \
+            -g 'never reports' 2>&1 | tee run.log; status=${PIPESTATUS[0]}
           echo "SEEKDIAG summary:"; grep -c 'SEEKDIAG PASS' run.log || true; grep -c 'SEEKDIAG FAIL' run.log || true
           grep 'SEEKDIAG PASS' run.log | sed 's/.*at skip: //' | sort | uniq -c | sort -rn | head -20
           exit $status

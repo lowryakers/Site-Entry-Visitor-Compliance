@@ -73,7 +73,8 @@ export async function diagnosedSkip(
   const at = await page.locator('video').evaluate((e: HTMLVideoElement, t: number | 'end') => {
     (window as { seekDiagFull?: boolean }).seekDiagFull = true;
     const r = e.seekable;
-    const pre = `rs=${String(e.readyState)} dur=${String(e.duration)} seekable=${r.length ? `${String(r.start(0))}-${String(r.end(0))}` : 'none'}`;
+    const b = e.buffered;
+    const pre = `rs=${String(e.readyState)} ns=${String(e.networkState)} dur=${String(e.duration)} seekable=${r.length ? `${String(r.start(0))}-${String(r.end(0))}` : 'none'} buffered=${b.length ? `${String(b.start(0))}-${String(b.end(b.length - 1))}` : 'none'}`;
     e.currentTime = t === 'end' ? e.duration : t;
     return pre;
   }, to);
