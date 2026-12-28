@@ -58,7 +58,11 @@ export function PreviewBanner({
       <p>{text}</p>
       <Link
         href={exit.href}
-        className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4"
+        // A 44px target that takes the 24px row it always took: the banner's
+        // height, and everything under it, stay where they were. Its focus
+        // ring is drawn inside it, in the banner's own text colour, so it is
+        // never cut off at the top of the screen or lost on the dark bar.
+        className="-mx-1.5 -my-2.5 inline-flex min-h-11 items-center px-1.5 font-semibold underline underline-offset-4 focus-visible:-outline-offset-4 focus-visible:outline-current"
       >
         {exit.label}
       </Link>
