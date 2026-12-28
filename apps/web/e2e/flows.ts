@@ -13,10 +13,11 @@ type PackQuestion = Pack['visitorTypes'][number]['questions'][number];
 /**
  * Where the staff app's tabs, Help and Sign out are (decision 0129): the header
  * on a wide screen; at 820px and under, the menu, opened here first. Waits for
- * the header (its Entrisa logo link) so it never answers for the loading screen.
+ * the signed-in app's own header (the one that holds the menu), so it never
+ * answers for the loading screen or a sign-in screen, which show the logo too.
  */
 export async function staffNav(page: Page): Promise<Locator> {
-  const header = page.getByRole('banner');
+  const header = page.getByRole('banner').filter({ has: page.locator('#staff-menu') });
   await expect(header.getByRole('link', { name: 'Entrisa', exact: true })).toBeVisible();
   const button = page.locator('button[aria-controls="staff-menu"]');
   if (!(await button.isVisible())) return header;

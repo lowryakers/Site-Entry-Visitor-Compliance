@@ -327,7 +327,14 @@ function StaffShell() {
           className="staff-menu absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto border-b border-line bg-page shadow-lift min-[821px]:hidden"
         >
           <div className={`${COLUMN} flex flex-col gap-2.5 pt-3 pb-5`}>
-            <nav aria-label={session.organization.name} className="grid gap-2.5">
+            {/* A row closes the menu, the one for this page too (no new page to close it). */}
+            <nav
+              aria-label={session.organization.name}
+              className="grid gap-2.5"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('a')) setMenuOpen(false);
+              }}
+            >
               <NavLink href="/" row>
                 {t('nav.onSite')}
               </NavLink>
@@ -383,7 +390,10 @@ function StaffShell() {
           </div>
         </div>
       </header>
+      {/* While the phone menu is open the page behind it is inert: nothing half
+          covered by the menu can be tapped or focused (a tap there closes the menu). */}
       <main
+        inert={menuOpen}
         className={`${COLUMN} flex flex-1 flex-col gap-4 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:gap-6 sm:pt-8`}
       >
         {/* A new site is told this by the getting-started panel; this is for a lapsed subscription. */}

@@ -632,7 +632,9 @@ const storedNow = (page: Page) =>
     databases: (await indexedDB.databases()).map((db) => db.name),
   }));
 
-test('staff views work in this tab only, call no server, and a reload puts every sample back', async ({
+// Two tests, each with its own reload, so neither runs near the time limit on
+// an iPhone; between them every staff view is covered (decision 0129).
+test('On site, the visit log and invites work in this tab only, call no server, and a reload puts them back', async ({
   page,
 }) => {
   const d = DEMO.en;
@@ -732,6 +734,34 @@ test('staff views work in this tab only, call no server, and a reload puts every
   await expect(invite).toContainText(d['demoStaff.invites.status.canceled']);
   await expectAccessible(page);
 
+  // Nothing but the app's own files the whole way: no API call, no write.
+  expect(seen).toEqual([]);
+  // Nothing new kept in the browser: storage is as the check-in left it.
+  expect(await storedNow(page)).toEqual(stored);
+
+  // A reload puts every sample back.
+  await page.reload();
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
+  await expect(panel().getByText(d['demoTab.desk.count'].replace('{n}', '5'))).toBeVisible();
+  await expect(panel().getByText('Alex Morgan')).toBeVisible();
+  await goTo(page, d, view('invites'));
+  await expect(panel().getByText('Test Visitor')).toHaveCount(0);
+});
+
+test('the QR code and setup work in this tab only, call no server, and a reload puts them back', async ({
+  page,
+}) => {
+  const d = DEMO.en;
+  await useLanguage(page, 'en');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openDemo(page);
+  // What the check-in itself keeps (its language, its offline sentence) before any sample is used.
+  const stored = await storedNow(page);
+  const seen = watchRequests(page);
+  const panel = () => page.getByRole('tabpanel');
+  const status = (text: string) => panel().getByRole('status').filter({ hasText: text });
+
+  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
   // QR code: copy (or the sample note), the poster, the tablet; Open sign-in page stays in the demo.
   await goTo(page, d, view('qr'));
   await expect(
@@ -791,11 +821,6 @@ test('staff views work in this tab only, call no server, and a reload puts every
   await expect(weekly).toBeChecked();
   await expect(panel().getByText('0/140', { exact: true })).toHaveCount(2);
   await expect(retention).toHaveValue('2');
-  await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
-  await expect(panel().getByText(d['demoTab.desk.count'].replace('{n}', '5'))).toBeVisible();
-  await expect(panel().getByText('Alex Morgan')).toBeVisible();
-  await goTo(page, d, view('invites'));
-  await expect(panel().getByText('Test Visitor')).toHaveCount(0);
 });
 
 test('the visit log and the packet preview never show a screening answer', async ({ page }) => {
