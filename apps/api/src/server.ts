@@ -132,6 +132,12 @@ export interface ServerDeps {
   documentsMaxPerDay?: number;
   /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
   schedulingEnabled?: boolean;
+  /**
+   * BOOKING_LINK_SECRET (decision 0126): what a booking's links are worked out
+   * under. Absent: DEVELOPMENT_BOOKING_LINK_SECRET (development and tests;
+   * the configuration refuses production without the variable).
+   */
+  bookingLinkSecret?: string;
   /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
   demoEnabled?: boolean;
   /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
@@ -164,6 +170,8 @@ export interface ServerDeps {
 }
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
+/** Development and tests only: production refuses to start without BOOKING_LINK_SECRET. */
+export const DEVELOPMENT_BOOKING_LINK_SECRET = 'development-only-booking-link-secret-0126';
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
@@ -388,6 +396,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
+      linkSecret: deps.bookingLinkSecret ?? DEVELOPMENT_BOOKING_LINK_SECRET,
+      now: deps.now ?? (() => new Date()),
     }),
   );
   // Pre-registration invites (decision 0088).

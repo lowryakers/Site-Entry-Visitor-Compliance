@@ -113,6 +113,10 @@ export interface SchedulingOptions {
   emailQueued: () => void;
   /** The file bucket (decision 0058). Absent: none, files inline. */
   storage?: Storage;
+  /** BOOKING_LINK_SECRET: a booking's links are worked out under it (decision 0126). */
+  linkSecret: string;
+  /** The clock a resend's 24 hours are counted by (tests move it). */
+  now: () => Date;
 }
 
 export const schedulingRoutes =
@@ -206,7 +210,7 @@ export const schedulingRoutes =
       async (request) => {
         const site = await page(request.params.pageToken);
         const result = await withTenant(db, site.orgId, (tx) =>
-          book(tx, site, request.body, publicUrl),
+          book(tx, site, request.body, { publicUrl, linkSecret: o.linkSecret }, o.now()),
         );
         o.emailQueued();
         return result;

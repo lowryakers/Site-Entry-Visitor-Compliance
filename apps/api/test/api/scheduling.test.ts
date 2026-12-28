@@ -22,7 +22,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/db/database.ts';
 import { withTenant } from '../../src/db/tenant.ts';
 import { hasCapacity, refusal, siteDate, slotDays, zonedInstant } from '../../src/domain/slots.ts';
-import { hashToken } from '../../src/domain/tokens.ts';
+import { bookingTokens } from '../../src/domain/scheduling.ts';
+import { hashToken, newToken } from '../../src/domain/tokens.ts';
 import { renderEmail } from '../../src/email/templates.ts';
 import { textToHtml } from '../../src/email/html.ts';
 import { buildServer, DEFAULT_PUBLIC_URL } from '../../src/server.ts';
@@ -570,6 +571,29 @@ describe('concurrency', () => {
 });
 
 describe('a resend (decision 0126)', () => {
+  const codesAt = async (site: SignedUp) =>
+    (
+      await withTenant(db, await orgOf(site), (tx) =>
+        tx.selectFrom('bookings').select('confirmation_code').orderBy('created_at').execute(),
+      )
+    ).map((r) => r.confirmation_code);
+  /** A refusal: 409 resend_conflict, and nothing of the booking in it. */
+  const conflict = (res: LightMyRequestResponse, label: string) => {
+    expect(res.statusCode, `${label}: ${res.body}`).toBe(409);
+    expect(res.json<{ error: { code: string } }>().error.code, label).toBe('resend_conflict');
+    expect(Object.keys(res.json<object>()), label).toEqual(['error']);
+    expect(res.body, label).not.toMatch(/manageToken|detailsToken|checkInUrl/);
+  };
+  /** A server like `app`, with its own link secret or clock. */
+  const another = (over: { bookingLinkSecret?: string; now?: () => Date }) =>
+    buildServer({
+      db,
+      logLevel: 'silent',
+      allowDraftPacks: true,
+      schedulingEnabled: true,
+      ...over,
+    });
+
   // Two doors, so a second booking of the same time would be taken: only the
   // resend key keeps the same booking sent twice to one booking.
   it('two identical bookings sent at once, with one resend key, make one booking; a later resend gets it back', async () => {
@@ -581,17 +605,134 @@ describe('a resend (decision 0126)', () => {
     expect([a.statusCode, b.statusCode], `${a.body} ${b.body}`).toEqual([200, 200]);
     const first = BookResult.parse(a.json());
     expect(BookResult.parse(b.json())).toEqual(first);
-    const later = await booked(page, body);
+    // The same key in capitals is the same key.
+    const later = await booked(page, { ...body, resendKey: body.resendKey?.toUpperCase() });
     expect(later).toEqual(first);
-    const orgId = await orgOf(site);
-    const rows = await withTenant(db, orgId, (tx) =>
-      tx.selectFrom('bookings').select('confirmation_code').execute(),
-    );
-    expect(rows.map((r) => r.confirmation_code)).toEqual([first.code]);
+    expect(await codesAt(site)).toEqual([first.code]);
     // One confirmation email, and the links shown again are the booking's own.
     expect((await emailsTo(body.email)).map((e) => e.template)).toEqual(['booking_confirmed']);
     for (const path of [`manage/${first.manageToken}`, `details/${first.detailsToken}`])
       expect((await req(app, 'GET', `/api/bookings/${path}`)).statusCode, path).toBe(200);
+  });
+
+  it('the same key with another email, time, kind, name, company or reference is refused with 409 and no links', async () => {
+    const { site, page } = await setUp({ doors: 2 });
+    const [start, other] = await bookable(page);
+    if (!start || !other) throw new Error('no slots');
+    const body = booking(start, { resendKey: crypto.randomUUID(), reference: 'PO-1' });
+    const first = await booked(page, body);
+    const changes: Partial<BookRequest>[] = [
+      { email: `someone-else-${String(Date.now())}@example.com` },
+      { startsAt: other },
+      { kind: 'pickup' },
+      { name: 'Kim Ortega' },
+      { company: 'Other Freight' },
+      { reference: 'PO-2' },
+    ];
+    for (const change of changes)
+      conflict(await bookAt(page, { ...body, ...change }), JSON.stringify(change));
+    // The email's address is matched as the booker types it: case and spaces aside.
+    expect(await booked(page, { ...body, email: ` ${body.email.toUpperCase()} ` })).toEqual(first);
+    expect(await codesAt(site)).toEqual([first.code]);
+  });
+
+  it('the same key 24 hours after the first request is refused with 409, on a fixed clock', async () => {
+    const { site, page } = await setUp({ doors: 2 });
+    const [start] = await bookable(page);
+    if (!start) throw new Error('no slot');
+    const body = booking(start, { resendKey: crypto.randomUUID() });
+    const first = await booked(page, body);
+    const created = (await rowOf(site, first.code)).created_at;
+    const at = (ms: number) => () => new Date(new Date(created).getTime() + ms);
+    const justInside = await another({ now: at(24 * 3_600_000 - 1000) });
+    const after = await another({ now: at(24 * 3_600_000) });
+    try {
+      expect(await booked(page, body, justInside)).toEqual(first);
+      conflict(await bookAt(page, body, after), '24 hours on');
+    } finally {
+      await justInside.close();
+      await after.close();
+    }
+  });
+
+  it('a key that is not a random (version 4) UUID is refused with 400', async () => {
+    const { page } = await setUp({ doors: 2 });
+    const [start] = await bookable(page);
+    if (!start) throw new Error('no slot');
+    for (const resendKey of [
+      '00000000-0000-0000-0000-000000000000',
+      'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      // Version 1, and version 4 with the wrong variant.
+      '2f1c6a3e-1d2b-11ef-9a6b-0242ac120002',
+      '9b2e7c1a-4f3d-4a8b-c123-0242ac120002',
+      'not-a-key',
+    ]) {
+      const res = await bookAt(page, booking(start, { resendKey }));
+      expect(res.statusCode, resendKey).toBe(400);
+    }
+  });
+
+  it('the links cannot be worked out without the secret: another secret gives other links, and its resend is refused', async () => {
+    const key = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    const one = bookingTokens('first-secret-at-least-32-characters-long', key, id);
+    const two = bookingTokens('other-secret-at-least-32-characters-long', key, id);
+    expect(two.manageToken).not.toBe(one.manageToken);
+    expect(two.detailsToken).not.toBe(one.detailsToken);
+    // The same secret, key and booking: the same links.
+    expect(bookingTokens('first-secret-at-least-32-characters-long', key, id)).toEqual(one);
+    // Not the key alone, as before the secret.
+    const { createHmac } = await import('node:crypto');
+    const keyOnly = createHmac('sha256', key)
+      .update(`booking:manage:${id}`)
+      .digest()
+      .subarray(0, 24)
+      .toString('base64url');
+    expect(one.manageToken).not.toBe(keyOnly);
+
+    // A server with another secret cannot show the links of a booking made
+    // under this one: it refuses the resend rather than show links that fail.
+    const { page } = await setUp({ doors: 2 });
+    const [start] = await bookable(page);
+    if (!start) throw new Error('no slot');
+    const body = booking(start, { resendKey: crypto.randomUUID() });
+    const first = await booked(page, body);
+    const rotated = await another({ bookingLinkSecret: 'rotated-secret-at-least-32-characters-x' });
+    try {
+      conflict(await bookAt(page, body, rotated), 'another secret');
+    } finally {
+      await rotated.close();
+    }
+    expect(await booked(page, body)).toEqual(first);
+  });
+
+  it('the same key at two sites of one organization is a booking at each, never a 500', async () => {
+    const { site, page } = await setUp({ doors: 2 });
+    const orgId = await orgOf(site);
+    // A second site, with its own booking page, as the first's.
+    const second = newToken();
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO locations (org_id, name, timezone)
+       SELECT org_id, 'Plant 2', timezone FROM locations WHERE org_id = $1 LIMIT 1 RETURNING id`,
+      [orgId],
+    );
+    await admin.query(
+      `INSERT INTO booking_settings (org_id, location_id, enabled, doors, hours, minutes,
+         min_notice_minutes, require_approval, page_token, page_token_hash)
+       SELECT org_id, $2, enabled, doors, hours, minutes, min_notice_minutes, require_approval, $3, $4
+         FROM booking_settings WHERE org_id = $1`,
+      [orgId, rows[0]?.id, second, hashToken(second)],
+    );
+    const resendKey = crypto.randomUUID();
+    const [start] = await bookable(page);
+    const [secondStart] = await bookable(second);
+    if (!start || !secondStart) throw new Error('no slots');
+    const email = `two-sites-${String(Date.now())}@example.com`;
+    const here = await booked(page, booking(start, { resendKey, email }));
+    const there = await bookAt(second, booking(secondStart, { resendKey, email }));
+    expect(there.statusCode, there.body).toBe(200);
+    expect(BookResult.parse(there.json()).code).not.toBe(here.code);
+    expect(await codesAt(site)).toHaveLength(2);
   });
 
   it('a new booking, with its own key, is a booking of its own', async () => {

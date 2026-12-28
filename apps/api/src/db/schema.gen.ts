@@ -130,6 +130,7 @@ export interface Bookings {
   manage_token_hash: string;
   org_id: string;
   reference: string | null;
+  resend_fingerprint: string | null;
   resend_key_hash: string | null;
   starts_at: Timestamp;
   status: string;

@@ -16,9 +16,16 @@ CREATE UNIQUE INDEX paper_sheets_client ON paper_sheets (org_id, client_id)
   WHERE client_id IS NOT NULL;
 
 -- ── Bookings ────────────────────────────────────────────────────────────────
--- Only the hash of the booking page's resend key, as for the booking's own
--- tokens (0019): the key is what lets a resend show the links again.
-ALTER TABLE bookings ADD COLUMN resend_key_hash text
-  CHECK (resend_key_hash ~ '^[0-9a-f]{64}$');
-CREATE UNIQUE INDEX bookings_resend_key ON bookings (org_id, resend_key_hash)
+-- Only hashes, as for the booking's own tokens (0019). The resend key's
+-- SHA-256, and the request's fingerprint: the SHA-256 of the fields that make
+-- it this booking (decision 0126 names them). A resend is answered with the
+-- booking only when both match, within 24 hours of the first request.
+-- Unique per site, as the confirmation code is: a booking page is one site's,
+-- and the resend is looked for at that site.
+ALTER TABLE bookings
+  ADD COLUMN resend_key_hash text CHECK (resend_key_hash ~ '^[0-9a-f]{64}$'),
+  ADD COLUMN resend_fingerprint text CHECK (resend_fingerprint ~ '^[0-9a-f]{64}$'),
+  ADD CONSTRAINT bookings_resend_pair
+    CHECK ((resend_key_hash IS NULL) = (resend_fingerprint IS NULL));
+CREATE UNIQUE INDEX bookings_resend_key ON bookings (org_id, location_id, resend_key_hash)
   WHERE resend_key_hash IS NOT NULL;
