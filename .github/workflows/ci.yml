@@ -156,7 +156,7 @@ jobs:
             node -e "require('net').connect(5432, 'localhost').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && break
             sleep 0.25
           done
-          pnpm --filter @app/web e2e --project=${{ matrix.project }} ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }}
+          pnpm --filter @app/web e2e --project=${{ matrix.project }} ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }} --repeat-each=30 e2e/form-mounts-once.spec.ts e2e/hosts.spec.ts:10 e2e/team.spec.ts:11 e2e/staff-look.spec.ts:66
       # Screenshots the browser tests take on purpose (the video player on each
       # device, decision 0059), kept for review whether the run passed or not.
       - uses: actions/upload-artifact@v4
