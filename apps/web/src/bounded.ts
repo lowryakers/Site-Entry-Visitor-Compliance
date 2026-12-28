@@ -1,12 +1,13 @@
 // A request that is never waited for without end (decision 0120): given up
 // once nothing has moved for the stall wait, or when the browser says the
 // signal is back, so one request with no answer cannot hold back every later
-// one. The kiosk queue's sends (kiosk-queue.ts) and the evacuation roll call's
-// (decision 0122) go through it. Its own module, so the staff app has it
-// without the kiosk queue. One stall count and one "signal back" for the
-// page: they describe its connection, whichever feature is sending.
+// one. The kiosk queue's sends (kiosk-queue.ts), the safety video's link and
+// ticket (decision 0119) and the evacuation roll call's requests (decision
+// 0122) go through it. Its own module, so the staff app and the safety video
+// have it without the kiosk queue. One stall count and one "signal back" for
+// the page: they describe its connection, whichever feature is sending.
 import type { ErrorResponse } from '@app/shared';
-import { ApiError } from './api.ts';
+import { ApiError, rememberErrorId } from './api.ts';
 import { FALLBACK_MS } from './entry/fallback.tsx';
 
 /**
@@ -71,29 +72,57 @@ export function signalHandled(signal: number): void {
 }
 
 /**
- * Runs one request of the queue: given up once it has not moved for the
- * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
- * `signalBack`. Throws when it fails or is given up.
+ * Runs one request, given up once it has not moved for `wait` (decision
+ * 0120: no byte going out, then no answer). The queue's sends use it through
+ * `bounded`; a request outside the queue (the safety video's link and ticket,
+ * decision 0119) uses it alone, with the plain 8 seconds and none of the
+ * queue's state. Throws when it fails or is given up.
  */
-export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  const mine = { controller, afterSignal: retryPending !== 0 };
-  retryPending = 0;
-  onTheirWay.add(mine);
-  const wait = stallMs();
+export async function stallBounded<T>(
+  request: (watch: Watch) => Promise<T>,
+  {
+    wait = SEND_TIMEOUT_MS,
+    controller = new AbortController(),
+    onStall,
+  }: { wait?: number; controller?: AbortController; onStall?: () => void } = {},
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const moving = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      stalls++;
+      onStall?.();
       controller.abort();
     }, wait);
   };
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });
-    // Given up as its answer arrived: what was read may be cut short. Sent again.
+    // Given up as its answer arrived: what was read may be cut short.
     if (controller.signal.aborted) throw new Error('Given up');
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Runs one request of the queue: given up once it has not moved for the
+ * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
+ * `signalBack`. Throws when it fails or is given up; the next run sends again.
+ */
+export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const mine = { controller, afterSignal: retryPending !== 0 };
+  retryPending = 0;
+  onTheirWay.add(mine);
+  try {
+    const result = await stallBounded(request, {
+      wait: stallMs(),
+      controller,
+      onStall: () => {
+        stalls++;
+      },
+    });
     stalls = 0;
     return result;
   } catch (e) {
@@ -101,7 +130,6 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
     if (e instanceof ApiError && e.status > 0) stalls = 0;
     throw e;
   } finally {
-    clearTimeout(timer);
     onTheirWay.delete(mine);
   }
 }
@@ -110,7 +138,8 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
  * A JSON POST of the queue, watched as it goes (decision 0120). Through
  * XMLHttpRequest, not fetch, because only it says how much of the body has
  * gone out: a large file on a slow connection is still moving, a dead one is
- * not. Fails as ApiError, as `call` does ('network' when there was no answer).
+ * not. Fails as ApiError, as `call` does ('network' when there was no answer),
+ * and keeps the error's id for Help as `call` does.
  */
 export function postWatched<T>(path: string, json: unknown, watch: Watch): Promise<T> {
   return sendWatched<T>('POST', path, json, watch);
@@ -118,7 +147,8 @@ export function postWatched<T>(path: string, json: unknown, watch: Watch): Promi
 
 /**
  * `postWatched` for any method, with no body when `json` is undefined: the
- * roll call's requests (decision 0122).
+ * safety video's link and ticket page (decision 0119) and the roll call's
+ * requests (decision 0122).
  */
 export function sendWatched<T>(
   method: 'GET' | 'POST',
@@ -153,6 +183,9 @@ export function sendWatched<T>(
         return;
       }
       const error = (body as Partial<ErrorResponse> | null)?.error;
+      // Its id for Help, as `call` keeps it (decision 0085). A request given up
+      // had no answer, so no id: the last one stays.
+      rememberErrorId(error?.id);
       reject(new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText));
     };
     if (signal.aborted) {

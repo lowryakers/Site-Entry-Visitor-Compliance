@@ -38,6 +38,11 @@ Two faults turned up in a read-only review of main at 6e34f5a.
   sibling, `sendWatched`, for any method and for no body (a GET, or a finish).
   The stall count and "signal back" are still one per page, since they
   describe the page's connection.
+  Merged with #212 (decision 0119): its `stallBounded()` (the timer alone,
+  for the safety video) lives here too. Its `getWatched()` is
+  `sendWatched('GET', …)`, so there is one timer and one request helper. The
+  request helper still keeps an error answer's id for Help
+  (`rememberErrorId`).
 - **Sending again is safe**, checked on the server
   (`apps/api/src/domain/roll-calls.ts`):
   - A start carries the phone's id. A second start with that id returns the

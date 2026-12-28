@@ -48,15 +48,17 @@ export interface KeptSignIn {
 const BATCH = 25;
 const DAY_MS = 86_400_000;
 
-// The bound on each send lives in bounded.ts, which the roll call uses too
-// (decision 0122); here as before for the kiosk and the phone.
+// The bound on each send lives in bounded.ts, which the safety video and the
+// roll call use too (decision 0122); here as before for the kiosk and the phone.
 export {
   bounded,
   postWatched,
+  sendWatched,
   SEND_TIMEOUT_MS,
   signalBack,
   signalHandled,
   STALL_CAP_MS,
+  stallBounded,
   type Watch,
 } from '../bounded.ts';
 
