@@ -567,6 +567,38 @@ test('a player that stays stuck offers Try again; only a full watch then counts'
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
 });
 
+// Try again used to show a player on the old link at once and swap in a new
+// player when the new link came back, paused at the start: a tap on play in
+// between was thrown away (tablet-kiosk on main 7d14993 and #202, where the
+// API answered after the old link's metadata). Here the new link is slow
+// every time: whatever player the visitor can tap is the one that plays.
+test('Try again with a slow new link: the player the visitor starts is the one that plays', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const { page, site } = await toVideoSite(owner, browser, info, 'slow-link');
+  await stickPlays(page, 1 + MAX_RESTARTS);
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Kai',
+    email: `video-slow-link-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await skipAheadRefused(page);
+  await play(page);
+  const box = page.getByTestId('video-retry-box');
+  await expect(box).toContainText(VIDEO.en['video.slow'], { timeout: 15_000 });
+
+  await page.route('**/api/entry/*/safety-video', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.fallback();
+  });
+  await box.getByRole('button', { name: VIDEO.en['video.retry'] }).click();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
 // Chromium can leave the seek back after a refused skip unfinished (decision
 // 0112; the Android project, "a full watch counts when the browser never
 // reports "ended"", 1 failure on main f19c099): asked to play, the whole video
