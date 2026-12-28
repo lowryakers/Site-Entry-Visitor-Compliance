@@ -26,6 +26,9 @@
 //   keeps it in memory and goes on. An answer that leaves a sign-in out is
 //   tried again only after a wait that doubles, as a stalled send's does.
 //   A kept file no kept sign-in names is deleted at the 7-day cleanup.
+//   A batch the server fails on (500) goes one at a time; one it fails on
+//   alone stays kept, never refused, and waits before it is sent again,
+//   while those after it go on.
 import type {
   DocumentKind,
   ErrorCode,
@@ -437,6 +440,16 @@ const BODY_LIMIT = signInBodyLimit(DOCUMENT_MAX_BYTES);
 let incomplete = 0;
 let holdUntil = 0;
 
+/**
+ * Kept sign-ins the server failed on alone (500), and when each may go again
+ * (decision 0124): never refused, only waited for, 8, 16, 32 seconds, up to a
+ * minute, the stall wait's doubling. The rest go on without them.
+ */
+const failedOn = new Map<string, { until: number; times: number }>();
+
+/** The server failed on the whole request (500): one sign-in in it may be the cause. */
+const serverFailed = (e: unknown) => e instanceof ApiError && e.status === 500;
+
 /** A whole request the server will never take as it is: 400, or 413 (too large). */
 const refusedWhole = (e: unknown) =>
   e instanceof ApiError && (e.status === 400 || e.status === 413);
@@ -444,6 +457,7 @@ const refusedWhole = (e: unknown) =>
 /**
  * Sends what is kept, oldest first, until all is sent or one send fails.
  * 'later': it stopped for want of a connection or a working server.
+ * 'held': what is left waits after the server failed on it alone (500).
  * One flush at a time (oneAtATime).
  */
 export const flush = oneAtATime(
@@ -452,14 +466,19 @@ export const flush = oneAtATime(
     send: Send,
     /** A visitor's own phone says so on screen (decision 0094); a kiosk just drops it. */
     onExpired?: (k: KeptSignIn) => void,
-  ): Promise<'sent' | 'later'> => {
-    // The most sent together: halved while the server refuses the batch whole.
+  ): Promise<'sent' | 'later' | 'held'> => {
+    // The most sent together: halved while the server refuses the batch whole,
+    // one at a time for the rest of the run once it failed on a batch (500).
     let most = BATCH;
+    let alone = false;
     for (;;) {
       await expireOld(token, onExpired);
-      const open = read(token).filter((k) => !k.refused);
+      const waiting = read(token).filter((k) => !k.refused);
+      if (!waiting.length) return 'sent';
+      const now = Date.now();
+      const open = waiting.filter((k) => (failedOn.get(k.request.clientId)?.until ?? 0) <= now);
       const first = open[0];
-      if (!first) return 'sent';
+      if (!first) return 'held';
       // The last answer left one out: not again before its wait is over.
       if (Date.now() < holdUntil) return 'later';
       // A sign-in with files kept here goes alone; others go together, up to the next one.
@@ -491,6 +510,21 @@ export const flush = oneAtATime(
       try {
         answer = await bounded((watch) => send(signIns, watch));
       } catch (e) {
+        if (serverFailed(e)) {
+          // Failed on a batch: each goes alone, so the others get through.
+          // Failed on one alone: it stays kept, not refused, and waits its turn.
+          if (sendNow.length > 1) {
+            most = 1;
+            alone = true;
+          } else {
+            const times = failedOn.get(first.request.clientId)?.times ?? 0;
+            failedOn.set(first.request.clientId, {
+              until: Date.now() + capped(times),
+              times: times + 1,
+            });
+          }
+          continue;
+        }
         if (!refusedWhole(e)) return 'later';
         // Refused whole: split it, until the one the server will not take is
         // alone. That one is refused for good, as the server would have said.
@@ -498,7 +532,8 @@ export const flush = oneAtATime(
         else markRefused(token, first.request.clientId, 'invalid_request');
         continue;
       }
-      most = BATCH;
+      if (!alone) most = BATCH;
+      for (const s of signIns) failedOn.delete(s.clientId);
       for (const r of answer.results) {
         if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
         else markRefused(token, r.clientId, r.error.code);

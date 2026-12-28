@@ -75,6 +75,15 @@ in six more places: something a visitor, or the queue, waits on with no end.
   queue goes on. Refused, it stays on the device, counts as not sent, and is
   not sent again, as any kept sign-in the server refused (decision 0090); a
   phone says so, as for any refusal (decision 0094).
+- **A batch the server fails on** (500; Lowry, December 28) goes one sign-in
+  at a time for the rest of the run, so the others get through. One the
+  server still fails on alone stays kept and is **never** marked refused: it
+  is not sent again for 8, 16, 32 seconds, up to 60 (the stall wait's
+  doubling), and those kept after it go on, on this run and later ones.
+  Staff, and the phone's own line, see it as not sent yet. With decision
+  0090's list of refusals (PR #214), any other error on a kept sign-in is a
+  500 for the whole request; this holds for any 500, with or without it. A
+  502, 503 or 504 is an outage, not a sign-in: still "try later".
 - **A kept sign-in larger than the server takes** is never sent: the device
   checks its body against the server's limit first (`signInBodyLimit` in
   `@app/shared/rules`, one formula for both). Through a proxy the server's
@@ -104,12 +113,14 @@ Android phone and the tablet (the visitor-path ones on phones only):
   loaded, its upload never answered.
 - `e2e/kept-queue-moves-on.spec.ts`: an 8 MB PDF and drawn signatures over
   the limit, then a guest behind it; a batch of four refused whole (400); a
-  send answered 413; an answer with no result (the loop); the device full as
+  send answered 413; a batch of three whose middle sign-in the server fails
+  on (500, by a test route keyed on its id), then a fourth kept later; an answer with no result (the loop); the device full as
   a refusal is marked; a file no sign-in names; and, for both service workers
   (Chromium), a login page, a page request that never answers, and one that
   answers 502.
 
-On 6e34f5a: the guest behind a refused sign-in is never sent; the login page
+On 6e34f5a: the guest behind a refused sign-in is never sent; with a 500,
+neither sign-in around the failing one is stored; the login page
 empties the kept files (13 to 0) and the reload with no signal shows it; a
 hanging page request times the navigation out; the queue sends 1,067 times in
 3 seconds; the pass shows "Loading…" after 12 seconds; the returning check and

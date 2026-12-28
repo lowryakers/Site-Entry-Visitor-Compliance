@@ -270,6 +270,57 @@ test('a kept sign-in larger than the server takes (413: an 8 MB PDF and drawn si
   await expect(page.getByTestId('kiosk-queue')).toHaveText(kioskEn['kiosk.queue.one']);
 });
 
+test('a kept sign-in the server fails on (500) stays kept, never refused, is tried again later, and never holds back the others', async ({
+  page,
+  context,
+}, info) => {
+  // Ben's next try comes after his wait and the tablet's 15-second retry.
+  test.setTimeout(60_000);
+  await useLanguage(page, 'en');
+  const path = await tablet(page, `q500-${info.project.name}`);
+  await openWithSignal(page, path);
+  const signalBack = await noSignal(context);
+  await keepOne(page, 'Ana', 'guest');
+  await editQueue(page, copiesOf(['Ana', 'Ben', 'Cy']));
+  const ben = (await queued(page))[1]?.request.clientId ?? '';
+  await signalBack();
+  // The server fails on Ben (a 500 for the whole request, as for any error
+  // not on decision 0090's list of refusals): here by the test, keyed on his id.
+  const bensSends: number[] = [];
+  await context.route('**/api/entry/*/offline-visits', (route) => {
+    if (!route.request().postData()?.includes(ben)) return route.fallback();
+    bensSends.push(Date.now());
+    return route.fulfill({
+      status: 500,
+      json: { error: { code: 'internal', message: 'Something went wrong on our side.' } },
+    });
+  });
+  await online(page);
+  // Ana and Cy are stored; Ben stays kept, waiting, not refused.
+  await expect.poll(() => onSite(page)).toEqual(['Ana Gate', 'Cy Gate']);
+  await expect.poll(() => queueState(page)).toEqual(['Ben']);
+  // Someone kept after him goes on a later run, while Ben still waits his turn.
+  await editQueue(page, (list) => [
+    ...list,
+    ...copiesOf(['Di'])(list).map((k) => ({
+      ...k,
+      request: { ...k.request, recordedAt: new Date().toISOString() },
+    })),
+  ]);
+  await online(page);
+  await expect.poll(() => onSite(page)).toEqual(['Ana Gate', 'Cy Gate', 'Di Gate']);
+  expect(await queueState(page)).toEqual(['Ben']);
+  // Ben is tried again after his wait (8 s, then the tablet's next try), never in a loop.
+  const before = bensSends.length;
+  await expect.poll(() => bensSends.length, { timeout: 30_000 }).toBeGreaterThan(before);
+  expect(bensSends.length).toBeLessThanOrEqual(before + 2);
+  expect(await queueState(page)).toEqual(['Ben']);
+  // Staff on this tablet see him as not yet sent.
+  await page.goto('/app');
+  await expect(page.getByTestId('not-yet-sent')).toContainText('Ben Gate');
+  await expect(page.getByTestId('not-yet-sent')).not.toContainText('Ana Gate');
+});
+
 test('a send the server answers 413 (too large) is split, and each sign-in in it is sent', async ({
   page,
   context,
