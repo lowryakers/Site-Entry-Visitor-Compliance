@@ -3,6 +3,7 @@
 // listed in the audit packet, never mixed into Entrisa's own records.
 import type { PreviousRecord } from '@app/shared';
 import { useEffect, useId, useState } from 'react';
+import { ApiError } from '../../api.ts';
 import { staffApi } from '../../staff-api.ts';
 import { setupHelpApi } from '../setup-help-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
@@ -22,6 +23,12 @@ const size = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+/** Files on their way, each with the id made for it, and the dates they cover. */
+interface Sending {
+  files: { file: File; clientId: string }[];
+  dates: { from: string; to: string } | null;
+}
 
 export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) {
   const { t, language } = useStaffI18n();
@@ -64,19 +71,24 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
   const [progress, setProgress] = useState<{ n: number; total: number; share: number } | null>(
     null,
   );
-  const upload = async (files: File[]) => {
-    if (!datesValid || files.length === 0) return;
+  // Files that got no answer (decision 0125), with their ids and dates: Try
+  // again sends them as they were, and the server answers a file it already
+  // stored with that record, never a second one.
+  const [stopped, setStopped] = useState<Sending | null>(null);
+  const upload = async ({ files, dates }: Sending) => {
+    if (files.length === 0) return;
     setBusy(true);
     setStatus(null);
-    const dates = from && to ? { from, to } : null;
-    const totalBytes = files.reduce((sum, f) => sum + f.size, 0) || 1;
+    setStopped(null);
+    const totalBytes = files.reduce((sum, f) => sum + f.file.size, 0) || 1;
     let doneBytes = 0;
     const added: PreviousRecord[] = [];
     const failed: string[] = [];
-    for (const [i, file] of files.entries()) {
+    const again: Sending['files'] = [];
+    for (const [i, { file, clientId }] of files.entries()) {
       setProgress({ n: i + 1, total: files.length, share: doneBytes / totalBytes });
       try {
-        const record = await setupHelpApi.uploadPreviousRecord(file, dates, (sent) => {
+        const record = await setupHelpApi.uploadPreviousRecord(file, dates, clientId, (sent) => {
           setProgress({
             n: i + 1,
             total: files.length,
@@ -84,13 +96,21 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
           });
         });
         added.push(record);
-        setRecords((list) => [record, ...(list ?? [])]);
+        setRecords((list) => [record, ...(list ?? []).filter((r) => r.id !== record.id)]);
       } catch (err) {
-        failed.push(t('previous.oneFailed', { name: file.name, reason: failureReason(err) }));
+        const noAnswer = err instanceof ApiError && err.code === 'network';
+        if (noAnswer) again.push({ file, clientId });
+        failed.push(
+          t('previous.oneFailed', {
+            name: file.name,
+            reason: noAnswer ? t('previous.stopped') : failureReason(err),
+          }),
+        );
       }
       doneBytes += file.size;
     }
     setProgress(null);
+    if (again.length) setStopped({ files: again, dates });
     const first = added[0];
     if (failed.length) setStatus({ tone: 'warning', text: failed.join(' ') });
     else if (added.length === 1 && first)
@@ -263,7 +283,11 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = '';
-            void upload(files);
+            if (!datesValid) return;
+            void upload({
+              files: files.map((file) => ({ file, clientId: crypto.randomUUID() })),
+              dates: from && to ? { from, to } : null,
+            });
           }}
         />
       </label>
@@ -281,6 +305,15 @@ export function PreviousRecordsSection({ onLoaded }: { onLoaded?: () => void }) 
         </div>
       )}
       {status && <Notice tone={status.tone}>{status.text}</Notice>}
+      {stopped && !busy && (
+        <button
+          type="button"
+          onClick={() => void upload(stopped)}
+          className="min-h-(--spacing-touch) self-start rounded-(--radius-control) border border-line px-4 text-sm font-semibold hover:bg-surface active:bg-line"
+        >
+          {t('previous.tryAgain')}
+        </button>
+      )}
     </section>
   );
 }
