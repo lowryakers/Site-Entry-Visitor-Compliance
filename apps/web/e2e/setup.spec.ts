@@ -2,7 +2,7 @@
 // visitor sees exactly that. Every setup screen passes axe and fits a phone.
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { answerAll, fillContact, screenIsSound, useLanguage } from './flows.ts';
+import { answerAll, fillContact, screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 
 const m = CATALOG.en;
@@ -18,7 +18,7 @@ test('an owner adds a question and publishes new wording; the next visitor sees 
   const site = await signUpSite(page, `setup-${info.project.name}`);
 
   // Setup overview.
-  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.setup'], exact: true }).click();
   await expect(page.getByRole('heading', { name: m['setup.types'] })).toBeVisible();
   await screenIsSound(page);
   // Counts read as words do: "1 question", never "1 questions".

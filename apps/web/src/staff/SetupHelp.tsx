@@ -97,7 +97,7 @@ export function SetupHelpOffer({ uploads }: { uploads: UploadMode }) {
   };
 
   return (
-    <div className="flex flex-col gap-2 border-t border-accent/20 pt-4">
+    <div className="flex flex-col gap-2 border-t border-line pt-5">
       <h3 id={`${id}-title`} className="font-semibold">
         {t('setupHelp.title')}
       </h3>
@@ -105,7 +105,7 @@ export function SetupHelpOffer({ uploads }: { uploads: UploadMode }) {
       <label
         htmlFor={`${id}-file`}
         aria-disabled={busy}
-        className="flex min-h-(--spacing-touch) cursor-pointer items-center justify-center self-start rounded-(--radius-control) border border-line bg-paper px-5 font-semibold text-ink hover:bg-surface active:bg-line has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+        className="btn btn-secondary self-start has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent aria-disabled:opacity-60"
       >
         {busy ? t('setupHelp.sending') : t('setupHelp.choose')}
         <input

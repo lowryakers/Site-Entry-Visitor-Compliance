@@ -33,7 +33,7 @@ function Step({
     <li className="flex gap-3">
       <span
         className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-          done ? 'bg-accent text-accent-ink' : 'border-2 border-accent text-accent'
+          done ? 'bg-mint-100 text-accent-strong' : 'border-2 border-accent text-accent'
         }`}
       >
         <span aria-hidden>{done ? '✓' : n}</span>
@@ -49,13 +49,11 @@ function Step({
 
 const noRefresh = () => Promise.resolve();
 
-// Only the next step's action is filled; the rest are outlined (one primary at a time).
-const actionClass = (primary: boolean) =>
-  `flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) px-5 font-semibold ${
-    primary
-      ? 'bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]'
-      : 'border border-line bg-paper text-ink hover:bg-surface active:bg-line'
-  }`;
+// Only the next step's action is filled; the rest are outlined (one primary at a
+// time). Starting the trial or choosing a plan is the screen's one orange action
+// (decision 0129).
+const actionClass = (primary: boolean, start = false) =>
+  `btn self-start ${primary ? (start ? 'btn-cta' : 'btn-primary') : 'btn-secondary'}`;
 
 export function GettingStarted({
   billing,
@@ -157,7 +155,7 @@ export function GettingStarted({
                   (!isOwner ? (
                     <Notice tone="setup">{t(lapsed ? 'billing.askOwner' : 'qr.askOwner')}</Notice>
                   ) : lapsed ? (
-                    <Link href="/billing" className={actionClass(primary)}>
+                    <Link href="/billing" className={actionClass(primary, true)}>
                       {t('billing.lapsedAction')}
                     </Link>
                   ) : (
@@ -169,7 +167,7 @@ export function GettingStarted({
                         type="button"
                         disabled={checkoutBusy}
                         onClick={() => void checkout('monthly')}
-                        className={`${actionClass(primary)} disabled:opacity-60`}
+                        className={actionClass(primary, true)}
                       >
                         {t('start.trialAction')}
                       </button>
@@ -177,7 +175,7 @@ export function GettingStarted({
                         type="button"
                         disabled={checkoutBusy}
                         onClick={() => void checkout('yearly')}
-                        className="flex min-h-(--spacing-touch) items-center self-start text-left font-medium text-accent underline underline-offset-4 hover:text-accent-strong disabled:opacity-60"
+                        className="btn btn-quiet -ml-3 self-start text-left font-semibold"
                       >
                         {t('start.trialYearly', { price: PRICES.yearly })}
                       </button>
@@ -212,10 +210,10 @@ export function GettingStarted({
   return (
     <section
       aria-labelledby="start-title"
-      className="flex flex-col gap-4 rounded-(--radius-card) border border-accent/40 bg-paper p-4 shadow-xs sm:p-6 print:hidden"
+      className="card flex flex-col gap-5 p-5 sm:p-7 print:hidden"
     >
-      <div>
-        <h2 id="start-title" className="text-2xl">
+      <div className="flex flex-col gap-1">
+        <h2 id="start-title" className="text-title">
           {t('start.title')}
         </h2>
         <p className="text-ink-muted">{t('start.intro')}</p>
@@ -230,14 +228,14 @@ export function GettingStarted({
       {/* Beside the steps, not one of them: the sign-in as visitors see it,
           before the trial makes the QR code live (decision 0057). */}
       {point && (
-        <div className="border-t border-accent/20 pt-4">
+        <div className="border-t border-line pt-5">
           <p className="pb-2 text-sm text-ink-muted">{t('preview.intro')}</p>
           <Link href={`/preview/${point.id}`} className={actionClass(false)}>
             {t('preview.link')}
           </Link>
         </div>
       )}
-      <div className="border-t border-accent/20 pt-4">
+      <div className="border-t border-line pt-5">
         <p className="pb-2 text-sm text-ink-muted">{t('start.logo')}</p>
         <LogoControl
           branding={branding}
@@ -248,7 +246,7 @@ export function GettingStarted({
       </div>
       {/* Optional, beside the steps and not one of them (decision 0031): the
           ten-minute setup never opens it. */}
-      <div className="border-t border-accent/20 pt-4">
+      <div className="border-t border-line pt-5">
         <p className="pb-2 text-sm text-ink-muted">{t('start.procedure')}</p>
         <Link href="/setup/procedure" className={actionClass(false)}>
           {t('start.procedureAction')}

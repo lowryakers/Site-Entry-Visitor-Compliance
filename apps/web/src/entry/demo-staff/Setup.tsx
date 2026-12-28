@@ -262,7 +262,7 @@ function Counted({
 function SiteLook({ config, note }: { config: EntryConfig; note: string }) {
   const { t } = useDemoI18n();
   const said = useSampleNote();
-  const [hex, setHex] = useState('#036E7E');
+  const [hex, setHex] = useState('#0B3B3C');
   const [welcomeEn, setWelcomeEn] = useState('');
   const [welcomeEs, setWelcomeEs] = useState('');
   const [sentenceEn, setSentenceEn] = useState('');

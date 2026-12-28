@@ -3,7 +3,7 @@
 // site's own visitors.
 import { expect, test } from './test.ts';
 import { signUpSite } from './accounts.ts';
-import { screenIsSound, useLanguage } from './flows.ts';
+import { screenIsSound, staffNav, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
 const m = CATALOG.en;
@@ -13,7 +13,7 @@ test('an owner picks a readable color and a welcome line, and visitors see them'
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `brand-${info.project.name}`);
-  await page.getByRole('link', { name: m['nav.setup'], exact: true }).click();
+  await (await staffNav(page)).getByRole('link', { name: m['nav.setup'], exact: true }).click();
   const hex = page.getByLabel(m['branding.color.hex']);
   await expect(hex).toBeVisible();
   await expect(hex).toHaveValue('');
