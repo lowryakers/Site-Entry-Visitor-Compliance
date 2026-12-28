@@ -12,7 +12,7 @@ A line can be read from phonemes instead of text (--phonemes: stdin is
 Kokoro's own phoneme string), and its pitch reshaped over one stretch
 (--pitch: JSON {"from", "to", "points": [[seconds, hz], ...]}, times in the
 trimmed clip) by Praat's PSOLA (praat-parselmouth, GPL-3.0, also build time
-only): the hook's question rise (decision 0120), which Kokoro does not make.
+only): the hook's question rise (decision 0121), which Kokoro does not make.
 """
 
 import argparse

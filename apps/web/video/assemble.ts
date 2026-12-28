@@ -535,7 +535,7 @@ const titleCss = (l: Layout, font: number) =>
      text-align:left;text-wrap:balance}`;
 
 /**
- * The one size every headline of a shape is set at (decision 0120): the
+ * The one size every headline of a shape is set at (decision 0121): the
  * largest, up to the anchor's, at which each of them fits the anchor's box. One
  * size, so the first line's height, and with it where the words start, is the
  * same in every shot.
@@ -617,7 +617,7 @@ async function headline(
  * A type-only beat (the hook, the wrap and the punchlines), in the opener's
  * look and motion: the canvas, its three lead dots popping in, and the words in
  * lines that slide up one after another, but at the headline anchor and size,
- * so it sits exactly where the shots' headlines do (decision 0120).
+ * so it sits exactly where the shots' headlines do (decision 0121).
  */
 async function typeBeat(
   page: Page,
@@ -736,7 +736,7 @@ async function screenShot(
   // card's size, then a window of it, 1/scale wide and centred, with sub-pixel
   // corners that `perspective` interpolates (cubic), eased from 1.00 to 1.04
   // over the shot, then halved to the card. Nothing in it is rounded to a whole
-  // pixel, so the screen and its ring glide instead of stepping (decision 0120).
+  // pixel, so the screen and its ring glide instead of stepping (decision 0121).
   const big = { w: card.w * SUPERSAMPLE, h: card.h * SUPERSAMPLE };
   const corners = Object.entries(zoomCorners(seconds, FPS, big.w, big.h))
     .map(([k, v]) => `${k}='${v}'`)
