@@ -104,8 +104,10 @@ removed, are in the pull request.
   body, the last byte reported is not the last byte sent.
 - **A wait from the largest progress step** (this record's first version).
   Chromium passed, but on the iPhone (WebKit) it cut the scan off at 8 seconds
-  on every try. How a browser splits its reports is its own choice. How many
-  bytes it reports is not.
+  on every try. WebKit reports in 8 KB steps (778 reports for a 6 MB file at
+  84 KB/s, gaps up to 11.7 seconds), so the largest step never raised the wait.
+  How a browser splits its reports is its own choice. How many bytes it
+  reports is not.
 - **A second timer for uploads** (this record's second version). Lowry's
   review: one rule, one timer, shared.
 - **Throttling with Chrome's DevTools in the test.** It runs only in Chromium,
