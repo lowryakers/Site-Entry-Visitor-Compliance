@@ -45,7 +45,7 @@ import { entrySlot } from './upload-notes.ts';
 import { useCertificateReading } from '../ui/certificate-reading.ts';
 
 type KeptModule = typeof KeptUi;
-import { bounded } from './kiosk-queue.ts';
+import { bounded } from '../bounded.ts';
 
 /** No answer in time: see `ticketedInTime`. */
 const SLOW = Symbol('no answer in 8 seconds');

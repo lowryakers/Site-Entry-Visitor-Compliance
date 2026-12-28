@@ -9,7 +9,7 @@
 import { DELIVERY_TEXT, DOCK_PAGE } from '../../api/src/site/delivery.ts';
 import { VIDEO_TEXT } from '../../api/src/site/video.ts';
 import { expect, test } from './test.ts';
-import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+import { expectAccessible, expectNoHorizontalScroll, scrollSettled } from './support.ts';
 
 const T = (key: keyof typeof DELIVERY_TEXT) => DELIVERY_TEXT[key].en;
 
@@ -50,8 +50,29 @@ test('the front page shows delivery scheduling, accessibly, and links to the doc
   expect(ring.style).not.toBe('none');
   expect(ring.width).toBeGreaterThanOrEqual(2);
 
+  // Shift+Tab and Tab each scroll the page smoothly (scroll-behavior:smooth). On
+  // WebKit's slow CI frames that scroll can still be moving when the click is
+  // aimed, so it may land where the link was. Likely, not proven: the one
+  // iPhone failure (the URL stayed "/") could not tell a missed click from a
+  // navigation that never answered, so the request is recorded below.
+  await scrollSettled(page);
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) asked.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  page.on('requestfailed', (r) => {
+    if (r.isNavigationRequest())
+      asked.push(`failed ${new URL(r.url()).pathname}: ${r.failure()?.errorText ?? ''}`);
+  });
   await link.click();
-  await expect(page).toHaveURL(new RegExp(`${DOCK_PAGE}$`));
+  await expect(page)
+    .toHaveURL(new RegExp(`${DOCK_PAGE}$`))
+    .catch((error: unknown) => {
+      // Read when it failed, not when the wait began: a request sent late still counts.
+      if (error instanceof Error)
+        error.message += `\nNavigation requests after the click: ${asked.join(', ') || 'none'}`;
+      throw error;
+    });
   await expect(page.locator('h1')).toHaveCount(1);
 
   // The narrowest phone in use (WCAG 1.4.10 reflow): nothing scrolls sideways.

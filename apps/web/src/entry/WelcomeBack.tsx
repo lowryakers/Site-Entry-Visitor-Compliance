@@ -23,7 +23,7 @@ import { api, ApiError } from '../api.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
 import { dropPassCopyFor, keptSignIn, keptSignOuts } from './phone-offline.ts';
-import { bounded } from './kiosk-queue.ts';
+import { bounded } from '../bounded.ts';
 import { heldInvite } from './invite-store.ts';
 import { inviteApi } from '../invite-api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';

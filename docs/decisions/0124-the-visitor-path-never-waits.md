@@ -41,12 +41,13 @@ in six more places: something a visitor, or the queue, waits on with no end.
 ## Decided
 
 - **One bound, the queue's own.** Every limit here is `bounded()` from
-  `kiosk-queue.ts` (decision 0120): no new timeout helper. It takes one option,
-  `visitor`: a request a person waits on gets the flat 8 seconds of decision
-  0072 (`SEND_TIMEOUT_MS`), is no part of the queue (it neither counts as a
-  stall nor waits longer after one), and the signal coming back leaves it be.
-  `bounded()` now also gives up a request that ignores its signal (a promise
-  of the upload engine), so any promise can be bounded. The queue's own sends
+  `bounded.ts` (decisions 0120, 0122): no new timeout helper. It takes one
+  option, `visitor`: a request a person waits on goes through `stallBounded`
+  alone, the flat 8 seconds of decision 0072 (`SEND_TIMEOUT_MS`), no part of
+  the queue (it neither counts as a stall nor waits longer after one), and
+  the signal coming back leaves it be. `stallBounded()` now also gives up a
+  request that ignores its signal (a promise of the upload engine), so any
+  promise can be bounded, on the same one timer. The queue's own sends
   behave exactly as before.
 - **The pass** waits 8 seconds, then does what a failed request does: the pass
   the phone kept, else "We couldn't load…".

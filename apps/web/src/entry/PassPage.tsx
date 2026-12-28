@@ -39,7 +39,7 @@ import {
   useKeptOnPhone,
   VideoMissedNote,
 } from './PhoneOffline.tsx';
-import { bounded } from './kiosk-queue.ts';
+import { bounded } from '../bounded.ts';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());

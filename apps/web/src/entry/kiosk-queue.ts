@@ -32,15 +32,14 @@
 import type {
   DocumentKind,
   ErrorCode,
-  ErrorResponse,
   LocalizedText,
   OfflineBatchResponse,
   OfflineSignInRequest,
 } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS, signInBodyLimit } from '@app/shared/rules';
 import { ApiError } from '../api.ts';
+import { bounded, capped, type Watch } from '../bounded.ts';
 import { DOCUMENT_MAX_BYTES } from '../ui/document-file.ts';
-import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, dropFilesExcept, keepFile, keptFile } from './kiosk-files.ts';
 
@@ -66,179 +65,22 @@ export interface KeptSignIn {
 const BATCH = 25;
 const DAY_MS = 86_400_000;
 
-/**
- * What a send is given (see `bounded`): `signal` aborts it, and `moving` is
- * called each time it shows it is still under way.
- */
-export interface Watch {
-  signal: AbortSignal;
-  moving: () => void;
-}
+// The bound on each send lives in bounded.ts, which the safety video and the
+// roll call use too (decision 0122); here as before for the kiosk and the phone.
+export {
+  bounded,
+  postWatched,
+  sendWatched,
+  SEND_TIMEOUT_MS,
+  signalBack,
+  signalHandled,
+  STALL_CAP_MS,
+  stallBounded,
+  type Watch,
+} from '../bounded.ts';
 
 /** `postWatched` with the queue's own request. */
 export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<OfflineBatchResponse>;
-
-/**
- * A send where nothing moves for this long is given up, as a sign-in with no
- * answer is (decision 0072): on weak Wi-Fi a request may hang rather than
- * fail, and every later run would otherwise wait behind it (decision 0120).
- * Counted from the last byte that went out, so a large file on a slow
- * connection takes as long as it takes; once all is sent, the answer's
- * headers have this long to arrive.
- */
-export const SEND_TIMEOUT_MS = FALLBACK_MS;
-/** The longest wait for a send to move again, however often sends stalled. */
-export const STALL_CAP_MS = 60_000;
-
-/**
- * Sends given up in a row for not moving. Each doubles the next one's wait,
- * up to STALL_CAP_MS: a connection with long pauses still gets its file
- * through, rather than being cut off and started again every 8 seconds.
- * Any answer from the server starts it again at 8 seconds.
- */
-let stalls = 0;
-/** The wait after `n` failures in a row: 8, 16, 32 seconds, up to STALL_CAP_MS. */
-const capped = (n: number) => Math.min(SEND_TIMEOUT_MS * 2 ** n, STALL_CAP_MS);
-const stallMs = () => capped(stalls);
-
-/** The sends on their way now. */
-const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
-/** How often the browser said the signal is back. */
-let signals = 0;
-/** The signal whose own retry has sent nothing yet, or 0: the next send is that retry. */
-let retryPending = 0;
-
-/**
- * The browser says the signal is back. A send that left before then went out
- * on the connection that had none and may never be answered: it is given up
- * now, and the run it belongs to (oneAtATime) sends again at once. The send
- * that follows left after the signal came back, so later calls leave it be;
- * the stall wait still bounds it. Called again and again, it never gives up
- * the send that followed it, so the queue always moves on.
- *
- * Returns this signal, for `signalHandled` once its retry has run: a signal
- * whose retry sent nothing (nothing waiting) must not mark a later send,
- * made with no signal, as the one that followed it.
- */
-export function signalBack(): number {
-  for (const s of onTheirWay) if (!s.afterSignal) s.controller.abort();
-  signals++;
-  retryPending = signals;
-  return signals;
-}
-
-/** The retry started by this signal has run, whether or not it sent anything. */
-export function signalHandled(signal: number): void {
-  if (retryPending === signal) retryPending = 0;
-}
-
-/**
- * Runs one request of the queue: given up once it has not moved for the
- * stall wait (SEND_TIMEOUT_MS, longer after stalls in a row), or by
- * `signalBack`. Throws when it fails or is given up (as ApiError 'network').
- *
- * `visitor`: a request a person on the visitor path is waiting on (decision
- * 0124), such as their pass or the returning check. It gets a flat
- * SEND_TIMEOUT_MS, the 8 seconds of decision 0072, and is no part of the
- * queue: it neither counts as a stall nor waits longer after one, and the
- * signal coming back leaves it be. `request` may ignore the signal (a promise
- * of the upload engine): it is given up all the same.
- */
-export async function bounded<T>(
-  request: (watch: Watch) => Promise<T>,
-  { visitor = false }: { visitor?: boolean } = {},
-): Promise<T> {
-  const controller = new AbortController();
-  const mine = { controller, afterSignal: retryPending !== 0 };
-  if (!visitor) {
-    retryPending = 0;
-    onTheirWay.add(mine);
-  }
-  const wait = visitor ? SEND_TIMEOUT_MS : stallMs();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const moving = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!visitor) stalls++;
-      controller.abort();
-    }, wait);
-  };
-  const givenUp = new Promise<never>((_, reject) => {
-    controller.signal.addEventListener(
-      'abort',
-      () => {
-        reject(new ApiError(0, 'network', 'No connection'));
-      },
-      { once: true },
-    );
-  });
-  moving();
-  try {
-    const result = await Promise.race([request({ signal: controller.signal, moving }), givenUp]);
-    // Given up as its answer arrived: what was read may be cut short. Sent again.
-    if (controller.signal.aborted) throw new Error('Given up');
-    if (!visitor) stalls = 0;
-    return result;
-  } catch (e) {
-    // The server answered, if only with an error: the connection works.
-    if (!visitor && e instanceof ApiError && e.status > 0) stalls = 0;
-    throw e;
-  } finally {
-    clearTimeout(timer);
-    onTheirWay.delete(mine);
-  }
-}
-
-/**
- * A JSON POST of the queue, watched as it goes (decision 0120). Through
- * XMLHttpRequest, not fetch, because only it says how much of the body has
- * gone out: a large file on a slow connection is still moving, a dead one is
- * not. Fails as ApiError, as `call` does ('network' when there was no answer).
- */
-export function postWatched<T>(path: string, json: unknown, { signal, moving }: Watch): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const noAnswer = () => {
-      reject(new ApiError(0, 'network', 'No connection'));
-    };
-    xhr.open('POST', path);
-    xhr.setRequestHeader('content-type', 'application/json');
-    // Bytes going out, then all of them out (the wait for the answer's headers
-    // starts), then the headers and the answer arriving.
-    xhr.upload.onprogress = moving;
-    xhr.upload.onload = moving;
-    xhr.onreadystatechange = moving;
-    xhr.onprogress = moving;
-    xhr.onerror = noAnswer;
-    xhr.onabort = noAnswer;
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {
-        // Not JSON: an error page, read as the server's error below.
-      }
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as T);
-        return;
-      }
-      const error = (body as Partial<ErrorResponse> | null)?.error;
-      reject(new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText));
-    };
-    if (signal.aborted) {
-      noAnswer();
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () => {
-        xhr.abort();
-      },
-      { once: true },
-    );
-    xhr.send(JSON.stringify(json));
-  });
-}
 
 /**
  * What this page knows that it could not write to the device (decision 0124):

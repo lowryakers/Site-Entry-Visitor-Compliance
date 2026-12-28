@@ -231,6 +231,10 @@ export const staffEn = {
     'Another staff member started this roll call first. This phone is on theirs now, and your taps were kept.',
   'rollCall.notKept':
     'This roll call could not be saved: it was started too long ago, or the clock on this phone is off. Start a new one.',
+  // A sign-in that ended while the phone had no signal (decision 0122).
+  'rollCall.signedOut':
+    'Your sign-in has ended, so this roll call is not sent yet. Your taps are kept on this phone: sign in again on this phone and open Roll call to send them.',
+  'rollCall.signInAgain': 'Sign in again',
   'team.title': 'Your team',
   'team.hint':
     'People who can sign in to see who is on site, the visit log and roll call. Each gets an emailed link; no passwords.',

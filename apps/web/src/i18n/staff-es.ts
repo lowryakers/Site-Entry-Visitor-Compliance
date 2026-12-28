@@ -277,6 +277,11 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'rollCall.notKept':
     'No se pudo guardar este pase de lista: se empezó hace demasiado tiempo o el reloj de este teléfono no está bien. Empiece uno nuevo.',
+  // es: needs a native read
+  'rollCall.signedOut':
+    'Su sesión terminó, así que este pase de lista aún no se ha enviado. Sus marcas se guardan en este teléfono: vuelva a entrar en este teléfono y abra Pase de lista para enviarlas.',
+  // es: needs a native read
+  'rollCall.signInAgain': 'Volver a entrar',
   'team.title': 'Su equipo',
   'team.hint':
     'Personas que pueden entrar para ver quién está en el sitio, el registro de visitas y el pase de lista. Cada una recibe un enlace por correo; sin contraseñas.',
