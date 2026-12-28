@@ -1,9 +1,9 @@
 # 0130 A visitor's pass link ends 24 hours after sign-out
 
 **Status: Proposed (December 28, 2026)**, a fix from the review of PR 4. It
-amends 0058 and 0094 where they say an unknown pass gets 404 (now 410, below).
-Decisions 0021 (retention), 0081 (the pass as a badge) and 0094's copy kept on
-the phone stand as they are.
+amends 0058 and 0094 where they say an unknown pass gets 404 (now 410, below),
+and 0094's rule for the pass copy kept on the phone (Lowry, December 28).
+Decisions 0021 (retention) and 0081 (the pass as a badge) stand as they are.
 
 ## What was wrong
 
@@ -41,12 +41,23 @@ Sign in again at the site.", "id": … } }`, with the same headers apart from
   `es.ts`), with nothing of the visit on it: no name, company, host, site,
   documents or times. A link that never existed shows the same page, since the
   site's answer is the same.
-- **The copy kept on the phone (0094) never shows against this answer.** The
-  page treats `pass_ended` as it treated `not_found`: the copy is deleted and
-  the expired page shown. With no signal the copy still shows on that one phone
-  as 0094 says, until the phone next hears from the site or 7 days after
-  sign-in, whichever is first; it was kept while the visit was open, on the
-  visitor's own phone, and the server never sends it again.
+- **The copy kept on the phone follows the same cutoff** (Lowry, December
+  28; it replaces 0094's "deleted when the visit ends"). The copy
+  (`entrisa:phone:pass:<token>`) now holds a signed-out pass too, with the
+  site's sign-out time, from a pass answer (the pass page, or the check-in
+  page's check of a pass the phone holds) or the phone's own sign-out once
+  sent (from the page, or later from the kept queue). It is deleted 24 hours
+  after that sign-out by the phone's clock, checked when the pass page opens
+  and on every run of the phone's existing cleanup and send (`sendWaiting`,
+  on page open, signal back, focus and its timer), whichever comes first; so
+  with no signal too, since the time is with it. Only the pass's token is then
+  remembered (`entrisa:phone:passended:<token>`), so the page shows the
+  expired screen with no signal. On the site's 410 the copy goes at once and
+  the expired page shows. A copy of a visit not signed out is never deleted
+  by this (0094's 7 days after sign-in stays), nor is a copy whose sign-out
+  the phone does not know, and the kept sign-ins and sign-outs waiting to be
+  sent are never touched. Within the 24 hours, with no signal, the page shows
+  the signed-out pass as the site last showed it.
 - **No migration.** The pass is read inside the site's tenant transaction
   (`withTenant`), not through a `SECURITY DEFINER` function, so the list in
   `test/invariants/definer-functions.test.ts` is unchanged.
@@ -68,6 +79,14 @@ the 24-hour and same-answer tests fail. `apps/web/e2e/pass-ended.spec.ts`, in
 English and Spanish: the pass shows while open and again after sign-out; given
 the site's 410 the page says it has expired, shows none of the visit, has
 deleted the phone's copy, passes axe and does not scroll sideways at 320px.
+And the kept copy: signed out, it is kept with the sign-out time and shows
+with no signal an hour on; 24 hours and a minute on, with no signal, it is
+gone and the page says expired; it goes on the phone's next sync without the
+pass page; the check-in page forgets a pass the site answers 410 for, and
+its copy, rather than offering "You're signed in here"; an open visit's copy
+survives two days with no signal, and a
+sign-out kept to send is untouched. With the phone's cutoff removed, or its
+call in the sync, the matching tests fail.
 A browser test cannot move the server's clock, so it sends the pass's request
 to the real API with a token it never issued, whose answer the API test proves
 is the ended one's.

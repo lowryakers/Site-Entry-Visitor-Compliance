@@ -7,7 +7,8 @@
 // sent to the real API with a token it has never issued, whose answer that
 // suite proves is the same as an ended pass's.
 import { mkdirSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+import type { Language } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
 import { answerAll, fillContact, screenIsSound, toFullForm, useLanguage } from './flows.ts';
@@ -27,6 +28,8 @@ const NEVER_ISSUED = 'QXJlYWxseWZha2VwYXNzdG9rZW5mb3J0ZXN0';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 
+const HOUR = 3_600_000;
+
 const keptCopies = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
 
@@ -36,6 +39,32 @@ async function expectNoDetails(page: Page) {
   await expect(page.getByTestId('pass-card')).toHaveCount(0);
 }
 
+/** A driver signed in on their own phone, with a company and a host: on the pass. */
+async function signedIn(owner: Page, browser: Browser, language: Language, label: string) {
+  if (!driver) throw new Error('starter pack changed');
+  const l = CATALOG[language];
+  const info = test.info();
+  const site = await signUpSiteByRequest(owner, `${label}-${info.project.name}`);
+  const page = await phone(browser, info.project.use.baseURL ?? '', language);
+  await page.goto(site.qrPath);
+  const type = page.getByRole('button', { name: driver.name[language] });
+  await toFullForm(page, language, type);
+  await type.click();
+  await page.getByLabel(l['details.firstName']).fill(FIRST);
+  await page.getByLabel(l['details.lastName']).fill(LAST);
+  await fillContact(page, language);
+  await answerAll(page, driver.questions, language);
+  await page.getByLabel(l['details.host']).selectOption({ label: HOST });
+  await page.getByLabel(l['details.company']).fill(COMPANY);
+  await page.getByRole('button', { name: l['common.continue'] }).click();
+  for (let i = 0; i < driver.agreements.length; i++) {
+    await page.getByLabel(l['agreement.typedOnly']).check();
+    await page.getByRole('button', { name: l['agreement.sign'] }).click();
+  }
+  await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
+  return { page, site, passUrl: new URL(page.url()).pathname };
+}
+
 test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, not the tablet');
 
 for (const language of ['en', 'es'] as const) {
@@ -43,28 +72,8 @@ for (const language of ['en', 'es'] as const) {
     page: owner,
     browser,
   }, info) => {
-    if (!driver) throw new Error('starter pack changed');
     const l = CATALOG[language];
-    const site = await signUpSiteByRequest(owner, `pass-end-${language}-${info.project.name}`);
-    const page = await phone(browser, info.project.use.baseURL ?? '', language);
-
-    await page.goto(site.qrPath);
-    const type = page.getByRole('button', { name: driver.name[language] });
-    await toFullForm(page, language, type);
-    await type.click();
-    await page.getByLabel(l['details.firstName']).fill(FIRST);
-    await page.getByLabel(l['details.lastName']).fill(LAST);
-    await fillContact(page, language);
-    await answerAll(page, driver.questions, language);
-    await page.getByLabel(l['details.host']).selectOption({ label: HOST });
-    await page.getByLabel(l['details.company']).fill(COMPANY);
-    await page.getByRole('button', { name: l['common.continue'] }).click();
-    for (let i = 0; i < driver.agreements.length; i++) {
-      await page.getByLabel(l['agreement.typedOnly']).check();
-      await page.getByRole('button', { name: l['agreement.sign'] }).click();
-    }
-    await expect(page.getByRole('heading', { name: l['pass.title'] })).toBeVisible();
-    const passUrl = new URL(page.url()).pathname;
+    const { page, passUrl } = await signedIn(owner, browser, language, `pass-end-${language}`);
 
     // Not signed out: opened again, it shows the visit, and the phone keeps a copy.
     await page.reload();
@@ -136,3 +145,118 @@ for (const language of ['en', 'es'] as const) {
     }
   });
 }
+
+// The copy kept on the phone for no signal follows the link's end (decision
+// 0130): kept with the sign-out time, gone 24 hours after it, with no signal
+// too; an open visit's copy and what waits to be sent are never touched.
+test.describe('the copy kept on the phone', () => {
+  const noSignal = (page: Page) =>
+    page.context().route('**/api/**', (route) => route.abort('internetdisconnected'));
+  const copy = (page: Page) =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+      return key
+        ? (JSON.parse(localStorage.getItem(key) ?? 'null') as {
+            pass: { signedOutAt: string | null };
+          })
+        : null;
+    });
+  const keptSignOuts = (page: Page) =>
+    page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('entrisa:phone:signouts:'))
+        .flatMap((k) => JSON.parse(localStorage.getItem(k) ?? '[]') as unknown[]),
+    );
+  const signOut = async (page: Page) => {
+    const l = CATALOG.en;
+    await page.getByRole('button', { name: l['pass.signOut'] }).click();
+    await page.getByRole('button', { name: l['pass.confirmSignOut'] }).click();
+    await expect(page.getByRole('heading', { name: l['pass.signedOut'] })).toBeVisible();
+  };
+
+  test('within 24 hours of sign-out it still shows with no signal; past them it is gone and the page says expired', async ({
+    page: owner,
+    browser,
+  }) => {
+    const l = CATALOG.en;
+    const { page } = await signedIn(owner, browser, 'en', 'copy-cutoff');
+    await signOut(page);
+    const kept = await copy(page);
+    expect(kept?.pass.signedOutAt, 'kept with the sign-out time').toBeTruthy();
+    const out = new Date(kept?.pass.signedOutAt ?? 0).getTime();
+
+    // An hour on, no signal: the signed-out pass, as the site last showed it.
+    await page.clock.install({ time: new Date(out + HOUR) });
+    await noSignal(page);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: l['pass.signedOut'] })).toBeVisible();
+    await expect(page.getByTestId('pass-card')).toContainText(`${FIRST} ${LAST}`);
+    expect(await copy(page)).not.toBeNull();
+
+    // 24 hours and a minute on, still no signal: gone, and the page says so.
+    await page.clock.setSystemTime(new Date(out + 24 * HOUR + 60_000));
+    await page.reload();
+    await expect(page.getByRole('heading', { name: l['pass.ended'] })).toBeVisible();
+    await expectNoDetails(page);
+    expect(await copy(page)).toBeNull();
+  });
+
+  test('past 24 hours it goes on the phone’s next sync, without the pass page', async ({
+    page: owner,
+    browser,
+  }) => {
+    const { page, site } = await signedIn(owner, browser, 'en', 'copy-sync');
+    await signOut(page);
+    expect(await copy(page), 'kept after sign-out').not.toBeNull();
+    const out = new Date((await copy(page))?.pass.signedOutAt ?? 0).getTime();
+    await page.clock.install({ time: new Date(out + 24 * HOUR + 60_000) });
+    await page.goto(site.qrPath);
+    await expect.poll(() => copy(page)).toBeNull();
+  });
+
+  test('the check-in page forgets a pass the site answers 410 for, and its copy', async ({
+    page: owner,
+    browser,
+  }) => {
+    const l = CATALOG.en;
+    const { page, site, passUrl } = await signedIn(owner, browser, 'en', 'copy-returning');
+    expect(await copy(page)).not.toBeNull();
+    // The site's answer for this pass, ended: a token it never issued (see the top).
+    await page.route(`**/api/entry/*/passes/${passUrl.split('/').pop() ?? ''}`, (route) =>
+      route.continue({
+        url: route
+          .request()
+          .url()
+          .replace(/passes\/[^/?]+/, `passes/${NEVER_ISSUED}`),
+      }),
+    );
+    await page.goto(site.qrPath);
+    await expect(
+      page.getByRole('heading', { name: l['welcome.title'].replace('{name}', FIRST) }),
+    ).toBeVisible();
+    await expect(page.getByText(l['entry.alreadySignedIn'])).toHaveCount(0);
+    await expect.poll(() => copy(page)).toBeNull();
+  });
+
+  test('an open visit’s copy survives with no signal, days on, and a kept sign-out is untouched', async ({
+    page: owner,
+    browser,
+  }) => {
+    const l = CATALOG.en;
+    const { page } = await signedIn(owner, browser, 'en', 'copy-guard');
+    expect((await copy(page))?.pass.signedOutAt).toBeNull();
+    await noSignal(page);
+    await page.clock.install({ time: new Date(Date.now() + 2 * 24 * HOUR) });
+    await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText(`${FIRST} ${LAST}`);
+    // Signed out with no signal: kept to send, and the copy with it.
+    await page.getByRole('button', { name: l['pass.signOut'] }).click();
+    await page.getByRole('button', { name: l['pass.confirmSignOut'] }).click();
+    await expect.poll(() => keptSignOuts(page)).toHaveLength(1);
+    await page.clock.setSystemTime(new Date(Date.now() + 3 * 24 * HOUR));
+    await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText(`${FIRST} ${LAST}`);
+    expect(await keptSignOuts(page)).toHaveLength(1);
+    expect((await copy(page))?.pass.signedOutAt).toBeNull();
+  });
+});

@@ -10,6 +10,7 @@
 import { recordVisitWatch, siteSafetyVideo, watchForSignIn } from './safety-video.ts';
 import {
   localize,
+  PASS_LINK_HOURS_AFTER_SIGN_OUT,
   Questions,
   type AgreementReuse,
   type DocumentKind,
@@ -945,18 +946,14 @@ async function entrisaLinkAt(tx: TenantTx, entry: EntryContext): Promise<boolean
   return point.kind !== 'kiosk' && (await getBranding(tx)).showEntrisaLink;
 }
 
-/**
- * How long a pass link keeps working after its visit signs out, by any method
- * (decision 0130). After that it answers exactly as a pass that never existed.
- */
-export const PASS_LINK_HOURS_AFTER_SIGN_OUT = 24;
-
 /** A pass link past its end, or one that never existed: one answer for both (decision 0130). */
 export const passEnded = () =>
   new HttpError(410, 'pass_ended', 'This pass has expired. Sign in again at the site.');
 
 /**
- * The oldest sign-out whose pass link still works at `now`. A visit's pass is
+ * The oldest sign-out whose pass link still works at `now`: 24 hours after
+ * sign-out, by any method (decision 0130); after that the link answers exactly
+ * as a pass that never existed. A visit's pass is
  * live while `signed_out_at IS NULL OR signed_out_at > passCutoff(now)`.
  */
 export const passCutoff = (now: Date) =>

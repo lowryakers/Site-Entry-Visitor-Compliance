@@ -21,13 +21,13 @@ import { usePhoneI18n } from '../i18n/phone.tsx';
 import {
   askToKeep,
   dismissUnsent,
-  dropPassCopy,
   dropPassCopyFor,
   keepPassCopy,
   keepSending,
   keepSignOut,
   keptPass,
   passCopy,
+  passCopyEnded,
   unsent,
   videoMissed,
 } from './phone-offline.ts';
@@ -156,7 +156,10 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
             if (e.code === 'pass_ended') setEnded(true);
             else setInvalid(true);
           }
-        } else if (passCopy(entryToken, passToken)) setOffline(true);
+        }
+        // No signal, and the phone knows this pass's link has ended (decision 0130).
+        else if (passCopyEnded(entryToken, passToken)) setEnded(true);
+        else if (passCopy(entryToken, passToken)) setOffline(true);
         // Given up at 7 days, or refused: the phone knows that much with no signal.
         else if (marker && unsent(entryToken).length) setNotSent('given');
         else if (marker) setNotSent('unknown');
@@ -258,7 +261,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
           setFromSite(answer);
           setFromSiteSeen((n) => n + 1);
           passStore.clear(entryToken);
-          dropPassCopy(entryToken);
+          // Kept, signed out, until its link ends (decision 0130).
+          keepPassCopy(entryToken, passToken, answer);
           if (marker) forgetMarker();
           setNotSent(null);
         }

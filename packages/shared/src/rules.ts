@@ -153,3 +153,9 @@ export function withPassedScreening(
 export const OFFLINE_ALERT_HOURS = 24;
 /** An offline kiosk sign-in not sent after this long is dropped from the tablet, and refused by the API. */
 export const OFFLINE_EXPIRE_DAYS = 7;
+/**
+ * A visitor's pass link works until this long after its visit signs out, by
+ * the API's clock; the copy a phone kept of it goes at the same time, by the
+ * phone's (decision 0130).
+ */
+export const PASS_LINK_HOURS_AFTER_SIGN_OUT = 24;

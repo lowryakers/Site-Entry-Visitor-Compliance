@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { api, ApiError } from '../api.ts';
 import type { GivenDocument } from './DocumentStep.tsx';
 import { rememberedDocument } from './pass-store.ts';
-import { dropPassCopyFor, keptSignIn, keptSignOuts } from './phone-offline.ts';
+import { dropPassCopyFor, keptSignIn, keptSignOuts, refreshPassCopy } from './phone-offline.ts';
 import { heldInvite } from './invite-store.ts';
 import { inviteApi } from '../invite-api.ts';
 import { useInviteI18n } from '../i18n/invite.tsx';
@@ -84,12 +84,15 @@ export async function passClosed(entryToken: string, passToken: string): Promise
   if (keptSignIn(entryToken, passToken))
     return keptSignOuts(entryToken).some((s) => s.passToken === passToken);
   try {
-    const closed = (await api.pass(entryToken, passToken)).signedOutAt !== null;
-    // Signed out by staff or by the site meanwhile: the phone's copy goes now (decision 0094).
-    if (closed) dropPassCopyFor(entryToken, passToken);
+    const pass = await api.pass(entryToken, passToken);
+    const closed = pass.signedOutAt !== null;
+    // Signed out by staff or by the site meanwhile: the phone's copy is kept
+    // with that time, and goes 24 hours after it (decision 0130).
+    if (closed) refreshPassCopy(entryToken, passToken, pass);
     return closed;
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'not_found') {
+    // Gone, or its link ended (decision 0130): the copy goes now.
+    if (e instanceof ApiError && (e.code === 'not_found' || e.code === 'pass_ended')) {
       dropPassCopyFor(entryToken, passToken);
       return true;
     }
