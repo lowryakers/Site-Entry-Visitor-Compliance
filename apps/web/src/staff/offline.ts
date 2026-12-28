@@ -146,8 +146,20 @@ export function forget(userId: string) {
  * removes them (rememberSession), and so does signing out.
  */
 export function sessionEnded(userId: string) {
+  // CURRENT stays: who the taps are for, so their next sign-in opens Roll call
+  // (unsentRollCallFor). With no saved session it opens nothing by itself.
   for (const kind of ['session', 'on-site'] as const) remove(key(kind, userId));
-  if (read(CURRENT) === userId) remove(CURRENT);
+}
+
+/**
+ * Whether this phone holds a roll call, or taps, not yet sent for this person:
+ * a roll call they started with no signal, or taps on a shared roll call made
+ * while they were the one signed in here. Their sign-in then opens Roll call,
+ * which sends them at once (decision 0122). Anyone else's sign-in does not.
+ */
+export function unsentRollCallFor(userId: string): boolean {
+  if (localRollCall(userId)) return true;
+  return read(CURRENT) === userId && keys().some((k) => k.startsWith('rollcall:'));
 }
 
 /** Someone signed in on this device's kiosk with no signal, not yet on the server (decision 0090). */

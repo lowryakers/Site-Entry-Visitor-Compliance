@@ -64,6 +64,16 @@ Two faults turned up in a read-only review of main at 6e34f5a.
   person sends them when Roll call is opened. Signing out still removes
   everything. So does anyone else signing in on the phone (`rememberSession`).
 
+- **Signing in again goes straight to Roll call** (Lowry's review). After
+  the emailed link, the sign-in page has the session. It opens Roll call
+  instead of On site now when this phone holds something unsent for that
+  person, so the taps go at once with no tap from the warden. That means a
+  roll call they started with no signal, or taps on a shared roll call made
+  while they were the last one signed in here (`unsentRollCallFor`). A
+  session that ends keeps the name of who was signed in for this alone.
+  Someone else signing in lands on On site now as usual, and the kept roll
+  call is removed, as before. Only the landing page changes, not sign-in.
+
 ## Checked
 
 Browser, on phone-android and tablet-kiosk, each run 20 times
@@ -78,9 +88,12 @@ Browser, on phone-android and tablet-kiosk, each run 20 times
   (the sign-in ended), then the signal back. The taps and the saved-list
   notice stay, and the prompt shows. "Sign in again" goes to the sign-in page.
   Opening the app before signing in sends you to sign in, and the roll call
-  stays on the phone. After signing in by email and opening Roll call, both
-  marks reach the server and one roll call is finished, 2 of 2. Then nothing
-  is left on the phone.
+  stays on the phone. After signing in by email, the app opens on Roll call,
+  both marks reach the server with no further tap, and one roll call is
+  finished, 2 of 2. Then nothing is left on the phone. The same again,
+  signing in straight from the prompt.
+- After the same 401, a coworker signs in on the phone. They land on On site
+  now, nothing of the roll call is left on the phone, and nothing was sent.
 - The same start answered with 429, then with 503. It is kept, sent again on
   the next sync, and then sent with both taps.
 
@@ -105,6 +118,6 @@ Broken on purpose, each test fails:
   never let a request finish.
 - **Dropping a start on any 4xx.** A 401, 403 or 429 says nothing about the
   roll call itself. Only 400 and 409 do.
-- **A sign-in link back to Roll call.** Sign-in is by email link, which has no
-  return address today. Adding one is a change to sign-in, not to the roll
-  call.
+- **A return address in the emailed sign-in link.** That is a change to
+  sign-in. The phone already knows what it holds unsent, and for whom, so the
+  sign-in page chooses the landing page from that.

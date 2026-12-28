@@ -99,6 +99,37 @@ async function stillKept(page: Page) {
   expect(await keptOnPhone(page)).toEqual(['entrisa', 'rollcall']);
 }
 
+/** Started with no signal and both marked; the sign-in ends, then the signal is back. */
+async function signedOutWithTaps(page: Page, context: BrowserContext) {
+  await startedWithNoSignal(page, context);
+  await context.clearCookies();
+  await context.setOffline(false);
+  // The answer is on screen: before this fix, the roll call was dropped and said so.
+  const signedOut = page.getByText(m['rollCall.signedOut']);
+  await expect(signedOut.or(page.getByText(m['rollCall.notKept']))).toBeVisible();
+  await stillKept(page);
+  await expect(signedOut).toBeVisible();
+}
+
+/** Signs in by the emailed link, from the sign-in page. Nothing is tapped after the link. */
+async function signInByEmail(page: Page, email: string) {
+  await expect(page.getByRole('heading', { name: m['login.title'] })).toBeVisible();
+  const before = emailCount(email);
+  await page.getByLabel(m['login.email']).fill(email);
+  await page.getByRole('button', { name: m['login.submit'] }).click();
+  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
+  await page.goto(await latestLinkTo(email, before));
+}
+
+/** Signed in again as the same person: on Roll call at once, and the taps go by themselves. */
+async function landsOnRollCallAndSends(page: Page) {
+  await expect(page).toHaveURL(/\/app\/roll-call$/);
+  await marksOnServer(page).toEqual(bothMarked);
+  await expect(page.getByText(m['rollCall.signedOut'])).toBeHidden();
+  await oneRecord(page);
+  expect(await keptOnPhone(page)).toEqual([]);
+}
+
 /** One roll call in the record, both accounted for, finished. */
 async function oneRecord(page: Page) {
   await expect(fromSaved(page)).toBeHidden();
@@ -141,16 +172,8 @@ test('a 401 while offline keeps the roll call and its taps, and they send after 
   context,
 }, info) => {
   const site = await twoOnSite(page, info, 'rc401');
-  await startedWithNoSignal(page, context);
   // The sign-in ends while the phone has no signal.
-  await context.clearCookies();
-  await context.setOffline(false);
-
-  // The answer is on screen: before this fix, the roll call was dropped and said so.
-  const signedOut = page.getByText(m['rollCall.signedOut']);
-  await expect(signedOut.or(page.getByText(m['rollCall.notKept']))).toBeVisible();
-  await stillKept(page);
-  await expect(signedOut).toBeVisible();
+  await signedOutWithTaps(page, context);
   await screenIsSound(page);
   const again = page.getByRole('link', { name: m['rollCall.signInAgain'] });
   await again.click();
@@ -160,16 +183,44 @@ test('a 401 while offline keeps the roll call and its taps, and they send after 
   await expect(page.getByRole('heading', { name: m['login.title'] })).toBeVisible();
   expect(await keptOnPhone(page)).toEqual(['entrisa', 'rollcall']);
 
-  const before = emailCount(site.email);
-  await page.getByLabel(m['login.email']).fill(site.email);
-  await page.getByRole('button', { name: m['login.submit'] }).click();
-  await expect(page.getByRole('heading', { name: m['checkEmail.title'] })).toBeVisible();
-  await page.goto(await latestLinkTo(site.email, before));
-  await page.getByRole('link', { name: m['rollCall.start'] }).click();
-  await marksOnServer(page).toEqual(bothMarked);
-  await expect(page.getByText(m['rollCall.signedOut'])).toBeHidden();
-  await oneRecord(page);
+  await signInByEmail(page, site.email);
+  await landsOnRollCallAndSends(page);
+});
+
+test('after a 401, signing in again lands on Roll call and both taps send with no tap from the user', async ({
+  page,
+  context,
+}, info) => {
+  const site = await twoOnSite(page, info, 'rcland');
+  await signedOutWithTaps(page, context);
+  await page.getByRole('link', { name: m['rollCall.signInAgain'] }).click();
+  await signInByEmail(page, site.email);
+  await landsOnRollCallAndSends(page);
+});
+
+test('after a 401, someone else signing in on the phone lands as usual, and the kept roll call is gone', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  // A coworker, invited while signed in; the invitation's link signs them in.
+  const email = `pat-${info.project.name}-${String(Date.now())}@example.com`;
+  await twoOnSite(page, info, 'rcother');
+  await page.goto('/app/setup');
+  await page.getByLabel(m['team.name']).fill('Pat Lee');
+  await page.getByLabel(m['team.email']).fill(email);
+  await page.getByRole('button', { name: m['team.invite'] }).click();
+  await expect(page.getByText(m['team.sent'].replace('{email}', email))).toBeVisible();
+  await page.goto('/app/roll-call');
+  await expect(page.getByRole('button', { name: m['rollCall.begin'] })).toBeVisible();
+
+  await signedOutWithTaps(page, context);
+  await page.goto(await latestLinkTo(email));
+  await expect(page.getByRole('heading', { name: m['onSite.title'] })).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
   expect(await keptOnPhone(page)).toEqual([]);
+  // Nothing of Sam's was sent under Pat's name, or at all.
+  expect(await current(page)).toBeNull();
 });
 
 for (const status of [429, 503] as const) {
