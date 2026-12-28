@@ -7,8 +7,7 @@ import type { useDemoI18n } from '../../i18n/demo.tsx';
 import type { DemoTab } from '../DemoTabs.tsx';
 
 /** A white card on the warm page (staff/parts.tsx Card). */
-export const CARD =
-  'flex scroll-mt-6 flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
+export const CARD = 'flex scroll-mt-6 flex-col gap-3 card p-4 sm:p-6';
 
 /** The staff app's quiet outlined button. */
 export const OUTLINE =

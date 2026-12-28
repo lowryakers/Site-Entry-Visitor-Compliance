@@ -5,6 +5,8 @@ export const staffEs: StaffMessages = {
   'nav.log': 'Registro de visitas',
   'nav.qr': 'Código QR',
   'nav.signOut': 'Cerrar sesión',
+  // The phone menu's button (820px and under), the public site's word.
+  'nav.menu': 'Menú',
   'signup.title': 'Configure su sitio',
   'signup.trial': 'Prueba gratuita de {days} días. Cancele cuando quiera.',
   'signup.intro': 'Toma unos minutos. Le enviaremos un enlace por correo para confirmar.',

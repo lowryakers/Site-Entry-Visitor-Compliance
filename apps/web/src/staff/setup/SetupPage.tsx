@@ -38,8 +38,7 @@ export function useSiteContent() {
 }
 
 // The same look as Card, for sections that bring their own <section> and heading.
-const CARD =
-  'flex scroll-mt-6 flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6';
+const CARD = 'flex scroll-mt-6 flex-col gap-3 card p-4 sm:p-6';
 
 export const failureReason = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 

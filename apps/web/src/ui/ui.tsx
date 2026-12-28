@@ -103,9 +103,9 @@ export function LanguageToggle({ onBar = false }: { onBar?: boolean }) {
       }}
       // The label is written in the language it switches to, and marked so.
       lang={language === 'en' ? 'es' : 'en'}
-      className={`min-h-(--spacing-touch) shrink-0 rounded-(--radius-control) px-3 text-sm font-medium ${
+      className={`min-h-(--spacing-touch) shrink-0 rounded-full px-3.5 text-sm font-semibold ${
         // On a brand bar: the bar's own text color, and a hover of it, light or dark.
-        onBar ? 'text-current hover:bg-current/15' : 'text-ink-muted hover:bg-surface'
+        onBar ? 'text-current hover:bg-current/15' : 'text-ink-muted hover:bg-ink/6 hover:text-ink'
       }`}
     >
       {t('language.switchTo')}
@@ -209,6 +209,7 @@ export function Screen({
       <div className={`flex min-h-dvh flex-col ${sizing}`}>
         <header
           style={{ backgroundColor: brand.color, color: brand.text }}
+          data-on-bar
           className="pt-[env(safe-area-inset-top)]"
         >
           <div className={`${column} flex min-h-14 items-center justify-between gap-3 py-2`}>
@@ -246,7 +247,8 @@ export function Button({
   children: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
-  variant?: 'primary' | 'secondary' | 'danger';
+  /** cta: Sunset Orange, only for the one "start or upgrade" action of a screen. quiet: a text button. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'cta' | 'quiet';
   disabled?: boolean;
   /**
    * Working on something first (a file still being made ready): the button
@@ -269,21 +271,18 @@ export function Button({
         ...(brand.outline ? { border: `1px solid ${brand.text}` } : {}),
       }
     : undefined;
+  // The shared shapes and tones (app.css, decision 0129). In a site's
+  // check-in, its main button keeps the shape and takes the site's color.
   const styles = {
     primary: branded
-      ? 'enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]'
-      : 'bg-accent text-accent-ink enabled:hover:bg-accent-strong enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
-    secondary:
-      'border border-field bg-paper text-ink enabled:hover:bg-surface enabled:active:bg-line',
+      ? 'enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)] disabled:opacity-60'
+      : 'btn-primary',
+    secondary: 'btn-secondary',
     danger:
       'bg-danger text-white enabled:hover:brightness-110 enabled:active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]',
+    cta: 'btn-cta',
+    quiet: 'btn-quiet',
   }[variant];
-  // Waiting for a change, or for a step to finish: flat and plainly inactive,
-  // not a faded copy of the live button. A site's own colored button keeps
-  // its color, faded, exactly as before.
-  const disabledLook = branded
-    ? 'disabled:opacity-60'
-    : 'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-ink-muted';
   return (
     <button
       type={type}
@@ -294,7 +293,8 @@ export function Button({
       data-testid={testId}
       style={brandStyle}
       // Pressed: darker, and a pixel down unless the visitor asked for less motion.
-      className={`min-h-(--spacing-touch) w-full rounded-(--radius-control) px-5 text-base font-semibold motion-safe:enabled:active:translate-y-px ${styles} ${disabledLook}`}
+      // Waiting: flat and plainly inactive (btn), not a faded copy of the live button.
+      className={`btn w-full text-base ${styles}`}
     >
       {children}
     </button>
@@ -353,7 +353,7 @@ export function TextField({
     undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
         {optional && <span className="font-normal text-ink-muted"> ({t('common.optional')})</span>}
       </label>
@@ -373,7 +373,7 @@ export function TextField({
         enterKeyHint={enterKeyHint}
         aria-invalid={error || invalid ? true : undefined}
         aria-describedby={described}
-        className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+        className="field"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -423,7 +423,7 @@ export function ChoiceGroup({
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field px-4 py-3 text-base active:bg-line has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-accent/40"
+            className="flex min-h-(--spacing-touch) cursor-pointer items-center gap-3 rounded-(--radius-control) border border-field bg-paper px-4 py-3 text-base active:bg-line has-checked:border-accent has-checked:bg-accent/5 has-checked:font-semibold has-checked:shadow-[inset_0_0_0_1px_var(--color-accent)] has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
           >
             <input
               type="radio"
@@ -433,7 +433,7 @@ export function ChoiceGroup({
               onChange={() => {
                 onChange(o.value);
               }}
-              className="size-5 accent-(--color-accent)"
+              className="size-5 shrink-0 accent-(--color-accent) focus-visible:outline-none"
             />
             {o.label}
           </label>
@@ -457,7 +457,7 @@ export function Notice({
 }) {
   const styles = {
     info: 'border-line bg-surface',
-    warning: 'border-danger/40 bg-danger/5',
+    warning: 'border-danger/40 bg-danger/5 text-ink',
     setup: 'border-notice-line bg-notice text-ink',
   }[tone];
   return (

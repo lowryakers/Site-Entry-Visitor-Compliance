@@ -79,7 +79,7 @@ export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
       {filled && (
         <div
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          className="flex flex-col gap-3 card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
         >
           <p className="text-base text-ink">{t('reviewAsk.text')}</p>
           <div className="flex shrink-0 flex-wrap gap-2">

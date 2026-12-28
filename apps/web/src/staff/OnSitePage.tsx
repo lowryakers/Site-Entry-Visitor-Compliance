@@ -254,7 +254,7 @@ export function OnSitePage({
         </div>
       )}
       {visits !== null && visits.length > 0 && promptsSettled && (
-        <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper shadow-xs print:rounded-none print:shadow-none">
+        <ul className="flex flex-col divide-y divide-line card print:rounded-none print:shadow-none">
           {visits.map((v) => (
             <li
               key={v.id}

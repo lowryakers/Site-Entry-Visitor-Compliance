@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import type { SaveState } from './pending-saves.ts';
 
-/** A white card on the warm page: one section of a screen. */
+/** A white card on the warm page: one section of a screen (the site's line, radius and soft shadow). */
 export function Card({
   children,
   className = '',
@@ -21,19 +21,45 @@ export function Card({
     <section
       id={id}
       aria-labelledby={labelledBy}
-      className={`flex scroll-mt-6 flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-6 ${className}`}
+      className={`card flex scroll-mt-6 flex-col gap-3 p-5 sm:p-7 ${className}`}
     >
       {children}
     </section>
   );
 }
 
-/** A quiet mint label for something that is fine, or a small fact. */
-export function Badge({ children }: { children: ReactNode }) {
+/**
+ * A small status chip, calm in every tone: mint for something that is fine or a
+ * small fact, the warm page for something neutral, soft amber for something to
+ * look at (never red: nothing here is an alarm).
+ */
+export function Badge({
+  children,
+  tone = 'ok',
+}: {
+  children: ReactNode;
+  tone?: 'ok' | 'neutral' | 'attention';
+}) {
+  const tones = {
+    ok: 'bg-mint-100 text-accent-strong',
+    neutral: 'border border-line bg-page text-ink-muted',
+    attention: 'border border-notice-line bg-notice text-ink',
+  }[tone];
   return (
-    <span className="inline-flex items-center rounded-full bg-mint-100 px-2.5 py-0.5 text-sm font-semibold text-accent-strong">
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${tones}`}
+    >
       {children}
     </span>
+  );
+}
+
+/** Nothing to show yet: a calm line in a dashed frame, and what to do next if anything. */
+export function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-dashed border-field/60 bg-paper/60 p-5 text-ink-muted sm:p-7">
+      {children}
+    </div>
   );
 }
 
@@ -41,7 +67,7 @@ export function Badge({ children }: { children: ReactNode }) {
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h1 className="text-[1.75rem] leading-tight text-ink sm:text-[2rem]">{title}</h1>
+      <h1 className="text-title text-ink">{title}</h1>
       {children}
     </div>
   );

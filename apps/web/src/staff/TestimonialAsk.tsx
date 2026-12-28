@@ -162,11 +162,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
       ref={section}
       onKeyDown={onKeyDown}
       {...(filled ? { 'aria-labelledby': headingId } : {})}
-      className={
-        filled
-          ? 'flex flex-col gap-4 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs sm:p-5 print:hidden'
-          : 'print:hidden'
-      }
+      className={filled ? 'flex flex-col gap-4 card p-4 sm:p-5 print:hidden' : 'print:hidden'}
     >
       {/* Announced politely, once, when it first appears. */}
       {/* Out of the layout once step 1 has gone: its job, the one announcement, is done. */}

@@ -18,8 +18,7 @@ const timeIn = (language: string, tz: string, iso: string) =>
     timeStyle: 'short',
   }).format(new Date(iso));
 
-const CARD =
-  'flex flex-col gap-3 rounded-(--radius-card) border border-line bg-paper p-4 shadow-xs';
+const CARD = 'flex flex-col gap-3 card p-4';
 
 export function AuditorPage({ token }: { token: string }) {
   const { t, language } = useAuditorI18n();

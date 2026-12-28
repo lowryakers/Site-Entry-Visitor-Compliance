@@ -2,6 +2,7 @@
 // booking, the front desk and setup, all kept in the browser. Strangers share
 // the demo site, so the three sample tabs must never reach the server: no staff
 // call, no write, nothing another demo visitor could see or change.
+import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
 import { localize } from '@app/shared/locale';
 import { demoEn } from '../src/i18n/demo-en.ts';
@@ -11,6 +12,15 @@ import { signUpSiteByRequest } from './accounts.ts';
 import { answerAll, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+
+const APP_CSS = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+const token = (name: string) => {
+  const hex = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(APP_CSS)?.[1];
+  if (!hex) throw new Error(`no ${name} in app.css`);
+  return hex;
+};
+const rgbOf = (hex: string) =>
+  `rgb(${[1, 3, 5].map((i) => String(parseInt(hex.slice(i, i + 2), 16))).join(', ')})`;
 
 const DEMO = { en: demoEn, es: demoEs } as const;
 const SAMPLE_TABS = ['delivery', 'front-desk', 'setup'] as const;
@@ -543,7 +553,8 @@ test('the staff view looks like the staff app: warm page, header, column, no sig
   await page.getByRole('tab', { name: d['demoTab.tab.front-desk'] }).click();
   const panel = page.getByRole('tabpanel');
   const shell = panel.locator('.staff-shell');
-  await expect(shell).toHaveCSS('background-color', 'rgb(244, 241, 234)');
+  // The staff app's warm page, read from the tokens so a palette change is followed.
+  await expect(shell).toHaveCSS('background-color', rgbOf(token('--color-page')));
   await expect(panel.getByRole('img', { name: 'Entrisa' })).toBeVisible();
   await expect(panel.getByText('Sample Foods Plant', { exact: true }).first()).toBeVisible();
   await expect(panel.getByText(d['demoStaff.x.badge'], { exact: true }).first()).toBeVisible();

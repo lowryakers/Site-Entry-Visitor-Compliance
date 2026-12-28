@@ -13,7 +13,8 @@ import { ApiError } from '../api.ts';
 import { staffApi } from '../staff-api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Button, ChoiceGroup, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { Button, ChoiceGroup, FieldError, Notice, TextField } from '../ui/ui.tsx';
+import { AccountScreen } from './AccountScreen.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -86,12 +87,21 @@ function CheckEmail({
   const webmail = webmailFor(email);
 
   return (
-    <Screen title={t('checkEmail.title')}>
-      {/* A long work address wraps rather than pushing the page sideways. */}
-      <p className="text-lg break-words">
-        {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
-      </p>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-(--radius-card) border border-line bg-paper p-4">
+    <AccountScreen
+      title={t('checkEmail.title')}
+      lede={
+        // A long work address wraps rather than pushing the page sideways.
+        <p className="break-words text-ink">
+          {t(after === 'signup' ? 'checkEmail.confirm' : 'checkEmail.body', { email })}
+        </p>
+      }
+      after={
+        <button type="button" onClick={onStartAgain} className="btn btn-quiet">
+          {t('checkEmail.startAgain')}
+        </button>
+      }
+    >
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-(--radius-control) bg-page p-4">
         <dt className="text-ink-muted">{t('checkEmail.from')}</dt>
         <dd className="font-medium break-words">{COMPANY.email}</dd>
         <dt className="text-ink-muted">{t('checkEmail.subject')}</dt>
@@ -102,7 +112,7 @@ function CheckEmail({
           href={webmail.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-(--spacing-touch) items-center justify-center self-start rounded-(--radius-control) bg-accent px-5 font-semibold text-accent-ink hover:bg-accent-strong"
+          className="btn btn-primary w-full"
         >
           {t(webmail.kind === 'gmail' ? 'checkEmail.openGmail' : 'checkEmail.openOutlook')}
           <span className="sr-only"> {t('checkEmail.newTab')}</span>
@@ -111,17 +121,10 @@ function CheckEmail({
       <Button variant="secondary" disabled={waiting} onClick={() => void resend()}>
         {t('checkEmail.resend')}
       </Button>
-      <p role="status" className="text-sm text-ink-muted">
+      <p role="status" className="-mt-2 text-sm text-ink-muted empty:hidden">
         {status}
       </p>
-      <button
-        type="button"
-        onClick={onStartAgain}
-        className="self-start font-medium text-accent underline"
-      >
-        {t('checkEmail.startAgain')}
-      </button>
-    </Screen>
+    </AccountScreen>
   );
 }
 
@@ -142,7 +145,7 @@ function TimeZoneField({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <select
@@ -153,7 +156,7 @@ function TimeZoneField({
         }}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+        className="field w-full min-w-0"
       >
         {zones.map((zone) => (
           <option key={zone} value={zone}>
@@ -376,56 +379,20 @@ export function SignUpPage() {
       />
     );
   return (
-    <Screen
-      eyebrow={COMPANY.product}
-      eyebrowHref={COMPANY.website}
+    <AccountScreen
       title={t('signup.title')}
-      footer={
+      lede={
         <>
-          <Button type="submit" form="signup" disabled={busy || unavailable || loading}>
-            {t('signup.submit')}
-          </Button>
-          {/* Under the button, so the form stays right above it on a wide screen. */}
-          <p className="text-center text-sm text-ink-muted">
-            {t('signup.charge', {
-              days: TRIAL_DAYS,
-              monthly: PRICES.monthly,
-              yearly: PRICES.yearly,
-            })}
-          </p>
-          {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
-          <p className="text-center text-sm text-ink-muted">
-            {t('signup.legal.before')}{' '}
-            <a
-              href="/terms"
-              target="_blank"
-              rel="noopener"
-              className="font-medium text-accent underline"
-            >
-              {t('signup.legal.terms')}
-            </a>{' '}
-            {t('signup.legal.and')}{' '}
-            <a
-              href="/privacy"
-              target="_blank"
-              rel="noopener"
-              className="font-medium text-accent underline"
-            >
-              {t('signup.legal.privacy')}
-            </a>
-            .
-          </p>
-          <Link
-            href="/login"
-            className="py-2 text-center font-medium text-accent underline underline-offset-4"
-          >
-            {t('signup.haveAccount')}
-          </Link>
+          <p className="font-semibold text-ink">{t('signup.trial', { days: TRIAL_DAYS })}</p>
+          <p>{t('signup.intro')}</p>
         </>
       }
+      after={
+        <Link href="/login" className="btn btn-quiet">
+          {t('signup.haveAccount')}
+        </Link>
+      }
     >
-      <p className="font-medium">{t('signup.trial', { days: TRIAL_DAYS })}</p>
-      <p className="text-ink-muted">{t('signup.intro')}</p>
       {referred && (
         <p className="text-sm text-ink-muted" data-testid="signup-referred">
           {t('signup.referred')}
@@ -536,7 +503,7 @@ export function SignUpPage() {
             href={`/packs/${encodeURIComponent(form.packId)}/preview?setup=${form.setup === 'lean' ? 'lean' : 'full'}`}
             target="_blank"
             rel="noopener"
-            className="-mt-2 flex min-h-(--spacing-touch) items-center self-start font-semibold text-accent underline underline-offset-4"
+            className="link -mt-2 flex min-h-(--spacing-touch) items-center self-start"
           >
             {t('signup.packPreview')}
             <span className="sr-only"> {t('signup.packPreviewNewTab')}</span>
@@ -609,7 +576,32 @@ export function SignUpPage() {
           </label>
         )}
       </form>
-    </Screen>
+      {/* Right under the form, so it follows it on every screen. */}
+      <div className="flex flex-col gap-3">
+        <Button type="submit" form="signup" disabled={busy || unavailable || loading}>
+          {t('signup.submit')}
+        </Button>
+        <p className="text-center text-sm text-ink-muted">
+          {t('signup.charge', {
+            days: TRIAL_DAYS,
+            monthly: PRICES.monthly,
+            yearly: PRICES.yearly,
+          })}
+        </p>
+        {/* Next to the button, so starting is plainly agreeing; no extra click (decision 0012). */}
+        <p className="text-center text-sm text-ink-muted">
+          {t('signup.legal.before')}{' '}
+          <a href="/terms" target="_blank" rel="noopener" className="link">
+            {t('signup.legal.terms')}
+          </a>{' '}
+          {t('signup.legal.and')}{' '}
+          <a href="/privacy" target="_blank" rel="noopener" className="link">
+            {t('signup.legal.privacy')}
+          </a>
+          .
+        </p>
+      </div>
+    </AccountScreen>
   );
 }
 
@@ -648,25 +640,15 @@ export function LoginPage() {
       />
     );
   return (
-    <Screen
-      eyebrow={COMPANY.product}
-      eyebrowHref={COMPANY.website}
+    <AccountScreen
       title={t('login.title')}
-      footer={
-        <>
-          <Button type="submit" form="login" disabled={busy}>
-            {t('login.submit')}
-          </Button>
-          <Link
-            href="/signup"
-            className="py-2 text-center font-medium text-accent underline underline-offset-4"
-          >
-            {t('login.noAccount')}
-          </Link>
-        </>
+      lede={<p>{t('login.intro')}</p>}
+      after={
+        <Link href="/signup" className="btn btn-quiet">
+          {t('login.noAccount')}
+        </Link>
       }
     >
-      <p className="text-ink-muted">{t('login.intro')}</p>
       {error && <Notice tone="warning">{t(error)}</Notice>}
       <form id="login" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
         <TextField
@@ -679,7 +661,10 @@ export function LoginPage() {
           error={showErrors && !looksLikeEmail(email) ? t('details.emailInvalid') : undefined}
         />
       </form>
-    </Screen>
+      <Button type="submit" form="login" disabled={busy}>
+        {t('login.submit')}
+      </Button>
+    </AccountScreen>
   );
 }
 
@@ -707,20 +692,22 @@ export function AuthPage({ token }: { token: string }) {
     );
   }, [token, navigate]);
 
-  if (!failed) return <Screen title={t('auth.signingIn')} />;
+  // Checking the link: the heading says so, and a quiet bar shows it is working.
+  if (!failed)
+    return (
+      <AccountScreen title={t('auth.signingIn')}>
+        <div
+          aria-hidden="true"
+          className="h-1.5 overflow-hidden rounded-full bg-page-2 before:block before:h-full before:w-1/3 before:rounded-full before:bg-accent motion-safe:before:animate-[account-progress_1.2s_ease-in-out_infinite]"
+        />
+      </AccountScreen>
+    );
+  // Expired or already used: one way on, a new link.
   return (
-    <Screen
-      title={t('auth.invalid.title')}
-      footer={
-        <Link
-          href="/login"
-          className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) bg-accent px-5 font-semibold text-accent-ink"
-        >
-          {t('auth.requestNew')}
-        </Link>
-      }
-    >
-      <p className="text-lg text-ink-muted">{t('auth.invalid.body')}</p>
-    </Screen>
+    <AccountScreen title={t('auth.invalid.title')} lede={<p>{t('auth.invalid.body')}</p>}>
+      <Link href="/login" className="btn btn-primary w-full">
+        {t('auth.requestNew')}
+      </Link>
+    </AccountScreen>
   );
 }

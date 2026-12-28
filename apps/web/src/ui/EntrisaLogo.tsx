@@ -5,6 +5,9 @@
 const FILES = {
   'horizontal-light': { file: 'entrisa-logo-horizontal-light.svg', ratio: 772.47 / 179.84 },
   'horizontal-dark': { file: 'entrisa-logo-horizontal-dark.svg', ratio: 772.47 / 179.84 },
+  // The public site's header logo, in the palette's Deep Teal (decision 0129):
+  // the staff app's header and the account screens.
+  'horizontal-deep-teal': { file: 'entrisa-logo-horizontal-deep-teal.svg', ratio: 772.47 / 179.84 },
   'mark-light': { file: 'entrisa-mark-light.svg', ratio: 1 },
   'mark-dark': { file: 'entrisa-mark-dark.svg', ratio: 1 },
   'wordmark-light': { file: 'entrisa-wordmark-light.svg', ratio: 509.97 / 129.18 },
