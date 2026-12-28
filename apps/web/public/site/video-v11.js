@@ -1,5 +1,5 @@
-// "See how it works" (decisions 0050, 0059, 0061, 0062, 0118; version 10). The <video> has
-// native controls and no <source> or <track> children. This script picks its file once, before
+// "See how it works" (decisions 0050, 0059, 0061, 0062, 0118, 0128; version 11). The <video>
+// has native controls and no <source> or <track> children. This script picks its file once, before
 // anything loads: the tall one on a screen up to 640px wide, the wide one
 // otherwise (data-src-tall, data-src-wide), and sets video.src. The visitor's
 // own tap on the native play control starts it: no script calls play().
@@ -16,9 +16,20 @@
 // (data-track-en, data-track-es) are added here once the video's metadata has
 // loaded. On an English page none is on by default (the pictures carry a
 // headline per shot, decision 0118); on a Spanish page the Spanish track is on
-// (v9). If a media error follows, they are taken off and the same file
-// reloaded once, never more; the player then carries data-captions="off", the
-// Captions button is hidden again, and any note's code says "captions-off".
+// (v9).
+//
+// A media error once the metadata had loaded (version 11, decision 0128): a
+// weak signal mid-play (network error 2) is not the captions' fault. The
+// tracks are taken off, the same file reloaded, and once its metadata is back
+// the tracks go on again as they were (the person's choice, or the page's
+// default) and the player is put back where it stopped, paused: the visitor's
+// tap plays it again. A pending press of play is forgotten, so no "did not
+// start" note follows the reload. It reloads again after each later error as
+// long as the video moved on since the last reload. Only when a reload with
+// the tracks fails again before the video moved at all (iOS 18.7's error with
+// tracks, decision 0062) is it tried once more without them: the player then
+// carries data-captions="off", the Captions button is hidden, and any note's
+// code says "captions-off". A failure after that with no progress shows the note.
 //
 // The Captions button (v10, decision 0118), under the player: the native CC
 // control differs between browsers and iPhone Safari's inline player has none,
@@ -67,8 +78,9 @@
   video.textTracks.addEventListener('change', syncButton);
 
   let watchdog = 0;
-  // Captions: added once after loadedmetadata; on a media error after that,
-  // removed and the file reloaded once (captionsOff), never again.
+  // Captions: added after each loadedmetadata (decision 0062), taken off for a
+  // reload after a media error and added again once it is back. Off for good
+  // (captionsOff) only once they stopped the video from playing at all.
   let tracksAdded = false;
   let captionsOff = false;
   // The track on by default: Spanish on a Spanish page; none on an English one.
@@ -101,15 +113,43 @@
           t.mode = t.language === onByDefault ? 'showing' : 'disabled';
     }, 0);
   };
-  const dropTracksAndReload = () => {
-    captionsOff = true;
-    player.dataset.captions = 'off';
-    if (cc) cc.hidden = true;
+
+  // Reloads after a media error (version 11). The metadata has loaded at least
+  // once (else the file itself is at fault, and the note says so at once);
+  // where to put the player back; whether this load had tracks on; and whether
+  // the video moved on since the last (re)load.
+  let metadataSeen = false;
+  let resumeAt = 0;
+  let reloads = 0;
+  let tracksThisLoad = false;
+  let moved = false;
+  const reload = (withCaptions) => {
+    window.clearTimeout(watchdog);
+    if (video.currentTime > 0) resumeAt = video.currentTime;
+    if (!withCaptions) {
+      captionsOff = true;
+      player.dataset.captions = 'off';
+      if (cc) cc.hidden = true;
+    }
+    tracksAdded = false;
+    tracksThisLoad = false;
+    moved = false;
+    reloads++;
     for (const track of video.querySelectorAll('track')) track.remove();
     // eslint-disable-next-line no-console
-    console.warn('See how it works: captions removed after a media error; reloading once.');
+    console.warn(
+      withCaptions
+        ? 'See how it works: media error; reloading, captions back once it loads.'
+        : 'See how it works: the video fails with captions; reloading without them.',
+    );
     video.src = chosen;
   };
+  video.addEventListener('loadedmetadata', () => {
+    metadataSeen = true;
+    // Back where it stopped, paused: the visitor's tap plays it on (no script calls play()).
+    if (resumeAt > 0 && Math.abs(video.currentTime - resumeAt) > 0.2) video.currentTime = resumeAt;
+    tracksThisLoad = !captionsOff;
+  });
   video.addEventListener('loadedmetadata', addTracks);
   /**
    * The code a visitor can report, with the browser's own reason: "media-error-4
@@ -157,15 +197,25 @@
       if (!(video.currentTime > from + 0.2)) show('stalled');
     }, 8000);
   });
+  // The video moved on since it was (re)loaded: a later error may reload again.
+  video.addEventListener('timeupdate', () => {
+    if (!video.seeking && video.currentTime > resumeAt + 0.2) moved = true;
+  });
   // The video's own error only: with no <source> children there is nothing
   // else to hear from.
   video.addEventListener('error', () => {
     if (!video.error) return;
-    // The first media error after the captions went on: take them off and
-    // reload once, with no note unless that fails too.
-    if (tracksAdded && !captionsOff) {
-      dropTracksAndReload();
-      return;
+    if (metadataSeen) {
+      // A first error, or one after the video moved on: reload, captions as they were.
+      if (reloads === 0 || moved) {
+        reload(true);
+        return;
+      }
+      // Failed again with the tracks before moving at all (decision 0062): once without them.
+      if (tracksThisLoad) {
+        reload(false);
+        return;
+      }
     }
     show('media-error-' + String(video.error.code));
   });

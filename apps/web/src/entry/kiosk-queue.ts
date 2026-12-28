@@ -388,8 +388,13 @@ export const flush = oneAtATime(
       if (!alone) most = BATCH;
       for (const s of signIns) failedOn.delete(s.clientId);
       for (const r of answer.results) {
-        if ('outcome' in r || r.error.code === 'offline_expired') await forget(token, r.clientId);
-        else markRefused(token, r.clientId, r.error.code);
+        if ('outcome' in r) await forget(token, r.clientId);
+        else if (r.error.code === 'offline_expired') {
+          // Too old by the server's clock: said like the device's own expiry (decision 0094).
+          const k = read(token).find((x) => x.request.clientId === r.clientId);
+          if (k) onExpired?.(k);
+          await forget(token, r.clientId);
+        } else markRefused(token, r.clientId, r.error.code);
       }
       // Every sign-in sent has its answer, or the queue would send it again at
       // once, and again: it waits 8, 16, 32 seconds, up to a minute.

@@ -862,7 +862,7 @@ ${closer(signup)}
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v10.js', '/site/motion-v1.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v11.js', '/site/motion-v1.js'],
       demo: options.demo === true,
       scheduling,
     },

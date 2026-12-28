@@ -3,11 +3,11 @@
 // someone who left without signing out.
 import type { BillingState, UploadMode, VisitSummary } from '@app/shared';
 import { localize } from '@app/shared/locale';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
-import { Notice } from '../ui/ui.tsx';
+import { Button, Notice } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { documentFlags, documentsOk, formatTime } from './format.ts';
 import {
@@ -132,9 +132,15 @@ export function OnSitePage({
     };
   }, []);
 
+  // Polls can overlap (the 30-second timer, a sign-out's own reload): only the
+  // latest one asked is applied, so an older list never brings back someone
+  // signed out since, nor is saved for an offline roll call (decision 0128).
+  const asked = useRef(0);
   const load = useCallback(() => {
+    const mine = ++asked.current;
     staffApi.onSite().then(
       (v) => {
+        if (mine !== asked.current) return;
         const now = new Date();
         setVisits(v);
         // Sent ones are now in the server's list: read the tablet's again with it.
@@ -146,6 +152,7 @@ export function OnSitePage({
         saveOnSite(userId, v, now);
       },
       () => {
+        if (mine !== asked.current) return;
         setFailed(true);
         setSaved(savedOnSite(userId));
       },
@@ -164,9 +171,13 @@ export function OnSitePage({
   // button is quiet.
   const nobodyHere = visits !== null && !failed && visits.length === 0 && unsent.length === 0;
 
-  const signOut = async (id: string) => {
+  // A sign-out that did not go through: said until dismissed or tried again,
+  // never cleared by the next poll (decision 0128).
+  const [signOutFailed, setSignOutFailed] = useState<{ id: string; name: string } | null>(null);
+  const signOut = async (id: string, name: string) => {
+    setSignOutFailed(null);
     await staffApi.signOutVisit(id).catch(() => {
-      setFailed(true);
+      setSignOutFailed({ id, name });
     });
     setConfirming(null);
     load();
@@ -241,6 +252,32 @@ export function OnSitePage({
       ) : (
         failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>
       )}
+      {signOutFailed && (
+        <Notice tone="warning">
+          <div className="flex flex-col items-start gap-3">
+            <p className="[overflow-wrap:anywhere]">
+              {t('onSite.signOutFailed', { name: signOutFailed.name })}
+            </p>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button
+                onClick={() => {
+                  void signOut(signOutFailed.id, signOutFailed.name);
+                }}
+              >
+                {t('onSite.signOutRetry')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSignOutFailed(null);
+                }}
+              >
+                {t('onSite.signOutDismiss')}
+              </Button>
+            </div>
+          </div>
+        </Notice>
+      )}
       {unsent.length > 0 && <UnsentHere people={unsent} />}
       {visits?.length === 0 && unsent.length === 0 && (
         <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
@@ -308,7 +345,7 @@ export function OnSitePage({
                   <>
                     <button
                       type="button"
-                      onClick={() => void signOut(v.id)}
+                      onClick={() => void signOut(v.id, v.visitorName)}
                       className="min-h-(--spacing-touch) max-w-full rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
                     >
                       {t('onSite.confirmSignOut', { name: v.visitorName })}

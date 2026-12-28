@@ -180,6 +180,30 @@ const older = (recordedAt: string) =>
   Date.now() - Date.parse(recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
 
 /**
+ * A kept sign-in the phone gives up: too old by its clock, or by the site's
+ * (410 offline_expired), refused or not. Said once on screen; its sign-out,
+ * the pass it was shown with and this phone's pointer to that pass go with
+ * it, unsaid (the sign-in's line covers the visit).
+ */
+function signInGone(token: string, k: KeptSignIn) {
+  giveUp(token, {
+    what: 'signIn',
+    recordedAt: k.request.recordedAt,
+    why: k.refused ? 'refused' : 'expired',
+  });
+  const passToken = k.request.passToken;
+  if (!passToken) return;
+  if (keptSignOuts(token).some((s) => s.passToken === passToken)) dropSignOut(token, passToken);
+  dropPassCopyFor(token, passToken);
+  try {
+    if (localStorage.getItem(`pass:${token}`) === passToken)
+      localStorage.removeItem(`pass:${token}`);
+  } catch {
+    // Nothing kept to read.
+  }
+}
+
+/**
  * Deletes everything the phone kept for a sign-in or sign-out older than
  * OFFLINE_EXPIRE_DAYS by its clock, whatever its state (waiting or refused):
  * the sign-in and its files, its sign-out, the pass it was shown with, and
@@ -187,19 +211,13 @@ const older = (recordedAt: string) =>
  * something from that time was not sent (what, when, why), until OK.
  */
 export async function expireOnPhone(token: string): Promise<void> {
-  const gone = new Set<string>();
   await expireOld(token, (k) => {
-    giveUp(token, {
-      what: 'signIn',
-      recordedAt: k.request.recordedAt,
-      why: k.refused ? 'refused' : 'expired',
-    });
-    if (k.request.passToken) gone.add(k.request.passToken);
+    signInGone(token, k);
   });
+  const gone = new Set<string>();
   for (const out of keptSignOuts(token))
-    if (older(out.recordedAt) || gone.has(out.passToken)) {
-      if (!gone.has(out.passToken))
-        giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
+    if (older(out.recordedAt)) {
+      giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
       dropSignOut(token, out.passToken);
       gone.add(out.passToken);
     }
@@ -232,16 +250,24 @@ const sendSignIns =
  * Sends everything this phone keeps for the link, oldest first: sign-ins,
  * then sign-outs. 'later' when it stopped for want of a connection or a
  * working server. Whatever is given up is kept in the unsent list.
+ *
+ * One run at a time (oneAtATime): focus, pageshow and visibilitychange often
+ * come together, and two cleanups at once would each say the same expired
+ * sign-in (decision 0128). A call while one runs shares it and asks for one
+ * more run straight after, which finds nothing left to say.
  */
-export async function sendWaiting(token: string): Promise<'sent' | 'later' | 'idle'> {
+export const sendWaiting = oneAtATime(async (token: string): Promise<'sent' | 'later' | 'idle'> => {
   // At 7 days, gone whatever its state, every time this runs (page open, timer, signal back).
   await expireOnPhone(token);
   // Nothing to send: nothing learned about the signal either.
   if (!waiting(token)) return 'idle';
-  const signIns = await flush(token, sendSignIns(token));
+  // A sign-in the site says is too old (its clock, decision 0094) is said, never dropped silently.
+  const signIns = await flush(token, sendSignIns(token), (k) => {
+    signInGone(token, k);
+  });
   if (signIns === 'later') return 'later';
   return sendSignOuts(token);
-}
+});
 
 /** The kept sign-outs, oldest first, once every sign-in is sent. One run at a time. */
 const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'> => {

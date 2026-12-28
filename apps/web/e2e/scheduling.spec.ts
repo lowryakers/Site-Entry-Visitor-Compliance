@@ -11,6 +11,7 @@ import { expect, test } from './test.ts';
 import { signUpSite, signUpSiteByRequest, type Site } from './accounts.ts';
 import { textsTo } from './mailbox.ts';
 import { answerAll, certificatePhoto, fillContact, useLanguage } from './flows.ts';
+import { tab } from './keyboard.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -421,13 +422,14 @@ test('a details-pending note shows and nothing is blocked', async ({ page }, inf
 async function tabTo(page: Page, target: Locator) {
   for (let i = 0; i < 60; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    await tab(page);
   }
   throw new Error('never reached by Tab');
 }
 
+// On every device: a phone or tablet may have a keyboard too, and WebKit's Tab
+// differs (tab() in e2e/keyboard.ts).
 test('keyboard only: a booking from start to confirmation', async ({ page }, info) => {
-  test.skip(!info.project.name.startsWith('tablet'), 'a keyboard is a desk thing');
   await useLanguage(page, 'en');
   await signUpSite(page, `keys-${info.workerIndex}`);
   const bookingPath = await turnOnBooking(page);
@@ -443,9 +445,9 @@ test('keyboard only: a booking from start to confirmation', async ({ page }, inf
   await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeFocused();
   await tabTo(page, page.getByLabel(b['booking.details.name']));
   await page.keyboard.type('Kim Ortega');
-  await page.keyboard.press('Tab');
+  await tab(page);
   await page.keyboard.type(`Keys Co ${info.workerIndex}`);
-  await page.keyboard.press('Tab');
+  await tab(page);
   await page.keyboard.type(`keys-${Date.now()}@example.com`);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: b['booking.done.booked'] })).toBeVisible();

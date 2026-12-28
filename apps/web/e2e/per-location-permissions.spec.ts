@@ -15,7 +15,6 @@ import { latestLinkTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
 
 const PHONE = { width: 390, height: 844 };
-const DESKTOP = { width: 1280, height: 900 };
 const fill = (text: string, values: Record<string, string>) =>
   Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, v), text);
 const originOf = () => ({ origin: new URL(test.info().project.use.baseURL ?? '').origin });
@@ -159,76 +158,3 @@ for (const language of ['en', 'es'] as const) {
     await expect(page.getByText('Bo Muster')).toBeVisible();
   });
 }
-
-// Pictures for review (docs/screenshots/per-location-permissions/): at 390 px
-// and at desktop width, English and Spanish, with each page's scrollWidth
-// logged. SCREENSHOTS=1 to refresh; on the Android project alone.
-test('screenshots', async ({ browser }, info) => {
-  test.skip(!process.env.SCREENSHOTS || info.project.name !== 'phone-android', 'on request');
-  test.setTimeout(240_000);
-  const dir = '../../docs/screenshots/per-location-permissions';
-  for (const language of ['en', 'es'] as const) {
-    const m = CATALOG[language];
-    const baseURL = info.project.use.baseURL ?? '';
-    const context = await browser.newContext({ baseURL, viewport: PHONE, deviceScaleFactor: 2 });
-    const page = await context.newPage();
-    const shoot = async (target: Page, name: string, locator?: string) => {
-      for (const [size, viewport] of [
-        ['390', PHONE],
-        ['desktop', DESKTOP],
-      ] as const) {
-        await target.setViewportSize(viewport);
-        const width = await target.evaluate(() => document.documentElement.scrollWidth);
-        console.log(`${name}-${language}-${size}: scrollWidth ${String(width)}`);
-        const path = `${dir}/${name}-${language}-${size}.png`;
-        if (locator) {
-          await target.locator(locator).scrollIntoViewIfNeeded();
-          await target.locator(locator).screenshot({ path });
-        } else await target.screenshot({ path, fullPage: true });
-      }
-      await target.setViewportSize(PHONE);
-    };
-
-    const site = await newSite(page, language, 'perloc-shot');
-    await openTeam(page, language);
-    await shoot(page, 'team-one-location', '#team');
-
-    const { dockQrPath, locations } = await addDock(page);
-    const dock = locations.find((l) => l.name === 'Dock B')?.id ?? '';
-    // Same address, new hash: loaded again so Team reads the two locations.
-    await page.goto('/app');
-    let team = await openTeam(page, language);
-    await team.getByLabel(m['team.name']).fill('Dee Dock');
-    await team
-      .getByLabel(m['team.email'])
-      .fill(`dee-${crypto.randomUUID().slice(0, 8)}@example.com`);
-    await team.getByRole('radio', { name: m['team.someLocations'] }).check();
-    await team.getByRole('checkbox', { name: 'Dock B' }).check();
-    await shoot(page, 'team-invite-locations', '#team');
-
-    await arrives(browser, site.qrPath, 'Ana');
-    await arrives(browser, dockQrPath, 'Bo');
-    const email = `dock-shot-${crypto.randomUUID().slice(0, 8)}@example.com`;
-    await page.request.post('/api/staff/team', {
-      headers: originOf(),
-      data: { name: 'Dee Dock', email, role: 'staff', language, locations: [dock] },
-    });
-    await page.goto('/app');
-    team = await openTeam(page, language);
-    await expect(team.getByText(fill(m['team.atLocations'], { names: 'Dock B' }))).toBeVisible();
-    await shoot(page, 'team-list-scoped', '#team');
-
-    const staffContext = await browser.newContext({
-      baseURL,
-      viewport: PHONE,
-      deviceScaleFactor: 2,
-    });
-    const staff = await staffContext.newPage();
-    await useLanguage(staff, language);
-    await staff.goto(await latestLinkTo(email));
-    await expect(staff.getByText('Bo Muster')).toBeVisible();
-    await shoot(staff, 'on-site-scoped-staff');
-    await staffContext.close();
-    await context.close();
-  }
-});

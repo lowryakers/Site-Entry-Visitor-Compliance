@@ -2,7 +2,7 @@
 // one box finds a name, company or host anywhere in it, accents or not; each
 // view is in the address, so a reload and Back keep it; refused sign-ins are
 // listed without a word of why. In English and Spanish, on every device.
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { EntryConfig, Language } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSite, type Site } from './accounts.ts';
@@ -182,38 +182,4 @@ for (const language of ['en', 'es'] as const) {
     await expect(search).toHaveValue('');
     await expect(names).toHaveText(['Bo Chen', 'Ana López']);
   });
-}
-
-// Pictures for review (docs/screenshots/visit-search/): Chromium with the
-// iPhone 14 and Pixel 7 profiles, both languages, at twice the pixels.
-// SCREENSHOTS=1 to refresh.
-test('screenshots', async ({ browser, playwright }, info) => {
-  test.skip(!process.env.SCREENSHOTS || info.project.name !== 'phone-android', 'on request');
-  const { defaultBrowserType: _iphoneEngine, ...iphone } = playwright.devices['iPhone 14'];
-  const { defaultBrowserType: _androidEngine, ...android } = playwright.devices['Pixel 7'];
-  for (const [device, profile] of Object.entries({ iphone, android }))
-    for (const language of ['en', 'es'] as const) await shoot(browser, device, profile, language);
-});
-
-async function shoot(browser: Browser, device: string, profile: object, language: Language) {
-  const context = await browser.newContext({ ...profile, deviceScaleFactor: 2 });
-  const page = await context.newPage();
-  await useLanguage(page, 'en');
-  const site = await signUpSite(page, `search-shot-${device}-${language}`, 'starter', 'Mesa Foods');
-  await useLanguage(page, language);
-  await seed(page, site, `10.241.${String(device.length)}`);
-  const dir = '../../docs/screenshots/visit-search';
-  const names = page.locator('main li').locator('span:first-child');
-  for (const [view, expected] of [
-    ['documents', 'Bo Chen'],
-    ['refused', 'Cy Díaz'],
-  ] as const) {
-    await page.goto(`/app/visits?view=${view}`);
-    await expect(names).toHaveText([expected]);
-    await page.screenshot({ path: `${dir}/${device}-${language}-${view}.png`, fullPage: true });
-  }
-  await page.goto('/app/visits?q=lop');
-  await expect(names).toHaveText(['Ana López']);
-  await page.screenshot({ path: `${dir}/${device}-${language}-search.png`, fullPage: true });
-  await context.close();
 }
