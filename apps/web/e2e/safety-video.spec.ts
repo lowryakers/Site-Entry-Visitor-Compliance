@@ -18,7 +18,7 @@ import { driverDetails, phone } from './reuse.ts';
 import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
-import { END_EPSILON_S, MAX_RESTARTS, STALL_MS, STUCK_MS } from '../src/entry/watch-tracker.ts';
+import { MAX_RESTARTS, STALL_MS, STUCK_MS } from '../src/entry/watch-tracker.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
 
@@ -437,30 +437,14 @@ test('a full watch counts when the browser never reports "ended"', async ({
     .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
     .toBeGreaterThan(0);
 
-  // The skip to the end comes once the whole video is downloaded. Before
-  // anything is played or sought, the iPhone project's WebKit (GStreamer, on
-  // Linux) has none of it, and a seek to the very end that is also what
-  // starts the download could finish at 0:00 (about 1 run in 500 to 2,000): nothing
-  // moved, so there was no skip to send back. A short scrub forward, which
-  // is allowed, starts the download, and the player says when it is done.
+  // Skipping to the end (its last 0.2 s) is sent back and does not count,
+  // "ended" or not. Not to the exact duration: the iPhone project's WebKit
+  // (GStreamer, on Linux) can finish a seek to exactly the duration at 0:00,
+  // so nothing moved and there was no skip to send back (1 run in 2,200; 11
+  // in 2,000 with the video already downloaded). A phone that does that has
+  // skipped nothing either.
   await player(page).evaluate((e: HTMLVideoElement) => {
-    e.currentTime = 0.25;
-  });
-  await expect
-    .poll(() =>
-      player(page).evaluate(
-        (e: HTMLVideoElement, slack: number) =>
-          !e.seeking &&
-          e.buffered.length > 0 &&
-          e.buffered.end(e.buffered.length - 1) >= e.duration - slack,
-        END_EPSILON_S,
-      ),
-    )
-    .toBe(true);
-
-  // Skipping to the end is sent back and does not count, "ended" or not.
-  await player(page).evaluate((e: HTMLVideoElement) => {
-    e.currentTime = e.duration;
+    e.currentTime = e.duration - 0.2;
   });
   await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
   await expect(player(page)).toHaveAttribute('data-watched', 'false');
