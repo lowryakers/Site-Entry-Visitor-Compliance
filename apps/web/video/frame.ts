@@ -36,15 +36,21 @@ export function headlineAnchor(shape: Shape, shot: Shot): (Box & { font: number 
 /** The slow push-in on every screen: this much larger by the end of its shot. */
 export const PUSH = 0.04;
 
+/** How much of the push-in moves at a steady pace: the rest eases in and out
+ * (a half cosine), so the screen never comes to rest, even through the 1.5 s
+ * hold before a cut, and never overshoots. */
+export const STEADY = 0.4;
+
 /**
  * The push-in's scale at `t` seconds into a shot `seconds` long: from 1 to
- * 1 + PUSH, eased in and out (a half cosine), continuous and never rounded, so
- * the screen, its text and its ring move by fractions of a pixel, never in
- * whole-pixel steps (v8's 1 to 2 px wobble).
+ * 1 + PUSH, continuous and never rounded, so the screen, its text and its ring
+ * move by fractions of a pixel, never in whole-pixel steps (v8's 1 to 2 px
+ * wobble). Its speed eases from 0.4 times the shot's average up to 1.3 times
+ * mid-shot and back to 0.4 at the cut: always moving, smoothly.
  */
 export function zoomAt(t: number, seconds: number): number {
   const u = Math.min(Math.max(t / seconds, 0), 1);
-  return 1 + PUSH * (0.5 - 0.5 * Math.cos(Math.PI * u));
+  return 1 + PUSH * (STEADY * u + (1 - STEADY) * (0.5 - 0.5 * Math.cos(Math.PI * u)));
 }
 
 /**
@@ -55,7 +61,7 @@ export function zoomAt(t: number, seconds: number): number {
  */
 export function zoomCorners(seconds: number, fps: number, w: number, h: number) {
   const u = `min(max(in/${String(fps)}/${seconds.toFixed(6)},0),1)`;
-  const z = `(1+${String(PUSH)}*(0.5-0.5*cos(PI*${u})))`;
+  const z = `(1+${String(PUSH)}*(${String(STEADY)}*${u}+${String(1 - STEADY)}*(0.5-0.5*cos(PI*${u}))))`;
   // Each edge moves in by half of what the zoom leaves out.
   const dx = `(${String(w / 2)}*(1-1/${z}))`;
   const dy = `(${String(h / 2)}*(1-1/${z}))`;
@@ -83,18 +89,19 @@ export function zoomWindow(t: number, seconds: number, w: number, h: number): Bo
 }
 
 /**
- * How long shot `i` runs in the picture: from its line's first word to the next
- * line's (the last one on under the end card), and the first from the video's
- * very start, so every cut lands on its line's first word. v8 measured the
- * first shot from its line's start too, so every later cut came 0.15 s early.
+ * How long shot `i` runs in the picture: from when it opens (its line's first
+ * word, or a screen shot's lead before it; the first from the video's very
+ * start) to when the next one opens (the last one on under the end card).
+ * v8 measured the first shot from its line's start, so every later cut came
+ * 0.15 s early.
  */
 export function shotSeconds(
-  lines: readonly { start: number; until: number }[],
+  lines: readonly { cut: number; until: number }[],
   i: number,
   endCard: number,
 ): number {
   const line = lines[i];
   if (!line) throw new Error(`no line ${String(i)}`);
-  const from = i === 0 ? 0 : line.start;
+  const from = i === 0 ? 0 : line.cut;
   return line.until - from + (i === lines.length - 1 ? endCard : 0);
 }

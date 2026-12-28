@@ -70,6 +70,8 @@ const FPS = TIMING.fps;
 /** The opener as drawn in version 4 (decision 0116): rendered whole, unchanged;
  * its first beat is shown, up to the second line's first word. */
 const OPENER = 4.5;
+/** Where the opener's first beat is settled, before it slides away (1.95 s). */
+const OPENER_BEAT = 1.9;
 const CUT_FADE = 0.18;
 /** The end card: the last seconds of every cut, after the last spoken line. */
 const END_CARD = TIMING.endCard;
@@ -760,11 +762,11 @@ async function screenShot(
 }
 
 /** A sequence of frames held on its last one, as a video `seconds` long. */
-function still(dir: string, seconds: number, out: string, from = 0) {
+function still(dir: string, seconds: number, out: string, from = 0, upTo?: number) {
   ffmpeg([
     ...sequence(dir),
     '-vf',
-    `trim=start=${from.toFixed(3)},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${seconds.toFixed(3)},format=yuv420p`,
+    `trim=start=${from.toFixed(3)}${upTo === undefined ? '' : `:end=${upTo.toFixed(3)}`},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${seconds.toFixed(3)},format=yuv420p`,
     ...['-t', seconds.toFixed(3), '-an', '-r', String(FPS)],
     ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', out],
   ]);
@@ -845,19 +847,21 @@ async function build(page: Page, cut: Cut, shape: Shape, font: number): Promise<
     const seconds = shotSeconds(lines, i, END_CARD);
     const part = `${dir}${String(i).padStart(2, '0')}-${line.scene}.mp4`;
     const shot = line.shot;
-    const timing = { start: i === 0 ? 0 : line.start, seconds, kind: shot.kind };
+    const timing = { start: i === 0 ? 0 : line.cut, seconds, kind: shot.kind };
     if (headlineAnchor(shape, shot) === null && line.scene !== 'setup')
       throw new Error('the opener opens the setup scene');
     if (shot.kind === 'opener') {
-      still(`${OUT}opener-${shape}/`, seconds, part);
-      drawn.shots.push({ label: 'Opener', at: line.start + 1.2, ...timing });
+      // Its first beat, settled, held: never its second, whose words are the
+      // next shot's.
+      still(`${OUT}opener-${shape}/`, seconds, part, 0, OPENER_BEAT);
+      drawn.shots.push({ label: 'Opener', at: line.cut + 1.2, ...timing });
     } else if (shot.kind === 'type') {
       const beat = `${dir}${String(i).padStart(2, '0')}-beat/`;
       const { font: size, ...anchor } = await typeBeat(page, shape, shot.headline, font, beat);
       still(beat, seconds, part);
       drawn.shots.push({
         label: shot.headline,
-        at: line.start + Math.min(1.4, seconds - 0.2),
+        at: line.cut + Math.min(1.4, seconds - 0.2),
         font: size,
         anchor,
         ...timing,
@@ -880,7 +884,7 @@ async function build(page: Page, cut: Cut, shape: Shape, font: number): Promise<
       const { font: size, ...anchor } = anchored;
       drawn.shots.push({
         label: shot.headline,
-        at: line.start + Math.min(1.0, seconds - 0.2),
+        at: line.cut + Math.min(1.3, seconds - 0.2),
         font: size,
         crop: framing.crop,
         card: framing.card,

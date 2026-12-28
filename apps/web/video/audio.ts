@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { scenesOf, timeline, type Cut } from './scenes.ts';
+import { READING, scenesOf, timeline, type Cut } from './scenes.ts';
 import { SPOKEN } from './spoken.gen.ts';
 
 const CLIPS = fileURLToPath(new URL('./clips/', import.meta.url));
@@ -32,7 +32,7 @@ const CLIPS = fileURLToPath(new URL('./clips/', import.meta.url));
 export const VOICE = { engine: 'kokoro-82m-v1.0', name: 'af_heart' };
 /** Pinned: any other version or file stops the build (README, "The voice"). */
 export const KOKORO = {
-  packages: { 'kokoro-onnx': '0.6.1', onnxruntime: '1.32.0' },
+  packages: { 'kokoro-onnx': '0.6.1', onnxruntime: '1.32.0', 'praat-parselmouth': '0.4.7' },
   release: 'https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0',
   model: {
     file: 'kokoro-v1.0.onnx',
@@ -107,11 +107,13 @@ export function kokoro(): { python: string; model: string; voices: string } {
     );
   const versions = run(python, [
     '-c',
-    "import importlib.metadata as m; print(m.version('kokoro-onnx'), m.version('onnxruntime'))",
+    "import importlib.metadata as m; print(m.version('kokoro-onnx'), m.version('onnxruntime'), m.version('praat-parselmouth'))",
   ]).stdout.trim();
-  const want = `${KOKORO.packages['kokoro-onnx']} ${KOKORO.packages.onnxruntime}`;
+  const want = Object.values(KOKORO.packages).join(' ');
   if (versions !== want)
-    throw new Error(`audio: kokoro-onnx and onnxruntime are ${versions}, not ${want}`);
+    throw new Error(
+      `audio: kokoro-onnx, onnxruntime and praat-parselmouth are ${versions}, not ${want}`,
+    );
   for (const [path, pin] of [
     [model, KOKORO.model],
     [voices, KOKORO.voices],
@@ -134,7 +136,13 @@ export interface Spoken {
 /** One line read by the pinned Kokoro into a mono WAV, silence trimmed from both ends. */
 export function speak(text: string, out: string): number {
   const { python, model, voices } = kokoro();
-  run(python, [TTS, '--voice', VOICE.name, '--out', out, '--speed', String(SPEED)], text, {
+  // A line with a reading of its own (scenes.ts, READING) is read from its
+  // phonemes, its pitch reshaped where given: the words stay the same.
+  const reading = READING[text];
+  const args = [TTS, '--voice', VOICE.name, '--out', out, '--speed', String(SPEED)];
+  if (reading) args.push('--phonemes');
+  if (reading?.pitch) args.push('--pitch', JSON.stringify(reading.pitch));
+  run(python, args, reading?.phonemes ?? text, {
     KOKORO_MODEL: model,
     KOKORO_VOICES: voices,
   });

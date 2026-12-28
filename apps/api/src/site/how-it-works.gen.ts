@@ -4,11 +4,11 @@ export const HOW_IT_WORKS = {
   "poster": "how-it-works-poster-v6.jpg",
   "posterTall": "how-it-works-poster-tall-v6.jpg",
   "full": {
-    "mp4": "how-it-works-v9.mp4",
-    "mp4Tall": "how-it-works-tall-v9.mp4",
-    "en": "how-it-works-captions-en-v9.vtt",
-    "es": "how-it-works-captions-es-v9.vtt",
-    "seconds": 48.033,
+    "mp4": "how-it-works-v10.mp4",
+    "mp4Tall": "how-it-works-tall-v10.mp4",
+    "en": "how-it-works-captions-en-v10.vtt",
+    "es": "how-it-works-captions-es-v10.vtt",
+    "seconds": 60.067,
     "transcript": [
       "Still signing visitors in on a clipboard?",
       "Getting set up takes a few minutes.",
@@ -27,11 +27,11 @@ export const HOW_IT_WORKS = {
     ]
   },
   "core": {
-    "mp4": "how-it-works-core-v9.mp4",
-    "mp4Tall": "how-it-works-core-tall-v9.mp4",
-    "en": "how-it-works-core-captions-en-v9.vtt",
-    "es": "how-it-works-core-captions-es-v9.vtt",
-    "seconds": 41.433,
+    "mp4": "how-it-works-core-v10.mp4",
+    "mp4Tall": "how-it-works-core-tall-v10.mp4",
+    "en": "how-it-works-core-captions-en-v10.vtt",
+    "es": "how-it-works-core-captions-es-v10.vtt",
+    "seconds": 51.533,
     "transcript": [
       "Still signing visitors in on a clipboard?",
       "Getting set up takes a few minutes.",

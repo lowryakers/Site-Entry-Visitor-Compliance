@@ -12,16 +12,16 @@ spoken words are drawn: they are in the caption tracks. Two cuts, both
 recorded from the same `scenes.ts`, each in two shapes, wide 1920×1080 for
 desktops and tall 1080×1350 for phones:
 
-- `how-it-works-v9.mp4`, `how-it-works-tall-v9.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
+- `how-it-works-v10.mp4`, `how-it-works-tall-v10.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
   health stop, On site, the auditor export, and booking a delivery, recorded
   as two clips: the phone booking, then the staff Schedule).
-- `how-it-works-core-v9.mp4`, `how-it-works-core-tall-v9.mp4`: the first four, recorded separately with
+- `how-it-works-core-v10.mp4`, `how-it-works-core-tall-v10.mp4`: the first four, recorded separately with
   scheduling off, so the staff screens show no Schedule tab and Setup no
   Scheduling section. The front page shows this one while scheduling is off
   for customers (`SCHEDULING_ENABLED`), so it never advertises booking.
 - `how-it-works-poster-v6.jpg`, `how-it-works-poster-tall-v6.jpg`: the pass,
   from the full cut's check-in scene. The caption tracks are
-  `how-it-works(-core)-captions-(en|es)-v9.vtt`.
+  `how-it-works(-core)-captions-(en|es)-v10.vtt`.
 
 Both run at a fixed, made-up moment, Friday, December 11, 2026, 10:00 AM in
 Denver, for the database, the API and the browser alike.
@@ -34,11 +34,13 @@ Files land in `apps/web/public/media/` and are served from our own origin.
   for each shot), its English and Spanish spoken lines, one shot per line
   (`opener`, `screen` with a headline and a mark, or a type-only `type` beat),
   and which cuts it is in. `timeline(cut)` times every cut from the voice:
-  each line lasts as long as its measured clip, lines in a scene are at most
-  0.3 s apart, a scene's last headline holds 0.85 s past its last line, and
-  the end card starts 1.0 s after the wrap's line (`TIMING`). Every shot
-  starts on its line's first word. The API's video test fails if a gap inside
-  a scene passes 0.4 s or a hold is outside 0.8 to 1.0 s.
+  each line lasts as long as its measured clip and has a shot of its own. A
+  screen shot opens 0.3 s before its line's first word and holds 1.5 s past
+  its line (the push-in still moving); a type-only beat or the opener opens on
+  its first word and holds 0.85 s; the end card starts 1.0 s after the wrap's
+  line (`TIMING`). The API's video test fails if a lead-in is outside 0.25 to
+  0.35 s, a screen's hold outside 1.4 to 1.6 s or a type beat's outside 0.8
+  to 1.0 s.
 - `frame.ts`: where the headlines sit (`ANCHOR`, one top-left for every
   headline but the opener's) and the push-in (`zoomAt`, `zoomCorners`), as
   pure functions the API's video test checks.
@@ -88,11 +90,21 @@ Licences (decision 0050): the model and its voices are Apache-2.0
 (hf.co/hexgrad/Kokoro-82M; trained on permissive or non-copyrighted audio per
 its model card; the American English voices carry no CC BY attribution).
 kokoro-onnx is MIT. The espeak-ng phonemizer it uses is GPL, but it runs only
-here, at build time, and ships nothing. No attribution is needed in the
+here, at build time, and ships nothing; so does praat-parselmouth (Praat,
+GPL-3.0), which reshapes the hook's pitch. No attribution is needed in the
 product.
 
+**A line Kokoro reads wrong** (`READING` in `scenes.ts`): the hook is a
+question, but Kokoro reads "…on a clipboard?" falling, its "-board" creaky,
+whatever the punctuation (decision 0119 has the takes and their pitch). So it
+is read from Kokoro's own phonemes with "-board" stressed, and `tts-kokoro.py`
+reshapes the pitch of "clipboard" alone to rise (Praat's PSOLA: overlap-add,
+formants kept, length unchanged), about 21% over the rest of the line. The
+caption tracks and the transcript keep the line as written. A new reading:
+`node video/measure.ts`.
+
 Everything is pinned, and `audio.ts` stops the build on any mismatch:
-kokoro-onnx 0.6.1, onnxruntime 1.32.0, and the two model files from
+kokoro-onnx 0.6.1, onnxruntime 1.32.0, praat-parselmouth 0.4.7, and the two model files from
 https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0:
 
 | File               | sha256                                                             |
@@ -101,7 +113,7 @@ https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0:
 | `voices-v1.0.bin`  | `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d` |
 
 ```bash
-python3 -m venv ~/.kokoro && ~/.kokoro/bin/pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0
+python3 -m venv ~/.kokoro && ~/.kokoro/bin/pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0 praat-parselmouth==0.4.7
 curl -L -o ~/.kokoro/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
 curl -L -o ~/.kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
 export KOKORO_PY=~/.kokoro/bin/python KOKORO_MODEL=~/.kokoro/kokoro-v1.0.onnx KOKORO_VOICES=~/.kokoro/voices-v1.0.bin

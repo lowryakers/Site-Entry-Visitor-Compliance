@@ -209,45 +209,62 @@ describe('the how-it-works video', () => {
     });
   });
 
-  it('times every cut to its voice: short gaps inside a scene, a readable hold at its end', () => {
-    // Decisions 0118 and 0119: each scene is its voice clips, at most 0.4 s
-    // between its lines; its last headline then holds 0.8 to 1.0 s past its
-    // last line before the cut, and the wrap 0.8 to 1.0 s before the end card;
-    // each line's shot starts on its first word. The limits are written here,
-    // not read from scenes.ts.
+  it('times every cut to its voice: a lead-in on each screen, a readable hold after every line', () => {
+    // Decision 0119 (v10): every line has a shot of its own. A screen shot (a
+    // screenshot and its ring) opens 0.25 to 0.35 s before its line's first
+    // word and holds 1.4 to 1.6 s past its line before the next shot opens; a
+    // type-only beat or the opener opens on its first word and holds 0.8 to
+    // 1.0 s, the wrap too before the end card. No shot has two lines, so no
+    // gap inside a shot can pass 0.4 s. The limits are written here, not read
+    // from scenes.ts.
+    for (const scene of SCENES) expect(scene.shots.length, scene.id).toBe(scene.voice.en.length);
     for (const cut of ['full', 'core'] as const) {
       const { lines, endCard, total } = timeline(cut);
       const gaps = voiceGaps(cut);
       expect(gaps.filter((g) => g.kind === 'end')).toHaveLength(1);
-      for (const { after, kind, gap } of gaps) {
-        expect(gap, after).toBeGreaterThan(0);
-        if (kind === 'line') expect(gap, `${cut}: after "${after}"`).toBeLessThanOrEqual(0.4);
-        else {
-          // A scene's end, or the wrap's before the end card.
-          expect(gap, `${cut}: hold after "${after}"`).toBeGreaterThanOrEqual(0.8);
-          expect(gap, `${cut}: hold after "${after}"`).toBeLessThanOrEqual(1.0);
+      gaps.forEach(({ after, shot, gap, hold, lead }, i) => {
+        const where = `${cut}: after "${after}"`;
+        expect(hold, where).toBeGreaterThan(0);
+        if (shot === 'screen') {
+          expect(hold, `${where}: screen hold`).toBeGreaterThanOrEqual(1.4);
+          expect(hold, `${where}: screen hold`).toBeLessThanOrEqual(1.6);
+        } else {
+          expect(hold, `${where}: type hold`).toBeGreaterThanOrEqual(0.8);
+          expect(hold, `${where}: type hold`).toBeLessThanOrEqual(1.0);
         }
-      }
-      // The hook is one beat of 2 to 3 s.
+        // The next shot's lead-in: 0.25 to 0.35 s for a screen, none otherwise.
+        const next = lines[i + 1];
+        if (next?.shot.kind === 'screen') {
+          expect(lead, `${where}: lead-in`).toBeGreaterThanOrEqual(0.25);
+          expect(lead, `${where}: lead-in`).toBeLessThanOrEqual(0.35);
+        } else expect(lead, `${where}: lead-in`).toBe(0);
+        expect(gap, where).toBeCloseTo(hold + lead, 9);
+      });
+      // The hook is one beat of 2 to 3.3 s.
       const hook = lines.filter((l) => l.scene === 'hook');
       expect(hook).toHaveLength(1);
       expect(hook[0]?.until ?? 0).toBeGreaterThanOrEqual(2);
-      expect(hook[0]?.until ?? 9).toBeLessThanOrEqual(3);
+      expect(hook[0]?.until ?? 9).toBeLessThanOrEqual(3.3);
       lines.forEach((line, i) => {
-        // Each line is as long as its measured clip, and its shot runs from its
-        // first word to the next line's.
+        // Each line is as long as its measured clip, its shot opens at its cut
+        // and runs to the next one's, and every cut is on a frame.
         expect(line.end - line.start, line.text).toBeCloseTo(spokenOf(line.text), 6);
-        expect(line.until, line.text).toBe(lines[i + 1]?.start ?? endCard);
+        expect(line.until, line.text).toBe(lines[i + 1]?.cut ?? endCard);
         expect(line.start * 30, line.text).toBeCloseTo(
           i === 0 ? 3 : Math.round(line.start * 30),
           6,
         );
+        expect(line.cut * 30, line.text).toBeCloseTo(Math.round(line.cut * 30), 6);
       });
-      // The shots, cut together from the video's start, put every cut on its
-      // line's first word and fill the cut exactly.
+      // The shots, cut together from the video's start, open each at its cut
+      // (a screen's lead before its first word, any other on it) and fill the
+      // cut exactly.
       let at = 0;
       lines.forEach((line, i) => {
-        if (i) expect(at, line.text).toBeCloseTo(line.start, 9);
+        if (i) {
+          expect(at, line.text).toBeCloseTo(line.cut, 9);
+          expect(line.start - at, line.text).toBeCloseTo(line.shot.kind === 'screen' ? 0.3 : 0, 9);
+        }
         at += shotSeconds(lines, i, 3.5);
       });
       expect(at).toBeCloseTo(total, 9);
@@ -288,12 +305,12 @@ describe('the how-it-works video', () => {
     // Decision 0119: v8 rounded the push-in's size to whole pixels each frame,
     // so the screen and its ring wobbled 1 to 2 px. The scale is now a smooth
     // function of time, and the ffmpeg corners carry no rounding.
-    for (const seconds of [2.2, 3.7, 4.4, 7.9]) {
+    for (const seconds of [2.2, 3.7, 4.4, 5.8, 7.9]) {
       expect(zoomAt(0, seconds)).toBe(1);
       expect(zoomAt(seconds, seconds)).toBeCloseTo(1 + PUSH, 12);
       let last = zoomAt(0, seconds);
-      let lastStep = 0;
       const steps = 2000;
+      let lastStep = zoomAt(seconds / steps, seconds) - last;
       for (let i = 1; i <= steps; i++) {
         const z = zoomAt((i / steps) * seconds, seconds);
         const step = z - last;
@@ -304,8 +321,18 @@ describe('the how-it-works video', () => {
         last = z;
         lastStep = step;
       }
-      // Eased: it starts and ends at rest.
-      expect(zoomAt(seconds / 1000, seconds) - 1).toBeLessThan(PUSH / 10_000);
+      // Eased but never at rest: its speed stays between 0.3 and 1.5 times the
+      // shot's average, through the last 1.5 s (the hold) too, and it never
+      // passes 1 + PUSH.
+      const speed = (t: number) =>
+        ((zoomAt(t + 1e-4, seconds) - zoomAt(t, seconds)) / 1e-4) * (seconds / PUSH);
+      for (let t = 0; t < seconds - 1e-3; t += seconds / 200) {
+        expect(speed(t), `speed at ${t.toFixed(2)} s`).toBeGreaterThan(0.3);
+        expect(speed(t), `speed at ${t.toFixed(2)} s`).toBeLessThan(1.5);
+        expect(zoomAt(t, seconds)).toBeLessThanOrEqual(1 + PUSH);
+      }
+      expect(speed(seconds - 1.5)).toBeGreaterThan(speed(seconds - 0.01));
+      expect(speed(seconds / 2)).toBeGreaterThan(speed(0));
       // Frame by frame, at 30 fps, a point near the card's corner moves out by a
       // fraction of a pixel each frame and never comes back.
       const card = { w: 900, h: 700 };

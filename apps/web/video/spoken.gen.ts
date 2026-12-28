@@ -4,7 +4,7 @@ export const SPOKEN = {
   voice: 'af_heart',
   speed: 1,
   seconds: {
-    'Still signing visitors in on a clipboard?': 2.043,
+    'Still signing visitors in on a clipboard?': 2.155,
     'Getting set up takes a few minutes.': 1.654,
     'Add your logo and pick your brand color.': 2.069,
     'Your visitor types are already there, ready to go for your industry.': 3.56,
