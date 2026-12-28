@@ -30,7 +30,11 @@ it('writes the template, the recipient domain and the length: no URL, no body, n
   expect(lines).toHaveLength(1);
   const line = lines[0] ?? '';
   expect(JSON.parse(line)).toEqual({
-    email: { template: 'login_link', toDomain: 'example.test', characters: expect.any(Number) as number },
+    email: {
+      template: 'login_link',
+      toDomain: 'example.test',
+      characters: expect.any(Number) as number,
+    },
     msg: 'email (EMAIL_TRANSPORT=log; not delivered)',
   });
   expect(line).not.toMatch(/https?:\/\//);
