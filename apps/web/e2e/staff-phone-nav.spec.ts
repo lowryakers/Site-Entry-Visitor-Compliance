@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSite, signUpSiteByRequest } from './accounts.ts';
 import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 import { expectNoHorizontalScroll } from './support.ts';
@@ -62,7 +62,7 @@ for (const language of ['en', 'es'] as const) {
     const s = CATALOG[language];
     // Opened in English; Spanish is switched to on the page, the way a customer does.
     await useLanguage(page, 'en');
-    await signUpSite(page, `tabs-${language}-${info.project.name}`);
+    await signUpSiteByRequest(page, `tabs-${language}-${info.project.name}`);
     await page.goto('/app/setup');
     // The header's tabs are not shown on a phone: the menu's button is.
     await expect(page.getByRole('banner').getByRole('navigation')).toBeHidden();
@@ -114,9 +114,22 @@ for (const language of ['en', 'es'] as const) {
     await page.getByRole('banner').getByRole('link', { name: 'Entrisa' }).click();
     await menuShows(page, s['nav.onSite']);
     await page.keyboard.press('Escape');
+  });
 
-    // Opened straight from a link, at an iPhone's 390px and at 320px too.
-    for (const size of [PHONE_390, { width: 320, height: 640 }]) {
+  // Opened straight from a link, at an iPhone's 390px and at 320px: one test a
+  // width, so each scans the long Setup page once (decision 0129).
+  for (const size of [PHONE_390, { width: 320, height: 640 }]) {
+    test(`on a phone in ${language} at ${String(size.width)}px, the menu opened straight from a link shows the page you are on`, async ({
+      page,
+    }, info) => {
+      test.skip(!info.project.name.startsWith('phone-'), 'the tabs are in the header on a tablet');
+      const s = CATALOG[language];
+      await useLanguage(page, 'en');
+      await signUpSiteByRequest(
+        page,
+        `tabs-${String(size.width)}-${language}-${info.project.name}`,
+      );
+      await useLanguage(page, language);
       await page.setViewportSize(size);
       for (const [path, key] of [
         ['/app/qr', 'nav.qr'],
@@ -127,11 +140,12 @@ for (const language of ['en', 'es'] as const) {
         await screenIsSound(page);
         await page.keyboard.press('Escape');
       }
-    }
-    await page.setViewportSize(PHONE_390);
-    await menuButton(page).click();
-    await shot(page, `staff-menu-${language}-390`, info.project.name);
-  });
+      if (size.width === PHONE_390.width) {
+        await menuButton(page).click();
+        await shot(page, `staff-menu-${language}-390`, info.project.name);
+      }
+    });
+  }
 
   test(`on a phone in ${language}, the roll call's Back link is a full touch target`, async ({
     page,
