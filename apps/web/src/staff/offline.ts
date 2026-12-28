@@ -16,7 +16,7 @@ import type {
   VisitSummary,
 } from '@app/shared';
 import { KIOSK_QUEUE } from '../entry/kiosk-keys.ts';
-import type { KeptSignIn } from '../entry/kiosk-queue.ts';
+import type { KeptSignIn, Refusal } from '../entry/kiosk-queue.ts';
 
 const PREFIX = 'entrisa:';
 const key = (kind: 'session' | 'on-site' | 'roll-call', userId: string) =>
@@ -145,12 +145,18 @@ export interface UnsentPerson {
   visitorTypeName: LocalizedText;
   /** This device's clock when they finished. */
   recordedAt: string;
+  /**
+   * Refused for good: never sent, so never "sent when the signal is back"
+   * (decision 0124). Absent: still kept, and sent again.
+   */
+  refused?: Refusal;
 }
 
 /**
- * The kiosk sign-ins kept on this device and not yet sent: the tablet's own
- * On site now shows them, and its roll call warns about them. Refusals are
- * not here: they are not on site. Never a screening answer: the queue has none.
+ * The kiosk sign-ins kept on this device and not on the server: the tablet's
+ * own On site now shows them, those still to be sent apart from those refused
+ * for good (decision 0124), and its roll call warns about all of them (the
+ * tablet let each one in). Never a screening answer: the queue has none.
  */
 export function unsentOnThisDevice(): UnsentPerson[] {
   return keys()
@@ -163,6 +169,7 @@ export function unsentOnThisDevice(): UnsentPerson[] {
       company: s.request.person.company?.trim() || null,
       visitorTypeName: s.typeName,
       recordedAt: s.request.recordedAt,
+      ...(s.refused ? { refused: s.refused } : {}),
     }))
     .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
 }

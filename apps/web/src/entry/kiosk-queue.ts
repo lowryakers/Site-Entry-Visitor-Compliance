@@ -44,6 +44,9 @@ import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, dropFilesExcept, keepFile, keptFile } from './kiosk-files.ts';
 
+/** Why a kept sign-in is not sent: the server's code, or too large to send at all. */
+export type Refusal = ErrorCode | 'too_large';
+
 export interface KeptSignIn {
   request: Omit<OfflineSignInRequest, 'sentAt' | 'documents'>;
   /**
@@ -53,8 +56,11 @@ export interface KeptSignIn {
   files: ({ kind: DocumentKind; expiresOn: string } | { kind: DocumentKind; uploadId: string })[];
   /** For this device's On site now (staff, decision 0090): the type's name. */
   typeName: LocalizedText;
-  /** The server refused it for a reason a resend will not change. */
-  refused?: ErrorCode;
+  /**
+   * The server refused it for a reason a resend will not change; 'too_large'
+   * when its body is over what the server takes (decision 0124).
+   */
+  refused?: Refusal;
 }
 
 const BATCH = 25;
@@ -240,7 +246,7 @@ export function postWatched<T>(path: string, json: unknown, { signal, moving }: 
  * remove. Read as if written, and written again with the next change, so a
  * full device never sends the same sign-in again and again.
  */
-const refusedHere = new Map<string, ErrorCode>();
+const refusedHere = new Map<string, Refusal>();
 const goneHere = new Set<string>();
 
 function read(token: string): KeptSignIn[] {
@@ -338,7 +344,7 @@ function tryWrite(token: string, list: KeptSignIn[]) {
 }
 
 /** The server refused it for good: marked, kept, and not sent again. */
-function markRefused(token: string, clientId: string, code: ErrorCode) {
+function markRefused(token: string, clientId: string, code: Refusal) {
   refusedHere.set(clientId, code);
   tryWrite(
     token,
@@ -503,7 +509,7 @@ export const flush = oneAtATime(
       // Larger than the server takes in one body: never sent, refused here
       // as the server would refuse it (413), and the next one goes.
       if (heavy(first) && new Blob([JSON.stringify({ signIns })]).size > BODY_LIMIT) {
-        markRefused(token, first.request.clientId, 'invalid_request');
+        markRefused(token, first.request.clientId, 'too_large');
         continue;
       }
       let answer: OfflineBatchResponse;
@@ -529,7 +535,12 @@ export const flush = oneAtATime(
         // Refused whole: split it, until the one the server will not take is
         // alone. That one is refused for good, as the server would have said.
         if (sendNow.length > 1) most = Math.ceil(sendNow.length / 2);
-        else markRefused(token, first.request.clientId, 'invalid_request');
+        else
+          markRefused(
+            token,
+            first.request.clientId,
+            e instanceof ApiError && e.status === 413 ? 'too_large' : 'invalid_request',
+          );
         continue;
       }
       if (!alone) most = BATCH;

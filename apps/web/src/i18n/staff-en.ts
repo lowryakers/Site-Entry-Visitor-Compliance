@@ -210,6 +210,12 @@ export const staffEn = {
   // Kiosk sign-ins kept on this tablet with no signal (decision 0090).
   'onSite.notSent': 'Not yet sent',
   'visit.videoOffline': 'Safety video not watched (offline)',
+  // A kept sign-in refused for good (decision 0124): never sent, and why, in plain words.
+  'onSite.refused': 'Not sent: {reason}',
+  'onSite.refusedNote': 'Signed in on this tablet with no signal at {time}. It will not be sent.',
+  'onSite.refused.reason.form': 'it did not match the site’s form',
+  'onSite.refused.reason.tooLarge': 'its file is too large to send',
+  'onSite.refused.reason.other': 'the site did not accept it',
   'onSite.notSentNote':
     'Signed in on this tablet with no signal at {time}. Sent when the signal is back.',
   'rollCall.notSent':

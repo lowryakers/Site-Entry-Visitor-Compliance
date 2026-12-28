@@ -10,7 +10,7 @@ import type { EntryPointInfo, VisitSummary } from '@app/shared';
 import { DOCUMENT_MAX_BYTES } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
-import { answerAll, fillContact, giveDocuments, useLanguage } from './flows.ts';
+import { answerAll, fillContact, giveDocuments, screenIsSound, useLanguage } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { kioskEn } from '../src/i18n/kiosk-en.ts';
 
@@ -261,7 +261,7 @@ test('a kept sign-in larger than the server takes (413: an 8 MB PDF and drawn si
   await online(page);
   // Lee is sent; Kai stays on the tablet, marked as refused, not sent again.
   await expect.poll(() => onSite(page), { timeout: 20_000 }).toEqual(['Lee Gate']);
-  await expect.poll(() => queueState(page)).toEqual(['Kai (refused: invalid_request)']);
+  await expect.poll(() => queueState(page)).toEqual(['Kai (refused: too_large)']);
   const sentSoFar = sent.length;
   await online(page);
   await expect.poll(() => onSite(page)).toEqual(['Lee Gate']);
@@ -320,6 +320,60 @@ test('a kept sign-in the server fails on (500) stays kept, never refused, is tri
   await expect(page.getByTestId('not-yet-sent')).toContainText('Ben Gate');
   await expect(page.getByTestId('not-yet-sent')).not.toContainText('Ana Gate');
 });
+
+for (const language of ['en', 'es'] as const)
+  test(`staff on the tablet see a refused sign-in as not sent, with why, apart from one still waiting after a 500 (${language})`, async ({
+    page,
+    context,
+  }, info) => {
+    const l = CATALOG[language];
+    await useLanguage(page, 'en');
+    const path = await tablet(page, `qstaff-${language}-${info.project.name}`);
+    await openWithSignal(page, path);
+    const signalBack = await noSignal(context);
+    await keepOne(page, 'Ana', 'guest');
+    // Ana could not have come from the form: a visitor type this site does not
+    // have, so the server refuses her. The server fails on Ben alone (500): he
+    // stays kept and is sent again.
+    await editQueue(page, (list) =>
+      copiesOf(['Ana', 'Ben'])(list).map((k) =>
+        k.request.person.firstName === 'Ana'
+          ? { ...k, request: { ...k.request, visitorTypeId: crypto.randomUUID() } }
+          : k,
+      ),
+    );
+    const ben = (await queued(page))[1]?.request.clientId ?? '';
+    await signalBack();
+    await context.route('**/api/entry/*/offline-visits', (route) =>
+      route.request().postData()?.includes(ben)
+        ? route.fulfill({
+            status: 500,
+            json: { error: { code: 'internal', message: 'Something went wrong on our side.' } },
+          })
+        : route.fallback(),
+    );
+    await online(page);
+    await expect.poll(() => queueState(page)).toEqual(['Ana (refused: invalid_request)', 'Ben']);
+
+    // The tablet's own On site now, in the staff member's language.
+    await useLanguage(page, language);
+    await page.goto('/app');
+    const waiting = page.getByTestId('not-yet-sent');
+    const refused = page.getByTestId('not-sent-refused');
+    await expect(waiting).toContainText('Ben Gate');
+    await expect(waiting).toContainText(l['onSite.notSent']);
+    await expect(waiting).not.toContainText('Ana Gate');
+    await expect(refused).toContainText('Ana Gate');
+    await expect(refused).toContainText(
+      l['onSite.refused'].replace('{reason}', l['onSite.refused.reason.form']),
+    );
+    // Never said to be sent when the signal is back.
+    await expect(refused).not.toContainText(l['onSite.notSent']);
+    await expect(refused).not.toContainText(
+      l['onSite.notSentNote'].split('{time}')[1]?.trim() ?? 'never',
+    );
+    await screenIsSound(page);
+  });
 
 test('a send the server answers 413 (too large) is split, and each sign-in in it is sent', async ({
   page,
