@@ -102,7 +102,7 @@ const TYPED =
   'input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=url],input[type=search],input[type=number],textarea';
 
 /** Buttons that open a form in place (they carry no aria-expanded to find them by). */
-const OPENERS = [m['locations.add'], m['list.open']];
+const OPENERS: string[] = [m['locations.add'], m['list.open']];
 
 /** A value that field takes. Most take any text; these few have a format. */
 function valueFor(field: { type: string; label: string; n: number }, stamp: string) {
