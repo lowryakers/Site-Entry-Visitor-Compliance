@@ -4,7 +4,10 @@
 // visitor's first download.
 //
 // A slow send that keeps moving is never cut off; one where nothing moves is
-// given up (stall.ts, decision 0120). What counts as "nothing moving" has to
+// given up (decision 0120, whose 8 and 60 seconds are used here as the kiosk
+// queue defines them). Its own small timer rather than the queue's `bounded`:
+// the wait here changes as bytes are reported, and a file upload's stalls
+// are not the queue's, whose count makes the queue's next send wait longer. What counts as "nothing moving" has to
 // allow for how a browser reports a file going out: it counts bytes as sent
 // once the device's network buffer has taken them. The buffer can take
 // megabytes at once and then nothing for a long time while it empties, and
@@ -13,7 +16,7 @@
 // reported so far has left by the send's start plus that many bytes at that
 // speed. Until then the send may be silent; after it, 8 seconds of nothing is
 // a stall. Never more than decision 0120's 60 seconds at a time.
-import { STALL_CAP_MS, STALL_MS, stallTimer, watchXhr } from '../stall.ts';
+import { SEND_TIMEOUT_MS as STALL_MS, STALL_CAP_MS } from '../entry/kiosk-queue.ts';
 
 /**
  * The slowest uplink served: 256 kbps, a weak 3G line, about a
@@ -66,15 +69,21 @@ export function sendWatched(o: {
     let failed: SendFailed['reason'] = 'network';
     let sent = 0;
     let started = 0;
-    const timer = stallTimer(
-      () => stallWaitMs(sent, performance.now() - started),
-      () => {
-        failed = 'stalled';
-        xhr.abort();
-      },
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Bytes going out, all of them out, then the headers and the answer
+    // arriving: each starts the wait again (as the queue's postWatched).
+    const moving = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => {
+          failed = 'stalled';
+          xhr.abort();
+        },
+        stallWaitMs(sent, performance.now() - started),
+      );
+    };
     const end = (fn: () => void) => {
-      timer.stop();
+      clearTimeout(timer);
       o.signal?.removeEventListener('abort', cancel);
       fn();
     };
@@ -86,12 +95,14 @@ export function sendWatched(o: {
     for (const [name, value] of Object.entries(o.headers ?? {}))
       // The browser sets Content-Length itself.
       if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
-    // Before watchXhr's own listener, so the wait it sets counts this step.
     xhr.upload.addEventListener('progress', (e) => {
       sent = e.loaded;
+      moving();
       if (e.lengthComputable && e.total > 0) o.onProgress?.(e.loaded, e.total);
     });
-    watchXhr(xhr, timer.moving);
+    xhr.upload.addEventListener('load', moving);
+    xhr.addEventListener('readystatechange', moving);
+    xhr.addEventListener('progress', moving);
     xhr.onload = () => {
       end(() => {
         resolve({ status: xhr.status, text: xhr.responseText });
@@ -111,7 +122,7 @@ export function sendWatched(o: {
     }
     o.signal?.addEventListener('abort', cancel, { once: true });
     started = performance.now();
-    timer.moving();
+    moving();
     xhr.send(o.body);
   });
 }

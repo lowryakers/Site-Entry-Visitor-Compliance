@@ -30,7 +30,6 @@ import type {
 } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
 import { ApiError } from '../api.ts';
-import { STALL_CAP_MS, stallTimer, watchXhr, type Watch } from '../stall.ts';
 import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
@@ -51,8 +50,14 @@ export interface KeptSignIn {
 const BATCH = 25;
 const DAY_MS = 86_400_000;
 
-/** What a send is given (see `bounded`); the stall rule itself is in stall.ts. */
-export type { Watch };
+/**
+ * What a send is given (see `bounded`): `signal` aborts it, and `moving` is
+ * called each time it shows it is still under way.
+ */
+export interface Watch {
+  signal: AbortSignal;
+  moving: () => void;
+}
 
 /** `postWatched` with the queue's own request. */
 export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<OfflineBatchResponse>;
@@ -67,7 +72,7 @@ export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<Of
  */
 export const SEND_TIMEOUT_MS = FALLBACK_MS;
 /** The longest wait for a send to move again, however often sends stalled. */
-export { STALL_CAP_MS };
+export const STALL_CAP_MS = 60_000;
 
 /**
  * Sends given up in a row for not moving. Each doubles the next one's wait,
@@ -120,13 +125,14 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
   retryPending = 0;
   onTheirWay.add(mine);
   const wait = stallMs();
-  const { moving, stop } = stallTimer(
-    () => wait,
-    () => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const moving = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
       stalls++;
       controller.abort();
-    },
-  );
+    }, wait);
+  };
   moving();
   try {
     const result = await request({ signal: controller.signal, moving });
@@ -139,7 +145,7 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
     if (e instanceof ApiError && e.status > 0) stalls = 0;
     throw e;
   } finally {
-    stop();
+    clearTimeout(timer);
     onTheirWay.delete(mine);
   }
 }
@@ -158,7 +164,12 @@ export function postWatched<T>(path: string, json: unknown, { signal, moving }: 
     };
     xhr.open('POST', path);
     xhr.setRequestHeader('content-type', 'application/json');
-    watchXhr(xhr, moving);
+    // Bytes going out, then all of them out (the wait for the answer's headers
+    // starts), then the headers and the answer arriving.
+    xhr.upload.onprogress = moving;
+    xhr.upload.onload = moving;
+    xhr.onreadystatechange = moving;
+    xhr.onprogress = moving;
     xhr.onerror = noAnswer;
     xhr.onabort = noAnswer;
     xhr.onload = () => {

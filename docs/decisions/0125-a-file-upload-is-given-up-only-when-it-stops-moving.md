@@ -23,12 +23,16 @@ send a file from the browser: a visitor's document to the bucket (decision
 
 ## Decided
 
-- **One stall rule, shared.** The timer and the XMLHttpRequest events that
-  count as moving (bytes going out, all of them out, headers, the answer) are
-  taken out of the kept sign-in queue into `apps/web/src/stall.ts`, with no
-  change to the queue's behaviour. The uploads use them through
-  `apps/web/src/ui/watched-send.ts`, which only the uploaders load. No other
-  timeout helper.
+- **Decision 0120's rule, for files.** The uploads send through
+  `apps/web/src/ui/watched-send.ts`, which only the uploaders load. It counts
+  the same XMLHttpRequest events as moving as the queue's `postWatched` does
+  (bytes going out, all of them out, headers, the answer), and it uses the
+  queue's 8 and 60 seconds (`SEND_TIMEOUT_MS`, `STALL_CAP_MS`). It keeps its
+  own timer, not the queue's `bounded`. Its wait changes as bytes are
+  reported, and a file upload's stalls must not count toward the queue's, which make
+  the queue's next send wait longer. The queue's code is untouched. The roll
+  call's change (decision 0122) moves `bounded` into its own module, and this
+  change does not conflict with it.
 - **A file upload is given up only when nothing has moved for the stall wait,
   never for taking long.** The 60-second limit is gone. A 6 MB scan at Slow 4G
   takes as long as it takes, on its first try.
