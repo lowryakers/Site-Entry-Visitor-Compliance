@@ -152,7 +152,7 @@ describe('brand files', () => {
       expect.arrayContaining([
         'footer-plant-panorama-v1.webp',
         'footer-qr-try-v1.svg',
-        'og-entrisa-v2.png',
+        'og-entrisa-v3.png',
       ]),
     );
     for (const name of versioned) {

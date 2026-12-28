@@ -75,12 +75,17 @@ const importAgreementStep = retryableImport(
 type Kiosk = typeof KioskModule;
 const importKiosk = retryableImport(() => import('./KioskOffline.tsx'), '__chunk:KioskOffline__');
 let kioskLoading: Promise<Kiosk> | null = null;
+/** The offline part, once here: what a request no one may wait on without end needs (decision 0124). */
+let kioskLoaded: Kiosk | null = null;
 // Once here it is kept: with no signal it could not be fetched again.
 const loadKiosk = () =>
-  (kioskLoading ??= importKiosk().catch((e: unknown) => {
-    kioskLoading = null;
-    throw e;
-  }));
+  (kioskLoading ??= importKiosk().then(
+    (k) => (kioskLoaded = k),
+    (e: unknown) => {
+      kioskLoading = null;
+      throw e;
+    },
+  ));
 import {
   bookedNote,
   demoPass,
@@ -717,17 +722,26 @@ function SignInFlow({
    * requests": that is no answer at all, so the phone waits as the site asks
    * (else 1, 2, then 4 s) and asks again, up to three more times. Still too
    * many: 'limited', and the visitor is asked to try again, never to re-sign.
+   * No answer in 8 seconds covers nothing (decision 0124): it never holds up
+   * the sign-in. The wait is bounded by the page's offline part (kept out of
+   * the first download); where it could not be fetched, nothing is covered.
    */
   async function lookUpCovered(vt: EntryVisitorType): Promise<CoveredAgreement[] | 'limited'> {
     const email = person.email.trim();
     if (!returningToken || !email || !vt.agreements.some((a) => a.reusable)) return [];
+    const offlinePart = kioskLoaded;
+    if (!offlinePart) return [];
     for (let attempt = 0; ; attempt++) {
       try {
-        const answer = await api.returning(entryToken, {
-          token: returningToken,
-          email,
-          visitorTypeId: vt.id,
-        });
+        const answer = await offlinePart.bounded(
+          () =>
+            api.returning(entryToken, {
+              token: returningToken,
+              email,
+              visitorTypeId: vt.id,
+            }),
+          { visitor: true },
+        );
         return answer.covered;
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 429)) return [];

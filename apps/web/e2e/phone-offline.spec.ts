@@ -20,6 +20,12 @@ import {
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectNoScreeningKept } from './kept-storage.ts';
+import {
+  ENTRY_WORKER,
+  openInApp,
+  expectServedWithNoNetwork,
+  workerKeepsThePage,
+} from './offline-worker.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { phoneEs } from '../src/i18n/phone-es.ts';
 
@@ -194,6 +200,69 @@ async function visitsSheet(page: Page) {
   return { head: cells(head), rows: rows.map(cells) };
 }
 
+/**
+ * The sends of what the phone kept, once the signal is back, as the route sees
+ * them: each sign-in by its id, each sign-out by its pass. A send already on
+ * its way when the browser says "online" is given up and sent again (decision
+ * 0120), and the server answers a resend from what it stored, so the same id
+ * may be sent more than once. What must hold is checked by `inOrder`.
+ */
+async function watchSends(context: BrowserContext) {
+  const sends: { what: 'sign-in' | 'sign-out'; id: string }[] = [];
+  await context.route('**/api/entry/*/offline-visits', (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    for (const s of body.signIns) sends.push({ what: 'sign-in', id: s.clientId });
+    return route.fallback();
+  });
+  await context.route('**/api/entry/*/passes/*/offline-sign-out', (route) => {
+    const pass = new URL(route.request().url()).pathname.split('/').at(-2) ?? '';
+    sends.push({ what: 'sign-out', id: pass });
+    return route.fallback();
+  });
+  return sends;
+}
+
+/**
+ * Sent in order: only the kept sign-in's own id and the kept sign-out's own
+ * pass, each at least once, and no sign-out before its sign-in's first send.
+ * Sent once is the server's: exactly one visit for it (checked by the caller).
+ */
+function inOrder(
+  sends: { what: 'sign-in' | 'sign-out'; id: string }[],
+  kept: { clientId: string; passToken: string },
+) {
+  expect([...new Set(sends.filter((s) => s.what === 'sign-in').map((s) => s.id))]).toEqual([
+    kept.clientId,
+  ]);
+  expect([...new Set(sends.filter((s) => s.what === 'sign-out').map((s) => s.id))]).toEqual([
+    kept.passToken,
+  ]);
+  const firstIn = sends.findIndex((s) => s.what === 'sign-in');
+  const firstOut = sends.findIndex((s) => s.what === 'sign-out');
+  expect(firstIn).toBeGreaterThanOrEqual(0);
+  expect(firstOut).toBeGreaterThan(firstIn);
+}
+
+/** The site's record of the kept visit: one row with the phone's times, signed out offline. */
+async function storedOnce(page: Page) {
+  const sheet = await visitsSheet(page);
+  expect(sheet.rows).toHaveLength(2);
+  const recorded = sheet.head.findIndex((h) => h.startsWith('Recorded offline'));
+  const out = sheet.head.findIndex((h) => h.startsWith('Signed out offline'));
+  const kept = sheet.rows.filter((r) => r[recorded] !== '');
+  expect(kept).toHaveLength(1);
+  expect(kept[0]?.[out]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+  const onSite = (await (await page.request.get('/api/staff/on-site')).json()) as VisitSummary[];
+  expect(onSite).toEqual([]);
+}
+
+/** The kept sign-in's id and pass, as stored on the phone. */
+async function keptIds(page: Page) {
+  const [k] = await keptSignIns(page);
+  if (!k?.request.passToken) throw new Error('nothing kept');
+  return { clientId: k.request.clientId, passToken: k.request.passToken };
+}
+
 for (const language of ['en', 'es'] as const) {
   test(`${language}: a second visit and a sign-out with no signal, said plainly, then sent once and in order`, async ({
     page,
@@ -232,38 +301,78 @@ for (const language of ['en', 'es'] as const) {
     await expect(waiting).toContainText(p['phone.waiting.signIn']);
     await expect(waiting).toContainText(p['phone.waiting.signOut']);
 
-    // The signal is back: the sign-in, then the sign-out, each once.
-    const order: string[] = [];
+    // The signal is back: the sign-in, then the sign-out, stored once each.
+    const ids = await keptIds(page);
     await context.unrouteAll({ behavior: 'ignoreErrors' });
-    await context.route('**/api/entry/*/offline-visits', (route) => {
-      order.push('sign-in');
-      return route.continue();
-    });
-    await context.route('**/api/entry/*/passes/*/offline-sign-out', (route) => {
-      order.push('sign-out');
-      return route.continue();
-    });
+    const sends = await watchSends(context);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => waitingOnPhone(page)).toEqual([]);
     await expect(waiting).toHaveCount(0);
-    expect(order).toEqual(['sign-in', 'sign-out']);
+    inOrder(sends, ids);
     // The address no longer says anything is kept.
     await expect.poll(() => new URL(page.url()).search).toBe('');
 
     // The site's record (the owner's spreadsheet, in English): two visits, the second
-    // with the phone's times beside the server's.
-    const sheet = await visitsSheet(page);
-    expect(sheet.rows).toHaveLength(2);
-    const recorded = sheet.head.findIndex((h) => h.startsWith('Recorded offline'));
-    const out = sheet.head.findIndex((h) => h.startsWith('Signed out offline'));
-    const kept = sheet.rows.filter((r) => r[recorded] !== '');
-    expect(kept).toHaveLength(1);
-    expect(kept[0]?.[out]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-    const onSite = (await (await page.request.get('/api/staff/on-site')).json()) as VisitSummary[];
-    expect(onSite).toEqual([]);
+    // with the phone's times beside the server's: the kept one stored once.
+    await storedOnce(page);
     await noAnswerKept(page);
   });
 }
+
+// The race that made two sends of one sign-in (CI, December 28): the phone is
+// woken (focus) just as the signal comes back, its send leaves, and the
+// browser's "online" gives that send up and sends again (decision 0120). Here
+// the woken send is held until after "online", then let through, so the
+// server gets the same sign-in twice, every run: stored once, and in order.
+test('woken just as the signal comes back: the kept sign-in may go twice, the site stores it once, in order', async ({
+  page,
+  context,
+}, info) => {
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phrace-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  await signOut(page, 'en');
+  const ids = await keptIds(page);
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  // The first send of the sign-in, the one the wake-up makes, is held on its way.
+  let woken: Route | undefined;
+  const leftOnWake = new Promise<void>((resolve) => {
+    void context.route('**/api/entry/*/offline-visits', (route) => {
+      if (woken) return route.fallback();
+      woken = route;
+      resolve();
+    });
+  });
+  const sends = await watchSends(context);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await leftOnWake;
+  const late = { url: woken?.request().url() ?? '', body: woken?.request().postData() ?? '' };
+  // The browser says the signal is back while it is on its way: given up, sent again.
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await woken?.abort('internetdisconnected').catch(() => undefined);
+  await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  // The given-up send reaches the site after all, late, as it can on weak Wi-Fi.
+  const replay = await page.request.post(late.url, {
+    headers: {
+      'content-type': 'application/json',
+      origin: new URL(info.project.use.baseURL ?? '').origin,
+    },
+    data: late.body,
+  });
+  expect(replay.status()).toBe(200);
+  // Answered from what the site stored: the same visit, not a second one.
+  expect(
+    ((await replay.json()) as { results: { clientId: string; outcome?: string }[] }).results,
+  ).toEqual([expect.objectContaining({ clientId: ids.clientId, outcome: 'signed_in' })]);
+  // Twice from the phone, by the same id, and once more late; once at the site.
+  expect(sends.filter((s) => s.what === 'sign-in').length).toBeGreaterThanOrEqual(2);
+  inOrder(sends, ids);
+  await storedOnce(page);
+});
 
 test('a stop answer with no signal: the stop screen from the kept rules, the refusal sent later without the answer', async ({
   page,
@@ -525,6 +634,151 @@ test('a sign-out kept on the phone is deleted at 7 days and a minute, with its p
   expect(await waitingOnPhone(page)).toEqual([]);
 });
 
+/** What the phone keeps as given up unsent, as stored: what and why. */
+const unsentOnPhone = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('entrisa:phone:unsent:'))
+      .flatMap(
+        (k) => JSON.parse(localStorage.getItem(k) ?? '[]') as { what: string; why: string }[],
+      )
+      .map((u) => `${u.what} ${u.why}`),
+  );
+
+/**
+ * Waits until every IndexedDB write the phone queued before now has finished
+ * and the code waiting on it has run: two writes of its own on the kept files'
+ * store, which IndexedDB runs after every earlier one.
+ */
+const filesSettled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open('entrisa-kiosk', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('files');
+        r.onsuccess = () => {
+          resolve(r.result);
+        };
+        r.onerror = () => {
+          reject(new Error('open'));
+        };
+      });
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').delete('none');
+        tx.oncomplete = () => {
+          resolve();
+        };
+      });
+      db.close();
+    }
+  });
+
+test('focus, pageshow and visibilitychange at once: each expired sign-in is said once (decision 0128)', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phwake-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // A second sign-in kept from an earlier day with no signal: two waiting.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((x) => x.startsWith('entrisa:kiosk:queue:')) ?? '';
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as {
+      request: { clientId: string; passToken: string; recordedAt: string };
+    }[];
+    const first = list[0];
+    if (!first) throw new Error('nothing kept');
+    const earlier = structuredClone(first);
+    earlier.request.clientId = crypto.randomUUID();
+    earlier.request.passToken = `${first.request.passToken.slice(0, -4)}AAAA`;
+    earlier.request.recordedAt = new Date(
+      Date.parse(first.request.recordedAt) - 60_000,
+    ).toISOString();
+    localStorage.setItem(key, JSON.stringify([earlier, first]));
+  });
+  expect(await keptSignIns(page)).toHaveLength(2);
+  // 7 days and a minute later, the phone is picked up again: the browser says
+  // focus, pageshow and visibilitychange together, as a phone does on waking.
+  await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => keptSignIns(page)).toEqual([]);
+  await filesSettled(page);
+  // Each of the two said once: no line twice.
+  expect(await unsentOnPhone(page)).toEqual(['signIn expired', 'signIn expired']);
+  const lines = page
+    .getByTestId('phone-not-sent')
+    .getByText(p['phone.notSent.signIn.expired'].split('{time}')[0] ?? '');
+  await expect(lines).toHaveCount(2);
+});
+
+test('a kept sign-in the site says is past 7 days is said on the phone, not dropped silently (decision 0094)', async ({
+  page,
+  context,
+}, info) => {
+  const p = PHONE.en;
+  await useLanguage(page, 'en');
+  const site = await signUpSiteByRequest(page, `phsrvexp-${info.project.name}`);
+  await firstVisit(page, site.qrPath, 'en');
+  const firstPass = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  await signOut(page, 'en');
+  await noSignal(context);
+  await page.goto(site.qrPath);
+  await secondVisit(page, 'en');
+  // Signed out too, with no signal: a sign-in and its sign-out kept.
+  await signOut(page, 'en');
+  // Kept just under 7 days by the phone's clock; by the time it reaches the
+  // site it is past them (its answer: offline_expired).
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await context.route('**/api/entry/*/offline-visits', async (route) => {
+    const body = route.request().postDataJSON() as { signIns: { clientId: string }[] };
+    await route.fulfill({
+      json: {
+        results: body.signIns.map((s) => ({
+          clientId: s.clientId,
+          error: { code: 'offline_expired', message: 'This was kept for more than 7 days' },
+        })),
+      },
+    });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  // Said once, as the phone's own 7 days are: the sign-in, and nothing for its sign-out.
+  await expect.poll(() => unsentOnPhone(page)).toEqual(['signIn expired']);
+  const notSent = page.getByTestId('phone-not-sent').first();
+  await expect(notSent).toContainText(p['phone.notSent.signIn.expired'].split('{time}')[0] ?? '');
+  await expect(notSent).not.toContainText(
+    p['phone.notSent.signOut.expired'].split('{time}')[0] ?? '',
+  );
+  await screenIsSound(page);
+  // Nothing of it is left on the phone. The first visit's pass, signed out
+  // with signal, is kept with its sign-out time for 24 hours (decision 0130):
+  // that copy, and only that one, may still name the visitor.
+  const copy = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+    return key ? { key, value: localStorage.getItem(key) ?? '' } : null;
+  });
+  if (copy) {
+    const held = JSON.parse(copy.value) as {
+      passToken: string;
+      pass: { signedOutAt: string | null };
+    };
+    expect(held.passToken).toBe(firstPass);
+    expect(held.pass.signedOutAt).not.toBeNull();
+  }
+  const kept = await everythingKept(page);
+  expect(copy ? kept.replace(`${copy.key}=${copy.value}`, '') : kept).not.toContain('Ana Phone');
+});
+
 test('the storage check finds an answer kept inside the kept form and one kept beside it', async ({
   page,
 }, info) => {
@@ -590,6 +844,108 @@ test.describe('with its pages kept by the service worker', () => {
     await secondVisit(page, 'en');
     await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
     await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
+    await signOut(page, 'en');
+    await expect(page.getByTestId('phone-waiting')).toContainText(
+      PHONE.en['phone.waiting.signOut'],
+    );
+    // The worker keeps the page's files and never an answer of the API.
+    const cached = await page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const name of await caches.keys())
+        for (const r of await (await caches.open(name)).keys()) urls.push(new URL(r.url).pathname);
+      return urls;
+    });
+    expect(cached.filter((u) => u.startsWith('/api/'))).toEqual([]);
+    expect(
+      cached.every(
+        (u) => u === '/e/' || /^\/(assets|brand)\//.test(u) || /^\/entry-early-v\d+\.js$/.test(u),
+      ),
+    ).toBe(true);
+    await noAnswerKept(page);
+    expect(await everythingKept(page)).not.toContain('"illness":');
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+    await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toBeVisible();
+    const sheet = await visitsSheet(page);
+    expect(sheet.rows).toHaveLength(2);
+  });
+});
+
+// The same with no page load while offline, so it runs in WebKit too
+// (e2e/offline-worker.ts): the poster's page and the pass are opened again in
+// the app, where the test above opens them with the network off.
+test.describe('with its pages kept by the service worker, and no page load with no signal', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('the second visit and the sign-out with no network at all: served by the worker, kept and sent', async ({
+    page,
+    context,
+    browserName,
+  }, info) => {
+    const m = CATALOG.en;
+    await useLanguage(page, 'en');
+    const site = await signUpSiteByRequest(page, `phswnr-${info.project.name}`);
+    await firstVisit(page, site.qrPath, 'en');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    // Controlled from here on: the pass opened again, with signal, through the worker.
+    const passPath = new URL(page.url()).pathname;
+    await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
+    await workerKeepsThePage(page, ENTRY_WORKER);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const files = await caches.open('entrisa-entry-files');
+          return (await files.keys()).map((r) => new URL(r.url).pathname.split('/').pop() ?? '');
+        }),
+      )
+      .toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^WelcomeBack-/),
+          expect.stringMatching(/^PhoneOffline-/),
+          expect.stringMatching(/^AgreementStep-/),
+        ]),
+      );
+    await signOut(page, 'en');
+    const webkit = browserName === 'webkit';
+    if (webkit) {
+      // With signal, the poster's page once in the app, so its code is loaded.
+      await openInApp(page, site.qrPath);
+      await expect(
+        page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
+      ).toBeVisible();
+      await openInApp(page, passPath);
+      await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toBeVisible();
+    }
+
+    await context.setOffline(true);
+    await expectServedWithNoNetwork(page, ENTRY_WORKER);
+    // The poster's page again, opened in the app: the second visit from the kept form.
+    await openInApp(page, site.qrPath);
+    if (webkit) {
+      // The app fetches a screen's file before each import (retryable-import.ts),
+      // and Playwright's WebKit fails every page request with the network off,
+      // even where the worker holds the file (Safari and Chromium take it from
+      // the worker). So in WebKit the check ends at the kept form opening; the
+      // sign-in and sign-out with no network run in Chromium, here and above.
+      await expect(
+        page.getByRole('heading', { name: m['welcome.title'].replace('{name}', 'Ana') }),
+      ).toBeVisible();
+      test.info().annotations.push({
+        type: 'webkit',
+        description: 'ends at the kept form: Playwright WebKit fails page requests offline',
+      });
+      return;
+    }
+    await secondVisit(page, 'en');
+    await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
+    // The pass opened again in the app: from what the phone kept.
+    const keptPass = new URL(page.url());
+    expect(keptPass.pathname).not.toBe(passPath);
+    await openInApp(page, site.qrPath);
+    await openInApp(page, keptPass.pathname + keptPass.search);
     await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
     await signOut(page, 'en');
     await expect(page.getByTestId('phone-waiting')).toContainText(
@@ -731,11 +1087,23 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
-/** The open pass this phone keeps for the link (decision 0094), if any. */
+/** The pass this phone keeps for the link (decisions 0094, 0130), if any. */
 const passKept = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('entrisa:phone:pass:')));
+/** The sign-out time kept with that pass: set once the phone knows the visit ended (decision 0130). */
+const keptSignedOutAt = (page: Page) =>
+  page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('entrisa:phone:pass:'));
+    const copy = key
+      ? (JSON.parse(localStorage.getItem(key) ?? 'null') as {
+          pass: { signedOutAt: string | null };
+        } | null)
+      : null;
+    return copy?.pass.signedOutAt ?? null;
+  });
+const DAY_AND_A_MINUTE = 24 * 3_600_000 + 60_000;
 
-test('the kept pass is deleted once the visitor’s own sign-out is sent', async ({
+test('the kept pass is kept with the site’s sign-out time once the visitor’s own sign-out is sent, and goes 24 hours after it', async ({
   page,
   context,
 }, info) => {
@@ -756,6 +1124,11 @@ test('the kept pass is deleted once the visitor’s own sign-out is sent', async
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  // Sent: kept, signed out, with the site's time (decision 0130).
+  await expect.poll(() => keptSignedOutAt(page)).not.toBeNull();
+  const out = new Date((await keptSignedOutAt(page)) ?? 0).getTime();
+  await page.clock.setSystemTime(out + DAY_AND_A_MINUTE);
+  await page.reload();
   await expect.poll(() => passKept(page)).toEqual([]);
   expect(await everythingKept(page)).not.toContain('Ana Phone');
 });
@@ -813,12 +1186,13 @@ for (const kept of ['sign-in', 'sign-out'] as const)
       if (late === 'fails') await held?.abort('internetdisconnected');
       // Sent again at once (the next retry would be 15 seconds away).
       await expect.poll(() => waitingOnPhone(page), { timeout: 5_000 }).toEqual([]);
+      // Sent: the copy now holds the site's sign-out time (decision 0130).
       if (kept === 'sign-out')
-        await expect.poll(() => passKept(page), { timeout: 5_000 }).toEqual([]);
+        await expect.poll(() => keptSignedOutAt(page), { timeout: 5_000 }).not.toBeNull();
       await context.unrouteAll({ behavior: 'ignoreErrors' });
     });
 
-test('the kept pass is deleted once the phone hears staff signed the visit out', async ({
+test('the kept pass is kept with the time once the phone hears staff signed the visit out, and goes 24 hours after it', async ({
   page,
   context,
 }, info) => {
@@ -845,6 +1219,10 @@ test('the kept pass is deleted once the phone hears staff signed the visit out',
   await expect(
     page.getByRole('heading', { name: CATALOG.en['welcome.title'].replace('{name}', 'Ana') }),
   ).toBeVisible();
+  await expect.poll(() => keptSignedOutAt(page)).not.toBeNull();
+  const signedOut = new Date((await keptSignedOutAt(page)) ?? 0).getTime();
+  await page.clock.setSystemTime(signedOut + DAY_AND_A_MINUTE);
+  await page.reload();
   await expect.poll(() => passKept(page)).toEqual([]);
   expect(await everythingKept(page)).not.toContain('Ana Phone');
 });

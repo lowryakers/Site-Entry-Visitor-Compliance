@@ -174,6 +174,9 @@ export const es: Messages = {
   'entrisaLink.text': 'Registro de visitantes con Entrisa',
   'entrisaLink.newTab': '(se abre en una pestaña nueva)',
   'pass.invalid': 'Este pase no es válido.',
+  'pass.ended': 'Este pase ha vencido',
+  'pass.endedBody':
+    'Los pases dejan de funcionar 24 horas después de registrar su salida. Para volver a visitarnos, escanee el código QR en el sitio.',
   // The pass's color and word, which change each day (decision 0081).
   // es: needs a native read
   'pass.dayColor': 'Color del día',

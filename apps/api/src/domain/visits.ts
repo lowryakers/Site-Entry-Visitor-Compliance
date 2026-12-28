@@ -10,6 +10,7 @@
 import { recordVisitWatch, siteSafetyVideo, watchForSignIn } from './safety-video.ts';
 import {
   localize,
+  PASS_LINK_HOURS_AFTER_SIGN_OUT,
   Questions,
   type AgreementReuse,
   type DocumentKind,
@@ -34,7 +35,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { TenantTx } from '../db/tenant.ts';
 import type { EntryContext } from '../http/entry-auth.ts';
-import { badRequest, HttpError, notFound } from '../http/http-error.ts';
+import { badRequest, HttpError } from '../http/http-error.ts';
 import {
   checkDocuments,
   enforceUploadCap,
@@ -975,18 +976,42 @@ async function entrisaLinkAt(tx: TenantTx, entry: EntryContext): Promise<boolean
   return point.kind !== 'kiosk' && (await getBranding(tx)).showEntrisaLink;
 }
 
+/** A pass link past its end, or one that never existed: one answer for both (decision 0130). */
+export const passEnded = () =>
+  new HttpError(410, 'pass_ended', 'This pass has expired. Sign in again at the site.');
+
+/**
+ * The oldest sign-out whose pass link still works at `now`: 24 hours after
+ * sign-out, by any method (decision 0130); after that the link answers exactly
+ * as a pass that never existed. A visit's pass is
+ * live while `signed_out_at IS NULL OR signed_out_at > passCutoff(now)`.
+ */
+export const passCutoff = (now: Date) =>
+  new Date(now.getTime() - PASS_LINK_HOURS_AFTER_SIGN_OUT * 3_600_000);
+
+/**
+ * The visit of a live pass link, or none: an unknown token and an ended one
+ * take the same query and come back the same (decision 0130).
+ */
+export const livePass = (tx: TenantTx, passTokenHash: string, now: Date) =>
+  tx
+    .selectFrom('visits as v')
+    .where('v.pass_token_hash', '=', passTokenHash)
+    .where((eb) =>
+      eb.or([eb('v.signed_out_at', 'is', null), eb('v.signed_out_at', '>', passCutoff(now))]),
+    );
+
 async function readPass(
   tx: TenantTx,
   entry: EntryContext,
   passTokenHash: string,
+  now = new Date(),
 ): Promise<VisitPass> {
-  const row = await tx
-    .selectFrom('visits as v')
+  const row = await livePass(tx, passTokenHash, now)
     .innerJoin('people as p', 'p.id', 'v.person_id')
     .innerJoin('visitor_types as t', 't.id', 'v.visitor_type_id')
     .innerJoin('locations as l', 'l.id', 'v.location_id')
     .innerJoin('organizations as o', 'o.id', 'v.org_id')
-    .where('v.pass_token_hash', '=', passTokenHash)
     .select([
       'p.first_name',
       'p.last_name',
@@ -999,7 +1024,7 @@ async function readPass(
       'v.signed_out_at',
     ])
     .executeTakeFirst();
-  if (!row) throw notFound('This pass is not valid here');
+  if (!row) throw passEnded();
   return {
     visitorName: `${row.first_name} ${row.last_name}`,
     company: row.company,
@@ -1013,18 +1038,19 @@ async function readPass(
   };
 }
 
-export const getPass = (tx: TenantTx, entry: EntryContext, passToken: string) =>
-  readPass(tx, entry, hashToken(passToken));
+export const getPass = (tx: TenantTx, entry: EntryContext, passToken: string, now = new Date()) =>
+  readPass(tx, entry, hashToken(passToken), now);
 
 /** The visitor signing themselves out from their pass. Signing out twice is harmless. */
 export async function signOutSelf(
   tx: TenantTx,
   entry: EntryContext,
   passToken: string,
+  now = new Date(),
 ): Promise<VisitPass> {
   const closed = await tx
     .updateTable('visits')
-    .set({ signed_out_at: new Date(), signed_out_method: 'self' })
+    .set({ signed_out_at: now, signed_out_method: 'self' })
     .where('pass_token_hash', '=', hashToken(passToken))
     .where('signed_out_at', 'is', null)
     .returning(['id', 'person_id'])
@@ -1043,7 +1069,7 @@ export async function signOutSelf(
       })
       .execute();
   }
-  return getPass(tx, entry, passToken);
+  return getPass(tx, entry, passToken, now);
 }
 
 /**
@@ -1090,5 +1116,5 @@ export async function signOutOffline(
         }),
       })
       .execute();
-  return getPass(tx, entry, passToken);
+  return getPass(tx, entry, passToken, receivedAt);
 }

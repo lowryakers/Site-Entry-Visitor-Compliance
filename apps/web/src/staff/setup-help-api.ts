@@ -1,7 +1,6 @@
 // Setup help (decision 0074): staff screens only, so none of it is in the
 // visitor's initial JavaScript.
 import type {
-  ErrorResponse,
   PeopleList,
   PeopleListRequest,
   PreviousRecord,
@@ -11,7 +10,8 @@ import type {
   TeamMember,
   UploadTicket,
 } from '@app/shared';
-import { ApiError, call, send } from '../api.ts';
+import { call, send } from '../api.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 
 export const setupHelpApi = {
   hostList: (request: PeopleListRequest) =>
@@ -38,44 +38,29 @@ export const setupHelpApi = {
     ),
   setupFormUrl: (id: string) => `/api/staff/setup-help/forms/${encodeURIComponent(id)}`,
   // Records from the site's previous system (decision 0060), several at once.
-  /** The same, reporting the bytes sent so far (several files at once show one bar). */
-  uploadPreviousRecord: (
+  /**
+   * The same, reporting the bytes sent so far (several files at once show one
+   * bar). Given up once it stops moving (decision 0125), failing as 'network'.
+   * `clientId` is made once per file and sent again with Try again: the server
+   * answers a resend from the record it already stored, so it never makes two.
+   */
+  uploadPreviousRecord: async (
     file: File,
     dates: { from: string; to: string } | null,
+    clientId: string,
     onProgress: (sent: number) => void,
-  ) =>
-    new Promise<PreviousRecord>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open(
-        'POST',
-        `/api/staff/previous-records?${new URLSearchParams({
-          filename: file.name,
-          ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
-        }).toString()}`,
-      );
-      xhr.setRequestHeader('content-type', 'application/octet-stream');
-      xhr.upload.onprogress = (e) => {
-        onProgress(e.loaded);
-      };
-      xhr.onerror = () => {
-        reject(new ApiError(0, 'network', 'No connection'));
-      };
-      xhr.onload = () => {
-        let json: unknown = null;
-        try {
-          json = JSON.parse(xhr.responseText);
-        } catch {
-          // Not JSON: the status says what happened.
-        }
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(json as PreviousRecord);
-          return;
-        }
-        const error = (json as Partial<ErrorResponse> | null)?.error;
-        reject(
-          new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText),
-        );
-      };
-      xhr.send(file);
-    }),
+  ): Promise<PreviousRecord> => {
+    const path = `/api/staff/previous-records?${new URLSearchParams({
+      filename: file.name,
+      clientId,
+      ...(dates ? { coveredFrom: dates.from, coveredTo: dates.to } : {}),
+    }).toString()}`;
+    return stallBounded((watch) =>
+      sendWatched<PreviousRecord>('POST', path, undefined, watch, {
+        body: file,
+        headers: { 'content-type': 'application/octet-stream' },
+        onProgress,
+      }),
+    );
+  },
 };

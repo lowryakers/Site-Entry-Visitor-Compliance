@@ -138,6 +138,12 @@ export interface ServerDeps {
   documentsMaxPerDay?: number;
   /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
   schedulingEnabled?: boolean;
+  /**
+   * BOOKING_LINK_SECRET (decision 0126): what a booking's links are worked out
+   * under. Absent: DEVELOPMENT_BOOKING_LINK_SECRET (development and tests;
+   * the configuration refuses production without the variable).
+   */
+  bookingLinkSecret?: string;
   /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
   demoEnabled?: boolean;
   /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
@@ -157,7 +163,7 @@ export interface ServerDeps {
   ai?: AiService | null;
   /** Tests only: told of each paper-form reading started, to wait for it. */
   onPaperFormReading?: (reading: Promise<void>) => void;
-  /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules, a helper's end, the 60-day refund window and a pass link's end (decision 0130) read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
@@ -179,6 +185,8 @@ export const loggerSerializers = (secretPaths: SecretPaths) => {
 };
 
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
+/** Development and tests only: production refuses to start without BOOKING_LINK_SECRET. */
+export const DEVELOPMENT_BOOKING_LINK_SECRET = 'development-only-booking-link-secret-0126';
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
@@ -268,6 +276,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       trustProxy: deps.trustProxy === true,
       storage,
       aiReading: Boolean(deps.ai),
+      ...(deps.now ? { now: deps.now } : {}),
     }),
   );
   await app.register(
@@ -401,6 +410,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
+      linkSecret: deps.bookingLinkSecret ?? DEVELOPMENT_BOOKING_LINK_SECRET,
+      now: deps.now ?? (() => new Date()),
     }),
   );
   // Pre-registration invites (decision 0088).

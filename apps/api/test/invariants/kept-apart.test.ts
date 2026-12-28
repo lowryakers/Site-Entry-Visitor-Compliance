@@ -48,6 +48,8 @@ const REVIEWED: Record<string, { tables?: true; imports?: string[]; why: string 
   'routes/paper-sheets.ts': {
     imports: [
       'checkSheetDates',
+      // A resend's sheet, for its own answer (decision 0126).
+      'claimSheetClientId',
       'homeLocation',
       'listPaperSheets',
       'paperSheetFile',

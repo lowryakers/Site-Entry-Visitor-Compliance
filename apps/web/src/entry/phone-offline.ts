@@ -12,15 +12,18 @@
 // - entrisa:phone:unsent:<token>: what was given up unsent (older than 7
 //   days, or refused by the site), with its time and why, until the visitor
 //   taps OK. A phone never drops anything without saying so on screen.
-// - entrisa:phone:pass:<token>: the open pass as the site last showed it, so
-//   the visitor can show it and sign out with no signal. Deleted when the
-//   visit ends (the visitor's sign-out once sent; staff's or the site's
-//   automatic one as soon as the phone next hears of it) or 7 days after
-//   sign-in, whichever is first (Lowry, December 15).
+// - entrisa:phone:pass:<token>: the pass as the site last showed it, so the
+//   visitor can show it and sign out with no signal. Once the phone knows the
+//   visit signed out (a pass answer, or its own sign-out sent), it is kept
+//   with that time and deleted 24 hours after it, as the link itself ends
+//   (decision 0130), or 7 days after sign-in, whichever is first; at once on
+//   the site's 410 for it.
+// - entrisa:phone:passended:<token>: the pass whose copy went at that
+//   cutoff, nothing else, so the page says it expired with no signal.
 //
 // Nothing here is a screening answer (decision 0021).
 import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
-import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
+import { OFFLINE_EXPIRE_DAYS, PASS_LINK_HOURS_AFTER_SIGN_OUT } from '@app/shared/rules';
 import { ApiError } from '../api.ts';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
 import {
@@ -40,6 +43,7 @@ import {
 const SIGN_OUTS = 'entrisa:phone:signouts:';
 const UNSENT = 'entrisa:phone:unsent:';
 const PASS = 'entrisa:phone:pass:';
+const PASS_ENDED = 'entrisa:phone:passended:';
 const DAY_MS = 86_400_000;
 
 export interface KeptSignOut {
@@ -180,6 +184,30 @@ const older = (recordedAt: string) =>
   Date.now() - Date.parse(recordedAt) > OFFLINE_EXPIRE_DAYS * DAY_MS;
 
 /**
+ * A kept sign-in the phone gives up: too old by its clock, or by the site's
+ * (410 offline_expired), refused or not. Said once on screen; its sign-out,
+ * the pass it was shown with and this phone's pointer to that pass go with
+ * it, unsaid (the sign-in's line covers the visit).
+ */
+function signInGone(token: string, k: KeptSignIn) {
+  giveUp(token, {
+    what: 'signIn',
+    recordedAt: k.request.recordedAt,
+    why: k.refused ? 'refused' : 'expired',
+  });
+  const passToken = k.request.passToken;
+  if (!passToken) return;
+  if (keptSignOuts(token).some((s) => s.passToken === passToken)) dropSignOut(token, passToken);
+  dropPassCopyFor(token, passToken);
+  try {
+    if (localStorage.getItem(`pass:${token}`) === passToken)
+      localStorage.removeItem(`pass:${token}`);
+  } catch {
+    // Nothing kept to read.
+  }
+}
+
+/**
  * Deletes everything the phone kept for a sign-in or sign-out older than
  * OFFLINE_EXPIRE_DAYS by its clock, whatever its state (waiting or refused):
  * the sign-in and its files, its sign-out, the pass it was shown with, and
@@ -187,19 +215,13 @@ const older = (recordedAt: string) =>
  * something from that time was not sent (what, when, why), until OK.
  */
 export async function expireOnPhone(token: string): Promise<void> {
-  const gone = new Set<string>();
   await expireOld(token, (k) => {
-    giveUp(token, {
-      what: 'signIn',
-      recordedAt: k.request.recordedAt,
-      why: k.refused ? 'refused' : 'expired',
-    });
-    if (k.request.passToken) gone.add(k.request.passToken);
+    signInGone(token, k);
   });
+  const gone = new Set<string>();
   for (const out of keptSignOuts(token))
-    if (older(out.recordedAt) || gone.has(out.passToken)) {
-      if (!gone.has(out.passToken))
-        giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
+    if (older(out.recordedAt)) {
+      giveUp(token, { what: 'signOut', recordedAt: out.recordedAt, why: 'expired' });
       dropSignOut(token, out.passToken);
       gone.add(out.passToken);
     }
@@ -232,16 +254,26 @@ const sendSignIns =
  * Sends everything this phone keeps for the link, oldest first: sign-ins,
  * then sign-outs. 'later' when it stopped for want of a connection or a
  * working server. Whatever is given up is kept in the unsent list.
+ *
+ * One run at a time (oneAtATime): focus, pageshow and visibilitychange often
+ * come together, and two cleanups at once would each say the same expired
+ * sign-in (decision 0128). A call while one runs shares it and asks for one
+ * more run straight after, which finds nothing left to say.
  */
-export async function sendWaiting(token: string): Promise<'sent' | 'later' | 'idle'> {
+export const sendWaiting = oneAtATime(async (token: string): Promise<'sent' | 'later' | 'idle'> => {
   // At 7 days, gone whatever its state, every time this runs (page open, timer, signal back).
   await expireOnPhone(token);
+  // A signed-out pass's copy past its link's end (decision 0130), on every run.
+  endPassCopy(token);
   // Nothing to send: nothing learned about the signal either.
   if (!waiting(token)) return 'idle';
-  const signIns = await flush(token, sendSignIns(token));
+  // A sign-in the site says is too old (its clock, decision 0094) is said, never dropped silently.
+  const signIns = await flush(token, sendSignIns(token), (k) => {
+    signInGone(token, k);
+  });
   if (signIns === 'later') return 'later';
   return sendSignOuts(token);
-}
+});
 
 /** The kept sign-outs, oldest first, once every sign-in is sent. One run at a time. */
 const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'> => {
@@ -258,10 +290,11 @@ const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'>
       dropSignOut(token, out.passToken);
       continue;
     }
+    let sent: VisitPass | null = null;
     try {
       // Never waited for without end (decision 0120).
-      await bounded((watch) =>
-        postWatched(
+      sent = await bounded((watch) =>
+        postWatched<VisitPass>(
           `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
           { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
           watch,
@@ -283,8 +316,10 @@ const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'>
       });
     }
     dropSignOut(token, out.passToken);
-    // Sent (or given up): the visit has ended for this phone.
-    dropPassCopyFor(token, out.passToken);
+    // Sent: the copy is kept with the site's sign-out time, until its link
+    // ends (decision 0130). Given up: the visit has ended for this phone.
+    if (sent) refreshPassCopy(token, out.passToken, sent);
+    else dropPassCopyFor(token, out.passToken);
   }
   return 'sent';
 });
@@ -293,25 +328,65 @@ const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'>
 export const waiting = (token: string) =>
   kept(token).some((k) => !k.refused) || keptSignOuts(token).length > 0;
 
-/** The open pass as the site last showed it, kept so it shows with no signal. */
+/** Past its link's end by this phone's clock: signed out more than 24 hours ago (decision 0130). */
+const linkEnded = (pass: VisitPass, now = Date.now()) =>
+  pass.signedOutAt !== null &&
+  now - new Date(pass.signedOutAt).getTime() > PASS_LINK_HOURS_AFTER_SIGN_OUT * 3_600_000;
+
+/**
+ * The pass as the site last showed it, kept so it shows with no signal: open,
+ * or signed out with the site's time until its link ends (decision 0130).
+ */
 export function keepPassCopy(token: string, passToken: string, pass: VisitPass) {
   try {
-    if (pass.signedOutAt === null)
-      localStorage.setItem(PASS + token, JSON.stringify({ passToken, pass }));
-    else dropPassCopyFor(token, passToken);
+    localStorage.setItem(PASS + token, JSON.stringify({ passToken, pass }));
+    endPassCopy(token);
   } catch {
     // Not kept: with no signal the pass cannot be shown.
   }
 }
-export function passCopy(token: string, passToken: string): VisitPass | null {
+/** As keepPassCopy, only if the copy this phone keeps is of that pass. */
+export function refreshPassCopy(token: string, passToken: string, pass: VisitPass) {
+  if (keptCopy(token)?.passToken === passToken) keepPassCopy(token, passToken, pass);
+}
+function keptCopy(token: string): { passToken: string; pass: VisitPass } | null {
   try {
-    const copy = JSON.parse(localStorage.getItem(PASS + token) ?? 'null') as {
+    return JSON.parse(localStorage.getItem(PASS + token) ?? 'null') as {
       passToken: string;
       pass: VisitPass;
     } | null;
-    return copy?.passToken === passToken ? copy.pass : null;
   } catch {
     return null;
+  }
+}
+/**
+ * The copy of a signed-out pass goes 24 hours after its sign-out (decision
+ * 0130), with no signal too, since its time is kept with it; only its pass is
+ * remembered, so the page can say it expired. An open pass's copy never goes
+ * here, nor anything waiting to be sent.
+ */
+export function endPassCopy(token: string) {
+  const copy = keptCopy(token);
+  if (!copy || !linkEnded(copy.pass)) return;
+  try {
+    localStorage.setItem(PASS_ENDED + token, copy.passToken);
+  } catch {
+    // Not remembered: with no signal the page says it could not load.
+  }
+  dropPassCopy(token);
+}
+export function passCopy(token: string, passToken: string): VisitPass | null {
+  endPassCopy(token);
+  const copy = keptCopy(token);
+  return copy?.passToken === passToken ? copy.pass : null;
+}
+/** Whether this pass's copy went at its link's end (decision 0130), known with no signal. */
+export function passCopyEnded(token: string, passToken: string): boolean {
+  endPassCopy(token);
+  try {
+    return localStorage.getItem(PASS_ENDED + token) === passToken;
+  } catch {
+    return false;
   }
 }
 /** The visit of this pass ended (signed out by the visitor, staff or the site): its copy goes. */

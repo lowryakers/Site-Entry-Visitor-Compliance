@@ -11,6 +11,7 @@ import { expect, test } from './test.ts';
 import { signUpSite, signUpSiteByRequest, type Site } from './accounts.ts';
 import { textsTo } from './mailbox.ts';
 import { answerAll, certificatePhoto, fillContact, useLanguage } from './flows.ts';
+import { tab } from './keyboard.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
 
@@ -263,6 +264,47 @@ test('book -> check in without details', async ({ page }, info) => {
   await expect(row.getByText(en['schedule.status.arrived'], { exact: true })).toBeVisible();
 });
 
+// Decision 0126: a booking whose answer was lost is sent again with the same
+// resend key, and the server gives back the booking it already made. The first
+// send reaches the server and books the time, but its answer never arrives;
+// the carrier taps Book again and sees their booking, and the site has one.
+test('a booking whose answer was lost, sent again, is still one booking', async ({
+  page,
+}, info) => {
+  const b = BOOKING.en;
+  await useLanguage(page, 'en');
+  await signUpSiteByRequest(page, `book-resend-${info.project.name}`);
+  const bookingPath = await turnOnBookingByRequest(page);
+  const company = `Resend Freight ${String(info.workerIndex)}`;
+  const sent: { resendKey?: string }[] = [];
+  await page.route('**/api/book/*/bookings', async (route) => {
+    sent.push(route.request().postDataJSON() as { resendKey?: string });
+    if (sent.length > 1) return route.fallback();
+    // Booked by the server; the answer is lost on the way back.
+    await route.fetch();
+    return route.abort('connectionreset');
+  });
+  await page.goto(bookingPath);
+  await page.getByRole('button', { name: b['booking.kind.delivery'] }).click();
+  await bookableTime(page, 'en').click();
+  await page.getByLabel(b['booking.details.name']).fill('Kim Ortega');
+  await page.getByLabel(b['booking.details.company']).fill(company);
+  await page
+    .getByLabel(b['booking.details.email'])
+    .fill(`resend-${String(Date.now())}@example.com`);
+  const bookButton = page.getByRole('button', { name: b['booking.book'] });
+  await bookButton.click();
+  await expect(page.getByText(b['booking.failed'], { exact: true })).toBeVisible();
+  await bookButton.click();
+  await expect(page.getByRole('heading', { name: b['booking.done.booked'] })).toBeVisible();
+
+  await expect(await scheduleRow(page, company)).toHaveCount(1);
+  // Because both sends carried the one key made for this booking.
+  expect(sent).toHaveLength(2);
+  expect(sent[0]?.resendKey).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]?.resendKey).toBe(sent[0]?.resendKey);
+});
+
 test('reschedule and cancel from the email', async ({ page }, info) => {
   await useLanguage(page, 'en');
   await signUpSite(page, `manage-${info.workerIndex}`);
@@ -380,13 +422,14 @@ test('a details-pending note shows and nothing is blocked', async ({ page }, inf
 async function tabTo(page: Page, target: Locator) {
   for (let i = 0; i < 60; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    await tab(page);
   }
   throw new Error('never reached by Tab');
 }
 
+// On every device: a phone or tablet may have a keyboard too, and WebKit's Tab
+// differs (tab() in e2e/keyboard.ts).
 test('keyboard only: a booking from start to confirmation', async ({ page }, info) => {
-  test.skip(!info.project.name.startsWith('tablet'), 'a keyboard is a desk thing');
   await useLanguage(page, 'en');
   await signUpSite(page, `keys-${info.workerIndex}`);
   const bookingPath = await turnOnBooking(page);
@@ -402,9 +445,9 @@ test('keyboard only: a booking from start to confirmation', async ({ page }, inf
   await expect(page.getByRole('heading', { name: b['booking.details.title'] })).toBeFocused();
   await tabTo(page, page.getByLabel(b['booking.details.name']));
   await page.keyboard.type('Kim Ortega');
-  await page.keyboard.press('Tab');
+  await tab(page);
   await page.keyboard.type(`Keys Co ${info.workerIndex}`);
-  await page.keyboard.press('Tab');
+  await tab(page);
   await page.keyboard.type(`keys-${Date.now()}@example.com`);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: b['booking.done.booked'] })).toBeVisible();

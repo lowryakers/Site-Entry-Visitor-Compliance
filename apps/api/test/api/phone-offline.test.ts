@@ -254,11 +254,12 @@ it('a kept sign-out closes the visit when it arrives, with the phone’s time be
   });
 });
 
-it('a kept sign-out before its sign-in has arrived: 404, and nothing changes', async () => {
+it('a kept sign-out before its sign-in has arrived: 410, and nothing changes', async () => {
   const s = await newSite();
   const one = kept(s);
   const res = await sendSignOut(s, one.passToken ?? '', new Date());
-  expect(res.status).toBe(404);
+  // No such pass yet: the answer an ended pass gets (decision 0130).
+  expect(res.status).toBe(410);
   // Then the sign-in, then the sign-out again: in that order, it closes.
   await sendSignIns(s, [one]);
   expect((await sendSignOut(s, one.passToken ?? '', new Date())).status).toBe(200);

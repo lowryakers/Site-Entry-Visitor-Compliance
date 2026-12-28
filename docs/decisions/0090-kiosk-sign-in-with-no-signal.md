@@ -4,6 +4,10 @@
 plan). Amends decision 0072 (the paper-sheet fallback) on a kiosk tablet only.
 Builds on decision 0071 (roll call with no signal) and keeps decisions 0021
 (screening answers are never kept) and 0081 (no "Welcome back" on a kiosk).
+**Amended by decision 0124:** a kept sign-in the server refuses whole (400,
+413, or larger than its limit) is marked refused like any other; a kept file
+no kept sign-in names is deleted at the 7-day cleanup; the page's worker opens
+the kept page after 5 seconds or a 5xx, and keeps only the app's own page.
 
 **Problem:** a kiosk tablet at a gate or dock door loses its signal for minutes
 or hours. Until now every sign-in needed the server: with no answer in 8

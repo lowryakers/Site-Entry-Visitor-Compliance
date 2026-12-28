@@ -17,7 +17,7 @@ import { ApiError, call } from '../api.ts';
 import { useVideoI18n } from '../i18n/video.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf } from '../ui/ui.tsx';
-import { getWatched, postWatched, stallBounded } from './kiosk-queue.ts';
+import { postWatched, sendWatched, stallBounded } from '../bounded.ts';
 import { MAX_RESTARTS, STALL_MS, STUCK_MS, WatchTracker } from './watch-tracker.ts';
 
 export type VideoSource =
@@ -145,7 +145,7 @@ export function SafetyVideoStep({
     linkLoad.current?.abort();
     const mine = new AbortController();
     linkLoad.current = mine;
-    stallBounded((watch) => getWatched<SafetyVideoPlayback>(path, watch), {
+    stallBounded((watch) => sendWatched<SafetyVideoPlayback>('GET', path, undefined, watch), {
       controller: mine,
     }).then(
       (p) => {
@@ -650,7 +650,12 @@ export function TicketWatchPage({ token }: { token: string }) {
     // server fault or a rate limit is Try again.
     let current = true;
     stallBounded((watch) =>
-      getWatched<VideoTicketPage>(`/api/video-tickets/${encodeURIComponent(token)}`, watch),
+      sendWatched<VideoTicketPage>(
+        'GET',
+        `/api/video-tickets/${encodeURIComponent(token)}`,
+        undefined,
+        watch,
+      ),
     ).then(
       (p) => {
         if (current) setPage(p);

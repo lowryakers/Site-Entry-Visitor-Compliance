@@ -4,7 +4,7 @@
 // any screen. Two shapes: tall (4:5) for phones held upright, wide (16:9) for
 // wider screens.
 // The player is one visible <video> with native controls, playsinline and
-// preload="metadata", and no <source> children (version 7). /site/video-v10.js
+// preload="metadata", and no <source> children (version 7). /site/video-v11.js
 // picks the file once, before anything loads: the tall one when
 // matchMedia('(max-width:640px)') matches, the wide one otherwise, from the
 // player's data-src-tall and data-src-wide, and sets video.src. Why not
@@ -23,7 +23,7 @@
 // shows only a short headline per shot, not the spoken words (decision 0118).
 // English and Spanish caption tracks and the full transcript. The scripted
 // player has no <track> in its HTML: on iOS 18.7 a <track> child makes the
-// video fail with error 4 before it plays, so video-v10.js adds the tracks after
+// video fail with error 4 before it plays, so video-v11.js adds the tracks after
 // the video's metadata loads (data-track-en, data-track-es): none on by
 // default on an English page (decision 0118: each shot's headline carries the
 // gist; a Captions button under the player turns them on), Spanish
@@ -48,14 +48,14 @@ export const VIDEO_TEXT = {
     es: 'Configuración, registro de visitantes y reserva de citas, de principio a fin.',
   },
   transcript: { en: 'Transcript', es: 'Transcripción' },
-  // The Captions button under the player (/site/video-v10.js, decision 0118).
+  // The Captions button under the player (/site/video-v11.js, decision 0118).
   captions: { en: 'Captions', es: 'Subtítulos' },
   fallback: {
     en: 'This browser does not play the video here.',
     es: 'Este navegador no reproduce el video aquí.',
   },
   download: { en: 'Download it (MP4)', es: 'Descárguelo (MP4)' },
-  // Shown under the player if the video does not start (/site/video-v10.js).
+  // Shown under the player if the video does not start (/site/video-v11.js).
   failed: { en: 'The video did not start here.', es: 'El video no se inició aquí.' },
   open: { en: 'Open the video (MP4)', es: 'Abrir el video (MP4)' },
   code: { en: 'Code:', es: 'Código:' },
@@ -124,7 +124,7 @@ export const CSS_VIDEO = `
 .how-player{max-width:calc((100svh - 96px) * 16 / 9);margin:0 auto}
 .how-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-video{position:relative;display:block;width:100%;height:100%;background:transparent}
-/* Under the player, a live region /site/video-v10.js fills if the video does not
+/* Under the player, a live region /site/video-v11.js fills if the video does not
    start. While empty it stays in the accessibility tree, just out of sight. */
 .how-status:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:12px;padding:8px 16px;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -12px rgba(11,31,42,.5)}
 .how-status:not(:empty) p{margin:0}

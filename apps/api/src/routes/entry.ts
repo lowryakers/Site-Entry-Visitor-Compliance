@@ -20,6 +20,7 @@ import {
   OfflineSignOutRequest,
   OfflineBatchResponse,
   OFFLINE_EXPIRE_DAYS,
+  signInBodyLimit,
   type OfflineSignInData,
 } from '@app/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -50,6 +51,8 @@ import type { Storage } from '../storage/index.ts';
 import {
   checkScreening,
   getPass,
+  livePass,
+  passEnded,
   loadEntryConfig,
   returningCover,
   signIn,
@@ -74,7 +77,7 @@ const DocumentParams = EntryParams.extend({
   documentToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
 });
 // A sign-in may carry a document photo or PDF, base64-encoded (a third larger).
-const SIGN_IN_BODY_LIMIT = Math.ceil((DOCUMENT_MAX_BYTES * 4) / 3) + 256 * 1024;
+const SIGN_IN_BODY_LIMIT = signInBodyLimit(DOCUMENT_MAX_BYTES);
 const PassParams = EntryParams.extend({ passToken: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) });
 
 /**
@@ -113,9 +116,12 @@ export const entryRoutes =
       storage?: Storage;
       /** AI reading is on (decision 0108): certificates are read as they are chosen (0109). */
       aiReading?: boolean;
+      /** The clock a pass link's end is read on (decision 0130; tests move it). Absent: the real one. */
+      now?: () => Date;
     } = {},
   ): FastifyPluginCallbackZod =>
   (app, _options, done) => {
+    const now = options.now ?? (() => new Date());
     // The demo site's caps (decision 0049); only demo check-ins count.
     const caps = demoCaps(db);
     const storage = options.storage ?? postgresStorage();
@@ -497,8 +503,9 @@ export const entryRoutes =
 
     // After sign-in, a retry for a document still pending comes from the
     // visitor's own pass for that visit (decision 0058): a new object key each
-    // time, the old one superseded. 404 for another visit's upload, 409 once the
-    // file is received, 429 past 5 a visit in an hour.
+    // time, the old one superseded. 410 for a pass that ended or never existed
+    // (decision 0130), 404 for another visit's upload, 409 once the file is
+    // received, 429 past 5 a visit in an hour.
     app.post(
       '/api/entry/:entryToken/passes/:passToken/uploads/retry',
       {
@@ -509,14 +516,12 @@ export const entryRoutes =
         const entry = entryOf(request);
         if (entry.demo) throw badRequest('The demo takes no documents.');
         const visit = await withTenant(db, entry.orgId, (tx) =>
-          tx
-            .selectFrom('visits')
-            .select('id')
-            .where('pass_token_hash', '=', hashToken(request.params.passToken))
-            .where('location_id', '=', entry.locationId)
+          livePass(tx, hashToken(request.params.passToken), now())
+            .select('v.id')
+            .where('v.location_id', '=', entry.locationId)
             .executeTakeFirst(),
         );
-        if (!visit) throw new HttpError(404, 'not_found', 'Not found');
+        if (!visit) throw passEnded();
         return retryAfterSignIn(db, storage, entry.orgId, visit.id, request.body.uploadId);
       },
     );
@@ -529,7 +534,9 @@ export const entryRoutes =
       },
       async (request) => {
         const entry = entryOf(request);
-        return withTenant(db, entry.orgId, (tx) => getPass(tx, entry, request.params.passToken));
+        return withTenant(db, entry.orgId, (tx) =>
+          getPass(tx, entry, request.params.passToken, now()),
+        );
       },
     );
 
@@ -542,14 +549,15 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          signOutSelf(tx, entry, request.params.passToken),
+          signOutSelf(tx, entry, request.params.passToken, now()),
         );
       },
     );
 
     // A sign-out the visitor's own phone kept with no signal (decision 0094),
     // sent when it has one: closed now, with the phone's time beside it. Sent
-    // again, it changes nothing. 404 while the server has no such pass.
+    // again, it changes nothing. 410 while the server has no such pass, or
+    // once its link has ended (decision 0130).
     app.post(
       '/api/entry/:entryToken/passes/:passToken/offline-sign-out',
       {
@@ -559,7 +567,7 @@ export const entryRoutes =
       async (request) => {
         const entry = entryOf(request);
         return withTenant(db, entry.orgId, (tx) =>
-          signOutOffline(tx, entry, request.params.passToken, request.body),
+          signOutOffline(tx, entry, request.params.passToken, request.body, now()),
         );
       },
     );
