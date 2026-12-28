@@ -16,10 +16,9 @@ import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { driverDetails, phone } from './reuse.ts';
 import { addVideoByRequest, MP4 } from './safety-video-setup.ts';
-import { diagnosedSkip, installSeekDiag } from './seek-diag.ts';
 import { videoEn } from '../src/i18n/video-en.ts';
 import { videoEs } from '../src/i18n/video-es.ts';
-import { MAX_RESTARTS, STALL_MS, STUCK_MS } from '../src/entry/watch-tracker.ts';
+import { END_EPSILON_S, MAX_RESTARTS, STALL_MS, STUCK_MS } from '../src/entry/watch-tracker.ts';
 import { inviteEn } from '../src/i18n/invite-en.ts';
 import { inviteEs } from '../src/i18n/invite-es.ts';
 
@@ -118,7 +117,6 @@ for (const language of ['en', 'es'] as const) {
     await addVideo(owner, language, device);
 
     const page = await phone(browser, info.project.use.baseURL ?? '', language);
-    await page.context().addInitScript(installSeekDiag);
     await driverDetails(page, site.qrPath, language, {
       first: 'Ana',
       email: `video-${language}-${device}-${Date.now()}@example.com`,
@@ -137,7 +135,10 @@ for (const language of ['en', 'es'] as const) {
     await visitorScreen(page, `video-step-${language}-${device}`);
 
     // Skipping ahead goes back to where they were, and does not count.
-    await diagnosedSkip(page, info, 2.8, v['video.noSkip']);
+    await player(page).evaluate((e: HTMLVideoElement) => {
+      e.currentTime = 2.8;
+    });
+    await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
     await expect
       .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.currentTime))
       .toBeLessThan(1.5);
@@ -402,7 +403,6 @@ test('a full watch counts when the browser never reports "ended"', async ({
   const site = await signUpSiteByRequest(owner, `video-noend-${device}`, 'starter');
   await addVideoByRequest(owner);
   const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
-  await page.context().addInitScript(installSeekDiag);
   await page.context().addInitScript(() => {
     window.addEventListener(
       'ended',
@@ -437,8 +437,32 @@ test('a full watch counts when the browser never reports "ended"', async ({
     .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
     .toBeGreaterThan(0);
 
+  // The skip to the end comes once the whole video is downloaded. Before
+  // anything is played or sought, the iPhone project's WebKit (GStreamer, on
+  // Linux) has none of it, and a seek to the very end that is also what
+  // starts the download could finish at 0:00 (about 1 run in 500 to 2,000): nothing
+  // moved, so there was no skip to send back. A short scrub forward, which
+  // is allowed, starts the download, and the player says when it is done.
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = 0.25;
+  });
+  await expect
+    .poll(() =>
+      player(page).evaluate(
+        (e: HTMLVideoElement, slack: number) =>
+          !e.seeking &&
+          e.buffered.length > 0 &&
+          e.buffered.end(e.buffered.length - 1) >= e.duration - slack,
+        END_EPSILON_S,
+      ),
+    )
+    .toBe(true);
+
   // Skipping to the end is sent back and does not count, "ended" or not.
-  await diagnosedSkip(page, info, 'end', v['video.noSkip']);
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = e.duration;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
   await expect(player(page)).toHaveAttribute('data-watched', 'false');
 
   await play(page);
@@ -495,7 +519,6 @@ async function toVideoSite(owner: Page, browser: Browser, info: TestInfo, who: s
   const site = await signUpSiteByRequest(owner, `video-stuck-${who}-${device}`, 'starter');
   await addVideoByRequest(owner);
   const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
-  await page.context().addInitScript(installSeekDiag);
   return { page, site };
 }
 
@@ -509,7 +532,10 @@ async function skipAheadRefused(page: Page) {
   await expect
     .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
     .toBeGreaterThan(0);
-  await diagnosedSkip(page, test.info(), 2.8, VIDEO.en['video.noSkip']);
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = 2.8;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(VIDEO.en['video.noSkip']);
   await expect
     .poll(() =>
       player(page).evaluate((e: HTMLVideoElement) =>
@@ -926,7 +952,6 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
   if (!dock) throw new Error('no QR code at the new location');
 
   const page = await phone(browser, info.project.use.baseURL ?? '', 'en');
-  await page.context().addInitScript(installSeekDiag);
   await driverDetails(page, new URL(dock).pathname, 'en', {
     first: 'Bea',
     email: `video-dock-${info.project.name}-${Date.now()}@example.com`,
@@ -936,7 +961,10 @@ test('at a second location, the visitor gets the site’s video, cannot skip it,
   await expect
     .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
     .toBeGreaterThan(0);
-  await diagnosedSkip(page, info, 2.8, v['video.noSkip']);
+  await player(page).evaluate((e: HTMLVideoElement) => {
+    e.currentTime = 2.8;
+  });
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
   await expect(page.getByTestId('video-continue')).toBeDisabled();
   await play(page);
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
