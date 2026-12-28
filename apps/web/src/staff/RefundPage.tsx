@@ -10,6 +10,7 @@ import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { dollars, siteDay } from './format.ts';
+import { PageTitle } from './parts.tsx';
 
 /** The page's one column, on the staff app's spacing scale. */
 const COLUMN = 'flex w-full max-w-2xl flex-col gap-4';
@@ -50,14 +51,10 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
     }
   };
 
-  // PageTitle's heading, focusable from code (parts.tsx's takes no ref).
-  const title = 'text-title text-ink outline-none';
   if (done)
     return (
       <section className={COLUMN}>
-        <h1 ref={heading} tabIndex={-1} className={title}>
-          {t('refund.done', { amount: dollars(done.amountCents) })}
-        </h1>
+        <PageTitle ref={heading} title={t('refund.done', { amount: dollars(done.amountCents) })} />
         <p>{t('refund.doneStatement')}</p>
         <p className="text-ink-muted">
           {t('refund.doneRecords', {
@@ -80,9 +77,10 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
 
   return (
     <section className={COLUMN}>
-      <h1 ref={heading} tabIndex={-1} className={title}>
-        {t('refund.question', { amount: dollars(offer.amountCents) })}
-      </h1>
+      <PageTitle
+        ref={heading}
+        title={t('refund.question', { amount: dollars(offer.amountCents) })}
+      />
       <p>{t('refund.records', { date: siteDay(language, offer.recordsUntil, offer.timeZone) })}</p>
       {error && <Notice tone="warning">{error}</Notice>}
       {/* Refunding and keeping the plan carry the same weight. */}

@@ -19,7 +19,7 @@ import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, Notice } from '../ui/ui.tsx';
 import { formatDate, formatDay } from './format.ts';
-import { Card } from './parts.tsx';
+import { Card, PageTitle } from './parts.tsx';
 
 const DAY = 86_400_000;
 
@@ -62,10 +62,7 @@ export function CancelPage({ billing }: { billing: BillingState }) {
 
   return (
     <div className="flex w-full max-w-2xl flex-col gap-4 sm:gap-6">
-      {/* PageTitle's heading, focusable from code (parts.tsx's takes no ref). */}
-      <h1 ref={heading} tabIndex={-1} className="text-title text-ink outline-none">
-        {t('cancel.title')}
-      </h1>
+      <PageTitle ref={heading} title={t('cancel.title')} />
       {error && <Notice tone="warning">{error}</Notice>}
       <WhatHappens billing={billing} />
       <DownloadEverything />
@@ -220,7 +217,7 @@ function DownloadEverything() {
                     download
                     {...(several ? { 'aria-label': `${t('export.pdf')}, ${label}` } : {})}
                     // Both quiet: the page's one main action is Continue, below.
-                    className="btn btn-secondary py-2"
+                    className="btn btn-secondary"
                   >
                     {t('export.pdf')}
                   </a>
@@ -228,7 +225,7 @@ function DownloadEverything() {
                     href={href('csv', range)}
                     download
                     {...(several ? { 'aria-label': `${t('export.csv')}, ${label}` } : {})}
-                    className="btn btn-secondary py-2"
+                    className="btn btn-secondary"
                   >
                     {t('export.csv')}
                   </a>

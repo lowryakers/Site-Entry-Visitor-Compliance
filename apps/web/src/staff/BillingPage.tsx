@@ -300,15 +300,13 @@ export function BillingPage({
       {hasSubscription && canManage && (
         <section className="flex flex-col gap-2">
           <div className={`${ACTION} sm:self-start`}>
-            {/* The shared Button, with room for its words on two lines (a phone, in Spanish). */}
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={() => void go(() => staffApi.billingPortal(), 'billing.portalFailed')}
-              className="btn btn-secondary w-full py-2 text-base"
             >
               {t('billing.manage')}
-            </button>
+            </Button>
           </div>
           <p className="text-sm text-ink-muted">{t('billing.manageHint')}</p>
         </section>
