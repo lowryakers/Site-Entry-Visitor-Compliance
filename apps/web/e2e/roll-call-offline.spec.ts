@@ -10,6 +10,7 @@ import { signUpSite } from './accounts.ts';
 import { driverArrives, screenIsSound, useLanguage } from './flows.ts';
 import { latestLinkTo } from './mailbox.ts';
 import { CATALOG } from './packs.ts';
+import { APP_WORKER, openInApp, servedWithNoNetwork } from './offline-worker.ts';
 
 const m = CATALOG.en;
 // For review: each screen with no signal, on each device (CI keeps these).
@@ -82,9 +83,11 @@ async function finishedOnce(page: Page, taken: string[]) {
 
 /**
  * Two on site, the list and the app kept on the phone; a roll call begun with
- * no signal, Ana marked, the page reloaded with no signal, then Bo marked.
+ * no signal, Ana marked, the page reloaded with no signal (or, `inApp`, On
+ * site and the roll call opened again in the app, with no page load), then Bo
+ * marked.
  */
-async function markedAcrossReload(page: Page, info: TestInfo) {
+async function markedAcrossReload(page: Page, info: TestInfo, inApp = false) {
   await useLanguage(page, 'en');
   const site = await signUpSite(page, `rcreload-${info.project.name}`);
   await driverArrives(page, site.qrPath, 'Ana');
@@ -104,11 +107,22 @@ async function markedAcrossReload(page: Page, info: TestInfo) {
   await openRollCall(page);
 
   await page.context().setOffline(true);
+  if (inApp)
+    expect(await servedWithNoNetwork(page, APP_WORKER)).toEqual({
+      controlled: true,
+      pageKept: true,
+      missing: [],
+    });
   await page.getByRole('button', { name: m['rollCall.begin'] }).click();
   await person(page, 'Ana Muster').click();
   await expect(tally(page)).toHaveText(counted(1, 2));
 
-  await page.reload();
+  if (inApp) {
+    // On site and the roll call again, with no page load: what was marked is kept.
+    await openInApp(page, '/app');
+    await expect(page.getByText(m['onSite.saved'].split('{time}')[0] ?? '')).toBeVisible();
+    await page.getByRole('link', { name: m['rollCall.start'] }).click();
+  } else await page.reload();
   await expect(fromSaved(page)).toBeVisible();
   await expect(person(page, 'Ana Muster')).toHaveAttribute('aria-pressed', 'true');
   await expect(tally(page)).toHaveText(counted(1, 2));
@@ -287,6 +301,67 @@ test.describe('with the service worker', () => {
     await markedAcrossReload(page, info);
 
     await page.goto('/app');
+    await expect(page.getByText(m['onSite.saved'].split('{time}')[0] ?? '')).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 1_000);
+    await page.evaluate(() => {
+      window.addEventListener('online', () => {
+        document.documentElement.dataset.backOnline = 'yes';
+      });
+    });
+    await context.setOffline(false);
+    await expect(page.locator('html')).toHaveAttribute('data-back-online', 'yes');
+
+    // A still clock has no animation frames for a click to wait for.
+    await page.getByRole('link', { name: m['rollCall.start'] }).click({ force: true });
+    await expect(tally(page)).toHaveText(counted(2, 2));
+    await marksOnServer(page).toEqual([
+      ['Ana Muster', 'Sam Lee'],
+      ['Bo Muster', 'Sam Lee'],
+    ]);
+    await expect(fromSaved(page)).toBeHidden();
+    await page.clock.resume();
+    await finishedOnce(page, taken);
+  });
+});
+
+// The same two with no page load while offline, so they run in WebKit too
+// (e2e/offline-worker.ts): On site and the roll call are opened again in the app.
+test.describe('with the service worker, and no page load with no signal', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('nothing is lost when the roll call is opened again with no signal', async ({
+    page,
+    context,
+  }, info) => {
+    const taken = takenFrom(page);
+    await markedAcrossReload(page, info, true);
+
+    // On site now, with no signal: the saved list, dated.
+    await openInApp(page, '/app');
+    await expect(page.getByText(m['onSite.saved'].split('{time}')[0] ?? '')).toBeVisible();
+    await expect(page.getByText('Ana Muster')).toBeVisible();
+    await screenIsSound(page);
+
+    await page.getByRole('link', { name: m['rollCall.start'] }).click();
+    await context.setOffline(false);
+    await expect(fromSaved(page)).toBeHidden();
+    await expect(tally(page)).toHaveText(counted(2, 2));
+    await marksOnServer(page).toEqual([
+      ['Ana Muster', 'Sam Lee'],
+      ['Bo Muster', 'Sam Lee'],
+    ]);
+    await finishedOnce(page, taken);
+  });
+
+  test('what was marked with no signal goes as soon as the roll call opens again, signal already back', async ({
+    page,
+    context,
+  }, info) => {
+    if (!process.env.FAKETIME) await page.clock.install();
+    const taken = takenFrom(page);
+    await markedAcrossReload(page, info, true);
+
+    await openInApp(page, '/app');
     await expect(page.getByText(m['onSite.saved'].split('{time}')[0] ?? '')).toBeVisible();
     await page.clock.pauseAt(Date.now() + 1_000);
     await page.evaluate(() => {

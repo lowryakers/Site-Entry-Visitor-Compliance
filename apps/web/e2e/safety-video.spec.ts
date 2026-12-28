@@ -101,8 +101,6 @@ async function addVideo(owner: Page, language: 'en' | 'es', device: string) {
   });
 }
 
-test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, and staff on theirs');
-
 for (const language of ['en', 'es'] as const) {
   test(`${language}: a full watch at the gate counts; skipping ahead does not`, async ({
     page: owner,

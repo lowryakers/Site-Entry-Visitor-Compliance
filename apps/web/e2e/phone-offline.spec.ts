@@ -20,6 +20,12 @@ import {
 } from './flows.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { expectNoScreeningKept } from './kept-storage.ts';
+import {
+  ENTRY_WORKER,
+  openInApp,
+  servedWithNoNetwork,
+  workerKeepsThePage,
+} from './offline-worker.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
 import { phoneEs } from '../src/i18n/phone-es.ts';
 
@@ -720,6 +726,86 @@ test.describe('with its pages kept by the service worker', () => {
     await secondVisit(page, 'en');
     await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
     await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
+    await signOut(page, 'en');
+    await expect(page.getByTestId('phone-waiting')).toContainText(
+      PHONE.en['phone.waiting.signOut'],
+    );
+    // The worker keeps the page's files and never an answer of the API.
+    const cached = await page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const name of await caches.keys())
+        for (const r of await (await caches.open(name)).keys()) urls.push(new URL(r.url).pathname);
+      return urls;
+    });
+    expect(cached.filter((u) => u.startsWith('/api/'))).toEqual([]);
+    expect(
+      cached.every(
+        (u) => u === '/e/' || /^\/(assets|brand)\//.test(u) || /^\/entry-early-v\d+\.js$/.test(u),
+      ),
+    ).toBe(true);
+    await noAnswerKept(page);
+    expect(await everythingKept(page)).not.toContain('"illness":');
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+    await expect(page.getByRole('heading', { name: m['pass.signedOut'] })).toBeVisible();
+    const sheet = await visitsSheet(page);
+    expect(sheet.rows).toHaveLength(2);
+  });
+});
+
+// The same with no page load while offline, so it runs in WebKit too
+// (e2e/offline-worker.ts): the poster's page and the pass are opened again in
+// the app, where the test above opens them with the network off.
+test.describe('with its pages kept by the service worker, and no page load with no signal', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('the second visit and the sign-out with no network at all: served by the worker, kept and sent', async ({
+    page,
+    context,
+  }, info) => {
+    const m = CATALOG.en;
+    await useLanguage(page, 'en');
+    const site = await signUpSiteByRequest(page, `phswnr-${info.project.name}`);
+    await firstVisit(page, site.qrPath, 'en');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    // Controlled from here on: the pass opened again, with signal, through the worker.
+    const passPath = new URL(page.url()).pathname;
+    await page.reload();
+    await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
+    await workerKeepsThePage(page, ENTRY_WORKER);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const files = await caches.open('entrisa-entry-files');
+          return (await files.keys()).map((r) => new URL(r.url).pathname.split('/').pop() ?? '');
+        }),
+      )
+      .toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^WelcomeBack-/),
+          expect.stringMatching(/^PhoneOffline-/),
+          expect.stringMatching(/^AgreementStep-/),
+        ]),
+      );
+    await signOut(page, 'en');
+
+    await context.setOffline(true);
+    expect(await servedWithNoNetwork(page, ENTRY_WORKER)).toEqual({
+      controlled: true,
+      pageKept: true,
+      missing: [],
+    });
+    // The poster's page again, opened in the app: the second visit from the kept form.
+    await openInApp(page, site.qrPath);
+    await secondVisit(page, 'en');
+    await expect(page.getByTestId('phone-waiting')).toContainText(PHONE.en['phone.waiting.signIn']);
+    // The pass opened again in the app: from what the phone kept.
+    const keptPass = new URL(page.url());
+    expect(keptPass.pathname).not.toBe(passPath);
+    await openInApp(page, site.qrPath);
+    await openInApp(page, keptPass.pathname + keptPass.search);
     await expect(page.getByTestId('pass-card')).toContainText('Ana Phone');
     await signOut(page, 'en');
     await expect(page.getByTestId('phone-waiting')).toContainText(
