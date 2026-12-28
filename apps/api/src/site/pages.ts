@@ -28,7 +28,7 @@ export const escapeHtml = (s: string) =>
  * cards name it, never the app's address. */
 export const WEBSITE = COMPANY.website.replace(/\/+$/, '');
 /** The 1200×630 share card (Open Graph and Twitter). */
-export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa-v2.png`;
+export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa-v3.png`;
 
 /**
  * Structured data for search engines, as one JSON-LD block in the head. It is
@@ -562,6 +562,7 @@ export function layout(
 <meta name="description" content="${escapeHtml(description)}">
 ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${escapeHtml(SHARE_IMAGE)}">
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang, about))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
