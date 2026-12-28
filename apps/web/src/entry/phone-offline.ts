@@ -21,7 +21,7 @@
 // Nothing here is a screening answer (decision 0021).
 import type { EntryConfig, OfflineBatchResponse, VisitPass } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
-import { ApiError, call } from '../api.ts';
+import { ApiError } from '../api.ts';
 import { KIOSK_CONFIG } from './kiosk-keys.ts';
 import {
   bounded,
@@ -29,6 +29,7 @@ import {
   flush,
   kept,
   oneAtATime,
+  postWatched,
   signalBack,
   subscribe as subscribeQueue,
   type KeptSignIn,
@@ -219,12 +220,11 @@ export async function expireOnPhone(token: string): Promise<void> {
 
 const sendSignIns =
   (token: string): Send =>
-  (signIns, signal) =>
-    call<OfflineBatchResponse>(
-      'POST',
+  (signIns, watch) =>
+    postWatched<OfflineBatchResponse>(
       `/api/entry/${encodeURIComponent(token)}/offline-visits`,
       { signIns },
-      signal,
+      watch,
     );
 
 /**
@@ -259,12 +259,11 @@ const sendSignOuts = oneAtATime(async (token: string): Promise<'sent' | 'later'>
     }
     try {
       // Never waited for without end (decision 0120).
-      await bounded((signal) =>
-        call(
-          'POST',
+      await bounded((watch) =>
+        postWatched(
           `/api/entry/${encodeURIComponent(token)}/passes/${encodeURIComponent(out.passToken)}/offline-sign-out`,
           { recordedAt: out.recordedAt, sentAt: new Date().toISOString() },
-          signal,
+          watch,
         ),
       );
     } catch (e) {

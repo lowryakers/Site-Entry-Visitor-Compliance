@@ -19,7 +19,6 @@ import type {
 import { isScreeningQuestion, OFFLINE_ALERT_HOURS, stoppedBy } from '@app/shared/rules';
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { GivenDocument } from './DocumentStep.tsx';
-import { call } from '../api.ts';
 import { loadCatalog, useI18n } from '../i18n/i18n.tsx';
 import { Button, Screen } from '../ui/ui.tsx';
 import { useKioskI18n } from '../i18n/kiosk.tsx';
@@ -30,6 +29,7 @@ import {
   forget,
   keep,
   kept,
+  postWatched,
   signalBack,
   subscribe,
   type KeptSignIn,
@@ -81,12 +81,11 @@ export const markOnline = () => {
 
 const sender =
   (token: string): Send =>
-  (signIns, signal) =>
-    call<OfflineBatchResponse>(
-      'POST',
+  (signIns, watch) =>
+    postWatched<OfflineBatchResponse>(
       `/api/entry/${encodeURIComponent(token)}/offline-visits`,
       { signIns },
-      signal,
+      watch,
     );
 
 /**

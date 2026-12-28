@@ -32,10 +32,18 @@ below fail with the same message and attachment as the job on main.
 
 ## Decided
 
-- **A send with no answer in 8 seconds is given up** (`SEND_TIMEOUT_MS`, the
-  same 8 seconds as decision 0072). It fails as having no connection, and the
-  queue sends again on its next try, as after any failure. This holds for a
-  phone's kept sign-outs too.
+- **A send where nothing moves for 8 seconds is given up** (`SEND_TIMEOUT_MS`,
+  the same 8 seconds as decision 0072). It fails as having no connection, and
+  the queue sends again on its next try, as after any failure. This holds for
+  a phone's kept sign-outs too.
+- **A slow send that is still moving is never cut off.** A kept file travels
+  inside the sign-in's body (decision 0090), and a PDF is never shrunk, so a
+  body can be about 11 MB (8 MB, base64). That takes over a minute on 1 Mbps
+  Wi-Fi. A flat 8 seconds would cut it off on every try, forever. So the queue
+  sends with XMLHttpRequest (`postWatched`), which reports how much of the body
+  has gone out: the 8 seconds start again with every byte sent, and once the
+  whole body is out, the answer has 8 seconds to start arriving. fetch cannot
+  report this on HTTP/1.1.
 - **When the browser says the signal is back** ("online"), a send that left
   before then is given up at once, and the run sends again straight away. That
   send went out on the connection that had no signal. The send that follows
@@ -55,6 +63,9 @@ Browser, on the tablet and the phone, with a send held with no answer:
 - Tablet: the signal back with no "online" event, the case of Wi-Fi with no
   internet. On the tablet's clock, the send is given up at 8 seconds and the
   15-second try sends it once.
+- Tablet and Android (Chromium only: the throttling is CDP): a kept 3 MB PDF
+  sent at 300 KB/s (about 14 seconds). It
+  arrives in one send, never cut off and started again.
 - Phone: a kept sign-in, and a kept sign-out, each with no answer when the
   signal comes back. Each is sent again at once.
 
@@ -63,11 +74,16 @@ Broken on purpose:
 - With no fix, all four fail.
 - Without the give-up on "online", the first tablet test fails.
 - Without the 8 seconds, the clock test fails.
+- With a flat 8 seconds (this record's first version), or with the bytes
+  going out not counted as moving, the 3 MB PDF is cut off on every try and
+  still on the tablet after 60 seconds.
 
 ## Rejected
 
 - **A longer wait in the test.** The test was right: a tablet that keeps a
   sign-in after the signal is back is the fault.
+- **A bound that grows with the body's size.** It still cuts off a
+  connection slower than the size allows, on every try.
 - **Giving up every send under way at each "online" event.** A test or a flapping
   connection that fires "online" again and again would give up every send and
   never finish one.

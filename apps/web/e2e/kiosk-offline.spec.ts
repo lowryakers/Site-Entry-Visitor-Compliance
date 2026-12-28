@@ -711,12 +711,17 @@ test('connected but nothing gets through: the photo cannot reach the bucket, so 
 });
 
 /**
- * A contractor signed in with no signal, kept with its photo, and the tablet's
- * first send of it never answered: as on weak Wi-Fi, where a request can hang
- * rather than fail. Returns the signal coming back for everything else; the
- * hanging send stays as it is (decision 0120).
+ * A contractor signed in with no signal and kept with its photo. With
+ * `firstSendHangs`, the tablet's first send of it is never answered: as on weak
+ * Wi-Fi, where a request can hang rather than fail. Returns the signal coming
+ * back for everything else; a hanging send stays as it is (decision 0120).
  */
-async function keptWithASendThatHangs(page: Page, context: BrowserContext, label: string) {
+async function keptWithNoSignal(
+  page: Page,
+  context: BrowserContext,
+  label: string,
+  { firstSendHangs }: { firstSendHangs: boolean },
+) {
   const contractor = pack?.visitorTypes.find((t) => t.key === 'contractor');
   if (!contractor) throw new Error('starter pack has no contractor');
   const m = CATALOG.en;
@@ -727,7 +732,7 @@ async function keptWithASendThatHangs(page: Page, context: BrowserContext, label
   await context.route('**/*', noSignal);
   let sends = 0;
   await context.route('**/api/entry/*/offline-visits', (route) =>
-    ++sends === 1 ? new Promise<void>(() => undefined) : route.fallback(),
+    ++sends === 1 && firstSendHangs ? new Promise<void>(() => undefined) : route.fallback(),
   );
   await page.getByRole('button', { name: contractor.name.en }).click();
   await page.getByLabel(m['details.firstName']).fill('Kai');
@@ -741,7 +746,7 @@ async function keptWithASendThatHangs(page: Page, context: BrowserContext, label
     await page.getByRole('button', { name: m['agreement.sign'] }).click();
   }
   await expect(page.getByText(KIOSK.en['kiosk.saved.body'])).toBeVisible();
-  await expect.poll(() => sends).toBe(1);
+  await expect.poll(() => sends).toBeGreaterThanOrEqual(1);
   expect(await queued(page)).toHaveLength(1);
   return async () => {
     await context.unroute('**/*', noSignal);
@@ -749,8 +754,8 @@ async function keptWithASendThatHangs(page: Page, context: BrowserContext, label
 }
 
 /** Sent once, with its file: Kai is on site with the insurance current. */
-async function kaiSentOnce(page: Page) {
-  await expect.poll(async () => (await queued(page)).length).toBe(0);
+async function kaiSentOnce(page: Page, { timeout = 5_000 }: { timeout?: number } = {}) {
+  await expect.poll(async () => (await queued(page)).length, { timeout }).toBe(0);
   const kai = (await onSite(page)).filter((v) => v.visitorName === 'Kai Gate');
   expect(kai).toHaveLength(1);
   const detail = (await (
@@ -765,7 +770,9 @@ test('a send that never gets an answer is given up when the signal is back, and 
   page,
   context,
 }, info) => {
-  const signalBack = await keptWithASendThatHangs(page, context, `kistuck-${info.project.name}`);
+  const signalBack = await keptWithNoSignal(page, context, `kistuck-${info.project.name}`, {
+    firstSendHangs: true,
+  });
   await signalBack();
   // The browser says so once, as it does; nothing else nudges the tablet.
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -778,11 +785,81 @@ test('a send that never gets an answer is given up after 8 seconds, with no word
 }, info) => {
   // Wi-Fi whose internet comes back says nothing: only the tablet's own timers move it.
   await page.clock.install();
-  const signalBack = await keptWithASendThatHangs(page, context, `kistuck8-${info.project.name}`);
+  const signalBack = await keptWithNoSignal(page, context, `kistuck8-${info.project.name}`, {
+    firstSendHangs: true,
+  });
   await signalBack();
   // The send is given up at 8 seconds, and the next try is the 15-second one.
   await page.clock.fastForward(8_000 + 15_000);
   await kaiSentOnce(page);
+});
+
+test('a kept 3 MB PDF on Wi-Fi so slow its send takes about 14 seconds: still sent, once', async ({
+  page,
+  context,
+}, info) => {
+  test.skip(info.project.name === 'phone-iphone', 'upload throttling is Chromium only (CDP)');
+  // The transfer itself takes about 14 seconds: the test waits for it.
+  test.setTimeout(90_000);
+  const signalBack = await keptWithNoSignal(page, context, `kislow-${info.project.name}`, {
+    firstSendHangs: false,
+  });
+  // The kept file becomes a 3 MB PDF: a scan, which the tablet never shrinks.
+  await page.evaluate(async () => {
+    const bytes = new Uint8Array(3 * 1024 * 1024);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = 32 + ((i * 7) % 90);
+    bytes.set(new TextEncoder().encode('%PDF-1.4\n'));
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const pdf = btoa(binary);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('entrisa-kiosk');
+      r.onsuccess = () => {
+        resolve(r.result);
+      };
+      r.onerror = () => {
+        reject(new Error('open'));
+      };
+    });
+    const store = db.transaction('files', 'readwrite').objectStore('files');
+    const keys = await new Promise<IDBValidKey[]>((resolve) => {
+      const r = store.getAllKeys();
+      r.onsuccess = () => {
+        resolve(r.result);
+      };
+    });
+    if (keys.length !== 1) throw new Error(`kept files: ${String(keys.length)}`);
+    await new Promise<void>((resolve, reject) => {
+      const tx = store.transaction;
+      store.put(pdf, keys[0]);
+      tx.oncomplete = () => {
+        resolve();
+      };
+      tx.onerror = () => {
+        reject(new Error('put'));
+      };
+    });
+    db.close();
+  });
+  // About 4 MB to send (base64) at 300 KB/s.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: 300 * 1024,
+  });
+  const sends: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/offline-visits')) sends.push(r.url());
+  });
+  await signalBack();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await kaiSentOnce(page, { timeout: 60_000 });
+  // One send, never cut off and started again while it was still moving.
+  expect(sends).toHaveLength(1);
 });
 
 test('the bucket never answers: after 8 seconds the tablet keeps the photo and goes on', async ({

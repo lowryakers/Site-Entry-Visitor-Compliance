@@ -14,18 +14,22 @@
 //   it is older than OFFLINE_EXPIRE_DAYS by this device's clock.
 // - One the server refused for good (it could not have come from the form)
 //   stays, marked, and is not sent again: staff see it as not sent.
-// - A send is never waited for without end (decision 0120): one with no
-//   answer in SEND_TIMEOUT_MS is given up, and one that left before the
-//   browser said the signal was back is given up then. Either way the next
-//   run sends again, which the server answers from what it already stored.
+// - A send is never waited for without end (decision 0120): one where
+//   nothing moves for SEND_TIMEOUT_MS (no byte going out, then no answer) is
+//   given up, and one that left before the browser said the signal was back
+//   is given up then. A slow send that keeps moving is never cut off. Either
+//   way the next run sends again, which the server answers from what it
+//   already stored.
 import type {
   DocumentKind,
   ErrorCode,
+  ErrorResponse,
   LocalizedText,
   OfflineBatchResponse,
   OfflineSignInRequest,
 } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
+import { ApiError } from '../api.ts';
 import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
@@ -46,16 +50,25 @@ export interface KeptSignIn {
 const BATCH = 25;
 const DAY_MS = 86_400_000;
 
-/** `signal` aborts the request: the send was given up (see `bounded`). */
-export type Send = (
-  signIns: OfflineSignInRequest[],
-  signal: AbortSignal,
-) => Promise<OfflineBatchResponse>;
+/**
+ * What a send is given (see `bounded`): `signal` aborts it, and `moving` is
+ * called each time it shows it is still under way.
+ */
+export interface Watch {
+  signal: AbortSignal;
+  moving: () => void;
+}
+
+/** `postWatched` with the queue's own request. */
+export type Send = (signIns: OfflineSignInRequest[], watch: Watch) => Promise<OfflineBatchResponse>;
 
 /**
- * A send with no answer in this long is given up, as a sign-in with no answer
- * is (decision 0072): on weak Wi-Fi a request may hang rather than fail, and
- * every later run would otherwise wait behind it (decision 0120).
+ * A send where nothing moves for this long is given up, as a sign-in with no
+ * answer is (decision 0072): on weak Wi-Fi a request may hang rather than
+ * fail, and every later run would otherwise wait behind it (decision 0120).
+ * Counted from the last byte that went out, so a large file on a slow
+ * connection takes as long as it takes, and once all is sent, the answer has
+ * this long to start.
  */
 export const SEND_TIMEOUT_MS = FALLBACK_MS;
 
@@ -78,19 +91,24 @@ export function signalBack(): void {
 }
 
 /**
- * Runs one request of the queue: given up after SEND_TIMEOUT_MS, or by
- * `signalBack`. Throws when it fails or is given up.
+ * Runs one request of the queue: given up once it has not moved for
+ * SEND_TIMEOUT_MS, or by `signalBack`. Throws when it fails or is given up.
  */
-export async function bounded<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   const mine = { controller, afterSignal: signalJustBack };
   signalJustBack = false;
   onTheirWay.add(mine);
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, SEND_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const moving = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      controller.abort();
+    }, SEND_TIMEOUT_MS);
+  };
+  moving();
   try {
-    const result = await request(controller.signal);
+    const result = await request({ signal: controller.signal, moving });
     // Given up as its answer arrived: what was read may be cut short. Sent again.
     if (controller.signal.aborted) throw new Error('Given up');
     return result;
@@ -98,6 +116,55 @@ export async function bounded<T>(request: (signal: AbortSignal) => Promise<T>): 
     clearTimeout(timer);
     onTheirWay.delete(mine);
   }
+}
+
+/**
+ * A JSON POST of the queue, watched as it goes (decision 0120). Through
+ * XMLHttpRequest, not fetch, because only it says how much of the body has
+ * gone out: a large file on a slow connection is still moving, a dead one is
+ * not. Fails as ApiError, as `call` does ('network' when there was no answer).
+ */
+export function postWatched<T>(path: string, json: unknown, { signal, moving }: Watch): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const noAnswer = () => {
+      reject(new ApiError(0, 'network', 'No connection'));
+    };
+    xhr.open('POST', path);
+    xhr.setRequestHeader('content-type', 'application/json');
+    // Bytes going out, then all of them out (the answer's wait starts), then the answer arriving.
+    xhr.upload.onprogress = moving;
+    xhr.upload.onload = moving;
+    xhr.onprogress = moving;
+    xhr.onerror = noAnswer;
+    xhr.onabort = noAnswer;
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // Not JSON: an error page, read as the server's error below.
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as T);
+        return;
+      }
+      const error = (body as Partial<ErrorResponse> | null)?.error;
+      reject(new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText));
+    };
+    if (signal.aborted) {
+      noAnswer();
+      return;
+    }
+    signal.addEventListener(
+      'abort',
+      () => {
+        xhr.abort();
+      },
+      { once: true },
+    );
+    xhr.send(JSON.stringify(json));
+  });
 }
 
 function read(token: string): KeptSignIn[] {
@@ -247,7 +314,7 @@ export const flush = oneAtATime(
       }
       let answer: OfflineBatchResponse;
       try {
-        answer = await bounded((signal) => send(signIns, signal));
+        answer = await bounded((watch) => send(signIns, watch));
       } catch {
         return 'later';
       }

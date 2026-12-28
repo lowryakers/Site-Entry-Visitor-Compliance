@@ -51,26 +51,14 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 /** A JSON body, or a file sent as the raw body with its own type. */
 type Body = { json: unknown } | { file: Blob } | undefined;
 
-/** `signal`: given up from the caller's side (a send with no answer); it fails as 'network'. */
-export async function call<T>(
-  method: Method,
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
-  return send<T>(method, path, body === undefined ? undefined : { json: body }, signal);
+export async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  return send<T>(method, path, body === undefined ? undefined : { json: body });
 }
 
-export async function send<T>(
-  method: Method,
-  path: string,
-  body: Body,
-  signal?: AbortSignal,
-): Promise<T> {
+export async function send<T>(method: Method, path: string, body: Body): Promise<T> {
   return answer<T>(
     fetch(path, {
       method,
-      ...(signal ? { signal } : {}),
       ...(body && 'json' in body
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body.json) }
         : body && 'file' in body
