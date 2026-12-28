@@ -89,15 +89,30 @@ the page it opens on the visitor's phone (`TicketWatchPage`) had the same gap.
   "Get a new code", or once watched or ended) is dropped. Before, a question
   about the old code could land after "Get a new code" and mark the new code
   watched, and questions piled up while one hung.
+- **Try again starts the reloads in a row again** (Lowry's review). The
+  visitor asked for a new start, so a player error after Try again gets a new
+  link (up to `MAX_RELOADS`), as on the first load. Before, the count stayed
+  at what had failed, and one error after Try again failed at once.
+- **Help keeps the id of an error the API answered with** (decision 0085,
+  Lowry's review). The new request path (`requestWatched` in
+  `kiosk-queue.ts`) keeps it as `call` does (`rememberErrorId` in `api.ts`).
+  An owner whose staff preview could not load the video sees its code in Help
+  afterwards. A request given up had no answer and so has no id: Help keeps
+  the last one, as with `call`. The kiosk queue's sends go the same way now,
+  which none of its state (stall waits, the give-up on "online") reads.
 - On failure, a browser test's Media line now says the player's attempt, when
   its link was signed (`X-Amz-Date` only) and its reloads in a row
   (`e2e/failure-evidence.ts`).
 
-Tests, each failing on 6e34f5a and passing with this change:
+Tests, each passing with this change:
 
-- `Try again whose new link never answers still offers Try again within 8 s`;
-- `a ticket request that never answers offers a new code within 8 s`;
-- `a stale ticket poll answer does not change the new ticket's state`.
+- `Try again whose new link never answers still offers Try again within 8 s` (fails on 6e34f5a);
+- `a ticket request that never answers offers a new code within 8 s` (fails on 6e34f5a);
+- `a stale ticket poll answer does not change the new ticket's state` (fails on 6e34f5a);
+- `after Try again, a single player error gets a new link instead of failing`
+  (fails on 6e34f5a and on e55b9e1, this amendment's first version);
+- `a refused video link in the staff preview leaves its error code for Help`
+  (passes on 6e34f5a, fails on e55b9e1).
 
 The 8 seconds run on the page's clock (`page.clock`), so no test waits for
 them.

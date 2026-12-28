@@ -253,9 +253,14 @@ export function SafetyVideoStep({
     setAttempt((n) => n + 1);
     fetchLink();
   };
-  /** Try again: a new link, from where it was. */
+  /**
+   * Try again: a new link, from where it was. The visitor asked for it, so
+   * the reloads in a row start again: a player error after Try again gets a
+   * new link, as on the first load, rather than failing at once.
+   */
   const retry = () => {
     resumeAt.current = tracker.current.furthest;
+    reloads.current = 0;
     load();
   };
 

@@ -29,7 +29,7 @@ import type {
   OfflineSignInRequest,
 } from '@app/shared';
 import { OFFLINE_EXPIRE_DAYS } from '@app/shared/rules';
-import { ApiError } from '../api.ts';
+import { ApiError, rememberErrorId } from '../api.ts';
 import { FALLBACK_MS } from './fallback.tsx';
 import { KIOSK_QUEUE } from './kiosk-keys.ts';
 import { dropFiles, keepFile, keptFile } from './kiosk-files.ts';
@@ -181,7 +181,8 @@ export async function bounded<T>(request: (watch: Watch) => Promise<T>): Promise
  * A JSON POST of the queue, watched as it goes (decision 0120). Through
  * XMLHttpRequest, not fetch, because only it says how much of the body has
  * gone out: a large file on a slow connection is still moving, a dead one is
- * not. Fails as ApiError, as `call` does ('network' when there was no answer).
+ * not. Fails as ApiError, as `call` does ('network' when there was no answer),
+ * and keeps the error's id for Help as `call` does.
  */
 export function postWatched<T>(path: string, json: unknown, watch: Watch): Promise<T> {
   return requestWatched<T>('POST', path, json, watch);
@@ -225,6 +226,9 @@ function requestWatched<T>(
         return;
       }
       const error = (body as Partial<ErrorResponse> | null)?.error;
+      // Its id for Help, as `call` keeps it (decision 0085). A request given up
+      // had no answer, so no id: the last one stays.
+      rememberErrorId(error?.id);
       reject(new ApiError(xhr.status, error?.code ?? 'internal', error?.message ?? xhr.statusText));
     };
     if (signal.aborted) {

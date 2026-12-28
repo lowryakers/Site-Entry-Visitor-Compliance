@@ -11,7 +11,14 @@ import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
 import { signUpSiteByRequest } from './accounts.ts';
-import { answer, screenIsSound, targetsFitTheDevice, useLanguage } from './flows.ts';
+import {
+  answer,
+  answerAll,
+  fillContact,
+  screenIsSound,
+  targetsFitTheDevice,
+  useLanguage,
+} from './flows.ts';
 import { latestInviteTo } from './mailbox.ts';
 import { CATALOG, PACKS } from './packs.ts';
 import { driverDetails, phone } from './reuse.ts';
@@ -667,6 +674,90 @@ test('Try again whose new link never answers still offers Try again within 8 s',
     .toBeGreaterThan(0);
   await play(page);
   await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
+// Try again starts the reloads in a row again (decision 0119, Lowry's
+// review): a player that fails once after Try again gets a new link, as on
+// the first load. Before, the count stayed at what failed the first time, and
+// one error after Try again showed "The video did not load" at once.
+test('after Try again, a single player error gets a new link instead of failing', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const { page, site } = await toVideoSite(owner, browser, info, 'retry-reload');
+  const bucket = (url: URL) => url.port === '4900';
+  await page.context().route(bucket, (route) => route.abort('internetdisconnected'));
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Rae',
+    email: `video-retry-reload-${info.project.name}-${Date.now()}@example.com`,
+  });
+  const box = page.getByTestId('video-retry-box');
+  await expect(box).toContainText(v['video.failed']);
+  await page.context().unroute(bucket);
+
+  // Only the first file request after Try again fails; every later one goes through.
+  let failedOnce = false;
+  await page.context().route(bucket, async (route) => {
+    if (failedOnce) {
+      await route.fallback();
+      return;
+    }
+    failedOnce = true;
+    await route.abort('internetdisconnected');
+  });
+  let links = 0;
+  page.on('request', (r) => {
+    if (/\/api\/entry\/[^/]+\/safety-video$/.test(new URL(r.url()).pathname)) links++;
+  });
+  await box.getByRole('button', { name: v['video.retry'] }).click();
+  await expect.poll(() => links).toBe(2);
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await expect(box).toHaveCount(0);
+  expect(failedOnce).toBe(true);
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+});
+
+// Help keeps the id of the last error the API answered with (decision 0085).
+// The video's requests left `call` for a request that is given up when it
+// stops moving (decision 0119) and no longer kept that id. An owner whose
+// preview could not load the video, who then asks for help, gets it again.
+test('a refused video link in the staff preview leaves its error code for Help', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const m = CATALOG.en;
+  const v = VIDEO.en;
+  const driverType = starter?.visitorTypes.find((t) => t.key === 'driver');
+  if (!driverType) throw new Error('the starter pack has no driver');
+  await toVideoSite(owner, browser, info, 'help-code');
+  const errorId = 'vidLink42';
+  await owner.route('**/api/staff/safety-video/playback', (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { code: 'internal', message: 'Unavailable', id: errorId } },
+    }),
+  );
+  await owner.goto('/app');
+  await owner.getByRole('link', { name: m['preview.link'] }).first().click();
+  await expect(owner).toHaveURL(/\/app\/preview\/[0-9a-f-]{36}$/);
+  await owner.getByRole('button', { name: driverType.name.en }).click();
+  await owner.getByLabel(m['details.firstName']).fill('Ula');
+  await owner.getByLabel(m['details.lastName']).fill('Muster');
+  await fillContact(owner, 'en');
+  await answerAll(owner, driverType.questions, 'en');
+  await owner.getByRole('button', { name: m['common.continue'] }).click();
+  await expect(owner.getByTestId('video-retry-box')).toContainText(v['video.failed']);
+
+  // Out of the preview (in the app, so the id kept in memory stays), Help names that error.
+  await owner.getByRole('link', { name: m['preview.exit'] }).click();
+  await expect(owner).not.toHaveURL(/\/app\/preview\//);
+  await owner.getByRole('button', { name: m['help.button'] }).click();
+  const panel = owner.getByRole('region', { name: m['help.title'] });
+  await expect(panel.getByText(m['help.lastError'].replace('{id}', errorId))).toBeVisible();
 });
 
 /** A walk-in on their own phone at a site with "at the gate" off, before sign-in. */
