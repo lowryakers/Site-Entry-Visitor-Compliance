@@ -21,6 +21,7 @@ import { retryableImport } from '../ui/retryable-import.ts';
 import { onDemand } from '../ui/on-demand.tsx';
 import { rememberedPerson } from '../entry/pass-store.ts';
 import { siteLabel } from '../entry/site-label.ts';
+import { LinkScreen } from '../links/LinkScreen.tsx';
 import { Button, Notice, Screen, SiteBrandProvider, siteBrandOf, TextField } from '../ui/ui.tsx';
 
 type Open = Extract<InvitePageData, { state: 'open' }>;
@@ -93,7 +94,8 @@ export function InvitePage({ token: fromUrl }: { token?: string | undefined }) {
       setPage('gone');
     });
   }, [token]);
-  if (!token || page === 'gone') return <Screen title={t('invite.notFound')} />;
+  // No site to show: Entrisa's own frame.
+  if (!token || page === 'gone') return <LinkScreen title={t('invite.notFound')} />;
   if (!page) return <Screen title={t('common.loading')} />;
   if (page.state !== 'open') {
     const brand = siteBrandOf(page.site.brandColor);
@@ -273,13 +275,15 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
           </Button>
         }
       >
-        <p className="text-lg">{t('invite.intro.day', { day: showDay(language, page.visitOn) })}</p>
+        <p className="rounded-(--radius-control) border border-line bg-surface px-4 py-3 text-lg font-semibold break-words">
+          {t('invite.intro.day', { day: showDay(language, page.visitOn) })}
+        </p>
         <p className="text-lg">{t('invite.done.body')}</p>
         {video &&
           (videoWatched ? (
             <p>{t('invite.video.watched')}</p>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 pt-1">
               <p>{t(video.atGate ? 'invite.video.atGate' : 'invite.video.required')}</p>
               <Button
                 onClick={() => {
@@ -384,7 +388,7 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
         }
       >
         {notice && <Notice tone="warning">{notice}</Notice>}
-        <div className="flex min-w-0 flex-col gap-1 text-lg">
+        <div className="flex min-w-0 flex-col gap-1 rounded-(--radius-control) border border-line bg-surface px-4 py-3 text-lg">
           <p className="font-semibold break-words">
             {t('invite.intro.day', { day: showDay(language, page.visitOn) })}
           </p>
@@ -394,7 +398,7 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
           <p className="break-words">{localize(type.name, language)}</p>
         </div>
         <p>{t('invite.intro.body')}</p>
-        <h2 className="text-lg font-semibold">{t('invite.details.title')}</h2>
+        <h2 className="pt-2 text-lg font-semibold">{t('invite.details.title')}</h2>
         <form id="invite-details" onSubmit={submit} noValidate className="flex flex-col gap-4">
           <TextField
             label={t('details.firstName')}
@@ -416,9 +420,9 @@ function InviteFlow({ token, page }: { token: string; page: Open }) {
             maxLength={80}
             error={showErrors ? errors.lastName : undefined}
           />
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-sm font-semibold">{t('invite.details.email')}</p>
-            <p className="text-lg break-words">{page.person.email}</p>
+            <p className="text-lg [overflow-wrap:anywhere]">{page.person.email}</p>
             <p className="text-sm text-ink-muted">{t('invite.details.emailNote')}</p>
           </div>
           <TextField

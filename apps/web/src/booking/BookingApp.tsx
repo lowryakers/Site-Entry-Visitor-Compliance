@@ -26,6 +26,7 @@ import {
 } from '../ui/direct-upload.ts';
 import { UploadStatus } from '../ui/UploadStatus.tsx';
 import { QrCode } from '../ui/QrCode.tsx';
+import { LinkScreen } from '../links/LinkScreen.tsx';
 import {
   Button,
   FieldError,
@@ -136,12 +137,15 @@ function useHeldToken(kind: HeldKind, fromUrl: string | undefined): string | und
   return token;
 }
 
+// A link that looks like the shared Button (app.css, decision 0129).
 const linkButton = (variant: 'primary' | 'secondary') =>
-  `flex min-h-(--spacing-touch) w-full items-center justify-center rounded-(--radius-control) px-5 text-center text-base font-semibold ${
-    variant === 'primary'
-      ? 'bg-accent text-accent-ink hover:bg-accent-strong'
-      : 'border border-field bg-paper text-ink hover:bg-surface'
-  }`;
+  `btn w-full text-base ${variant === 'primary' ? 'btn-primary' : 'btn-secondary'}`;
+
+// The bordered choices (a kind, a time): the shared field edge, and chosen as
+// ChoiceGroup marks it (ui.tsx): the accent edge, a tint, and a second line
+// inside so the size never moves. The focus ring is the shared one.
+const CHOICE =
+  'rounded-(--radius-control) border border-field bg-paper text-base hover:bg-surface active:bg-line aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:shadow-[inset_0_0_0_1px_var(--color-accent)]';
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
@@ -182,7 +186,7 @@ function ChoiceButton({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className="flex min-h-(--spacing-touch) min-w-11 items-center gap-3 rounded-(--radius-control) border border-field bg-paper px-4 py-3 text-left text-base font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-semibold"
+      className={`flex min-h-14 min-w-(--spacing-touch) items-center gap-3 px-4 py-3 text-left font-medium aria-pressed:font-semibold ${CHOICE}`}
     >
       {children}
       {pressed && (
@@ -223,7 +227,8 @@ function TimePicker({
           <h2 id={`day-${day.date}`} className="text-lg font-semibold">
             {dayLabel(t, language, slots.timezone, day.date)}
           </h2>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          {/* As many columns as fit, each wide enough for "10:30 a. m." at 200% text. */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.5rem),1fr))] gap-2">
             {day.slots.map((s) => (
               <button
                 key={s.startsAt}
@@ -232,7 +237,7 @@ function TimePicker({
                 onClick={() => {
                   onPick(s.startsAt);
                 }}
-                className="min-h-11 w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base font-medium tabular-nums hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-bold aria-pressed:underline"
+                className={`min-h-(--spacing-touch) w-full px-2 py-2 font-medium tabular-nums aria-pressed:font-bold aria-pressed:underline ${CHOICE}`}
               >
                 {timeIn(language, slots.timezone, s.startsAt)}
               </button>
@@ -263,10 +268,7 @@ function PrivacyNotice({ site }: { site: string }) {
   return (
     <p className="text-sm text-ink-muted">
       {t('booking.notice', { site })}{' '}
-      <a
-        href="https://entrisa.com/privacy"
-        className="font-medium text-ink underline underline-offset-2"
-      >
+      <a href="https://entrisa.com/privacy" className="link">
         {t('booking.noticeLink')}
       </a>
     </p>
@@ -285,26 +287,28 @@ function Summary({ view }: { view: ManageView | DetailsView | BookResult }) {
     [t('booking.summary.reference'), view.reference],
     [t('booking.summary.code'), view.code],
   ];
+  // Each row stacked, its label over its value: nothing squeezed on a phone.
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-(--radius-control) border border-line p-4">
+    <dl className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line bg-surface">
       {rows
         .filter((r): r is [string, string] => r[1] !== null)
         .map(([label, value]) => (
-          <div key={label} className="contents">
+          <div key={label} className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
             <dt className="text-sm text-ink-muted">{label}</dt>
-            <dd className="min-w-0 break-words">{value}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
     </dl>
   );
 }
 
+/** A link that no longer works: no site to show, so Entrisa's own frame. */
 function Gone() {
   const { t } = useBookingI18n();
   return (
-    <Screen title={t('booking.manage.title')}>
+    <LinkScreen title={t('booking.manage.title')}>
       <Notice>{t('booking.gone')}</Notice>
-    </Screen>
+    </LinkScreen>
   );
 }
 
@@ -567,7 +571,9 @@ export function BookPage({ pageToken }: { pageToken: string }) {
               error={errors.reference}
             />
           </form>
-          <div aria-live="polite">{notice && <Notice tone="warning">{notice}</Notice>}</div>
+          <div aria-live="polite" className="empty:absolute">
+            {notice && <Notice tone="warning">{notice}</Notice>}
+          </div>
         </Screen>
       )}
       {step === 'done' && result && (
@@ -578,31 +584,37 @@ export function BookPage({ pageToken }: { pageToken: string }) {
             result.status === 'requested' ? t('booking.done.requested') : t('booking.done.booked')
           }
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-12 text-accent"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M7 12.5l3.5 3.5L17 9" />
-          </svg>
-          <p className="text-lg font-medium">
-            {t(`booking.kind.${result.kind}`)} ·{' '}
-            {whenIn(language, result.timezone, result.startsAt)}
-          </p>
-          {result.status === 'requested' && <p>{t('booking.done.requestedNote')}</p>}
-          <div>
-            <p className="text-sm text-ink-muted">{t('booking.done.code')}</p>
-            <p className="font-mono text-4xl font-bold tracking-[0.3em]">{result.code}</p>
+          <div className="flex items-start gap-3">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-8 shrink-0 text-accent"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M7 12.5l3.5 3.5L17 9" />
+            </svg>
+            <p className="min-w-0 pt-0.5 text-lg font-medium break-words">
+              {t(`booking.kind.${result.kind}`)} ·{' '}
+              {whenIn(language, result.timezone, result.startsAt)}
+            </p>
           </div>
-          <p>{t('booking.done.emailed', { email: result.email })}</p>
-          <a className={linkButton('primary')} href={`/bookings/details/${result.detailsToken}`}>
-            {t('booking.done.addDetails')}
-          </a>
-          <p className="-mt-3 text-sm text-ink-muted">{t('booking.done.optional')}</p>
+          {result.status === 'requested' && <p>{t('booking.done.requestedNote')}</p>}
+          <div className="flex flex-col gap-1 rounded-(--radius-control) border border-line bg-surface px-4 py-3">
+            <p className="text-sm text-ink-muted">{t('booking.done.code')}</p>
+            <p className="font-mono text-4xl font-bold tracking-[0.3em] [overflow-wrap:anywhere]">
+              {result.code}
+            </p>
+          </div>
+          <p className="break-words">{t('booking.done.emailed', { email: result.email })}</p>
+          <div className="flex flex-col gap-2">
+            <a className={linkButton('primary')} href={`/bookings/details/${result.detailsToken}`}>
+              {t('booking.done.addDetails')}
+            </a>
+            <p className="text-sm text-ink-muted">{t('booking.done.optional')}</p>
+          </div>
           <a className={linkButton('secondary')} href={`/bookings/manage/${result.manageToken}`}>
             {t('booking.done.manage')}
           </a>
@@ -682,7 +694,9 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
           `booking.status.${view.status === 'requested' ? 'requested' : view.status === 'canceled' ? 'canceled' : 'booked'}`,
         )}
       </p>
-      <div aria-live="polite">{notice && <Notice>{notice}</Notice>}</div>
+      <div aria-live="polite" className="empty:absolute">
+        {notice && <Notice>{notice}</Notice>}
+      </div>
       <Summary view={view} />
       {open && mode === 'view' && (
         <div className="flex flex-col gap-3">
@@ -741,7 +755,7 @@ export function ManagePage({ token: fromUrl }: { token?: string | undefined }) {
         <div
           role="alertdialog"
           aria-labelledby="cancel-q"
-          className="flex flex-col gap-3 rounded-(--radius-control) border border-danger/40 p-4"
+          className="flex flex-col gap-3 rounded-(--radius-control) border border-danger/40 bg-danger/5 p-4"
         >
           <p id="cancel-q" className="font-medium">
             {t('booking.manage.cancelConfirm')}
@@ -970,7 +984,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
         />
       </form>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={fileId} className="text-sm font-medium">
+        <label htmlFor={fileId} className="text-sm font-semibold">
           {t('booking.details.bol')}
         </label>
         <input
@@ -983,7 +997,7 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
             e.target.value = '';
           }}
           aria-describedby={`${fileId}-error`}
-          className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+          className="field w-full min-w-0 py-1.5 pl-1.5 file:mr-3 file:min-h-9 file:rounded-full file:border file:border-field file:bg-paper file:px-4 file:font-semibold file:text-ink disabled:cursor-not-allowed disabled:bg-surface"
         />
         {view.files.length > 0 && (
           <ul className="flex flex-col gap-1 text-sm" aria-label={t('booking.details.bolAdded')}>
@@ -1038,7 +1052,9 @@ export function DetailsPage({ token: fromUrl }: { token?: string | undefined }) 
         {full && <p className="text-sm text-ink-muted">{t('booking.details.bolFull')}</p>}
         <FieldError id={`${fileId}-error`} message={fileError ?? undefined} />
       </div>
-      <div aria-live="polite">{notice && <Notice>{notice}</Notice>}</div>
+      <div aria-live="polite" className="empty:absolute">
+        {notice && <Notice>{notice}</Notice>}
+      </div>
     </Screen>
   );
 }

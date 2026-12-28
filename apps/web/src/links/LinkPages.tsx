@@ -6,6 +6,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Switch } from 'wouter';
 import { useI18n } from '../i18n/i18n.tsx';
 import { Screen } from '../ui/ui.tsx';
+import { LinkScreen } from './LinkScreen.tsx';
 
 const BookPage = lazy(() =>
   import('../booking/BookingApp.tsx').then((m) => ({ default: m.BookPage })),
@@ -71,7 +72,7 @@ export default function LinkPages() {
       </Route>
       <Route path="/i/:token?">{(params) => loading(<InvitePage token={params.token} />)}</Route>
       <Route>
-        <Screen title={t('notFound.title')} />
+        <LinkScreen title={t('notFound.title')} />
       </Route>
     </Switch>
   );

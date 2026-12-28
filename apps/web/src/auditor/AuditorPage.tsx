@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { auditorApi } from '../auditor-api.ts';
 import { useAuditorI18n, type AuditorTranslate } from '../i18n/auditor.tsx';
-import { Button, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { LinkCard, LinkScreen } from '../links/LinkScreen.tsx';
+import { Button, Notice, TextField } from '../ui/ui.tsx';
 
 const dateIn = (language: string, tz: string, iso: string) =>
   new Intl.DateTimeFormat(language, { timeZone: tz, dateStyle: 'medium' }).format(new Date(iso));
@@ -17,8 +18,6 @@ const timeIn = (language: string, tz: string, iso: string) =>
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(iso));
-
-const CARD = 'flex flex-col gap-3 card p-4';
 
 export function AuditorPage({ token }: { token: string }) {
   const { t, language } = useAuditorI18n();
@@ -40,72 +39,85 @@ export function AuditorPage({ token }: { token: string }) {
     };
   }, [token, attempt]);
 
-  if (view === null) return <Screen title={t('common.loading')} />;
+  if (view === null) return <LinkScreen title={t('common.loading')} />;
   if (view === 'gone')
-    return (
-      <Screen title={t('auditor.ended')}>
-        <p className="text-lg text-ink-muted">{t('auditor.endedNote')}</p>
-      </Screen>
-    );
+    return <LinkScreen title={t('auditor.ended')} lede={<p>{t('auditor.endedNote')}</p>} />;
   if (view === 'failed')
     return (
-      <Screen title={t('auditor.title')}>
+      <LinkScreen
+        title={t('auditor.title')}
+        footer={
+          <Button
+            onClick={() => {
+              setView(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t('auditor.retry')}
+          </Button>
+        }
+      >
         <Notice tone="warning">{t('auditor.loadFailed')}</Notice>
-        <Button
-          onClick={() => {
-            setView(null);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          {t('auditor.retry')}
-        </Button>
-      </Screen>
+      </LinkScreen>
     );
 
   return (
-    <Screen eyebrow={view.organizationName} title={t('auditor.title')}>
-      <p className="text-base">
-        {t('auditor.intro', { site: view.organizationName, from: view.from, to: view.to })}
-      </p>
-      <p className="text-sm text-ink-muted">
-        {t('auditor.until', {
-          date: dateIn(
-            language,
-            view.timezone,
-            new Date(Date.parse(view.expiresAt) - 1).toISOString(),
-          ),
-        })}
-      </p>
-      <section aria-labelledby="packet-title" className={CARD}>
+    <LinkScreen
+      eyebrow={view.organizationName}
+      title={t('auditor.title')}
+      lede={
+        <>
+          <p className="text-ink">
+            {t('auditor.intro', { site: view.organizationName, from: view.from, to: view.to })}
+          </p>
+          <p className="text-base">
+            {t('auditor.until', {
+              date: dateIn(
+                language,
+                view.timezone,
+                new Date(Date.parse(view.expiresAt) - 1).toISOString(),
+              ),
+            })}
+          </p>
+        </>
+      }
+    >
+      {/* The page's one main action: the whole record, as one file. */}
+      <LinkCard labelledBy="packet-title" className="sm:flex-row sm:items-center sm:gap-6">
         <h2 id="packet-title" className="sr-only">
           {t('auditor.packet')}
         </h2>
         <a
           href={auditorApi.packetHref(token, language)}
           download
-          className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) bg-accent px-4 text-center font-semibold text-accent-ink hover:bg-accent-strong"
+          className="btn btn-primary w-full sm:w-auto sm:shrink-0"
         >
           {t('auditor.packet')}
         </a>
         <p className="text-sm text-ink-muted">{t('auditor.packetNote')}</p>
-      </section>
-      <Seal view={view} t={t} />
-      <Check token={token} t={t} />
+      </LinkCard>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Seal view={view} t={t} />
+        <Check token={token} t={t} />
+      </div>
       <Search token={token} view={view} t={t} language={language} />
-    </Screen>
+    </LinkScreen>
   );
 }
 
 function Seal({ view, t }: { view: AuditorView; t: AuditorTranslate }) {
   return (
-    <section aria-labelledby="seal-title" className={CARD}>
-      <h2 id="seal-title" className="text-lg font-semibold">
+    <LinkCard labelledBy="seal-title">
+      <h2 id="seal-title" className="text-heading text-ink">
         {t('auditor.seal.title')}
       </h2>
       {view.seal ? (
         <>
           <p>{t('auditor.seal.newest', { day: view.seal.day })}</p>
-          <p className="font-mono text-sm [overflow-wrap:anywhere]" data-testid="seal-hash">
+          <p
+            className="rounded-(--radius-control) bg-surface p-3 font-mono text-sm [overflow-wrap:anywhere]"
+            data-testid="seal-hash"
+          >
             {view.seal.hash}
           </p>
         </>
@@ -113,7 +125,7 @@ function Seal({ view, t }: { view: AuditorView; t: AuditorTranslate }) {
         <p>{t('auditor.seal.none')}</p>
       )}
       <p className="text-sm text-ink-muted">{t('auditor.seal.note')}</p>
-    </section>
+    </LinkCard>
   );
 }
 
@@ -132,21 +144,21 @@ function Check({ token, t }: { token: string; t: AuditorTranslate }) {
     }
   };
   return (
-    <section aria-labelledby="check-title" className={CARD}>
-      <h2 id="check-title" className="text-lg font-semibold">
+    <LinkCard labelledBy="check-title">
+      <h2 id="check-title" className="text-heading text-ink">
         {t('auditor.check.title')}
       </h2>
       <p className="text-sm text-ink-muted">{t('auditor.check.intro')}</p>
       <Button variant="secondary" disabled={busy} onClick={() => void run()} testId="check">
         {busy ? t('auditor.check.running') : t('auditor.check.button')}
       </Button>
-      <div role="status" aria-live="polite" className="flex flex-col gap-2">
+      <div role="status" aria-live="polite" className="flex flex-col gap-2 empty:absolute">
         {result === 'failed' && (
           <p className="font-medium text-danger">{t('auditor.check.failed')}</p>
         )}
         {result && result !== 'failed' && <CheckResult result={result} t={t} />}
       </div>
-    </section>
+    </LinkCard>
   );
 }
 
@@ -154,12 +166,15 @@ function CheckResult({ result, t }: { result: AuditorCheck; t: AuditorTranslate 
   const bad = result.wordings.filter((w) => !w.matches);
   const { seals } = result;
   const mark = (ok: boolean) => (
-    <span aria-hidden="true" className={ok ? 'text-accent' : 'text-danger'}>
+    <span aria-hidden="true" className={`font-bold ${ok ? 'text-accent' : 'text-danger'}`}>
       {ok ? '✓ ' : '✗ '}
     </span>
   );
   return (
-    <ul className="flex flex-col gap-2" data-testid="check-result">
+    <ul
+      className="flex flex-col gap-2 border-t border-line pt-3 [overflow-wrap:anywhere]"
+      data-testid="check-result"
+    >
       <li className={bad.length ? 'font-semibold text-danger' : ''}>
         {mark(bad.length === 0)}
         {result.wordings.length === 0
@@ -225,24 +240,27 @@ function Search({
     };
   }, [token, q]);
   return (
-    <section aria-labelledby="visits-title" className="flex flex-col gap-3">
-      <h2 id="visits-title" className="text-lg font-semibold">
+    <LinkCard labelledBy="visits-title">
+      <h2 id="visits-title" className="text-heading text-ink">
         {t('auditor.visits.title')}
       </h2>
-      <TextField label={t('auditor.search')} value={q} onChange={setQ} maxLength={100} />
+      <div className="sm:max-w-md">
+        <TextField label={t('auditor.search')} value={q} onChange={setQ} maxLength={100} />
+      </div>
       {found === 'failed' && <Notice tone="warning">{t('auditor.loadFailed')}</Notice>}
       {found && found !== 'failed' && found.visits.length === 0 && (
         <p className="text-ink-muted">{t('auditor.visits.none')}</p>
       )}
       {found && found !== 'failed' && found.visits.length > 0 && (
         <>
-          <ul className="flex flex-col divide-y divide-line rounded-(--radius-card) border border-line bg-paper">
+          {/* One stacked row a visit, at every width: never squeezed columns. */}
+          <ul className="-mx-5 flex flex-col divide-y divide-line border-y border-line sm:-mx-7">
             {found.visits.map((v) => (
               <li
                 key={v.id}
-                className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere]"
+                className="flex min-w-0 flex-col gap-1 px-5 py-4 [overflow-wrap:anywhere] sm:px-7"
               >
-                <span className="font-semibold">{v.visitorName}</span>
+                <span className="font-semibold text-ink">{v.visitorName}</span>
                 <span className="text-sm text-ink-muted tabular-nums">
                   {[
                     localize(v.visitorTypeName, language),
@@ -270,6 +288,6 @@ function Search({
           )}
         </>
       )}
-    </section>
+    </LinkCard>
   );
 }
