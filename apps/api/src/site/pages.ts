@@ -137,6 +137,8 @@ export const SITE_TEXT = {
   startTrial: { en: 'Start free trial', es: 'Comenzar prueba gratis' }, // es: needs a native read
   main: { en: 'Main', es: 'Principal' }, // es: needs a native read
   menu: { en: 'Menu', es: 'Menú' }, // es: needs a native read
+  // The phone menu's row to the front page's video ("See how it works").
+  howItWorks: { en: 'How it works', es: 'Cómo funciona' }, // es: needs a native read
 } as const satisfies Record<string, { en: string; es: string }>;
 
 /** A page's whole graph: the Organization everywhere; the WebPage and "Home >
@@ -365,6 +367,9 @@ nav.top a:active{background:rgba(11,31,42,.12)}
 nav.top a.cta{background:var(--accent);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
 nav.top a.cta:hover{background:var(--accent-700)}
 nav.top a.cta:active{background:var(--accent-700)}
+/* How it works joins the wide header from 1024px, where it fits on one row in
+   both languages; under that the header is as it was. */
+@media (max-width:1023px){nav.top a.how{display:none}}
 main.doc{max-width:calc(36rem + 64px);margin:0 auto;padding:48px 32px 96px}
 main.doc h1{font:500 clamp(34px,5vw,48px)/1.1 var(--display);letter-spacing:-.015em;margin:0 0 24px}
 main.doc h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .5rem}
@@ -422,7 +427,8 @@ footer.bottom nav a:hover{text-decoration:underline}
 details.menu{display:none}
 /* Phones and portrait tablets (820px and under, decision 0117): the Entrisa logo
    (mark and wordmark) and the menu button, nothing else. The menu holds Start
-   free trial first, then the demo while it is on, then Pricing and Sign in. */
+   free trial first, then the demo while it is on, then How it works, Pricing
+   and Sign in. */
 @media (max-width:820px){
   header.top nav.top{display:none}
   header.top .wrap{flex-wrap:nowrap}
@@ -441,9 +447,15 @@ details.menu{display:none}
   .menu-panel a.menu-row:hover{background:var(--paper-2)}
   .menu-panel a.menu-row:active{background:var(--line)}
   .menu-panel a.menu-row::after{content:'';width:9px;height:9px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:rotate(45deg)}
+  /* Closing (menu-v3.js): the panel fades out and lifts 8px, and lets taps
+     through (the script drops them); the button already shows the menu icon. */
+  details.menu.menu-closing .menu-panel{opacity:0;transform:translateY(-8px);transition:opacity .22s ease-out,transform .22s ease-out;pointer-events:none}
+  details.menu.menu-closing .menu-btn{background:#fff}
+  details.menu.menu-closing .menu-btn .i-open{display:inline}
+  details.menu.menu-closing .menu-btn .i-close{display:none}
   /* <details> stays open after an anchor jump; land the target below the open panel. */
-  html:has(details.menu[open]){scroll-padding-top:316px}
-  html:has(header.top.has-demo details.menu[open]){scroll-padding-top:386px}
+  html:has(details.menu[open]){scroll-padding-top:386px}
+  html:has(header.top.has-demo details.menu[open]){scroll-padding-top:456px}
 }
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
@@ -530,7 +542,8 @@ export function layout(
         )
         .join('\n')}\n`
     : '';
-  const w = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu') => SITE_TEXT[key][lang];
+  const w = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu' | 'howItWorks') =>
+    SITE_TEXT[key][lang];
   // The footer is English (its links name English pages): on a Spanish page it
   // says so, for screen readers (WCAG 3.1.2).
   const footLang = lang === 'en' ? '' : ' lang="en"';
@@ -558,6 +571,7 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
   <div class="wrap">
     <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="146" height="34"></a>
     <nav class="top" aria-label="${w('main')}">
+      <a class="how" href="/#how-it-works">${w('howItWorks')}</a>
       <a class="pricing" href="/#pricing">${w('pricing')}</a>
       ${
         demo
@@ -577,7 +591,8 @@ ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang
               ? `<a class="menu-row" href="/try">${tryEn('headerLinkShort')}</a>
           `
               : ''
-          }<a class="menu-row" href="/#pricing">${w('pricing')}</a>
+          }<a class="menu-row" href="/#how-it-works">${w('howItWorks')}</a>
+          <a class="menu-row" href="/#pricing">${w('pricing')}</a>
           <a class="menu-row" href="${app}/login">${w('signIn')}</a>
         </nav>
       </div>
@@ -598,7 +613,7 @@ ${footerNav(demo, publicPagesFor({ scheduling }))}
   </nav>
 </footer>
 <div class="foot-art" aria-hidden="true"><img src="${FOOTER_ART}" alt="" width="1280" height="696" loading="lazy" decoding="async"></div></div>
-${menuScript ? '<script src="/site/menu-v2.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
+${menuScript ? '<script src="/site/menu-v3.js" defer></script>\n' : ''}${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</body>
 </html>`;
 }
 

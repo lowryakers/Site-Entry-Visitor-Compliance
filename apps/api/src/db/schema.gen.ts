@@ -130,6 +130,8 @@ export interface Bookings {
   manage_token_hash: string;
   org_id: string;
   reference: string | null;
+  resend_fingerprint: string | null;
+  resend_key_hash: string | null;
   starts_at: Timestamp;
   status: string;
   trailer: string | null;
@@ -544,6 +546,7 @@ export interface PaperSheetRows {
 }
 
 export interface PaperSheets {
+  client_id: string | null;
   content_type: string;
   covered_from: Timestamp;
   covered_to: Timestamp;

@@ -15,7 +15,7 @@ import { Link, useLocation } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import { trackSave } from '../pending-saves.ts';
 import type { UploadSource } from '../../ui/direct-upload.ts';
-import { Button, Notice } from '../../ui/ui.tsx';
+import { Button, Notice, TypedTextarea } from '../../ui/ui.tsx';
 import { Card, PageTitle } from '../parts.tsx';
 import { paperFormApi } from '../paper-forms-api.ts';
 import { formatDate } from '../format.ts';
@@ -200,14 +200,12 @@ export function PaperFormStart({ uploads }: { uploads: UploadMode }) {
           <label htmlFor={`${id}-text`} className="font-medium">
             {t('paperForm.paste')}
           </label>
-          <textarea
+          <TypedTextarea
             id={`${id}-text`}
             value={text}
             rows={6}
             maxLength={PAPER_FORM_TEXT_MAX}
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
+            onValue={setText}
             className="w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-3 text-base"
           />
         </div>

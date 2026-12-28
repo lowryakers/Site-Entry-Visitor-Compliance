@@ -43,8 +43,14 @@ export const ServerConfig = z
     TRUST_PROXY: flag,
     /** The address people use, e.g. https://site-entry.up.railway.app. Links in emails point here. */
     PUBLIC_URL: z.url().default('http://localhost:5173'),
-    /** Where emails go: 'log' (development, staging), 'postmark' or 'resend'. */
-    EMAIL_TRANSPORT: z.enum(['log', 'postmark', 'resend']).default('log'),
+    /**
+     * Where emails go: 'log' (which template to which domain, nothing more) or
+     * 'file' (each email whole, to EMAIL_OUTBOX_FILE) in development and tests;
+     * 'postmark' or 'resend'. Neither 'log' nor 'file' in production (decision 0123).
+     */
+    EMAIL_TRANSPORT: z.enum(['log', 'file', 'postmark', 'resend']).default('log'),
+    /** With EMAIL_TRANSPORT=file: the local file each email is appended to. */
+    EMAIL_OUTBOX_FILE: z.string().min(1).optional(),
     POSTMARK_SERVER_TOKEN: z.string().min(1).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
     /** The sender, e.g. "Entrisa <hello@entrisa.com>". Required with Postmark or Resend. */
@@ -196,6 +202,19 @@ export const ServerConfig = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded')
       .optional(),
+    // ── Booking links on a resend (decision 0126). Required in production. ──
+    /**
+     * At least 32 random characters (openssl rand -base64 32). A booking's
+     * manage and details links are an HMAC of the resend key and the booking's
+     * id under it, so a resend can show them again while only their hashes are
+     * stored. Changing it means a resend sent before the change is refused
+     * (409) instead of shown links that no longer work; the links already sent
+     * keep working. Never logged.
+     */
+    BOOKING_LINK_SECRET: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().min(32, 'must be at least 32 characters').optional(),
+    ),
     // ── Chat host alerts (decision 0113). Unset: off, nothing in Setup. ──
     /**
      * 32 random bytes, base64 (openssl rand -base64 32). Encrypts each site's
@@ -231,6 +250,10 @@ export const ServerConfig = z
     error: 'PAPER_FORM_PROVIDER=fake is for development and tests, never production',
     path: ['PAPER_FORM_PROVIDER'],
   })
+  .refine((c) => c.NODE_ENV !== 'production' || c.BOOKING_LINK_SECRET !== undefined, {
+    error: 'BOOKING_LINK_SECRET is required in production (decision 0126)',
+    path: ['BOOKING_LINK_SECRET'],
+  })
   .refine((c) => !(c.AI_PROVIDER === 'fake' && c.NODE_ENV === 'production'), {
     error: 'AI_PROVIDER=fake is for development and tests, never production',
     path: ['AI_PROVIDER'],
@@ -242,6 +265,24 @@ export const ServerConfig = z
       path: ['BILLING_PROVIDER'],
     },
   )
+  // A sign-in link is a session: in production it is emailed, never kept on
+  // the server (decision 0123).
+  .refine(
+    (c) =>
+      !(
+        c.NODE_ENV === 'production' &&
+        (c.EMAIL_TRANSPORT === 'log' || c.EMAIL_TRANSPORT === 'file')
+      ),
+    {
+      error:
+        'EMAIL_TRANSPORT=log and EMAIL_TRANSPORT=file are for development and tests, not for NODE_ENV=production: set EMAIL_TRANSPORT=resend (or postmark)',
+      path: ['EMAIL_TRANSPORT'],
+    },
+  )
+  .refine((c) => c.EMAIL_TRANSPORT !== 'file' || c.EMAIL_OUTBOX_FILE, {
+    error: 'EMAIL_TRANSPORT=file needs EMAIL_OUTBOX_FILE',
+    path: ['EMAIL_TRANSPORT'],
+  })
   .refine((c) => c.EMAIL_TRANSPORT !== 'postmark' || (c.POSTMARK_SERVER_TOKEN && c.EMAIL_FROM), {
     error: 'EMAIL_TRANSPORT=postmark needs POSTMARK_SERVER_TOKEN and EMAIL_FROM',
     path: ['EMAIL_TRANSPORT'],

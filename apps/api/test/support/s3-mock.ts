@@ -1,7 +1,9 @@
 // An S3-compatible server inside the test process (decision 0058). Not the real
 // bucket and not MinIO: small enough to read, and it can be made to fail on
 // demand (hang, answer 500, refuse connections), which the failure-injection
-// tests need. It checks presigned URLs the way a real provider does: the
+// tests need, and can send one file's PUT slowly or never answer it, chosen by
+// its size so tests running side by side are not slowed (decision 0125). It
+// checks presigned URLs the way a real provider does: the
 // signature over the method, path, query and every signed header (so a PUT
 // with another Content-Type or Content-Length than the one signed is refused),
 // and the expiry. Requests signed in the Authorization header (the SDK's own
@@ -48,6 +50,19 @@ export interface S3Mock {
   setFault(fault: Fault): Promise<void>;
   /** The next `n` copy requests answer 500 (a copy that fails, decision 0058). */
   failCopies(n: number): void;
+  /**
+   * A PUT of exactly `size` bytes is read at `bytesPerSecond` from then on:
+   * a slow line, made here in the server, so it works in every browser.
+   */
+  throttlePuts(size: number, bytesPerSecond: number): void;
+  /** A PUT of exactly `size` bytes is never read nor answered: a line that hangs. */
+  holdPuts(size: number): void;
+  /**
+   * The next PUT of exactly `size` bytes is read for `after` bytes, then
+   * never again and never answered: a line that dies mid-upload. Later ones
+   * of that size are taken as usual.
+   */
+  killNextPut(size: number, after: number): void;
   /** Puts an object directly (test set-up). */
   putObject(key: string, body: Buffer, contentType: string, lastModified?: Date): void;
   close(): Promise<void>;
@@ -74,6 +89,9 @@ export async function startS3Mock(
   let fault: Fault = 'none';
   let copyFailures = 0;
   const hanging = new Set<ServerResponse>();
+  const slowPuts = new Map<number, number>();
+  const heldPuts = new Set<number>();
+  const dyingPuts = new Map<number, number>();
   const sockets = new Set<Socket>();
   const signer = new SignatureV4({
     service: 's3',
@@ -85,14 +103,35 @@ export async function startS3Mock(
   });
   const state = { cors: null as string | null };
 
-  const readBody = (req: IncomingMessage) =>
+  /** The body; at `bytesPerSecond` when given, read a tenth of a second's worth at a time. */
+  const readBody = (req: IncomingMessage, bytesPerSecond?: number) =>
     new Promise<Buffer>((resolve, reject) => {
       const chunks: Buffer[] = [];
-      req.on('data', (c: Buffer) => chunks.push(c));
       req.on('end', () => {
         resolve(Buffer.concat(chunks));
       });
       req.on('error', reject);
+      if (!bytesPerSecond) {
+        req.on('data', (c: Buffer) => chunks.push(c));
+        return;
+      }
+      req.pause();
+      const tick = setInterval(() => {
+        let budget = Math.ceil(bytesPerSecond / 10);
+        let chunk: Buffer | null;
+        while (budget > 0 && (chunk = req.read(Math.min(budget, 16_384)) as Buffer | null)) {
+          chunks.push(chunk);
+          budget -= chunk.length;
+        }
+        // read(n) holds back a last piece shorter than n until the body ends.
+        if (budget > 0 && req.readableLength > 0 && req.readableLength < budget) {
+          const rest = req.read() as Buffer | null;
+          if (rest) chunks.push(rest);
+        }
+      }, 100);
+      req.on('close', () => {
+        clearInterval(tick);
+      });
     });
 
   const fail = (res: ServerResponse, status: number, code: string) => {
@@ -152,6 +191,17 @@ export async function startS3Mock(
         res.end('ok');
         return;
       }
+      // The browser tests' controls (scripts/e2e-s3.ts): one size's PUTs slow, or held.
+      if (req.method === 'POST' && ['/__throttle', '/__hold', '/__kill'].includes(url.pathname)) {
+        const size = Number(url.searchParams.get('size'));
+        if (url.pathname === '/__hold') heldPuts.add(size);
+        else if (url.pathname === '/__kill')
+          dyingPuts.set(size, Number(url.searchParams.get('after')));
+        else slowPuts.set(size, Number(url.searchParams.get('rate')));
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       // Path style: /<bucket>/<key>. Virtual-hosted: <bucket>.host/<key>.
       const path = decodeURIComponent(url.pathname);
       let key: string;
@@ -178,8 +228,24 @@ export async function startS3Mock(
         'access-control-allow-origin': req.headers.origin ?? '*',
         'access-control-expose-headers': 'ETag',
       };
-      if (fault === 'hang') {
+      const length = Number(req.headers['content-length'] ?? -1);
+      if (fault === 'hang' || (req.method === 'PUT' && heldPuts.has(length))) {
         hanging.add(res);
+        return;
+      }
+      const dieAfter = req.method === 'PUT' ? dyingPuts.get(length) : undefined;
+      if (dieAfter !== undefined) {
+        dyingPuts.delete(length);
+        hanging.add(res);
+        let read = 0;
+        const take = (c: Buffer) => {
+          read += c.length;
+          if (read < dieAfter) return;
+          req.off('data', take);
+          req.pause();
+          record(0);
+        };
+        req.on('data', take);
         return;
       }
       if (fault === 'error500') {
@@ -203,7 +269,7 @@ export async function startS3Mock(
         fail(res, 403, 'AccessDenied');
         return;
       }
-      const body = await readBody(req);
+      const body = await readBody(req, req.method === 'PUT' ? slowPuts.get(length) : undefined);
       if (req.method === 'PUT' && url.searchParams.has('cors')) {
         state.cors = body.toString('utf8');
         record(200);
@@ -393,6 +459,15 @@ export async function startS3Mock(
         await closed;
       }
       fault = next;
+    },
+    throttlePuts(size, bytesPerSecond) {
+      slowPuts.set(size, bytesPerSecond);
+    },
+    holdPuts(size) {
+      heldPuts.add(size);
+    },
+    killNextPut(size, after) {
+      dyingPuts.set(size, after);
     },
     putObject(key, body, contentType, lastModified = new Date()) {
       objects.set(key, { body, contentType, lastModified });

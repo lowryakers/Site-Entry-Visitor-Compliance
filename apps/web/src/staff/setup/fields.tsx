@@ -1,6 +1,7 @@
 // Inputs for text a site writes in English, and optionally in Spanish.
 import type { LocalizedText } from '@app/shared';
 import { useId } from 'react';
+import { useFollowsTyping } from '../../ui/ui.tsx';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 
 const inputClass =
@@ -28,8 +29,15 @@ export function LocalizedFields({
 }) {
   const { t } = useStaffI18n();
   const id = useId();
+  const followEn = useFollowsTyping((en) => {
+    onChange({ ...value, en });
+  });
+  const followEs = useFollowsTyping((es) => {
+    onChange({ ...value, es });
+  });
   const field = (lang: 'en' | 'es') => {
     const common = {
+      ref: lang === 'en' ? followEn : followEs,
       id: `${id}-${lang}`,
       lang,
       value: (lang === 'en' ? value.en : value.es) ?? '',

@@ -248,6 +248,17 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'visit.videoOffline': 'Video de seguridad no visto (sin conexión)',
   // es: needs a native read
+  // A kept sign-in refused for good (decision 0124): never sent, and why, in plain words.
+  // es: needs a native read
+  'onSite.refused': 'No enviado: {reason}',
+  // es: needs a native read
+  'onSite.refusedNote': 'Se registró en esta tableta sin señal a las {time}. No se enviará.',
+  // es: needs a native read
+  'onSite.refused.reason.form': 'no coincidía con el formulario del sitio',
+  // es: needs a native read
+  'onSite.refused.reason.tooLarge': 'su archivo es demasiado grande para enviarlo',
+  // es: needs a native read
+  'onSite.refused.reason.other': 'el sitio no lo aceptó',
   'onSite.notSentNote':
     'Se registró en esta tableta sin señal a las {time}. Se envía cuando vuelva la señal.',
   // es: needs a native read
@@ -270,6 +281,11 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'rollCall.notKept':
     'No se pudo guardar este pase de lista: se empezó hace demasiado tiempo o el reloj de este teléfono no está bien. Empiece uno nuevo.',
+  // es: needs a native read
+  'rollCall.signedOut':
+    'Su sesión terminó, así que este pase de lista aún no se ha enviado. Sus marcas se guardan en este teléfono: vuelva a entrar en este teléfono y abra Pase de lista para enviarlas.',
+  // es: needs a native read
+  'rollCall.signInAgain': 'Volver a entrar',
   'team.title': 'Su equipo',
   'team.hint':
     'Personas que pueden entrar para ver quién está en el sitio, el registro de visitas y el pase de lista. Cada una recibe un enlace por correo; sin contraseñas.',
@@ -1187,6 +1203,9 @@ export const staffEs: StaffMessages = {
   // es: needs a native read
   'previous.oneFailed': '{name} no se subió: {reason}',
   // es: needs a native read
+  'previous.stopped': 'la carga se detuvo antes de terminar',
+  'previous.tryAgain': 'Intentar de nuevo',
+  // es: needs a native read
   'nav.invites': 'Invitaciones',
   // es: needs a native read
   'invites.title': 'Invitar a un visitante',
@@ -1487,6 +1506,9 @@ export const staffEs: StaffMessages = {
   'video.setup.tooLarge': 'Ese video pesa más de {mb} MB. Elija un MP4 más pequeño.',
   // es: needs a native read
   'video.setup.uploading': 'Carga en curso… {percent} %',
+  // es: needs a native read
+  'video.setup.stalled': 'La carga se detuvo y no terminó. No se cambió nada.',
+  'video.setup.tryAgain': 'Intentar de nuevo',
   // es: needs a native read
   'video.setup.captions': 'Subtítulos (opcional, .vtt)',
   // es: needs a native read
