@@ -1,12 +1,21 @@
 // When a safety video watch counts (decision 0089): played to the end without
-// skipping ahead. The player reports each position; the tracker keeps the
-// furthest point reached by playing, and says where to send a seek that
-// jumps past it. Faster than normal speed is skipping too: set back to 1.
+// skipping ahead. The player reports each position while it plays; the tracker
+// keeps the furthest point reached by playing, and says where to send a seek
+// that jumps past it. Only playing moves the furthest point (decision 0131): a
+// seek of any size never does, and a step is never more than the time that
+// passed. Faster than normal speed is skipping too: set back to 1.
 // Pure, so the rule is the same on the gate, the invite page and the preview.
 
-/** A timeupdate comes about every quarter second: a gap of this much is still playing. */
-export const PLAYING_GAP_S = 1.5;
-/** A seek this little past the furthest point is the player's own rounding. */
+/**
+ * Time a playing step may take from earlier, slower steps: a timeupdate that
+ * arrives late leaves the next one less time than it moved. Never a skip: a
+ * step is at most the time since the last one plus this.
+ */
+export const PLAY_SPARE_S = 0.5;
+/**
+ * A seek this little past the furthest point is the player's own rounding: not
+ * sent back, and never counted as watched either (decision 0131).
+ */
 export const SEEK_SLACK_S = 1;
 /** How far short of the duration a stopped playhead is still at the end (decision 0092). */
 export const END_EPSILON_S = 0.001;
@@ -36,13 +45,54 @@ interface Ranges {
 
 export class WatchTracker {
   furthest = 0;
+  /** The last position reported while playing, and when (ms); none since a seek. */
+  private last: { time: number; at: number } | null = null;
+  /** Time left over from slower steps, at most PLAY_SPARE_S. */
+  private spare = 0;
 
-  /** A position while playing: moves the furthest point only by playing on from it. */
-  played(time: number): void {
-    if (time > this.furthest && time <= this.furthest + PLAYING_GAP_S) this.furthest = time;
+  /**
+   * A timeupdate (or "ended"): the player's position at `at` ms on the page's
+   * clock (the event's timeStamp). Only playing counts: paused (unless at the
+   * end) or seeking, the position moved only by a seek, if at all. The first
+   * position played after a seek only says where playing starts. Each next
+   * step moves the furthest point by what was played, at most the time since
+   * the last step (plus PLAY_SPARE_S left over), and only on from the furthest
+   * point: a step that starts ahead of it, after a seek a little past it,
+   * moves it by what was played and no more, so the part skipped never counts.
+   */
+  played(
+    video: { currentTime: number; paused: boolean; seeking: boolean; ended: boolean },
+    at: number,
+  ): void {
+    if (video.seeking || (video.paused && !video.ended)) return;
+    const time = video.currentTime;
+    const last = this.last;
+    this.last = { time, at };
+    if (!last || time < last.time) {
+      // Where playing starts (or it went back without a seek): nothing played yet.
+      this.spare = 0;
+      return;
+    }
+    const available = this.spare + Math.max(0, (at - last.at) / 1000);
+    const step = Math.min(time - last.time, available);
+    this.spare = Math.min(PLAY_SPARE_S, available - step);
+    const reached = Math.min(time, Math.min(last.time, this.furthest) + step);
+    if (reached > this.furthest) this.furthest = reached;
   }
 
-  /** Where a seek may land: back anywhere, forward only to the furthest point. */
+  /**
+   * A seek (the visitor's, or one sent back) or a new player: the position it
+   * lands on was not reached by playing, so the next report only starts again.
+   */
+  sought(): void {
+    this.last = null;
+    this.spare = 0;
+  }
+
+  /**
+   * Where a seek may land: back anywhere, forward only to the furthest point.
+   * A seek within SEEK_SLACK_S past it is let through, but counts for nothing.
+   */
   seekTarget(time: number): number | null {
     return time > this.furthest + SEEK_SLACK_S ? this.furthest : null;
   }

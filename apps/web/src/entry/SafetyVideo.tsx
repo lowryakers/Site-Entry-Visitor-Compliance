@@ -344,6 +344,8 @@ export function SafetyVideoStep({
           data-watched={done ? 'true' : 'false'}
           className="aspect-video max-h-[60vh] w-full rounded-(--radius-control) bg-black"
           onLoadStart={(e) => {
+            // A new player: where it starts (or resumes) was not played on it.
+            tracker.current.sought();
             lastTime.current = e.currentTarget.currentTime;
             watchLoad(e.currentTarget, false);
           }}
@@ -368,12 +370,13 @@ export function SafetyVideoStep({
             const moved = v.currentTime !== lastTime.current;
             lastTime.current = v.currentTime;
             watchLoad(v, moved);
-            if (!v.seeking) tracker.current.played(v.currentTime);
+            tracker.current.played(v, e.timeStamp);
             reloads.current = 0;
             if (WatchTracker.atEnd(v)) reachedEnd(v);
           }}
           onSeeking={(e) => {
             const v = e.currentTarget;
+            tracker.current.sought();
             const back = tracker.current.seekTarget(v.currentTime);
             if (back !== null) {
               v.currentTime = back;
@@ -385,7 +388,7 @@ export function SafetyVideoStep({
           }}
           onEnded={(e) => {
             const v = e.currentTarget;
-            tracker.current.played(v.currentTime);
+            tracker.current.played(v, e.timeStamp);
             reachedEnd(v);
           }}
           onError={() => {

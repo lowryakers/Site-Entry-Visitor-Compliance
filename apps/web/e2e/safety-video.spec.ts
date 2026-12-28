@@ -465,6 +465,43 @@ test('a full watch counts when the browser never reports "ended"', async ({
   await expect(page.getByTestId('video-continue')).toBeEnabled();
 });
 
+// Small scrubs forward, paused, with nothing played (decision 0131): each was
+// within a second of the furthest point, so none was sent back, and the
+// timeupdate after each seek moved the furthest point to where it landed. Four
+// scrubs, 0.9 s apart, opened Continue on any phone. Only playing counts now:
+// the second scrub is past the furthest point (still 0) and is sent back, and
+// nothing counts until the visitor plays it to the end.
+test('small scrubs ahead while paused do not count as watching', async ({
+  page: owner,
+  browser,
+}, info) => {
+  const v = VIDEO.en;
+  const { page, site } = await toVideoSite(owner, browser, info, 'scrub');
+  await driverDetails(page, site.qrPath, 'en', {
+    first: 'Rio',
+    email: `video-scrub-${info.project.name}-${Date.now()}@example.com`,
+  });
+  await expect(page.getByRole('heading', { name: v['video.title'] })).toBeVisible();
+  await expect
+    .poll(() => player(page).evaluate((e: HTMLVideoElement) => e.readyState))
+    .toBeGreaterThan(0);
+  await expect(player(page)).toHaveJSProperty('paused', true);
+  for (const to of [0.9, 1.8, 2.7, 3.0]) {
+    await player(page).evaluate((e: HTMLVideoElement, at: number) => {
+      e.currentTime = at;
+    }, to);
+    await expect(player(page)).toHaveJSProperty('seeking', false);
+  }
+  await expect(page.getByTestId('video-status')).toHaveText(v['video.noSkip']);
+  await expect(player(page)).toHaveAttribute('data-watched', 'false');
+  await expect(page.getByTestId('video-continue')).toBeDisabled();
+
+  // Played to the end from where it was sent back: Continue opens.
+  await play(page);
+  await expect(player(page)).toHaveAttribute('data-watched', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('video-continue')).toBeEnabled();
+});
+
 // WebKit can start playing as it sends a skip back and then never move:
 // asked to play, the whole video downloaded, the position at 0 for good
 // (decision 0105; on the iPhone project about 1 run in 60 that tap play during
