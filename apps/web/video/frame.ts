@@ -1,5 +1,5 @@
 // Where things sit in the pictures of "See how it works", and how the screens
-// move (decision 0119). Pure functions and numbers only, so the API's video test
+// move (decision 0120). Pure functions and numbers only, so the API's video test
 // can check them without a browser; assemble.ts draws with exactly these.
 import type { Shape, Shot } from './scenes.ts';
 

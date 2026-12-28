@@ -181,7 +181,7 @@ describe('the how-it-works video', () => {
   it('draws one shot per spoken line, each with a short headline and one key phrase', () => {
     // Decision 0118: no spoken words in the pictures, a 3-to-6-word headline
     // per shot instead, its key phrase (**…**) in Sunset Orange naming what the
-    // ring marks. Decision 0119: the hook opens the video, the opener follows it
+    // ring marks. Decision 0120: the hook opens the video, the opener follows it
     // as the setup scene's first shot and appears nowhere else, and the wrap
     // ends it, before the end card.
     expect(SCENES[0]?.id).toBe('hook');
@@ -210,7 +210,7 @@ describe('the how-it-works video', () => {
   });
 
   it('times every cut to its voice: a lead-in on each screen, a readable hold after every line', () => {
-    // Decision 0119 (v10): every line has a shot of its own. A screen shot (a
+    // Decision 0120 (v10): every line has a shot of its own. A screen shot (a
     // screenshot and its ring) opens 0.25 to 0.35 s before its line's first
     // word and holds 1.4 to 1.6 s past its line before the next shot opens; a
     // type-only beat or the opener opens on its first word and holds 0.8 to
@@ -274,7 +274,7 @@ describe('the how-it-works video', () => {
   });
 
   it('pins every headline but the opener’s to one anchor, so it never jumps at a cut', () => {
-    // Decision 0119: the same left edge and top line in every shot, the hook,
+    // Decision 0120: the same left edge and top line in every shot, the hook,
     // the type-only beats and the wrap included, in both shapes; the opener
     // keeps its own centred layout (and the end card, which is not a shot).
     for (const shape of ['wide', 'tall'] as const) {
@@ -302,7 +302,7 @@ describe('the how-it-works video', () => {
   });
 
   it('pushes in on a continuous, eased scale with no whole-pixel rounding', () => {
-    // Decision 0119: v8 rounded the push-in's size to whole pixels each frame,
+    // Decision 0120: v8 rounded the push-in's size to whole pixels each frame,
     // so the screen and its ring wobbled 1 to 2 px. The scale is now a smooth
     // function of time, and the ffmpeg corners carry no rounding.
     for (const seconds of [2.2, 3.7, 4.4, 5.8, 7.9]) {

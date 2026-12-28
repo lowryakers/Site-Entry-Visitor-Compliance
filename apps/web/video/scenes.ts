@@ -119,7 +119,7 @@ export const isRecorded = (scene: Scene): scene is RecordedScene =>
 
 /**
  * How Kokoro reads a line, where its own reading of the text is not enough
- * (decision 0119): Kokoro's phonemes for the same words, and a pitch contour
+ * (decision 0120): Kokoro's phonemes for the same words, and a pitch contour
  * over one stretch of the clip (seconds in the trimmed clip, Hz), resynthesised
  * by PSOLA in tts-kokoro.py. The caption tracks and the transcript keep the
  * line as written. The hook is a question, but Kokoro reads it falling, its
@@ -153,14 +153,14 @@ export const READING: Partial<Record<string, Reading>> = {
  * The posters carry it. 4 was the Deep Teal and warm white look (the floating
  * card, the opener and the end card); 5 is one style throughout (decision
  * 0118): a headline per shot instead of the caption pills, tight crops, rings;
- * 6 pins every headline to one anchor (decision 0119), so the pass poster moves. */
+ * 6 pins every headline to one anchor (decision 0120), so the pass poster moves. */
 export const VERSION = 6;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
  * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
  * version 6's sound, unchanged; 8 is VERSION 5, timed to the voice, with the
  * sound made again; 9 adds the hook and the wrap, holds each scene's last
- * headline, pins the headlines and smooths the push-in (decision 0119). Posters
+ * headline, pins the headlines and smooths the push-in (decision 0120). Posters
  * keep VERSION; each name changes only with its file. */
 export const MP4_VERSION = 10;
 /** The caption tracks' own version. 7 was the same text as 6 under new names,
@@ -197,7 +197,7 @@ async function signAll(page: Page) {
 
 export const SCENES: readonly Scene[] = [
   {
-    // The hook (decision 0119): one type-only beat before the opener.
+    // The hook (decision 0120): one type-only beat before the opener.
     id: 'hook',
     cuts: ['full', 'core'],
     voice: {
@@ -481,7 +481,7 @@ export const SCENES: readonly Scene[] = [
     },
   },
   {
-    // The wrap (decision 0119): one type-only beat, then the end card.
+    // The wrap (decision 0120): one type-only beat, then the end card.
     id: 'wrap',
     cuts: ['full', 'core'],
     voice: {
@@ -514,7 +514,7 @@ const stamp = (seconds: number) => {
 };
 
 /**
- * The pacing, in seconds (decisions 0118, 0119), so each line is heard and its
+ * The pacing, in seconds (decisions 0118, 0120), so each line is heard and its
  * picture seen: the first line starts `first` in. Every line has a shot of its
  * own. A screen shot (a screenshot and its ring) opens `lead` before its
  * line's first word, so the screen is seen before it is named, and holds

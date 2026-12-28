@@ -1,4 +1,4 @@
-# 0119 "See how it works", v9 and v10: a hook, a wrap, one headline anchor, a smooth push-in, room to read
+# 0120 "See how it works", v9 and v10: a hook, a wrap, one headline anchor, a smooth push-in, room to read
 
 **Status: Proposed (December 27, 2026).** Owner: Lowry, from his brief of
 December 27, 2026 (PR C), after watching v8 on his phone, and his changes
