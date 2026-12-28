@@ -1,9 +1,12 @@
 // Where emails actually go. Chosen by EMAIL_TRANSPORT:
-//   log       writes the message to the server log. Development and staging
-//             only: it is how a sign-in link is found before email is set up.
+//   log       writes which template went to which domain, never the text or
+//             a link (decision 0123). Never in production: the server refuses.
+//   file      appends each message whole to EMAIL_OUTBOX_FILE, a local file
+//             that is not the log: development and the browser suites.
 //   postmark  sends through Postmark's API.
 //   resend    sends through Resend's API.
 //   memory    collects messages for tests.
+import { appendFile } from 'node:fs/promises';
 import type { RenderedEmail } from './templates.ts';
 
 export interface OutgoingEmail extends RenderedEmail {
@@ -22,11 +25,41 @@ export interface EmailTransport {
   send(email: OutgoingEmail): Promise<void>;
 }
 
+/**
+ * What the log transport writes (decision 0123): which template, to which
+ * domain, how long. Never the address, the subject, the text or a link: a
+ * sign-in link in a log is a session for whoever reads the log.
+ */
+export const emailLogSummary = (email: OutgoingEmail) => ({
+  template: email.template ?? 'unknown',
+  toDomain: email.to.slice(email.to.lastIndexOf('@') + 1).toLowerCase(),
+  characters: email.text.length,
+});
+
 export function logTransport(log: { info: (obj: object, msg: string) => void }): EmailTransport {
   return {
     send: (email) => {
-      log.info({ email }, 'email (EMAIL_TRANSPORT=log; not delivered)');
+      log.info({ email: emailLogSummary(email) }, 'email (EMAIL_TRANSPORT=log; not delivered)');
       return Promise.resolve();
+    },
+  };
+}
+
+/**
+ * Development and the browser suites (decision 0123): each email whole, one
+ * JSON line per email, appended to a local file that is not the log. Refused
+ * in production by the config check, like the log transport.
+ */
+export function fileTransport(path: string): EmailTransport {
+  return {
+    send: async (email) => {
+      const line = JSON.stringify({
+        to: email.to,
+        template: email.template,
+        subject: email.subject,
+        text: email.text,
+      });
+      await appendFile(path, `${line}\n`, { mode: 0o600 });
     },
   };
 }

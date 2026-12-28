@@ -16,7 +16,12 @@ import { createAiService, type AiLog, type AiService } from './ai/service.ts';
 import { fakeReader } from './paper-forms/reader.ts';
 import { createDatabase } from './db/database.ts';
 import { withBrandedHtml } from './email/html.ts';
-import { logTransport, postmarkTransport, resendTransport } from './email/transport.ts';
+import {
+  fileTransport,
+  logTransport,
+  postmarkTransport,
+  resendTransport,
+} from './email/transport.ts';
 import { startJobs, type Jobs } from './jobs.ts';
 import {
   addressOf,
@@ -227,7 +232,9 @@ const transport =
           resendTransport({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM }),
           config.PUBLIC_URL,
         )
-      : logTransport(app.log);
+      : config.EMAIL_TRANSPORT === 'file' && config.EMAIL_OUTBOX_FILE
+        ? fileTransport(config.EMAIL_OUTBOX_FILE)
+        : logTransport(app.log);
 // Follow-up email has its own path (decision 0023). Dry run unless
 // LEADS_EMAIL_MODE=live, which the config check allows only with a provider,
 // its key and a signing secret.
