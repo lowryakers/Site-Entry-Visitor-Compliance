@@ -116,7 +116,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   },
   {
     path: '/quickstart',
-    lastmod: '2026-12-23',
+    lastmod: '2026-12-27',
     title: 'Quickstart',
     group: 'product',
     footer: true,
