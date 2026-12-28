@@ -227,8 +227,10 @@ function TimePicker({
           <h2 id={`day-${day.date}`} className="text-lg font-semibold">
             {dayLabel(t, language, slots.timezone, day.date)}
           </h2>
-          {/* As many columns as fit, each wide enough for "10:30 a. m." at 200% text. */}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,5.5rem),1fr))] gap-2">
+          {/* As many columns as fit, each wide enough for "10:30 a. m." on one line: in
+              em, so a column grows with the text (18px on a tablet or desktop, 200% text),
+              and never wider than the screen. */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5em),1fr))] gap-2">
             {day.slots.map((s) => (
               <button
                 key={s.startsAt}
@@ -237,7 +239,7 @@ function TimePicker({
                 onClick={() => {
                   onPick(s.startsAt);
                 }}
-                className={`min-h-(--spacing-touch) w-full px-2 py-2 font-medium tabular-nums aria-pressed:font-bold aria-pressed:underline ${CHOICE}`}
+                className={`min-h-(--spacing-touch) w-full px-2 py-2 font-medium whitespace-nowrap tabular-nums aria-pressed:font-bold aria-pressed:underline ${CHOICE}`}
               >
                 {timeIn(language, slots.timezone, s.startsAt)}
               </button>
