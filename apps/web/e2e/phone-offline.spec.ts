@@ -24,6 +24,7 @@ import {
   ENTRY_WORKER,
   openInApp,
   expectServedWithNoNetwork,
+  loadKeptScriptsInWebKit,
   workerKeepsThePage,
 } from './offline-worker.ts';
 import { phoneEn } from '../src/i18n/phone-en.ts';
@@ -790,6 +791,7 @@ test.describe('with its pages kept by the service worker, and no page load with 
         ]),
       );
     await signOut(page, 'en');
+    await loadKeptScriptsInWebKit(page, ENTRY_WORKER);
 
     await context.setOffline(true);
     await expectServedWithNoNetwork(page, ENTRY_WORKER);

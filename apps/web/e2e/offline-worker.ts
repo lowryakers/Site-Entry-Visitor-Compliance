@@ -99,6 +99,27 @@ export async function expectServedWithNoNetwork(page: Page, caches: WorkerCaches
   });
 }
 
+/**
+ * In WebKit only, with signal: every script the worker keeps is loaded into
+ * the page, so the screens opened later with the network off need no fetch.
+ * Playwright's WebKit fails a page's requests with the network off even where
+ * the worker holds the file (see above), so a screen whose code was not yet
+ * loaded would fall back to the paper-sheet notice there, a harness limit
+ * (Chromium loads it from the worker, and Safari does). The worker keeping
+ * every one of those files is still checked, by `expectServedWithNoNetwork`.
+ */
+export async function loadKeptScriptsInWebKit(page: Page, caches: WorkerCaches) {
+  if (page.context().browser()?.browserType().name() !== 'webkit') return;
+  await page.evaluate(async ({ files }) => {
+    const kept = await window.caches.open(files);
+    const scripts = (await kept.keys())
+      .map((r) => new URL(r.url))
+      .filter((u) => u.origin === location.origin && u.pathname.endsWith('.js'))
+      .map((u) => u.pathname);
+    await Promise.all(scripts.map((s) => import(/* @vite-ignore */ s)));
+  }, caches);
+}
+
 /** Opens a screen of the app as its own links do: no page load (the router follows pushState). */
 export const openInApp = (page: Page, path: string) =>
   page.evaluate((to) => {
