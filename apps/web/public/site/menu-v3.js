@@ -5,9 +5,9 @@
 //
 // Version 3: it fades as it closes. A tap outside or Escape fades the panel out
 // and lifts it 8px (220ms, ease-out, the .menu-closing rules) before it closes;
-// Escape then puts focus back on the button. A scroll fades it with the page:
-// fully gone, and closed, 120px from where it opened, and back if the visitor
-// scrolls back first. A link still closes it at once, so the jump lands under
+// Escape then puts focus back on the button. A scroll carries it up with the
+// page (1px for 1px, clipped at the header) while it fades on a curve, mostly
+// gone by 50px, gone and closed at 80px; scrolling back first brings it back. A link still closes it at once, so the jump lands under
 // the header. With reduced motion everything closes at once. The tap that
 // starts a fade, and any tap during it, never reaches the page underneath.
 (() => {
@@ -17,7 +17,7 @@
   const panel = menu.querySelector('.menu-panel');
   if (!summary || !panel) return;
   const FADE_MS = 220;
-  const SCROLL_FADE_PX = 120;
+  const SCROLL_FADE_PX = 80;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let openedAt = window.scrollY;
   let fading = null; // the timer of a fade under way
@@ -26,11 +26,28 @@
   const setExpanded = (open) => summary.setAttribute('aria-expanded', String(open));
   setExpanded(menu.open);
 
+  /** The scroll's styles on the panel, set by setScrolled: off. */
+  const clearScrolled = () => {
+    for (const property of ['opacity', 'transform', 'clip-path'])
+      panel.style.removeProperty(property);
+  };
+
+  /** The panel `moved` px into a scroll: up with the page (only as the page goes
+   * up; clipped where it passes under the header), and faded as (1 - moved/80)²,
+   * so 47% is left at 25px, 14% at 50px and none at 80px. */
+  const setScrolled = (moved, up) => {
+    const rest = 1 - moved / SCROLL_FADE_PX;
+    panel.style.opacity = String(rest * rest);
+    const lift = Math.max(0, up);
+    panel.style.transform = `translateY(${String(-lift)}px)`;
+    panel.style.clipPath = `inset(${String(lift)}px -60px -60px -60px)`;
+  };
+
   const clearFade = () => {
     if (fading !== null) clearTimeout(fading);
     fading = null;
     menu.classList.remove('menu-closing');
-    panel.style.removeProperty('opacity');
+    clearScrolled();
   };
 
   /** Close now, with no fade. */
@@ -49,7 +66,7 @@
       if (then) then();
       return;
     }
-    panel.style.removeProperty('opacity');
+    clearScrolled();
     menu.classList.add('menu-closing');
     fading = setTimeout(() => {
       fading = null;
@@ -88,21 +105,22 @@
     if (fading === null) setExpanded(menu.open);
   }).observe(menu, { attributes: true, attributeFilter: ['open'], attributeOldValue: true });
 
-  // A scroll with the menu open fades it with the distance scrolled, and closes
-  // it at 120px. Scrolling back before then brings it back.
+  // A scroll with the menu open carries it up and fades it with the distance
+  // scrolled, and closes it at 80px. Scrolling back before then brings it back.
   window.addEventListener(
     'scroll',
     () => {
       if (!menu.open || fading !== null) return;
-      const moved = Math.abs(window.scrollY - openedAt);
+      const delta = window.scrollY - openedAt;
+      const moved = Math.abs(delta);
       if (reduced.matches) {
         // Small moves (rubber-banding) are ignored.
         if (moved > 24) close();
         return;
       }
       if (moved >= SCROLL_FADE_PX) close();
-      else if (moved > 0) panel.style.opacity = String(1 - moved / SCROLL_FADE_PX);
-      else panel.style.removeProperty('opacity');
+      else if (moved > 0) setScrolled(moved, delta);
+      else clearScrolled();
     },
     { passive: true },
   );

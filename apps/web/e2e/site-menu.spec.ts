@@ -3,7 +3,7 @@
 // (mark and wordmark) and the menu button; the menu holds Start free trial
 // first, as the primary button, then Demo while the demo is on, then How it
 // works, Pricing and Sign in. One small script (menu-v3.js) closes it on a
-// link (at once), a scroll (fading with the distance scrolled), Escape or a tap
+// link (at once), a scroll (riding up with the page as it fades, closed at 80px), Escape or a tap
 // outside (a 220ms fade), and keeps the button's aria-expanded in step
 // (decision 0030); with reduced motion it closes at once. Without JavaScript it
 // still opens and closes with its button.
@@ -333,7 +333,10 @@ for (const [width, height] of [
   });
 }
 
-test('at 390px: the menu fades with a scroll, comes back when the visitor scrolls back, and closes at 120px', async ({
+/** The panel's opacity d px into a scroll: (1 - d/80)², mostly gone by 50px. */
+const scrollOpacity = (d: number) => (1 - d / 80) ** 2;
+
+test('at 390px: the menu rides up with a scroll and fades out fast, comes back when the visitor scrolls back, and closes at 80px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -343,25 +346,40 @@ test('at 390px: the menu fades with a scroll, comes back when the visitor scroll
     page.evaluate((y) => {
       window.scrollTo({ top: y, behavior: 'instant' });
     }, top);
-  // Half way (60 of 120px): half faded, still open, still expanded.
-  await scrollPage(60);
-  await expect.poll(() => panelOpacity(page)).toBeCloseTo(0.5, 1);
-  await expect(menu(page)).toHaveAttribute('open', '');
-  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
-  // Back to where it opened: whole again.
+  /** Where the panel's top is painted now (the header is sticky, so it stays put). */
+  const panelTop = async () => (await panel(page).boundingBox())?.y ?? Number.NaN;
+  const restingTop = await panelTop();
+  const expectAt = async (d: number) => {
+    // Up with the page, 1px for 1px, and faded on the curve.
+    await expect.poll(panelTop).toBeCloseTo(restingTop - d, 0);
+    await expect.poll(() => panelOpacity(page)).toBeCloseTo(scrollOpacity(d), 1);
+    await expect(menu(page)).toHaveAttribute('open', '');
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
+  };
+  // 25px: up 25px, about half left.
+  await scrollPage(25);
+  await expectAt(25);
+  // 50px: up 50px and mostly gone.
+  await scrollPage(50);
+  await expectAt(50);
+  expect(await panelOpacity(page), 'mostly gone by 50px').toBeLessThan(0.2);
+  // Back to where it opened: in place and whole again.
   await scrollPage(0);
+  await expect.poll(panelTop).toBeCloseTo(restingTop, 0);
   await expect.poll(() => panelOpacity(page)).toBe(1);
+  await expect(panel(page)).toHaveCSS('transform', 'none');
   await expect(menu(page)).toHaveAttribute('open', '');
   await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
-  // On to 120px: gone, and closed.
-  await scrollPage(90);
-  await expect.poll(() => panelOpacity(page)).toBeCloseTo(0.25, 1);
-  await scrollPage(130);
+  // 75px: nearly gone, still open; past 80px: closed.
+  await scrollPage(75);
+  await expectAt(75);
+  await scrollPage(85);
   await expect(menu(page)).not.toHaveAttribute('open');
   await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
-  // Opened again further down, it starts whole, from there.
+  // Opened again further down, it starts in place and whole, from there.
   await openMenu(page);
   expect(await panelOpacity(page)).toBe(1);
+  expect(await panelTop()).toBeCloseTo(restingTop, 0);
 });
 
 test('at 390px: Escape fades the menu out (button already reads closed), then closes it and puts focus on the button', async ({
@@ -496,6 +514,7 @@ test('at 390px with reduced motion: Escape, a tap outside and a scroll each clos
   await page.waitForTimeout(100);
   await expect(menu(page)).toHaveAttribute('open', '');
   expect(await panelOpacity(page)).toBe(1);
+  await expect(panel(page), 'no move with reduced motion').toHaveCSS('transform', 'none');
   await page.evaluate(() => {
     scrollTo({ top: 60, behavior: 'instant' });
   });
@@ -663,12 +682,12 @@ test('screenshots for review: the open menu in English and Spanish, the scroll f
   await openMenu(page);
   await save('390-open-en');
 
-  // The scroll fade: 0, 30, 60 and 90 of its 120px.
-  for (const [i, top] of [0, 30, 60, 90].entries()) {
+  // The scroll fade: 0, 25, 50 and 75 of its 80px.
+  for (const [i, top] of [0, 25, 50, 75].entries()) {
     await page.evaluate((y) => {
       scrollTo({ top: y, behavior: 'instant' });
     }, top);
-    await expect.poll(() => panelOpacity(page)).toBeCloseTo(1 - top / 120, 1);
+    await expect.poll(() => panelOpacity(page)).toBeCloseTo(scrollOpacity(top), 1);
     await save(`scroll-fade-${String(i + 1)}-${String(top)}px`);
   }
   await page.evaluate(() => {
