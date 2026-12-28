@@ -8,7 +8,7 @@ import { useId, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { staffApi } from '../../staff-api.ts';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, ChoiceGroup, FieldError, Notice, TypedInput } from '../../ui/ui.tsx';
+import { Button, ChoiceGroup, FieldError, Notice } from '../../ui/ui.tsx';
 import { SaveRow } from '../parts.tsx';
 import { trackSave, useSave } from '../pending-saves.ts';
 import { Checkbox, cleanText, LocalizedFields } from './fields.tsx';
@@ -260,14 +260,16 @@ function ReuseFields({
           <label htmlFor={id} className="text-sm font-medium">
             {t('agreement.reuse.monthsField')}
           </label>
-          <TypedInput
+          <input
             id={id}
             type="number"
             inputMode="numeric"
             min={1}
             max={REUSE_MAX_MONTHS}
             value={months}
-            onValue={onMonths}
+            onChange={(e) => {
+              onMonths(e.target.value);
+            }}
             aria-invalid={monthsError ? true : undefined}
             aria-describedby={monthsError ? `${id}-error` : undefined}
             className="min-h-(--spacing-touch) w-28 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"

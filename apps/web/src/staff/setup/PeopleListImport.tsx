@@ -6,7 +6,7 @@ import type { PeopleList, PeopleListRequest } from '@app/shared';
 import { PEOPLE_LIST_MAX } from '@app/shared/rules';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, Notice, TypedTextarea } from '../../ui/ui.tsx';
+import { Button, Notice } from '../../ui/ui.tsx';
 import { failureReason } from './SetupPage.tsx';
 
 const QUIET_BUTTON =
@@ -109,14 +109,14 @@ export function PeopleListImport({
         <label htmlFor={`${id}-text`} className="text-sm font-medium">
           {t('list.paste')}
         </label>
-        <TypedTextarea
+        <textarea
           id={`${id}-text`}
           value={text}
           rows={5}
           spellCheck={false}
-          onValue={(v) => {
+          onChange={(e) => {
             setStatus(null);
-            setText(v);
+            setText(e.target.value);
           }}
           placeholder={'Ana Ruiz, ana@example.com, es'}
           className="w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-3 font-mono text-sm"

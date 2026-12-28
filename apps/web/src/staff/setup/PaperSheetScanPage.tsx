@@ -10,7 +10,7 @@ import type { ReadRow, ScannedRow, ScannedRowsConfirm, SheetScan } from '@app/sh
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
-import { Button, Notice, TypedInput } from '../../ui/ui.tsx';
+import { Button, Notice } from '../../ui/ui.tsx';
 import { formatDate } from '../format.ts';
 import { Card, PageTitle } from '../parts.tsx';
 import { paperSheetsApi } from '../paper-sheets-api.ts';
@@ -306,15 +306,15 @@ function RowsEditor({
                 <label htmlFor={fieldId(f)} className="text-sm font-medium">
                   {t(LABEL[f])}
                 </label>
-                <TypedInput
+                <input
                   id={fieldId(f)}
                   type={f === 'date' ? 'date' : 'text'}
                   value={row.values[f]}
                   {...(f === 'date' ? { min: scan.coveredFrom, max: scan.coveredTo } : {})}
                   {...(unclear ? { 'aria-describedby': `${fieldId(f)}-unclear` } : {})}
                   autoComplete="off"
-                  onValue={(v) => {
-                    change(row.key, f, v);
+                  onChange={(e) => {
+                    change(row.key, f, e.target.value);
                   }}
                   className={`${FIELD} ${unclear ? 'border-2 border-ink' : 'border-field'}`}
                 />
