@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 // Visitors sign in on their own phones, mostly iPhones and Android. Kiosks are
 // tablets. Chromium runs everywhere; WebKit (Safari's engine) runs in CI, where
@@ -54,8 +55,10 @@ export default defineConfig({
       env: { E2E_S3_PORT: String(S3_PORT), E2E_S3_BUCKET: S3_BUCKET },
     },
     {
-      // Its log (including emails, EMAIL_TRANSPORT=log) is read by e2e/mailbox.ts.
-      command: 'mkdir -p ../web/.e2e && pnpm e2e:serve > ../web/.e2e/api.log 2>&1',
+      // Its emails go whole to .e2e/outbox.jsonl (EMAIL_TRANSPORT=file), read by
+      // e2e/mailbox.ts; its log, which never holds an email's text, to api.log.
+      command:
+        'mkdir -p ../web/.e2e && rm -f ../web/.e2e/outbox.jsonl && pnpm e2e:serve > ../web/.e2e/api.log 2>&1',
       cwd: '../api',
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
@@ -63,7 +66,8 @@ export default defineConfig({
         PORT: String(API_PORT),
         // debug adds each refused request's field paths (never values) to api.log.
         LOG_LEVEL: process.env.E2E_API_LOG_LEVEL ?? 'info',
-        EMAIL_TRANSPORT: 'log',
+        EMAIL_TRANSPORT: 'file',
+        EMAIL_OUTBOX_FILE: fileURLToPath(new URL('.e2e/outbox.jsonl', import.meta.url)),
         PUBLIC_URL: `http://localhost:${WEB_PORT}`,
         // As behind Railway's proxy: each test's own address arrives in X-Forwarded-For.
         TRUST_PROXY: 'true',
