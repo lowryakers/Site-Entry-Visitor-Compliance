@@ -6,7 +6,7 @@
 // can be forwarded to a carrier (driver, phone, trailer, bill of lading) and
 // carries no booker power. Both stop working at arrival, cancel, no-show, or
 // 12 hours after the slot (app.resolve_booking_token).
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto';
 import {
   BOOKING_KINDS,
   CONFIRMATION_ALPHABET,
@@ -433,6 +433,42 @@ export interface BookInput {
   email: string;
   reference?: string | null | undefined;
   language: 'en' | 'es';
+  /** The page's key for this booking (decision 0126), when it sent one. */
+  resendKey?: string | undefined;
+}
+
+/**
+ * A booking's two links, shown once. With the page's resend key (decision
+ * 0126) they are worked out from it and the booking's own id, so a resend can
+ * show the same links again while only hashes are stored: neither the key nor
+ * the links can be read back from the database. Without one, as before.
+ */
+function bookingTokens(resendKey: string | undefined, bookingId: string) {
+  if (!resendKey) return { manageToken: newToken(), detailsToken: newToken() };
+  const derive = (purpose: string) =>
+    createHmac('sha256', resendKey)
+      .update(`booking:${purpose}:${bookingId}`)
+      .digest()
+      .subarray(0, 24)
+      .toString('base64url');
+  return { manageToken: derive('manage'), detailsToken: derive('details') };
+}
+
+/** What the booking page is told: the booking, its check-in and both links. */
+async function bookResult(
+  tx: TenantTx,
+  ids: { locationId: string },
+  booking: { id: string; email: string },
+  tokens: { manageToken: string; detailsToken: string },
+  publicUrl: string,
+) {
+  const summary = await summaryOf(tx, booking.id, null);
+  return {
+    ...summary,
+    checkInUrl: checkInUrl(publicUrl, await qrToken(tx, ids.locationId), tokens.detailsToken),
+    email: booking.email,
+    ...tokens,
+  };
 }
 
 export async function book(
@@ -444,6 +480,26 @@ export async function book(
 ) {
   // Under the site's lock, so parallel requests are counted one after another.
   const row = await lockSettings(tx, ids.locationId);
+  // A resend (decision 0126), or the same booking sent twice at once: under the
+  // same lock, so the second finds the first and gets it back, never a second.
+  // The unique index bookings_resend_key stands behind it.
+  const resendKeyHash = input.resendKey ? hashToken(input.resendKey) : null;
+  if (resendKeyHash) {
+    const earlier = await tx
+      .selectFrom('bookings')
+      .select(['id', 'booker_email'])
+      .where('location_id', '=', ids.locationId)
+      .where('resend_key_hash', '=', resendKeyHash)
+      .executeTakeFirst();
+    if (earlier)
+      return bookResult(
+        tx,
+        ids,
+        { id: earlier.id, email: earlier.booker_email },
+        bookingTokens(input.resendKey, earlier.id),
+        publicUrl,
+      );
+  }
   // Per email at this site: an hour, and a day (as sign-in links, #53).
   const counts = await tx
     .selectFrom('bookings')
@@ -474,12 +530,13 @@ export async function book(
     if (tries > 20) throw new Error('no free confirmation code');
     code = confirmationCode();
   }
-  const manageToken = newToken();
-  const detailsToken = newToken();
+  const bookingId = randomUUID();
+  const { manageToken, detailsToken } = bookingTokens(input.resendKey, bookingId);
   const status: BookingStatus = row.require_approval ? 'requested' : 'booked';
   const booking = await tx
     .insertInto('bookings')
     .values({
+      id: bookingId,
       org_id: ids.orgId,
       location_id: ids.locationId,
       kind: input.kind,
@@ -494,6 +551,7 @@ export async function book(
       confirmation_code: code,
       manage_token_hash: hashToken(manageToken),
       details_token_hash: hashToken(detailsToken),
+      resend_key_hash: resendKeyHash,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -508,14 +566,13 @@ export async function book(
   };
   await queueBookerEmail(tx, booking.id, status === 'requested' ? 'requested' : 'confirmed', links);
   if (status === 'requested') await queueStaffRequest(tx, booking.id, publicUrl);
-  const summary = await summaryOf(tx, booking.id, null);
-  return {
-    ...summary,
-    checkInUrl: checkInUrl(publicUrl, await qrToken(tx, ids.locationId), detailsToken),
-    email: input.email,
-    detailsToken,
-    manageToken,
-  };
+  return bookResult(
+    tx,
+    ids,
+    { id: booking.id, email: input.email },
+    { manageToken, detailsToken },
+    publicUrl,
+  );
 }
 
 // ── A booking's views ───────────────────────────────────────────────────────

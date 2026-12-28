@@ -153,6 +153,13 @@ export const BookRequest = z.strictObject({
     .refine(looksLikeEmail, { error: 'email is not valid' }),
   reference: optionalField(80, (v) => !hasWebAddress(v), NO_LINKS_MESSAGE),
   language: Language,
+  /**
+   * The page's key for this booking, made once per booking and sent again
+   * unchanged with a resend (decision 0126): a resend, or two at once, gets
+   * the first booking back, never a second. Optional only for a page loaded
+   * before it.
+   */
+  resendKey: z.uuid().optional(),
 });
 export type BookRequest = z.input<typeof BookRequest>;
 

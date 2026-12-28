@@ -569,6 +569,42 @@ describe('concurrency', () => {
   });
 });
 
+describe('a resend (decision 0126)', () => {
+  // Two doors, so a second booking of the same time would be taken: only the
+  // resend key keeps the same booking sent twice to one booking.
+  it('two identical bookings sent at once, with one resend key, make one booking; a later resend gets it back', async () => {
+    const { site, page } = await setUp({ doors: 2 });
+    const [start] = await bookable(page);
+    if (!start) throw new Error('no slot');
+    const body = booking(start, { resendKey: crypto.randomUUID() });
+    const [a, b] = await Promise.all([bookAt(page, body), bookAt(page, body)]);
+    expect([a.statusCode, b.statusCode], `${a.body} ${b.body}`).toEqual([200, 200]);
+    const first = BookResult.parse(a.json());
+    expect(BookResult.parse(b.json())).toEqual(first);
+    const later = await booked(page, body);
+    expect(later).toEqual(first);
+    const orgId = await orgOf(site);
+    const rows = await withTenant(db, orgId, (tx) =>
+      tx.selectFrom('bookings').select('confirmation_code').execute(),
+    );
+    expect(rows.map((r) => r.confirmation_code)).toEqual([first.code]);
+    // One confirmation email, and the links shown again are the booking's own.
+    expect((await emailsTo(body.email)).map((e) => e.template)).toEqual(['booking_confirmed']);
+    for (const path of [`manage/${first.manageToken}`, `details/${first.detailsToken}`])
+      expect((await req(app, 'GET', `/api/bookings/${path}`)).statusCode, path).toBe(200);
+  });
+
+  it('a new booking, with its own key, is a booking of its own', async () => {
+    const { page } = await setUp({ doors: 2 });
+    const [start] = await bookable(page);
+    if (!start) throw new Error('no slot');
+    const one = await booked(page, booking(start, { resendKey: crypto.randomUUID() }));
+    const two = await booked(page, booking(start, { resendKey: crypto.randomUUID() }));
+    expect(two.code).not.toBe(one.code);
+    expect(two.manageToken).not.toBe(one.manageToken);
+  });
+});
+
 // ── 4–6. Check-in scenarios ─────────────────────────────────────────────────
 
 describe('check-in', () => {

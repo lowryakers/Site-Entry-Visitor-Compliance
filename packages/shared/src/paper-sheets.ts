@@ -42,6 +42,12 @@ const details = {
   coveredFrom: day,
   coveredTo: day,
   names: z.array(PaperSheetName).max(PAPER_SHEET_MAX_NAMES).default([]),
+  /**
+   * The page's own id for this sheet, made when the file is picked and sent
+   * again unchanged with a resend (decision 0126): however many times it
+   * arrives, it is one sheet. Optional only for a page loaded before it.
+   */
+  clientId: z.uuid().optional(),
 };
 
 /**
@@ -90,3 +96,15 @@ export const PaperSheet = z.object({
 export type PaperSheet = z.infer<typeof PaperSheet>;
 export const PaperSheets = z.array(PaperSheet);
 export type PaperSheets = z.infer<typeof PaperSheets>;
+
+/**
+ * The answer to adding a sheet: the sheet on record and the list with it. A
+ * resend with the same `clientId` gets the same answer, with the sheet the
+ * first one recorded (decision 0126).
+ */
+export const PaperSheetAdded = z.object({
+  status: z.literal('recorded'),
+  sheetId: z.uuid(),
+  sheets: PaperSheets,
+});
+export type PaperSheetAdded = z.infer<typeof PaperSheetAdded>;

@@ -337,6 +337,10 @@ export function BookPage({ pageToken }: { pageToken: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BookResult | null>(null);
+  // This booking's resend key (decision 0126): made at its first send and kept
+  // until it is booked, so a send whose answer was lost, sent again, gets the
+  // booking already made back instead of making a second one.
+  const resendKey = useRef<string | null>(null);
   useFocusHeading(step);
 
   useEffect(() => {
@@ -413,6 +417,7 @@ export function BookPage({ pageToken }: { pageToken: string }) {
       !looksLikeEmail(form.email.trim());
     if (bad || !kind || !startsAt) return;
     setBusy(true);
+    resendKey.current ??= crypto.randomUUID();
     try {
       const done = await schedulingApi.book(pageToken, {
         kind,
@@ -422,7 +427,9 @@ export function BookPage({ pageToken }: { pageToken: string }) {
         email: form.email.trim(),
         ...(form.reference.trim() ? { reference: form.reference.trim() } : {}),
         language,
+        resendKey: resendKey.current,
       });
+      resendKey.current = null;
       setResult(done);
       setStep('done');
     } catch (err) {
