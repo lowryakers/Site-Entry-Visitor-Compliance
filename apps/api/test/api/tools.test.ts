@@ -139,7 +139,7 @@ describe('every free tool page', () => {
       for (const m of scripts) expect(m[2], label).toBe('');
       const own = scripts
         .map((m) => /src="([^"]+)"/.exec(m[1] ?? '')?.[1])
-        .filter((s) => s !== '/site/menu-v2.js');
+        .filter((s) => s !== '/site/menu-v3.js');
       expect(own, label).toEqual(label === 'poster result' ? ['/site/print-v1.js'] : []);
     }
   });

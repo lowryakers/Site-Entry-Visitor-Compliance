@@ -40,7 +40,7 @@ const PUBLIC_PAGES = SITEMAP_PATHS;
  * page's industry cards, video player and motion there only (decisions 0030,
  * 0046, 0050, 0114). All external. */
 const SCRIPTS_OF = (url: string) => [
-  '<script src="/site/menu-v2.js" defer></script>',
+  '<script src="/site/menu-v3.js" defer></script>',
   ...(url === '/'
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
@@ -67,8 +67,10 @@ const SIGNUP_OF = (url: string) =>
  * served in Spanish (decision 0063). */
 const langOf = (html: string) => (/<html lang="(en|es)">/.exec(html)?.[1] ?? 'none') as 'en' | 'es';
 /** The header's words in a page's language. */
-const W = (key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu', html: string) =>
-  SITE_TEXT[key][langOf(html)];
+const W = (
+  key: 'pricing' | 'signIn' | 'startTrial' | 'main' | 'menu' | 'howItWorks',
+  html: string,
+) => SITE_TEXT[key][langOf(html)];
 let db: Database;
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -247,12 +249,12 @@ describe('the front page story', () => {
     }
   });
 
-  it('links Pricing from the header, before Sign in, on every public page', async () => {
+  it('links How it works and Pricing from the header, before Sign in, on every public page', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       expect(html, url).toMatch(
         new RegExp(
-          `<nav class="top" aria-label="${W('main', html)}">\\s*<a class="pricing" href="/#pricing">${W('pricing', html)}</a>\\s*<a href="[^"]*/login">${W('signIn', html)}</a>`,
+          `<nav class="top" aria-label="${W('main', html)}">\\s*<a class="how" href="/#how-it-works">${W('howItWorks', html)}</a>\\s*<a class="pricing" href="/#pricing">${W('pricing', html)}</a>\\s*<a href="[^"]*/login">${W('signIn', html)}</a>`,
         ),
       );
     }
@@ -293,14 +295,14 @@ describe('the front page story', () => {
 });
 
 describe('the phone menu (no script)', () => {
-  it('is in the header of every public page: a <details> menu with Start free trial first, then Pricing and Sign in', async () => {
+  it('is in the header of every public page: a <details> menu with Start free trial first, then How it works, Pricing and Sign in', async () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       const header = /<header class="top[^"]*">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
       expect(header, url).toContain('<details class="menu">');
       expect(header, url).toContain(`<summary class="menu-btn" aria-label="${W('menu', html)}">`);
       // The menu's links, in order (decision 0117): the trial first, then the demo
-      // while it is on, then Pricing and Sign in.
+      // while it is on, then How it works, Pricing and Sign in.
       const menu = /<div class="menu-panel">([\s\S]*?)<\/div>/.exec(header)?.[1] ?? '';
       expect(
         [...menu.matchAll(/<a class="([^"]+)" href="([^"]*)">([^<]*)<\/a>/g)].map((m) =>
@@ -310,6 +312,7 @@ describe('the phone menu (no script)', () => {
       ).toEqual([
         ['cta menu-cta', SIGNUP_OF(url), W('startTrial', html)],
         ...(header.includes('has-demo') ? [['menu-row', '/try', 'Demo']] : []),
+        ['menu-row', '/#how-it-works', W('howItWorks', html)],
         ['menu-row', '/#pricing', W('pricing', html)],
         ['menu-row', `${APP}/login`, W('signIn', html)],
       ]);
@@ -426,7 +429,7 @@ describe('every public page', () => {
     expect(footer(home)).toBeDefined();
     // And a Spanish page's header is the same header, in its words.
     const inLang = (html: string, lang: 'en' | 'es') =>
-      (['main', 'pricing', 'signIn', 'startTrial', 'menu'] as const).reduce(
+      (['main', 'pricing', 'signIn', 'startTrial', 'menu', 'howItWorks'] as const).reduce(
         (h, key) =>
           h
             .replaceAll(`>${SITE_TEXT[key].en}<`, `>${SITE_TEXT[key][lang]}<`)
