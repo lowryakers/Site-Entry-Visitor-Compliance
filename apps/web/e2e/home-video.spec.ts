@@ -1,6 +1,6 @@
 // The front page's "See how it works" video (decision 0050), in Chromium and
 // in the iPhone's WebKit. The player is plain HTML with native controls and no
-// <source> children: /site/video-v10.js picks one file before anything loads
+// <source> children: /site/video-v11.js picks one file before anything loads
 // (tall up to 640px wide, wide otherwise) and sets video.src. No script starts
 // it. The same script fills the live region under the player with a link to
 // that file if the video fails or does not start after a press of play.
@@ -109,9 +109,9 @@ test('the file is chosen once, by the script: no video is asked for before it ar
     if (path.endsWith('.mp4')) order.push(path);
   });
   page.on('requestfinished', (r) => {
-    if (new URL(r.url()).pathname === '/site/video-v10.js') order.push('script');
+    if (new URL(r.url()).pathname === '/site/video-v11.js') order.push('script');
   });
-  await page.route('**/site/video-v10.js', async (route) => {
+  await page.route('**/site/video-v11.js', async (route) => {
     await new Promise((done) => setTimeout(done, 1_500));
     await route.continue();
   });
@@ -310,7 +310,7 @@ test('an abort (load() again while loading) never shows the link', async ({ page
 });
 
 // Decision 0062: no <track> in the player's HTML (it breaks playback on iOS
-// 18.7); video-v10.js adds both once the metadata has loaded. English page:
+// 18.7); video-v11.js adds both once the metadata has loaded. English page:
 // none showing (each shot's headline carries the gist, decision 0118).
 // Spanish page: Spanish showing.
 for (const language of ['en', 'es'] as const) {
@@ -364,6 +364,156 @@ for (const language of ['en', 'es'] as const) {
     await expect(status(page)).toBeEmpty();
   });
 }
+
+/** The front page served with lang="es", to see the script follow the page's language. */
+const spanishPage = (page: Page) =>
+  page.route('**/', async (route: Route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace('<html lang="en"', '<html lang="es"');
+    await route.fulfill({ response: res, body });
+  });
+
+/**
+ * The player's own media error, as the browser raises it when the signal
+ * drops mid-play (MEDIA_ERR_NETWORK, code 2): the element's error, then its
+ * error event. The file itself stays good, so the reload that follows works.
+ */
+const mediaError = (page: Page, code: number) =>
+  video(page).evaluate((v: HTMLVideoElement, c) => {
+    Object.defineProperty(v, 'error', {
+      configurable: true,
+      get: () => ({ code: c, message: '' }),
+    });
+    v.dispatchEvent(new Event('error'));
+    delete (v as { error?: unknown }).error;
+  }, code);
+
+const showingTracks = (page: Page) =>
+  video(page).evaluate((v: HTMLVideoElement) =>
+    [...v.textTracks].filter((t) => t.mode === 'showing').map((t) => t.language),
+  );
+
+// Decision 0128 (version 11): a media error never takes the captions off for
+// good. After the reload they are back as they were, and the player is back
+// where it stopped.
+test('a network error mid-play on a Spanish page: the Spanish captions come back, from where it stopped', async ({
+  page,
+}) => {
+  await spanishPage(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect.poll(() => showingTracks(page), { timeout: 10_000 }).toEqual(['es']);
+  await play(page);
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5_000 })
+    .toBeGreaterThan(1.5);
+  const stoppedAt = await video(page).evaluate((v: HTMLVideoElement) => {
+    v.pause();
+    return v.currentTime;
+  });
+  await mediaError(page, 2);
+  // Reloaded: the tracks were taken off and put on again once its metadata came back.
+  await expect.poll(() => showingTracks(page), { timeout: 10_000 }).toEqual(['es']);
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeCloseTo(stoppedAt, 0);
+  await expect(player(page)).not.toHaveAttribute('data-captions', 'off');
+  const cc = page.locator('.how-cc');
+  await expect(cc).toBeVisible();
+  await expect(cc).toHaveAttribute('aria-pressed', 'true');
+  await expect(status(page)).toBeEmpty();
+  // A second drop later on, after it played on: back again, never off for good.
+  await play(page);
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5_000 })
+    .toBeGreaterThan(stoppedAt + 1);
+  await mediaError(page, 2);
+  await expect.poll(() => showingTracks(page), { timeout: 10_000 }).toEqual(['es']);
+  await expect(player(page)).not.toHaveAttribute('data-captions', 'off');
+  await expect(status(page)).toBeEmpty();
+});
+
+test('a media error just after a press of play: no "did not start" note 8 s later', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length), {
+      timeout: 10_000,
+    })
+    .toBe(2);
+  // Pressed, and the signal drops before it moves (as the press is heard,
+  // before "playing"): the reload forgets the press.
+  await video(page).evaluate((v: HTMLVideoElement) => {
+    v.addEventListener(
+      'play',
+      () => {
+        Object.defineProperty(v, 'error', {
+          configurable: true,
+          get: () => ({ code: 2, message: '' }),
+        });
+        v.dispatchEvent(new Event('error'));
+        delete (v as { error?: unknown }).error;
+      },
+      { once: true },
+    );
+    v.muted = true;
+    void v.play().catch(() => undefined);
+  });
+  await page.clock.runFor(9_000);
+  await expect(status(page)).toBeEmpty();
+  await expect(player(page)).not.toHaveAttribute('data-start-error');
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length))
+    .toBe(2);
+});
+
+test('the tracks stop the video from playing at all (iOS 18.7): once without them, then the note', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length), {
+      timeout: 10_000,
+    })
+    .toBe(2);
+  const reloaded = () =>
+    video(page).evaluate(
+      (v: HTMLVideoElement) =>
+        new Promise<void>((done) => {
+          v.addEventListener(
+            'loadedmetadata',
+            () => {
+              done();
+            },
+            { once: true },
+          );
+        }),
+    );
+  // Error 4 with the tracks on, before it ever moved: reloaded with them…
+  const first = reloaded();
+  await mediaError(page, 4);
+  await first;
+  await expect
+    .poll(() => video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length))
+    .toBe(2);
+  await expect(player(page)).not.toHaveAttribute('data-captions', 'off');
+  // …and again with no progress: tried once without them (decision 0062).
+  const second = reloaded();
+  await mediaError(page, 4);
+  await second;
+  await expect(player(page)).toHaveAttribute('data-captions', 'off');
+  expect(await video(page).evaluate((v: HTMLVideoElement) => v.textTracks.length)).toBe(0);
+  await expect(page.locator('.how-cc')).toBeHidden();
+  await expect(status(page)).toBeEmpty();
+  // Failing even so: no reload without end, the note with its code.
+  await mediaError(page, 4);
+  await expect(status(page).getByRole('link', { name: 'Open the video (MP4)' })).toBeVisible();
+  expect(await player(page).getAttribute('data-start-error')).toMatch(
+    /^media-error-4 · captions-off · /,
+  );
+});
 
 // Decision 0118: English captions stay off by default, and a Captions button
 // under the player (the native CC control varies, and iPhone Safari's inline
