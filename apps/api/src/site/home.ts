@@ -64,11 +64,7 @@ main p,main li,.lead{text-wrap:pretty}
   .actions{gap:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-/* The buttons (decision 0114, addendum 2026-12-29): on a device that hovers,
-   a 2px lift, a deeper shadow and the arrow 3px on; the same on keyboard
-   focus, its ring kept and drawn at once (a ring never fades in); a press
-   to 97% everywhere. Screen only, so print
-   never catches anything mid-move. */
+/* Buttons and cards: hover, focus and press (decision 0114, 2026-12-29). Screen only. */
 @media screen and (prefers-reduced-motion:no-preference){
   .btn{transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
   .btn svg{transition:translate var(--dur-fast) var(--ease-out)}
@@ -81,7 +77,7 @@ main p,main li,.lead{text-wrap:pretty}
     .btn:hover:not(:focus-visible){box-shadow:0 14px 28px -14px rgba(6,33,34,.5);transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
     .btn.primary:hover:not(:focus-visible){box-shadow:0 14px 28px -12px rgba(200,67,20,.7)}
   }
-  /* Cards lift 4px (the video 3px) with a softer, deeper shadow; an industry card presses to 99%. */
+  /* Cards: lift on hover, an industry card presses to 99%. */
   :is(.lvl,.plan,.panel,.tile.ind,.how-player){transition:translate 240ms var(--ease-out),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
   .tile.ind:active{scale:.99}
   @media (hover:hover){
@@ -93,33 +89,15 @@ main p,main li,.lead{text-wrap:pretty}
     .tile.ind.is-active:hover{box-shadow:inset 0 0 0 3px #fff,0 0 0 1px var(--teal),0 22px 44px -24px rgba(11,59,60,.5)}
   }
 }
-/* Motion (decision 0114 and its addenda): /site/motion-v2.js adds motion-on
-   to <html> where motion is welcome; everything below then moves with
-   translate, scale and stroke-dashoffset only. Nothing fades (text at part
-   opacity is below AA for that moment) and nothing blurs (WebKit draws a
-   blurred element slowly). With no script, reduced motion or in print none of
-   it applies and everything is simply there, in place.
-   - Reveals: headings, cards and pictures start 14px low and rise in 320ms
-     as they come into view (is-visible), siblings 65ms apart (--i); once
-     settled (is-settled) the script drops --i, so a hover answers at once.
-   - The hero (hero-in, once on arrival): the headline, lead, buttons and
-     price line rise in turn; the stage settles, the phone, the On site card
-     and the three pills rise after it; the green dot pulses once; the
-     signature draws itself once on screen (sig-on). From 768px the stage is
-     three planes (par: --par, 0 to 1 over the hero's height).
-   - The two dark chapters start with round top corners and flatten as they
-     reach 32% of the screen (chapter-flat).
-   - Three steps (stacked, 1100px and under) and the evacuation and audit
-     panels each finish in their own way, once; an industry card's sample
-     settles 8px as it opens (the script, on the switch only). */
+/* Motion (decision 0114, addenda): motion-v2.js adds motion-on; translate, scale
+   and stroke-dashoffset only, never opacity or blur. */
 @keyframes rise-in{from{translate:0 var(--rise,var(--dist-reveal))}to{translate:none}}
 @keyframes settle-in{from{translate:0 10px;scale:.985}to{translate:none;scale:none}}
 @keyframes settle-8{from{translate:0 8px}to{translate:none}}
 @keyframes pop-in{from{scale:.7}to{scale:none}}
 @keyframes pulse-once{50%{scale:1.38}}
 @media screen and (prefers-reduced-motion:no-preference){
-  /* Hidden at once (no transition), so nothing ever slides down out of place;
-     only the reveal moves. */
+  /* Hidden at once, never slid there: only the reveal moves. */
   html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div):not(.is-visible){translate:0 var(--dist-reveal);transition:none}
   html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms)}
   html.motion-on :is(.lvl,.plan,.panel,.tile.ind,.how-player).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
@@ -140,7 +118,7 @@ main p,main li,.lead{text-wrap:pretty}
   html.motion-on.hero-in .hero .sig{--sig-delay:500ms}
   html.motion-on :is(section.story.on-dark,section.closer.on-dark){border-radius:36px 36px 0 0}
   html.motion-on :is(section.story.on-dark,section.closer.on-dark).chapter-flat{border-radius:0;transition:border-radius var(--dur-slow) var(--ease-out)}
-  /* The corners above "Three steps" show the band above it, not the paper. */
+  /* The corners above "Three steps" show the band above it. */
   html.motion-on .facts{box-shadow:0 36px 0 var(--ink)}
   html.motion-on header.top{transition:box-shadow var(--dur-base) var(--ease-io),background-color var(--dur-base) var(--ease-io),border-color var(--dur-base) var(--ease-io)}
   html.motion-on details.is-moving{overflow:hidden}
@@ -154,7 +132,7 @@ main p,main li,.lead{text-wrap:pretty}
   html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(2){animation-delay:185ms}
   html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(3){animation-delay:250ms}
   html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(4){animation-delay:315ms}
-  /* The video's Captions row travels with the player, so it is always under it. */
+  /* The Captions row travels with the player. */
   html.motion-on .how-player:not(.is-visible)+.how-tools{translate:0 var(--dist-reveal);transition:none}
   html.motion-on .how-player.is-visible+.how-tools{transition:translate var(--dur-base) var(--ease-out)}
 }
@@ -177,7 +155,7 @@ main p,main li,.lead{text-wrap:pretty}
   html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(3) i{animation-delay:220ms}
   html.motion-on .step-3.is-visible:not(.is-settled) .mini-live .dot{animation:pulse-once 520ms var(--ease-out) 360ms}
 }
-html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
+html.motion-on header.top.nav-scrolled{background:var(--paper);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
 @media print{html.motion-on header.top.nav-scrolled{box-shadow:none}}
 `;
 
@@ -490,12 +468,8 @@ section[aria-labelledby="faq"] .sec-head{margin:0}
 .faq-list summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
 .faq-list details[open]>summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
 details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
-/* A row opens and closes to its height (320ms) where motion-v2.js runs: by
-   CSS where the browser animates to auto (interpolate-size), by the script
-   elsewhere (iPhone Safari). A row opened by a link to something in it
-   (/#refunds) opens at once (instant), so the jump lands where it should.
-   With no script, or reduced motion, rows open at once. Its circle turns half
-   a turn with a spring; a ring around it on hover. */
+/* FAQ rows: height by CSS where it can animate to auto, else the script; at once
+   for a link into a row (instant), with no script or reduced motion. */
 @media screen and (prefers-reduced-motion:no-preference){
   @supports (interpolate-size:allow-keywords){
     html.motion-on :is(details.faq,details.fine-row){interpolate-size:allow-keywords}

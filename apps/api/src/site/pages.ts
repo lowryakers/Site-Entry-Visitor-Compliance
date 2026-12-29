@@ -342,8 +342,7 @@ const BASE_STYLE = `
   --stage:linear-gradient(160deg,var(--stage-light) 0%,var(--teal) 48%,var(--teal-900) 120%);
   --dots:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);
   --lift:0 2px 4px rgba(0,0,0,.18),0 40px 80px -24px rgba(0,0,0,.55);
-  /* Motion (decision 0114, addendum 2026-12-29): every public page's moves
-     read their curve, length and distance from here. */
+  /* Motion tokens (decision 0114, addendum 2026-12-29). */
   --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-spring:cubic-bezier(0.34,1.4,0.64,1);--ease-io:cubic-bezier(0.4,0,0.2,1);
   --dur-fast:160ms;--dur-base:320ms;--dur-slow:580ms;--dist-reveal:14px;
 }
@@ -356,7 +355,7 @@ img,svg{max-width:100%}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .foot :focus-visible{outline-color:var(--amber)}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
-header.top{position:sticky;top:0;z-index:20;background:var(--glass);border-bottom:1px solid rgba(11,31,42,.06)}
+header.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 /* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
 .brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
@@ -459,12 +458,8 @@ details.menu{display:none}
   html:has(details.menu[open]){scroll-padding-top:386px}
   html:has(header.top.has-demo details.menu[open]){scroll-padding-top:456px}
 }
-/* Interactions (decision 0114, addendum 2026-12-29), on every public page and
-   without any script. Links with no underline at rest (the header's, the
-   footer's) draw a 1.5px one from the left on hover and focus; links in text
-   keep theirs (axe: a link in a paragraph needs more than its colour). The
-   buttons lift 2px on hover and focus and press to 97%. Nothing fades: the
-   only opacity in any of it is the page transition's two snapshots. */
+/* Interactions (decision 0114, addendum 2026-12-29), CSS only: link underlines
+   draw, buttons lift and press, the menu drops open; no fades. */
 nav.top a:not(.cta),.footnav a,footer.bottom nav a{background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-size:0 1.5px;background-position:0 calc(50% + .72em)}
 nav.top a:not(.cta){background-position:14px calc(50% + .72em)}
 :is(.footnav a,footer.bottom nav a):focus-visible{background-size:100% 1.5px}
@@ -487,16 +482,10 @@ nav.top a:not(.cta):focus-visible{background-size:calc(100% - 28px) 1.5px}
   .menu-panel a.menu-row:active{scale:.985}
   details.menu[open]:not(.menu-closing):has(>summary[aria-expanded]) .menu-panel{animation:menu-in 220ms var(--ease-out)}
 }
-/* The open menu drops down from the header like a blind, its links never
-   moving, so a quick tap lands where it looks; only with menu-v3.js (it sets
-   aria-expanded), so with no script the menu is as before. */
+/* The menu opens like a blind (a clip: its links never move), with menu-v3.js only. */
 @keyframes menu-in{from{clip-path:inset(0 -60px 100% -60px)}to{clip-path:inset(0 -60px -60px -60px)}}
-/* Page transitions between public pages (decision 0114, addendum 2026-12-29):
-   the header stays put, the page glides 10px and cross-fades, the other way
-   back. Only the two snapshots fade (opacity is allowed only inside View
-   Transition snapshot pseudo-elements during navigation), and only on a
-   navigation (its type, page), so the front page's industry cards keep their
-   own transition. Browsers without it simply go to the next page. */
+/* Page transitions (decision 0114, 2026-12-29): opacity is allowed only inside View
+   Transition snapshot pseudo-elements during navigation; a page type only. */
 @media screen and (prefers-reduced-motion:no-preference){
   @view-transition{navigation:auto;types:page}
   html:active-view-transition-type(page) header.top{view-transition-name:site-header}

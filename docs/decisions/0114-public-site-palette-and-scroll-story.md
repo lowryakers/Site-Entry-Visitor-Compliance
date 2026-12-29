@@ -132,7 +132,7 @@ page with no script at all. Lowry's brief and decisions, December 28 and 29.
   Safari), at once when a link such as `/#refunds` opens them (so the jump
   lands true), and with no script at once, as before.
 - **No blur anywhere, now including the header,** whose `backdrop-filter`
-  is removed (its background is 94% paper, and 98% once lifted).
+  is removed and its background is solid paper, lifted or not (94% and 98% paper with no blur let the page show through).
 - `test/unit/site-motion.test.ts` checks every rule: no blur or
   backdrop-filter on the page; no opacity or filter in the motion system but
   the snapshots; and no other opacity transition or animation on the page but
