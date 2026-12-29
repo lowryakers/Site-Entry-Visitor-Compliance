@@ -9,7 +9,7 @@
 // The rule they hold: a send is given up only once it is silent for longer
 // than the bytes it reported would take to arrive at 16 KB/s, plus 8 seconds
 // (src/bounded.ts), never for taking long, and never past its cap.
-import type { Page, Request, Route } from '@playwright/test';
+import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import type { EntryPointInfo, VisitSummary } from '@app/shared';
 import { expect, test } from './test.ts';
 import { signUpSite, signUpSiteByRequest } from './accounts.ts';
@@ -221,15 +221,17 @@ test.describe('a kiosk tablet sends a kept sign-in', () => {
     ]);
   }
 
-  test('a kept sign-in with a 6 MB scan at 50 KB/s arrives in its first send', async ({
-    page,
-    context,
-  }, info) => {
-    // About 8 MB to send (the scan in base64): some 170 seconds at this speed.
-    const expected = (6 * MB * (4 / 3)) / RATE;
-    test.setTimeout((2 * expected + 120) * 1000);
+  // About 8 MB to send (the scan in base64): some 170 seconds at this speed.
+  const expected = (6 * MB * (4 / 3)) / RATE;
+
+  /**
+   * Kai Gate signed in on a tablet with no signal (every request refused, as
+   * on Wi-Fi with no internet), kept with a 6 MB scan, and this tablet's
+   * sends to the API slowed to RATE. Returns the signal coming back.
+   */
+  async function keptWithScan(page: Page, context: BrowserContext, label: string) {
     await useLanguage(page, 'en');
-    await signUpSiteByRequest(page, `kislow-batch-${info.project.name}`);
+    await signUpSiteByRequest(page, label);
     const origin = new URL(test.info().project.use.baseURL ?? '').origin;
     const made = await page.request.post('/api/staff/entry-points/kiosk', { headers: { origin } });
     expect(made.status()).toBe(200);
@@ -274,11 +276,26 @@ test.describe('a kiosk tablet sends a kept sign-in', () => {
       `/__slow-line?path=${encodeURIComponent(`/api/entry/${token}/offline-visits`)}&rate=${String(RATE)}`,
     );
     expect(slow.status()).toBe(204);
+    return {
+      signalBack: async () => {
+        await context.unroute('**/*', noSignal);
+      },
+      /** The path the slow line slows, and counts the requests of. */
+      line: `/api/entry/${token}/offline-visits`,
+    };
+  }
+
+  test('a kept sign-in with a 6 MB scan at 50 KB/s arrives in its first send', async ({
+    page,
+    context,
+  }, info) => {
+    test.setTimeout((2 * expected + 120) * 1000);
+    const { signalBack } = await keptWithScan(page, context, `kislow-batch-${info.project.name}`);
     const sends: number[] = [];
     page.on('request', (r) => {
       if (r.url().endsWith('/offline-visits')) sends.push(Date.now());
     });
-    await context.unroute('**/*', noSignal);
+    await signalBack();
     const started = Date.now();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     let outcome = 'not sent';
@@ -292,6 +309,65 @@ test.describe('a kiosk tablet sends a kept sign-in', () => {
     }
     // One send: never cut off and started again while it was still moving.
     expect(sends).toHaveLength(1);
+    expect((Date.now() - started) / 1000).toBeGreaterThan(expected * 0.8);
+  });
+
+  // The race of decision 0120's amendment, forced: the tablet's own 15-second
+  // retry starts the send on the connection that works, its body is going
+  // out, and only then does the browser say the signal is back. That send is
+  // moving bytes, so "online" leaves it be: it was cut off and started again
+  // from zero before, on every run. Counted where nothing can be missed: the
+  // requests at the slow line, and the sends the page itself made.
+  test('a kept 6 MB scan whose send the retry started just before "online" is never started again', async ({
+    page,
+    context,
+  }, info) => {
+    test.setTimeout((2 * expected + 120) * 1000);
+    await recordProgress(page);
+    const { signalBack, line } = await keptWithScan(page, context, `kirace-${info.project.name}`);
+    /** The bytes each send of the body over 1 MB reported going out, in order. */
+    const progress = () =>
+      page.evaluate(() =>
+        (window as unknown as { sendProgress: [number, number][][] }).sendProgress.map((seen) =>
+          seen.map(([, bytes]) => bytes),
+        ),
+      );
+    /** The sends of the body that reached the network: those that reported bytes. */
+    const moved = async () =>
+      (await progress()).flatMap((bytes, i) => (bytes.length > 0 ? [i] : []));
+    await signalBack();
+    // Nothing nudges the tablet: its 15-second retry sends, and its first
+    // bytes are reported going out. Then, at once, the browser says so.
+    await expect
+      .poll(async () => (await moved()).length, { timeout: 30_000, intervals: [50] })
+      .toBeGreaterThan(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const started = Date.now();
+    const requests = async () =>
+      (
+        (await (
+          await page.request.get(`/__slow-line?path=${encodeURIComponent(line)}`)
+        ).json()) as {
+          requests: number;
+        }
+      ).requests;
+    let outcome = 'not sent';
+    try {
+      await kaiSent(page, 2 * expected * 1000);
+      outcome = 'sent';
+    } finally {
+      report(
+        `kiosk batch, retry just before "online", 6 MB scan at ${String(RATE / KB)} KB/s: ${outcome} after ${((Date.now() - started) / 1000).toFixed(1)} s, ${String(await requests())} request(s) at the server; progress: ${await progressLine(page)}`,
+      );
+    }
+    // One upload: one request reached the server, one send of the body moved.
+    expect(await requests()).toBe(1);
+    const sends = await moved();
+    expect(sends).toHaveLength(1);
+    // Never started again from zero: the bytes reported only ever grew.
+    const bytes = (await progress())[sends[0] ?? -1] ?? [];
+    expect(bytes.every((b, i) => i === 0 || b >= (bytes[i - 1] ?? 0))).toBe(true);
+    // It really went at the slow line's speed (the throttle took hold).
     expect((Date.now() - started) / 1000).toBeGreaterThan(expected * 0.8);
   });
 });

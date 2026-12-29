@@ -6,7 +6,7 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node src/main.ts",
     "release": "node scripts/release.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/web/tsconfig.json",
     "test": "vitest run",
     "db:provision": "node --env-file-if-exists=../../.env scripts/db-provision.ts",
     "db:reset": "node --env-file-if-exists=../../.env scripts/db-reset.ts",
