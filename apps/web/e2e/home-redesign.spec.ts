@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { expect, test } from './test.ts';
-import { expectAccessible, expectNoHorizontalScroll } from './support.ts';
+import { expectAccessible, expectNoHorizontalScroll, settleHome } from './support.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 /** `css`: at CSS pixels, not the device's. A desktop-sized screen at an
@@ -523,6 +523,10 @@ for (const key of INDUSTRIES)
     await keepViewTransitions(page);
     await page.setViewportSize(DESKTOP);
     await page.goto('/');
+    // Every card in its final place first: the click then waits out no reveal
+    // (it waits for its target to stop moving). Before the click, so the view
+    // transition it starts runs whole and is waited for below.
+    await settleHome(page);
     const card = page.locator(`.ind[data-ind="${key}"]`);
     await card.locator('.ind-btn').click();
     await expect(card).toHaveClass(/is-active/);

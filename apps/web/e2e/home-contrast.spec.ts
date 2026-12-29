@@ -11,6 +11,9 @@
 // photograph costs a second or more, and one per target ran past the test's
 // time limit). Display text (24px and up, or 18.66px
 // bold) needs 3:1, any other text 4.5:1 (WCAG 2.2 AA, 1.4.3).
+// The page is measured settled (settleHome, after it loads and after every
+// scroll): every reveal in its final place and the dark chapters flat, so no
+// test waits out the motion; the scroll story is left to run as it does.
 // The page is measured in three parts, each its own test, and the dimmed
 // steps in another. The hero's muted price and trial line (decision 0117),
 // drawn in neither accent, is measured the same way in its own test. The
@@ -18,6 +21,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { PNG } from 'pngjs';
+import { settleHome } from './support.ts';
 import { expect, test } from './test.ts';
 
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
@@ -118,10 +122,10 @@ interface Seen {
   box: { x: number; y: number; width: number; height: number };
 }
 
-/** Waits, in the page, until every element stops moving (a rise animation
- * finishing) and returns the marked ones that are wholly in view, below the
- * sticky header, with their effective opacity (their own and every
- * ancestor's) and their box. `ids`: the targets to look for. */
+/** Waits, in the page, until every element stops moving (a safety net: the
+ * page is settled first, so this is a few frames) and returns the marked ones
+ * that are wholly in view, below the sticky header, with their effective
+ * opacity (their own and every ancestor's) and their box. `ids`: the targets to look for. */
 const inView = (page: Page, ids: number[]) =>
   page.evaluate(async (ids) => {
     const els = ids.map(
@@ -232,6 +236,7 @@ async function measureWhole(page: Page, targets: Target[]) {
         behavior: 'instant',
       });
     }, first);
+    await settleHome(page);
     let seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
     if (!seen.some((s) => s.id === first)) {
       await page.evaluate((id) => {
@@ -240,6 +245,7 @@ async function measureWhole(page: Page, targets: Target[]) {
           behavior: 'instant',
         });
       }, first);
+      await settleHome(page);
       seen = (await inView(page, left)).filter((s) => s.alpha > 0.995);
       expect(
         seen.some((s) => s.id === first),
@@ -279,10 +285,18 @@ async function load(page: Page, width: number, height: number) {
       getComputedStyle(document.querySelector('.how-grid article') as Element).display ===
       'contents',
   );
+  // Found as the page loads (the parts are cut by where each one is then).
   const targets = await findTargets(page, story);
+  await settleHome(page);
   // The accents are on the page: the hero's, the dark chapters' and the closer's.
   expect(targets.filter((t) => t.token === '--accent').length).toBeGreaterThanOrEqual(3);
   expect(targets.filter((t) => t.token === '--accent-on-dark').length).toBeGreaterThanOrEqual(4);
+  // How many there are, by kind, for comparing one run with another.
+  const count = (token: string) => targets.filter((t) => t.token === token).length;
+  test.info().annotations.push({
+    type: 'targets',
+    description: `${String(width)}x${String(height)}: ${String(targets.length)} (--accent ${String(count('--accent'))}, --accent-on-dark ${String(count('--accent-on-dark'))}, dimmed step ${String(count('dimmed step'))})`,
+  });
   return { story, targets };
 }
 
@@ -366,6 +380,7 @@ test('desktop: every dimmed step of the scroll story passes AA against its real 
     const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
     scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
   });
+  await settleHome(page);
   const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
   // Measured where they are: scrolling one to the middle would make it current.
   await page.waitForFunction(

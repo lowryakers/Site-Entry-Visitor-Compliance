@@ -53,6 +53,46 @@ export const scrollSettled = (page: Page) =>
       }),
   );
 
+/**
+ * The front page as its motion leaves it (decision 0114, motion v3), at once:
+ * every reveal shown and settled, the dark chapters flat, the signature drawn,
+ * and every animation or transition on the document's clock finished (the
+ * hero's entrance, a reveal's inner moves, the header lifting). Called after
+ * the page loads and after each scroll, so a test measures the page it would
+ * see once everything has stopped, without waiting 780ms and more for each
+ * reveal. Scroll-driven animations (view and scroll timelines: the wide
+ * "Three steps" story, its dimmed steps) are left running, and so is a view
+ * transition, which a test waits for itself. The parallax is set by scroll,
+ * not animated, so it stays as the scroll puts it. Harmless with no motion:
+ * every rule these classes meet is under `html.motion-on`.
+ */
+export const settleHome = (page: Page) =>
+  page.evaluate(async () => {
+    // Two frames: the motion script's own scroll handler (one frame after the
+    // scroll) has run, so whatever it starts is finished below.
+    for (let n = 0; n < 2; n += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    // The elements motion-v3.js reveals (its `items`).
+    for (const el of document.querySelectorAll<HTMLElement>(
+      'main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div',
+    )) {
+      el.classList.add('is-visible', 'is-settled');
+      el.style.removeProperty('--i');
+    }
+    for (const el of document.querySelectorAll('section.story.on-dark,section.closer.on-dark'))
+      el.classList.add('chapter-flat');
+    document.querySelector('.hero .sig')?.classList.add('sig-on');
+    for (const a of document.getAnimations()) {
+      if (a.timeline !== document.timeline) continue;
+      const pseudo = (a.effect as KeyframeEffect | null)?.pseudoElement ?? '';
+      if (pseudo.startsWith('::view-transition')) continue;
+      try {
+        a.finish();
+      } catch {
+        // An endless one cannot finish (none on the page now).
+      }
+    }
+  });
+
 /** Nothing on a phone should ever scroll sideways. */
 export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   const { overflow, wide } = await page.evaluate(() => {
