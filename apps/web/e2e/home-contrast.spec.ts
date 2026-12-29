@@ -359,6 +359,8 @@ async function measureWhole(page: Page, targets: Target[]) {
 const VIEWS = [
   ['desktop', 1280, 900, 1],
   ['phone', 390, 844, undefined],
+  // TEMPORARY: the desktop at the device's own scale too, to compare ratios.
+  ['desktop-own', 1280, 900, undefined],
 ] as const;
 /** Tests defined by `define`, drawn at `scale` (or the device's own). */
 const atScale = (scale: number | undefined, define: () => void) => {
@@ -420,6 +422,11 @@ function report(results: Result[], file: string, info: TestInfo) {
   console.log(
     `[contrast count] ${file.replace(/^contrast-|\.json$/g, '')} ${at ?? '?'}: ${String(results.length)}`,
   );
+  // TEMPORARY: every ratio in the log, to compare scales.
+  for (const r of results)
+    console.log(
+      `[contrast ratio] ${file} | ${at ?? '?'} | ${r.what} | ${r.token} | ${String(r.ratio)}`,
+    );
   const failing = results.filter((r) => r.ratio < r.needed);
   expect(failing, JSON.stringify(failing, null, 2)).toEqual([]);
 }
@@ -482,42 +489,47 @@ for (const [name, width, height, scale] of VIEWS)
   });
 
 // The scroll story runs on a wide screen only (a phone gets the stacked cards).
-atScale(VIEWS[0][3], () => {
-  test('desktop: every dimmed step of the scroll story passes AA against its real background', async ({
-    page,
-  }, info) => {
-    const { story, targets } = await load(page, 1280, 900);
-    if (!story) {
-      // A browser without scroll-driven animation: no step is ever dimmed.
-      info.annotations.push({ type: 'story', description: 'not supported: nothing dimmed' });
-      return;
-    }
-    // The second step current: the first and the third are dimmed.
-    await page.evaluate(() => {
-      const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+// TEMPORARY: at 1x and at the device's own scale.
+for (const [name, scale] of [
+  ['desktop', VIEWS[0][3]],
+  ['desktop-own', undefined],
+] as const)
+  atScale(scale, () => {
+    test(`${name}: every dimmed step of the scroll story passes AA against its real background`, async ({
+      page,
+    }, info) => {
+      const { story, targets } = await load(page, 1280, 900);
+      if (!story) {
+        // A browser without scroll-driven animation: no step is ever dimmed.
+        info.annotations.push({ type: 'story', description: 'not supported: nothing dimmed' });
+        return;
+      }
+      // The second step current: the first and the third are dimmed.
+      await page.evaluate(() => {
+        const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
+        scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+      });
+      await settle(page);
+      const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
+      // Measured where they are: scrolling one to the middle would make it current.
+      await page.waitForFunction(
+        (ids) =>
+          ids.every((id) => {
+            let o = 1;
+            for (
+              let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
+              a;
+              a = a.parentElement
+            )
+              o *= Number(getComputedStyle(a).opacity);
+            return o < 0.9;
+          }),
+        dimmed,
+        { polling: 'raf' },
+      );
+      // Those wholly on screen, below the header, are photographed together.
+      const results = await measureAll(page, await inView(page, dimmed), targets);
+      expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
+      report(results, `contrast-${name}-dimmed-steps.json`, info);
     });
-    await settle(page);
-    const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
-    // Measured where they are: scrolling one to the middle would make it current.
-    await page.waitForFunction(
-      (ids) =>
-        ids.every((id) => {
-          let o = 1;
-          for (
-            let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
-            a;
-            a = a.parentElement
-          )
-            o *= Number(getComputedStyle(a).opacity);
-          return o < 0.9;
-        }),
-      dimmed,
-      { polling: 'raf' },
-    );
-    // Those wholly on screen, below the header, are photographed together.
-    const results = await measureAll(page, await inView(page, dimmed), targets);
-    expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
-    report(results, 'contrast-desktop-dimmed-steps.json', info);
   });
-});
