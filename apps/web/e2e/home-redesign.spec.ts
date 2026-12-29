@@ -581,46 +581,55 @@ const ratio = (a: Rgb, b: Rgb) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-test('the dark footer’s logo mark is Sunset Orange, at least 3:1 against the footer as drawn (decision 0115)', async ({
+test('the dark footer’s logo, white bars and a Sunset Orange arrowhead, at least 3:1 against the footer as drawn (logo v2)', async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('/');
-  const logo = page.locator('.footlogo > img');
+  // The first image is the screen's logo; the second is the print logo, hidden on screen.
+  const logo = page.locator('.footlogo > img:first-child');
   await logo.scrollIntoViewIfNeeded();
   await expect(logo).toBeVisible();
+  await expect(page.locator('.footlogo > img.foot-logo-print')).toBeHidden();
   const box = await logo.boundingBox();
   if (!box) throw new Error('no footer logo');
-  // The mark's tile fills the logo's height and its first fifth; its glyph
-  // starts a quarter of the way into the tile. Sample the tile left of the
-  // glyph, and the footer just left of the logo, from a photograph.
+  // The no-tile mark for dark backgrounds (viewBox 6.148 5.55 444.352 92.58):
+  // the arrowhead's solid middle is at x 89.2, y 53; the top bar's middle at
+  // x 39.2, y 19.9. Sample both, and the footer just left of the logo, from a
+  // photograph.
   const png = PNG.sync.read(await page.screenshot({ scale: 'css' }));
   const at = (x: number, y: number): Rgb => {
     const i = (Math.round(y) * png.width + Math.round(x)) * 4;
     return [png.data[i] ?? 0, png.data[i + 1] ?? 0, png.data[i + 2] ?? 0];
   };
-  const mid = box.y + box.height / 2;
-  const tile = at(box.x + box.width * 0.025, mid);
-  const footer = at(box.x - 8, mid);
+  const point = (x: number, y: number) =>
+    at(box.x + ((x - 6.148) / 444.352) * box.width, box.y + ((y - 5.55) / 92.58) * box.height);
+  const arrow = point(89.2, 53);
+  const bar = point(39.2, 19.9);
+  const footer = at(box.x - 8, box.y + box.height / 2);
   const hex = (c: Rgb) =>
     `#${c
       .map((v) => v.toString(16).padStart(2, '0'))
       .join('')
       .toUpperCase()}`;
   const measured = {
-    tile: hex(tile),
+    arrow: hex(arrow),
+    bar: hex(bar),
     footer: hex(footer),
-    ratio: Number(ratio(tile, footer).toFixed(2)),
+    arrowRatio: Number(ratio(arrow, footer).toFixed(2)),
+    barRatio: Number(ratio(bar, footer).toFixed(2)),
   };
   mkdirSync(SHOTS, { recursive: true });
   writeFileSync(
     new URL('footer-logo-contrast.json', SHOTS),
     `${JSON.stringify(measured, null, 2)}\n`,
   );
-  // Sunset Orange, #FF6B35, give or take the browser's colour handling.
-  for (const [got, want] of tile.map((v, i) => [v, [0xff, 0x6b, 0x35][i] ?? 0] as const))
-    expect(Math.abs(got - want), `${measured.tile} is Sunset Orange`).toBeLessThanOrEqual(4);
-  expect(measured.ratio, JSON.stringify(measured)).toBeGreaterThanOrEqual(3);
+  // Sunset Orange, #FF6B35, and white, give or take the browser's colour handling.
+  for (const [got, want] of arrow.map((v, i) => [v, [0xff, 0x6b, 0x35][i] ?? 0] as const))
+    expect(Math.abs(got - want), `${measured.arrow} is Sunset Orange`).toBeLessThanOrEqual(4);
+  for (const v of bar) expect(v, `${measured.bar} is white`).toBeGreaterThanOrEqual(251);
+  expect(measured.arrowRatio, JSON.stringify(measured)).toBeGreaterThanOrEqual(3);
+  expect(measured.barRatio, JSON.stringify(measured)).toBeGreaterThanOrEqual(3);
 });
 
 test('never scrolls sideways at 320, 390 or 1280px, and the headings say “Ditch the clipboard” once', async ({
