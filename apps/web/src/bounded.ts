@@ -55,27 +55,66 @@ let stalls = 0;
 export const capped = (n: number) => Math.min(SEND_TIMEOUT_MS * 2 ** n, STALL_CAP_MS);
 const stallMs = () => capped(stalls);
 
+/**
+ * How long a send may stay silent after it last moved, `at` ms after it
+ * left, with `sent` bytes of its body reported by then (decision 0125): the
+ * time those bytes would take at FLOOR_BYTES_PER_S still to come, plus
+ * `wait`, never more than BODY_CAP_MS.
+ */
+export const silenceAllowed = (sent: number, at: number, wait: number): number =>
+  Math.min(BODY_CAP_MS, Math.max(0, (sent / FLOOR_BYTES_PER_S) * 1000 - at) + wait);
+
+/** A send of the queue on its way now. */
+interface OnItsWay {
+  controller: AbortController;
+  /** It left after the signal came back: no later "online" gives it up. */
+  afterSignal: boolean;
+  /** The browser said there was no signal when it left. */
+  leftOffline: boolean;
+  /** When it left, and when it last moved (a byte out, or its answer in), if it has. */
+  left: number;
+  movedAt?: number;
+  /** The bytes of its body reported sent when it last moved. */
+  sent: number;
+}
+
 /** The sends on their way now. */
-const onTheirWay = new Set<{ controller: AbortController; afterSignal: boolean }>();
+const onTheirWay = new Set<OnItsWay>();
 /** How often the browser said the signal is back. */
 let signals = 0;
 /** The signal whose own retry has sent nothing yet, or 0: the next send is that retry. */
 let retryPending = 0;
 
 /**
- * The browser says the signal is back. A send that left before then went out
- * on the connection that had none and may never be answered: it is given up
- * now, and the run it belongs to (oneAtATime) sends again at once. The send
- * that follows left after the signal came back, so later calls leave it be;
- * the stall wait still bounds it. Called again and again, it never gives up
- * the send that followed it, so the queue always moves on.
+ * Still moving: it has moved, and not been silent since for longer than the
+ * stall window (SEND_TIMEOUT_MS, never the doubled wait) plus the time the
+ * bytes it reported would take at the floor speed (decision 0125). A send
+ * that has moved nothing at all is not moving.
+ */
+const stillMoving = (s: OnItsWay, now: number): boolean =>
+  s.movedAt !== undefined &&
+  now - s.movedAt <= silenceAllowed(s.sent, s.movedAt - s.left, SEND_TIMEOUT_MS);
+
+/**
+ * The browser says the signal is back. A send that left before then while
+ * the browser said there was no signal, or that is not moving
+ * (`stillMoving`), may never be answered: it is given up now, and the run it
+ * belongs to (oneAtATime) sends again at once. A send that left before then
+ * and is moving bytes is left be (decision 0120, as amended): it may have
+ * left a moment before the event, on the connection that works, and giving
+ * it up would start a large file again from zero. The stall wait bounds it.
+ * The send that follows left after the signal came back, so later calls
+ * leave it be; the stall wait still bounds it. Called again and again, it
+ * never gives up the send that followed it, so the queue always moves on.
  *
  * Returns this signal, for `signalHandled` once its retry has run: a signal
  * whose retry sent nothing (nothing waiting) must not mark a later send,
  * made with no signal, as the one that followed it.
  */
 export function signalBack(): number {
-  for (const s of onTheirWay) if (!s.afterSignal) s.controller.abort();
+  const now = performance.now();
+  for (const s of onTheirWay)
+    if (!s.afterSignal && (s.leftOffline || !stillMoving(s, now))) s.controller.abort();
   signals++;
   retryPending = signals;
   return signals;
@@ -105,22 +144,32 @@ export async function stallBounded<T>(
     wait = SEND_TIMEOUT_MS,
     controller = new AbortController(),
     onStall,
-  }: { wait?: number; controller?: AbortController; onStall?: () => void } = {},
+    onMove,
+  }: {
+    wait?: number;
+    controller?: AbortController;
+    onStall?: () => void;
+    /** Each time it moves, with the bytes of its body reported sent by then. */
+    onMove?: (sent: number) => void;
+  } = {},
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const started = performance.now();
   let sent = 0;
-  const moving = (bytes?: number) => {
-    if (typeof bytes === 'number') sent = bytes;
-    const due = (sent / FLOOR_BYTES_PER_S) * 1000 - (performance.now() - started);
+  const arm = () => {
     clearTimeout(timer);
     timer = setTimeout(
       () => {
         onStall?.();
         controller.abort();
       },
-      Math.min(BODY_CAP_MS, Math.max(0, due) + wait),
+      silenceAllowed(sent, performance.now() - started, wait),
     );
+  };
+  const moving = (bytes?: number) => {
+    if (typeof bytes === 'number') sent = bytes;
+    onMove?.(sent);
+    arm();
   };
   const givenUp = new Promise<never>((_, reject) => {
     controller.signal.addEventListener(
@@ -131,7 +180,7 @@ export async function stallBounded<T>(
       { once: true },
     );
   });
-  moving();
+  arm();
   try {
     const result = await Promise.race([request({ signal: controller.signal, moving }), givenUp]);
     // Given up as its answer arrived: what was read may be cut short.
@@ -157,7 +206,13 @@ export async function bounded<T>(
 ): Promise<T> {
   if (visitor) return stallBounded(request);
   const controller = new AbortController();
-  const mine = { controller, afterSignal: retryPending !== 0 };
+  const mine: OnItsWay = {
+    controller,
+    afterSignal: retryPending !== 0,
+    leftOffline: !navigator.onLine,
+    left: performance.now(),
+    sent: 0,
+  };
   retryPending = 0;
   onTheirWay.add(mine);
   try {
@@ -166,6 +221,10 @@ export async function bounded<T>(
       controller,
       onStall: () => {
         stalls++;
+      },
+      onMove: (sent) => {
+        mine.movedAt = performance.now();
+        mine.sent = sent;
       },
     });
     stalls = 0;

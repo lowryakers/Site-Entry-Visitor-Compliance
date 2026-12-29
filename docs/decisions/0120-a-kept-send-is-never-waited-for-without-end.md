@@ -8,6 +8,7 @@ stand. This adds the rule they were missing: how long a send is waited for.
 bound (its `visitor` option: a flat 8 seconds, no part of the queue); a batch
 refused whole (400, 413) is split, never "try later"; an answer that leaves a
 sign-in out waits the stall wait's doubling before the next send.
+**Narrowed (Lowry, December 29, 2026):** when the signal is back, a send that left before it is given up only if it left while the browser said there was no signal, or has moved no bytes for the stall window (8 seconds, plus decision 0125's time at 16 KB/s for the bytes it reported); one still moving bytes is never cut off and started again from zero.
 
 ## What happened
 
