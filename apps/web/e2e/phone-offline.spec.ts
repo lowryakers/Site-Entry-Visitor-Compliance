@@ -537,16 +537,23 @@ for (const language of ['en', 'es'] as const) {
     const p = PHONE[language];
     await useLanguage(page, language);
     const site = await signUpSiteByRequest(page, `phexp-${language}-${info.project.name}`);
+    await countKeptReads(page);
+    // The phone's clock, at the real time, before its first page. Set for the
+    // first time on an open page, Playwright's clock reads 0 (1970) until the
+    // time is set, and a send on its way then (sent "before it was made") is
+    // one the site refuses: "could not accept it", never this test's 7 days.
+    await page.clock.install();
     await firstVisit(page, site.qrPath, language);
     await signOut(page, language);
     await noSignal(context);
     await page.goto(site.qrPath);
     await secondVisit(page, language);
     const [k] = await keptSignIns(page);
-    // Still no signal 7 days and a minute later, by the phone's clock: opened again.
+    // Still no signal 7 days and a minute later, by the phone's clock: opened
+    // again. Only the phone's own 7 days can end it, and its cleanup is done.
     await page.clock.setSystemTime(Date.now() + SEVEN_DAYS_AND_A_MINUTE);
-    await context.unrouteAll({ behavior: 'ignoreErrors' });
     await page.reload();
+    await settled(page);
     await notSentPage(page, language, p['phone.notSent.signIn.expired']);
     await screenIsSound(page);
     await targetsFitTheDevice(page);
@@ -556,6 +563,11 @@ for (const language of ['en', 'es'] as const) {
     expect(kept).not.toContain(k?.request.clientId ?? 'none');
     expect(kept).not.toContain(k?.request.passToken ?? 'none');
     expect(kept).not.toContain('Ana Phone');
+    // The signal back: nothing is left to send, nothing reaches the site, the note stays.
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await settled(page);
+    await notSentPage(page, language, p['phone.notSent.signIn.expired']);
     expect((await visitsSheet(page)).rows).toHaveLength(1);
     // Sign in again: the form, and the note is gone.
     await page.getByRole('button', { name: p['phone.signInAgain'] }).click();
@@ -1357,11 +1369,15 @@ test('a pass page left open past 7 days with nothing waiting deletes the expired
 }, info) => {
   await useLanguage(page, 'en');
   const site = await signUpSiteByRequest(page, `phidle7d-${info.project.name}`);
+  await countKeptReads(page);
   await page.clock.install();
   await firstVisit(page, site.qrPath, 'en');
   await expect.poll(() => passKept(page)).toHaveLength(1);
   // Ten minutes short of 7 days, the page still open and never touched: kept.
   await page.clock.fastForward(7 * 86_400_000 - 10 * 60_000);
+  // The cleanup the jump set off has ended, so its next 15-minute timer is set
+  // from this time, not from a later one inside the 15 minutes below.
+  await settled(page);
   expect(await passKept(page)).toHaveLength(1);
   // The 7 days pass; within 15 minutes of that, it is gone.
   await page.clock.runFor(15 * 60_000);
