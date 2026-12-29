@@ -98,9 +98,9 @@ main p,main li,.lead{text-wrap:pretty}
 @keyframes pulse-once{50%{scale:1.38}}
 @media screen and (prefers-reduced-motion:no-preference){
   /* Hidden at once, never slid there: only the reveal moves. */
-  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div):not(.is-visible){translate:0 var(--dist-reveal);transition:none}
-  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms)}
-  html.motion-on :is(.lvl,.plan,.panel,.tile.ind,.how-player).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
+  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div):not(.is-visible){translate:0 var(--dist-reveal-lg);transition:none}
+  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div).is-visible{transition:translate var(--dur-reveal) var(--ease-reveal) calc(var(--i,0) * 100ms)}
+  html.motion-on :is(.lvl,.plan,.panel,.tile.ind,.how-player).is-visible{transition:translate var(--dur-reveal) var(--ease-reveal) calc(var(--i,0) * 100ms),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
   html.motion-on.hero-in .hero :is(h1 .beat,.lead,.actions,.fine,.stage .phone,.stage .onsite,.stage .chip){animation:rise-in var(--rd,520ms) var(--ease-out) var(--rl,0ms) backwards}
   html.motion-on.hero-in .hero h1 .beat+.beat{--rl:75ms}
   html.motion-on.hero-in .hero .lead{--rd:420ms;--rl:140ms}
@@ -114,7 +114,7 @@ main p,main li,.lead{text-wrap:pretty}
   html.motion-on.hero-in .hero .stage .chip.c3{--rl:560ms}
   html.motion-on.hero-in .hero .stage .onsite .dot{animation:pulse-once 520ms var(--ease-out) 760ms}
   html.motion-on .hero .sig path{stroke-dasharray:var(--sig-len,170);stroke-dashoffset:var(--sig-len,170)}
-  html.motion-on .hero .sig.sig-on path{stroke-dashoffset:0;transition:stroke-dashoffset 660ms var(--ease-out) var(--sig-delay,0ms)}
+  html.motion-on .hero .sig.sig-on path{stroke-dashoffset:0;transition:stroke-dashoffset 1300ms var(--ease-sig) var(--sig-delay,0ms)}
   html.motion-on.hero-in .hero .sig{--sig-delay:500ms}
   html.motion-on :is(section.story.on-dark,section.closer.on-dark){border-radius:36px 36px 0 0}
   html.motion-on :is(section.story.on-dark,section.closer.on-dark).chapter-flat{border-radius:0;transition:border-radius var(--dur-slow) var(--ease-out)}
@@ -124,17 +124,17 @@ main p,main li,.lead{text-wrap:pretty}
   html.motion-on details.is-moving{overflow:hidden}
   html.motion-on .panel .bar i{transform-origin:left}
   html.motion-on .panel:not(.is-visible) .bar i{transform:scaleX(0)}
-  html.motion-on .panel.is-visible .bar i{transition:transform var(--dur-slow) var(--ease-out) 120ms}
-  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok .cb{animation:pop-in 340ms var(--ease-spring) 180ms backwards}
-  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(2) .cb{animation-delay:260ms}
-  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(3) .cb{animation-delay:340ms}
-  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li{animation:settle-8 var(--dur-base) var(--ease-out) 120ms backwards}
-  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(2){animation-delay:185ms}
-  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(3){animation-delay:250ms}
-  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(4){animation-delay:315ms}
+  html.motion-on .panel.is-visible .bar i{transition:transform 800ms var(--ease-reveal) 200ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok .cb{animation:pop-in 480ms var(--ease-spring) 300ms backwards}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(2) .cb{animation-delay:420ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(3) .cb{animation-delay:540ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li{animation:settle-8 520ms var(--ease-reveal) 220ms backwards}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(2){animation-delay:320ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(3){animation-delay:420ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(4){animation-delay:520ms}
   /* The Captions row travels with the player. */
-  html.motion-on .how-player:not(.is-visible)+.how-tools{translate:0 var(--dist-reveal);transition:none}
-  html.motion-on .how-player.is-visible+.how-tools{transition:translate var(--dur-base) var(--ease-out)}
+  html.motion-on .how-player:not(.is-visible)+.how-tools{translate:0 var(--dist-reveal-lg);transition:none}
+  html.motion-on .how-player.is-visible+.how-tools{transition:translate var(--dur-reveal) var(--ease-reveal)}
 }
 @media screen and (max-width:767px) and (prefers-reduced-motion:no-preference){
   html.motion-on :is(section.story.on-dark,section.closer.on-dark):not(.chapter-flat){border-radius:24px 24px 0 0}
@@ -149,11 +149,11 @@ main p,main li,.lead{text-wrap:pretty}
 @media screen and (max-width:1100px) and (prefers-reduced-motion:no-preference){
   html.motion-on .how-grid .step{position:relative}
   html.motion-on .how-grid .step::before{content:'';position:absolute;left:0;top:40px;bottom:40px;width:4px;border-radius:0 4px 4px 0;background:var(--accent);transform:scaleY(0);transform-origin:top}
-  html.motion-on .how-grid .step.is-visible::before{transform:scaleY(1);transition:transform 480ms var(--ease-out) calc(var(--i,0) * 65ms + 120ms)}
-  html.motion-on .step-2.is-visible:not(.is-settled) .checklist i{animation:pop-in 340ms var(--ease-spring) 80ms backwards}
-  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(2) i{animation-delay:150ms}
-  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(3) i{animation-delay:220ms}
-  html.motion-on .step-3.is-visible:not(.is-settled) .mini-live .dot{animation:pulse-once 520ms var(--ease-out) 360ms}
+  html.motion-on .how-grid .step.is-visible::before{transform:scaleY(1);transition:transform 700ms var(--ease-reveal) calc(var(--i,0) * 100ms + 200ms)}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist i{animation:pop-in 480ms var(--ease-spring) 260ms backwards}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(2) i{animation-delay:380ms}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(3) i{animation-delay:500ms}
+  html.motion-on .step-3.is-visible:not(.is-settled) .mini-live .dot{animation:pulse-once 640ms var(--ease-out) 520ms}
 }
 html.motion-on header.top.nav-scrolled{background:var(--paper);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
 @media print{html.motion-on header.top.nav-scrolled{box-shadow:none}}
@@ -227,11 +227,11 @@ const CSS_HERO = `
 @media (max-width:720px){
   .hero{padding:28px 0 64px}
   .hero h1{margin-top:18px}
-  .stage{height:740px}
+  .stage{height:812px}
   .block{inset:0}
   .sample{left:0;right:0;bottom:12px;text-align:center}
   .phone{left:50%;transform:translateX(-50%);top:112px;width:300px;height:580px}
-  .onsite{left:50%;right:auto;transform:translateX(-50%);bottom:80px;width:min(330px,calc(100% - 36px));padding:14px 16px}
+  .onsite{left:50%;right:auto;transform:translateX(-50%);bottom:46px;width:min(330px,calc(100% - 36px));padding:14px 16px}
   .onsite .person:nth-of-type(n+3){display:none}
   .chip{font-size:13.5px;padding:8px 14px 8px 9px}
   .chip i{width:22px;height:22px}
@@ -467,20 +467,25 @@ section[aria-labelledby="faq"] .sec-head{margin:0}
 .faq-list summary::-webkit-details-marker{display:none}
 .faq-list summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
 .faq-list details[open]>summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
+.faq-list details.is-closing>summary::after{content:'+';background:#fff;color:var(--teal-700);box-shadow:0 0 0 1px var(--line) inset}
 details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
 /* FAQ rows: height by CSS where it can animate to auto, else the script; at once
    for a link into a row (instant), with no script or reduced motion. */
 @media screen and (prefers-reduced-motion:no-preference){
   @supports (interpolate-size:allow-keywords){
     html.motion-on :is(details.faq,details.fine-row){interpolate-size:allow-keywords}
-    html.motion-on :is(details.faq,details.fine-row)::details-content{block-size:0;overflow-y:clip;transition:block-size var(--dur-base) var(--ease-out),content-visibility var(--dur-base) allow-discrete}
+    html.motion-on :is(details.faq,details.fine-row)::details-content{block-size:0;overflow-y:clip;transition:block-size var(--dur-faq) var(--ease-io),content-visibility var(--dur-faq) allow-discrete}
     html.motion-on :is(details.faq,details.fine-row)[open]::details-content{block-size:auto}
     html.motion-on :is(details.faq,details.fine-row).instant::details-content{transition:none}
   }
 }
 @media (prefers-reduced-motion:no-preference){
-  .faq-list summary::after{transition:rotate 280ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
+  .faq-list summary::after{transition:rotate 280ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),scale var(--dur-fast) var(--ease-out)}
   .faq-list details[open]>summary::after{rotate:180deg}
+  .faq-list details.is-closing>summary::after{rotate:none}
+  .faq-list summary:active::after{scale:.9}
+  /* Controls that press visibly drop the grey tap flash; plain links keep it. */
+  .faq-list summary,.btn,.tile.ind{-webkit-tap-highlight-color:transparent}
 }
 @media (hover:hover){
   .faq-list summary:hover::after{box-shadow:0 0 0 1px var(--line) inset,0 0 0 4px rgba(11,59,60,.1)}
@@ -950,7 +955,8 @@ ${closer(signup)}
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v11.js', '/site/motion-v2.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v11.js'],
+      headScripts: ['/site/motion-v3.js'],
       demo: options.demo === true,
       scheduling,
     },

@@ -345,6 +345,7 @@ const BASE_STYLE = `
   /* Motion tokens (decision 0114, addendum 2026-12-29). */
   --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-spring:cubic-bezier(0.34,1.4,0.64,1);--ease-io:cubic-bezier(0.4,0,0.2,1);
   --dur-fast:160ms;--dur-base:320ms;--dur-slow:580ms;--dist-reveal:14px;
+  --dur-reveal:780ms;--dist-reveal-lg:30px;--ease-reveal:cubic-bezier(0.33,0,0.2,1);--ease-sig:cubic-bezier(0.45,0.05,0.35,1);--dur-faq:400ms;
 }
 *{box-sizing:border-box}
 html{scroll-padding-top:84px}
@@ -477,7 +478,7 @@ nav.top a:not(.cta):focus-visible{background-size:calc(100% - 28px) 1.5px}
     .cta:hover{translate:0 -2px}
     .cta:hover:not(:focus-visible){box-shadow:0 12px 24px -12px rgba(200,67,20,.65);transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
   }
-  .menu-btn,.menu-panel a.menu-row{transition:scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-io)}
+  .menu-btn,.menu-panel a.menu-row{-webkit-tap-highlight-color:transparent;transition:scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-io)}
   .menu-btn:active{scale:.93}
   .menu-panel a.menu-row:active{scale:.985}
   details.menu[open]:not(.menu-closing):has(>summary[aria-expanded]) .menu-panel{animation:menu-in 220ms var(--ease-out)}
@@ -525,6 +526,7 @@ export function layout(
   {
     menuScript = true,
     scripts = [],
+    headScripts = [],
     path,
     jsonLd = [],
     demo = false,
@@ -548,6 +550,9 @@ export function layout(
     demo?: boolean;
     /** A page's own scripts, after the menu's: external and versioned (decision 0046). */
     scripts?: readonly string[];
+    /** Scripts that must run before the first paint, in <head> after the styles,
+     * without defer: external and versioned (the front page's motion, decision 0114). */
+    headScripts?: readonly string[];
   } & PageMeta = {},
 ): string {
   const app = escapeHtml(appUrl);
@@ -610,7 +615,12 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link
 ${path === undefined ? '' : jsonLdBlock(structuredData(path, title, jsonLd, lang, about))}
 <link rel="preload" href="/brand/fonts/bricolage-grotesque-display-v1.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_STYLE}${demo ? DEMO_HEADER_STYLE : ''}${style}</style>
-</head>
+${headScripts
+  .map(
+    (src) => `<script src="${escapeHtml(src)}"></script>
+`,
+  )
+  .join('')}</head>
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
