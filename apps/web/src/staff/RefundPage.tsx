@@ -10,9 +10,10 @@ import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
 import { dollars, siteDay } from './format.ts';
+import { PageTitle } from './parts.tsx';
 
-const SECONDARY =
-  'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-field bg-paper px-5 text-base font-semibold text-ink hover:bg-surface active:bg-line';
+/** The page's one column, on the staff app's spacing scale. */
+const COLUMN = 'flex w-full max-w-2xl flex-col gap-4';
 
 export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> }) {
   const { t, language } = useStaffI18n();
@@ -50,20 +51,20 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
     }
   };
 
-  const title = 'text-[1.75rem] leading-tight text-ink outline-none sm:text-[2rem]';
   if (done)
     return (
-      <section className="flex max-w-xl flex-col gap-4">
-        <h1 ref={heading} tabIndex={-1} className={title}>
-          {t('refund.done', { amount: dollars(done.amountCents) })}
-        </h1>
+      <section className={COLUMN}>
+        <PageTitle ref={heading} title={t('refund.done', { amount: dollars(done.amountCents) })} />
         <p>{t('refund.doneStatement')}</p>
         <p className="text-ink-muted">
           {t('refund.doneRecords', {
             date: siteDay(language, done.recordsUntil, done.timeZone),
           })}
         </p>
-        <Link href="/billing" className={`${SECONDARY} self-start`}>
+        <Link
+          href="/billing"
+          className="btn btn-secondary w-full sm:w-auto sm:min-w-72 sm:self-start"
+        >
           {t('refund.back')}
         </Link>
       </section>
@@ -75,10 +76,11 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
   if (offer.state !== 'eligible') return <Redirect to="/billing" replace />;
 
   return (
-    <section className="flex max-w-xl flex-col gap-4">
-      <h1 ref={heading} tabIndex={-1} className={title}>
-        {t('refund.question', { amount: dollars(offer.amountCents) })}
-      </h1>
+    <section className={COLUMN}>
+      <PageTitle
+        ref={heading}
+        title={t('refund.question', { amount: dollars(offer.amountCents) })}
+      />
       <p>{t('refund.records', { date: siteDay(language, offer.recordsUntil, offer.timeZone) })}</p>
       {error && <Notice tone="warning">{error}</Notice>}
       {/* Refunding and keeping the plan carry the same weight. */}
@@ -86,7 +88,7 @@ export function RefundPage({ onRefresh }: { onRefresh: () => Promise<unknown> })
         <Button disabled={busy} onClick={() => void refund()}>
           {t('refund.confirm')}
         </Button>
-        <Link href="/billing" className={SECONDARY}>
+        <Link href="/billing" className="btn btn-secondary">
           {t('cancel.keep')}
         </Link>
       </div>

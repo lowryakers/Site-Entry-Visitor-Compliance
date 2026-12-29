@@ -468,7 +468,7 @@ export function SignUpPage() {
                 <Notice tone="warning" fill>
                   <p>
                     {t('signup.unavailable.before')}{' '}
-                    <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+                    <a href={`mailto:${COMPANY.email}`} className="link">
                       {COMPANY.email}
                     </a>
                     .
@@ -579,7 +579,8 @@ export function SignUpPage() {
       </form>
       {/* Right under the form, so it follows it on every screen. */}
       <div className="flex flex-col gap-3">
-        <Button type="submit" form="signup" disabled={busy || unavailable || loading}>
+        {/* Starting the trial: the screen's one "start" action, in orange. */}
+        <Button type="submit" form="signup" variant="cta" disabled={busy || unavailable || loading}>
           {t('signup.submit')}
         </Button>
         <p className="text-center text-sm text-ink-muted">
