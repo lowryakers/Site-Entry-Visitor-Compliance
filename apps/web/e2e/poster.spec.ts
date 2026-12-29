@@ -52,7 +52,7 @@ test('the poster’s QR code scans to the site’s sign-in link, and the logo sh
 
   // Entrisa's small mark, last, loaded, and still on one printed Letter page.
   const mark = poster.getByRole('img', { name: 'Entrisa', exact: true });
-  await expect(mark).toHaveAttribute('src', '/brand/entrisa-mark-light.svg');
+  await expect(mark).toHaveAttribute('src', '/brand/entrisa-mark-none-v2.svg');
   expect(await mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(
     true,
   );

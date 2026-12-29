@@ -28,7 +28,7 @@ export const escapeHtml = (s: string) =>
  * cards name it, never the app's address. */
 export const WEBSITE = COMPANY.website.replace(/\/+$/, '');
 /** The 1200×630 share card (Open Graph and Twitter). */
-export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa-v3.png`;
+export const SHARE_IMAGE = `${WEBSITE}/brand/og-entrisa-v4.png`;
 
 /**
  * Structured data for search engines, as one JSON-LD block in the head. It is
@@ -84,7 +84,7 @@ export const organization = (): JsonLdNode => ({
   name: COMPANY.legalName,
   brand: { '@type': 'Brand', name: COMPANY.product },
   url: WEBSITE,
-  logo: `${WEBSITE}/brand/entrisa-logo-horizontal-light.png`,
+  logo: `${WEBSITE}/brand/entrisa-logo-horizontal-teal-v2.png`,
   email: COMPANY.email,
   sameAs: [...SAME_AS],
 });
@@ -198,14 +198,16 @@ const FOOTER_GROUPS: readonly { label: keyof typeof SITE_TEXT; groups: readonly 
   { label: 'tools', groups: ['tools'] },
 ];
 
-/** The public site's logo and mark, in the palette's Deep Teal (the app keeps
- * its own, entrisa-logo-horizontal-light.svg). */
-export const SITE_LOGO = '/brand/entrisa-logo-horizontal-deep-teal.svg';
-export const SITE_MARK = '/brand/entrisa-mark-deep-teal.svg';
-/** The dark footer's logo: its mark in Sunset Orange (--accent-on-dark), the
- * wordmark white (decision 0115). The app keeps entrisa-logo-horizontal-dark.svg.
- * test/invariants/contrast.test.ts reads its colours from the file. */
-export const FOOTER_LOGO = '/brand/entrisa-logo-horizontal-dark-sunset.svg';
+/** The public site's logo and mark: the teal-tile logo v2 (docs/brand/BRAND-GUIDE.md). */
+export const SITE_LOGO = '/brand/entrisa-logo-horizontal-teal-v2.svg';
+export const SITE_MARK = '/brand/entrisa-mark-teal-v2.svg';
+/** The dark footer's logo: the no-tile mark for dark backgrounds, white bars and
+ * a Sunset Orange arrowhead, with the white wordmark (logo v2; it replaces the
+ * Sunset Orange mark of decision 0115). In print the footer has no background,
+ * so the no-tile logo for light backgrounds takes its place.
+ * test/invariants/contrast.test.ts reads the colours of both from the files. */
+export const FOOTER_LOGO = '/brand/entrisa-logo-horizontal-none-dark-v2.svg';
+export const FOOTER_LOGO_PRINT = '/brand/entrisa-logo-horizontal-none-v2.svg';
 /** The plant and loading dock panorama under every public page's footer, and
  * the QR to /try beside the footer logo. Versioned by name: cached a year. */
 export const FOOTER_ART = '/brand/footer-plant-panorama-v1.webp';
@@ -384,7 +386,8 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .table-scroll{overflow-x:auto;margin:1rem 0}
 .foot{background:var(--ink);border-top:1px solid rgba(255,255,255,.1);overflow:hidden}
 .footlogo{max-width:1240px;margin:0 auto;padding:56px 32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px}
-.footlogo img{display:block;height:34px;width:auto}
+.footlogo img{display:block;height:30px;width:auto}
+.footlogo .foot-logo-print{display:none}
 /* The live demo's way in beside the footer logo: a QR badge on a desktop, a
    pill on a phone (720px and under), both to /try, both while the demo is on. */
 .foot-qr{display:inline-flex;align-items:center;gap:14px;padding:10px 16px 10px 10px;border:1px solid rgba(246,244,239,.16);border-radius:16px;background:rgba(6,33,34,.28);text-decoration:none;color:#F6F4EF}
@@ -502,7 +505,7 @@ nav.top a:not(.cta):focus-visible{background-size:calc(100% - 28px) 1.5px}
 @keyframes vt-in{from{opacity:0;translate:10px 0}}
 @keyframes vt-out-back{to{opacity:0;translate:10px 0}}
 @keyframes vt-in-back{from{opacity:0;translate:-10px 0}}
-@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
+@media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}.footlogo img{display:none}.footlogo .foot-logo-print{display:block}}
 `;
 
 /** The header's demo rules (decision 0049), sent only while the demo is on, so
@@ -603,11 +606,11 @@ export function layout(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="format-detection" content="telephone=no">
 <title>${escapeHtml(title)}</title>
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon-v2.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon-32x32-v2.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
 <link rel="manifest" href="/site.webmanifest">
-<meta name="theme-color" content="#036E7E">
+<meta name="theme-color" content="#0B3B3C">
 <meta name="description" content="${escapeHtml(description)}">
 ${noindex ? '<meta name="robots" content="noindex">\n' : ''}${canonical ? `<link rel="canonical" href="${canonical}">\n` : ''}${hreflang}${share}
 <meta name="twitter:card" content="summary_large_image">
@@ -624,7 +627,7 @@ ${headScripts
 <body>
 <header class="top${demo ? ' has-demo' : ''}">
   <div class="wrap">
-    <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="146" height="34"></a>
+    <a class="brand" href="/"><img src="${SITE_LOGO}" alt="${COMPANY.product}" width="145" height="34"></a>
     <nav class="top" aria-label="${w('main')}">
       <a class="how" href="/#how-it-works">${w('howItWorks')}</a>
       <a class="pricing" href="/#pricing">${w('pricing')}</a>
@@ -655,7 +658,7 @@ ${headScripts
   </div>
 </header>
 ${body}
-<div class="foot"${footLang}><div class="footlogo"><img src="${FOOTER_LOGO}" alt="" width="146" height="34">${demo ? FOOTER_DEMO : ''}</div>
+<div class="foot"${footLang}><div class="footlogo"><img src="${FOOTER_LOGO}" alt="" width="144" height="30"><img class="foot-logo-print" src="${FOOTER_LOGO_PRINT}" alt="" width="144" height="30">${demo ? FOOTER_DEMO : ''}</div>
 ${footerNav(demo, publicPagesFor({ scheduling }))}
 <footer class="bottom">
   <p>${COMPANY.product} is a product of ${COMPANY.legalName}, ${COMPANY.mailingAddress}.

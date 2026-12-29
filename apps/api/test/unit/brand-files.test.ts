@@ -32,7 +32,7 @@ const referenced = [
       .flatMap((file) =>
         [
           ...readFileSync(file, 'utf8').matchAll(
-            /["'`](\/(?:brand\/[\w./-]+|favicon[\w.-]*|apple-touch-icon\.png|site\.webmanifest|icon-[\w.-]+))["'`]/g,
+            /["'`](\/(?:brand\/[\w./-]+|favicon[\w.-]*|apple-touch-icon[\w.-]*|site\.webmanifest|icon-[\w.-]+))["'`]/g,
           ),
         ].map((m) => m[1] ?? ''),
       ),
@@ -70,13 +70,15 @@ describe('brand files', () => {
   it('finds the references it is meant to check', () => {
     expect(referenced).toEqual(
       expect.arrayContaining([
-        '/favicon.ico',
-        '/favicon-32x32.png',
-        '/apple-touch-icon.png',
+        '/favicon-v2.ico',
+        '/favicon-32x32-v2.png',
+        '/apple-touch-icon-v2.png',
         '/site.webmanifest',
-        '/brand/entrisa-logo-horizontal-deep-teal.svg',
-        '/brand/entrisa-mark-deep-teal.svg',
-        '/brand/entrisa-logo-horizontal-light.png',
+        '/brand/entrisa-logo-horizontal-teal-v2.svg',
+        '/brand/entrisa-mark-teal-v2.svg',
+        '/brand/entrisa-logo-horizontal-none-dark-v2.svg',
+        '/brand/entrisa-logo-horizontal-none-v2.svg',
+        '/brand/entrisa-logo-horizontal-teal-v2.png',
         '/brand/fonts/bricolage-grotesque-display-v1.woff2',
       ]),
     );
@@ -91,6 +93,29 @@ describe('brand files', () => {
         expect(res.rawPayload.equals(readFileSync(join(PUBLIC, path))), path).toBe(true);
       }
     }
+  });
+
+  it('still serves the files that emails already sent, and old bookmarks, point at', async () => {
+    // Logo v2 adds files under new names; the old ones stay, so an email sent
+    // before it still shows its logo, and /favicon.ico (asked for by name)
+    // carries the new icon.
+    for (const path of [
+      '/brand/entrisa-logo-horizontal-light.png',
+      '/brand/og-entrisa-v3.png',
+      '/favicon.ico',
+      '/favicon-32x32.png',
+      '/apple-touch-icon.png',
+      '/icon-192.png',
+      '/icon-maskable-512.png',
+    ]) {
+      const res = await app.inject({ method: 'GET', url: path });
+      expect(res.statusCode, path).toBe(200);
+    }
+    expect(
+      readFileSync(join(PUBLIC, 'favicon.ico')).equals(
+        readFileSync(join(PUBLIC, 'favicon-v2.ico')),
+      ),
+    ).toBe(true);
   });
 
   it('versions the public site’s scripts by name, keeps them a year, and serves every one a page loads', async () => {
@@ -153,6 +178,15 @@ describe('brand files', () => {
         'footer-plant-panorama-v1.webp',
         'footer-qr-try-v1.svg',
         'og-entrisa-v3.png',
+        'og-entrisa-v4.png',
+        'entrisa-mark-teal-v2.svg',
+        'entrisa-mark-none-v2.svg',
+        'entrisa-mark-none-dark-v2.svg',
+        'entrisa-logo-horizontal-teal-v2.svg',
+        'entrisa-logo-horizontal-teal-v2.png',
+        'entrisa-logo-horizontal-none-v2.svg',
+        'entrisa-logo-horizontal-none-dark-v2.svg',
+        'entrisa-logo-horizontal-one-color-v2.svg',
       ]),
     );
     for (const name of versioned) {
@@ -163,8 +197,8 @@ describe('brand files', () => {
         expect(res.headers['cache-control'], name).toBe('public, max-age=31536000, immutable');
       }
     }
-    for (const name of readdirSync(join(PUBLIC, 'brand')).filter((n) =>
-      /^entrisa-.*\.(svg|png)$/.test(n),
+    for (const name of readdirSync(join(PUBLIC, 'brand')).filter(
+      (n) => /^entrisa-.*\.(svg|png)$/.test(n) && !versioned.includes(n),
     )) {
       const res = await app.inject({ method: 'GET', url: `/brand/${name}` });
       expect(res.statusCode, name).toBe(200);
@@ -174,10 +208,10 @@ describe('brand files', () => {
 
   it('has a manifest listing the four app icons, each the size it says', () => {
     expect(manifest.icons.map((i) => `${i.src} ${i.purpose}`).sort()).toEqual([
-      '/icon-192.png any',
-      '/icon-512.png any',
-      '/icon-maskable-192.png maskable',
-      '/icon-maskable-512.png maskable',
+      '/icon-192-v2.png any',
+      '/icon-512-v2.png any',
+      '/icon-maskable-192-v2.png maskable',
+      '/icon-maskable-512-v2.png maskable',
     ]);
     for (const icon of manifest.icons) {
       expect(icon.type).toBe('image/png');
@@ -191,7 +225,7 @@ describe('brand files', () => {
         theme_color: string;
       }
     ).theme_color;
-    expect(theme).toBe('#036E7E');
+    expect(theme).toBe('#0B3B3C');
     const indexHtml = readFileSync(join(REPO, 'apps/web/index.html'), 'utf8');
     expect(indexHtml).toContain(`<meta name="theme-color" content="${theme}" />`);
     const site = (await app.inject({ method: 'GET', url: '/terms' })).body;
@@ -199,11 +233,27 @@ describe('brand files', () => {
   });
 
   it('keeps the favicon PNGs at their named sizes', () => {
-    for (const name of readdirSync(PUBLIC).filter((n) => /^favicon-\d+x\d+\.png$/.test(n)))
+    const favicons = readdirSync(PUBLIC).filter((n) => /^favicon-\d+x\d+(-v\d+)?\.png$/.test(n));
+    expect(favicons).toEqual(
+      expect.arrayContaining([
+        'favicon-16x16-v2.png',
+        'favicon-32x32-v2.png',
+        'favicon-48x48-v2.png',
+      ]),
+    );
+    for (const name of favicons)
       expect(pngSize(join(PUBLIC, name)), name).toBe(/(\d+x\d+)/.exec(name)?.[1]);
-    expect(pngSize(join(PUBLIC, 'apple-touch-icon.png'))).toBe('180x180');
-    // An ICO starts with reserved 0, type 1 (icon), then the image count.
-    const ico = readFileSync(join(PUBLIC, 'favicon.ico'));
-    expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 3]);
+    for (const name of ['apple-touch-icon.png', 'apple-touch-icon-v2.png'])
+      expect(pngSize(join(PUBLIC, name)), name).toBe('180x180');
+    for (const name of ['favicon.ico', 'favicon-v2.ico']) {
+      // An ICO starts with reserved 0, type 1 (icon), then the image count.
+      const ico = readFileSync(join(PUBLIC, name));
+      expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)], name).toEqual([
+        0, 1, 3,
+      ]);
+    }
+    // The new icon holds 16, 32 and 48 px images, in that order.
+    const ico = readFileSync(join(PUBLIC, 'favicon-v2.ico'));
+    expect([0, 1, 2].map((i) => ico.readUInt8(6 + 16 * i))).toEqual([16, 32, 48]);
   });
 });

@@ -10,8 +10,10 @@ describe('the Entrisa mark in PDFs', () => {
     expect(mark.size).toBe(100);
     expect(mark.paths.length).toBe((svg.match(/<path /g) ?? []).length);
     for (const p of mark.paths) expect(svg).toContain(`<path d="${p.d}" fill="${p.fill}"/>`);
-    expect(mark.paths.map((p) => p.fill)).toEqual(['#036E7E', ...Array<string>(4).fill('#FFFFFF')]);
-    expect(mark.translate).toEqual([1.945, 0]);
+    // The no-tile mark for light backgrounds (logo v2): three Deep Teal bars
+    // and the dark Sunset Orange arrowhead, no tile, no offset.
+    expect(mark.paths.map((p) => p.fill)).toEqual(['#0B3B3C', '#0B3B3C', '#C84314', '#0B3B3C']);
+    expect(mark.translate).toEqual([0, 0]);
   });
 
   it('refuses a file that is not the plain square mark, rather than draw something else', () => {

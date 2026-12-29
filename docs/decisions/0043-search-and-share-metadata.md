@@ -76,3 +76,10 @@ renders it from an HTML template in Chromium at 1200×630 (scale 1), from the
 site's own font and logo files. The rule above holds: `og-entrisa-v2.png` is
 removed, and the next change to the picture is `og-entrisa-v4.png`, made by
 raising the script's version.
+
+## Addendum (December 29, 2026)
+
+The share image is now `/brand/og-entrisa-v4.png` (1200×630), the same card
+with the new teal-tile logo v2 (`entrisa-logo-horizontal-teal-v2.svg`,
+`docs/brand/BRAND-GUIDE.md`); its words and layout are unchanged.
+`og-entrisa-v3.png` stays in place for caches that hold it.

@@ -13,9 +13,11 @@ const escape = (s: string) =>
     .replace(/'/g, '&#39;');
 
 // A PNG: many mail clients (Gmail, Outlook) do not show SVG images.
-export const EMAIL_LOGO_PATH = '/brand/entrisa-logo-horizontal-light.png';
+// The teal-tile logo v2 (docs/brand/BRAND-GUIDE.md); the old
+// entrisa-logo-horizontal-light.png stays served for emails already sent.
+export const EMAIL_LOGO_PATH = '/brand/entrisa-logo-horizontal-teal-v2.png';
 
-const TEAL = '#036E7E';
+const TEAL = '#0B3B3C';
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 /** When a template names no button: the plain words, in English. */
 const DEFAULT_CTA: Cta = {
@@ -92,7 +94,7 @@ export function textToHtml(text: string, publicUrl: string, cta?: Cta): string {
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#ffffff">
 <div style="max-width:560px;margin:0 auto;padding:24px 20px;font-family:${FONT};font-size:16px;line-height:1.5;color:#0f172a">
-<div style="padding-bottom:20px"><img src="${logo}" width="137" height="32" alt="Entrisa" style="display:block;border:0;height:32px;width:137px"></div>
+<div style="padding-bottom:20px"><img src="${logo}" width="136" height="32" alt="Entrisa" style="display:block;border:0;height:32px;width:136px"></div>
 ${paragraphs}
 </div>
 </body></html>`;

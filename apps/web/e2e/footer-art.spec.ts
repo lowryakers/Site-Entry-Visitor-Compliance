@@ -108,7 +108,7 @@ for (const path of PAGES) {
       await expect(badge.locator('img')).toHaveAttribute('alt', '');
       await expect(page.locator('a.foot-try-m')).toBeHidden();
       // On the right of the logo row.
-      const logo = await page.locator('.footlogo > img').boundingBox();
+      const logo = await page.locator('.footlogo > img:first-child').boundingBox();
       const box = await badge.boundingBox();
       if (!logo || !box) throw new Error('no logo or badge');
       expect(box.x).toBeGreaterThan(logo.x + logo.width);
@@ -166,7 +166,7 @@ for (const path of PAGES) {
         'rgb(255, 107, 53)',
       );
       await expect(page.locator('a.foot-qr')).toBeHidden();
-      const logo = await page.locator('.footlogo > img').boundingBox();
+      const logo = await page.locator('.footlogo > img:first-child').boundingBox();
       const box = await pill.boundingBox();
       if (!logo || !box) throw new Error('no logo or pill');
       expect(box.height).toBeGreaterThanOrEqual(44);

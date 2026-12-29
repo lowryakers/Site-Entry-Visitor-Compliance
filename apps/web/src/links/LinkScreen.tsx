@@ -41,7 +41,7 @@ export function LinkScreen({
     <div className="brand-page flex min-h-dvh flex-col md:text-lg md:[--spacing-touch:3.5rem] md:[--text-base:1.125rem]">
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-6">
         <header className="flex min-h-14 items-center justify-between gap-3">
-          <EntrisaLogo variant="horizontal-deep-teal" height={28} className="shrink-0" />
+          <EntrisaLogo variant="horizontal-teal" height={28} className="shrink-0" />
           <LanguageToggle />
         </header>
         <main className="flex flex-col gap-6 pt-8 sm:pt-12">

@@ -12,16 +12,16 @@ spoken words are drawn: they are in the caption tracks. Two cuts, both
 recorded from the same `scenes.ts`, each in two shapes, wide 1920×1080 for
 desktops and tall 1080×1350 for phones:
 
-- `how-it-works-v10.mp4`, `how-it-works-tall-v10.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
+- `how-it-works-v11.mp4`, `how-it-works-tall-v11.mp4`: all five scenes, recorded with scheduling on (setup, a phone check-in with a
   health stop, On site, the auditor export, and booking a delivery, recorded
   as two clips: the phone booking, then the staff Schedule).
-- `how-it-works-core-v10.mp4`, `how-it-works-core-tall-v10.mp4`: the first four, recorded separately with
+- `how-it-works-core-v11.mp4`, `how-it-works-core-tall-v11.mp4`: the first four, recorded separately with
   scheduling off, so the staff screens show no Schedule tab and Setup no
   Scheduling section. The front page shows this one while scheduling is off
   for customers (`SCHEDULING_ENABLED`), so it never advertises booking.
-- `how-it-works-poster-v6.jpg`, `how-it-works-poster-tall-v6.jpg`: the pass,
+- `how-it-works-poster-v7.jpg`, `how-it-works-poster-tall-v7.jpg`: the pass,
   from the full cut's check-in scene. The caption tracks are
-  `how-it-works(-core)-captions-(en|es)-v10.vtt`.
+  `how-it-works(-core)-captions-(en|es)-v11.vtt`.
 
 Both run at a fixed, made-up moment, Friday, December 11, 2026, 10:00 AM in
 Denver, for the database, the API and the browser alike.
@@ -131,7 +131,7 @@ draws the new pictures and copies each cut's sound from the previous
 version's committed file as it is (`-map 1:a:0 -c:a copy`), so no Kokoro is
 needed; it stops if the new pictures are not as long as the old file. Then
 delete the previous version's files. Version 7 was made this way; version 8
-was not (its timing is new).
+was not (its timing is new). Version 11 was (logo v2 over version 10's sound).
 
 **Only the wide shots changed?** (a closer crop, the same timing) Record,
 then `node video/assemble.ts --wide-only`. It draws the wide cuts only and

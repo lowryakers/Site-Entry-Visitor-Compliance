@@ -153,22 +153,25 @@ export const READING: Partial<Record<string, Reading>> = {
  * The posters carry it. 4 was the Deep Teal and warm white look (the floating
  * card, the opener and the end card); 5 is one style throughout (decision
  * 0118): a headline per shot instead of the caption pills, tight crops, rings;
- * 6 pins every headline to one anchor (decision 0121), so the pass poster moves. */
-export const VERSION = 6;
+ * 6 pins every headline to one anchor (decision 0121), so the pass poster moves;
+ * 7 is the same look with the Entrisa logo v2 (docs/brand/BRAND-GUIDE.md). */
+export const VERSION = 7;
 /** The video files' own version: from 4 they carry sound (voiceover and music);
  * 5 is the Kokoro voiceover; 6 is the same files under new names, so no phone
  * keeps a bad cached copy (decision 0061); 7 is the new look (VERSION 4) over
  * version 6's sound, unchanged; 8 is VERSION 5, timed to the voice, with the
  * sound made again; 9 adds the hook and the wrap, holds each scene's last
- * headline, pins the headlines and smooths the push-in (decision 0121). Posters
- * keep VERSION; each name changes only with its file. */
-export const MP4_VERSION = 10;
+ * headline, pins the headlines and smooths the push-in (decision 0121); 11 is
+ * VERSION 7 (logo v2) over version 10's sound, copied as it is. Posters keep
+ * VERSION; each name changes only with its file. */
+export const MP4_VERSION = 11;
 /** The caption tracks' own version. 7 was the same text as 6 under new names,
  * served like the videos (strong ETag, ranges) and attached by script after the
  * video's metadata loads, because a <track> in the HTML breaks playback on
  * iOS 18.7 (decision 0062). 8 is the same words at the new timing; 9 adds the
- * hook and the wrap, at the v9 timing; 10 is the v10 timing. */
-export const CAPTIONS_VERSION = 10;
+ * hook and the wrap, at the v9 timing; 10 is the v10 timing; 11 is the same
+ * words and timing under new names, published with the v11 videos. */
+export const CAPTIONS_VERSION = 11;
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 

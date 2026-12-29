@@ -76,7 +76,7 @@ describe('a sign-in email’s HTML', () => {
     const html = textToHtml(`Sign in:\n\n${link}`, PUBLIC_URL);
     const table = html.slice(html.indexOf('<table'), html.indexOf('</table>'));
     expect(table).not.toMatch(/class=|<img|<script/);
-    expect(table).toContain('background:#036E7E');
+    expect(table).toContain('background:#0B3B3C');
     expect(table).toContain('color:#ffffff');
     expect(table).toContain('font-size:16px');
     expect(table).toContain('font-weight:700');
@@ -113,7 +113,7 @@ describe('other addresses', () => {
     ]) {
       const html = textToHtml(`Hi\n\n${url}`, PUBLIC_URL);
       expect(html, url).not.toContain('<table');
-      expect(html, url).toContain(`<a href="${url}" style="color:#036E7E;word-break:break-all">`);
+      expect(html, url).toContain(`<a href="${url}" style="color:#0B3B3C;word-break:break-all">`);
     }
   });
 
