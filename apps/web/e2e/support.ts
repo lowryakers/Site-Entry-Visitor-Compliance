@@ -68,19 +68,29 @@ export const scrollSettled = (page: Page) =>
  */
 export const settleHome = (page: Page) =>
   page.evaluate(async () => {
+    const start = performance.now();
     // Two frames: the motion script's own scroll handler (one frame after the
     // scroll) has run, so whatever it starts is finished below.
     for (let n = 0; n < 2; n += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const work = performance.now();
+    // Only what is not settled yet is touched: classList.add writes the class
+    // attribute even when it changes nothing, and every write sends the
+    // browser back to restyle what it holds.
+    const add = (el: Element, ...names: string[]) => {
+      const missing = names.filter((name) => !el.classList.contains(name));
+      if (missing.length > 0) el.classList.add(...missing);
+    };
     // The elements motion-v3.js reveals (its `items`).
     for (const el of document.querySelectorAll<HTMLElement>(
       'main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div',
     )) {
-      el.classList.add('is-visible', 'is-settled');
-      el.style.removeProperty('--i');
+      add(el, 'is-visible', 'is-settled');
+      if (el.style.getPropertyValue('--i')) el.style.removeProperty('--i');
     }
     for (const el of document.querySelectorAll('section.story.on-dark,section.closer.on-dark'))
-      el.classList.add('chapter-flat');
-    document.querySelector('.hero .sig')?.classList.add('sig-on');
+      add(el, 'chapter-flat');
+    const sig = document.querySelector('.hero .sig');
+    if (sig) add(sig, 'sig-on');
     for (const a of document.getAnimations()) {
       if (a.timeline !== document.timeline) continue;
       const pseudo = (a.effect as KeyframeEffect | null)?.pseudoElement ?? '';
@@ -91,6 +101,8 @@ export const settleHome = (page: Page) =>
         // An endless one cannot finish (none on the page now).
       }
     }
+    // How long the two frames took, and the rest (for a test that times it).
+    return { frames: work - start, work: performance.now() - work };
   });
 
 /** Nothing on a phone should ever scroll sideways. */

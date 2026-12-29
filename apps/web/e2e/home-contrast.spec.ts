@@ -69,7 +69,10 @@ const phases = {
     this.counts.set(name, (this.counts.get(name) ?? 0) + n);
   },
   line() {
-    const timed = [...this.ms.values()].reduce((a, b) => a + b, 0);
+    // Parts of a phase ('settle frames' of 'settle') are not counted twice.
+    const timed = [...this.ms]
+      .filter(([name]) => !name.includes(' '))
+      .reduce((sum, [, ms]) => sum + ms, 0);
     const rest = performance.now() - this.started - timed;
     return [`total ${String(Math.round(performance.now() - this.started))}ms`]
       .concat(
@@ -167,7 +170,11 @@ async function findTargets(page: Page, story: boolean): Promise<Target[]> {
 }
 
 /** The page settled (settleHome), timed. */
-const settle = (page: Page) => phases.time('settle', () => settleHome(page));
+const settle = async (page: Page) => {
+  const { frames, work } = await phases.time('settle', () => settleHome(page));
+  phases.add('settle frames', frames);
+  phases.add('settle work', work);
+};
 
 interface Seen {
   id: number;
@@ -275,12 +282,12 @@ async function measureAll(page: Page, seen: Seen[], targets: Target[]) {
         }
         if (found < worst) worst = found;
       }
-    phases.tally('pixels', Math.max(0, x1 - x0) * Math.max(0, y1 - y0));
+    phases.tally('pixels read', Math.max(0, x1 - x0) * Math.max(0, y1 - y0));
     const large = target.size >= 24 || (target.size >= 18.66 && target.weight >= 700);
     const needed = target.token === 'dimmed step' ? 4.5 : large ? 3 : 4.5;
     return { ...target, alpha: Number(alpha.toFixed(2)), ratio: Number(worst.toFixed(2)), needed };
   });
-  phases.add('pixel loop', performance.now() - pixels);
+  phases.add('pixels', performance.now() - pixels);
   return results;
 }
 
@@ -345,14 +352,24 @@ async function measureWhole(page: Page, targets: Target[]) {
   return results;
 }
 
+/** Each view and the scale it is drawn at. The desktop at 1x, as a desktop
+ * screen mostly is: the device's own 3x (an iPhone's) drew nine times the
+ * pixels in every frame and photograph for no gain, since every photograph is
+ * taken at CSS pixels. The phone at the device's own scale. */
 const VIEWS = [
-  ['desktop', 1280, 900],
-  ['phone', 390, 844],
+  ['desktop', 1280, 900, 1],
+  ['phone', 390, 844, undefined],
 ] as const;
+/** Tests defined by `define`, drawn at `scale` (or the device's own). */
+const atScale = (scale: number | undefined, define: () => void) => {
+  test.describe(() => {
+    if (scale) test.use({ deviceScaleFactor: scale });
+    define();
+  });
+};
 /** The page in three parts, by where each target's top is: every target in
  * exactly one. One test for each, so each stays well inside the time limit in
- * WebKit, where every frame drawn on a desktop at the iPhone's 3x takes a third
- * of a second or more, and the waits for the page to stand still add up. */
+ * WebKit, where every frame and photograph is slow. */
 const PARTS = [
   ['top', 0, 1 / 3],
   ['middle', 1 / 3, 2 / 3],
@@ -382,7 +399,7 @@ async function load(page: Page, width: number, height: number) {
   const count = (token: string) => targets.filter((t) => t.token === token).length;
   test.info().annotations.push({
     type: 'targets',
-    description: `${String(width)}x${String(height)}: ${String(targets.length)} (--accent ${String(count('--accent'))}, --accent-on-dark ${String(count('--accent-on-dark'))}, dimmed step ${String(count('dimmed step'))})`,
+    description: `${String(width)}x${String(height)} at ${String(await page.evaluate(() => devicePixelRatio))}x: ${String(targets.length)} (--accent ${String(count('--accent'))}, --accent-on-dark ${String(count('--accent-on-dark'))}, dimmed step ${String(count('dimmed step'))})`,
   });
   return { story, targets };
 }
@@ -400,93 +417,100 @@ function report(results: Result[], file: string, info: TestInfo) {
   expect(failing, JSON.stringify(failing, null, 2)).toEqual([]);
 }
 
-for (const [name, width, height] of VIEWS)
-  for (const [part, from, to] of PARTS)
-    test(`${name}, ${part} of the page: every accent used as text passes AA against its real background`, async ({
-      page,
-    }, info) => {
-      const { targets } = await load(page, width, height);
-      const mine = targets.filter((t) => t.token !== 'dimmed step' && t.at >= from && t.at < to);
-      const results = await measureWhole(page, mine);
-      expect(results.map((r) => r.id).sort((a, b) => a - b)).toEqual(mine.map((t) => t.id));
-      report(results, `contrast-${name}-${part}.json`, info);
-    });
+for (const [name, width, height, scale] of VIEWS)
+  atScale(scale, () => {
+    for (const [part, from, to] of PARTS)
+      test(`${name}, ${part} of the page: every accent used as text passes AA against its real background`, async ({
+        page,
+      }, info) => {
+        const { targets } = await load(page, width, height);
+        const mine = targets.filter((t) => t.token !== 'dimmed step' && t.at >= from && t.at < to);
+        const results = await measureWhole(page, mine);
+        expect(results.map((r) => r.id).sort((a, b) => a - b)).toEqual(mine.map((t) => t.id));
+        report(results, `contrast-${name}-${part}.json`, info);
+      });
+  });
 
 // The hero's price and trial line, every element of it with text of its own
 // (the line and its Pricing link), whatever colour it is drawn in, against the
 // real hero behind it: 4.5:1 (it is small text), on a desktop and a phone.
-for (const [name, width, height] of VIEWS)
-  test(`${name}: the hero's price and trial line passes AA against its real background`, async ({
-    page,
-  }, info) => {
-    const { targets } = await load(page, width, height);
-    const line = await page.evaluate((first) => {
-      const els = [...document.querySelectorAll<HTMLElement>('.hero .fine, .hero .fine *')].filter(
-        (el) =>
+for (const [name, width, height, scale] of VIEWS)
+  atScale(scale, () => {
+    test(`${name}: the hero's price and trial line passes AA against its real background`, async ({
+      page,
+    }, info) => {
+      const { targets } = await load(page, width, height);
+      const line = await page.evaluate((first) => {
+        const els = [
+          ...document.querySelectorAll<HTMLElement>('.hero .fine, .hero .fine *'),
+        ].filter((el) =>
           [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()),
-      );
-      const parse = (c: string) =>
-        (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
-      return els.map((el, i) => {
-        const s = getComputedStyle(el);
-        el.dataset.contrast = String(first + i);
-        return {
-          id: first + i,
-          at: 0,
-          what: `hero line <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}"`,
-          token: 'hero line',
-          size: parseFloat(s.fontSize),
-          weight: Number(s.fontWeight),
-          fg: parse(s.color),
-        };
-      });
-    }, targets.length);
-    // The line itself and its link.
-    expect(line.map((t) => t.what)).toEqual([
-      expect.stringMatching(/^hero line <p> /),
-      expect.stringMatching(/^hero line <a> "\$\d+\/month per location"$/),
-    ]);
-    const results = await measureWhole(page, line);
-    expect(results.map((r) => r.id)).toEqual(line.map((t) => t.id));
-    expect(results.every((r) => r.needed === 4.5)).toBe(true);
-    report(results, `contrast-${name}-hero-line.json`, info);
+        );
+        const parse = (c: string) =>
+          (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
+        return els.map((el, i) => {
+          const s = getComputedStyle(el);
+          el.dataset.contrast = String(first + i);
+          return {
+            id: first + i,
+            at: 0,
+            what: `hero line <${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}"`,
+            token: 'hero line',
+            size: parseFloat(s.fontSize),
+            weight: Number(s.fontWeight),
+            fg: parse(s.color),
+          };
+        });
+      }, targets.length);
+      // The line itself and its link.
+      expect(line.map((t) => t.what)).toEqual([
+        expect.stringMatching(/^hero line <p> /),
+        expect.stringMatching(/^hero line <a> "\$\d+\/month per location"$/),
+      ]);
+      const results = await measureWhole(page, line);
+      expect(results.map((r) => r.id)).toEqual(line.map((t) => t.id));
+      expect(results.every((r) => r.needed === 4.5)).toBe(true);
+      report(results, `contrast-${name}-hero-line.json`, info);
+    });
   });
 
 // The scroll story runs on a wide screen only (a phone gets the stacked cards).
-test('desktop: every dimmed step of the scroll story passes AA against its real background', async ({
-  page,
-}, info) => {
-  const { story, targets } = await load(page, 1280, 900);
-  if (!story) {
-    // A browser without scroll-driven animation: no step is ever dimmed.
-    info.annotations.push({ type: 'story', description: 'not supported: nothing dimmed' });
-    return;
-  }
-  // The second step current: the first and the third are dimmed.
-  await page.evaluate(() => {
-    const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
-    scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+atScale(VIEWS[0][3], () => {
+  test('desktop: every dimmed step of the scroll story passes AA against its real background', async ({
+    page,
+  }, info) => {
+    const { story, targets } = await load(page, 1280, 900);
+    if (!story) {
+      // A browser without scroll-driven animation: no step is ever dimmed.
+      info.annotations.push({ type: 'story', description: 'not supported: nothing dimmed' });
+      return;
+    }
+    // The second step current: the first and the third are dimmed.
+    await page.evaluate(() => {
+      const r = (document.querySelector('.step-2 .step-copy') as Element).getBoundingClientRect();
+      scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: 'instant' });
+    });
+    await settle(page);
+    const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
+    // Measured where they are: scrolling one to the middle would make it current.
+    await page.waitForFunction(
+      (ids) =>
+        ids.every((id) => {
+          let o = 1;
+          for (
+            let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
+            a;
+            a = a.parentElement
+          )
+            o *= Number(getComputedStyle(a).opacity);
+          return o < 0.9;
+        }),
+      dimmed,
+      { polling: 'raf' },
+    );
+    // Those wholly on screen, below the header, are photographed together.
+    const results = await measureAll(page, await inView(page, dimmed), targets);
+    expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
+    report(results, 'contrast-desktop-dimmed-steps.json', info);
   });
-  await settle(page);
-  const dimmed = targets.filter((t) => t.token === 'dimmed step').map((t) => t.id);
-  // Measured where they are: scrolling one to the middle would make it current.
-  await page.waitForFunction(
-    (ids) =>
-      ids.every((id) => {
-        let o = 1;
-        for (
-          let a: Element | null = document.querySelector(`[data-contrast="${String(id)}"]`);
-          a;
-          a = a.parentElement
-        )
-          o *= Number(getComputedStyle(a).opacity);
-        return o < 0.9;
-      }),
-    dimmed,
-    { polling: 'raf' },
-  );
-  // Those wholly on screen, below the header, are photographed together.
-  const results = await measureAll(page, await inView(page, dimmed), targets);
-  expect(results.filter((r) => r.token === 'dimmed step').length).toBeGreaterThan(0);
-  report(results, 'contrast-desktop-dimmed-steps.json', info);
 });

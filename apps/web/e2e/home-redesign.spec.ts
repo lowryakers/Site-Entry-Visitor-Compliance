@@ -514,7 +514,9 @@ test('the hero offers the trial (and the demo, while it is on), and its price an
 
 // One test per card, each opened from the page as it loads (food open), so
 // each stays well inside the time limit in WebKit, where every click waits out
-// several slow frames. The last also shows the open card on a phone.
+// several slow frames. Photographed at CSS pixels (a desktop at an iPhone's 3x
+// is 3840px wide, and each such photograph costs a second or more). The open
+// card on a phone is its own test, below.
 const INDUSTRIES = ['food', 'logistics', 'manufacturing'] as const;
 for (const key of INDUSTRIES)
   test(`the open industry card shows a check badge and a white ring, clear of its words: ${key}`, async ({
@@ -549,12 +551,21 @@ for (const key of INDUSTRIES)
       'rgb(255, 255, 255) 0px 0px 0px 3px inset',
     );
     await page.locator('[aria-labelledby="who"]').scrollIntoViewIfNeeded();
-    await shot(page, `desktop-industry-${key}`);
-    if (key !== INDUSTRIES.at(-1)) return;
-    await page.setViewportSize(PHONE);
-    await page.locator('.ind.is-active').scrollIntoViewIfNeeded();
-    await shot(page, 'phone-industry');
+    await shot(page, `desktop-industry-${key}`, false, true);
   });
+
+// The open card on a phone, for review: the last card, opened at the phone's size.
+test('the open industry card on a phone, for review', async ({ page }) => {
+  await keepViewTransitions(page);
+  await page.setViewportSize(PHONE);
+  await page.goto('/');
+  const card = page.locator(`.ind[data-ind="${INDUSTRIES.at(-1) ?? ''}"]`);
+  await card.locator('.ind-btn').click();
+  await expect(card).toHaveClass(/is-active/);
+  await viewTransitionDone(page);
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, 'phone-industry');
+});
 
 /** sRGB relative luminance and the WCAG ratio of two pixels. */
 type Rgb = readonly [number, number, number];
