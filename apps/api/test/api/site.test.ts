@@ -124,9 +124,9 @@ describe('the front page', () => {
     for (const url of PUBLIC_PAGES) {
       const html = (await get(url)).body;
       expect(html).toMatch(
-        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-deep-teal\.svg" alt="Entrisa"[^>]*><\/a>/,
+        /<a class="brand" href="\/"><img src="\/brand\/entrisa-logo-horizontal-teal-v2\.svg" alt="Entrisa"[^>]*><\/a>/,
       );
-      expect(html).toContain('<link rel="icon" href="/favicon.ico"');
+      expect(html).toContain('<link rel="icon" href="/favicon-v2.ico"');
       expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
     }
   });
@@ -1079,7 +1079,7 @@ describe('search results and share cards (decision 0043)', () => {
       expect(meta(html, 'og:url'), url).toBe(`https://entrisa.com${url}`);
       expect(meta(html, 'og:type'), url).toBe('website');
       expect(meta(html, 'og:site_name'), url).toBe('Entrisa');
-      expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa-v3.png');
+      expect(meta(html, 'og:image'), url).toBe('https://entrisa.com/brand/og-entrisa-v4.png');
       expect(meta(html, 'og:locale'), url).toBe(langOf(html) === 'es' ? 'es_US' : 'en_US');
       expect(meta(html, 'twitter:card'), url).toBe('summary_large_image');
       expect(meta(html, 'twitter:image'), url).toBe(meta(html, 'og:image'));
@@ -1090,7 +1090,7 @@ describe('search results and share cards (decision 0043)', () => {
 
   it('has the share image, 1200×630, where the cards say', () => {
     const png = readFileSync(
-      new URL('../../../web/public/brand/og-entrisa-v3.png', import.meta.url),
+      new URL('../../../web/public/brand/og-entrisa-v4.png', import.meta.url),
     );
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);

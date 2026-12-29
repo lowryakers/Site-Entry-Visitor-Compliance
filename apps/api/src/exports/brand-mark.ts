@@ -1,11 +1,12 @@
-// Entrisa's mark for the PDFs we make, drawn from the brand file itself
-// (apps/web/public/brand/entrisa-mark-light.svg): its path data and colours
-// are read, never copied, so the file stays the single source.
+// Entrisa's mark for the PDFs we make, drawn from the brand file itself: the
+// no-tile mark for light backgrounds (apps/web/public/brand/entrisa-mark-none-v2.svg,
+// logo v2, docs/brand/BRAND-GUIDE.md). Its path data and colours are read,
+// never copied, so the file stays the single source.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MARK_FILE = fileURLToPath(
-  new URL('../../../web/public/brand/entrisa-mark-light.svg', import.meta.url),
+  new URL('../../../web/public/brand/entrisa-mark-none-v2.svg', import.meta.url),
 );
 
 export interface Mark {

@@ -34,7 +34,7 @@ export function AccountScreen({
       <div className="mx-auto flex w-full max-w-[30rem] flex-1 flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8">
         <header className="flex min-h-14 items-center justify-between gap-3">
           <a href={COMPANY.website} className="flex min-h-11 shrink-0 items-center">
-            <EntrisaLogo variant="horizontal-deep-teal" height={30} />
+            <EntrisaLogo variant="horizontal-teal" height={30} />
           </a>
           <LanguageToggle />
         </header>

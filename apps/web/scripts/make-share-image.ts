@@ -17,14 +17,14 @@
 import { readFileSync, statSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-const VERSION = 3;
+const VERSION = 4;
 const brand = (name: string) => new URL(`../public/brand/${name}`, import.meta.url);
 const out = brand(`og-entrisa-v${String(VERSION)}.png`);
 const dataUri = (name: string, type: string) =>
   `data:${type};base64,${readFileSync(brand(name)).toString('base64')}`;
 
 const font = dataUri('fonts/bricolage-grotesque-display-v1.woff2', 'font/woff2');
-const logo = dataUri('entrisa-logo-horizontal-deep-teal.svg', 'image/svg+xml');
+const logo = dataUri('entrisa-logo-horizontal-teal-v2.svg', 'image/svg+xml');
 const tick =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

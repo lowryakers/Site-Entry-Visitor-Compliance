@@ -167,7 +167,7 @@ function canvas(l: Layout): { html: string; css: string } {
     `<div class="dots" style="${c[0] === 't' ? `top:${px(l.header.h + inset)}` : `bottom:${px(inset)}`};${c[1] === 'l' ? `left:${px(inset)}` : `right:${px(inset)}`}"><i></i><i></i><i></i></div>`;
   return {
     html: `<div class="canvas"></div>${l.dots.map(corner).join('')}
-      <header class="head"><img src="${svgData('entrisa-logo-horizontal-deep-teal.svg')}" alt=""><span class="display">How it works</span></header>`,
+      <header class="head"><img src="${svgData('entrisa-logo-horizontal-teal-v2.svg')}" alt=""><span class="display">How it works</span></header>`,
     css: `.canvas{position:absolute;inset:0;background-color:${CANVAS};
         background-image:linear-gradient(${GRID} 1px,transparent 1px),linear-gradient(90deg,${GRID} 1px,transparent 1px);
         background-size:${px(grid)} ${px(grid)};background-position:-1px ${px(l.header.h - 1)}}
@@ -294,7 +294,7 @@ async function endCard(page: Page, shape: Shape, dir: string) {
     l,
     `<div class="panel">${bg.html}
       <div class="stage">
-        <img class="mark" src="${svgData('entrisa-mark-deep-teal.svg')}" alt="">
+        <img class="mark" src="${svgData('entrisa-mark-teal-v2.svg')}" alt="">
         <h1 class="display">${slide([
           { html: 'Every visitor.', at: 0.55 },
           { html: `Screened, signed, ${hl('accounted for.')}`, at: 0.72 },

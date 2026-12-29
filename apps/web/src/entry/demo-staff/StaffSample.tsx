@@ -58,7 +58,7 @@ export function StaffSample({
             <div className="flex min-w-0 items-center gap-3">
               {/* Entrisa's mark first; the site's own name beside it, quieter. */}
               <span className="flex min-h-(--spacing-touch) shrink-0 items-center">
-                <EntrisaLogo height={28} />
+                <EntrisaLogo variant="horizontal-teal" height={28} />
               </span>
               <span aria-hidden className="hidden h-6 w-px shrink-0 bg-line sm:block" />
               <p className="hidden min-w-0 truncate text-sm font-medium text-ink-muted sm:block">

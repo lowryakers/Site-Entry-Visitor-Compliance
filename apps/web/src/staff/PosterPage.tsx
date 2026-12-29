@@ -141,7 +141,7 @@ export function PosterPage({
           </span>
         </p>
         {/* Small, last, and printed: the site's own logo leads the poster. */}
-        <EntrisaLogo variant="mark-light" height={22} />
+        <EntrisaLogo variant="mark-none" height={22} />
       </article>
     </>
   );

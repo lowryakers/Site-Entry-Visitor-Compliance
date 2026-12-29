@@ -233,7 +233,7 @@ function StaffShell() {
             <div className="flex min-w-0 items-center gap-3">
               {/* Entrisa's mark and wordmark first, as on the site; the customer's own site name beside it, quieter. */}
               <Link href="/" className="flex min-h-11 shrink-0 items-center">
-                <EntrisaLogo variant="horizontal-deep-teal" height={30} />
+                <EntrisaLogo variant="horizontal-teal" height={30} />
               </Link>
               <span aria-hidden className="hidden h-6 w-px shrink-0 bg-line sm:block" />
               <p className="hidden min-w-0 truncate text-sm font-semibold text-ink-muted sm:block">

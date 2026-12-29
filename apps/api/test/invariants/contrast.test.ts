@@ -284,36 +284,46 @@ for (const m of dayColors)
     bg: m[2] ?? '',
   });
 
-// ── The dark footer's logo (decision 0115): each colour drawn straight on the
-// footer, against the footer's background, and the mark's glyph against the
-// mark, as graphics (1.4.11, 3:1). Read from the file the footer points at and
-// from the footer's own rule, so a new logo or background is checked here.
+// ── The dark footer's logo (decision 0115, logo v2): it has no tile, so every
+// colour in the file is drawn straight on the footer and is checked against
+// the footer's background, as a graphic (1.4.11, 3:1). Read from the file the
+// footer points at and from the footer's own rule, so a new logo or background
+// is checked here. The print logo, shown in its place on paper, is checked
+// against white the same way.
 {
-  const src = /<div class="footlogo"><img src="\$\{([A-Z_]+)\}"/.exec(PUBLIC)?.[1];
-  const file = src
-    ? new RegExp(`export const ${src} = '(/brand/[\\w.-]+\\.svg)'`).exec(PUBLIC)?.[1]
-    : undefined;
+  const fileOf = (name: string | undefined) =>
+    name
+      ? new RegExp(`export const ${name} = '(/brand/[\\w.-]+\\.svg)'`).exec(PUBLIC)?.[1]
+      : undefined;
+  const fills = (file: string) => [
+    ...new Set(
+      [...read(`../../../web/public${file}`).matchAll(/fill="(#[0-9A-Fa-f]{6})"/g)].map(
+        (m) => m[1] ?? '',
+      ),
+    ),
+  ];
+  const file = fileOf(/<div class="footlogo"><img src="\$\{([A-Z_]+)\}"/.exec(PUBLIC)?.[1]);
   if (!file) throw new Error('no footer logo in pages.ts');
-  const svg = read(`../../../web/public${file}`);
   const footBg = /\n\.foot\{background:var\(--([a-z0-9-]+)\)/.exec(PUBLIC)?.[1];
   if (!footBg) throw new Error('no .foot background in pages.ts');
-  // The mark is the first group: its first shape the tile, the rest drawn on it.
-  const groups = [...svg.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)];
-  const fills = (part: string) =>
-    [...part.matchAll(/fill="(#[0-9A-Fa-f]{6})"/g)].map((m) => m[1] ?? '');
-  const [tile, ...glyph] = fills(groups[0]?.[2] ?? '');
-  const onFooter = [tile, ...groups.slice(1).flatMap((g) => fills(g[1] ?? ''))];
-  if (!tile || glyph.length === 0 || onFooter.length < 2)
-    throw new Error(`cannot read the colours of ${file}`);
-  for (const fg of new Set(onFooter))
+  const onFooter = fills(file);
+  if (onFooter.length < 2) throw new Error(`cannot read the colours of ${file}`);
+  for (const fg of onFooter)
     PAIRS.push({
       kind: 'border',
       what: `public: footer logo ${fg} on the footer (${file})`,
-      fg: fg ?? '',
+      fg,
       bg: s(footBg),
     });
-  for (const fg of new Set(glyph))
-    PAIRS.push({ kind: 'border', what: `public: footer logo's glyph on its tile`, fg, bg: tile });
+  const print = fileOf(/<img class="foot-logo-print" src="\$\{([A-Z_]+)\}"/.exec(PUBLIC)?.[1]);
+  if (!print) throw new Error('no print footer logo in pages.ts');
+  for (const fg of fills(print))
+    PAIRS.push({
+      kind: 'border',
+      what: `public: print footer logo ${fg} on paper (${print})`,
+      fg,
+      bg: WHITE,
+    });
 }
 
 const rows: string[] = [];
