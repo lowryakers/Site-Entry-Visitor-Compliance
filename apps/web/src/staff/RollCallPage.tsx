@@ -22,6 +22,8 @@ import {
   savedOnSite,
   unsentOnThisDevice,
 } from './offline.ts';
+import { PageTitle } from './parts.tsx';
+import { BackLink, LIST, META, SECTION_TITLE } from './screen-parts.tsx';
 
 const SYNC_MS = 4000;
 const pendingKey = (id: string) => `rollcall:${id}`;
@@ -318,14 +320,9 @@ export function RollCallPage({
 
   return (
     <>
-      {/* A full touch target (WCAG 2.5.8), the same look as before. */}
-      <Link
-        href="/"
-        className="inline-flex min-h-(--spacing-touch) items-center self-start text-sm font-medium text-accent underline underline-offset-4"
-      >
-        ← {t('rollCall.back')}
-      </Link>
-      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
+      {/* A full touch target (WCAG 2.5.8). */}
+      <BackLink href="/">{t('rollCall.back')}</BackLink>
+      <PageTitle title={t('rollCall.title')} />
       {localAsOf ? (
         // Plainly: a list from this phone, not the site's, until it is sent.
         <Notice tone="warning">
@@ -347,10 +344,7 @@ export function RollCallPage({
         <Notice tone="warning">
           {t('rollCall.signedOut')}{' '}
           {/* Out of the staff app: the sign-in page keeps what this phone holds. */}
-          <Link
-            href="~/login"
-            className="inline-flex min-h-(--spacing-touch) items-center font-medium text-accent underline underline-offset-4"
-          >
+          <Link href="~/login" className="link inline-flex min-h-(--spacing-touch) items-center">
             {t('rollCall.signInAgain')}
           </Link>
         </Notice>
@@ -370,18 +364,20 @@ export function RollCallPage({
           ) : (
             <p className="text-ink-muted">{t('rollCall.intro')}</p>
           )}
-          <Button
-            variant={call?.finishedAt ? 'secondary' : 'primary'}
-            onClick={() => void start()}
-            disabled={busy}
-          >
-            {t(call?.finishedAt ? 'rollCall.newCall' : 'rollCall.begin')}
-          </Button>
+          <div className="sm:max-w-sm">
+            <Button
+              variant={call?.finishedAt ? 'secondary' : 'primary'}
+              onClick={() => void start()}
+              disabled={busy}
+            >
+              {t(call?.finishedAt ? 'rollCall.newCall' : 'rollCall.begin')}
+            </Button>
+          </div>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p role="status" className="text-3xl font-semibold tabular-nums">
+          <div className="card flex flex-wrap items-baseline gap-x-4 gap-y-1 p-5 sm:p-6">
+            <p role="status" className="text-title font-semibold tabular-nums">
               {t('rollCall.count', { n: accounted, total: people.length })}
             </p>
             {people.length > accounted && (
@@ -403,9 +399,9 @@ export function RollCallPage({
                 <section
                   key={group}
                   aria-labelledby={`group-${group}`}
-                  className="flex flex-col gap-2"
+                  className="flex flex-col gap-3"
                 >
-                  <h2 id={`group-${group}`} className="text-lg font-semibold">
+                  <h2 id={`group-${group}`} className={SECTION_TITLE}>
                     {t(group === 'missing' ? 'rollCall.groupMissing' : 'rollCall.groupAccounted')}
                   </h2>
                   <ul className="flex flex-col gap-2">
@@ -417,12 +413,12 @@ export function RollCallPage({
                           onClick={() => {
                             toggle(p.visitId, !p.accounted);
                           }}
-                          className="flex min-h-16 w-full items-center gap-3 rounded-(--radius-control) border-2 border-line px-4 py-3 text-left aria-pressed:border-accent aria-pressed:bg-accent/10"
+                          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-(--radius-control) border-2 border-field bg-paper px-4 py-3 text-left hover:bg-surface active:bg-line aria-pressed:border-accent aria-pressed:bg-mint-100"
                         >
                           {/* A box that fills with a check: plainly something to tap. */}
                           <span
                             aria-hidden
-                            className={`flex size-8 shrink-0 items-center justify-center rounded-md border-2 text-lg font-bold ${
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-lg border-2 text-lg font-bold ${
                               p.accounted
                                 ? 'border-accent bg-accent text-accent-ink'
                                 : 'border-ink-muted'
@@ -434,14 +430,14 @@ export function RollCallPage({
                             <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
                               {p.visitorName}
                             </span>
-                            <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                            <span className={`block ${META}`}>
                               {[localize(p.visitorTypeName, language), p.company]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
                           </span>
                           <span
-                            className={`shrink-0 text-sm font-semibold ${p.accounted ? 'text-accent' : 'text-danger'}`}
+                            className={`basis-full pl-11 text-sm font-semibold sm:basis-auto sm:pl-0 ${p.accounted ? 'text-accent' : 'text-danger'}`}
                           >
                             {t(p.accounted ? 'rollCall.here' : 'rollCall.tapWhenFound')}
                           </span>
@@ -457,7 +453,7 @@ export function RollCallPage({
               {t('rollCall.yourLocations', { names: locations.join(', ') })}
             </p>
           ) : confirmFinish ? (
-            <div className="flex flex-col gap-2">
+            <div className="card flex flex-col gap-3 p-5 sm:max-w-md sm:p-6">
               <p className="font-semibold">
                 {t('rollCall.confirmFinish', { n: people.length - accounted })}
               </p>
@@ -474,28 +470,30 @@ export function RollCallPage({
               </Button>
             </div>
           ) : (
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                if (accounted < people.length) setConfirmFinish(true);
-                else void finish();
-              }}
-            >
-              {t('rollCall.finish')}
-            </Button>
+            <div className="sm:max-w-sm">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  if (accounted < people.length) setConfirmFinish(true);
+                  else void finish();
+                }}
+              >
+                {t('rollCall.finish')}
+              </Button>
+            </div>
           )}
         </>
       )}
 
       {history.some((h) => h.finishedAt) && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{t('rollCall.history')}</h2>
-          <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+        <section className="flex flex-col gap-3">
+          <h2 className={SECTION_TITLE}>{t('rollCall.history')}</h2>
+          <ul className={LIST}>
             {history
               .filter((h) => h.finishedAt)
               .map((h) => (
-                <li key={h.id} className="px-4 py-3 text-sm tabular-nums">
+                <li key={h.id} className="px-4 py-4 text-sm tabular-nums sm:px-6">
                   {t('rollCall.historyItem', {
                     date: formatDateTime(language, h.startedAt),
                     n: h.accounted,
@@ -525,17 +523,17 @@ function FinishedCall({ call }: { call: RollCall }) {
         })}
       </Notice>
       {missing.length > 0 && (
-        <section aria-labelledby="not-accounted" className="flex flex-col gap-2">
-          <h2 id="not-accounted" className="text-lg font-semibold text-danger">
+        <section aria-labelledby="not-accounted" className="flex flex-col gap-3">
+          <h2 id="not-accounted" className={`${SECTION_TITLE} text-danger`}>
             {t('rollCall.notAccounted')}
           </h2>
-          <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border-2 border-danger/40">
+          <ul className="card flex flex-col divide-y divide-line overflow-hidden border-2 border-danger/40">
             {missing.map((p) => (
-              <li key={p.visitId} className="px-4 py-3">
+              <li key={p.visitId} className="px-4 py-4 sm:px-6">
                 <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
                   {p.visitorName}
                 </span>
-                <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                <span className={`block ${META}`}>
                   {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
                 </span>
               </li>
@@ -543,7 +541,7 @@ function FinishedCall({ call }: { call: RollCall }) {
           </ul>
         </section>
       )}
-      <div className="print:hidden">
+      <div className="print:hidden sm:max-w-sm">
         <Button
           onClick={() => {
             window.print();

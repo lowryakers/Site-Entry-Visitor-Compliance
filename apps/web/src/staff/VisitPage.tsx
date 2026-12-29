@@ -29,6 +29,10 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 import { prepareDocument } from '../ui/document-file.ts';
 import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
 import { formatDate, formatDateTime, formatDay, visitStatus } from './format.ts';
+import { PageTitle } from './parts.tsx';
+import { BackLink, BTN_ROW, LABEL, SECTION_TITLE } from './screen-parts.tsx';
+
+const DT = 'text-sm text-ink-muted';
 
 export function VisitPage({
   visitId,
@@ -58,12 +62,7 @@ export function VisitPage({
     return (
       <>
         <Notice tone="warning">{t('visit.notFound')}</Notice>
-        <Link
-          href="/visits"
-          className="self-start font-semibold text-accent underline underline-offset-4"
-        >
-          {t('visit.back')}
-        </Link>
+        <BackLink href="/visits">{t('visit.back')}</BackLink>
       </>
     );
   if (failed) return <Notice tone="warning">{t('entry.loadFailed')}</Notice>;
@@ -71,29 +70,23 @@ export function VisitPage({
 
   return (
     <>
-      <Link
-        href="/visits"
-        className="text-sm font-medium text-accent underline underline-offset-4 print:hidden"
-      >
-        ← {t('visit.back')}
-      </Link>
+      <BackLink href="/visits">{t('visit.back')}</BackLink>
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <h1 className="text-[1.75rem] leading-tight [overflow-wrap:anywhere] sm:text-[2rem]">
-          {visit.visitorName}
-        </h1>
-        <p className="text-ink-muted">
-          {[localize(visit.visitorTypeName, language), visit.company, visit.locationName]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        <PageTitle title={visit.visitorName}>
+          <p className="text-ink-muted">
+            {[localize(visit.visitorTypeName, language), visit.company, visit.locationName]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </PageTitle>
       </div>
-      <dl className="grid gap-3 tabular-nums sm:grid-cols-2">
+      <dl className="card grid gap-4 p-5 tabular-nums sm:grid-cols-2 sm:p-7">
         <div>
-          <dt className="text-sm text-ink-muted">{t('visit.signedIn')}</dt>
+          <dt className={DT}>{t('visit.signedIn')}</dt>
           <dd>{formatDateTime(language, visit.signedInAt)}</dd>
         </div>
         <div>
-          <dt className="text-sm text-ink-muted">{t('visit.status')}</dt>
+          <dt className={DT}>{t('visit.status')}</dt>
           <dd>
             {visit.signedOutAt && visit.signedOutMethod !== 'auto'
               ? `${formatDateTime(language, visit.signedOutAt)} · `
@@ -103,21 +96,21 @@ export function VisitPage({
         </div>
         {visit.hostName && (
           <div>
-            <dt className="text-sm text-ink-muted">{t('visit.host')}</dt>
+            <dt className={DT}>{t('visit.host')}</dt>
             <dd>{visit.hostName}</dd>
           </div>
         )}
         {(visit.email ?? visit.phone) && (
           <div>
-            <dt className="text-sm text-ink-muted">{t('visit.contact')}</dt>
+            <dt className={DT}>{t('visit.contact')}</dt>
             <dd>{[visit.email, visit.phone].filter(Boolean).join(' · ')}</dd>
           </div>
         )}
       </dl>
 
       {visit.documents.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{t('documents.title')}</h2>
+        <section className="flex flex-col gap-3">
+          <h2 className={SECTION_TITLE}>{t('documents.title')}</h2>
           {visit.documents.map((d) => (
             <DocumentRow
               key={d.kind}
@@ -133,12 +126,12 @@ export function VisitPage({
       )}
 
       {visit.answers.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{t('visit.answers')}</h2>
-          <dl className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
+          <h2 className={SECTION_TITLE}>{t('visit.answers')}</h2>
+          <dl className="card flex flex-col gap-4 p-5 sm:p-7">
             {visit.answers.map((a) => (
               <div key={a.key}>
-                <dt className="text-sm text-ink-muted">{localize(a.label, language)}</dt>
+                <dt className={DT}>{localize(a.label, language)}</dt>
                 <dd>
                   {a.screening
                     ? t('visit.screeningPassed')
@@ -184,11 +177,11 @@ export function VisitPage({
       )}
       {visit.signatures.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t('visit.signatures')}</h2>
+          <h2 className={SECTION_TITLE}>{t('visit.signatures')}</h2>
           {visit.signatures.map((s) => (
             <article
               key={`${s.agreementTitle.en}-${s.signedAt}`}
-              className="flex flex-col gap-2 rounded-(--radius-control) border border-line p-4"
+              className="card flex flex-col gap-2 p-5 sm:p-7"
             >
               <h3 className="font-semibold">
                 {localize(s.agreementTitle, s.language)}{' '}
@@ -231,11 +224,11 @@ export function VisitPage({
         // Agreements this visit relied on an earlier signature for (decision
         // 0035): the original, as it was made, and the visit it was made in.
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t('visit.covered')}</h2>
+          <h2 className={SECTION_TITLE}>{t('visit.covered')}</h2>
           {visit.covered.map((c) => (
             <article
               key={`${c.agreementTitle.en}-${c.signedAt}`}
-              className="flex flex-col gap-2 rounded-(--radius-control) border border-line p-4"
+              className="card flex flex-col gap-2 p-5 sm:p-7"
             >
               <h3 className="font-semibold">
                 {localize(c.agreementTitle, c.language)}{' '}
@@ -245,10 +238,7 @@ export function VisitPage({
               </h3>
               <p className="text-lg [overflow-wrap:anywhere]">{c.signedName}</p>
               <p className="text-sm">
-                <Link
-                  href={`/visits/${c.signedInVisitId}`}
-                  className="font-medium text-accent underline underline-offset-4"
-                >
+                <Link href={`/visits/${c.signedInVisitId}`} className="link">
                   {t('visit.coveredBy', { date: formatDateTime(language, c.signedAt) })}
                 </Link>
               </p>
@@ -305,10 +295,10 @@ function DocumentRow({
       : t(d.notStored ? 'documents.notStoredAtSignIn' : 'documents.notGivenAtSignIn')
     : null;
   return (
-    <div className="flex flex-col gap-3 rounded-(--radius-control) border border-line px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-medium">{t(`documents.kind.${d.kind}`)}</p>
+    <div className="card flex flex-col gap-4 p-5 sm:p-7">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="font-semibold">{t(`documents.kind.${d.kind}`)}</p>
           <p
             className={
               d.status === 'current'
@@ -357,7 +347,7 @@ function DocumentRow({
             href={`/api/staff/documents/${d.documentId}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-(--spacing-touch) items-center rounded-(--radius-control) border border-line px-4 font-semibold hover:bg-surface active:bg-line"
+            className={`btn btn-secondary ${BTN_ROW} shrink-0 self-start sm:self-auto`}
           >
             {t('documents.open')}
           </a>
@@ -650,7 +640,7 @@ function AddDocumentPanel({
         {t('documents.addTitle')}
       </h3>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <label htmlFor={fileId} className="text-sm font-medium">
+        <label htmlFor={fileId} className={LABEL}>
           {t('documents.addFile')}
         </label>
         <input
@@ -662,7 +652,7 @@ function AddDocumentPanel({
           }}
           aria-invalid={fileMessage ? true : undefined}
           aria-describedby={fileMessage ? `${fileId}-error` : undefined}
-          className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+          className="field w-full min-w-0 py-2 file:mr-3 file:min-h-9 file:rounded-full file:border-0 file:bg-page-2 file:px-4 file:font-semibold file:text-ink"
         />
         <FieldError id={`${fileId}-error`} message={fileMessage ?? undefined} />
         {/* Its line is kept while the file is read, shown or not, so nothing
@@ -715,7 +705,7 @@ function AddDocumentPanel({
         />
       )}
       {failed && <Notice tone="warning">{t('documents.addFailed')}</Notice>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:max-w-md sm:flex-row">
         <Button type="submit" disabled={saving || queued} busy={preparing}>
           {t(preparing ? 'documents.upload.preparing' : 'documents.addSave')}
         </Button>
@@ -866,7 +856,7 @@ function ReviewPanel({
         {result === 'saved' && <p className="font-medium">{t('documents.reading.saved')}</p>}
       </div>
       {result === 'failed' && <Notice tone="warning">{t('documents.reading.failed')}</Notice>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:max-w-md sm:flex-row">
         <Button type="submit" disabled={saving}>
           {t('documents.reading.save')}
         </Button>

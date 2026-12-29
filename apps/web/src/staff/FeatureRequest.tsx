@@ -104,14 +104,14 @@ export function FeatureRequestDialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto sheet p-5 text-ink"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto sheet p-5 text-ink sm:p-7"
     >
-      <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-        <h2 id={`${id}-title`} className="text-xl font-semibold">
+      <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+        <h2 id={`${id}-title`} className="text-heading">
           {t('feature.title')}
         </h2>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-text`} className="font-medium">
+          <label htmlFor={`${id}-text`} className="text-sm font-semibold">
             {t('feature.label')}
           </label>
           <textarea
@@ -126,7 +126,7 @@ export function FeatureRequestDialog({
               setText(e.target.value);
               if (problem === 'empty') setProblem(null);
             }}
-            className="min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-field bg-paper px-3 py-2 text-base leading-relaxed outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-danger"
+            className="field w-full py-2 leading-relaxed"
           />
           <p
             id={`${id}-count`}

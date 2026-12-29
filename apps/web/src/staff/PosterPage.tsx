@@ -79,7 +79,7 @@ export function PosterPage({
           </Notice>
         </div>
       )}
-      <div className="print:hidden">
+      <div className="print:hidden sm:max-w-sm">
         <Button
           onClick={() => {
             window.print();

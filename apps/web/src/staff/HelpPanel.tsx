@@ -43,18 +43,15 @@ export function HelpPanel({ site, onClose }: { site: string; onClose: () => void
     <section
       id={HELP_PANEL_ID}
       aria-labelledby="help-title"
-      className="flex flex-col gap-2 rounded-(--radius-control) border border-line bg-paper p-4"
+      className="card flex flex-col gap-3 p-5 sm:p-6"
     >
-      <h2 id="help-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
+      <h2 id="help-title" ref={heading} tabIndex={-1} className="text-heading">
         {t('help.title')}
       </h2>
       <p>{t('help.replies')}</p>
       {errorId && <p className="text-sm text-ink-muted">{t('help.lastError', { id: errorId })}</p>}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <a
-          href={href}
-          className="flex min-h-(--spacing-touch) items-center font-semibold [overflow-wrap:anywhere] text-accent underline underline-offset-4"
-        >
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={href} className="btn btn-primary [overflow-wrap:anywhere]">
           {t('help.email', { email: COMPANY.email })}
         </a>
         <button
@@ -65,15 +62,11 @@ export function HelpPanel({ site, onClose }: { site: string; onClose: () => void
             setThanked(false);
             setRequesting(true);
           }}
-          className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-surface px-3 text-sm font-medium text-ink hover:bg-line"
+          className="btn btn-secondary"
         >
           {t('feature.button')}
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-(--spacing-touch) rounded-(--radius-control) px-3 text-sm font-medium text-ink-muted hover:bg-surface hover:text-ink"
-        >
+        <button type="button" onClick={onClose} className="btn btn-quiet">
           {t('help.close')}
         </button>
       </div>

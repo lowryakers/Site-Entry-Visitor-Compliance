@@ -6,7 +6,8 @@ import { Link } from 'wouter';
 import { schedulingApi } from '../scheduling-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Notice } from '../ui/ui.tsx';
-import { Badge, Card, PageTitle } from './parts.tsx';
+import { Badge, Card } from './parts.tsx';
+import { BTN_DANGER, BTN_ROW, LABEL, PageHeader } from './screen-parts.tsx';
 
 const REFRESH_MS = 30_000;
 
@@ -25,8 +26,7 @@ const STATUS_STYLE: Record<StaffBooking['status'], string> = {
   canceled: 'border-line bg-surface text-ink-muted line-through',
 };
 
-const actionButton =
-  'min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-4 text-sm font-semibold hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+const actionButton = `btn btn-secondary ${BTN_ROW}`;
 
 export function SchedulePage({ canEdit }: { canEdit: boolean }) {
   const { t, language } = useStaffI18n();
@@ -88,46 +88,53 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: day.timezone }).format(new Date());
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle title={t('schedule.title')}>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <PageHeader
+        title={t('schedule.title')}
+        actions={
+          <nav aria-label={t('schedule.title')} className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={actionButton}
+              onClick={() => {
+                setDate(shiftDate(day.date, -1));
+              }}
+            >
+              {t('schedule.prev')}
+            </button>
+            <button
+              type="button"
+              className={actionButton}
+              disabled={day.date === today}
+              onClick={() => {
+                setDate(undefined);
+              }}
+            >
+              {t('schedule.today')}
+            </button>
+            <button
+              type="button"
+              className={actionButton}
+              onClick={() => {
+                setDate(shiftDate(day.date, 1));
+              }}
+            >
+              {t('schedule.next')}
+            </button>
+          </nav>
+        }
+      >
         <p className="text-ink-muted">{heading}</p>
-      </PageTitle>
-      <nav aria-label={t('schedule.title')} className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={actionButton}
-          onClick={() => {
-            setDate(shiftDate(day.date, -1));
-          }}
-        >
-          {t('schedule.prev')}
-        </button>
-        <button
-          type="button"
-          className={actionButton}
-          disabled={day.date === today}
-          onClick={() => {
-            setDate(undefined);
-          }}
-        >
-          {t('schedule.today')}
-        </button>
-        <button
-          type="button"
-          className={actionButton}
-          onClick={() => {
-            setDate(shiftDate(day.date, 1));
-          }}
-        >
-          {t('schedule.next')}
-        </button>
-      </nav>
+      </PageHeader>
       {failed && <Notice tone="warning">{t('schedule.failed')}</Notice>}
       {day.bookings.length === 0 ? (
         <Card>
           <p>{day.date === today ? t('schedule.emptyToday') : t('schedule.emptyDay')}</p>
           {canEdit && (
-            <Link href="/setup#scheduling" className="font-semibold text-accent-strong underline">
+            <Link
+              href="/setup#scheduling"
+              className="link inline-flex min-h-(--spacing-touch) items-center self-start"
+            >
               {t('schedule.share')}
             </Link>
           )}
@@ -141,7 +148,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
               <li key={b.id}>
                 <Card>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <p className="text-lg font-semibold tabular-nums">{time(b.startsAt)}</p>
+                    <p className="text-heading font-semibold tabular-nums">{time(b.startsAt)}</p>
                     <Badge>{t(`schedule.kind.${b.kind}`)}</Badge>
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${STATUS_STYLE[b.status]}`}
@@ -149,7 +156,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                       {t(`schedule.status.${b.status}`)}
                     </span>
                   </div>
-                  <p className="font-medium [overflow-wrap:anywhere]">
+                  <p className="font-semibold [overflow-wrap:anywhere]">
                     {b.company} · {b.bookerName}
                   </p>
                   <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
@@ -166,7 +173,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                   {b.detailsPending && open && (
                     <p className="text-sm text-ink-muted">{t('schedule.pending')}</p>
                   )}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     {b.kind !== 'visit' &&
                       (b.status === 'canceled' || b.status === 'no_show') &&
                       b.door !== null && (
@@ -174,7 +181,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                       )}
                     {b.kind !== 'visit' && b.status !== 'canceled' && b.status !== 'no_show' && (
                       <>
-                        <label htmlFor={doorId} className="text-sm font-medium">
+                        <label htmlFor={doorId} className={LABEL}>
                           {t('schedule.door')}
                         </label>
                         <select
@@ -184,7 +191,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                           onChange={(e) => {
                             void door(b.id, e.target.value);
                           }}
-                          className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base"
+                          className="field"
                         >
                           <option value="">{t('schedule.noDoor')}</option>
                           {Array.from({ length: day.doors }, (_, i) => (
@@ -217,7 +224,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                         href={`/api/staff/booking-files/${b.files[0].id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-semibold text-accent-strong underline"
+                        className="link inline-flex min-h-(--spacing-touch) items-center"
                       >
                         {t('schedule.bol')}
                       </a>
@@ -225,14 +232,14 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                     {b.visitId && (
                       <Link
                         href={`/visits/${b.visitId}`}
-                        className="font-semibold text-accent-strong underline"
+                        className="link inline-flex min-h-(--spacing-touch) items-center"
                       >
                         {t('schedule.openVisit')}
                       </Link>
                     )}
                   </div>
                   {open && confirming !== b.id && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 border-t border-line pt-4">
                       {b.status === 'requested' ? (
                         <>
                           <button
@@ -283,7 +290,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                     <div
                       role="alertdialog"
                       aria-labelledby={`cancel-${b.id}`}
-                      className="flex flex-col gap-2"
+                      className="flex flex-col gap-3 border-t border-line pt-4"
                     >
                       <p id={`cancel-${b.id}`}>
                         {t('schedule.cancelConfirm', { company: b.company })}
@@ -291,7 +298,7 @@ export function SchedulePage({ canEdit }: { canEdit: boolean }) {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          className="min-h-(--spacing-touch) rounded-(--radius-control) bg-danger px-4 text-sm font-semibold text-white"
+                          className={`${BTN_DANGER} ${BTN_ROW}`}
                           onClick={() => void act(b.id, 'cancel')}
                         >
                           {t('schedule.cancelYes')}
