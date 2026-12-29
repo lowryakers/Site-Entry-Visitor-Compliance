@@ -174,9 +174,11 @@ test('(c) the hero parallax is off under 768px and on from 768px', async ({ page
     await page.goto('/');
     await page.waitForFunction(() => document.documentElement.classList.contains('motion-on'));
     await scrollHero();
+    await expect
+      .poll(async () => Number((await planes()).par), `${String(width)}px`)
+      .toBeGreaterThan(0);
     const p = await planes();
     expect(p.on, `${String(width)}px`).toBe(true);
-    expect(Number(p.par)).toBeGreaterThan(0);
     // Three depths: the block sinks, the phone and its pills rise, the card rises most.
     expect(p.block).toBeGreaterThan(0);
     expect(p.phone).toBeLessThan(0);

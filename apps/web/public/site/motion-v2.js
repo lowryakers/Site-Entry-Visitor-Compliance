@@ -85,7 +85,7 @@
     const on = wide.matches;
     stage.classList.toggle('par', on);
     if (on) {
-      const p = Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / hero.offsetHeight));
+      const p = Math.min(1, Math.max(0, (scrollY - hero.offsetTop) / hero.offsetHeight));
       stage.style.setProperty('--par', p.toFixed(3));
     } else stage.style.removeProperty('--par');
   };
