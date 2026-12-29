@@ -72,7 +72,9 @@ jobs:
     # 45 minutes; the others keep 30. At 30 minutes for 753 tests it was split
     # into two Playwright shards (--shard=1/2, 2/2), each with the same 45:
     # every test runs in exactly one of them (the config is fullyParallel, so
-    # the split is by test, not by file).
+    # the split is by test, not by file). The Android job then ran 28-29.5
+    # minutes of its 30 (922 tests), depending on the runner's CPU, so it is
+    # split the same way; each Android shard keeps 30.
     name: Browser tests (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.project == 'phone-iphone' && 45 || 30 }}
@@ -81,6 +83,11 @@ jobs:
       matrix:
         include:
           - project: phone-android
+            shard: 1
+            shards: 2
+          - project: phone-android
+            shard: 2
+            shards: 2
           - project: tablet-kiosk
           - project: phone-iphone
             shard: 1
@@ -181,7 +188,7 @@ jobs:
           retention-days: 7
 
   # The one status to require: green only when every job of the e2e matrix
-  # (each device, and both iPhone shards) is green. needs.e2e.result is
+  # (each device, and both shards of the iPhone and Android jobs) is green. needs.e2e.result is
   # "success" only if all of them succeeded; a failed, cancelled or skipped one
   # makes it something else, and this job fails.
   browser-tests:
