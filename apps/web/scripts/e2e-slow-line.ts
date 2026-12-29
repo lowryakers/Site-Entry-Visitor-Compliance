@@ -6,27 +6,37 @@
 // request whose path starts with <prefix> (a test site's own entry link, so
 // the tests beside it are not slowed) reach the API with its body read at
 // that speed. The answer comes back as the API gives it.
+// GET /__slow-line?path=<prefix> answers how many requests it has slowed for
+// that prefix, as { "requests": n }: each one that reached the server.
 import { request } from 'node:http';
 import type { Plugin } from 'vite';
 
 export function e2eSlowLine(target: string): Plugin {
   const slow = new Map<string, number>();
+  const seen = new Map<string, number>();
   return {
     name: 'entrisa-e2e-slow-line',
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
+        if (req.method === 'GET' && url.pathname === '/__slow-line') {
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ requests: seen.get(url.searchParams.get('path') ?? '') ?? 0 }));
+          return;
+        }
         if (req.method === 'POST' && url.pathname === '/__slow-line') {
           slow.set(url.searchParams.get('path') ?? '', Number(url.searchParams.get('rate')));
           res.statusCode = 204;
           res.end();
           return;
         }
-        const rate = [...slow].find(([prefix]) => prefix && url.pathname.startsWith(prefix))?.[1];
-        if (!rate) {
+        const match = [...slow].find(([prefix]) => prefix && url.pathname.startsWith(prefix));
+        if (!match?.[1]) {
           next();
           return;
         }
+        const [prefix, rate] = match;
+        seen.set(prefix, (seen.get(prefix) ?? 0) + 1);
         const upstream = request(
           new URL(req.url ?? '/', target),
           { method: req.method, headers: { ...req.headers, host: new URL(target).host } },
