@@ -7,7 +7,9 @@
 // - Spanish that arrives within the 4 seconds is the first screen, as before,
 //   with no English before it;
 // - a switch whose Spanish hangs is given up after 4 seconds, its request
-//   aborted, and pressed again it sends a new one.
+//   aborted, and pressed again it sends a new one;
+// - <html lang> changes in the same commit as the words, on a late arrival
+//   and on the switch.
 //
 // The 4 seconds run on the page's own clock (page.clock), so no test waits for
 // them; the Spanish file is held with page.route.
@@ -64,6 +66,32 @@ async function recordTexts(page: Page) {
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
 }
+/**
+ * Records, each time the page's words change, any moment the page said one
+ * language while showing the other's heading: <html lang> must change in the
+ * same commit as the words (a screen reader reads Spanish words under "en"
+ * with an English voice). Read when the change is reported, before any later
+ * effect has run.
+ */
+async function recordLangMismatches(page: Page) {
+  await page.addInitScript(
+    (headings) => {
+      const seen: string[] = [];
+      (window as unknown as { langMismatches: string[] }).langMismatches = seen;
+      new MutationObserver(() => {
+        const text = document.getElementById('root')?.innerText ?? '';
+        const lang = document.documentElement.lang;
+        for (const [language, words] of Object.entries(headings))
+          if (text.includes(words) && lang !== language)
+            seen.push(`${language} words under lang="${lang}"`);
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    },
+    { en: CATALOG.en['entry.chooseType'], es: CATALOG.es['entry.chooseType'] },
+  );
+}
+const langMismatches = (page: Page) =>
+  page.evaluate(() => (window as unknown as { langMismatches: string[] }).langMismatches);
+
 const seenTexts = (page: Page) =>
   page.evaluate(() => (window as unknown as { seenTexts: string[] }).seenTexts.join('\n'));
 
@@ -83,6 +111,7 @@ test.describe('a Spanish phone whose Spanish file hangs', () => {
   test('shows English after 4 seconds, not saved, then Spanish once it arrives if untouched', async ({
     page,
   }) => {
+    await recordLangMismatches(page);
     const held = await holdFirstSpanish(page);
     await openWithStillClock(page, entryUrl('starter'));
     await expect.poll(() => held.length).toBe(1);
@@ -99,6 +128,7 @@ test.describe('a Spanish phone whose Spanish file hangs', () => {
     await expect(heading(page, 'es')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('es');
     expect(await page.evaluate(() => localStorage.getItem('language'))).toBeNull();
+    expect(await langMismatches(page)).toEqual([]);
   });
 
   test('stays English once the visitor has touched the page; the switch then has the Spanish', async ({
@@ -177,4 +207,19 @@ test('a language switch whose Spanish hangs is given up after 4 seconds and can 
   expect(spanish[0]?.type).toBe('fetch');
   expect(spanish[1]?.type).toBe('fetch');
   expect(spanish[1]?.ended).toBe('arrived');
+});
+
+test('the language switch changes <html lang> in the same commit as the words, both ways', async ({
+  page,
+}) => {
+  await useLanguage(page, 'en');
+  await recordLangMismatches(page);
+  await page.goto(entryUrl('starter'));
+  await expect(heading(page, 'en')).toBeVisible();
+  await page.getByRole('button', { name: 'Español' }).click();
+  await expect(heading(page, 'es')).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(heading(page, 'en')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+  expect(await langMismatches(page)).toEqual([]);
 });
