@@ -413,6 +413,13 @@ function report(results: Result[], file: string, info: TestInfo) {
       type: 'contrast',
       description: `${r.what} ${r.token} ${String(r.size)}px/${String(r.weight)}: ${String(r.ratio)}:1 (needs ${String(r.needed)})`,
     });
+  // How many it measured, in the log, for comparing one run with another.
+  const at = /at ([\d.]+x)/.exec(
+    info.annotations.find((a) => a.type === 'targets')?.description ?? '',
+  )?.[1];
+  console.log(
+    `[contrast count] ${file.replace(/^contrast-|\.json$/g, '')} ${at ?? '?'}: ${String(results.length)}`,
+  );
   const failing = results.filter((r) => r.ratio < r.needed);
   expect(failing, JSON.stringify(failing, null, 2)).toEqual([]);
 }
