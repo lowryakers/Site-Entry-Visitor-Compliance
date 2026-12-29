@@ -13,9 +13,10 @@
 //   carries no test code.
 // - every request the page makes is made once. A load that repeats on every
 //   render never settles, and each answer draws the form again under the typing.
+import { readFileSync } from 'node:fs';
 import type { Page, Request, Route } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { signUpSite } from './accounts.ts';
+import { signUpSite, signUpSiteByRequest } from './accounts.ts';
 import { useLanguage } from './flows.ts';
 import { CATALOG } from './packs.ts';
 
@@ -111,6 +112,20 @@ const TYPED =
 const HOW = ['typed', 'unnoticed'] as const;
 type How = (typeof HOW)[number];
 
+/**
+ * Setup's sections, read from the list SetupPage.tsx draws its menu from, so
+ * a section added there gets its own test here. Each test also checks that
+ * the page's menu is this same list.
+ */
+const SECTIONS = [
+  ...readFileSync(new URL('../src/staff/setup/SetupPage.tsx', import.meta.url), 'utf8').matchAll(
+    /\{ id: '([a-z-]+)', label: /g,
+  ),
+].map(([, id]) => id ?? '');
+
+/** Sections that must have fields to type into: a sign that the search still finds them. */
+const MUST_TYPE = ['hosts', 'team', 'look'];
+
 /** Buttons that open a form in place (they carry no aria-expanded to find them by). */
 const OPENERS: string[] = [m['locations.add'], m['list.open']];
 
@@ -192,44 +207,79 @@ const drawn = (page: Page) =>
  * page (a property, not an attribute, so React sees nothing) and kept by
  * handle, so a field mounted again shows up as a handle no longer connected.
  */
-async function typeNewFields(page: Page, typed: Typed[], stamp: string, how: How) {
-  // Fields a person opens first: every closed <details>, and every form behind
-  // an opening button.
-  const openers = await page.evaluateHandle((names) => {
-    for (const details of document.querySelectorAll('main details:not([open])'))
-      (details as HTMLDetailsElement).open = true;
-    type Marked = HTMLButtonElement & { __opened?: boolean };
-    return [...document.querySelectorAll<Marked>('main button')].filter((b) => {
-      if (b.__opened || !names.includes(b.innerText.trim()) || !b.checkVisibility()) return false;
-      b.__opened = true;
-      return true;
-    });
-  }, OPENERS);
-  for (const property of (await openers.getProperties()).values())
-    await property.asElement()?.click();
-  const found = await page.evaluate(
-    ({ selector, start }) => {
-      type Marked = HTMLInputElement & { __typed?: number };
-      const w = window as unknown as { __fields?: Marked[] };
-      // Setup's sections, by its own list (the menu beside the page).
-      const sections = [...document.querySelectorAll('nav a[href^="#"]')]
-        .map((a) => document.getElementById(a.getAttribute('href')?.slice(1) ?? ''))
-        .filter((el) => el !== null);
-      const fresh = [...document.querySelectorAll<Marked>(`main :is(${selector})`)].filter(
-        (el) => el.__typed === undefined && !el.disabled && !el.readOnly && el.checkVisibility(),
-      );
-      return fresh.map((el, i) => {
-        const n = start + i;
-        el.__typed = n;
-        (w.__fields ??= [])[n] = el;
-        const label =
-          el.labels?.[0]?.innerText.trim() ?? el.getAttribute('aria-label') ?? `field ${n}`;
-        const section = sections.find((s) => s.contains(el));
-        return { n, label, type: el.type, where: section ? `#${section.id}` : location.pathname };
-      });
-    },
-    { selector: TYPED, start: typed.length },
-  );
+async function typeNewFields(
+  page: Page,
+  typed: Typed[],
+  stamp: string,
+  how: How,
+  /** Only the fields of this Setup section (`#team`); every field when not given. */
+  only?: string,
+) {
+  // One look at the page per pass, once what the last answer set off is drawn:
+  // the fields not typed into yet, and what opens more of them (every closed
+  // <details>, opened here, and every opening button, clicked below).
+  const scan = () =>
+    page.evaluate(
+      async ({ selector, start, scope, names }) => {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        });
+        type Marked = HTMLInputElement & { __typed?: number };
+        type Opener = HTMLButtonElement & { __opened?: boolean };
+        const w = window as unknown as { __fields?: Marked[]; __toOpen?: Opener[] };
+        const root = document.querySelector(scope);
+        for (const details of root?.querySelectorAll('details:not([open])') ?? [])
+          (details as HTMLDetailsElement).open = true;
+        w.__toOpen = [...(root?.querySelectorAll<Opener>('button') ?? [])].filter((b) => {
+          if (b.__opened || !names.includes(b.innerText.trim()) || !b.checkVisibility())
+            return false;
+          b.__opened = true;
+          return true;
+        });
+        // Setup's sections, by its own list (the menu beside the page).
+        const sections = [...document.querySelectorAll('nav a[href^="#"]')]
+          .map((a) => document.getElementById(a.getAttribute('href')?.slice(1) ?? ''))
+          .filter((el) => el !== null);
+        const fresh = [...(root?.querySelectorAll<Marked>(`:is(${selector})`) ?? [])].filter(
+          (el) => el.__typed === undefined && !el.disabled && !el.readOnly && el.checkVisibility(),
+        );
+        const fields = fresh.map((el, i) => {
+          const n = start + i;
+          el.__typed = n;
+          (w.__fields ??= [])[n] = el;
+          const label =
+            el.labels?.[0]?.innerText.trim() ?? el.getAttribute('aria-label') ?? `field ${n}`;
+          const section = sections.find((sec) => sec.contains(el));
+          return { n, label, type: el.type, where: section ? `#${section.id}` : location.pathname };
+        });
+        return { fields, openers: w.__toOpen.length };
+      },
+      { selector: TYPED, start: typed.length, scope: only ?? 'main', names: OPENERS },
+    );
+  for (;;) {
+    const { fields, openers } = await scan();
+    await typeFields(page, fields, typed, stamp, how);
+    if (openers === 0) return;
+    const toOpen = await page.evaluateHandle(
+      () => (window as unknown as { __toOpen: HTMLButtonElement[] }).__toOpen,
+    );
+    for (const property of (await toOpen.getProperties()).values())
+      await property.asElement()?.click();
+  }
+}
+
+/** Types into each field just found, noting the buttons its typing turns on. */
+async function typeFields(
+  page: Page,
+  found: { n: number; label: string; type: string; where: string }[],
+  typed: Typed[],
+  stamp: string,
+  how: How,
+) {
   for (const field of found) {
     const value = valueFor(field, stamp);
     const handle = (
@@ -262,27 +312,29 @@ async function typeNewFields(page: Page, typed: Typed[], stamp: string, how: How
     }, field.n);
     typed.push({ ...field, value });
   }
-  return found.length;
 }
 
-/** Releases the page's loads one at a time, typing into each field as it appears. */
+/**
+ * Releases the page's loads one at a time, typing into each field as it
+ * appears (only the given section's, when one is given).
+ */
 async function typeThroughLoads(
   page: Page,
   loads: Awaited<ReturnType<typeof holdLoads>>,
   stamp: string,
   how: How,
+  only?: string,
 ) {
   const typed: Typed[] = [];
   const open = loads.open;
   // The page's first load (who is signed in) is asked for before anything is drawn.
   await expect.poll(loads.held).toBeGreaterThan(0);
   for (;;) {
-    await typeNewFields(page, typed, stamp, how);
+    await typeNewFields(page, typed, stamp, how, only);
     // Wait for the next load the page asks for, or for the page to be done asking.
     await expect.poll(() => loads.held() > 0 || open() === 0).toBe(true);
     if (loads.held() === 0) break;
     await loads.releaseOne();
-    await drawn(page);
   }
   loads.stop();
   await expect.poll(open).toBe(0);
@@ -365,30 +417,30 @@ async function check(page: Page, typed: Typed[], label: string) {
 }
 
 for (const how of HOW) {
-  test(`every Setup section keeps what was ${how} while its loads arrive`, async ({
-    page,
-  }, info) => {
-    await useLanguage(page, 'en');
-    await signUpSite(page, `mounts-${how}-${info.project.name}`);
-    const stamp = `${info.project.name}-${String(Date.now())}`;
-    await page.goto('about:blank');
-    const requests = countRequests(page);
-    const loads = await holdLoads(page);
-    await page.goto('/app/setup');
-    const typed = await typeThroughLoads(page, loads, stamp, how);
+  // One test per section: each releases every load one at a time, as a whole
+  // Setup would, and types into its own section's fields as they appear.
+  for (const id of SECTIONS)
+    test(`Setup's #${id} keeps what was ${how} while its loads arrive`, async ({ page }, info) => {
+      await useLanguage(page, 'en');
+      await signUpSiteByRequest(page, `mounts-${id}-${how}-${info.project.name}`);
+      const stamp = `${info.project.name}-${String(Date.now())}`;
+      await page.goto('about:blank');
+      const requests = countRequests(page);
+      const loads = await holdLoads(page);
+      await page.goto('/app/setup');
+      const typed = await typeThroughLoads(page, loads, stamp, how, `#${id}`);
 
-    // Every section in Setup's list was reached, and each with a field was typed into.
-    const sections = await page
-      .locator('nav a[href^="#"]')
-      .evaluateAll((links) => links.map((a) => a.getAttribute('href')));
-    const reached = new Set(typed.map((f) => f.where));
-    console.log(`Setup on ${info.project.name}: sections`, sections, 'typed in', [...reached]);
-    expect(sections.length).toBeGreaterThan(5);
-    for (const id of ['#hosts', '#team', '#look']) expect(reached).toContain(id);
-    await check(page, typed, `setup ${how} ${info.project.name}`);
-    const repeated = Object.entries(requests).filter(([, count]) => count > 1);
-    expect.soft(repeated, 'a request repeated: a load that never settles').toEqual([]);
-  });
+      // The page's own section list is the one these tests were made from.
+      const menu = await page
+        .locator('nav a[href^="#"]')
+        .evaluateAll((links) => links.map((a) => a.getAttribute('href')?.slice(1)));
+      expect(menu, 'Setup’s sections, as SetupPage.tsx lists them').toEqual(SECTIONS);
+      console.log(`Setup #${id} ${how} on ${info.project.name}: ${String(typed.length)} fields`);
+      if (MUST_TYPE.includes(id)) expect(typed.length, `#${id} has fields`).toBeGreaterThan(0);
+      await check(page, typed, `setup #${id} ${how} ${info.project.name}`);
+      const repeated = Object.entries(requests).filter(([, count]) => count > 1);
+      expect.soft(repeated, 'a request repeated: a load that never settles').toEqual([]);
+    });
 
   test(`every Setup page a section links to keeps what was ${how} while its loads arrive`, async ({
     page,
