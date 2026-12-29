@@ -23,7 +23,7 @@ export function retryableImport<T>(
 ): (signal?: AbortSignal) => Promise<T> {
   return async (signal) => {
     if (!import.meta.env.DEV) {
-      const response = await fetch(address, { signal: signal ?? null });
+      const response = await fetch(address, signal ? { signal } : undefined);
       if (!response.ok) throw new Error(`${address}: ${String(response.status)}`);
       // All of it, so import() finds the whole file in the cache.
       await response.arrayBuffer();
