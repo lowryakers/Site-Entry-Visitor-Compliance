@@ -8,10 +8,12 @@ import { PageTitle } from './parts.tsx';
 
 /**
  * The red of an emergency or a step that cannot be undone, in the shared pill
- * shape. `outline` is the quiet form, for when nothing is at stake. Colour
- * changes only on hover and press, never a filter.
+ * shape. `outline` is the quiet form, for when nothing is at stake. Both have
+ * the same 2px edge, so a button that changes from one to the other keeps its
+ * size and never moves under a finger.
  */
-export const BTN_DANGER = 'btn bg-danger text-white hover:bg-danger/90 active:bg-danger/80';
+export const BTN_DANGER =
+  'btn border-2 border-danger bg-danger text-white hover:bg-danger/90 active:bg-danger/80';
 export const BTN_DANGER_OUTLINE =
   'btn border-2 border-danger bg-paper text-danger hover:bg-danger/5 active:bg-danger/10';
 
@@ -22,8 +24,12 @@ export const BTN_ROW = 'btn px-4 text-sm';
 export const LABEL = 'text-sm font-semibold';
 
 /**
- * A screen's header: its title and status line, and its actions. On a phone
- * the actions sit under the title, left-aligned; from 640px, at its right.
+ * A screen's header: its title, its actions, then its status lines. Nothing
+ * above or beside the actions depends on data that arrives later, so they
+ * stay where they were first drawn (a button that moves between a press and
+ * its release takes no tap: On site's Roll call, decision 0018). On a phone the
+ * actions sit under the title and the status lines under them; from 640px the
+ * actions are beside the title, at its top, and the status lines under it.
  */
 export function PageHeader({
   title,
@@ -31,15 +37,22 @@ export function PageHeader({
   actions,
 }: {
   title: string;
-  /** The status lines under the title. */
+  /** The status lines, which may arrive after the first render. */
   children?: ReactNode;
   /** The screen's main action first. */
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <PageTitle title={title}>{children}</PageTitle>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2 print:hidden">{actions}</div>}
+    <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+      <PageTitle title={title} />
+      {actions && (
+        <div className="flex flex-wrap gap-2 print:hidden sm:col-start-2 sm:row-start-1">
+          {actions}
+        </div>
+      )}
+      {children && (
+        <div className="flex min-w-0 flex-col gap-1 sm:col-start-1 sm:row-start-2">{children}</div>
+      )}
     </div>
   );
 }
