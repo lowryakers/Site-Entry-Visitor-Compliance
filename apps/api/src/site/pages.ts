@@ -342,6 +342,9 @@ const BASE_STYLE = `
   --stage:linear-gradient(160deg,var(--stage-light) 0%,var(--teal) 48%,var(--teal-900) 120%);
   --dots:radial-gradient(rgba(255,255,255,.18) 1.4px,transparent 1.6px);
   --lift:0 2px 4px rgba(0,0,0,.18),0 40px 80px -24px rgba(0,0,0,.55);
+  /* Motion tokens (decision 0114, addendum 2026-12-29). */
+  --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-spring:cubic-bezier(0.34,1.4,0.64,1);--ease-io:cubic-bezier(0.4,0,0.2,1);
+  --dur-fast:160ms;--dur-base:320ms;--dur-slow:580ms;--dist-reveal:14px;
 }
 *{box-sizing:border-box}
 html{scroll-padding-top:84px}
@@ -352,21 +355,21 @@ img,svg{max-width:100%}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 .foot :focus-visible{outline-color:var(--amber)}
 .cta:focus-visible,nav.top a.cta:focus-visible{box-shadow:0 0 0 3px #fff}
-header.top{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid rgba(11,31,42,.06)}
+header.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid rgba(11,31,42,.06)}
 header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:72px;padding-top:8px;padding-bottom:8px}
 /* The logo link is a full touch target (44px tall, WCAG 2.5.5 / Apple HIG); the logo keeps its size. */
 .brand{display:inline-flex;flex:none;align-items:center;min-height:44px}
 .brand img{display:block;height:34px;width:auto}
 nav.top{display:flex;align-items:center;gap:6px}
 nav.top a{font-weight:600;font-size:16px;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
-nav.top a:hover{background:rgba(11,31,42,.06)}
-nav.top a:active{background:rgba(11,31,42,.12)}
+nav.top a:hover{background-color:rgba(11,31,42,.06)}
+nav.top a:active{background-color:rgba(11,31,42,.12)}
 .cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:700 17px/1 var(--sans);text-decoration:none;cursor:pointer}
-.cta:hover{background:var(--accent-700)}
-.cta:active{background:var(--accent-700)}
+.cta:hover{background-color:var(--accent-700)}
+.cta:active{background-color:var(--accent-700)}
 nav.top a.cta{background:var(--accent);color:#fff;padding:0 20px;margin-left:6px;font-size:16px}
-nav.top a.cta:hover{background:var(--accent-700)}
-nav.top a.cta:active{background:var(--accent-700)}
+nav.top a.cta:hover{background-color:var(--accent-700)}
+nav.top a.cta:active{background-color:var(--accent-700)}
 /* How it works joins the wide header from 1024px, where it fits on one row in
    both languages; under that the header is as it was. */
 @media (max-width:1023px){nav.top a.how{display:none}}
@@ -398,13 +401,11 @@ th,td{border:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:
 .foot-h{margin:0 0 4px;color:#B7C7CE;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .footnav ul{list-style:none;margin:0;padding:0}
 .footnav a{display:inline-flex;align-items:center;min-height:44px;color:#E6EEF1;font-weight:600;text-decoration:none;text-underline-offset:3px}
-.footnav a:hover{text-decoration:underline}
 footer.bottom{display:grid;grid-template-columns:1fr auto;gap:28px 48px;align-items:start;color:#B7C7CE;font-size:15.5px;padding:28px max(32px,calc((100% - 1240px)/2 + 32px)) 8px}
 footer.bottom p{margin:0;max-width:34rem;line-height:1.6}
 footer.bottom a{color:#fff;text-underline-offset:3px}
 footer.bottom nav{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:flex-end}
 footer.bottom nav a{text-decoration:none;font-weight:600;color:#E6EEF1;min-height:24px}
-footer.bottom nav a:hover{text-decoration:underline}
 /* The plant and loading dock panorama under the footer: decoration, its top
    faded into the band's Deep Teal so no edge shows. */
 .foot-art{position:relative;margin-top:0;background:var(--ink);line-height:0;height:clamp(260px,36vw,520px);overflow:hidden}
@@ -457,6 +458,49 @@ details.menu{display:none}
   html:has(details.menu[open]){scroll-padding-top:386px}
   html:has(header.top.has-demo details.menu[open]){scroll-padding-top:456px}
 }
+/* Interactions (decision 0114, addendum 2026-12-29), CSS only: link underlines
+   draw, buttons lift and press, the menu drops open; no fades. */
+nav.top a:not(.cta),.footnav a,footer.bottom nav a{background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-size:0 1.5px;background-position:0 calc(50% + .72em)}
+nav.top a:not(.cta){background-position:14px calc(50% + .72em)}
+:is(.footnav a,footer.bottom nav a):focus-visible{background-size:100% 1.5px}
+nav.top a:not(.cta):focus-visible{background-size:calc(100% - 28px) 1.5px}
+@media (hover:hover){
+  :is(.footnav a,footer.bottom nav a):hover{background-size:100% 1.5px}
+  nav.top a:not(.cta):hover{background-size:calc(100% - 28px) 1.5px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  nav.top a,.footnav a,footer.bottom nav a{transition:background-size 260ms var(--ease-io),background-color var(--dur-fast) var(--ease-io)}
+  .cta,nav.top a.cta{transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out)}
+  .cta:focus-visible{translate:0 -2px}
+  .cta:active{scale:.97}
+  @media (hover:hover){
+    .cta:hover{translate:0 -2px}
+    .cta:hover:not(:focus-visible){box-shadow:0 12px 24px -12px rgba(200,67,20,.65);transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
+  }
+  .menu-btn,.menu-panel a.menu-row{transition:scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-io)}
+  .menu-btn:active{scale:.93}
+  .menu-panel a.menu-row:active{scale:.985}
+  details.menu[open]:not(.menu-closing):has(>summary[aria-expanded]) .menu-panel{animation:menu-in 220ms var(--ease-out)}
+}
+/* The menu opens like a blind (a clip: its links never move), with menu-v3.js only. */
+@keyframes menu-in{from{clip-path:inset(0 -60px 100% -60px)}to{clip-path:inset(0 -60px -60px -60px)}}
+/* Page transitions (decision 0114, 2026-12-29): opacity is allowed only inside View
+   Transition snapshot pseudo-elements during navigation; a page type only. */
+@media screen and (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto;types:page}
+  html:active-view-transition-type(page) header.top{view-transition-name:site-header}
+  html:active-view-transition-type(page) main{view-transition-name:site-main}
+  ::view-transition-group(site-header),::view-transition-old(site-header),::view-transition-new(site-header){animation:none}
+  ::view-transition-old(site-main){animation:vt-out 220ms var(--ease-io) both}
+  ::view-transition-new(site-main){animation:vt-in 260ms var(--ease-out) both}
+  html:is(.vt-back,:active-view-transition-type(back))::view-transition-old(site-main){animation-name:vt-out-back}
+  html:is(.vt-back,:active-view-transition-type(back))::view-transition-new(site-main){animation-name:vt-in-back}
+  ::view-transition-group(site-main){animation-duration:260ms}
+}
+@keyframes vt-out{to{opacity:0;translate:-10px 0}}
+@keyframes vt-in{from{opacity:0;translate:10px 0}}
+@keyframes vt-out-back{to{opacity:0;translate:10px 0}}
+@keyframes vt-in-back{from{opacity:0;translate:-10px 0}}
 @media print{header.top{position:static}header.top nav,details.menu,footer.bottom nav,.footnav,.foot-qr,.foot-try-m,.foot-art{display:none}.foot{background:none}footer.bottom{color:inherit}}
 `;
 

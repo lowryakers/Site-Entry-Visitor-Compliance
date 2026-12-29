@@ -83,3 +83,66 @@ and every other page's header are unchanged) now does the entrance, and the
 - **The header lifts once scrolled past 80px** (`nav-scrolled`): a shadow, a
   firmer background and border. Paint only, so its 44x44 targets and the page
   below it do not move. `e2e/home-motion.spec.ts` checks all of the above.
+
+## Addendum, 2026-12-29: one motion system for the public site
+
+Opacity is allowed only inside View Transition snapshot pseudo-elements during navigation; live page text still never fades.
+
+`/site/motion-v2.js` replaces `motion-v1.js` (deleted: nothing names it, and
+the old name stays cached as immutable for anyone who has it). It is still on
+`/` only, so every other page runs the menu's script alone, as their tests
+require; the shared parts below are CSS in `layout()` and work on every public
+page with no script at all. Lowry's brief and decisions, December 28 and 29.
+
+- **One set of motion tokens** in the `:root` block of `site/pages.ts`:
+  `--ease-out`, `--ease-spring`, `--ease-io`, `--dur-fast` (160ms),
+  `--dur-base` (320ms), `--dur-slow` (580ms) and `--dist-reveal` (14px).
+- **Reveals** rise 14px in 320ms as they come into view (8% short of the
+  bottom edge), siblings 65ms apart; once settled the delay is dropped, so a
+  hover answers at once. The hidden state is applied at once, never
+  transitioned: an element below the screen is never seen sliding down. The
+  video's Captions row travels with its player.
+- **The hero's entrance** (about 1.15s, only on arrival at the top and only if
+  nothing has been painted): the headline, lead, buttons and price line rise
+  in turn, the stage settles, the phone, On site card and three pills rise
+  after it, the green dot pulses once, and the signature draws itself once it
+  is on screen (on a phone it is below the fold, so it draws when scrolled to).
+  From 768px the stage is three depth planes moved by scroll (`--par`, transform
+  only); under 768px there is no parallax at all.
+- **Chapters:** only the two dark chapters ("Three steps" and the closer)
+  start with round top corners (36px, 24px under 768px) and flatten as they
+  reach 32% of the screen. The band above "Three steps" paints the corners
+  its own colour, so no paper shows between two dark bands.
+- **Story-native finishes:** stacked "Three steps" cards draw an orange
+  progress bar and tick their checkmarks; the evacuation bar fills, its ticks
+  pop and the audit rows settle; an opened industry card's sample settles 8px.
+- **Page transitions** between public pages are the browser's own (cross-document
+  View Transitions, `navigation: auto`, a `page` type so the industry cards'
+  own same-page transition is untouched): the header stays put, the page
+  glides 10px and cross-fades its two snapshots, the other way on a back step
+  where the front page's script can tell. Unsupported browsers just navigate.
+- **Interactions** (CSS, every public page): buttons lift 2px on hover and
+  keyboard focus with the arrow nudged 3px, and press to 97%; focus rings
+  appear at once, never faded in. Links with no underline at rest (header,
+  footer) draw one from the left; links in text keep theirs (axe needs more
+  than colour in a paragraph). Cards lift 4px on devices that hover. The phone
+  menu drops open like a blind (a clip, so its links never move under a quick
+  tap), only with its script. FAQ rows open and close to their height: by CSS
+  where the browser can animate to `auto`, by the script elsewhere (iPhone
+  Safari), at once when a link such as `/#refunds` opens them (so the jump
+  lands true), and with no script at once, as before.
+- **No blur anywhere, now including the header,** whose `backdrop-filter`
+  is removed and its background is solid paper, lifted or not (94% and 98% paper with no blur let the page show through).
+- `test/unit/site-motion.test.ts` checks every rule: no blur or
+  backdrop-filter on the page; no opacity or filter in the motion system but
+  the snapshots; and no other opacity transition or animation on the page but
+  the two that predate it (the menu's close fade, decision 0117, and the wide
+  "Three steps" story's swap and dimming above). `e2e/site-motion.spec.ts`
+  checks reduced motion, the page width, the parallax's range, the keyboard,
+  the FAQ rows both ways and the signature.
+
+**Rejected:** loading the script on every public page (their tests hold them
+to the menu's script, and the shared parts need none); a translated open for
+the phone menu (a tap during it could miss); animating the FAQ rows with no
+script (a link to `/#refunds` then landed thousands of pixels off as the row
+grew under the jump).

@@ -82,7 +82,7 @@ export const CSS_TRY = `
 @media (hover:hover) and (pointer:fine) and (min-width:900px){
   .try-qr{display:block}
   .try .btn.try-now{width:auto;min-height:auto;padding:0;background:none;box-shadow:none;color:var(--teal-900);text-decoration:underline;text-underline-offset:4px;font-weight:600}
-  .try .btn.try-now:hover{transform:none;background:none}
+  .try .btn.try-now:hover{transform:none;translate:none;background:none;box-shadow:none}
   .try .btn.try-now:active{background:none}
   .try-btn,.try-line-phone{display:none}
   .try-alt,.try-line-desk{display:inline}
