@@ -20,18 +20,66 @@ const STORAGE_KEY = 'language';
 // fetches it first and changes the words once, when it has arrived.
 // A Spanish file that failed to arrive can be fetched again (the switch).
 const importEs = retryableImport(() => import('./es.ts'), '__chunk:es__');
-const loaders: Record<Language, () => Promise<Messages>> = {
+const loaders: Record<Language, (signal: AbortSignal) => Promise<Messages>> = {
   en: () => Promise.resolve(en),
-  es: () => importEs().then((m) => m.es),
+  es: (signal) => importEs(signal).then((m) => m.es),
 };
 const loaded: Partial<Record<Language, Messages>> = { en };
 
-/** The visitor's catalog, fetched once. */
-export async function loadCatalog(language: Language): Promise<Messages> {
-  const catalog = loaded[language] ?? (await loaders[language]());
-  loaded[language] = catalog;
-  return catalog;
+/**
+ * How long a catalog is waited for. On weak signal a request can hang rather
+ * than fail: the first screen is then drawn in English, and a switch is given
+ * up, so it can be pressed again (CATALOG_WAIT_MS is a small local race, not
+ * `bounded`: that file is not in the first download, and its visitor wait is 8 s).
+ */
+export const CATALOG_WAIT_MS = 4_000;
+
+/** The catalog request on its way, at most one: a second would wait behind it. */
+let onItsWay:
+  { language: Language; promise: Promise<Messages>; controller: AbortController } | undefined;
+
+function request(language: Language): Promise<Messages> {
+  const have = loaded[language];
+  if (have) return Promise.resolve(have);
+  if (onItsWay?.language === language) return onItsWay.promise;
+  onItsWay?.controller.abort();
+  const controller = new AbortController();
+  const promise = loaders[language](controller.signal).then((catalog) => {
+    loaded[language] = catalog;
+    return catalog;
+  });
+  const mine = { language, promise, controller };
+  onItsWay = mine;
+  const done = () => {
+    if (onItsWay === mine) onItsWay = undefined;
+  };
+  promise.then(done, done);
+  return promise;
 }
+
+/**
+ * The visitor's catalog, fetched once. Fails if it has not arrived within
+ * CATALOG_WAIT_MS; the request is then given up, so the next call sends a new
+ * one, unless `keep` (the first screen, which switches to it if it arrives
+ * before the visitor has done anything: `arriving`).
+ */
+export function loadCatalog(language: Language, { keep = false } = {}): Promise<Messages> {
+  const catalog = request(language);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      if (!keep && onItsWay?.promise === catalog) onItsWay.controller.abort();
+      reject(new Error(`The ${language} words did not arrive`));
+    }, CATALOG_WAIT_MS);
+  });
+  return Promise.race([catalog, late]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+/** The catalog's request still on its way, if it is (kept by the first screen). */
+const arriving = (language: Language) =>
+  onItsWay?.language === language ? onItsWay.promise : undefined;
 
 const isLanguage = (value: string | null | undefined): value is Language =>
   (LANGUAGES as readonly string[]).includes(value ?? '');
@@ -69,12 +117,44 @@ const I18nContext = createContext<I18n | null>(null);
 export function I18nProvider({
   children,
   language: first = 'en',
+  later,
 }: {
   children: ReactNode;
   /** Its catalog already loaded (main.tsx). */
   language?: Language;
+  /**
+   * The visitor's own language, whose words were still on their way when the
+   * first screen was drawn (main.tsx): the page changes to it once, when they
+   * arrive, if the visitor has not touched the page yet. Once they have, the
+   * words stay as they are (the switch then has them at once).
+   */
+  later?: Language | undefined;
 }) {
   const [language, setLanguageState] = useState<Language>(() => (loaded[first] ? first : 'en'));
+
+  useEffect(() => {
+    if (!later) return;
+    const next = later;
+    const catalog = arriving(next);
+    if (!catalog) return;
+    let touched = false;
+    const touch = () => {
+      touched = true;
+    };
+    const events = ['pointerdown', 'keydown', 'click', 'wheel'] as const;
+    for (const e of events) window.addEventListener(e, touch, { capture: true, passive: true });
+    let mounted = true;
+    catalog.then(
+      () => {
+        if (mounted && !touched) setLanguageState(next);
+      },
+      () => undefined,
+    );
+    return () => {
+      mounted = false;
+      for (const e of events) window.removeEventListener(e, touch, { capture: true });
+    };
+  }, [later]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -86,8 +166,9 @@ export function I18nProvider({
     } catch {
       // Not kept, but still switched for this visit.
     }
-    // A catalog that cannot be fetched (no signal) leaves the words as they
-    // are; the switch can be pressed again.
+    // A catalog that cannot be fetched (no signal), or has not arrived within
+    // CATALOG_WAIT_MS, leaves the words as they are; the switch can be pressed
+    // again, and sends a new request.
     loadCatalog(next).then(
       () => {
         setLanguageState(next);
