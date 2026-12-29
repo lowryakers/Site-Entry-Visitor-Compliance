@@ -433,14 +433,15 @@ describe('5. retry from the pass after sign-in (Lowry, December 13)', () => {
     expect((await passRetry(site, second.passToken, first.ticket.uploadId)).res.statusCode).toBe(
       404,
     );
+    // No such pass here: 410, as an ended one (decision 0130).
     expect(
       (await passRetry(site, 'not-a-pass-token-at-all', first.ticket.uploadId)).res.statusCode,
-    ).toBe(404);
+    ).toBe(410);
     // Another site's pass, even with a real upload id.
     const other = await signUpAndSignIn(app);
     const theirs = await waitingVisit(other);
     expect((await passRetry(site, theirs.passToken, first.ticket.uploadId)).res.statusCode).toBe(
-      404,
+      410,
     );
     // Nothing moved for the first visit.
     expect(await slotKey(first.ticket.uploadId)).toBe(keyOf(first.ticket.url));

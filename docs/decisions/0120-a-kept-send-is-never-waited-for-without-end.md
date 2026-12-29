@@ -4,6 +4,10 @@
 with no signal (`apps/web/src/entry/kiosk-queue.ts`), on a kiosk tablet
 (decision 0090) and a visitor's own phone (decision 0094). Both decisions
 stand. This adds the rule they were missing: how long a send is waited for.
+**Amended by decision 0124:** `bounded()` is also the visitor path's one
+bound (its `visitor` option: a flat 8 seconds, no part of the queue); a batch
+refused whole (400, 413) is split, never "try later"; an answer that leaves a
+sign-in out waits the stall wait's doubling before the next send.
 
 ## What happened
 

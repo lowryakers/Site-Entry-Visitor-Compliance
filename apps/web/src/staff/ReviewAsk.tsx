@@ -8,9 +8,6 @@ import { staffApi } from '../staff-api.ts';
 import { usePromptSettled } from './prompt-settled.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 
-const ACTION =
-  'inline-flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-5 text-base font-semibold';
-
 /** onSettled: told once it has its final size (On site's list waits for it). */
 export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
   const { t } = useStaffI18n();
@@ -79,7 +76,7 @@ export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
       {filled && (
         <div
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
         >
           <p className="text-base text-ink">{t('reviewAsk.text')}</p>
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -90,7 +87,7 @@ export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
               onClick={() => {
                 answer('clicked');
               }}
-              className={`${ACTION} bg-accent text-accent-ink hover:bg-accent-strong`}
+              className="btn btn-primary"
             >
               {t('reviewAsk.leave')}
               <span className="sr-only"> {t('reviewAsk.newTab')}</span>
@@ -100,7 +97,7 @@ export function ReviewAsk({ onSettled }: { onSettled?: () => void } = {}) {
               onClick={() => {
                 answer('dismissed');
               }}
-              className={`${ACTION} border border-field bg-paper text-ink hover:bg-surface active:bg-line`}
+              className="btn btn-secondary"
             >
               {t('reviewAsk.notNow')}
             </button>

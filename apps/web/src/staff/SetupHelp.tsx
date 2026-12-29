@@ -17,14 +17,14 @@ import { failureReason } from './setup/SetupPage.tsx';
 export function SetupFormList({ forms }: { forms: SetupForm[] }) {
   const { t, language } = useStaffI18n();
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+    <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line bg-paper">
       {forms.map((f) => (
-        <li key={f.id} className="flex flex-col px-4 py-2">
+        <li key={f.id} className="flex flex-col gap-1 px-4 py-3">
           <a
             href={setupHelpApi.setupFormUrl(f.id)}
             download={f.filename}
             aria-label={t('setupHelp.download', { name: f.filename })}
-            className="inline-flex min-h-(--spacing-touch) items-center self-start font-semibold break-all text-accent underline underline-offset-4"
+            className="link inline-flex min-h-(--spacing-touch) items-center self-start break-all"
           >
             {f.filename}
           </a>
@@ -97,7 +97,7 @@ export function SetupHelpOffer({ uploads }: { uploads: UploadMode }) {
   };
 
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-5">
+    <div className="flex flex-col gap-3 border-t border-line pt-5">
       <h3 id={`${id}-title`} className="font-semibold">
         {t('setupHelp.title')}
       </h3>
@@ -105,7 +105,7 @@ export function SetupHelpOffer({ uploads }: { uploads: UploadMode }) {
       <label
         htmlFor={`${id}-file`}
         aria-disabled={busy}
-        className="btn btn-secondary self-start has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent aria-disabled:opacity-60"
+        className="btn btn-secondary self-start has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:bg-line aria-disabled:text-ink-muted"
       >
         {busy ? t('setupHelp.sending') : t('setupHelp.choose')}
         <input
@@ -124,7 +124,7 @@ export function SetupHelpOffer({ uploads }: { uploads: UploadMode }) {
       {sent && (
         <Notice tone="info">
           {t('setupHelp.sent')}{' '}
-          <Link href="/setup#team" className="font-semibold underline underline-offset-4">
+          <Link href="/setup#team" className="link">
             {t('setupHelp.team')}
           </Link>
         </Notice>

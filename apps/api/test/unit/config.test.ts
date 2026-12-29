@@ -1,6 +1,16 @@
 import { expect, it } from 'vitest';
 import { aiSettings, paperFormSettings, parseConfig, ServerConfig } from '../../src/config.ts';
 
+/** Production refuses the log transport (decision 0123): a real one, with made-up settings. */
+const EMAIL_FOR_PRODUCTION = {
+  EMAIL_TRANSPORT: 'resend',
+  RESEND_API_KEY: 're_fake_not_real',
+  EMAIL_FROM: 'x@entrisa.com',
+};
+
+// A stand-in, at least 32 characters: production needs one (decision 0126).
+const LINK_SECRET = { BOOKING_LINK_SECRET: 'test-only-booking-link-secret-0123456789' };
+
 it('refuses to start without a database URL, naming the setting', () => {
   expect(() => parseConfig(ServerConfig, {})).toThrow(/DATABASE_URL/);
 });
@@ -95,8 +105,31 @@ it('reads the manage portal configuration as an optional bpc_ id', () => {
   ).toThrow(/STRIPE_PORTAL_CONFIGURATION_MANAGE/);
 });
 
+it('booking links (decision 0126): production refuses to start without BOOKING_LINK_SECRET, which is never short and never echoed', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db', ...EMAIL_FOR_PRODUCTION };
+  const parse = (env: Record<string, string>) => parseConfig(ServerConfig, { ...base, ...env });
+  expect(() => parse({ NODE_ENV: 'production' })).toThrow(/BOOKING_LINK_SECRET is required/);
+  expect(() => parse({ NODE_ENV: 'production', BOOKING_LINK_SECRET: '' })).toThrow(
+    /BOOKING_LINK_SECRET/,
+  );
+  const short = 'too-short-secret';
+  let message = '';
+  try {
+    parse({ NODE_ENV: 'production', BOOKING_LINK_SECRET: short });
+  } catch (err) {
+    message = String(err);
+  }
+  expect(message).toMatch(/BOOKING_LINK_SECRET/);
+  expect(message).not.toContain(short);
+  expect(parse({ NODE_ENV: 'production', ...LINK_SECRET }).BOOKING_LINK_SECRET).toBe(
+    LINK_SECRET.BOOKING_LINK_SECRET,
+  );
+  // Outside production it may be unset: the server uses its development value.
+  expect(parse({}).BOOKING_LINK_SECRET).toBeUndefined();
+});
+
 it('paper-form drafts (decision 0083): on exactly when ANTHROPIC_API_KEY is set; PAPER_FORM_DRAFTS can only turn it off; never the fake in production', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  const base = { DATABASE_URL: 'postgres://u:p@h/db', ...EMAIL_FOR_PRODUCTION, ...LINK_SECRET };
   const settings = (env: Record<string, string>) =>
     paperFormSettings(parseConfig(ServerConfig, { ...base, ...env }));
   // No key: off, whatever else is set.
@@ -129,7 +162,7 @@ it('paper-form drafts (decision 0083): on exactly when ANTHROPIC_API_KEY is set;
 });
 
 it('AI reading (decision 0108): on exactly when ANTHROPIC_API_KEY is set; AI_FEATURES=false turns it off and nothing else; never the fake in production', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  const base = { DATABASE_URL: 'postgres://u:p@h/db', ...EMAIL_FOR_PRODUCTION, ...LINK_SECRET };
   const parse = (env: Record<string, string>) => parseConfig(ServerConfig, { ...base, ...env });
   const settings = (env: Record<string, string>) => aiSettings(parse(env));
   // No key: off, whatever else is set. Nothing is built that could send.
@@ -180,4 +213,31 @@ it('AI reading (decision 0108): on exactly when ANTHROPIC_API_KEY is set; AI_FEA
   expect(() =>
     parse({ NODE_ENV: 'production', ANTHROPIC_API_KEY: 'fake-key', AI_PROVIDER: 'fake' }),
   ).toThrow(/never production/);
+});
+
+it('refuses to start in production with the log email transport, which would keep sign-in links on the server (decision 0123)', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db', NODE_ENV: 'production', ...LINK_SECRET };
+  expect(() => parseConfig(ServerConfig, base)).toThrow(/EMAIL_TRANSPORT=log/);
+  expect(() => parseConfig(ServerConfig, { ...base, EMAIL_TRANSPORT: 'log' })).toThrow(
+    /EMAIL_TRANSPORT=log/,
+  );
+  expect(() =>
+    parseConfig(ServerConfig, {
+      ...base,
+      EMAIL_TRANSPORT: 'file',
+      EMAIL_OUTBOX_FILE: '/tmp/outbox.jsonl',
+    }),
+  ).toThrow(/EMAIL_TRANSPORT=file are for development and tests, not for NODE_ENV=production/);
+  expect(
+    parseConfig(ServerConfig, {
+      ...base,
+      EMAIL_TRANSPORT: 'resend',
+      RESEND_API_KEY: 're_fake_not_real',
+      EMAIL_FROM: 'x@entrisa.com',
+    }).EMAIL_TRANSPORT,
+  ).toBe('resend');
+  // Development keeps its default.
+  expect(parseConfig(ServerConfig, { DATABASE_URL: 'postgres://u:p@h/db' }).EMAIL_TRANSPORT).toBe(
+    'log',
+  );
 });

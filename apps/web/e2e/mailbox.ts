@@ -1,33 +1,32 @@
-// The browser suites "receive" email the way staging does before a real email
-// provider is configured: EMAIL_TRANSPORT=log writes each message to the API's
-// log, and the e2e API's log goes to this file. Reading it exercises the same
-// path a person uses to find a sign-in link on staging.
+// The browser suites "receive" email from the API's outbox file:
+// EMAIL_TRANSPORT=file appends each message whole, one JSON line each, to
+// .e2e/outbox.jsonl. The API's log never holds an email's text or link
+// (decision 0123), so a sign-in link is read from here, not from the log.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const API_LOG = fileURLToPath(new URL('../.e2e/api.log', import.meta.url));
+export const OUTBOX = fileURLToPath(new URL('../.e2e/outbox.jsonl', import.meta.url));
 
-interface LoggedEmail {
+interface SentEmail {
   to: string;
   subject: string;
   text: string;
 }
 
-function readLog(): string {
+function readOutbox(): string {
   try {
-    return readFileSync(API_LOG, 'utf8');
+    return readFileSync(OUTBOX, 'utf8');
   } catch {
     return '';
   }
 }
 
-function emailsTo(address: string): LoggedEmail[] {
-  return readLog()
+function emailsTo(address: string): SentEmail[] {
+  return readOutbox()
     .split('\n')
     .flatMap((line) => {
       try {
-        const entry = JSON.parse(line) as { email?: LoggedEmail };
-        return entry.email ? [entry.email] : [];
+        return [JSON.parse(line) as SentEmail];
       } catch {
         return [];
       }

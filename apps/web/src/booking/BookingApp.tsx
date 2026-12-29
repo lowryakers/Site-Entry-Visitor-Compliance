@@ -343,6 +343,11 @@ export function BookPage({ pageToken }: { pageToken: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BookResult | null>(null);
+  // This booking's resend key (decision 0126), with the details it was made
+  // for: kept while they stay the same, until it is booked, so a send whose
+  // answer was lost, sent again, gets the booking already made back instead of
+  // making a second one. Other details are another booking, with a new key.
+  const resend = useRef<{ key: string; details: string } | null>(null);
   useFocusHeading(step);
 
   useEffect(() => {
@@ -419,16 +424,23 @@ export function BookPage({ pageToken }: { pageToken: string }) {
       !looksLikeEmail(form.email.trim());
     if (bad || !kind || !startsAt) return;
     setBusy(true);
+    const request = {
+      kind,
+      startsAt,
+      name: form.name.trim(),
+      company: form.company.trim(),
+      email: form.email.trim(),
+      ...(form.reference.trim() ? { reference: form.reference.trim() } : {}),
+    };
+    const details = JSON.stringify(request);
+    if (resend.current?.details !== details) resend.current = { key: crypto.randomUUID(), details };
     try {
       const done = await schedulingApi.book(pageToken, {
-        kind,
-        startsAt,
-        name: form.name.trim(),
-        company: form.company.trim(),
-        email: form.email.trim(),
-        ...(form.reference.trim() ? { reference: form.reference.trim() } : {}),
+        ...request,
         language,
+        resendKey: resend.current.key,
       });
+      resend.current = null;
       setResult(done);
       setStep('done');
     } catch (err) {
@@ -440,6 +452,10 @@ export function BookPage({ pageToken }: { pageToken: string }) {
         setNotice(t(refused));
       } else if (err instanceof ApiError && err.code === 'rate_limited') {
         setNotice(t('booking.tooMany'));
+      } else if (err instanceof ApiError && err.code === 'resend_conflict') {
+        // The key is spent (more than 24 hours old): the next try is a new booking.
+        resend.current = null;
+        setNotice(t('booking.failed'));
       } else {
         setNotice(t('booking.failed'));
       }

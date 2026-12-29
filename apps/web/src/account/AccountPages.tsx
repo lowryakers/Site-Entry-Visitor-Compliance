@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } 
 import { Link, useLocation } from 'wouter';
 import { ApiError } from '../api.ts';
 import { staffApi } from '../staff-api.ts';
+import { unsentRollCallFor } from '../staff/offline.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, ChoiceGroup, FieldError, Notice, TextField } from '../ui/ui.tsx';
@@ -467,7 +468,7 @@ export function SignUpPage() {
                 <Notice tone="warning" fill>
                   <p>
                     {t('signup.unavailable.before')}{' '}
-                    <a href={`mailto:${COMPANY.email}`} className="font-medium underline">
+                    <a href={`mailto:${COMPANY.email}`} className="link">
                       {COMPANY.email}
                     </a>
                     .
@@ -578,7 +579,8 @@ export function SignUpPage() {
       </form>
       {/* Right under the form, so it follows it on every screen. */}
       <div className="flex flex-col gap-3">
-        <Button type="submit" form="signup" disabled={busy || unavailable || loading}>
+        {/* Starting the trial: the screen's one "start" action, in orange. */}
+        <Button type="submit" form="signup" variant="cta" disabled={busy || unavailable || loading}>
           {t('signup.submit')}
         </Button>
         <p className="text-center text-sm text-ink-muted">
@@ -683,8 +685,12 @@ export function AuthPage({ token }: { token: string }) {
     if (started.current) return;
     started.current = true;
     staffApi.useLink(token).then(
-      () => {
-        navigate('/app', { replace: true });
+      (session) => {
+        // Taps this person made that the server does not have yet (a sign-in
+        // that ended with no signal): straight to Roll call, which sends them.
+        navigate(unsentRollCallFor(session.user.id) ? '/app/roll-call' : '/app', {
+          replace: true,
+        });
       },
       () => {
         setFailed(true);

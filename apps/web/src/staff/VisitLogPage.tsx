@@ -8,7 +8,8 @@ import { Notice, TextField } from '../ui/ui.tsx';
 import { useScrollRestore } from '../ui/useScrollRestore.ts';
 import { AuditorShare } from './AuditorShare.tsx';
 import { documentFlags, documentsOk, formatDateTime, visitStatus } from './format.ts';
-import { Badge, PageTitle } from './parts.tsx';
+import { Badge, EmptyState, PageTitle } from './parts.tsx';
+import { LABEL, LIST, SECTION_TITLE } from './screen-parts.tsx';
 
 /**
  * The fixed views of the log (decision 0076): presets, not searches people
@@ -113,7 +114,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
           maxLength={100}
         />
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="log-from" className="text-sm font-medium">
+          <label htmlFor="log-from" className={LABEL}>
             {t('log.from')}
           </label>
           <input
@@ -123,12 +124,12 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
             onChange={(e) => {
               update({ from: e.target.value }, true);
             }}
-            className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-3 text-base"
+            className="field"
           />
         </div>
       </div>
-      <div role="group" aria-labelledby="log-views" className="flex flex-col gap-1.5">
-        <span id="log-views" className="text-sm font-medium">
+      <div role="group" aria-labelledby="log-views" className="flex flex-col gap-2">
+        <span id="log-views" className={LABEL}>
           {t('log.views')}
         </span>
         <div className="flex flex-wrap gap-2">
@@ -140,7 +141,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
               onClick={() => {
                 if (view !== v) update({ view: v }, false);
               }}
-              className="min-h-(--spacing-touch) rounded-(--radius-control) border border-field bg-paper px-4 text-base font-medium hover:bg-surface active:bg-line aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent/5 aria-pressed:font-semibold"
+              className="btn border-field bg-paper px-4 text-ink not-aria-pressed:hover:bg-surface not-aria-pressed:active:bg-line aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-ink"
             >
               {t(VIEW_LABEL[v ?? 'all'])}
             </button>
@@ -150,10 +151,10 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
       {failed && <Notice tone="warning">{t('entry.loadFailed')}</Notice>}
       {view === 'refused' && <p className="text-sm text-ink-muted">{t('log.refused.note')}</p>}
       {result?.rows.length === 0 && (
-        <div className="flex flex-col items-start gap-3 rounded-(--radius-card) border border-line bg-paper p-6 sm:p-8">
+        <EmptyState>
           {filtered ? (
             <>
-              <p className="text-lg">
+              <p className="text-lg text-ink">
                 {result.kind === 'refused'
                   ? t(q.trim() || fromDate ? 'log.refused.empty' : 'log.refused.none')
                   : t('log.empty')}
@@ -163,33 +164,32 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                 onClick={() => {
                   update({ q: null, from: null, view: null }, false);
                 }}
-                className="min-h-(--spacing-touch) rounded-(--radius-control) border border-line bg-paper px-4 font-semibold hover:bg-surface active:bg-line"
+                className="btn btn-secondary"
               >
                 {t('log.clear')}
               </button>
             </>
           ) : (
             <>
-              <p className="text-lg">{t('log.none')}</p>
-              <Link
-                href="/qr"
-                className="flex min-h-(--spacing-touch) items-center font-semibold text-accent underline underline-offset-4"
-              >
+              <p className="text-lg text-ink">{t('log.none')}</p>
+              <Link href="/qr" className="link inline-flex min-h-(--spacing-touch) items-center">
                 {t('onSite.openQr')}
               </Link>
             </>
           )}
-        </div>
+        </EmptyState>
       )}
       {result?.kind === 'visits' && result.rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line card">
+        <ul className={LIST}>
           {result.rows.map((v) => (
             <li key={v.id}>
               <Link
                 href={`/visits/${v.id}`}
-                className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere] hover:bg-surface active:bg-line sm:px-6"
+                className="group flex min-w-0 flex-col gap-1 px-4 py-4 [overflow-wrap:anywhere] hover:bg-surface active:bg-line sm:px-6"
               >
-                <span className="font-semibold">{v.visitorName}</span>
+                <span className="font-semibold underline decoration-1 underline-offset-4 group-hover:decoration-2">
+                  {v.visitorName}
+                </span>
                 <span className="text-sm text-ink-muted tabular-nums">
                   {[
                     localize(v.visitorTypeName, language),
@@ -212,7 +212,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
                   </span>
                 )}
                 {documentsOk(t, v.documents).length > 0 && (
-                  <span className="flex flex-wrap gap-1 pt-1">
+                  <span className="flex flex-wrap gap-2 pt-1">
                     {documentsOk(t, v.documents).map((ok) => (
                       <Badge key={ok}>{ok}</Badge>
                     ))}
@@ -225,11 +225,11 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
       )}
       {result?.kind === 'refused' && result.rows.length > 0 && (
         // Not links: a refusal has no page, and nothing more about it is shown.
-        <ul className="flex flex-col divide-y divide-line card">
+        <ul className={LIST}>
           {result.rows.map((r) => (
             <li
               key={r.id}
-              className="flex min-w-0 flex-col gap-0.5 px-4 py-3 [overflow-wrap:anywhere] sm:px-6"
+              className="flex min-w-0 flex-col gap-1 px-4 py-4 [overflow-wrap:anywhere] sm:px-6"
             >
               <span className="font-semibold">{r.visitorName}</span>
               <span className="text-sm text-ink-muted tabular-nums">
@@ -250,10 +250,7 @@ export function VisitLogPage({ canExport }: { canExport: boolean }) {
 /** A calendar date on this device, as YYYY-MM-DD. */
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA').format(d);
 
-const DATE_INPUT =
-  'min-h-(--spacing-touch) w-full rounded-(--radius-control) border border-field bg-paper px-3 text-base';
-const DOWNLOAD =
-  'flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-4 text-center font-semibold';
+const DATE_INPUT = 'field w-full min-w-0';
 
 /**
  * The records an auditor asks for, as three plain downloads: no page to wait on,
@@ -270,14 +267,14 @@ function ExportPanel() {
     `/api/staff/exports/${file}?${new URLSearchParams({ from, to, language }).toString()}`;
 
   return (
-    <section aria-labelledby="export-title" className="flex flex-col gap-3 card p-4 sm:p-6">
-      <h2 id="export-title" className="text-lg font-semibold">
+    <section aria-labelledby="export-title" className="card flex flex-col gap-4 p-5 sm:p-7">
+      <h2 id="export-title" className={SECTION_TITLE}>
         {t('export.title')}
       </h2>
       <p className="text-sm text-ink-muted">{t('export.intro')}</p>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor="export-from" className="text-sm font-medium">
+          <label htmlFor="export-from" className={LABEL}>
             {t('export.from')}
           </label>
           <input
@@ -291,7 +288,7 @@ function ExportPanel() {
           />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor="export-to" className="text-sm font-medium">
+          <label htmlFor="export-to" className={LABEL}>
             {t('export.to')}
           </label>
           <input
@@ -307,25 +304,13 @@ function ExportPanel() {
       </div>
       {valid ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          <a
-            href={href('visits.pdf')}
-            download
-            className={`${DOWNLOAD} bg-accent text-accent-ink hover:bg-accent-strong active:shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.22)]`}
-          >
+          <a href={href('visits.pdf')} download className="btn btn-primary">
             {t('export.pdf')}
           </a>
-          <a
-            href={href('visits.csv')}
-            download
-            className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line`}
-          >
+          <a href={href('visits.csv')} download className="btn btn-secondary">
             {t('export.csv')}
           </a>
-          <a
-            href={href('roll-calls.csv')}
-            download
-            className={`${DOWNLOAD} border border-line hover:bg-surface active:bg-line sm:col-span-2`}
-          >
+          <a href={href('roll-calls.csv')} download className="btn btn-secondary sm:col-span-2">
             {t('export.rollCalls')}
           </a>
         </div>

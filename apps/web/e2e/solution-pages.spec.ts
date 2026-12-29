@@ -13,11 +13,16 @@ const SOLUTION_PATHS = [...PUBLIC_PAGES, ...SCHEDULING_PAGES]
   .filter((p) => p.group === 'solutions')
   .map((p) => p.path);
 
-test('the solution pages pass WCAG 2.2 AA, fit a 320px phone and keep every target big enough', async ({
-  page,
-}) => {
+test('every solution page in the registry is checked below', () => {
   expect(SOLUTION_PATHS).toHaveLength(8);
-  for (const path of SOLUTION_PATHS) {
+});
+
+// One test per page, generated from the registry, so none runs near the time
+// limit on an iPhone and a new page is checked without anyone adding it.
+for (const path of SOLUTION_PATHS) {
+  test(`${path} passes WCAG 2.2 AA, fits a 320px phone and keeps every target big enough`, async ({
+    page,
+  }) => {
     await page.goto(path);
     await expect(page.locator('h1')).toHaveCount(1);
     await expectAccessible(page);
@@ -33,14 +38,12 @@ test('the solution pages pass WCAG 2.2 AA, fit a 320px phone and keep every targ
     await first.locator('summary').click();
     await expect(first).toHaveAttribute('open', '');
     await expectAccessible(page);
-  }
-  // The narrowest phone in use (WCAG 1.4.10 reflow): nothing scrolls sideways.
-  await page.setViewportSize({ width: 320, height: 640 });
-  for (const path of SOLUTION_PATHS) {
+    // The narrowest phone in use (WCAG 1.4.10 reflow): nothing scrolls sideways.
+    await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(path);
     await expectNoHorizontalScroll(page);
-  }
-});
+  });
+}
 
 test('sign-up from a solution page ignores the page tag and keeps nothing from it', async ({
   page,

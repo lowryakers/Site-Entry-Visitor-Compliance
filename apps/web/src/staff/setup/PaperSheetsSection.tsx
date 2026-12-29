@@ -14,11 +14,11 @@ import {
   PAPER_SHEET_MAX_NAMES,
   paperSheetNames,
 } from '@app/shared/paper-sheet-rules';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useStaffI18n } from '../../i18n/staff.tsx';
 import type { UploadSource } from '../../ui/direct-upload.ts';
-import { Notice } from '../../ui/ui.tsx';
+import { Notice, TypedInput, TypedTextarea } from '../../ui/ui.tsx';
 import { formatDate } from '../format.ts';
 import { paperSheetsApi } from '../paper-sheets-api.ts';
 import { failureReason } from './SetupPage.tsx';
@@ -49,6 +49,12 @@ const base64Of = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+/**
+ * A picked file, told apart from another without reading it. Not by its date:
+ * a phone's photo library gives the same photo a new one each time it is picked.
+ */
+const fileOf = (file: File) => `${file.name}\u0000${file.type}\u0000${String(file.size)}`;
+
 /** onLoaded: called once the list has arrived (or failed), so the page knows its height. */
 export function PaperSheetsSection({
   uploads,
@@ -70,6 +76,11 @@ export function PaperSheetsSection({
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  // The id made when a file was picked, kept until that sheet is on record: a
+  // sheet can never be removed (decision 0087), so after "save failed",
+  // picking the same file again resends it with the same id and the server
+  // answers with the sheet if the first send was recorded (decision 0126).
+  const pending = useRef<{ file: string; clientId: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -115,7 +126,16 @@ export function PaperSheetsSection({
   const add = async (file: File) => {
     setBusy(true);
     setStatus(null);
-    const details = { filename: file.name, coveredFrom: from, coveredTo: to, names: typed };
+    const picked = fileOf(file);
+    if (pending.current?.file !== picked)
+      pending.current = { file: picked, clientId: crypto.randomUUID() };
+    const details = {
+      filename: file.name,
+      coveredFrom: from,
+      coveredTo: to,
+      names: typed,
+      clientId: pending.current.clientId,
+    };
     try {
       let list: PaperSheet[];
       if (uploads === 'direct') {
@@ -137,7 +157,7 @@ export function PaperSheetsSection({
           setStatus({ tone: 'warning', text: t('documents.addFailed') });
           return;
         }
-        list = await paperSheetsApi.add({ ...details, uploadId: sending.state.uploadId });
+        list = (await paperSheetsApi.add({ ...details, uploadId: sending.state.uploadId })).sheets;
       } else {
         const { prepareDocument } = await import('../../ui/document-file.ts');
         const prepared = await prepareDocument(file);
@@ -145,8 +165,10 @@ export function PaperSheetsSection({
           setStatus({ tone: 'warning', text: t(`paper.${prepared.error}`) });
           return;
         }
-        list = await paperSheetsApi.add({ ...details, data: await base64Of(prepared.blob) });
+        list = (await paperSheetsApi.add({ ...details, data: await base64Of(prepared.blob) }))
+          .sheets;
       }
+      pending.current = null;
       setSheets(list);
       setNames('');
       setStatus({ tone: 'info', text: t('paper.added') });
@@ -292,14 +314,12 @@ export function PaperSheetsSection({
         <p id={`${id}-names-hint`} className="text-sm text-ink-muted">
           {t('paper.namesHint')}
         </p>
-        <textarea
+        <TypedTextarea
           id={`${id}-names`}
           value={names}
           rows={3}
           aria-describedby={`${id}-names-hint`}
-          onChange={(e) => {
-            setNames(e.target.value);
-          }}
+          onValue={setNames}
           className="w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-3 text-base"
         />
         {namesProblem && (
@@ -426,15 +446,13 @@ function ScannedSearch({ scanPath }: { scanPath: (sheetId: string) => string }) 
         {t('paper.searchHint')}
       </p>
       <div className="flex min-w-0 gap-2">
-        <input
+        <TypedInput
           id={`${id}-q`}
           type="search"
           value={q}
           aria-describedby={`${id}-hint`}
           autoComplete="off"
-          onChange={(e) => {
-            setQ(e.target.value);
-          }}
+          onValue={setQ}
           className={FIELD}
         />
         <button

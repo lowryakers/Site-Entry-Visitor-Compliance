@@ -18,6 +18,10 @@ const CSS_BASE = `
 html{scroll-behavior:smooth}
 img,svg{display:block}
 section{scroll-margin-top:84px}
+/* The menu's How it works lands the video's heading just under the header, as
+   Pricing's does: the page's scroll padding already clears the header, so the
+   section gives back its own top padding (.sec) instead of adding 84px more. */
+#how-it-works{scroll-margin-top:-128px}
 .display,h2{text-wrap:balance}
 .display{font-family:var(--display);font-weight:500;letter-spacing:-.02em;line-height:1.04;margin:0}
 /* The accent as text only at display sizes (24px and up): 4.48:1 on paper. */
@@ -55,6 +59,7 @@ main p,main li,.lead{text-wrap:pretty}
 .yn svg{width:14px;height:14px}
 @media (max-width:720px){
   .sec{padding:84px 0}
+  #how-it-works{scroll-margin-top:-84px}
   .sec.tight{padding-top:0}
   .sec-head{margin-bottom:36px}
   .btn{width:100%}
@@ -857,7 +862,7 @@ ${closer(signup)}
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v10.js', '/site/motion-v1.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v11.js', '/site/motion-v1.js'],
       demo: options.demo === true,
       scheduling,
     },
