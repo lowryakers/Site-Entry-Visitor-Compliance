@@ -146,3 +146,32 @@ to the menu's script, and the shared parts need none); a translated open for
 the phone menu (a tap during it could miss); animating the FAQ rows with no
 script (a link to `/#refunds` then landed thousands of pixels off as the row
 grew under the jump).
+
+## Addendum, 2026-12-30: motion v3 from Lowry's iPhone
+
+`/site/motion-v3.js` replaces v2 on `/` (v2 stays in place, unreferenced, as
+cached files do). Lowry's brief of December 30, from his own iPhone.
+
+- **The motion script runs in `<head>`, without defer,** after the page's
+  styles (`layout()`'s `headScripts`, the front page only; still external, so
+  the CSP is unchanged). An iPhone paints before deferred scripts run, so v2
+  never added `hero-in` there and iPhone visitors never saw the entrance. At
+  the top of the page with no anchor and nothing painted, the script adds
+  `hero-in` and `motion-on` at once; with an anchor or a restored scroll it
+  adds `motion-on` after marking what is already on screen, as before. The
+  rest waits for `DOMContentLoaded`. Lighthouse (mobile, median of five, same
+  machine): LCP 2,560 ms before, 2,557 ms after; first paint about 210 ms
+  later, the price of a blocking script.
+- **Reveals are later and slower:** 30px, 780ms on `--ease-reveal`, 100ms
+  between siblings, once an element's top passes 78% of the screen (not 92%).
+  Nothing stays hidden: an element scrolled past is shown at once, one at the
+  line is revealed, and at the page's end anything on screen is revealed.
+  The panels' and steps' inner moves are slower to match, and settle after 2s.
+- **The signature is no longer under the On site card on a phone** (720px and
+  under: the stage is 812px tall and the card 46px from its bottom). It draws
+  over 1.3s once its whole box is on screen, with no entrance delay when it
+  starts below the first screen.
+- **FAQ rows:** 400ms on `--ease-io`; the icon turns back to + as a close
+  starts (`is-closing`, the script's path); a rapid re-tap measures after
+  cancelling, so it never overshoots; the circle presses to 90%; controls with
+  their own press feedback drop the grey tap flash, plain links keep it.

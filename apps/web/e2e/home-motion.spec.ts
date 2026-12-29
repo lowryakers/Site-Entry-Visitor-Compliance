@@ -1,5 +1,5 @@
 // The front page's motion (decision 0114, addendum 2026-12-27), from
-// /site/motion-v2.js: headings, cards and product pictures rise into place as
+// /site/motion-v3.js: headings, cards and product pictures rise into place as
 // they come into view, the hero plays its entrance once on arrival, and the
 // header lifts off the page once scrolled (more in site-motion.spec.ts). Checked here:
 // - Nothing ever fades: every watched element is at opacity 1 on every frame
@@ -113,7 +113,7 @@ test('if IntersectionObserver never answers, everything is shown after 2.5s', as
   expect(await page.locator(waiting).count()).toBeGreaterThan(0);
   await expect(page.locator(waiting)).toHaveCount(0, { timeout: 5000 });
   expect(Date.now() - start).toBeGreaterThanOrEqual(2400);
-  // Once the 0.32s settles: whole and in place.
+  // Once the reveal settles: whole and in place.
   await page.waitForFunction(
     () =>
       !document
@@ -135,13 +135,15 @@ test('a revealed element rises at full opacity on every frame', async ({ page })
     ) as HTMLElement;
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     const seen: { opacity: string; translate: string; filter: string }[] = [];
-    for (let i = 0; i < 60; i += 1) {
+    // Every frame until it is in place (a 780ms reveal), capped well past that.
+    for (let i = 0; i < 600; i += 1) {
       await new Promise(requestAnimationFrame);
       let o = 1;
       for (let a: Element | null = el; a; a = a.parentElement)
         o *= Number(getComputedStyle(a).opacity);
       const s = getComputedStyle(el);
       seen.push({ opacity: String(o), translate: s.translate, filter: s.filter });
+      if (s.translate === 'none' && seen.some((f) => f.translate !== 'none')) break;
     }
     return seen;
   }, WATCHED);

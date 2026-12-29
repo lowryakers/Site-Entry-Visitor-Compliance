@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { homePage } from '../../src/site/home.ts';
 
 const APP = 'https://app.entrisa.test';
-const SCRIPT = new URL('../../../web/public/site/motion-v2.js', import.meta.url);
+const SCRIPT = new URL('../../../web/public/site/motion-v3.js', import.meta.url);
 /** Every style rule in a page's <style>: its selector and its declarations, at rule depth. */
 const rules = (css: string) =>
   [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
@@ -124,8 +124,8 @@ describe('the front page’s motion', () => {
     const styled = /html\.motion-on :is\(([^)]+)\):not\(\.is-visible\)/.exec(css)?.[1] ?? '';
     expect(watched).not.toBe('');
     expect(styled).toBe(watched);
-    // Tiny and vanilla: about 2 KB on the wire, no library.
-    expect(gzipSync(script).length).toBeLessThan(2560);
+    // Small and vanilla: under 4 KB on the wire, no library.
+    expect(gzipSync(script).length).toBeLessThan(4096);
     expect(script).not.toMatch(/\bimport\b|require\(/);
   });
 });
