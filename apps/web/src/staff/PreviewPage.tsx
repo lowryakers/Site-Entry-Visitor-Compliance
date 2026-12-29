@@ -92,10 +92,7 @@ export function PreviewPass({
       footer={
         <>
           <Button onClick={again}>{t('preview.again')}</Button>
-          <Link
-            href={exit.href}
-            className="flex min-h-(--spacing-touch) items-center justify-center rounded-(--radius-control) border border-line bg-paper px-5 text-base font-semibold text-ink hover:bg-surface"
-          >
+          <Link href={exit.href} className="btn btn-secondary w-full text-base">
             {exit.label}
           </Link>
         </>

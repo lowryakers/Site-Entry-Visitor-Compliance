@@ -8,6 +8,7 @@ import { localize } from '@app/shared/locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { ApiError } from '../api.ts';
+import { signalBack, signalHandled } from '../bounded.ts';
 import { staffApi } from '../staff-api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { Button, Notice } from '../ui/ui.tsx';
@@ -21,6 +22,8 @@ import {
   savedOnSite,
   unsentOnThisDevice,
 } from './offline.ts';
+import { PageTitle } from './parts.tsx';
+import { BackLink, LIST, META, SECTION_TITLE } from './screen-parts.tsx';
 
 const SYNC_MS = 4000;
 const pendingKey = (id: string) => `rollcall:${id}`;
@@ -53,6 +56,19 @@ const movePending = (from: string, to: string) => {
 /** Not sent yet because there was no answer (no signal, or the server is down), not a refusal. */
 const noAnswer = (e: unknown) =>
   !(e instanceof ApiError) || e.code === 'network' || e.status >= 500;
+
+/**
+ * The server refused a start made with no signal, for good (decision 0122):
+ * 400, a start time it will not take (ahead of its clock, or more than 12
+ * hours ago), or 409, an id already taken. Only these drop the roll call.
+ * Anything else keeps it, with its taps, and it is sent again: no answer, a
+ * sign-in that ended while there was no signal (401), a rate limit (429), a
+ * server error (5xx).
+ */
+const refused = (e: unknown) =>
+  e instanceof ApiError && (e.status === 400 || e.status === 409) && e.code === 'invalid_request';
+/** The sign-in ended: nothing is sent until this person signs in again. */
+const signedOutError = (e: unknown) => e instanceof ApiError && e.status === 401;
 
 export function RollCallPage({
   userId,
@@ -96,6 +112,8 @@ export function RollCallPage({
   // With no signal and no roll call: when the list a start would use was saved.
   const [savedAsOf, setSavedAsOf] = useState<string | null>(null);
   const [notice, setNotice] = useState<'noSaved' | 'notKept' | 'joined' | null>(null);
+  // The server answered 401: the taps wait on this phone for a new sign-in (decision 0122).
+  const [signedOut, setSignedOut] = useState(false);
   const syncing = useRef<Promise<RollCall> | null>(null);
 
   const loadHistory = useCallback(() => {
@@ -124,7 +142,7 @@ export function RollCallPage({
           try {
             sent = await staffApi.startRollCall({ id: local.id, startedAt: local.startedAt });
           } catch (e) {
-            if (noAnswer(e)) throw e;
+            if (!refused(e)) throw e;
             // Refused (started too long ago, or the phone's clock is far off): it cannot be kept.
             dropLocalRollCall(userId);
             writePending(local.id, {});
@@ -160,9 +178,11 @@ export function RollCallPage({
         }
         if (!sentAny) follow(await staffApi.rollCall(id));
         setOffline(false);
+        setSignedOut(false);
       } catch (e) {
         // Finished on another phone: nothing more to send.
         if (e instanceof ApiError && e.status === 409) writePending(id, {});
+        else if (signedOutError(e)) setSignedOut(true);
         else setOffline(true);
       }
       setPending(readPending(id));
@@ -214,14 +234,22 @@ export function RollCallPage({
   useEffect(() => {
     if (!call || call.finishedAt) return;
     const tick = () => void sync(call);
+    // The signal is back: a request that left without it is given up now, not
+    // waited for, and everything waiting goes again (decision 0122).
+    const back = () => {
+      const signal = signalBack();
+      void sync(call).finally(() => {
+        signalHandled(signal);
+      });
+    };
     const timer = setInterval(tick, SYNC_MS);
-    window.addEventListener('online', tick);
+    window.addEventListener('online', back);
     // The signal can come back before this listener is here (a reloaded app is
     // still opening): whatever is waiting on this phone goes now, not a tick later.
     if (localRollCall(userId)?.id === call.id || Object.keys(readPending(call.id)).length) tick();
     return () => {
       clearInterval(timer);
-      window.removeEventListener('online', tick);
+      window.removeEventListener('online', back);
     };
   }, [call, sync, userId]);
 
@@ -274,8 +302,9 @@ export function RollCallPage({
       setCall(await staffApi.finishRollCall(latest.id));
       setConfirmFinish(false);
       loadHistory();
-    } catch {
-      setOffline(true);
+    } catch (e) {
+      if (signedOutError(e)) setSignedOut(true);
+      else setOffline(true);
     } finally {
       setBusy(false);
     }
@@ -291,14 +320,9 @@ export function RollCallPage({
 
   return (
     <>
-      {/* A full touch target (WCAG 2.5.8), the same look as before. */}
-      <Link
-        href="/"
-        className="inline-flex min-h-(--spacing-touch) items-center self-start text-sm font-medium text-accent underline underline-offset-4"
-      >
-        ← {t('rollCall.back')}
-      </Link>
-      <h1 className="text-[1.75rem] leading-tight sm:text-[2rem]">{t('rollCall.title')}</h1>
+      {/* A full touch target (WCAG 2.5.8). */}
+      <BackLink href="/">{t('rollCall.back')}</BackLink>
+      <PageTitle title={t('rollCall.title')} />
       {localAsOf ? (
         // Plainly: a list from this phone, not the site's, until it is sent.
         <Notice tone="warning">
@@ -316,6 +340,15 @@ export function RollCallPage({
       )}
       {notice === 'noSaved' && <Notice tone="warning">{t('rollCall.noSaved')}</Notice>}
       {notice === 'notKept' && <Notice tone="warning">{t('rollCall.notKept')}</Notice>}
+      {signedOut && (
+        <Notice tone="warning">
+          {t('rollCall.signedOut')}{' '}
+          {/* Out of the staff app: the sign-in page keeps what this phone holds. */}
+          <Link href="~/login" className="link inline-flex min-h-(--spacing-touch) items-center">
+            {t('rollCall.signInAgain')}
+          </Link>
+        </Notice>
+      )}
       {notice === 'joined' && <Notice tone="info">{t('rollCall.joined')}</Notice>}
       {/* Kiosk sign-ins this tablet has not sent yet are on no server list (decision 0090). */}
       {unsent.length > 0 && (
@@ -331,18 +364,20 @@ export function RollCallPage({
           ) : (
             <p className="text-ink-muted">{t('rollCall.intro')}</p>
           )}
-          <Button
-            variant={call?.finishedAt ? 'secondary' : 'primary'}
-            onClick={() => void start()}
-            disabled={busy}
-          >
-            {t(call?.finishedAt ? 'rollCall.newCall' : 'rollCall.begin')}
-          </Button>
+          <div className="sm:max-w-sm">
+            <Button
+              variant={call?.finishedAt ? 'secondary' : 'primary'}
+              onClick={() => void start()}
+              disabled={busy}
+            >
+              {t(call?.finishedAt ? 'rollCall.newCall' : 'rollCall.begin')}
+            </Button>
+          </div>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p role="status" className="text-3xl font-semibold tabular-nums">
+          <div className="card flex flex-wrap items-baseline gap-x-4 gap-y-1 p-5 sm:p-6">
+            <p role="status" className="text-title font-semibold tabular-nums">
               {t('rollCall.count', { n: accounted, total: people.length })}
             </p>
             {people.length > accounted && (
@@ -364,9 +399,9 @@ export function RollCallPage({
                 <section
                   key={group}
                   aria-labelledby={`group-${group}`}
-                  className="flex flex-col gap-2"
+                  className="flex flex-col gap-3"
                 >
-                  <h2 id={`group-${group}`} className="text-lg font-semibold">
+                  <h2 id={`group-${group}`} className={SECTION_TITLE}>
                     {t(group === 'missing' ? 'rollCall.groupMissing' : 'rollCall.groupAccounted')}
                   </h2>
                   <ul className="flex flex-col gap-2">
@@ -378,12 +413,12 @@ export function RollCallPage({
                           onClick={() => {
                             toggle(p.visitId, !p.accounted);
                           }}
-                          className="flex min-h-16 w-full items-center gap-3 rounded-(--radius-control) border-2 border-line px-4 py-3 text-left aria-pressed:border-accent aria-pressed:bg-accent/10"
+                          className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-(--radius-control) border-2 border-field bg-paper px-4 py-3 text-left hover:bg-surface active:bg-line aria-pressed:border-accent aria-pressed:bg-mint-100"
                         >
                           {/* A box that fills with a check: plainly something to tap. */}
                           <span
                             aria-hidden
-                            className={`flex size-8 shrink-0 items-center justify-center rounded-md border-2 text-lg font-bold ${
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-lg border-2 text-lg font-bold ${
                               p.accounted
                                 ? 'border-accent bg-accent text-accent-ink'
                                 : 'border-ink-muted'
@@ -395,14 +430,14 @@ export function RollCallPage({
                             <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
                               {p.visitorName}
                             </span>
-                            <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                            <span className={`block ${META}`}>
                               {[localize(p.visitorTypeName, language), p.company]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
                           </span>
                           <span
-                            className={`shrink-0 text-sm font-semibold ${p.accounted ? 'text-accent' : 'text-danger'}`}
+                            className={`basis-full pl-11 text-sm font-semibold sm:basis-auto sm:pl-0 ${p.accounted ? 'text-accent' : 'text-danger'}`}
                           >
                             {t(p.accounted ? 'rollCall.here' : 'rollCall.tapWhenFound')}
                           </span>
@@ -418,7 +453,7 @@ export function RollCallPage({
               {t('rollCall.yourLocations', { names: locations.join(', ') })}
             </p>
           ) : confirmFinish ? (
-            <div className="flex flex-col gap-2">
+            <div className="card flex flex-col gap-3 p-5 sm:max-w-md sm:p-6">
               <p className="font-semibold">
                 {t('rollCall.confirmFinish', { n: people.length - accounted })}
               </p>
@@ -435,28 +470,30 @@ export function RollCallPage({
               </Button>
             </div>
           ) : (
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                if (accounted < people.length) setConfirmFinish(true);
-                else void finish();
-              }}
-            >
-              {t('rollCall.finish')}
-            </Button>
+            <div className="sm:max-w-sm">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  if (accounted < people.length) setConfirmFinish(true);
+                  else void finish();
+                }}
+              >
+                {t('rollCall.finish')}
+              </Button>
+            </div>
           )}
         </>
       )}
 
       {history.some((h) => h.finishedAt) && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{t('rollCall.history')}</h2>
-          <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border border-line">
+        <section className="flex flex-col gap-3">
+          <h2 className={SECTION_TITLE}>{t('rollCall.history')}</h2>
+          <ul className={LIST}>
             {history
               .filter((h) => h.finishedAt)
               .map((h) => (
-                <li key={h.id} className="px-4 py-3 text-sm tabular-nums">
+                <li key={h.id} className="px-4 py-4 text-sm tabular-nums sm:px-6">
                   {t('rollCall.historyItem', {
                     date: formatDateTime(language, h.startedAt),
                     n: h.accounted,
@@ -486,17 +523,17 @@ function FinishedCall({ call }: { call: RollCall }) {
         })}
       </Notice>
       {missing.length > 0 && (
-        <section aria-labelledby="not-accounted" className="flex flex-col gap-2">
-          <h2 id="not-accounted" className="text-lg font-semibold text-danger">
+        <section aria-labelledby="not-accounted" className="flex flex-col gap-3">
+          <h2 id="not-accounted" className={`${SECTION_TITLE} text-danger`}>
             {t('rollCall.notAccounted')}
           </h2>
-          <ul className="flex flex-col divide-y divide-line rounded-(--radius-control) border-2 border-danger/40">
+          <ul className="card flex flex-col divide-y divide-line overflow-hidden border-2 border-danger/40">
             {missing.map((p) => (
-              <li key={p.visitId} className="px-4 py-3">
+              <li key={p.visitId} className="px-4 py-4 sm:px-6">
                 <span className="block text-lg font-semibold [overflow-wrap:anywhere]">
                   {p.visitorName}
                 </span>
-                <span className="block text-sm text-ink-muted [overflow-wrap:anywhere]">
+                <span className={`block ${META}`}>
                   {[localize(p.visitorTypeName, language), p.company].filter(Boolean).join(' · ')}
                 </span>
               </li>
@@ -504,7 +541,7 @@ function FinishedCall({ call }: { call: RollCall }) {
           </ul>
         </section>
       )}
-      <div className="print:hidden">
+      <div className="print:hidden sm:max-w-sm">
         <Button
           onClick={() => {
             window.print();

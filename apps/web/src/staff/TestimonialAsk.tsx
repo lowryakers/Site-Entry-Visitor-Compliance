@@ -19,13 +19,11 @@ import { useStaffI18n } from '../i18n/staff.tsx';
 
 type Step = 'rate' | 'good' | 'feedback' | 'thanks';
 
-const ACTION =
-  'inline-flex min-h-(--spacing-touch) min-w-(--spacing-touch) items-center justify-center rounded-(--radius-control) px-5 text-base font-semibold';
-const PRIMARY = `${ACTION} bg-accent text-accent-ink hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-muted`;
-const SECONDARY = `${ACTION} border border-field bg-paper text-ink hover:bg-surface active:bg-line`;
-const INPUT =
-  'w-full min-w-0 rounded-(--radius-control) border border-field bg-paper px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
-const HEADING = 'text-base font-semibold text-ink outline-none';
+const PRIMARY = 'btn btn-primary';
+const SECONDARY = 'btn btn-secondary';
+const INPUT = 'field w-full min-w-0';
+const HEADING = 'text-heading text-ink outline-none';
+const LABEL = 'text-sm font-semibold';
 
 /** onSettled: told once it has its final size (On site's list waits for it). */
 export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
@@ -162,7 +160,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
       ref={section}
       onKeyDown={onKeyDown}
       {...(filled ? { 'aria-labelledby': headingId } : {})}
-      className={filled ? 'flex flex-col gap-4 card p-4 sm:p-5 print:hidden' : 'print:hidden'}
+      className={filled ? 'card flex flex-col gap-4 p-5 sm:p-6 print:hidden' : 'print:hidden'}
     >
       {/* Announced politely, once, when it first appears. */}
       {/* Out of the layout once step 1 has gone: its job, the one announcement, is done. */}
@@ -175,7 +173,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
       </div>
 
       {filled && step === 'rate' && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <div role="group" aria-labelledby={headingId} className="grid gap-2 sm:grid-cols-3">
             {TESTIMONIAL_RATINGS.map((r) => (
               <button
@@ -194,7 +192,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
             <button
               type="button"
               onClick={notNow}
-              className={`${ACTION} -mx-2 px-2 text-ink-muted underline-offset-4 hover:underline`}
+              className="btn btn-quiet -mx-2 px-3 text-ink-muted"
             >
               {t('testimonial.notNow')}
             </button>
@@ -213,7 +211,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-quote`} className="text-sm font-medium">
+            <label htmlFor={`${id}-quote`} className={LABEL}>
               {t('testimonial.quote')}{' '}
               <span className="font-normal text-ink-muted">{t('testimonial.optional')}</span>
             </label>
@@ -238,7 +236,7 @@ export function TestimonialAsk({ onSettled }: { onSettled?: () => void } = {}) {
               ] as const
             ).map(([key, value, set, autoComplete]) => (
               <div key={key} className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor={`${id}-${key}`} className="text-sm font-medium">
+                <label htmlFor={`${id}-${key}`} className={LABEL}>
                   {t(`testimonial.${key}`)}{' '}
                   <span className="font-normal text-ink-muted">{t('testimonial.optional')}</span>
                 </label>

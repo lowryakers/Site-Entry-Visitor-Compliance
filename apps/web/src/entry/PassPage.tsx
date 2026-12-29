@@ -21,13 +21,13 @@ import { usePhoneI18n } from '../i18n/phone.tsx';
 import {
   askToKeep,
   dismissUnsent,
-  dropPassCopy,
   dropPassCopyFor,
   keepPassCopy,
   keepSending,
   keepSignOut,
   keptPass,
   passCopy,
+  passCopyEnded,
   unsent,
   videoMissed,
 } from './phone-offline.ts';
@@ -39,6 +39,7 @@ import {
   useKeptOnPhone,
   VideoMissedNote,
 } from './PhoneOffline.tsx';
+import { bounded } from '../bounded.ts';
 
 export function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -85,6 +86,9 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
     };
   }, [demo]);
   const [invalid, setInvalid] = useState(false);
+  // Past 24 hours after sign-out, or never a pass here: the site gives one
+  // answer for both (decision 0130), and the page shows nothing of the visit.
+  const [ended, setEnded] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -121,13 +125,14 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   };
 
   // The site's own pass, once it can have it: not while the sign-in waits on
-  // this phone, and again once a kept sign-out has been sent.
+  // this phone, and again once a kept sign-out has been sent. No answer in 8
+  // seconds is no connection (decision 0124): the pass this phone kept, if any.
   const waitingIn = queued !== undefined && !queued.refused;
   const waitingOut = keptOut !== undefined;
   useEffect(() => {
     if (waitingIn) return;
     let current = true;
-    api.pass(entryToken, passToken).then(
+    bounded(() => api.pass(entryToken, passToken), { visitor: true }).then(
       (p) => {
         if (!current) return;
         setFromSite(p);
@@ -140,7 +145,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
       },
       (e: unknown) => {
         if (!current) return;
-        if (e instanceof ApiError && e.code === 'not_found') {
+        if (e instanceof ApiError && (e.code === 'not_found' || e.code === 'pass_ended')) {
+          // The copy kept for no signal goes too: it never shows against this answer.
           dropPassCopyFor(entryToken, passToken);
           // A sign-in the site would not take is said by the status line above.
           if (queued) return;
@@ -149,9 +155,13 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
           else if (marker) setNotSent('signIn.cleared');
           else {
             passStore.clear(entryToken);
-            setInvalid(true);
+            if (e.code === 'pass_ended') setEnded(true);
+            else setInvalid(true);
           }
-        } else if (passCopy(entryToken, passToken)) setOffline(true);
+        }
+        // No signal, and the phone knows this pass's link has ended (decision 0130).
+        else if (passCopyEnded(entryToken, passToken)) setEnded(true);
+        else if (passCopy(entryToken, passToken)) setOffline(true);
         // Given up at 7 days, or refused: the phone knows that much with no signal.
         else if (marker && unsent(entryToken).length) setNotSent('given');
         else if (marker) setNotSent('unknown');
@@ -185,6 +195,12 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
   useNewScreen(wasLive && outNow);
 
   if (invalid) return <Screen title={t('pass.invalid')} />;
+  if (ended)
+    return (
+      <Screen title={t('pass.ended')}>
+        <p className="text-lg">{t('pass.endedBody')}</p>
+      </Screen>
+    );
   // One heading ("Not sent"), the message itself on the page, and Sign in again.
   if (notSent === 'signIn.cleared' || notSent === 'unknown' || notSent === 'given')
     return (
@@ -247,7 +263,8 @@ export function PassPage({ entryToken, passToken }: { entryToken: string; passTo
           setFromSite(answer);
           setFromSiteSeen((n) => n + 1);
           passStore.clear(entryToken);
-          dropPassCopy(entryToken);
+          // Kept, signed out, until its link ends (decision 0130).
+          keepPassCopy(entryToken, passToken, answer);
           if (marker) forgetMarker();
           setNotSent(null);
         }

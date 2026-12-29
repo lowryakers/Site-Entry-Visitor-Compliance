@@ -78,7 +78,8 @@ const within = async <T>(work: Promise<T>): Promise<T | string> => {
  * listener a test adds, so an event a test gate stops is still recorded. On
  * failure, readScreen prints the log and, for each element, whether it is
  * still in the page and which React handlers it holds (decision 0119: a
- * player swapped under a test shows here).
+ * player swapped under a test shows here). It also counts the player's link
+ * reloads as SafetyVideo.tsx does: one per error, back to 0 at each timeupdate.
  */
 export function recordMediaEvents(kept: number): void {
   const w = window as { mediaLog?: unknown };
@@ -87,7 +88,8 @@ export function recordMediaEvents(kept: number): void {
   const ids = new WeakMap<HTMLMediaElement, number>();
   const elements: HTMLMediaElement[] = [];
   const events: string[] = [];
-  w.mediaLog = { elements, events, ids };
+  const log = { elements, events, ids, reloads: 0 };
+  w.mediaLog = log;
   const names = [
     'loadstart',
     'durationchange',
@@ -154,6 +156,8 @@ export function recordMediaEvents(kept: number): void {
       (e) => {
         const m = e.target;
         if (!(m instanceof HTMLMediaElement)) return;
+        if (name === 'error') log.reloads++;
+        else if (name === 'timeupdate') log.reloads = 0;
         note(
           `${stamp()} #${String(idOf(m))} ${name} ${state(m)}${m.error ? ` error=${String(m.error.code)}` : ''}`,
         );
@@ -218,15 +222,29 @@ function readScreen({ max, shownEvents }: { max: number; shownEvents: number }):
       return `"${name(el)}"${notes.length ? ` [${notes.join(', ')}]` : ''}`;
     });
   const seconds = (n: number) => (Number.isFinite(n) ? n.toFixed(3) : String(n));
+  const log = (window as { mediaLog?: unknown }).mediaLog as
+    { elements: HTMLMediaElement[]; events: string[]; reloads: number } | undefined;
   const media = [...document.querySelectorAll('video, audio')].map((el) => {
     const m = el as HTMLMediaElement;
     const spans: string[] = [];
     for (let i = 0; i < m.buffered.length; i++)
       spans.push(`${seconds(m.buffered.start(i))}-${seconds(m.buffered.end(i))}`);
-    return `${el.tagName.toLowerCase()} at ${seconds(m.currentTime)} of ${seconds(m.duration)}: paused=${String(m.paused)} seeking=${String(m.seeking)} ended=${String(m.ended)} readyState=${String(m.readyState)} networkState=${String(m.networkState)} buffered=[${spans.join(', ')}] error=${m.error ? String(m.error.code) : 'none'}`;
+    // The safety video's load (decision 0119): its attempt, from the player's
+    // React key ("<attempt> <link>"); when its link was signed (X-Amz-Date
+    // only, never the signature); and the reloads in a row after errors.
+    const fiber = Object.keys(m).find((k) => k.startsWith('__reactFiber$'));
+    const key = fiber
+      ? (m as unknown as Record<string, { key?: unknown } | undefined>)[fiber]?.key
+      : null;
+    const attempt = typeof key === 'string' ? (key.split(' ')[0] ?? '?') : '?';
+    let signed = 'none';
+    try {
+      signed = new URL(m.currentSrc || m.src).searchParams.get('X-Amz-Date') ?? 'none';
+    } catch {
+      // No link yet.
+    }
+    return `${el.tagName.toLowerCase()} at ${seconds(m.currentTime)} of ${seconds(m.duration)}: paused=${String(m.paused)} seeking=${String(m.seeking)} ended=${String(m.ended)} readyState=${String(m.readyState)} networkState=${String(m.networkState)} buffered=[${spans.join(', ')}] error=${m.error ? String(m.error.code) : 'none'} attempt=${attempt} linkSigned=${signed} reloads=${log ? String(log.reloads) : '?'}`;
   });
-  const log = (window as { mediaLog?: unknown }).mediaLog as
-    { elements: HTMLMediaElement[]; events: string[] } | undefined;
   const mediaEvents = log
     ? [
         ...log.elements.map((m, i) => {

@@ -11,7 +11,8 @@ import { ApiError } from '../api.ts';
 import { useStaffI18n } from '../i18n/staff.tsx';
 import { inviteApi } from '../invite-api.ts';
 import { Button, ChoiceGroup, Notice, TextField } from '../ui/ui.tsx';
-import { Card, PageTitle } from './parts.tsx';
+import { Badge, Card, PageTitle } from './parts.tsx';
+import { BTN_ROW, ROW, SECTION_TITLE } from './screen-parts.tsx';
 import { trackSave } from './pending-saves.ts';
 
 const showDay = (language: string, day: string) =>
@@ -169,43 +170,57 @@ export function InvitesPage() {
               setEmailLanguage(v as Language);
             }}
           />
-          <Button type="submit" disabled={busy}>
-            {t(busy ? 'invites.sending' : 'invites.send')}
-          </Button>
+          <div className="sm:max-w-sm">
+            <Button type="submit" disabled={busy}>
+              {t(busy ? 'invites.sending' : 'invites.send')}
+            </Button>
+          </div>
         </form>
       </Card>
       <Card labelledBy="invite-list-title">
-        <h2 id="invite-list-title" className="text-lg font-semibold">
+        <h2 id="invite-list-title" className={SECTION_TITLE}>
           {t('invites.listTitle')}
         </h2>
         {list.invites.length === 0 ? (
           <p className="text-ink-muted">{t('invites.none')}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="-mx-5 flex flex-col divide-y divide-line border-t border-line sm:-mx-7">
             {list.invites.map((i) => (
-              <li key={i.id} className="flex min-w-0 flex-col gap-1 py-3" data-testid="invite-row">
-                <p className="font-semibold break-words">{i.name}</p>
-                <p className="text-sm break-all text-ink-muted">{i.email}</p>
-                <p className="text-sm">
-                  {t('invites.on', {
-                    day: showDay(language, i.visitOn),
-                    type: localize(i.visitorTypeName, language),
-                  })}
-                </p>
-                <p className="text-sm font-medium">{t(`invites.status.${i.status}`)}</p>
-                {i.visitId && (
-                  <Link
-                    href={`/visits/${i.visitId}`}
-                    className="text-sm font-medium text-accent underline underline-offset-4"
-                  >
-                    {t('invites.openVisit')}
-                  </Link>
-                )}
-                {(i.status === 'sent' || i.status === 'ready') && (
-                  <div>
-                    <Button variant="secondary" onClick={() => void cancel(i)}>
-                      {t('invites.cancel', { name: i.name })}
-                    </Button>
+              <li key={i.id} className={ROW} data-testid="invite-row">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="font-semibold break-words">{i.name}</p>
+                  <p className="text-sm break-all text-ink-muted">{i.email}</p>
+                  <p className="text-sm">
+                    {t('invites.on', {
+                      day: showDay(language, i.visitOn),
+                      type: localize(i.visitorTypeName, language),
+                    })}
+                  </p>
+                  <p className="pt-1">
+                    <Badge tone={i.status === 'sent' || i.status === 'ready' ? 'ok' : 'neutral'}>
+                      {t(`invites.status.${i.status}`)}
+                    </Badge>
+                  </p>
+                </div>
+                {(i.visitId || i.status === 'sent' || i.status === 'ready') && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {i.visitId && (
+                      <Link
+                        href={`/visits/${i.visitId}`}
+                        className="link inline-flex min-h-(--spacing-touch) items-center text-sm"
+                      >
+                        {t('invites.openVisit')}
+                      </Link>
+                    )}
+                    {(i.status === 'sent' || i.status === 'ready') && (
+                      <button
+                        type="button"
+                        onClick={() => void cancel(i)}
+                        className={`btn btn-secondary ${BTN_ROW}`}
+                      >
+                        {t('invites.cancel', { name: i.name })}
+                      </button>
+                    )}
                   </div>
                 )}
               </li>

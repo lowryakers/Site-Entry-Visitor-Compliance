@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import {
   AuditorLinkCreated,
   EntryConfig,
+  PaperSheetAdded,
   PaperSheets,
   ScannedRowMatches,
   SessionInfo,
@@ -145,10 +146,10 @@ async function addSheet(
     },
   });
   expect(res.statusCode, res.body).toBe(200);
-  const sheets = PaperSheets.parse(res.json());
-  const newest = [...sheets].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))[0];
-  if (!newest) throw new Error('not listed');
-  return newest;
+  const { sheetId, sheets } = PaperSheetAdded.parse(res.json());
+  const sheet = sheets.find((s) => s.id === sheetId);
+  if (!sheet) throw new Error('not listed');
+  return sheet;
 }
 
 const readSheet = (cookie: string, id: string, server = app) =>

@@ -28,7 +28,7 @@ export function SchedulePosterPage({ organizationName }: { organizationName: str
   if (!settings || !branding) return <p>{t('common.loading')}</p>;
   return (
     <>
-      <div className="print:hidden">
+      <div className="print:hidden sm:max-w-sm">
         <Button
           onClick={() => {
             window.print();

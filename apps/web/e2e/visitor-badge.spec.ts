@@ -28,8 +28,6 @@ const starter = PACKS.find((p) => p.id === 'starter');
 const driver = starter?.visitorTypes.find((t) => t.key === 'driver');
 const rules = starter?.agreements.find((a) => a.key === 'site_rules');
 
-test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, not the tablet');
-
 for (const language of ['en', 'es'] as const) {
   test(`${language}: welcome back asks the questions fresh, and the pass shows the color of the day`, async ({
     page: owner,

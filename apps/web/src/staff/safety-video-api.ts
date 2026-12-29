@@ -2,26 +2,29 @@
 // captions, the "at the gate" switch and the preview's link. Staff screens only.
 import type { SafetyVideoPlayback, SafetyVideoSettings, UploadTicket } from '@app/shared';
 import { ApiError, call, send } from '../api.ts';
+import { sendWatched, stallBounded } from '../bounded.ts';
 
-/** The browser's PUT to the bucket, with progress (0 to 1). */
-function putWithProgress(ticket: UploadTicket, file: File, onProgress: (p: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', ticket.url);
-    for (const [name, value] of Object.entries(ticket.headers))
-      // The browser sets Content-Length itself.
-      if (name.toLowerCase() !== 'content-length') xhr.setRequestHeader(name, value);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new ApiError(xhr.status, 'storage_unavailable', 'The upload did not finish.'));
-    };
-    xhr.onerror = () => {
-      reject(new ApiError(0, 'network', 'No connection'));
-    };
-    xhr.send(file);
+/**
+ * The browser's PUT to the bucket, with progress (0 to 1). Given up once it
+ * stops moving, by the stall rule that allows for the device's network
+ * buffer (bounded.ts, decision 0125), so Setup offers Try again rather than a
+ * spinner that never ends. A slow line that keeps moving is never cut off:
+ * the bucket checks the signed link when the PUT starts.
+ */
+async function putWithProgress(ticket: UploadTicket, file: File, onProgress: (p: number) => void) {
+  await stallBounded((watch) =>
+    sendWatched('PUT', ticket.url, undefined, watch, {
+      body: file,
+      headers: ticket.headers,
+      onProgress: (loaded, total) => {
+        onProgress(loaded / total);
+      },
+    }),
+  ).catch((err: unknown) => {
+    // Given up or no answer ('network'): Setup offers Try again.
+    if (err instanceof ApiError && err.status > 0)
+      throw new ApiError(err.status, 'storage_unavailable', 'The upload did not finish.');
+    throw new ApiError(0, 'network', 'No connection');
   });
 }
 

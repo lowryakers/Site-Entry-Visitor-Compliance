@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -67,6 +67,12 @@ import { previewRoutes } from './routes/preview.ts';
 import { healthRoutes } from './routes/health.ts';
 import { DEFAULT_WEB_ROOT, webRoutes } from './routes/web.ts';
 import { leadsRoutes, redactPathSecrets } from './leads/routes.ts';
+import {
+  requestSerializer,
+  SecretPaths,
+  type SerializedError,
+  serializeError,
+} from './http/log-redaction.ts';
 import { LEADS_OFF, type LeadsSettings } from './leads/settings.ts';
 import { logSmsProvider, type SmsProvider } from './leads/sms/provider.ts';
 import { postgresStorage } from './storage/postgres.ts';
@@ -132,6 +138,12 @@ export interface ServerDeps {
   documentsMaxPerDay?: number;
   /** Appointment scheduling (decision 0047). Absent: off, every booking route a 404. */
   schedulingEnabled?: boolean;
+  /**
+   * BOOKING_LINK_SECRET (decision 0126): what a booking's links are worked out
+   * under. Absent: DEVELOPMENT_BOOKING_LINK_SECRET (development and tests;
+   * the configuration refuses production without the variable).
+   */
+  bookingLinkSecret?: string;
   /** The live demo (decision 0049). Absent: off, /try and the demo token a 404. */
   demoEnabled?: boolean;
   /** The private file bucket (decision 0058). Absent: none, files stay in Postgres. */
@@ -151,7 +163,7 @@ export interface ServerDeps {
   ai?: AiService | null;
   /** Tests only: told of each paper-form reading started, to wait for it. */
   onPaperFormReading?: (reading: Promise<void>) => void;
-  /** The clock the review banner's rules, a helper's end and the 60-day refund window read (tests move it). Absent: the real one. */
+  /** The clock the review banner's rules, a helper's end, the 60-day refund window and a pass link's end (decision 0130) read (tests move it). Absent: the real one. */
   now?: () => Date;
   /** The sign-in webhook (decision 0077). Absent or null: off, its routes a 404. */
   webhooks?: WebhookSettings | null;
@@ -163,7 +175,18 @@ export interface ServerDeps {
   checkInFlushEveryMs?: number;
 }
 
+/** The logger's serializers: requests with their secrets masked, errors without row values. */
+export const loggerSerializers = (secretPaths: SecretPaths) => {
+  const req = requestSerializer(secretPaths, redactPathSecrets);
+  return {
+    req: (request: FastifyRequest) => req(request),
+    err: (err: FastifyError) => serializeError(err) as SerializedError,
+  };
+};
+
 export const DEFAULT_PUBLIC_URL = 'http://localhost:5173';
+/** Development and tests only: production refuses to start without BOOKING_LINK_SECRET. */
+export const DEVELOPMENT_BOOKING_LINK_SECRET = 'development-only-booking-link-secret-0126';
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const publicUrl = deps.publicUrl ?? DEFAULT_PUBLIC_URL;
@@ -176,6 +199,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const offeredPacks = offeredAtSignUp(allPacks, deps.allowDraftPacks === true);
   // The demo site exists before the first request reaches it (decision 0049).
   if (deps.demoEnabled) await ensureDemoSite(deps.db, allPacks);
+  const secretPaths = new SecretPaths();
   const app = Fastify({
     trustProxy: deps.trustProxy ?? false,
     // Unique across restarts and instances, unlike Fastify's counter, so an
@@ -185,15 +209,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       level: deps.logLevel ?? 'info',
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       redact: ['req.headers.authorization', 'req.headers.cookie'],
-      // A secret carried in a path (the lead reply webhook) never reaches a log.
-      serializers: {
-        req: (req: FastifyRequest) => ({
-          method: req.method,
-          url: redactPathSecrets(req.url),
-          host: req.host,
-          remoteAddress: req.ip,
-        }),
-      },
+      // A secret carried in a path never reaches a log (decision 0123): the
+      // lead reply webhook's, and every route parameter named as a token or
+      // secret, read from the routes as they are registered. A database
+      // error's detail and values never do either.
+      serializers: loggerSerializers(secretPaths),
     },
   }).withTypeProvider<ZodTypeProvider>();
 
@@ -202,6 +222,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const routeTable: RouteRecord[] = [];
   app.decorate('routeTable', routeTable);
   app.addHook('onRoute', (route) => {
+    secretPaths.add(route.url);
     const access = applyRouteAccess(route, authenticators);
     for (const method of [route.method].flat()) {
       routeTable.push({
@@ -255,6 +276,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       trustProxy: deps.trustProxy === true,
       storage,
       aiReading: Boolean(deps.ai),
+      ...(deps.now ? { now: deps.now } : {}),
     }),
   );
   await app.register(
@@ -388,6 +410,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       documentsMaxPerDay: deps.documentsMaxPerDay ?? null,
       emailQueued: deps.onEmailQueued ?? (() => undefined),
       storage,
+      linkSecret: deps.bookingLinkSecret ?? DEVELOPMENT_BOOKING_LINK_SECRET,
+      now: deps.now ?? (() => new Date()),
     }),
   );
   // Pre-registration invites (decision 0088).

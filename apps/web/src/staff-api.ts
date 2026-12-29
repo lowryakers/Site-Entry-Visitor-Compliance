@@ -66,6 +66,7 @@ import type {
   WebhookState,
 } from '@app/shared';
 import { call, send } from './api.ts';
+import { bounded, sendWatched } from './bounded.ts';
 
 const query = (q: VisitLogQuery | RefusalQuery) => {
   const params = new URLSearchParams();
@@ -77,6 +78,10 @@ const query = (q: VisitLogQuery | RefusalQuery) => {
   const text = params.toString();
   return text ? `?${text}` : '';
 };
+
+/** A roll call request, given up once it stops moving or the signal comes back (bounded.ts). */
+const rollCallRequest = <T>(method: 'GET' | 'POST', path: string, json?: unknown) =>
+  bounded((watch) => sendWatched<T>(method, path, json, watch));
 
 export const staffApi = {
   packs: () => call<PackChoice[]>('GET', '/api/packs'),
@@ -143,15 +148,25 @@ export const staffApi = {
   signOutVisit: (id: string) =>
     call<VisitDetail>('POST', `/api/staff/visits/${encodeURIComponent(id)}/sign-out`, {}),
   rollCalls: () => call<RollCallSummary[]>('GET', '/api/staff/roll-calls'),
-  currentRollCall: () => call<RollCall | null>('GET', '/api/staff/roll-calls/current'),
-  startRollCall: (start: RollCallStart) => call<RollCall>('POST', '/api/staff/roll-calls', start),
+  // The roll call's own requests are never waited for without end (decision
+  // 0122): one with no answer, in a parking lot with one bar, is given up and
+  // sent again, never left holding back every later tap. Each is safe to send
+  // twice: the start carries the phone's id, a mark is the same mark again,
+  // and a finished roll call is answered as it stands.
+  currentRollCall: () => rollCallRequest<RollCall | null>('GET', '/api/staff/roll-calls/current'),
+  startRollCall: (start: RollCallStart) =>
+    rollCallRequest<RollCall>('POST', '/api/staff/roll-calls', start),
   /** A roll call by the id this phone holds: the one it joined, if it joined another. */
   rollCall: (id: string) =>
-    call<RollCall>('GET', `/api/staff/roll-calls/${encodeURIComponent(id)}`),
+    rollCallRequest<RollCall>('GET', `/api/staff/roll-calls/${encodeURIComponent(id)}`),
   markRollCall: (id: string, mark: RollCallMark) =>
-    call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/marks`, mark),
+    rollCallRequest<RollCall>(
+      'POST',
+      `/api/staff/roll-calls/${encodeURIComponent(id)}/marks`,
+      mark,
+    ),
   finishRollCall: (id: string) =>
-    call<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
+    rollCallRequest<RollCall>('POST', `/api/staff/roll-calls/${encodeURIComponent(id)}/finish`),
   entryPoints: () => call<EntryPointInfo[]>('GET', '/api/staff/entry-points'),
   procedure: () => call<ProcedureData>('GET', '/api/staff/procedure'),
   createKioskLink: () => call<EntryPointInfo[]>('POST', '/api/staff/entry-points/kiosk'),

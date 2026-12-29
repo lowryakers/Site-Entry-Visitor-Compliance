@@ -339,6 +339,11 @@ export const PreviousRecordUpload = z
     filename: z.string().trim().min(1).max(255),
     coveredFrom: z.iso.date().optional(),
     coveredTo: z.iso.date().optional(),
+    /**
+     * Made by the browser once per file and sent again with Try again
+     * (decision 0125): a resend is answered with the record already stored.
+     */
+    clientId: z.uuid().optional(),
   })
   .refine((q) => (q.coveredFrom === undefined) === (q.coveredTo === undefined), {
     error: 'Give both dates or neither',

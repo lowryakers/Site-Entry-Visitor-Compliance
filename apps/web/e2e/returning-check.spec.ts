@@ -37,8 +37,6 @@ const tooMany = (route: Route) =>
     }),
   });
 
-test.skip(({ isMobile }) => !isMobile, 'a visitor’s own phone, not the tablet');
-
 for (const language of ['en', 'es'] as const) {
   test(`${language}: still limited after waiting, it says so and offers Try again; never re-signing`, async ({
     page,
