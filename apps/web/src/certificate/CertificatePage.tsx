@@ -20,7 +20,8 @@ import { useCertificateReading } from '../ui/certificate-reading.ts';
 import { ApiError, call } from '../api.ts';
 import { useCertificateI18n } from '../i18n/certificate.tsx';
 import { prepareDocument, toBase64 } from '../ui/document-file.ts';
-import { Button, FieldError, Notice, Screen, TextField } from '../ui/ui.tsx';
+import { LinkCard, LinkScreen } from '../links/LinkScreen.tsx';
+import { Button, FieldError, Notice, TextField } from '../ui/ui.tsx';
 
 const TOKEN_KEY = 'certificate-link';
 const link = (token: string) => `/api/certificate-links/${encodeURIComponent(token)}`;
@@ -71,13 +72,15 @@ export function CertificatePage({ token: fromUrl }: { token?: string | undefined
       },
     );
   }, [token, setLanguage]);
-  if (!token || page === 'gone') return <Screen title={t('certificate.notFound')} />;
-  if (!page) return <Screen title={t('common.loading')} />;
+  if (!token || page === 'gone') return <LinkScreen title={t('certificate.notFound')} />;
+  if (!page) return <LinkScreen title={t('common.loading')} />;
   if (page.state !== 'open')
     return (
-      <Screen eyebrow={page.siteName} title={t(`certificate.${page.state}.title`)}>
-        <p className="text-lg">{t(`certificate.${page.state}.body`)}</p>
-      </Screen>
+      <LinkScreen
+        eyebrow={page.siteName}
+        title={t(`certificate.${page.state}.title`)}
+        lede={<p>{t(`certificate.${page.state}.body`)}</p>}
+      />
     );
   return <UploadForm token={token} page={page} />;
 }
@@ -121,15 +124,21 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
 
   if (done)
     return (
-      <Screen eyebrow={page.siteName} title={t('certificate.done.title', { name: page.firstName })}>
-        <p className="text-lg">
-          {t('certificate.done.body', {
-            site: page.siteName,
-            date: showDate(language, done.expiresOn),
-          })}
-        </p>
-        <p>{t('certificate.done.next')}</p>
-      </Screen>
+      <LinkScreen
+        eyebrow={page.siteName}
+        title={t('certificate.done.title', { name: page.firstName })}
+        lede={
+          <>
+            <p className="text-ink">
+              {t('certificate.done.body', {
+                site: page.siteName,
+                date: showDate(language, done.expiresOn),
+              })}
+            </p>
+            <p className="text-base">{t('certificate.done.next')}</p>
+          </>
+        }
+      />
     );
 
   // Under the date once the file was read: filled in from it, or not readable.
@@ -211,68 +220,74 @@ function UploadForm({ token, page }: { token: string; page: CertificateLinkPage 
   };
 
   return (
-    <Screen
+    <LinkScreen
       eyebrow={page.siteName}
       title={t('certificate.title')}
+      lede={
+        <>
+          <p className="text-ink">
+            {t('certificate.hello', { name: page.firstName, site: page.siteName })}
+          </p>
+          <p className="text-base">{t('certificate.onlyThis')}</p>
+        </>
+      }
       footer={
         <Button type="submit" form="certificate" disabled={saving || reading}>
           {saving ? t('certificate.saving') : t('certificate.save')}
         </Button>
       }
     >
-      <form
-        id="certificate"
-        onSubmit={(e) => void submit(e)}
-        noValidate
-        className="flex flex-col gap-4"
-      >
-        <p className="text-lg">
-          {t('certificate.hello', { name: page.firstName, site: page.siteName })}
-        </p>
-        <p className="text-sm text-ink-muted">{t('certificate.onlyThis')}</p>
-        {error && <Notice tone="warning">{error}</Notice>}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={fileId} className="text-sm font-medium">
-            {t('document.file')}
-          </label>
-          <input
-            id={fileId}
-            type="file"
-            accept="image/*,application/pdf"
-            onChange={(e) => void choose(e.target.files?.[0])}
-            aria-invalid={(showErrors && errors.file) || fileError ? true : undefined}
-            aria-describedby={`${fileId}-error`}
-            className="min-h-(--spacing-touch) w-full min-w-0 rounded-(--radius-control) border border-field bg-paper p-2 text-base file:mr-3 file:rounded-(--radius-control) file:border-0 file:bg-surface file:px-3 file:py-2 file:font-medium"
+      <LinkCard>
+        <form
+          id="certificate"
+          onSubmit={(e) => void submit(e)}
+          noValidate
+          className="flex flex-col gap-5"
+        >
+          {error && <Notice tone="warning">{error}</Notice>}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={fileId} className="text-sm font-semibold">
+              {t('document.file')}
+            </label>
+            <input
+              id={fileId}
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={(e) => void choose(e.target.files?.[0])}
+              aria-invalid={(showErrors && errors.file) || fileError ? true : undefined}
+              aria-describedby={`${fileId}-error`}
+              className="field w-full min-w-0 py-1.5 pl-1.5 file:mr-3 file:min-h-9 file:rounded-full file:border file:border-field file:bg-paper file:px-4 file:font-semibold file:text-ink"
+            />
+            <FieldError
+              id={`${fileId}-error`}
+              message={fileError ?? (showErrors ? errors.file : undefined)}
+            />
+            {certificate.state?.status === 'reading' && !fileError && (
+              <certificate.state.ui.ReadingStatus />
+            )}
+          </div>
+          <TextField
+            type="date"
+            label={t('document.expiresOn')}
+            hint={t('document.expiresOnHint')}
+            value={expiresOn}
+            onChange={setExpiresOn}
+            error={showErrors ? errors.expiresOn : undefined}
+            describedBy={readNote ? readingId : undefined}
           />
-          <FieldError
-            id={`${fileId}-error`}
-            message={fileError ?? (showErrors ? errors.file : undefined)}
-          />
-          {certificate.state?.status === 'reading' && !fileError && (
-            <certificate.state.ui.ReadingStatus />
+          {readNote && certificate.state?.status === 'read' && (
+            <certificate.state.ui.ExpiresReadNote id={readingId} filled={readNote === 'filled'} />
           )}
-        </div>
-        <TextField
-          type="date"
-          label={t('document.expiresOn')}
-          hint={t('document.expiresOnHint')}
-          value={expiresOn}
-          onChange={setExpiresOn}
-          error={showErrors ? errors.expiresOn : undefined}
-          describedBy={readNote ? readingId : undefined}
-        />
-        {readNote && certificate.state?.status === 'read' && (
-          <certificate.state.ui.ExpiresReadNote id={readingId} filled={readNote === 'filled'} />
-        )}
-        {certificate.state?.status === 'read' && (
-          <certificate.state.ui.ReadingPanel
-            file={certificate.state.file}
-            read={certificate.state.reading.read}
-            values={certificate.state.values}
-            onChange={certificate.setValues}
-          />
-        )}
-      </form>
-    </Screen>
+          {certificate.state?.status === 'read' && (
+            <certificate.state.ui.ReadingPanel
+              file={certificate.state.file}
+              read={certificate.state.reading.read}
+              values={certificate.state.values}
+              onChange={certificate.setValues}
+            />
+          )}
+        </form>
+      </LinkCard>
+    </LinkScreen>
   );
 }
