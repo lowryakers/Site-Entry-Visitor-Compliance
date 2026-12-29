@@ -45,7 +45,7 @@ const SCRIPTS_OF = (url: string) => [
     ? [
         '<script src="/site/industries-v1.js" defer></script>',
         '<script src="/site/video-v11.js" defer></script>',
-        '<script src="/site/motion-v1.js" defer></script>',
+        '<script src="/site/motion-v2.js" defer></script>',
       ]
     : []),
 ];

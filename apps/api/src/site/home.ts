@@ -34,22 +34,20 @@ main p,main li,.lead{text-wrap:pretty}
 .sec-head{max-width:46rem;margin-bottom:56px}
 .sec-head h2{margin:14px 0 18px}
 .actions{display:flex;flex-wrap:wrap;gap:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 17px/1 var(--sans);text-decoration:none;border:2px solid transparent;transition:transform .15s,background .15s}
-.btn:hover{transform:translateY(-1px)}
-.btn:active{transform:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 17px/1 var(--sans);text-decoration:none;border:2px solid transparent}
 .btn.primary{background:var(--accent);color:#fff;box-shadow:0 10px 24px -10px rgba(200,67,20,.6)}
-.btn.primary:hover,.btn.primary:active{background:var(--accent-700)}
+.btn.primary:hover,.btn.primary:active{background-color:var(--accent-700)}
 .btn.primary:focus-visible{box-shadow:0 0 0 3px #fff}
 .btn.ghost{background:transparent;color:var(--ink);border-color:rgba(11,59,60,.3)}
 .btn.ghost:hover{border-color:var(--ink)}
-.btn.ghost:active{background:rgba(11,59,60,.08)}
+.btn.ghost:active{background-color:rgba(11,59,60,.08)}
 .btn.light{background:#fff;color:var(--teal-900)}
-.btn.light:active{background:var(--paper-2)}
+.btn.light:active{background-color:var(--paper-2)}
 /* On the dark teal chapters: a white button with teal text, a white outline, white rings. */
 .on-dark .btn.primary{background:#fff;color:var(--teal-900);box-shadow:none}
-.on-dark .btn.primary:hover,.on-dark .btn.primary:active{background:var(--paper-2)}
+.on-dark .btn.primary:hover,.on-dark .btn.primary:active{background-color:var(--paper-2)}
 .on-dark .btn.ghost{color:#fff;border-color:rgba(255,255,255,.85)}
-.on-dark .btn.ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+.on-dark .btn.ghost:hover{border-color:#fff;background-color:rgba(255,255,255,.08)}
 .closer :focus-visible,.on-dark :focus-visible,.plan.rec :focus-visible,.t-food :focus-visible{outline-color:#fff}
 .btn svg{width:18px;height:18px}
 .dot{width:9px;height:9px;border-radius:50%;background:#12805C;box-shadow:0 0 0 4px rgba(18,128,92,.2)}
@@ -65,25 +63,119 @@ main p,main li,.lead{text-wrap:pretty}
   .btn{width:100%}
   .actions{gap:12px}
 }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
-/* Motion (decision 0114 and its addendum): /site/motion-v1.js adds motion-on
-   to <html> where motion is welcome. Headings and product pictures then start
-   12px low and rise into place over 0.35s as they come into view
-   (is-visible); the hero's headline rises 10px once, line by line, 60ms apart
-   (hero-in). No blur anywhere: WebKit (an iPhone's engine) draws a blurred
-   element slowly, and the browser suite's time on WebKit doubled. The header
-   lifts off the page once scrolled (nav-scrolled: paint only, so
-   nothing below it moves). Nothing fades: text at part opacity is below AA for
-   that moment, so no rule here sets opacity. With no script, reduced motion or
-   in print none of this applies and everything is simply there. translate,
-   not transform, so a picture keeps its own tilt. */
-@keyframes rise-in{from{translate:0 10px}to{translate:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* The buttons (decision 0114, addendum 2026-12-29): on a device that hovers,
+   a 2px lift, a deeper shadow and the arrow 3px on; the same on keyboard
+   focus, its ring kept and drawn at once (a ring never fades in); a press
+   to 97% everywhere. Screen only, so print
+   never catches anything mid-move. */
 @media screen and (prefers-reduced-motion:no-preference){
-  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec){transition:translate .35s cubic-bezier(.22,1,.36,1)}
-  html.motion-on :is(main h2.display,.panel,.how-player,.stop-ui,.plan.rec):not(.is-visible){translate:0 12px}
-  html.motion-on.hero-in .hero h1 .beat{animation:rise-in .35s cubic-bezier(.22,1,.36,1) backwards}
-  html.motion-on.hero-in .hero h1 .beat+.beat{animation-delay:60ms}
-  html.motion-on header.top{transition:box-shadow .25s ease,background-color .25s ease,border-color .25s ease}
+  .btn{transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+  .btn svg{transition:translate var(--dur-fast) var(--ease-out)}
+  .btn:focus-visible{translate:0 -2px}
+  .btn:focus-visible svg{translate:3px 0}
+  .btn:active{scale:.97}
+  @media (hover:hover){
+    .btn:hover{translate:0 -2px}
+    .btn:hover svg{translate:3px 0}
+    .btn:hover:not(:focus-visible){box-shadow:0 14px 28px -14px rgba(6,33,34,.5);transition:translate var(--dur-fast) var(--ease-out),scale 90ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
+    .btn.primary:hover:not(:focus-visible){box-shadow:0 14px 28px -12px rgba(200,67,20,.7)}
+  }
+  /* Cards lift 4px (the video 3px) with a softer, deeper shadow; an industry card presses to 99%. */
+  :is(.lvl,.plan,.panel,.tile.ind,.how-player){transition:translate 240ms var(--ease-out),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
+  .tile.ind:active{scale:.99}
+  @media (hover:hover){
+    :is(.lvl,.plan,.panel,.tile.ind):hover{translate:0 -4px}
+    .how-player:hover{translate:0 -3px}
+    :is(.lvl:not(.quote),.plan:not(.rec)):hover{box-shadow:0 0 0 1px var(--line),0 22px 44px -24px rgba(11,59,60,.42)}
+    :is(.lvl.quote,.plan.rec,.panel):hover{box-shadow:var(--lift),0 30px 60px -30px rgba(0,0,0,.4)}
+    .tile.ind:not(.is-active):hover{box-shadow:0 0 0 1px #76878F,0 22px 44px -24px rgba(11,59,60,.42)}
+    .tile.ind.is-active:hover{box-shadow:inset 0 0 0 3px #fff,0 0 0 1px var(--teal),0 22px 44px -24px rgba(11,59,60,.5)}
+  }
+}
+/* Motion (decision 0114 and its addenda): /site/motion-v2.js adds motion-on
+   to <html> where motion is welcome; everything below then moves with
+   translate, scale and stroke-dashoffset only. Nothing fades (text at part
+   opacity is below AA for that moment) and nothing blurs (WebKit draws a
+   blurred element slowly). With no script, reduced motion or in print none of
+   it applies and everything is simply there, in place.
+   - Reveals: headings, cards and pictures start 14px low and rise in 320ms
+     as they come into view (is-visible), siblings 65ms apart (--i); once
+     settled (is-settled) the script drops --i, so a hover answers at once.
+   - The hero (hero-in, once on arrival): the headline, lead, buttons and
+     price line rise in turn; the stage settles, the phone, the On site card
+     and the three pills rise after it; the green dot pulses once; the
+     signature draws itself once on screen (sig-on). From 768px the stage is
+     three planes (par: --par, 0 to 1 over the hero's height).
+   - The two dark chapters start with round top corners and flatten as they
+     reach 32% of the screen (chapter-flat).
+   - Three steps (stacked, 1100px and under) and the evacuation and audit
+     panels each finish in their own way, once; an industry card's sample
+     settles 8px as it opens (the script, on the switch only). */
+@keyframes rise-in{from{translate:0 var(--rise,var(--dist-reveal))}to{translate:none}}
+@keyframes settle-in{from{translate:0 10px;scale:.985}to{translate:none;scale:none}}
+@keyframes settle-8{from{translate:0 8px}to{translate:none}}
+@keyframes pop-in{from{scale:.7}to{scale:none}}
+@keyframes pulse-once{50%{scale:1.38}}
+@media screen and (prefers-reduced-motion:no-preference){
+  /* Hidden at once (no transition), so nothing ever slides down out of place;
+     only the reveal moves. */
+  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div):not(.is-visible){translate:0 var(--dist-reveal);transition:none}
+  html.motion-on :is(main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms)}
+  html.motion-on :is(.lvl,.plan,.panel,.tile.ind,.how-player).is-visible{transition:translate var(--dur-base) var(--ease-out) calc(var(--i,0) * 65ms),box-shadow 240ms var(--ease-out),scale var(--dur-fast) var(--ease-spring)}
+  html.motion-on.hero-in .hero :is(h1 .beat,.lead,.actions,.fine,.stage .phone,.stage .onsite,.stage .chip){animation:rise-in var(--rd,520ms) var(--ease-out) var(--rl,0ms) backwards}
+  html.motion-on.hero-in .hero h1 .beat+.beat{--rl:75ms}
+  html.motion-on.hero-in .hero .lead{--rd:420ms;--rl:140ms}
+  html.motion-on.hero-in .hero .actions{--rd:380ms;--rl:210ms}
+  html.motion-on.hero-in .hero .fine{--rd:360ms;--rl:260ms}
+  html.motion-on.hero-in .hero .stage .block{animation:settle-in 560ms var(--ease-out) 160ms backwards}
+  html.motion-on.hero-in .hero .stage .phone{--rise:22px;--rd:580ms;--rl:230ms}
+  html.motion-on.hero-in .hero .stage .onsite{--rise:28px;--rd:620ms;--rl:330ms}
+  html.motion-on.hero-in .hero .stage .chip{--rise:10px;--rd:360ms;--rl:420ms}
+  html.motion-on.hero-in .hero .stage .chip.c1{--rl:490ms}
+  html.motion-on.hero-in .hero .stage .chip.c3{--rl:560ms}
+  html.motion-on.hero-in .hero .stage .onsite .dot{animation:pulse-once 520ms var(--ease-out) 760ms}
+  html.motion-on .hero .sig path{stroke-dasharray:var(--sig-len,170);stroke-dashoffset:var(--sig-len,170)}
+  html.motion-on .hero .sig.sig-on path{stroke-dashoffset:0;transition:stroke-dashoffset 660ms var(--ease-out) var(--sig-delay,0ms)}
+  html.motion-on.hero-in .hero .sig{--sig-delay:500ms}
+  html.motion-on :is(section.story.on-dark,section.closer.on-dark){border-radius:36px 36px 0 0}
+  html.motion-on :is(section.story.on-dark,section.closer.on-dark).chapter-flat{border-radius:0;transition:border-radius var(--dur-slow) var(--ease-out)}
+  /* The corners above "Three steps" show the band above it, not the paper. */
+  html.motion-on .facts{box-shadow:0 36px 0 var(--ink)}
+  html.motion-on header.top{transition:box-shadow var(--dur-base) var(--ease-io),background-color var(--dur-base) var(--ease-io),border-color var(--dur-base) var(--ease-io)}
+  html.motion-on details.is-moving{overflow:hidden}
+  html.motion-on .panel .bar i{transform-origin:left}
+  html.motion-on .panel:not(.is-visible) .bar i{transform:scaleX(0)}
+  html.motion-on .panel.is-visible .bar i{transition:transform var(--dur-slow) var(--ease-out) 120ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok .cb{animation:pop-in 340ms var(--ease-spring) 180ms backwards}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(2) .cb{animation-delay:260ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .roll li.ok:nth-child(3) .cb{animation-delay:340ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li{animation:settle-8 var(--dur-base) var(--ease-out) 120ms backwards}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(2){animation-delay:185ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(3){animation-delay:250ms}
+  html.motion-on .panel.is-visible:not(.is-settled) .doc-card li:nth-child(4){animation-delay:315ms}
+  /* The video's Captions row travels with the player, so it is always under it. */
+  html.motion-on .how-player:not(.is-visible)+.how-tools{translate:0 var(--dist-reveal);transition:none}
+  html.motion-on .how-player.is-visible+.how-tools{transition:translate var(--dur-base) var(--ease-out)}
+}
+@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference){
+  html.motion-on :is(section.story.on-dark,section.closer.on-dark):not(.chapter-flat){border-radius:24px 24px 0 0}
+  html.motion-on .facts{box-shadow:0 24px 0 var(--ink)}
+}
+@media screen and (min-width:768px) and (prefers-reduced-motion:no-preference){
+  html.motion-on .hero .stage.par :is(.block,.phone,.onsite,.chip){will-change:transform}
+  html.motion-on .hero .stage.par .block{transform:translate3d(0,calc(var(--par,0) * 20px),0)}
+  html.motion-on .hero .stage.par :is(.phone,.chip){transform:translate3d(0,calc(var(--par,0) * -36px),0)}
+  html.motion-on .hero .stage.par .onsite{transform:translate3d(0,calc(var(--par,0) * -68px),0)}
+}
+@media screen and (max-width:1100px) and (prefers-reduced-motion:no-preference){
+  html.motion-on .how-grid .step{position:relative}
+  html.motion-on .how-grid .step::before{content:'';position:absolute;left:0;top:40px;bottom:40px;width:4px;border-radius:0 4px 4px 0;background:var(--accent);transform:scaleY(0);transform-origin:top}
+  html.motion-on .how-grid .step.is-visible::before{transform:scaleY(1);transition:transform 480ms var(--ease-out) calc(var(--i,0) * 65ms + 120ms)}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist i{animation:pop-in 340ms var(--ease-spring) 80ms backwards}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(2) i{animation-delay:150ms}
+  html.motion-on .step-2.is-visible:not(.is-settled) .checklist div:nth-child(3) i{animation-delay:220ms}
+  html.motion-on .step-3.is-visible:not(.is-settled) .mini-live .dot{animation:pulse-once 520ms var(--ease-out) 360ms}
 }
 html.motion-on header.top.nav-scrolled{background:rgba(246,244,239,.98);border-bottom-color:rgba(11,31,42,.1);box-shadow:0 12px 32px -18px rgba(6,33,34,.45)}
 @media print{html.motion-on header.top.nav-scrolled{box-shadow:none}}
@@ -398,6 +490,28 @@ section[aria-labelledby="faq"] .sec-head{margin:0}
 .faq-list summary::after{content:'+';flex:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--line) inset;display:grid;place-items:center;font:500 22px/1 var(--sans);color:var(--teal-700)}
 .faq-list details[open]>summary::after{content:'\\2212';background:var(--teal);color:#fff;box-shadow:none}
 details.faq p{margin:0 0 22px;color:var(--muted);max-width:36rem}
+/* A row opens and closes to its height (320ms) where motion-v2.js runs: by
+   CSS where the browser animates to auto (interpolate-size), by the script
+   elsewhere (iPhone Safari). A row opened by a link to something in it
+   (/#refunds) opens at once (instant), so the jump lands where it should.
+   With no script, or reduced motion, rows open at once. Its circle turns half
+   a turn with a spring; a ring around it on hover. */
+@media screen and (prefers-reduced-motion:no-preference){
+  @supports (interpolate-size:allow-keywords){
+    html.motion-on :is(details.faq,details.fine-row){interpolate-size:allow-keywords}
+    html.motion-on :is(details.faq,details.fine-row)::details-content{block-size:0;overflow-y:clip;transition:block-size var(--dur-base) var(--ease-out),content-visibility var(--dur-base) allow-discrete}
+    html.motion-on :is(details.faq,details.fine-row)[open]::details-content{block-size:auto}
+    html.motion-on :is(details.faq,details.fine-row).instant::details-content{transition:none}
+  }
+}
+@media (prefers-reduced-motion:no-preference){
+  .faq-list summary::after{transition:rotate 280ms var(--ease-spring),background-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
+  .faq-list details[open]>summary::after{rotate:180deg}
+}
+@media (hover:hover){
+  .faq-list summary:hover::after{box-shadow:0 0 0 1px var(--line) inset,0 0 0 4px rgba(11,59,60,.1)}
+  .faq-list details[open]>summary:hover::after{box-shadow:0 0 0 4px rgba(11,59,60,.16)}
+}
 /* Opening /#refunds or /#data opens the row (the browser opens a <details>
    around a link's target) and lands it whole below the sticky header: the
    heading sits just under the summary, so it keeps the summary's height above it. */
@@ -862,7 +976,7 @@ ${closer(signup)}
     {
       path: '/',
       jsonLd: homeStructuredData(scheduling),
-      scripts: ['/site/industries-v1.js', '/site/video-v11.js', '/site/motion-v1.js'],
+      scripts: ['/site/industries-v1.js', '/site/video-v11.js', '/site/motion-v2.js'],
       demo: options.demo === true,
       scheduling,
     },

@@ -1,7 +1,7 @@
 // The front page's motion (decision 0114, addendum 2026-12-27), from
-// /site/motion-v1.js: headings and product pictures rise into place as they
-// come into view, the hero's headline once on arrival, and the
-// header lifts off the page once scrolled. Checked here:
+// /site/motion-v2.js: headings, cards and product pictures rise into place as
+// they come into view, the hero plays its entrance once on arrival, and the
+// header lifts off the page once scrolled (more in site-motion.spec.ts). Checked here:
 // - Nothing ever fades: every watched element is at opacity 1 on every frame
 //   of its reveal, so axe and the contrast suite can never catch text mid-fade.
 // - With no JavaScript, with reduced motion and in print, every element is at
@@ -16,8 +16,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './test.ts';
 import { expectNoHorizontalScroll } from './support.ts';
 
-const WATCHED = 'main h2.display,.panel,.how-player,.stop-ui,.plan.rec';
-const ALL = `${WATCHED},.hero h1 .beat`;
+const WATCHED =
+  'main h2.display,.lvl,.stakes li,.facts li,.how-grid .step,.how-player,.tile.ind,.panel,.plan,.price-facts>div';
+const ALL = `${WATCHED},.hero h1 .beat,.hero .lead,.hero .actions,.hero .fine,.hero .stage>*`;
 const SHOTS = new URL('../.e2e/screenshots/', import.meta.url);
 const WIDTHS = [
   [390, 844],
@@ -112,7 +113,7 @@ test('if IntersectionObserver never answers, everything is shown after 2.5s', as
   expect(await page.locator(waiting).count()).toBeGreaterThan(0);
   await expect(page.locator(waiting)).toHaveCount(0, { timeout: 5000 });
   expect(Date.now() - start).toBeGreaterThanOrEqual(2400);
-  // Once the 0.35s settles: whole and in place.
+  // Once the 0.32s settles: whole and in place.
   await page.waitForFunction(
     () =>
       !document
