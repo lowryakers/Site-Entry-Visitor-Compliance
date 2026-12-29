@@ -4,6 +4,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -156,7 +157,9 @@ export function I18nProvider({
     };
   }, [later]);
 
-  useEffect(() => {
+  // In the same commit as the words, so the page never says one language while
+  // showing the other (a passive effect runs after the words are on screen).
+  useLayoutEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
