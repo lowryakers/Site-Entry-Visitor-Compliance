@@ -9,10 +9,12 @@ if (!root) throw new Error('Missing #root element');
 
 // The visitor's language is known before anything is drawn, and its words are
 // fetched first, so the first screen is already in it. Spanish that cannot be
-// fetched (no signal) starts in English rather than not at all; the language
-// switch fetches it again.
+// fetched (no signal), or has not arrived within CATALOG_WAIT_MS (a request
+// that hangs), starts in English rather than not at all, and English is not
+// saved as the visitor's choice: words that arrive later are shown if the
+// visitor has not touched the page yet; the language switch fetches them again.
 const language = initialLanguage();
-void loadCatalog(language)
+void loadCatalog(language, { keep: true })
   .then(
     () => language,
     () => 'en' as const,
@@ -20,7 +22,7 @@ void loadCatalog(language)
   .then((ready) => {
     createRoot(root).render(
       <StrictMode>
-        <I18nProvider language={ready}>
+        <I18nProvider language={ready} later={ready === language ? undefined : language}>
           <App />
         </I18nProvider>
       </StrictMode>,
